@@ -29,6 +29,8 @@ type Props = {
     unit: Unit;
     canWaiveFees: boolean;
     canOverrideRestrictions: boolean;
+    /** Opens Check in. Given when the user may check in: an arrival moved to yesterday then saves and goes on to it. */
+    onCheckIn?: () => void;
     currency: App.Data.Property.CurrencyData | null;
 };
 
@@ -46,6 +48,7 @@ function ChangeDatesForm({
     unit,
     canWaiveFees,
     canOverrideRestrictions,
+    onCheckIn,
     currency,
 }: Props) {
     const key = { reservation: reservationId, unit: unit.id };
@@ -85,6 +88,8 @@ function ChangeDatesForm({
     const showWaive = canWaiveFees && preview?.isEarlyDeparture && hasFee;
     const ready =
         complete && !unchanged && preview !== null && preview.error === null;
+    const thenCheckIn =
+        onCheckIn !== undefined && preview?.arrivedYesterday === true;
 
     const submit = () => {
         form.transform((values) => ({
@@ -98,7 +103,13 @@ function ChangeDatesForm({
         form.put(dates.url(key), {
             preserveScroll: true,
             except: KEEP_OPTIONS,
-            onSuccess: () => onOpenChange(false),
+            onSuccess: () => {
+                onOpenChange(false);
+
+                if (thenCheckIn) {
+                    onCheckIn();
+                }
+            },
         });
     };
 
@@ -113,7 +124,7 @@ function ChangeDatesForm({
             description={unit.primaryGuest ?? 'No primary guest'}
             errors={errors}
             onSubmit={submit}
-            submitLabel="Save dates"
+            submitLabel={thenCheckIn ? 'Save and check in' : 'Save dates'}
             processing={form.processing}
             submitDisabled={!ready}
         >
@@ -140,6 +151,13 @@ function ChangeDatesForm({
                         }}
                         aria-invalid={!!errors.arrival_date}
                     />
+                )}
+                {preview?.arrivedYesterday && (
+                    <FieldDescription>
+                        Yesterday. Use this when the guest came yesterday and
+                        was not checked in.
+                        {thenCheckIn && ' You check them in next.'}
+                    </FieldDescription>
                 )}
                 <FieldError>{errors.arrival_date}</FieldError>
             </Field>
@@ -200,6 +218,11 @@ function ChangeDatesForm({
                             />
                         </dd>
                     </div>
+                    {preview.arrivedYesterday && (
+                        <p className="text-muted-foreground">
+                            Last night keeps the booked price.
+                        </p>
+                    )}
                 </dl>
             )}
             {preview?.isEarlyDeparture && !unchanged && (

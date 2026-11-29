@@ -7,7 +7,8 @@ use Spatie\LaravelData\Data;
 /**
  * What the Change dates form shows for the dates typed so far: the unit total before and after, the early departure
  * fee of a shorter stay, and whether the new nights break a rate restriction (so the form asks for a reason when the
- * user may book past it).
+ * user may book past it). `arrivedYesterday` is true when the new arrival is yesterday for a guest who came then and
+ * was not checked in: the form then saves and goes on to Check in.
  */
 class UnitDatesPreviewData extends Data
 {
@@ -20,6 +21,7 @@ class UnitDatesPreviewData extends Data
         public ?string $fee,
         public bool $restricted,
         public ?string $error,
+        public bool $arrivedYesterday = false,
     ) {}
 
     public static function refused(string $error): self

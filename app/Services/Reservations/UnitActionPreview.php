@@ -50,6 +50,7 @@ use App\Services\Catalogues\PolicyChargeCalculator;
 use App\Services\Catalogues\TaxCalculator;
 use App\Services\CityLedger\CreditCheck;
 use App\Services\Facilities\ReservationFacilityBookings;
+use App\Services\FrontDesk\ArrivedYesterday;
 use App\Services\FrontDesk\AuditPendingNotice;
 use App\Services\FrontDesk\CheckInCollection;
 use App\Services\FrontDesk\CheckOutSettlement;
@@ -93,6 +94,7 @@ class UnitActionPreview
         private CreditCheck $creditCheck,
         private CheckInCollection $checkInCollection,
         private EndedStayCheckIn $endedStayCheckIn,
+        private ArrivedYesterday $arrivedYesterday,
         private Impersonation $impersonation,
         private CheckOutSettlement $checkOutSettlement,
         private CountryOptions $countryOptions,
@@ -901,7 +903,9 @@ class UnitActionPreview
 
     /**
      * The unit total after the dates change, as `ChangeUnitDates` will work it out: nights that stay keep their
-     * stored prices and added nights are quoted alone, run by run.
+     * stored prices and added nights are quoted alone, run by run. A Confirmed unit's arrival before the business date
+     * is refused here too, unless the guest came yesterday (`ArrivedYesterday`): that night copies the booked first
+     * night's price, is not checked for restrictions, and `arrivedYesterday` tells the form to go on to Check in.
      */
     public function dates(ReservationUnit $unit, CarbonInterface $arrival, CarbonInterface $departure): UnitDatesPreviewData
     {
@@ -914,6 +918,13 @@ class UnitActionPreview
             return UnitDatesPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_INVALID_STAY));
         }
 
+        $businessDate = $this->currentBusinessDate->date($unit->property);
+        $arrivedYesterday = $businessDate !== null && $this->arrivedYesterday->applies($unit, $newArrival, $businessDate);
+
+        if ($businessDate !== null && $unit->status === UnitStatus::Confirmed && ! $newArrival->equalTo($oldArrival) && $newArrival->lt($businessDate) && ! $arrivedYesterday) {
+            return UnitDatesPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_ARRIVAL_IN_PAST));
+        }
+
         $currency = $this->currency($unit);
         $nights = $unit->nights()->orderBy('date')->get();
         $previous = $this->total($nights, $currency);
@@ -922,6 +933,12 @@ class UnitActionPreview
         $added = $this->addedRuns($newArrival, $newDeparture, $oldArrival, $oldDeparture);
         $roomType = $unit->roomType()->firstOrFail();
         $ratePlan = $unit->ratePlan()->firstOrFail();
+        $firstNight = $nights->first();
+
+        if ($arrivedYesterday && $firstNight !== null) {
+            $added = array_values(array_filter($added, fn (array $run): bool => ! $run[0]->equalTo($newArrival)));
+            $total = $total->plus($firstNight->amount);
+        }
 
         foreach ($added as $run) {
             $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
@@ -961,8 +978,9 @@ class UnitActionPreview
             nights: (int) $newArrival->diffInDays($newDeparture),
             isEarlyDeparture: $isEarlyDeparture,
             fee: $fee,
-            restricted: $added !== [] && $this->restrictionCheck->violations($ratePlan->id, $roomType->id, $newArrival, $newDeparture) !== [],
+            restricted: $added !== [] && $this->restrictionCheck->violations($ratePlan->id, $roomType->id, $arrivedYesterday ? $oldArrival : $newArrival, $newDeparture) !== [],
             error: null,
+            arrivedYesterday: $arrivedYesterday,
         );
     }
 

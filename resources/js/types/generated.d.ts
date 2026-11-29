@@ -6245,6 +6245,7 @@ isEarlyDeparture: boolean,
 fee: string | null,
 restricted: boolean,
 error: string | null,
+arrivedYesterday: boolean,
 };
 export type UnitEarlyDepartureData = {
 departure: string,

@@ -73,6 +73,17 @@ A guest can arrive and leave before anyone logs it, for example a 02:00 arrival 
 
 **What time did they arrive?** is a clock time at the property. A time before noon is on the departure date and a time from noon is on the last night.
 
+### Guest came yesterday
+
+A guest can come the day before the booked arrival and not be checked in before the night audit, for example a unit keyed in as 29 → 30 Nov for a guest who stayed 28 → 29 Nov. Added 2026-11-29.
+
+- **When it applies.** `ArrivedYesterday` (`app/Services/FrontDesk/`) holds the rule: the unit is Confirmed, it is not a day use, it arrives on the business date and the new arrival is the day before. Two or more days back is still `arrival_in_past` and uses [Past stay](../12-reservations/12-past-and-migrated-stays.md).
+- **`ChangeUnitDates`.** Accepts that arrival. Yesterday's night copies the booked first night: its price lines and its room or bed when free (otherwise it is counted in `unassignedNights`). It is not quoted and skips `RestrictionCheck`, as a past stay does. Availability is still checked. Nights added after the old departure are quoted and checked as before.
+- **Preview.** `UnitActionPreview::dates()` returns `arrivedYesterday: true` and the total with the copied price. It now also refuses any other past arrival of a Confirmed unit with the `arrival_in_past` message, before Save.
+- **Form.** Change dates shows "Yesterday. Use this when the guest came yesterday and was not checked in." under Arrival and "Last night keeps the booked price." under the totals. For a user who may check in, the button is **Save and check in**: after the save, the Check in Sheet opens by itself.
+- **Check in.** When the guest left today (new departure = business date) the unit is now a [stay that ended](#check-in-after-the-stay-ended). The Sheet skips the two cards and asks only **What time did they arrive?**, then runs **Yes, they arrived after night audit was done**. When the guest stays on, the Sheet is the normal check-in and `PostMissedNights` charges last night; `checked_in_at` is the time of the check-in.
+- **Not changed.** A CheckedIn unit keeps its arrival (`arrival_locked`). Check out stays in the unit menu.
+
 ### Day use
 
 A day use unit checks in and out on its date, and its block posts at check-in. Cancel and no-show count it as one night priced at the block. Change dates, extend, early and late check-out are not offered for it at first. See [Day use](../12-reservations/10-day-use.md#front-desk).
@@ -437,31 +448,31 @@ One Dialog cancels several units, so a group is not cancelled one Dialog at a ti
 
 ### Change dates, extend and late check-out
 
-| Action                  | Check, in order                                                                          | Refusal                                              |
-| ----------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `ChangeUnitDates`       | The unit is Confirmed or CheckedIn                                                       | `invalid_status`                                     |
-|                         | A business date exists                                                                   | `no_business_date`                                   |
-|                         | The departure is after the arrival                                                       | `invalid_stay`                                       |
-|                         | At least one date changes                                                                | `dates_unchanged`                                    |
-|                         | An in-house unit keeps its arrival and does not depart before the business date          | `arrival_locked`, `departure_in_past`                |
-|                         | A Confirmed unit's new arrival is not before the business date                           | `arrival_in_past`                                    |
-|                         | The plan is not a Package plan                                                           | `package_plan`                                       |
-|                         | The unit is not a day use (its date and hours do not change)                             | `day_use_unit`                                       |
-|                         | New nights pass `RestrictionCheck` (an override reason lets them through)                | `restricted`                                         |
-|                         | Every new night has a free unit on the room type (the room type row is locked first)     | `not_available`                                      |
-|                         | `RateQuoteService` can price the new nights                                              | the quote refusal (for example `rate_missing`)       |
-|                         | A shorter departure: the checks of `ProcessEarlyDeparture` below                         | its refusals                                         |
-| `ProcessEarlyDeparture` | The new departure is earlier                                                             | `not_shorter`                                        |
-|                         | Do not charge comes with a reason                                                        | `reason_required`                                    |
-|                         | The property has the early departure policy row                                          | `policy_not_found`                                   |
-|                         | When a fee posts and `$expectedFee` is given, it equals the fee now                      | `fee_changed`                                        |
-|                         | The charge code is active, its folio is open and its tax calculates                      | `charge_not_found`, `folio_not_open`, tax refusal    |
-| `ExtendStay`            | The new departure is later than the current one, then the checks of `ChangeUnitDates`    | `not_an_extension`                                   |
-| `ExtendDepartureTime`   | The unit is CheckedIn                                                                    | `invalid_status`                                     |
-|                         | A business date exists and it is the departure date                                      | `no_business_date`, `not_departure_date`             |
-|                         | The new time (`H:i`) is later than the current `departure_time`                          | `time_not_later`                                     |
-|                         | No live day use in the unit's room on that date starts before the new time               | `room_not_free`                                      |
-|                         | Do not charge comes with a reason, the policy row exists, the fee matches, the fee posts | `reason_required`, `policy_not_found`, `fee_changed` |
+| Action                  | Check, in order                                                                                                                          | Refusal                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `ChangeUnitDates`       | The unit is Confirmed or CheckedIn                                                                                                       | `invalid_status`                                     |
+|                         | A business date exists                                                                                                                   | `no_business_date`                                   |
+|                         | The departure is after the arrival                                                                                                       | `invalid_stay`                                       |
+|                         | At least one date changes                                                                                                                | `dates_unchanged`                                    |
+|                         | An in-house unit keeps its arrival and does not depart before the business date                                                          | `arrival_locked`, `departure_in_past`                |
+|                         | A Confirmed unit's new arrival is not before the business date, except yesterday for a [guest who came yesterday](#guest-came-yesterday) | `arrival_in_past`                                    |
+|                         | The plan is not a Package plan                                                                                                           | `package_plan`                                       |
+|                         | The unit is not a day use (its date and hours do not change)                                                                             | `day_use_unit`                                       |
+|                         | New nights pass `RestrictionCheck` (an override reason lets them through)                                                                | `restricted`                                         |
+|                         | Every new night has a free unit on the room type (the room type row is locked first)                                                     | `not_available`                                      |
+|                         | `RateQuoteService` can price the new nights                                                                                              | the quote refusal (for example `rate_missing`)       |
+|                         | A shorter departure: the checks of `ProcessEarlyDeparture` below                                                                         | its refusals                                         |
+| `ProcessEarlyDeparture` | The new departure is earlier                                                                                                             | `not_shorter`                                        |
+|                         | Do not charge comes with a reason                                                                                                        | `reason_required`                                    |
+|                         | The property has the early departure policy row                                                                                          | `policy_not_found`                                   |
+|                         | When a fee posts and `$expectedFee` is given, it equals the fee now                                                                      | `fee_changed`                                        |
+|                         | The charge code is active, its folio is open and its tax calculates                                                                      | `charge_not_found`, `folio_not_open`, tax refusal    |
+| `ExtendStay`            | The new departure is later than the current one, then the checks of `ChangeUnitDates`                                                    | `not_an_extension`                                   |
+| `ExtendDepartureTime`   | The unit is CheckedIn                                                                                                                    | `invalid_status`                                     |
+|                         | A business date exists and it is the departure date                                                                                      | `no_business_date`, `not_departure_date`             |
+|                         | The new time (`H:i`) is later than the current `departure_time`                                                                          | `time_not_later`                                     |
+|                         | No live day use in the unit's room on that date starts before the new time                                                               | `room_not_free`                                      |
+|                         | Do not charge comes with a reason, the policy row exists, the fee matches, the fee posts                                                 | `reason_required`, `policy_not_found`, `fee_changed` |
 
 - `ChangeUnitDates` and `ProcessEarlyDeparture` return a `StayDatesResult` (the unit, the fee, whether it was charged, the unit total before and after, and `unassignedNights`). `ExtendDepartureTime` returns a `UnitStayResult`.
 - **Prices:** nights that stay never change: a rate change does not touch an existing booking. Added nights are quoted for the added stretch only, so a long-stay discount does not reach the old nights. A stay override keeps its share on the old nights.
