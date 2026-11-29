@@ -167,6 +167,25 @@ test('restrictions apply to the whole range and create rows without a price', fu
         ->and(Rate::query()->where('min_stay', 2)->where('stop_sell', true)->count())->toBe(7);
 });
 
+test('the activity log names what a save changed, for which dates and room types', function () {
+    [$owner, $property, $plan, $roomType] = ratesSetup();
+    $roomType->update(['name' => 'Loft Room Window']);
+    $second = RoomType::factory()->for($property)->create();
+    $plan->roomTypes()->attach($second);
+    $both = [['room_type_id' => $roomType->id, 'days' => []], ['room_type_id' => $second->id, 'days' => []]];
+
+    app(SaveRates::class)($owner, $plan, '2026-12-27', '2026-12-30', $both, new RateRestrictionsData(stopSell: true, minStay: null));
+    app(SaveRates::class)($owner, $plan, '2026-12-27', '2026-12-27', [['room_type_id' => $roomType->id, 'days' => [7 => ['amount' => '200', 'occupancy' => []]]]], new RateRestrictionsData(closedToArrival: false, minStay: 2));
+    app(SaveRates::class)($owner, $plan, '2026-12-30', '2027-01-02', $both, new RateRestrictionsData(stopSell: false));
+
+    expect(Activity::query()->where('event', 'rates.updated')->orderBy('id')->pluck('description')->all())->toBe([
+        'Rates updated: stop sell on · 27–30 Dec 2026 · 2 room types',
+        'Rates updated: prices, min stay 2 · 27 Dec 2026 · Loft Room Window',
+        'Rates updated: stop sell off · 30 Dec 2026 – 2 Jan 2027 · 2 room types',
+    ])
+        ->and(Activity::query()->where('event', 'rates.updated')->first()->properties['restrictions'])->toBe(['stop_sell' => true]);
+});
+
 test('invalid pricing input is rejected', function (string $case) {
     [$owner, $property, $plan, $roomType] = ratesSetup();
     $other = RoomType::factory()->for($property)->create();
