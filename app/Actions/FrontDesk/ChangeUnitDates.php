@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\FreeUnits;
 use App\Services\Availability\NightAvailability;
+use App\Services\FrontDesk\ArrivedEarlier;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Rates\Pricing\NightPrice;
 use App\Services\Rates\RateQuoteRequest;
@@ -42,11 +43,16 @@ class ChangeUnitDates
         private AddNightlyAddOnRows $addNightlyAddOnRows,
         private SyncReservationStatus $syncReservationStatus,
         private SyncBoatTripsToStay $syncBoatTripsToStay,
+        private ArrivedEarlier $arrivedEarlier,
     ) {}
 
     /**
      * Change the dates of one unit. A Confirmed unit can change arrival and departure. A CheckedIn unit can change
-     * only its departure, and not to a date before the business date. The unit row and its room type row are locked
+     * only its departure, and not to a date before the business date. A Confirmed unit that arrives on the business
+     * date may move its arrival one or two days back when it departs on the business date or later (`ArrivedEarlier`):
+     * those nights copy the price and room or bed of the booked first night and skip the restriction check, as a past
+     * stay does. Only the staff Change dates form passes `$allowArrivedEarlier`, so a channel modification, a stay move
+     * or a replay never moves an arrival into the past. The unit row and its room type row are locked
      * first. Every check runs before the first write, so a refusal writes and logs nothing.
      *
      * Nights that stay keep their stored prices, rate plan and room or bed: a rate change never touches an existing
@@ -71,8 +77,9 @@ class ChangeUnitDates
         ?string $reason = null,
         ?string $expectedFee = null,
         ?string $restrictionOverrideReason = null,
+        bool $allowArrivedEarlier = false,
     ): StayDatesResult {
-        return DB::transaction(function () use ($actor, $unit, $arrival, $departure, $doNotCharge, $reason, $expectedFee, $restrictionOverrideReason): StayDatesResult {
+        return DB::transaction(function () use ($actor, $unit, $arrival, $departure, $doNotCharge, $reason, $expectedFee, $restrictionOverrideReason, $allowArrivedEarlier): StayDatesResult {
             $locked = ReservationUnit::query()->lockForUpdate()->findOrFail($unit->id);
 
             if (! in_array($locked->status, [UnitStatus::Confirmed, UnitStatus::CheckedIn], true)) {
@@ -111,8 +118,19 @@ class ChangeUnitDates
                     return StayDatesResult::refused(UnitStayResult::REFUSAL_DEPARTURE_IN_PAST);
                 }
             } elseif (! $newArrival->equalTo($oldArrival) && $newArrival->lt($businessDate)) {
-                return StayDatesResult::refused(UnitStayResult::REFUSAL_ARRIVAL_IN_PAST);
+                if (! $allowArrivedEarlier || ! $this->arrivedEarlier->applies($locked, $newArrival, $businessDate)) {
+                    return StayDatesResult::refused(UnitStayResult::REFUSAL_ARRIVAL_IN_PAST);
+                }
+
+                if ($this->arrivedEarlier->endedBeforeToday($newDeparture, $businessDate)) {
+                    return StayDatesResult::refused(UnitStayResult::REFUSAL_ENDED_BEFORE_TODAY);
+                }
             }
+
+            // A guest who came earlier: the nights before the booked arrival copy the booked first night (price and room), so they are not quoted.
+            $template = $allowArrivedEarlier && $this->arrivedEarlier->applies($locked, $newArrival, $businessDate)
+                ? $locked->nights()->orderBy('date')->first()
+                : null;
 
             $ratePlan = $locked->ratePlan()->firstOrFail();
 
@@ -122,15 +140,20 @@ class ChangeUnitDates
 
             $roomType = RoomType::query()->lockForUpdate()->findOrFail($locked->room_type_id);
             $addedNights = $this->addedNights($newArrival, $newDeparture, $oldArrival, $oldDeparture);
+            $quotedNights = $template === null
+                ? $addedNights
+                : array_values(array_filter($addedNights, fn (CarbonImmutable $night): bool => $night->gte($oldArrival)));
 
-            if ($addedNights !== []) {
-                $violations = $this->restrictionCheck->violations($ratePlan->id, $roomType->id, $newArrival, $newDeparture);
+            if ($quotedNights !== []) {
+                $violations = $this->restrictionCheck->violations($ratePlan->id, $roomType->id, $template === null ? $newArrival : $oldArrival, $newDeparture);
                 $overrideReason = trim((string) $restrictionOverrideReason);
 
                 if ($violations !== [] && $overrideReason === '') {
                     return StayDatesResult::refused(UnitStayResult::REFUSAL_RESTRICTED);
                 }
+            }
 
+            if ($addedNights !== []) {
                 $soldOut = array_find(
                     $this->availability->nights($roomType, $newArrival, $newDeparture),
                     fn (NightAvailability $night): bool => $night->available < 1 && $this->isAdded($night->date, $addedNights),
@@ -143,7 +166,7 @@ class ChangeUnitDates
 
             $prices = [];
 
-            foreach ($this->runs($addedNights) as $run) {
+            foreach ($this->runs($quotedNights) as $run) {
                 $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
                     $ratePlan,
                     $roomType,
@@ -187,7 +210,7 @@ class ChangeUnitDates
             ($this->syncBoatTripsToStay)($locked, $oldArrival->toDateString(), $oldDeparture->toDateString());
             event(ReservationChanged::forUnit($locked, $previousArrival, $previousDeparture));
 
-            $unassigned = $this->addNights($locked, $roomType, $addedNights, $prices);
+            $unassigned = $this->addNights($locked, $roomType, $addedNights, $prices, $template);
             ($this->addNightlyAddOnRows)($locked, $addedNights, $businessDate->toImmutable());
 
             $newTotal = $this->total($locked, $currency);
@@ -208,7 +231,7 @@ class ChangeUnitDates
                     'fee' => $fee,
                     'did_not_charge' => $doNotCharge,
                     'reason' => filled($reason) ? trim((string) $reason) : null,
-                    'restriction_override_reason' => $addedNights !== [] && filled($restrictionOverrideReason) ? trim((string) $restrictionOverrideReason) : null,
+                    'restriction_override_reason' => $quotedNights !== [] && filled($restrictionOverrideReason) ? trim((string) $restrictionOverrideReason) : null,
                     'unassigned_nights' => $unassigned,
                     'business_date' => $businessDate->toDateString(),
                 ])
@@ -276,36 +299,43 @@ class ChangeUnitDates
     }
 
     /**
-     * Create the added nights, and give each the room or bed of the nearest kept night when it is free.
+     * Create the added nights, and give each the room or bed of the nearest kept night when it is free. A guest who
+     * came earlier (`$template`, the booked first night) gets the nights before the booked arrival with the template's price, and its room or
+     * bed when no kept night is next to it.
      *
      * @param  list<CarbonImmutable>  $added
      * @param  array<string, NightPrice>  $prices
      * @return int the number of added nights left without a room or bed that the neighbour had
      */
-    private function addNights(ReservationUnit $unit, RoomType $roomType, array $added, array $prices): int
+    private function addNights(ReservationUnit $unit, RoomType $roomType, array $added, array $prices, ?UnitNight $template = null): int
     {
         $kept = $unit->nights()->orderBy('date')->get();
         $unassigned = 0;
 
         foreach ($this->runs($added) as $run) {
-            $neighbour = $this->neighbour($kept, $run[0]);
+            $neighbour = $this->neighbour($kept, $run[0]) ?? $template;
             $carried = $neighbour === null ? null : ($roomType->sell_unit === SellUnit::Room ? $neighbour->room_id : $neighbour->bed_id);
             $free = $carried !== null
                 && $this->freeUnits->firstTakenNight($roomType, $carried, $run[0], $run[array_key_last($run)]->addDay(), $unit->id, $unit->arrival_time, $unit->departure_time) === null;
 
             foreach ($run as $date) {
-                $price = $prices[$date->toDateString()];
+                $price = $prices[$date->toDateString()] ?? null;
+                $amounts = $price === null
+                    ? $template?->only(['base_amount', 'extra_amount', 'supplement_amount', 'discount_amount', 'amount']) ?? []
+                    : [
+                        'base_amount' => (string) $price->base->getAmount(),
+                        'extra_amount' => (string) $price->extra->getAmount(),
+                        'supplement_amount' => (string) $price->supplement->getAmount(),
+                        'discount_amount' => (string) $price->discountAmount->getAmount(),
+                        'amount' => (string) $price->net()->getAmount(),
+                    ];
 
                 $unit->nights()->create([
                     'date' => $date->toDateString(),
                     'rate_plan_id' => $unit->rate_plan_id,
                     'room_id' => $free && $roomType->sell_unit === SellUnit::Room ? $carried : null,
                     'bed_id' => $free && $roomType->sell_unit === SellUnit::Bed ? $carried : null,
-                    'base_amount' => (string) $price->base->getAmount(),
-                    'extra_amount' => (string) $price->extra->getAmount(),
-                    'supplement_amount' => (string) $price->supplement->getAmount(),
-                    'discount_amount' => (string) $price->discountAmount->getAmount(),
-                    'amount' => (string) $price->net()->getAmount(),
+                    ...$amounts,
                 ]);
             }
 

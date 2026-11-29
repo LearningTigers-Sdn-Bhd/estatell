@@ -60,6 +60,8 @@ class UnitStayResult
 
     public const REFUSAL_DEPARTURE_IN_PAST = 'departure_in_past';
 
+    public const REFUSAL_ENDED_BEFORE_TODAY = 'ended_before_today';
+
     public const REFUSAL_PACKAGE_PLAN = 'package_plan';
 
     public const REFUSAL_DAY_USE_UNIT = 'day_use_unit';

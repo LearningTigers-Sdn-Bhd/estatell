@@ -81,6 +81,9 @@ export function UnitActionDialogs({
 }) {
     // Set when Taxes paid elsewhere opens from the check-in Dialog, so saving goes back to check-in.
     const [fromCheckIn, setFromCheckIn] = useState(false);
+    // Set when Change dates moved the arrival to yesterday and goes on to check in for last night.
+    const [arrivedEarlier, setArrivedEarlier] = useState(false);
+    const canCheckIn = unit.actions.some((item) => item.key === 'check-in');
     const common = {
         reservationId,
         unit,
@@ -92,7 +95,14 @@ export function UnitActionDialogs({
         <>
             <CheckInDialog
                 {...common}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setArrivedEarlier(false);
+                        onClose();
+                    }
+                }}
                 open={action === 'check-in'}
+                arrivedEarlier={arrivedEarlier}
                 paymentOptions={paymentOptions}
                 canAssignRoom={unit.actions.some(
                     (item) => item.key === 'move-room',
@@ -152,6 +162,18 @@ export function UnitActionDialogs({
                 open={action === 'change-dates'}
                 canWaiveFees={canWaiveFees}
                 canOverrideRestrictions={canOverrideRestrictions}
+                onCheckIn={
+                    canCheckIn
+                        ? () => {
+                              setArrivedEarlier(true);
+                              // Change dates fades out first (100 ms), so the two forms never overlap.
+                              window.setTimeout(
+                                  () => onChoose('check-in'),
+                                  120,
+                              );
+                          }
+                        : undefined
+                }
             />
             <WaiveTaxDialog
                 open={action === 'waive-tax'}
