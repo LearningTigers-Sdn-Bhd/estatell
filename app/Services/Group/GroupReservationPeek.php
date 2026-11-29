@@ -86,6 +86,7 @@ class GroupReservationPeek
             propertyCode: $property->code,
             propertyName: $property->name,
             status: BadgeData::fromReservationStatus($reservation->status),
+            bookedOn: $reservation->created_at->setTimezone($property->settings->time_zone ?? config('app.timezone'))->toDateString(),
             booker: $canViewGuest ? $booker?->full_name : null,
             phone: $canViewGuest ? $booker?->phone : null,
             email: $canViewGuest ? $booker?->email : null,

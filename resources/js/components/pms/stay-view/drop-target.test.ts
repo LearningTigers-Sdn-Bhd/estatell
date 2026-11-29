@@ -24,6 +24,7 @@ function stay(overrides: Partial<Stay> = {}): Stay {
         adults: 2,
         children: 0,
         status: { value: 'confirmed', label: 'Confirmed', tone: 'info' },
+        bookedOn: '2026-10-01',
         balanceDue: false,
         isPackagePlan: false,
         arrivalDate: '2026-10-14',
