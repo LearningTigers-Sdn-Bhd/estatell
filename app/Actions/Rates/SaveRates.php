@@ -7,6 +7,7 @@ use App\Enums\PricingBasis;
 use App\Models\Rate;
 use App\Models\RatePlan;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -44,7 +45,8 @@ class SaveRates
             }
 
             $roomTypeIds = array_column($roomTypes, 'room_type_id');
-            $linkedIds = $ratePlan->roomTypes()->whereNull('room_types.archived_at')->pluck('room_types.id')->all();
+            $linkedNames = $ratePlan->roomTypes()->whereNull('room_types.archived_at')->pluck('room_types.name', 'room_types.id')->all();
+            $linkedIds = array_keys($linkedNames);
 
             if ($roomTypeIds === [] || array_diff($roomTypeIds, $linkedIds) !== []) {
                 return false;
@@ -58,6 +60,8 @@ class SaveRates
                 ->keyBy(fn (Rate $rate): string => $rate->room_type_id.'|'.$rate->date->toDateString());
 
             $rows = [];
+            $pricesSent = false;
+            $changed = [];
             $occupancy = [];
             $hours = [];
             $isDayUse = $ratePlan->pricing_basis === PricingBasis::DayUse;
@@ -76,6 +80,8 @@ class SaveRates
                         continue;
                     }
 
+                    $pricesSent = $pricesSent || $amount !== null || $dayHours !== [];
+
                     if ($amount !== null && ($ratePlan->pricing_basis === PricingBasis::Package || $ratePlan->parent_rate_plan_id !== null)) {
                         return false;
                     }
@@ -93,6 +99,12 @@ class SaveRates
                         'closed_to_departure' => $current->closed_to_departure ?? false,
                         'stop_sell' => $current->stop_sell ?? false,
                     ];
+                    foreach ($columns as $column => $value) {
+                        if ($row[$column] !== $value) {
+                            $changed[$column] = true;
+                        }
+                    }
+
                     $row = array_merge($row, $columns);
 
                     if ($row['min_stay'] !== null && $row['max_stay'] !== null && $row['max_stay'] < $row['min_stay']) {
@@ -136,11 +148,45 @@ class SaveRates
                         'to' => $last->toDateString(),
                         'room_type_ids' => $roomTypeIds,
                         'dates' => $written,
+                        'prices' => $pricesSent,
+                        'restrictions' => array_intersect_key($columns, $changed),
                     ])
-                    ->log('Rates updated');
+                    ->log($this->description($pricesSent, array_intersect_key($columns, $changed), $first, $last, array_map(fn (int $id): string => $linkedNames[$id], $roomTypeIds)));
             }
 
             return $written;
         });
+    }
+
+    /**
+     * What a save changed, for the activity log: "Rates updated: stop sell on · 27–30 Dec 2026 · 6 room types".
+     * A restriction is named only when it changed on at least one date.
+     *
+     * @param  array{min_stay?: int|null, max_stay?: int|null, closed_to_arrival?: bool, closed_to_departure?: bool, stop_sell?: bool}  $columns
+     * @param  list<string>  $roomTypeNames
+     */
+    private function description(bool $pricesSent, array $columns, CarbonImmutable $first, CarbonImmutable $last, array $roomTypeNames): string
+    {
+        $changes = $pricesSent ? ['prices'] : [];
+
+        foreach ($columns as $column => $value) {
+            $label = str_replace('_', ' ', $column);
+            $changes[] = match (true) {
+                is_bool($value) => $label.($value ? ' on' : ' off'),
+                $value === null => $label.' cleared',
+                default => $label.' '.$value,
+            };
+        }
+
+        $dates = match (true) {
+            $first->isSameDay($last) => $first->format('j M Y'),
+            $first->isSameMonth($last) => $first->format('j').'–'.$last->format('j M Y'),
+            $first->isSameYear($last) => $first->format('j M').' – '.$last->format('j M Y'),
+            default => $first->format('j M Y').' – '.$last->format('j M Y'),
+        };
+
+        $roomTypes = count($roomTypeNames) === 1 ? $roomTypeNames[0] : count($roomTypeNames).' room types';
+
+        return 'Rates updated: '.($changes === [] ? 'no changes' : implode(', ', $changes)).' · '.$dates.' · '.$roomTypes;
     }
 }
