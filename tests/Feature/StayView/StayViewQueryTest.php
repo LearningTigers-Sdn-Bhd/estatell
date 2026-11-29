@@ -7,6 +7,7 @@ use App\Models\Bed;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Guest;
+use App\Models\PropertySetting;
 use App\Models\RatePlan;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
@@ -183,6 +184,18 @@ test('a stay carries its status badge, pax and times but no contact or ID data',
         ->and($stay->arrivalTime)->toBe('14:00')
         ->and($stay->departureTime)->toBe('12:00')
         ->and(array_keys($stay->toArray()))->not->toContain('email', 'phone', 'identityDocuments');
+});
+
+test('a stay carries the day it was booked in the property time zone', function () {
+    $property = stayViewProperty();
+    PropertySetting::factory()->for($property)->create(['time_zone' => 'Asia/Kuala_Lumpur']);
+    $reservation = Reservation::factory()->create(['property_id' => $property->id, 'created_at' => '2026-10-01 17:30:00']);
+    stayViewUnit($property, Room::factory()->for($property)->create(), reservation: $reservation);
+    [$from, $to] = stayViewRange();
+
+    $stay = app(StayViewQuery::class)->stays($property, $from, $to)[0];
+
+    expect($stay->bookedOn)->toBe('2026-10-02');
 });
 
 test('a stay carries the badge of its booking source', function () {

@@ -126,7 +126,7 @@ A single property gets the same look-ahead in Reports › History & forecast: th
 Added 2026-11-26 so owners and managers can read any lodge's booking from group pages without switching. A Sheet on the right (`components/pms/group/reservation-peek-sheet.tsx`), opened by a row of Reservations, a stay on the Timeline View and a booking row of the Front desk reports.
 
 - Loaded when it opens: `GET /g/{group}/peek/{propertyCode}/{reservation}` (`group.peek`, JSON, `GroupReservationPeek`, `GroupPeekData`). A property outside the group, a role there without `reservations.view`, or another property's reservation is a 404.
-- Shows: status and "Balance due", the booker's phone, email and company, the stay (arrival, departure, nights, source), each live room with its guests (`GuestParty`: names, nationality, age) and its road transfers, the remarks, and Room total, Paid and Balance.
+- Shows: status and "Balance due", the booker's phone, email and company, the stay (booked on, arrival, departure, nights, source), each live room with its guests (`GuestParty`: names, nationality, age) and its road transfers, the remarks, and Room total, Paid and Balance.
 - Guest name, phone, email, the party and the guest profile link need `guests.view` at that property; without it they are left out.
 - **Open reservation** and **Guest profile** sit at the top and the bottom, and open the page inside the property, where changes are made.
 

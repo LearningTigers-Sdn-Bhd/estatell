@@ -10,7 +10,7 @@ use Spatie\LaravelData\Data;
  * A reservation at a glance for the group side panel (Reservations, Timeline and Front desk reports): the booker,
  * the stay, the rooms with their guests, the remarks and the money, with the links into the property where it is
  * changed. Guest names, phone, email and the guest profile link need `guests.view` at that property; without it they
- * are null. `remarks` holds the remark of each kind that has one, by its label.
+ * are null. `bookedOn` is the day the reservation was made, in the property time zone. `remarks` holds the remark of each kind that has one, by its label.
  * See docs/03-staff/05-group-mode.md#reservation-panel.
  */
 class GroupPeekData extends Data
@@ -25,6 +25,7 @@ class GroupPeekData extends Data
         public string $propertyCode,
         public string $propertyName,
         public BadgeData $status,
+        public string $bookedOn,
         public ?string $booker,
         public ?string $phone,
         public ?string $email,

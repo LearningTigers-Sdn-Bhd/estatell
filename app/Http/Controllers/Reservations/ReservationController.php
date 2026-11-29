@@ -518,6 +518,7 @@ class ReservationController extends Controller
     {
         $canViewGuest = $user->can(PermissionEnum::GuestsView->value);
         $reservation->load(['booker', 'creator', 'salesPerson', 'marketSegment', 'remarks', 'company', 'bookingSource']);
+        $reservation->setRelation('property', $property);
         $overview = app(ReservationOverview::class)->build($reservation, $canViewGuest);
         $options = app(ReservationFormOptions::class);
         $hasBoats = Feature::for($property)->active(Boats::class);

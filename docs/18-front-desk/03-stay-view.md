@@ -79,7 +79,7 @@ The page is a Grid calendar: no `PageHeader`, the toolbar on top and the grid fi
     - **Hover card.** Hovering a price shows every rate plan of that room type for that night, with the chosen plan in medium weight, "–" for no price and a struck-through price for a stop sell night. It reads the loaded rates, so it makes no request.
 - **Bar second line.** Under the guest name a stay bar shows icons with counts, with no "4P" or "2A" text: adults (person icon), children (baby icon, only when there are any) and units of the reservation (layers icon, only for a group of 2 or more). The counts are also in the bar's accessible label.
 - **Booking source badge on the bar.** Each stay bar starts with the source badge in `sm` size, before the group marker and the guest name. The name is in the bar's accessible label ("via Walk-in"), and the badge has no tooltip of its own, since the hover card names it.
-- **Bar hover card.** Hovering a bar for 300ms shows a card from the loaded data, with no request. A stay bar shows the source badge (`BookingSourceBadge`, large, no tooltip), the guest name, "{reference} · {n} unit(s)" (the units the whole reservation holds), "via {booking source}", then Status, Stay (arrival – departure, nights), Room, Guests (adult and child icons with counts) and Payment ("Balance due" or "Nothing due", the flag only; the amount stays in the peek sheet). A block bar shows "Blocked", the reason, the dates and the room. `StayData` carries `unitCount` and `source` (`BookingSourceBadgeData`), read with one extra eager load, so the query count does not grow with the stays.
+- **Bar hover card.** Hovering a bar for 300ms shows a card from the loaded data, with no request. A stay bar shows the source badge (`BookingSourceBadge`, large, no tooltip), the guest name, "{reference} · {n} unit(s)" (the units the whole reservation holds), "via {booking source}", then Status, Booked on (the day the reservation was made, in the property time zone), Stay (arrival – departure, nights), Room, Guests (adult and child icons with counts) and Payment ("Balance due" or "Nothing due", the flag only; the amount stays in the peek sheet). A block bar shows "Blocked", the reason, the dates and the room. `StayData` carries `unitCount`, `bookedOn` and `source` (`BookingSourceBadgeData`), read with one extra eager load, so the query count does not grow with the stays.
 - Clicking a stay bar opens **`StayPeekSheet`**. Clicking an empty cell opens **`CellActions`**: New booking and Block room (see [Empty cell](07-timeline-editing.md#empty-cell)).
 - **Editing.** Dragging a bar to another room, dragging its edges to change dates, the Unassigned lane and the empty cell click are in [Timeline editing](07-timeline-editing.md).
 
@@ -151,8 +151,8 @@ A card is **Vacant** when the room or bed has no stay and no block on the date. 
 │ Res. R-10517                     │
 │ [Checked in] Balance due         │
 │ ─ Stay ──────────────────────    │
-│  Arrives, Departs, Nights,       │
-│  Guests, Room                    │
+│  Booked on, Arrives, Departs,    │
+│  Nights, Guests, Room            │
 │ ◆ ABC Corp             3 units   │
 │ ╭ ◉ 202 Deluxe   Checked in ╮    │
 │ │   Tan Mei                 │    │
