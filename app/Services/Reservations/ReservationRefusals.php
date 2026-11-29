@@ -250,6 +250,7 @@ class ReservationRefusals
             UnitStayResult::REFUSAL_ARRIVAL_LOCKED => ['arrival_date', __('Arrival cannot change once the guest is in the house.')],
             UnitStayResult::REFUSAL_ARRIVAL_IN_PAST => ['arrival_date', __('Arrival cannot be before the business date.')],
             UnitStayResult::REFUSAL_DEPARTURE_IN_PAST => ['departure_date', __('Departure cannot be before the business date.')],
+            UnitStayResult::REFUSAL_ENDED_BEFORE_TODAY => ['departure_date', __('This stay ended before the business date. Enter it as a Past stay instead.')],
             UnitStayResult::REFUSAL_PACKAGE_PLAN => [self::FORM, __('A package plan sells a fixed number of nights, so its dates cannot change here.')],
             UnitStayResult::REFUSAL_DAY_USE_UNIT => [self::FORM, __('A day use has one date and fixed hours, so its dates cannot change.')],
             UnitStayResult::REFUSAL_RESTRICTED => $canOverrideRestrictions

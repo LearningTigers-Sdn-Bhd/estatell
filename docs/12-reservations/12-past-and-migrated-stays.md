@@ -8,7 +8,7 @@ Enter a stay that began before today. Three cases:
 - **Migrated stay**: the stay started before the property's first business date, in the old PMS, and the guest is still in the house or checked out on or after go-live. estatell does not charge the old nights. It carries the old folio over (see [Old folio](#old-folio)).
 - **Old stay**: the stay started and ended before the property's first business date. History only: rooms and guest history, no money (see [Old stay](#old-stay)).
 
-Normal bookings still refuse an arrival before the business date (`arrival_in_past`). These three modes are the only staff paths around it.
+Normal bookings still refuse an arrival before the business date (`arrival_in_past`). These three modes are the staff paths around it, plus one narrow case in Change dates: a Confirmed unit arriving today may move its arrival one or two days back for a guest who came then and is still here or left today ([Guest came before the booked arrival](../18-front-desk/01-check-in-and-check-out.md#guest-came-before-the-booked-arrival)).
 
 **Go-live date** in this file means the property's first business date (the earliest `business_dates.date`). It is usually the day the property went live. An admin can set it earlier when the owner asked to replay past stays day by day ([Go live](../17-onboarding/03-go-live.md#actions)). That path stays as it is.
 

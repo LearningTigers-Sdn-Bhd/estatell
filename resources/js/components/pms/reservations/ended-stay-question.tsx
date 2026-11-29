@@ -4,6 +4,7 @@ import { ChoiceCards } from '@/components/pms/choice-cards';
 import { Button } from '@/components/ui/button';
 import { FieldDescription, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 
 /**
  * Puts the ended stay question above the rest of the form, in one column: both Check in forms are Sheets, too narrow
@@ -25,6 +26,81 @@ export function EndedStayColumns({
             <div className="flex min-w-0 flex-col gap-5">{question}</div>
             <div className="flex min-w-0 flex-col gap-5">{children}</div>
         </div>
+    );
+}
+
+/**
+ * "What time did they arrive?" for a guest checked in for last night. A time before noon is read as after midnight.
+ */
+function ArrivedAtField({
+    id,
+    className,
+    value,
+    onChange,
+    error,
+}: {
+    id: string;
+    className?: string;
+    value: string;
+    onChange: (value: string) => void;
+    error?: string;
+}) {
+    return (
+        <div className={cn('flex flex-col gap-1.5', className)}>
+            <span id={`${id}-arrived_at-label`} className="text-sm font-medium">
+                What time did they arrive?
+            </span>
+            <Input
+                id={`${id}-arrived_at`}
+                type="time"
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                placeholder="e.g. 15:00"
+                aria-labelledby={`${id}-arrived_at-label`}
+                aria-invalid={!!error}
+            />
+            <FieldDescription>
+                Arrivals after midnight are fine, for example 2:00 a.m.
+            </FieldDescription>
+            <FieldError>{error}</FieldError>
+        </div>
+    );
+}
+
+/**
+ * Check in for a stay that ends today when staff already said when the guest came (Change dates with an earlier
+ * arrival). The two cards are not asked again: only the arrival time.
+ */
+export function ArrivedEarlierNote({
+    id,
+    arrival,
+    nights,
+    arrivedAt,
+    onArrivedAtChange,
+    error,
+}: {
+    id: string;
+    arrival: string;
+    nights: number;
+    arrivedAt: string;
+    onArrivedAtChange: (value: string) => void;
+    error?: string;
+}) {
+    return (
+        <>
+            <p className="text-sm text-muted-foreground">
+                Dates saved. Checking in from {arrival}.{' '}
+                {nights === 1
+                    ? 'The night is charged with its own date.'
+                    : 'Each night is charged with its own date.'}
+            </p>
+            <ArrivedAtField
+                id={id}
+                value={arrivedAt}
+                onChange={onArrivedAtChange}
+                error={error}
+            />
+        </>
     );
 }
 
@@ -80,29 +156,13 @@ export function EndedStayQuestion({
                         description: stayedDescription,
                         icon: Moon,
                         content: choice === 'arrived_last_night' && (
-                            <div className="mt-2 flex flex-col gap-1.5">
-                                <span
-                                    id={`${id}-arrived_at-label`}
-                                    className="text-sm font-medium"
-                                >
-                                    What time did they arrive?
-                                </span>
-                                <Input
-                                    id={`${id}-arrived_at`}
-                                    type="time"
-                                    value={arrivedAt}
-                                    onChange={(event) =>
-                                        onArrivedAtChange(event.target.value)
-                                    }
-                                    aria-labelledby={`${id}-arrived_at-label`}
-                                    aria-invalid={!!errors.arrived_at}
-                                />
-                                <FieldDescription>
-                                    Arrivals after midnight are fine, for
-                                    example 2:00 a.m.
-                                </FieldDescription>
-                                <FieldError>{errors.arrived_at}</FieldError>
-                            </div>
+                            <ArrivedAtField
+                                id={id}
+                                className="mt-2"
+                                value={arrivedAt}
+                                onChange={onArrivedAtChange}
+                                error={errors.arrived_at}
+                            />
                         ),
                     },
                     {

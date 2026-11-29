@@ -50,6 +50,7 @@ use App\Services\Catalogues\PolicyChargeCalculator;
 use App\Services\Catalogues\TaxCalculator;
 use App\Services\CityLedger\CreditCheck;
 use App\Services\Facilities\ReservationFacilityBookings;
+use App\Services\FrontDesk\ArrivedEarlier;
 use App\Services\FrontDesk\AuditPendingNotice;
 use App\Services\FrontDesk\CheckInCollection;
 use App\Services\FrontDesk\CheckOutSettlement;
@@ -93,6 +94,7 @@ class UnitActionPreview
         private CreditCheck $creditCheck,
         private CheckInCollection $checkInCollection,
         private EndedStayCheckIn $endedStayCheckIn,
+        private ArrivedEarlier $arrivedEarlier,
         private Impersonation $impersonation,
         private CheckOutSettlement $checkOutSettlement,
         private CountryOptions $countryOptions,
@@ -901,9 +903,12 @@ class UnitActionPreview
 
     /**
      * The unit total after the dates change, as `ChangeUnitDates` will work it out: nights that stay keep their
-     * stored prices and added nights are quoted alone, run by run.
+     * stored prices and added nights are quoted alone, run by run. A Confirmed unit's arrival before the business date
+     * is refused here too, unless the guest came one or two days earlier (`ArrivedEarlier`): those nights copy the
+     * booked first night's price, are not checked for restrictions, and `arrivedEarlier` tells the form to go on to
+     * Check in. A stay that ended before the business date is refused (`ended_before_today`).
      */
-    public function dates(ReservationUnit $unit, CarbonInterface $arrival, CarbonInterface $departure): UnitDatesPreviewData
+    public function dates(ReservationUnit $unit, CarbonInterface $arrival, CarbonInterface $departure, bool $allowArrivedEarlier = false): UnitDatesPreviewData
     {
         $newArrival = CarbonImmutable::instance($arrival)->startOfDay();
         $newDeparture = CarbonImmutable::instance($departure)->startOfDay();
@@ -914,6 +919,17 @@ class UnitActionPreview
             return UnitDatesPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_INVALID_STAY));
         }
 
+        $businessDate = $this->currentBusinessDate->date($unit->property);
+        $arrivedEarlier = $allowArrivedEarlier && $businessDate !== null && $this->arrivedEarlier->applies($unit, $newArrival, $businessDate);
+
+        if ($businessDate !== null && $unit->status === UnitStatus::Confirmed && ! $newArrival->equalTo($oldArrival) && $newArrival->lt($businessDate) && ! $arrivedEarlier) {
+            return UnitDatesPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_ARRIVAL_IN_PAST));
+        }
+
+        if ($arrivedEarlier && $this->arrivedEarlier->endedBeforeToday($newDeparture, $businessDate)) {
+            return UnitDatesPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_ENDED_BEFORE_TODAY));
+        }
+
         $currency = $this->currency($unit);
         $nights = $unit->nights()->orderBy('date')->get();
         $previous = $this->total($nights, $currency);
@@ -922,6 +938,13 @@ class UnitActionPreview
         $added = $this->addedRuns($newArrival, $newDeparture, $oldArrival, $oldDeparture);
         $roomType = $unit->roomType()->firstOrFail();
         $ratePlan = $unit->ratePlan()->firstOrFail();
+        $firstNight = $nights->first();
+
+        if ($arrivedEarlier && $firstNight !== null) {
+            $earlier = (int) $newArrival->diffInDays($oldArrival);
+            $added = array_values(array_filter($added, fn (array $run): bool => $run[0]->gte($oldArrival)));
+            $total = $total->plus(Money::of($firstNight->amount, $currency)->multipliedBy($earlier));
+        }
 
         foreach ($added as $run) {
             $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
@@ -961,8 +984,9 @@ class UnitActionPreview
             nights: (int) $newArrival->diffInDays($newDeparture),
             isEarlyDeparture: $isEarlyDeparture,
             fee: $fee,
-            restricted: $added !== [] && $this->restrictionCheck->violations($ratePlan->id, $roomType->id, $newArrival, $newDeparture) !== [],
+            restricted: $added !== [] && $this->restrictionCheck->violations($ratePlan->id, $roomType->id, $arrivedEarlier ? $oldArrival : $newArrival, $newDeparture) !== [],
             error: null,
+            arrivedEarlier: $arrivedEarlier,
         );
     }
 
