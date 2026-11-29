@@ -89,7 +89,7 @@ function ChangeDatesForm({
     const ready =
         complete && !unchanged && preview !== null && preview.error === null;
     const thenCheckIn =
-        onCheckIn !== undefined && preview?.arrivedYesterday === true;
+        onCheckIn !== undefined && preview?.arrivedEarlier === true;
 
     const submit = () => {
         form.transform((values) => ({
@@ -152,10 +152,10 @@ function ChangeDatesForm({
                         aria-invalid={!!errors.arrival_date}
                     />
                 )}
-                {preview?.arrivedYesterday && (
+                {preview?.arrivedEarlier && (
                     <FieldDescription>
-                        Yesterday. Use this when the guest came yesterday and
-                        was not checked in.
+                        Before the booked arrival. Use this when the guest came
+                        on this date and was not checked in.
                         {thenCheckIn && ' You check them in next.'}
                     </FieldDescription>
                 )}
@@ -218,9 +218,10 @@ function ChangeDatesForm({
                             />
                         </dd>
                     </div>
-                    {preview.arrivedYesterday && (
+                    {preview.arrivedEarlier && (
                         <p className="text-muted-foreground">
-                            Last night keeps the booked price.
+                            The nights before the booked arrival keep the booked
+                            price.
                         </p>
                     )}
                 </dl>

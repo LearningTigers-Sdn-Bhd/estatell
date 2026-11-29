@@ -82,7 +82,7 @@ export function UnitActionDialogs({
     // Set when Taxes paid elsewhere opens from the check-in Dialog, so saving goes back to check-in.
     const [fromCheckIn, setFromCheckIn] = useState(false);
     // Set when Change dates moved the arrival to yesterday and goes on to check in for last night.
-    const [arrivedYesterday, setArrivedYesterday] = useState(false);
+    const [arrivedEarlier, setArrivedEarlier] = useState(false);
     const canCheckIn = unit.actions.some((item) => item.key === 'check-in');
     const common = {
         reservationId,
@@ -97,12 +97,12 @@ export function UnitActionDialogs({
                 {...common}
                 onOpenChange={(open) => {
                     if (!open) {
-                        setArrivedYesterday(false);
+                        setArrivedEarlier(false);
                         onClose();
                     }
                 }}
                 open={action === 'check-in'}
-                arrivedYesterday={arrivedYesterday}
+                arrivedEarlier={arrivedEarlier}
                 paymentOptions={paymentOptions}
                 canAssignRoom={unit.actions.some(
                     (item) => item.key === 'move-room',
@@ -165,7 +165,7 @@ export function UnitActionDialogs({
                 onCheckIn={
                     canCheckIn
                         ? () => {
-                              setArrivedYesterday(true);
+                              setArrivedEarlier(true);
                               // Change dates fades out first (100 ms), so the two forms never overlap.
                               window.setTimeout(
                                   () => onChoose('check-in'),

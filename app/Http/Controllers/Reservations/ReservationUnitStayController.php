@@ -113,7 +113,7 @@ class ReservationUnitStayController extends Controller
 
     public function datesPreview(ChangeUnitDatesRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, UnitActionPreview $preview): JsonResponse
     {
-        return response()->json($preview->dates($unit, $request->arrival(), $request->departure()));
+        return response()->json($preview->dates($unit, $request->arrival(), $request->departure(), allowArrivedEarlier: true));
     }
 
     public function movePreview(MoveUnitPreviewRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, UnitActionPreview $preview): JsonResponse
@@ -330,6 +330,7 @@ class ReservationUnitStayController extends Controller
             $request->reason(),
             $request->expectedFee(),
             $request->restrictionOverrideReason(),
+            allowArrivedEarlier: true,
         );
 
         return $this->respond($property, $reservation, $result->refusal, $refusals, __('Dates changed.'), $result->unassignedNights > 0

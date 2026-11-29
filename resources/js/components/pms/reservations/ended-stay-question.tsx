@@ -68,18 +68,20 @@ function ArrivedAtField({
 }
 
 /**
- * Check in for last night when staff already said the guest came yesterday (Change dates with yesterday's arrival).
- * The two cards are not asked again: only the arrival time.
+ * Check in for a stay that ends today when staff already said when the guest came (Change dates with an earlier
+ * arrival). The two cards are not asked again: only the arrival time.
  */
-export function ArrivedYesterdayNote({
+export function ArrivedEarlierNote({
     id,
-    lastNight,
+    arrival,
+    nights,
     arrivedAt,
     onArrivedAtChange,
     error,
 }: {
     id: string;
-    lastNight: string;
+    arrival: string;
+    nights: number;
     arrivedAt: string;
     onArrivedAtChange: (value: string) => void;
     error?: string;
@@ -87,8 +89,10 @@ export function ArrivedYesterdayNote({
     return (
         <>
             <p className="text-sm text-muted-foreground">
-                Dates saved. Checking in for last night ({lastNight}). The night
-                is charged with its own date.
+                Dates saved. Checking in from {arrival}.{' '}
+                {nights === 1
+                    ? 'The night is charged with its own date.'
+                    : 'Each night is charged with its own date.'}
             </p>
             <ArrivedAtField
                 id={id}

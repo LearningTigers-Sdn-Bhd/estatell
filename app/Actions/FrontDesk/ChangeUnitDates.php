@@ -19,7 +19,7 @@ use App\Models\User;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\FreeUnits;
 use App\Services\Availability\NightAvailability;
-use App\Services\FrontDesk\ArrivedYesterday;
+use App\Services\FrontDesk\ArrivedEarlier;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Rates\Pricing\NightPrice;
 use App\Services\Rates\RateQuoteRequest;
@@ -43,14 +43,16 @@ class ChangeUnitDates
         private AddNightlyAddOnRows $addNightlyAddOnRows,
         private SyncReservationStatus $syncReservationStatus,
         private SyncBoatTripsToStay $syncBoatTripsToStay,
-        private ArrivedYesterday $arrivedYesterday,
+        private ArrivedEarlier $arrivedEarlier,
     ) {}
 
     /**
      * Change the dates of one unit. A Confirmed unit can change arrival and departure. A CheckedIn unit can change
      * only its departure, and not to a date before the business date. A Confirmed unit that arrives on the business
-     * date may move its arrival to the day before (`ArrivedYesterday`): that night copies the price and room or bed of
-     * the booked first night and skips the restriction check, as a past stay does. The unit row and its room type row are locked
+     * date may move its arrival one or two days back when it departs on the business date or later (`ArrivedEarlier`):
+     * those nights copy the price and room or bed of the booked first night and skip the restriction check, as a past
+     * stay does. Only the staff Change dates form passes `$allowArrivedEarlier`, so a channel modification, a stay move
+     * or a replay never moves an arrival into the past. The unit row and its room type row are locked
      * first. Every check runs before the first write, so a refusal writes and logs nothing.
      *
      * Nights that stay keep their stored prices, rate plan and room or bed: a rate change never touches an existing
@@ -75,8 +77,9 @@ class ChangeUnitDates
         ?string $reason = null,
         ?string $expectedFee = null,
         ?string $restrictionOverrideReason = null,
+        bool $allowArrivedEarlier = false,
     ): StayDatesResult {
-        return DB::transaction(function () use ($actor, $unit, $arrival, $departure, $doNotCharge, $reason, $expectedFee, $restrictionOverrideReason): StayDatesResult {
+        return DB::transaction(function () use ($actor, $unit, $arrival, $departure, $doNotCharge, $reason, $expectedFee, $restrictionOverrideReason, $allowArrivedEarlier): StayDatesResult {
             $locked = ReservationUnit::query()->lockForUpdate()->findOrFail($unit->id);
 
             if (! in_array($locked->status, [UnitStatus::Confirmed, UnitStatus::CheckedIn], true)) {
@@ -114,12 +117,18 @@ class ChangeUnitDates
                 if ($newDeparture->lt($businessDate)) {
                     return StayDatesResult::refused(UnitStayResult::REFUSAL_DEPARTURE_IN_PAST);
                 }
-            } elseif (! $newArrival->equalTo($oldArrival) && $newArrival->lt($businessDate) && ! $this->arrivedYesterday->applies($locked, $newArrival, $businessDate)) {
-                return StayDatesResult::refused(UnitStayResult::REFUSAL_ARRIVAL_IN_PAST);
+            } elseif (! $newArrival->equalTo($oldArrival) && $newArrival->lt($businessDate)) {
+                if (! $allowArrivedEarlier || ! $this->arrivedEarlier->applies($locked, $newArrival, $businessDate)) {
+                    return StayDatesResult::refused(UnitStayResult::REFUSAL_ARRIVAL_IN_PAST);
+                }
+
+                if ($this->arrivedEarlier->endedBeforeToday($newDeparture, $businessDate)) {
+                    return StayDatesResult::refused(UnitStayResult::REFUSAL_ENDED_BEFORE_TODAY);
+                }
             }
 
-            // A guest who came yesterday: that night copies the booked first night (price and room), so it is not quoted.
-            $template = $this->arrivedYesterday->applies($locked, $newArrival, $businessDate)
+            // A guest who came earlier: the nights before the booked arrival copy the booked first night (price and room), so they are not quoted.
+            $template = $allowArrivedEarlier && $this->arrivedEarlier->applies($locked, $newArrival, $businessDate)
                 ? $locked->nights()->orderBy('date')->first()
                 : null;
 
@@ -133,7 +142,7 @@ class ChangeUnitDates
             $addedNights = $this->addedNights($newArrival, $newDeparture, $oldArrival, $oldDeparture);
             $quotedNights = $template === null
                 ? $addedNights
-                : array_values(array_filter($addedNights, fn (CarbonImmutable $night): bool => ! $night->equalTo($newArrival)));
+                : array_values(array_filter($addedNights, fn (CarbonImmutable $night): bool => $night->gte($oldArrival)));
 
             if ($quotedNights !== []) {
                 $violations = $this->restrictionCheck->violations($ratePlan->id, $roomType->id, $template === null ? $newArrival : $oldArrival, $newDeparture);
@@ -291,7 +300,7 @@ class ChangeUnitDates
 
     /**
      * Create the added nights, and give each the room or bed of the nearest kept night when it is free. A guest who
-     * came yesterday (`$template`, the booked first night) gets that night with the template's price, and its room or
+     * came earlier (`$template`, the booked first night) gets the nights before the booked arrival with the template's price, and its room or
      * bed when no kept night is next to it.
      *
      * @param  list<CarbonImmutable>  $added

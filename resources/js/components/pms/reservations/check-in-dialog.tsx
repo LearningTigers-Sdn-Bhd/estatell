@@ -19,7 +19,7 @@ import {
     AuditPendingStrip,
 } from '@/components/pms/reservations/audit-pending';
 import {
-    ArrivedYesterdayNote,
+    ArrivedEarlierNote,
     EndedStayColumns,
     EndedStayQuestion,
 } from '@/components/pms/reservations/ended-stay-question';
@@ -61,7 +61,7 @@ type Props = {
     /** Opens Taxes paid elsewhere for the unit. Without it, the tax rows offer no link. */
     onWaiveTax?: () => void;
     /** Opened from Change dates after moving the arrival to yesterday: the guest came then, so the cards are skipped. */
-    arrivedYesterday?: boolean;
+    arrivedEarlier?: boolean;
     currency: App.Data.Property.CurrencyData | null;
 };
 
@@ -75,7 +75,7 @@ function CheckInForm({
     onAssignRoom,
     onNoShow,
     onWaiveTax,
-    arrivedYesterday = false,
+    arrivedEarlier = false,
     currency,
 }: Props) {
     useFormOptions(open, paymentOptions !== undefined, 'paymentOptions');
@@ -246,10 +246,11 @@ function CheckInForm({
                     <AuditPendingNote pending={preview.auditPending} />
                     <EndedStayColumns
                         question={
-                            endedStay !== null && arrivedYesterday ? (
-                                <ArrivedYesterdayNote
+                            endedStay !== null && arrivedEarlier ? (
+                                <ArrivedEarlierNote
                                     id="check-in"
-                                    lastNight={endedStay.lastNight}
+                                    arrival={endedStay.arrival}
+                                    nights={unit.nightCount}
                                     arrivedAt={data.arrived_at}
                                     onArrivedAtChange={(value) =>
                                         form.setData('arrived_at', value)
