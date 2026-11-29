@@ -47,6 +47,7 @@ rate_occupancy_prices     id, rate_id, adults, amount
 
 - Weekend and holiday prices are daily rates edited in bulk with the pricing form. No weekday arrays.
 - Any change records a channel sync range (see [ARI sync](../21-channels/04-ari-sync.md)). Not built yet: `SaveRates` and `ExtendRates` are the places to hook it when channels arrive.
+- Each `SaveRates` call logs one `rates.updated` entry that says what changed, for example "Rates updated: stop sell on · 27–30 Dec 2026 · 6 room types". It names prices when prices were sent, and a restriction only when it changed on at least one date. One room type shows its name, more show a count.
 - A room type stays in the `rates` table when a plan stops selling it. The rows return if the link is restored. Readers use only linked room types.
 
 ## Writing rates
