@@ -4,6 +4,7 @@ namespace App\Data\Transfers;
 
 use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Models\TransportCrewMember;
 use App\Models\UnitTransfer;
 use Spatie\LaravelData\Data;
 
@@ -54,8 +55,8 @@ class TransferRunRowData extends Data
             pax: $unit->adults + $unit->children,
             flightNumber: $transfer->flight_number,
             note: $transfer->note,
-            vehicleId: $transfer->transfer_vehicle_id,
-            driverId: $transfer->transfer_driver_id,
+            vehicleId: $transfer->transportRun?->boat_id,
+            driverId: $transfer->transportRun?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id,
         );
     }
 }

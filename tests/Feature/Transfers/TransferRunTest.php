@@ -48,15 +48,16 @@ test('ticked transfers go on one van run with one driver and one pick-up time, a
         'pickup_time' => '10:00',
     ])->assertSessionHas('inertia.flash_data.toast.message', '2 transfers put on the run.');
 
-    expect([$first->fresh()->transfer_vehicle_id, $first->fresh()->transfer_driver_id, $first->fresh()->pickup_time])->toBe([$fixture['van']->id, $fixture['driver']->id, '10:00:00'])
+    expect([...vanRunPicks($first), $first->fresh()->pickup_time])->toBe([$fixture['van']->id, $fixture['driver']->id, '10:00:00'])
+        ->and($first->fresh()->transport_run_id)->toBe($second->fresh()->transport_run_id)
         ->and($second->fresh()->pickup_time)->toBe('10:00:00')
-        ->and($third->fresh()->transfer_vehicle_id)->toBeNull()
+        ->and($third->fresh()->transport_run_id)->toBeNull()
         ->and(Activity::query()->where('event', 'reservation.transfer_assigned')->count())->toBe(2)
         ->and(Activity::query()->where('event', 'reservation.transfer_time_changed')->pluck('description')->all())->toBe(['Transfer in pick-up time 09:40 → 10:00.', 'Transfer in pick-up time 10:05 → 10:00.']);
 
     $this->put(transferRunUrl($fixture), ['transfer_ids' => [$third->id], 'transfer_vehicle_id' => $fixture['van']->id])->assertSessionHasNoErrors();
     expect($third->fresh()->pickup_time)->toBe('10:20:00')
-        ->and($third->fresh()->transfer_driver_id)->toBeNull();
+        ->and(vanRunPicks($third))->toBe([$fixture['van']->id, null]);
 });
 
 test('one refused transfer leaves the whole run unchanged', function () {
@@ -72,7 +73,7 @@ test('one refused transfer leaves the whole run unchanged', function () {
         ->assertSessionHas('inertia.flash_data.toast.message', 'A transfer is no longer on the run sheet. Reload the page.');
 
     expect($first->fresh()->pickup_time)->toBe('09:40:00')
-        ->and($first->fresh()->transfer_driver_id)->toBeNull()
+        ->and($first->fresh()->transport_run_id)->toBeNull()
         ->and(Activity::query()->whereIn('event', ['reservation.transfer_assigned', 'reservation.transfer_time_changed'])->count())->toBe(0);
 });
 

@@ -37,15 +37,10 @@ class AssignTransferRun
                 }
 
                 foreach ($transfers as $transfer) {
-                    $result = ($this->assign)($actor, $transfer, $vehicleId, $driverId);
-
-                    if ($result->isRefused()) {
-                        throw new TransferRunRefused((string) $result->refusal);
-                    }
-
+                    // The time first, so the transfer lands on the run of its new time.
                     if ($pickupTime !== null && substr($transfer->pickup_time, 0, 5) !== $pickupTime) {
                         $from = substr($transfer->pickup_time, 0, 5);
-                        $transfer->update(['pickup_time' => $pickupTime]);
+                        $transfer->update(['pickup_time' => $pickupTime.':00']);
 
                         activity()
                             ->performedOn($transfer->reservationUnit->reservation)
@@ -59,6 +54,12 @@ class AssignTransferRun
                                 'to' => $pickupTime,
                             ])
                             ->log(__(':direction pick-up time :from → :to.', ['direction' => $transfer->direction->label(), 'from' => $from, 'to' => $pickupTime]));
+                    }
+
+                    $result = ($this->assign)($actor, $transfer, $vehicleId, $driverId);
+
+                    if ($result->isRefused()) {
+                        throw new TransferRunRefused((string) $result->refusal);
                     }
                 }
 

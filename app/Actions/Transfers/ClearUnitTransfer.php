@@ -3,7 +3,9 @@
 namespace App\Actions\Transfers;
 
 use App\Enums\TransferDirection;
+use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
+use App\Models\TransportRun;
 use App\Models\UnitTransfer;
 use App\Models\User;
 use App\Services\Transfers\TransferAccess;
@@ -47,7 +49,12 @@ class ClearUnitTransfer
                     throw new TransferRefused((string) $charge->refusal);
                 }
 
+                $runId = $transfer->transport_run_id;
                 $transfer->delete();
+
+                if ($runId !== null && ! UnitTransfer::query()->where('transport_run_id', $runId)->exists()) {
+                    TransportRun::query()->whereKey($runId)->where('mode', TransportMode::Road->value)->delete();
+                }
 
                 activity()
                     ->performedOn($locked->reservation)

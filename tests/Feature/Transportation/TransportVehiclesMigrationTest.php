@@ -21,9 +21,9 @@ test('the migration copies boats and vans into one table, keeps boat ids and mov
         'property_id' => $property->id,
         'reservation_unit_id' => $fixture['unit']->id,
         'transfer_route_id' => $fixture['in']->id,
-        'transfer_vehicle_id' => $van->id,
     ]);
     atTransportMigration('2026_11_30_015219_create_transport_vehicles_table', function ($migration) use ($boat, $van, $transfer) {
+        DB::table('unit_transfers')->where('id', $transfer->id)->update(['transfer_vehicle_id' => $van->id]);
         $migration->down();
 
         expect(DB::table('boats')->where('id', $boat->id)->value('name'))->toBe('MV Kina 1')
@@ -47,7 +47,7 @@ test('the migration copies boats and vans into one table, keeps boat ids and mov
         ->and($copiedVan->name)->toBe('Van 1 (moved)')
         ->and($copiedVan->registration)->toBe('SA 1234 B')
         ->and($copiedVan->seats)->toBe(10)
-        ->and($transfer->fresh()?->transfer_vehicle_id)->toBe($copiedVan->id)
+        ->and(vanRunPicks($transfer)[0])->toBe($copiedVan->id)
         ->and($departure->fresh()?->default_boat_id)->toBe($boat->id);
 });
 

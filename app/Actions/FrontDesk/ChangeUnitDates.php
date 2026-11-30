@@ -4,6 +4,7 @@ namespace App\Actions\FrontDesk;
 
 use App\Actions\Boats\SyncBoatTripsToStay;
 use App\Actions\Reservations\SyncReservationStatus;
+use App\Actions\Transfers\SyncTransfersToStay;
 use App\Actions\Webhooks\TriggerWebhook;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
@@ -43,6 +44,7 @@ class ChangeUnitDates
         private AddNightlyAddOnRows $addNightlyAddOnRows,
         private SyncReservationStatus $syncReservationStatus,
         private SyncBoatTripsToStay $syncBoatTripsToStay,
+        private SyncTransfersToStay $syncTransfersToStay,
         private ArrivedEarlier $arrivedEarlier,
     ) {}
 
@@ -208,6 +210,7 @@ class ChangeUnitDates
             $previousDeparture = $locked->departure_date->toDateString();
             $locked->forceFill(['arrival_date' => $newArrival, 'departure_date' => $newDeparture])->save();
             ($this->syncBoatTripsToStay)($locked, $oldArrival->toDateString(), $oldDeparture->toDateString());
+            ($this->syncTransfersToStay)($locked);
             event(ReservationChanged::forUnit($locked, $previousArrival, $previousDeparture));
 
             $unassigned = $this->addNights($locked, $roomType, $addedNights, $prices, $template);

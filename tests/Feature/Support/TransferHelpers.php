@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Transfers\PlaceTransferOnRun;
 use App\Enums\ChargingUnit;
 use App\Enums\UnitStatus;
 use App\Features\Transfers;
@@ -10,6 +11,7 @@ use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\TransferRoute;
+use App\Models\UnitTransfer;
 use App\Models\User;
 use Laravel\Pennant\Feature;
 
@@ -64,4 +66,24 @@ function transferFixture(bool $featureOn = true): array
 function transferSetUrl(array $fixture, ReservationUnit $unit, string $direction): string
 {
     return route('reservations.units.transfers.set', ['property' => $fixture['property']->code, 'reservation' => $unit->reservation_id, 'unit' => $unit->id, 'direction' => $direction]);
+}
+
+/** Put a transfer on the van run of this vehicle and driver, as the run sheet does. */
+function putOnVanRun(UnitTransfer $transfer, ?int $vehicleId, ?int $driverId): UnitTransfer
+{
+    app(PlaceTransferOnRun::class)($transfer, $vehicleId, $driverId);
+
+    return $transfer->refresh();
+}
+
+/**
+ * The vehicle and driver (in charge) of a transfer's van run.
+ *
+ * @return array{0: int|null, 1: int|null}
+ */
+function vanRunPicks(UnitTransfer $transfer): array
+{
+    $run = $transfer->fresh()?->transportRun;
+
+    return [$run?->boat_id, $run?->crew->first(fn ($member): bool => (bool) $member->pivot->in_charge)?->id];
 }

@@ -37,7 +37,7 @@ class ReservationTransfers
         $transfers = UnitTransfer::query()
             ->where('property_id', $property->id)
             ->whereIn('reservation_unit_id', $unitIds)
-            ->with(['transferRoute', 'transferVehicle', 'transferDriver'])
+            ->with(['transferRoute', 'transportRun.vehicle', 'transportRun.crew'])
             ->get()
             ->keyBy(fn (UnitTransfer $transfer): string => $transfer->reservation_unit_id.'-'.$transfer->direction->value);
 

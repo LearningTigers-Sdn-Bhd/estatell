@@ -159,13 +159,12 @@ test('the routes need the feature, the manage permission and the property', func
 
 test('the Transfers tab lists both directions of each room, with the set transfer and the routes', function () {
     $fixture = transferFixture();
-    UnitTransfer::factory()->create([
+    putOnVanRun(UnitTransfer::factory()->create([
         'property_id' => $fixture['property']->id,
         'reservation_unit_id' => $fixture['unit']->id,
         'transfer_route_id' => $fixture['in']->id,
         'flight_number' => 'AK 6231',
-        'transfer_driver_id' => TransportCrewMember::factory()->driver()->for($fixture['property'])->create(['name' => 'Ah Seng', 'works_for' => 'Kina Tours'])->id,
-    ]);
+    ]), null, TransportCrewMember::factory()->driver()->for($fixture['property'])->create(['name' => 'Ah Seng', 'works_for' => 'Kina Tours'])->id);
 
     $this->actingAs($fixture['owner'])
         ->get(route('reservations.transfers', [$fixture['property']->code, $fixture['reservation']->id]))
@@ -211,8 +210,7 @@ test('the run sheet lists the transfers of a date by pick-up time, and staff ass
     $this->put(route('transfers.assign', [$fixture['property']->code, $in->id]), ['transfer_vehicle_id' => $vehicle->id, 'transfer_driver_id' => $driver->id])
         ->assertRedirect();
 
-    expect($in->refresh()->transfer_vehicle_id)->toBe($vehicle->id)
-        ->and($in->transfer_driver_id)->toBe($driver->id)
+    expect(vanRunPicks($in))->toBe([$vehicle->id, $driver->id])
         ->and(Activity::query()->where('event', 'reservation.transfer_assigned')->count())->toBe(1);
 });
 
@@ -224,7 +222,7 @@ test('assigning refuses a vehicle of another property and a transfer of another 
         ->put(route('transfers.assign', [$fixture['property']->code, $transfer->id]), ['transfer_vehicle_id' => TransportVehicle::factory()->road()->create()->id])
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Pick an available vehicle.']);
 
-    expect($transfer->refresh()->transfer_vehicle_id)->toBeNull();
+    expect(vanRunPicks($transfer))->toBe([null, null]);
 
     $other = transferFixture();
     $otherTransfer = UnitTransfer::factory()->create(['property_id' => $other['property']->id, 'reservation_unit_id' => $other['unit']->id, 'transfer_route_id' => $other['in']->id]);

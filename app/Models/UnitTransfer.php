@@ -26,12 +26,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $flight_number
  * @property int|null $bags
  * @property string|null $note
- * @property int|null $transfer_vehicle_id
- * @property int|null $transfer_driver_id
+ * @property int|null $transport_run_id The van run: its vehicle and driver. Null when neither is set.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'reservation_unit_id', 'direction', 'mode', 'transfer_route_id', 'pickup_time', 'flight_number', 'bags', 'note', 'transfer_vehicle_id', 'transfer_driver_id'])]
+#[Fillable(['property_id', 'reservation_unit_id', 'direction', 'mode', 'transfer_route_id', 'pickup_time', 'flight_number', 'bags', 'note', 'transport_run_id'])]
 class UnitTransfer extends Model
 {
     /** @use HasFactory<UnitTransferFactory> */
@@ -55,16 +54,10 @@ class UnitTransfer extends Model
         return $this->belongsTo(TransferRoute::class);
     }
 
-    /** @return BelongsTo<TransportVehicle, $this> */
-    public function transferVehicle(): BelongsTo
+    /** @return BelongsTo<TransportRun, $this> The van run, which holds the vehicle and the driver (in charge). */
+    public function transportRun(): BelongsTo
     {
-        return $this->belongsTo(TransportVehicle::class);
-    }
-
-    /** @return BelongsTo<TransportCrewMember, $this> */
-    public function transferDriver(): BelongsTo
-    {
-        return $this->belongsTo(TransportCrewMember::class);
+        return $this->belongsTo(TransportRun::class);
     }
 
     /** @return HasMany<UnitTransferAddOn, $this> The charge add-on rows this transfer created. */

@@ -5,13 +5,14 @@ namespace App\Data\Transfers;
 use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
 use App\Models\ReservationUnit;
+use App\Models\TransportCrewMember;
 use App\Models\UnitTransfer;
 use Spatie\LaravelData\Data;
 
 /**
  * One row of the reservation Transfers tab: a unit and a direction, and its transfer when set (otherwise the transfer
  * fields are null). `date` is the unit's arrival date (In) or departure date (Out). Load the transfer with
- * `transferRoute`, `transferVehicle` and `transferDriver`.
+ * `transferRoute`, `transportRun.vehicle` and `transportRun.crew`.
  */
 class UnitTransferRowData extends Data
 {
@@ -36,7 +37,7 @@ class UnitTransferRowData extends Data
 
     public static function fromUnit(ReservationUnit $unit, string $unitLabel, TransferDirection $direction, ?UnitTransfer $transfer, bool $canEdit): self
     {
-        $driver = $transfer?->transferDriver;
+        $driver = $transfer?->transportRun?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge);
 
         return new self(
             unitId: $unit->id,
@@ -52,7 +53,7 @@ class UnitTransferRowData extends Data
             flightNumber: $transfer?->flight_number,
             bags: $transfer?->bags,
             note: $transfer?->note,
-            vehicle: $transfer?->transferVehicle?->name,
+            vehicle: $transfer?->transportRun?->vehicle?->name,
             driver: $driver === null ? null : ($driver->works_for === null ? $driver->name : "{$driver->name} ({$driver->works_for})"),
             canEdit: $canEdit,
         );

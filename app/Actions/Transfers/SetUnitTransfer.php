@@ -5,6 +5,7 @@ namespace App\Actions\Transfers;
 use App\Data\Transfers\UnitTransferInputData;
 use App\Models\ReservationUnit;
 use App\Models\TransferRoute;
+use App\Models\TransportCrewMember;
 use App\Models\UnitTransfer;
 use App\Models\User;
 use App\Services\Transfers\TransferAccess;
@@ -15,6 +16,7 @@ class SetUnitTransfer
     public function __construct(
         private TransferAccess $transferAccess,
         private SyncTransferCharge $syncTransferCharge,
+        private PlaceTransferOnRun $placeOnRun,
     ) {}
 
     /**
@@ -58,6 +60,7 @@ class SetUnitTransfer
         $note = filled($data->note) ? trim((string) $data->note) : null;
 
         $existing = UnitTransfer::query()
+            ->with('transportRun.crew')
             ->where('reservation_unit_id', $locked->id)
             ->where('direction', $data->direction->value)
             ->first();
@@ -80,6 +83,15 @@ class SetUnitTransfer
                 'bags' => $data->bags,
             ],
         );
+
+        // A van run is of one pick-up time: a transfer on one moves to the run of its new time, with the same picks.
+        if ($existing?->transportRun !== null) {
+            ($this->placeOnRun)(
+                $transfer,
+                $existing->transportRun->boat_id,
+                $existing->transportRun->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id,
+            );
+        }
 
         $charge = $chargeChanges
             ? ($this->syncTransferCharge)($actor, $locked, $transfer, $route, $data->mode)

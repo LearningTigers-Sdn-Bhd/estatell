@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @property int $id
  * @property int $property_id
- * @property TransportMode $mode Boat until van runs are stored.
+ * @property TransportMode $mode Boat for a sailing, Road for a van run.
  * @property CarbonImmutable $date
  * @property SailingKind $kind
  * @property BoatDirection|null $direction
@@ -79,6 +79,18 @@ class TransportRun extends Model
     public function boat(): BelongsTo
     {
         return $this->belongsTo(TransportVehicle::class);
+    }
+
+    /** @return BelongsTo<TransportVehicle, $this> The same vehicle as `boat()`, named for van runs. */
+    public function vehicle(): BelongsTo
+    {
+        return $this->belongsTo(TransportVehicle::class, 'boat_id');
+    }
+
+    /** @return HasMany<UnitTransfer, $this> The transfers on this van run. */
+    public function transfers(): HasMany
+    {
+        return $this->hasMany(UnitTransfer::class);
     }
 
     /**

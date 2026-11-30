@@ -38,15 +38,15 @@ function transferManifestFixture(): array
         'children' => 0,
         ...$attributes,
     ]);
-    $transfer = fn (ReservationUnit $unit, array $attributes): UnitTransfer => UnitTransfer::factory()->create([
+    $transfer = fn (ReservationUnit $unit, array $attributes, ?int $vehicleId = null, ?int $driverId = null): UnitTransfer => putOnVanRun(UnitTransfer::factory()->create([
         'property_id' => $property->id,
         'reservation_unit_id' => $unit->id,
         'transfer_route_id' => $fixture['in']->id,
         ...$attributes,
-    ]);
+    ]), $vehicleId, $driverId);
 
-    $fixture['afternoon'] = $transfer($fixture['unit'], ['pickup_time' => '14:00', 'transfer_vehicle_id' => $vehicle->id, 'transfer_driver_id' => $driver->id, 'flight_number' => 'AK 6231']);
-    $fixture['leaving'] = $transfer($unit(['arrival_date' => '2026-10-18', 'departure_date' => '2026-10-20', 'adults' => 4]), ['direction' => 'out', 'transfer_route_id' => $fixture['out']->id, 'pickup_time' => '11:00', 'transfer_vehicle_id' => $vehicle->id, 'transfer_driver_id' => $driver->id]);
+    $fixture['afternoon'] = $transfer($fixture['unit'], ['pickup_time' => '14:00', 'flight_number' => 'AK 6231'], $vehicle->id, $driver->id);
+    $fixture['leaving'] = $transfer($unit(['arrival_date' => '2026-10-18', 'departure_date' => '2026-10-20', 'adults' => 4]), ['direction' => 'out', 'transfer_route_id' => $fixture['out']->id, 'pickup_time' => '11:00'], $vehicle->id, $driver->id);
     $fixture['morning'] = $transfer($unit(['arrival_date' => '2026-10-20', 'departure_date' => '2026-10-22', 'adults' => 1]), ['pickup_time' => '09:00']);
     $transfer($unit(['arrival_date' => '2026-10-20', 'departure_date' => '2026-10-22', 'adults' => 2, 'status' => UnitStatus::Cancelled]), ['pickup_time' => '08:00']);
     $transfer($fixture['unit'], ['direction' => 'out', 'transfer_route_id' => $fixture['out']->id, 'pickup_time' => '07:00']);
@@ -160,7 +160,7 @@ test('the export query count does not grow with the number of transfers', functi
 
     foreach (range(1, 5) as $index) {
         $unit = ReservationUnit::factory()->for($fixture['reservation'])->create(['property_id' => $fixture['property']->id, 'arrival_date' => '2026-10-20', 'departure_date' => '2026-10-21', 'status' => UnitStatus::Confirmed]);
-        UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $unit->id, 'transfer_route_id' => $fixture['in']->id, 'transfer_driver_id' => TransportCrewMember::factory()->driver()->for($fixture['property'])->create()->id]);
+        putOnVanRun(UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $unit->id, 'transfer_route_id' => $fixture['in']->id]), null, TransportCrewMember::factory()->driver()->for($fixture['property'])->create()->id);
     }
 
     expect($count())->toBe($few);

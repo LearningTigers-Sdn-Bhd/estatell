@@ -33,8 +33,7 @@ unit_transfers     id, property_id, reservation_unit_id → reservation_units (c
                    direction (TransferDirection), mode (TransferMode),
                    transfer_route_id → transfer_routes (restrict), pickup_time time,
                    flight_number ≤ 10 null, bags 0–99 null (added 2026-11-25), note ≤ 200 null,
-                   transfer_vehicle_id null → transport_vehicles (restrict),
-                   transfer_driver_id null → transport_crew (restrict), timestamps
+                   transport_run_id null → transport_runs (null on delete), timestamps
                    UNIQUE (reservation_unit_id, direction)
 
 unit_transfer_add_ons  id, unit_transfer_id → unit_transfers (cascade),
@@ -168,11 +167,13 @@ The run sheet for the drivers, as a file. It is **not a page**: staff export it 
 
 ## Vans board
 
-Built 2026-11-25 (Tanini 5.3 and 5.5). A **run** is the transfers that share a vehicle, a pick-up time and a route: one van trip. There is no runs table; a run follows from each transfer's vehicle and pick-up time.
+Built 2026-11-25 (Tanini 5.3 and 5.5). A **run** is one van trip: a row of `transport_runs` with mode road, holding the date, direction, pick-up time (`leaves_at`), vehicle (`boat_id`) and driver (in charge in `transport_run_crew`). Stored since 2026-11-30; before that it was worked out from each transfer's vehicle and pick-up time.
+
+- **Placing.** `PlaceTransferOnRun` puts a transfer on the run of its date, direction, pick-up time, vehicle and driver, adding the run when there is none, and removes a run left with no transfer. With no vehicle and no driver the transfer is on no run. `AssignTransfer` and `AssignTransferRun` call it, `SetUnitTransfer` calls it when a transfer on a run changes route or time, `ClearUnitTransfer` removes an emptied run, and `SyncTransfersToStay` (called by `ChangeUnitDates`, `ProcessEarlyDeparture` and `CheckOutAsDayUse`) moves transfers to the run of their new date.
 
 - **Put on a van.** On the run sheet (List view), staff with `reservations.manage` tick transfers and press **Put on a van**. The Dialog sets one **Vehicle**, one **Driver** and, optionally, one **Pick-up time** for all of them, and warns "11 pax on 10 seats" before saving. `AssignTransferRun` runs `AssignTransfer` on each, so the same availability checks apply; a new time keeps the charge and logs `reservation.transfer_time_changed` ("Transfer in pick-up time 09:40 → 10:00."). One refusal rolls every change back. An id of another property is refused as `transfer_not_found`.
 - **Vans view.** A List / Vans toggle on the run sheet. Vans shows one card per available vehicle (and any turned-off vehicle with a run): its runs by time with the end time (pick-up plus the longest route time), the route, pax against seats, the driver and the guests. A run over the seats shows its pax in `warning`. Two runs of one van that overlap in time each show "Overlaps another run of this van"; a run with no route time overlaps only a run at the same minute. A **No van yet** card lists the transfers without a vehicle. A van with no run reads "Free all day".
-- The grouping is display only, in the browser (`resources/js/lib/transfer-runs.ts`, with unit tests). The Transfer manifest already prints one section per vehicle and driver.
+- The Vans board still groups the rows in the browser (`resources/js/lib/transfer-runs.ts`, with unit tests); it reads stored runs with the Runs board (step 10 of [Transportation](07-transportation.md)). The Transfer manifest already prints one section per vehicle and driver.
 
 ## Routes
 
