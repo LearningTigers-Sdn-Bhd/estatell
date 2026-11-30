@@ -27,7 +27,7 @@ class BoatTimeLabel
 
         $time = substr($direction === BoatDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
 
-        return match ($trip->mode) {
+        return match ($trip->charge_type) {
             BoatMode::Scheduled => __(':time boat', ['time' => $time]),
             BoatMode::Charter => __('Charter :time', ['time' => $time]),
             BoatMode::Own => __('Own :time', ['time' => $time]),

@@ -20,7 +20,7 @@ class ResyncBoatFares
     {
         $trips = UnitBoatTrip::query()
             ->where('reservation_unit_id', $unit->id)
-            ->where('mode', BoatMode::Scheduled)
+            ->where('charge_type', BoatMode::Scheduled)
             ->with(['boatDeparture', 'addOns.unitAddOn'])
             ->orderBy('id')
             ->get();

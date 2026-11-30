@@ -41,9 +41,9 @@ class CopyableBoatTrips
             ->sortBy(fn (UnitBoatTrip $trip): int => $trip->direction === BoatDirection::In ? 0 : 1);
 
         foreach ($trips as $trip) {
-            if (! $trip->mode->needsDeparture()) {
+            if (! $trip->charge_type->needsDeparture()) {
                 $time = substr($trip->direction === BoatDirection::In ? $first->arrival_time : $first->departure_time, 0, 5);
-                $result['trips'][] = new BoatTripData($trip->direction, $trip->mode, null, $time, $trip->note);
+                $result['trips'][] = new BoatTripData($trip->direction, $trip->charge_type, null, $time, $trip->note);
 
                 continue;
             }
@@ -58,7 +58,7 @@ class CopyableBoatTrips
                 continue;
             }
 
-            $result['trips'][] = new BoatTripData($trip->direction, $trip->mode, $departure->id, null, $trip->note);
+            $result['trips'][] = new BoatTripData($trip->direction, $trip->charge_type, $departure->id, null, $trip->note);
         }
 
         return $result;

@@ -74,7 +74,7 @@ class ClearBoatTrip
                 'property_id' => $locked->property_id,
                 'reservation_unit_id' => $locked->id,
                 'direction' => $direction->value,
-                'mode' => $trip->mode->value,
+                'mode' => $trip->charge_type->value,
             ])
             ->log('Boat trip cleared');
 

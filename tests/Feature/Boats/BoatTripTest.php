@@ -109,7 +109,7 @@ test('a scheduled boat in sets the trip, the unit arrival time and logs the trip
     expect($result->isRefused())->toBeFalse();
     $trip = UnitBoatTrip::query()->sole();
     expect($trip->boat_departure_id)->toBe($fixture['in']->id)
-        ->and($trip->mode)->toBe(BoatMode::Scheduled)
+        ->and($trip->charge_type)->toBe(BoatMode::Scheduled)
         ->and($fixture['unit']->refresh()->arrival_time)->toBe('09:45:00');
 
     $activity = Activity::query()->where('event', 'reservation.boat_trip_set')->sole();
@@ -133,7 +133,7 @@ test('a charter trip takes the typed time and keeps no departure', function () {
 
     expect($result->isRefused())->toBeFalse();
     expect(UnitBoatTrip::query()->sole())
-        ->mode->toBe(BoatMode::Charter)
+        ->charge_type->toBe(BoatMode::Charter)
         ->boat_departure_id->toBeNull()
         ->note->toBe('Private transfer');
     expect($fixture['unit']->refresh()->arrival_time)->toBe('10:30:00');

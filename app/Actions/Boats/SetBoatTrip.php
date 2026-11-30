@@ -131,7 +131,7 @@ class SetBoatTrip
         };
 
         $unchanged = $existing !== null
-            && $existing->mode === $data->mode
+            && $existing->charge_type === $data->mode
             && $existing->boat_departure_id === $boatDepartureId
             && (! $data->pickedSailing || $existing->boat_sailing_id === $boatSailingId)
             && $existing->note === $note
@@ -142,7 +142,7 @@ class SetBoatTrip
         }
 
         $otherBoat = $existing !== null && (
-            $existing->mode !== $data->mode
+            $existing->charge_type !== $data->mode
             || $existing->boat_departure_id !== $boatDepartureId
             || ($data->pickedSailing && $existing->boat_sailing_id !== $boatSailingId)
         );
@@ -151,7 +151,7 @@ class SetBoatTrip
             ['reservation_unit_id' => $locked->id, 'direction' => $data->direction->value],
             [
                 'property_id' => $locked->property_id,
-                'mode' => $data->mode->value,
+                'charge_type' => $data->mode->value,
                 'boat_departure_id' => $boatDepartureId,
                 'note' => $note,
                 ...($otherBoat ? ['ticked_at' => null, 'ticked_by' => null, 'boat_sailing_id' => null] : []),

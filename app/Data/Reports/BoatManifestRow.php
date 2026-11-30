@@ -180,7 +180,7 @@ class BoatManifestRow extends Data implements ReportRow
         $reservation = $unit->reservation;
         $occupant = ($unit->guests->firstWhere('is_primary', true) ?? $unit->guests->first())->guest ?? $reservation->booker;
         $departure = $trip->boatDeparture;
-        $isScheduled = $trip->mode === BoatMode::Scheduled && $departure !== null && $sailing !== null;
+        $isScheduled = $trip->charge_type === BoatMode::Scheduled && $departure !== null && $sailing !== null;
 
         $time = substr($trip->direction === BoatDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
 
@@ -188,7 +188,7 @@ class BoatManifestRow extends Data implements ReportRow
             key: $trip->id,
             departure: $isScheduled
                 ? $sailing['times']
-                : ($trip->mode === BoatMode::Charter ? __('Charter :time', ['time' => $time]) : __('Own :time', ['time' => $time])),
+                : ($trip->charge_type === BoatMode::Charter ? __('Charter :time', ['time' => $time]) : __('Own :time', ['time' => $time])),
             unit: $room ?? $unit->roomType->name,
             lead_guest: $occupant->full_name,
             agent: self::agentOf($unit),
@@ -201,10 +201,10 @@ class BoatManifestRow extends Data implements ReportRow
             boat_departure_id: $isScheduled ? $departure->id : null,
             seats: $isScheduled ? $sailing['seats'] : null,
             direction: $trip->direction->value,
-            boat: $isScheduled ? $sailing['boat'] : $trip->mode->label(),
+            boat: $isScheduled ? $sailing['boat'] : $trip->charge_type->label(),
             crew: $isScheduled ? $sailing['crew'] : null,
             ticked: $trip->ticked_at !== null,
-            mode: $trip->mode->value,
+            mode: $trip->charge_type->value,
             sailing_key: $isScheduled ? $sailing['key'] : null,
             sailing_title: $isScheduled ? $sailing['title'] : null,
             reservation_id: $unit->reservation_id,

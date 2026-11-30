@@ -560,7 +560,7 @@ test('the early departure Action moves the Boat out trip with the new date, and 
         ->and($out->refresh()->boat_sailing_id)->toBeNull()
         ->and($setup['unit']->refresh()->departure_time)->toBe('08:00:00');
 
-    $out->forceFill(['mode' => BoatMode::Charter, 'boat_departure_id' => null])->save();
+    $out->forceFill(['charge_type' => BoatMode::Charter, 'boat_departure_id' => null])->save();
     $setup['unit']->forceFill(['departure_time' => '11:30:00'])->save();
 
     app(ProcessEarlyDeparture::class)($setup['actor'], $setup['unit'], today()->addDays(2)->toImmutable(), applyPolicy: false);

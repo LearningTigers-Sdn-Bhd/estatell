@@ -38,7 +38,7 @@ class SyncBoatTripsToStay
 
             $trip->forceFill(['boat_sailing_id' => null, 'ticked_at' => null, 'ticked_by' => null])->save();
 
-            if ($trip->mode !== BoatMode::Scheduled || $trip->boatDeparture === null
+            if ($trip->charge_type !== BoatMode::Scheduled || $trip->boatDeparture === null
                 || ! in_array($unit->status, $trip->direction->unitStatuses(), true)) {
                 continue;
             }

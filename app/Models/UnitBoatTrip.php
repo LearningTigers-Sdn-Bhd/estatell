@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportMode;
 use Carbon\CarbonImmutable;
 use Database\Factories\UnitBoatTripFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,7 +20,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $property_id
  * @property int $reservation_unit_id
  * @property BoatDirection $direction
- * @property BoatMode $mode
+ * @property TransportMode $mode Always boat: land transfers join the table as road legs next.
+ * @property BoatMode $charge_type
  * @property int|null $boat_departure_id What was booked.
  * @property int|null $boat_sailing_id The boat it goes on; null is the date's main sailing of the departure.
  * @property string|null $note
@@ -28,7 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'reservation_unit_id', 'direction', 'mode', 'boat_departure_id', 'boat_sailing_id', 'note', 'ticked_at', 'ticked_by'])]
+#[Fillable(['property_id', 'reservation_unit_id', 'direction', 'charge_type', 'boat_departure_id', 'boat_sailing_id', 'note', 'ticked_at', 'ticked_by'])]
 class UnitBoatTrip extends Model
 {
     /** @use HasFactory<UnitBoatTripFactory> */
@@ -36,12 +38,16 @@ class UnitBoatTrip extends Model
 
     protected $table = 'unit_transport_legs';
 
+    /** @var array<string, string> */
+    protected $attributes = ['mode' => 'boat'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'direction' => BoatDirection::class,
-            'mode' => BoatMode::class,
+            'mode' => TransportMode::class,
+            'charge_type' => BoatMode::class,
             'ticked_at' => 'datetime',
         ];
     }

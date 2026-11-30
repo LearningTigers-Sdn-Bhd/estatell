@@ -430,7 +430,7 @@ test('the departures page counts the bookings whose upcoming trips use each depa
     $past = ReservationUnit::factory()->for($reservation)->create(['property_id' => $property->id, 'arrival_date' => '2026-10-05', 'departure_date' => '2026-10-08']);
 
     foreach ([$unitA, $unitB, $past] as $unit) {
-        UnitBoatTrip::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'direction' => BoatDirection::In, 'mode' => BoatMode::Scheduled, 'boat_departure_id' => $departure->id]);
+        UnitBoatTrip::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'direction' => BoatDirection::In, 'charge_type' => BoatMode::Scheduled, 'boat_departure_id' => $departure->id]);
     }
 
     $this->actingAs($owner)

@@ -130,7 +130,7 @@ One commit each, on `refactor/transportation`. Steps 3–7e change the data laye
 | 6   | `refactor(transportation): turn boat sailings into runs`                         | `boat_sailings`, `boat_sailing_crew` (renamed). Done                                                        |
 | 6b  | `refactor(transportation): store van runs`                                       | Van and driver on each transfer. Done                                                                       |
 | 7a  | `refactor(transportation): rename boat trips to legs`                            | `unit_boat_trips`, `boat_trip_add_ons` (renamed). Done                                                      |
-| 7b  | `refactor(transportation): give legs a mode and a charge type`                   | `unit_transport_legs.mode` (BoatMode) renamed `charge_type`; `mode` boat on every row                       |
+| 7b  | `refactor(transportation): give legs a mode and a charge type`                   | `unit_transport_legs.mode` (BoatMode) renamed `charge_type`; `mode` boat on every row. Done                 |
 | 7c  | `refactor(transportation): move transfers onto legs`                             | `unit_transfers`, `unit_transfer_add_ons`                                                                   |
 | 7d  | `refactor(transportation): one charge type and one direction enum`               | `BoatMode`, `TransferMode`, `BoatDirection`, `TransferDirection`                                            |
 | 7e  | `refactor(transportation): rename the leg and run columns`                       | `boat_departure_id`, `boat_sailing_id`, `transfer_route_id`, `unit_boat_trip_id`                            |

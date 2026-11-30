@@ -74,7 +74,7 @@ test('charter and own boat need a time, and a booking without one says so', func
 
     expect(substr($unit->arrival_time, 0, 5))->toBe('09:15')
         ->and(substr($unit->departure_time, 0, 5))->toBe('14:00')
-        ->and(UnitBoatTrip::query()->where('direction', 'in')->sole()->mode)->toBe(BoatMode::Own);
+        ->and(UnitBoatTrip::query()->where('direction', 'in')->sole()->charge_type)->toBe(BoatMode::Own);
 });
 
 test('boats are ignored at a property that does not use them', function () {

@@ -46,9 +46,9 @@ class UnitBoatTripData extends Data
 
         $departure = $trip->boatDeparture;
         $available = $departure !== null && $departure->active;
-        $time = $trip->mode->needsDeparture() ? null : substr($direction === BoatDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
+        $time = $trip->charge_type->needsDeparture() ? null : substr($direction === BoatDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
 
-        $parts = [$trip->mode->label()];
+        $parts = [$trip->charge_type->label()];
 
         if ($departure !== null) {
             $parts[] = substr($departure->leaves_at, 0, 5).($departure->pickup_point !== null ? ' '.$departure->pickup_point : '').' → '.substr($departure->arrives_at, 0, 5);
@@ -66,8 +66,8 @@ class UnitBoatTripData extends Data
 
         return new self(
             direction: $direction,
-            mode: $trip->mode,
-            modeLabel: $trip->mode->label(),
+            mode: $trip->charge_type,
+            modeLabel: $trip->charge_type->label(),
             boatDepartureId: $trip->boat_departure_id,
             departureAvailable: $available,
             time: $time,
@@ -75,7 +75,7 @@ class UnitBoatTripData extends Data
             summary: implode(' · ', $parts),
             short: match (true) {
                 $departure !== null => __(':time boat', ['time' => substr($departure->leaves_at, 0, 5)]),
-                $trip->mode === BoatMode::Charter => __('Charter :time', ['time' => $time]),
+                $trip->charge_type === BoatMode::Charter => __('Charter :time', ['time' => $time]),
                 default => __('Own :time', ['time' => $time]),
             },
         );

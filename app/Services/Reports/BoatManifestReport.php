@@ -77,7 +77,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
                 function (ReservationUnit $unit, ?string $room) use ($tripByUnit, $direction, $sailings, $extras, &$positions): BoatManifestRow {
                     $trip = $tripByUnit[$unit->id];
                     $time = $direction === BoatDirection::In ? $unit->arrival_time : $unit->departure_time;
-                    $sailing = $trip->mode === BoatMode::Scheduled ? $this->dateSailings->sailingOf($trip, $sailings, $extras) : null;
+                    $sailing = $trip->charge_type === BoatMode::Scheduled ? $this->dateSailings->sailingOf($trip, $sailings, $extras) : null;
                     $positions[$trip->id] = $this->position($trip, $time, $sailing);
 
                     return BoatManifestRow::fromModel($trip, $unit, $room, $sailing === null ? null : $this->sailingDetails($sailing));
@@ -396,6 +396,6 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
             return [0, $sailing->leavesAt, $sailing->sortId(), $trip->id];
         }
 
-        return [$trip->mode === BoatMode::Charter ? 1 : 2, $unitTime, 0, $trip->id];
+        return [$trip->charge_type === BoatMode::Charter ? 1 : 2, $unitTime, 0, $trip->id];
     }
 }

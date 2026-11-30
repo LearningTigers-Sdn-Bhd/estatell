@@ -133,7 +133,7 @@ test('a booking with a charter boat out sends the typed time and the note to eve
         ->assertSessionHasNoErrors();
 
     expect(UnitBoatTrip::query()->sole())
-        ->mode->toBe(BoatMode::Charter)
+        ->charge_type->toBe(BoatMode::Charter)
         ->note->toBe('Private transfer')
         ->and(ReservationUnit::query()->sole()->departure_time)->toBe('12:30:00');
 });
@@ -255,7 +255,7 @@ test('add unit copies a charter boat out with its time and note', function () {
         ])
         ->assertSessionHasNoErrors();
 
-    $copied = UnitBoatTrip::query()->where('direction', BoatDirection::Out)->where('mode', BoatMode::Charter)->get();
+    $copied = UnitBoatTrip::query()->where('direction', BoatDirection::Out)->where('charge_type', BoatMode::Charter)->get();
 
     expect($copied)->toHaveCount(2)
         ->and($copied->pluck('note')->unique()->all())->toBe(['Private transfer'])

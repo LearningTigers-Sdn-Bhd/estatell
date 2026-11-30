@@ -269,15 +269,15 @@ class HouseStatusReport implements HasPrintView, HasSections, HasTotals, Report
             return ['key' => 'not-set', 'label' => __('Boat not set'), 'order' => [2, '', ''], 'warning' => true];
         }
 
-        if ($trip->mode === BoatMode::Scheduled && $trip->boatDeparture !== null) {
+        if ($trip->charge_type === BoatMode::Scheduled && $trip->boatDeparture !== null) {
             $leaves = substr($trip->boatDeparture->leaves_at, 0, 5);
 
             return ['key' => 'departure:'.$trip->boatDeparture->id, 'label' => $direction->label().' · '.$leaves, 'order' => [0, $leaves, $direction->value]];
         }
 
-        $mode = $trip->mode === BoatMode::Charter ? __('Charter') : __('Own boat');
+        $mode = $trip->charge_type === BoatMode::Charter ? __('Charter') : __('Own boat');
 
-        return ['key' => $trip->mode->value.':'.$direction->value, 'label' => $mode.' · '.mb_strtolower($word), 'order' => [1, $direction->value, $trip->mode->value]];
+        return ['key' => $trip->charge_type->value.':'.$direction->value, 'label' => $mode.' · '.mb_strtolower($word), 'order' => [1, $direction->value, $trip->charge_type->value]];
     }
 
     private function label(?Room $room, RoomType $roomType): string

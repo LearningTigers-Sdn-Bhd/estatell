@@ -68,7 +68,7 @@ function houseStatusTrip(ReservationUnit $unit, BoatDirection $direction, ?BoatD
         'property_id' => $unit->property_id,
         'reservation_unit_id' => $unit->id,
         'direction' => $direction,
-        'mode' => $mode,
+        'charge_type' => $mode,
         'boat_departure_id' => $departure?->id,
     ]);
 }

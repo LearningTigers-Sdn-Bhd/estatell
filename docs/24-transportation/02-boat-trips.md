@@ -9,19 +9,19 @@ Needs the `Boats` feature (see [Boat settings](01-boat-settings.md#feature-flag)
 ## Data model
 
 ```
-unit_transport_legs  id, property_id, reservation_unit_id, direction (BoatDirection),
-                   mode (BoatMode), boat_departure_id null → boat_departures (restrict),
+unit_transport_legs  id, property_id, reservation_unit_id, mode (TransportMode, boat),
+                   direction (BoatDirection), charge_type (BoatMode), boat_departure_id null → boat_departures (restrict),
                    boat_sailing_id null → boat_sailings (null on delete),
                    note text null, ticked_at null, ticked_by null, timestamps
-                   UNIQUE (reservation_unit_id, direction)
-                   CHECK (mode = 'scheduled') = (boat_departure_id IS NOT NULL)
+                   UNIQUE (reservation_unit_id, mode, direction)
+                   CHECK (charge_type = 'scheduled') = (boat_departure_id IS NOT NULL)
 
 unit_transport_leg_add_ons  id, unit_boat_trip_id → unit_transport_legs (cascade),
                    unit_add_on_id → unit_add_ons (cascade), timestamps
                    UNIQUE (unit_add_on_id)
 ```
 
-Boat trips are stored in `unit_transport_legs` and `unit_transport_leg_add_ons` (renamed from `unit_boat_trips` and `boat_trip_add_ons` on 2026-11-30, ids kept). Land transfers join them next. See [Transportation](07-transportation.md).
+Boat trips are stored in `unit_transport_legs` and `unit_transport_leg_add_ons` (renamed from `unit_boat_trips` and `boat_trip_add_ons` on 2026-11-30, ids kept). `mode` is boat on every row, and the old `mode` column is now `charge_type`; request fields, `BoatTripData` and the activity log still call it `mode`. Land transfers join them next. See [Transportation](07-transportation.md).
 
 - **One trip per unit per direction.** Trips are per unit, not per guest. A guest who travels apart from the rest of the room is booked as a separate unit.
 - **No date column.** A Boat in trip is on the unit's arrival date, and a Boat out trip is on its departure date. Changing dates, extending a stay or an early check-out moves the trip with the unit. A sailing belongs to one date, so a trip whose date moves loses its `boat_sailing_id` and gets the main sailing's time on the new date (`SyncBoatTripsToStay`, called by the stay change Actions in the same transaction).
