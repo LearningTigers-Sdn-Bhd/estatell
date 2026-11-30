@@ -5,6 +5,7 @@ namespace App\Actions\Boats;
 use App\Data\Boats\SailingData;
 use App\Enums\BoatJobType;
 use App\Enums\SailingKind;
+use App\Enums\TransportMode;
 use App\Models\BoatSailing;
 use App\Models\Property;
 use App\Models\TransportCrewMember;
@@ -80,6 +81,7 @@ class SaveBoatJob
             ];
 
             $sailing = $locked ?? new BoatSailing([
+                'mode' => TransportMode::Boat,
                 'property_id' => $property->id,
                 'date' => $date->toDateString(),
                 'kind' => SailingKind::Job,

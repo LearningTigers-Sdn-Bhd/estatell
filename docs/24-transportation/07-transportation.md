@@ -95,7 +95,7 @@ Each step's migration copies the old rows into the new table, checks the counts 
 | `transfer_routes`                            | `transport_routes` (mode Road), in step 9. An In and an Out route with the same place, time and prices merge into one                                  |
 | `boat_departures`                            | Renamed `transport_departures` (step 5), each on one Boat route per property per pick-up point, whatever the direction. No pick-up point: "Main jetty" |
 | `property_settings.charter_charge_item_id`   | The private price of each of the property's Boat routes, in step 9                                                                                     |
-| `boat_sailings`, `boat_sailing_crew`         | `transport_runs` (mode Boat), `transport_run_crew`                                                                                                     |
+| `boat_sailings`, `boat_sailing_crew`         | Renamed `transport_runs` (mode Boat), `transport_run_crew` (step 6)                                                                                    |
 | Van runs (vehicle and driver per transfer)   | `transport_runs` (mode Road): one run per date, vehicle, pick-up time and route; the driver is in charge                                               |
 | `unit_boat_trips`, `unit_transfers`          | `unit_transport_legs`. Scheduled → Per person, Charter → Private, Own → Own; Shared → Per person, Private → Private, Included → Included               |
 | `boat_trip_add_ons`, `unit_transfer_add_ons` | `unit_transport_leg_add_ons`                                                                                                                           |
@@ -127,7 +127,8 @@ One commit each, on `refactor/transportation`. Steps 3–7 change the data layer
 | 3   | `refactor(transportation): share one vehicles table`                             | `boats`, `transfer_vehicles`. Done                                                                          |
 | 4   | `refactor(transportation): share one crew table`                                 | `boat_crew_members`, `transfer_drivers`. Done                                                               |
 | 5   | `refactor(transportation): add routes and put boat departures on them`           | `boat_departures` (renamed), `boat_departure_crew` (renamed). Done                                          |
-| 6   | `refactor(transportation): store runs for boats and vans`                        | `boat_sailings`, van runs                                                                                   |
+| 6   | `refactor(transportation): turn boat sailings into runs`                         | `boat_sailings`, `boat_sailing_crew` (renamed). Done                                                        |
+| 6b  | `refactor(transportation): store van runs`                                       | Van and driver on each transfer, the runs worked out in the browser                                         |
 | 7   | `refactor(transportation): store legs for boats and vans`                        | `unit_boat_trips`, `unit_transfers` and their add-ons                                                       |
 | 8   | `feat(transportation): one feature with Boats and Land transfers`                | The `Boats` and `Transfers` features                                                                        |
 | 9   | `feat(transportation): Settings › Transportation`                                | Settings › Boats and › Transfers; road routes, route prices, seats and default vehicle, the charter setting |

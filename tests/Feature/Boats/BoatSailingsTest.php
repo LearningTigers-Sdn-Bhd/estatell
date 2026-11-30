@@ -367,7 +367,7 @@ test('the database refuses a job with a departure, a guest sailing with no direc
     $setup = sailingSetup();
     $sailing = BoatSailing::factory()->forDeparture($setup['departure'])->create();
 
-    $insert = fn (array $row) => fn () => DB::transaction(fn () => DB::table('boat_sailings')->insert([...$row, 'property_id' => $setup['property']->id, 'date' => '2026-10-20', 'created_at' => now(), 'updated_at' => now()]));
+    $insert = fn (array $row) => fn () => DB::transaction(fn () => DB::table('transport_runs')->insert([...$row, 'property_id' => $setup['property']->id, 'mode' => 'boat', 'date' => '2026-10-20', 'created_at' => now(), 'updated_at' => now()]));
 
     expect($insert(['kind' => 'job', 'job_type' => 'diesel', 'boat_departure_id' => $setup['departure']->id, 'leaves_at' => '08:00']))->toThrow(Exception::class)
         ->and($insert(['kind' => 'guests', 'boat_departure_id' => $setup['departure']->id]))->toThrow(Exception::class)

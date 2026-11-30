@@ -15,7 +15,7 @@ Staff change sailings on the [Boat Trips board](05-boats-board.md). Needs the `B
 ## Data model
 
 ```
-boat_sailings       id, property_id, date, kind (SailingKind),
+transport_runs      id, property_id, mode (boat), date, kind (SailingKind),
                     direction (BoatDirection) null,
                     boat_departure_id null → boat_departures (restrict),
                     leaves_at time null, arrives_at time null, pickup_point text null,
@@ -32,12 +32,14 @@ boat_sailings       id, property_id, date, kind (SailingKind),
                     CHECK arrives_at IS NULL OR leaves_at IS NULL OR arrives_at > leaves_at
                     CHECK done_at IS NULL OR kind = 'job'
 
-boat_sailing_crew   id, boat_sailing_id → boat_sailings (cascade),
+transport_run_crew  id, boat_sailing_id → boat_sailings (cascade),
                     boat_crew_member_id → transport_crew (restrict),
                     in_charge bool (default false), timestamps
                     UNIQUE (boat_sailing_id, boat_crew_member_id)
                     UNIQUE (boat_sailing_id) WHERE in_charge
 ```
+
+Sailings are stored in `transport_runs` and `transport_run_crew` (renamed from `boat_sailings` and `boat_sailing_crew` on 2026-11-30, ids kept), with `mode` boat. Van runs join them next. See [Transportation](07-transportation.md).
 
 | Sailing    | `kind` | `boat_departure_id` | `direction` | Times                                   |
 | ---------- | ------ | ------------------- | ----------- | --------------------------------------- |

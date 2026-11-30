@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BoatDirection;
 use App\Enums\BoatJobType;
 use App\Enums\SailingKind;
+use App\Enums\TransportMode;
 use Carbon\CarbonImmutable;
 use Database\Factories\BoatSailingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @property int $id
  * @property int $property_id
+ * @property TransportMode $mode Boat until van runs are stored.
  * @property CarbonImmutable $date
  * @property SailingKind $kind
  * @property BoatDirection|null $direction
@@ -39,16 +41,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'date', 'kind', 'direction', 'boat_departure_id', 'leaves_at', 'arrives_at', 'pickup_point', 'boat_id', 'job_type', 'note', 'cancelled_at', 'cancelled_by', 'done_at', 'done_by'])]
+#[Fillable(['property_id', 'mode', 'date', 'kind', 'direction', 'boat_departure_id', 'leaves_at', 'arrives_at', 'pickup_point', 'boat_id', 'job_type', 'note', 'cancelled_at', 'cancelled_by', 'done_at', 'done_by'])]
 class BoatSailing extends Model
 {
     /** @use HasFactory<BoatSailingFactory> */
     use HasFactory;
 
+    protected $table = 'transport_runs';
+
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
+            'mode' => TransportMode::class,
             'date' => 'immutable_date',
             'kind' => SailingKind::class,
             'direction' => BoatDirection::class,
@@ -83,10 +88,10 @@ class BoatSailing extends Model
      */
     public function crew(): BelongsToMany
     {
-        return $this->belongsToMany(TransportCrewMember::class, 'boat_sailing_crew', 'boat_sailing_id', 'boat_crew_member_id')
+        return $this->belongsToMany(TransportCrewMember::class, 'transport_run_crew', 'boat_sailing_id', 'boat_crew_member_id')
             ->withPivot('in_charge')
             ->withTimestamps()
-            ->orderByDesc('boat_sailing_crew.in_charge')
+            ->orderByDesc('transport_run_crew.in_charge')
             ->orderBy('transport_crew.name');
     }
 

@@ -3,6 +3,7 @@
 namespace App\Actions\Boats;
 
 use App\Enums\SailingKind;
+use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\BoatSailing;
 use Carbon\CarbonImmutable;
@@ -19,6 +20,7 @@ class StoreMainSailing
     public function __invoke(BoatDeparture $departure, CarbonImmutable $date): BoatSailing
     {
         $sailing = BoatSailing::query()->create([
+            'mode' => TransportMode::Boat,
             'property_id' => $departure->property_id,
             'date' => $date->toDateString(),
             'kind' => SailingKind::Guests,

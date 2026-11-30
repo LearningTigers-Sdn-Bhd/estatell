@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\BoatDirection;
 use App\Enums\SailingKind;
+use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\BoatSailing;
 use App\Models\Property;
@@ -29,6 +30,7 @@ class BoatSailingFactory extends Factory
             'boat_departure_id' => BoatDeparture::factory(),
             'leaves_at' => null,
             'arrives_at' => null,
+            'mode' => TransportMode::Boat,
             'boat_id' => null,
         ];
     }

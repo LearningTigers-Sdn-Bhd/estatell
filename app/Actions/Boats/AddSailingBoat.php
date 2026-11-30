@@ -4,6 +4,7 @@ namespace App\Actions\Boats;
 
 use App\Data\Boats\SailingData;
 use App\Enums\SailingKind;
+use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\BoatSailing;
 use App\Models\Property;
@@ -58,6 +59,7 @@ class AddSailingBoat
             }
 
             $sailing = BoatSailing::query()->create([
+                'mode' => TransportMode::Boat,
                 'property_id' => $property->id,
                 'date' => $date->toDateString(),
                 'kind' => SailingKind::Guests,
