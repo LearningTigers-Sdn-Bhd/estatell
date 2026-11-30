@@ -78,7 +78,7 @@ class ConciergePlans
             title: $isIn ? __('Pick-up at :place', ['place' => $place]) : __('Transfer to :place', ['place' => $place]),
             detail: implode(' · ', array_filter([
                 $transfer->flight_number === null ? null : __('Flight :number', ['number' => $transfer->flight_number]),
-                match ($transfer->mode) {
+                match ($transfer->charge_type) {
                     TransferMode::Shared => __('Shared van'),
                     TransferMode::Private => __('Private vehicle'),
                     TransferMode::Included => __('In your package'),

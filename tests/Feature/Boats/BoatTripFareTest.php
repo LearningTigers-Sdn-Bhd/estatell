@@ -158,7 +158,7 @@ test('a scheduled boat in with a fare adds an adult row and a child row, both li
         ->and($rows->firstWhere('property_age_group_id', $setup['child']->id)->quantity)->toBe(1)
         ->and($rows->firstWhere('property_age_group_id', $setup['child']->id)->unit_amount)->toBe('17.50')
         ->and($rows->every(fn (UnitAddOn $row): bool => $row->service_date === null && $row->charge_item_id === $setup['fare']->id))->toBeTrue()
-        ->and(BoatTripAddOn::query()->where('unit_boat_trip_id', $trip->id)->whereIn('unit_add_on_id', $rows->pluck('id'))->count())->toBe(2);
+        ->and(BoatTripAddOn::query()->where('unit_transport_leg_id', $trip->id)->whereIn('unit_add_on_id', $rows->pluck('id'))->count())->toBe(2);
 });
 
 test('no departure fare, a charter and an own boat add no fare rows and no links', function () {
@@ -201,7 +201,7 @@ test('changing the departure replaces the unposted fare rows and links the new o
         ->and($rows)->toHaveCount(1)
         ->and($rows->first()->charge_item_id)->toBe($ferry->id)
         ->and($rows->first()->quantity)->toBe(3)
-        ->and(BoatTripAddOn::query()->where('unit_boat_trip_id', $tripId)->count())->toBe(1)
+        ->and(BoatTripAddOn::query()->where('unit_transport_leg_id', $tripId)->count())->toBe(1)
         ->and(UnitBoatTrip::query()->where('reservation_unit_id', $setup['unit']->id)->sole()->id)->toBe($tripId);
 });
 
@@ -359,7 +359,7 @@ test('a booking with a scheduled boat in adds the fare to its unit and links it 
 
     expect(fareRows($unit))->toHaveCount(1)
         ->and(fareRows($unit)->first()->quantity)->toBe(2)
-        ->and(BoatTripAddOn::query()->where('unit_boat_trip_id', $trip->id)->count())->toBe(1);
+        ->and(BoatTripAddOn::query()->where('unit_transport_leg_id', $trip->id)->count())->toBe(1);
 });
 
 test('a booking whose boat in fare is refused is refused as a whole, and the Stay row shows it', function () {

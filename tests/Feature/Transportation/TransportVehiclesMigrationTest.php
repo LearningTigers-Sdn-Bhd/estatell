@@ -47,7 +47,7 @@ test('the migration copies boats and vans into one table, keeps boat ids and mov
         ->and($copiedVan->name)->toBe('Van 1 (moved)')
         ->and($copiedVan->registration)->toBe('SA 1234 B')
         ->and($copiedVan->seats)->toBe(10)
-        ->and(vanRunPicks($transfer)[0])->toBe($copiedVan->id)
+        ->and(vanRunPicks(movedTransfer($transfer))[0])->toBe($copiedVan->id)
         ->and($departure->fresh()?->default_boat_id)->toBe($boat->id);
 });
 

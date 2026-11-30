@@ -28,7 +28,7 @@ class TransferLabel
             substr($transfer->pickup_time, 0, 5),
             $transfer->transferRoute->place,
             $transfer->flight_number,
-            $transfer->mode->label(),
+            $transfer->charge_type->label(),
         ]));
     }
 }

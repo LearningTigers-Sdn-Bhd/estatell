@@ -29,16 +29,18 @@ transport_vehicles id, property_id, mode road, name ≤ 60, registration ≤ 30 
 transport_crew     id, property_id, name ≤ 60, phone ≤ 30 null, works_for ≤ 60 null (the form's Subcontractor),
                    active, timestamps; UNIQUE (property_id, lower(name)). One list with the boat crew since 2026-11-30
 
-unit_transfers     id, property_id, reservation_unit_id → reservation_units (cascade),
-                   direction (TransferDirection), mode (TransferMode),
+unit_transport_legs  (road legs) id, property_id, reservation_unit_id → reservation_units (cascade),
+                   mode 'road', direction (TransferDirection), charge_type (TransferMode),
                    transfer_route_id → transfer_routes (restrict), pickup_time time,
-                   flight_number ≤ 10 null, bags 0–99 null (added 2026-11-25), note ≤ 200 null,
+                   flight_number ≤ 10 null, bags 0–99 null (added 2026-11-25), note null,
                    transport_run_id null → transport_runs (null on delete), timestamps
-                   UNIQUE (reservation_unit_id, direction)
+                   UNIQUE (reservation_unit_id, mode, direction)
 
-unit_transfer_add_ons  id, unit_transfer_id → unit_transfers (cascade),
+unit_transport_leg_add_ons  id, unit_transport_leg_id → unit_transport_legs (cascade),
                        unit_add_on_id → unit_add_ons (cascade), timestamps; UNIQUE (unit_add_on_id)
 ```
+
+Transfers are the road legs of `unit_transport_legs`, beside the boat trips, since 2026-11-30 (moved from `unit_transfers` and `unit_transfer_add_ons` with new ids). `UnitTransfer` reads road legs only, and the request fields, `UnitTransferInputData` and the activity log still call the charge type `mode`. `unit_transport_legs_shape_check` keeps a road leg's route and pick-up time set and a boat leg's road fields empty. See [Transportation](07-transportation.md).
 
 - A **route** is one way: In (to the property) or Out (from it). `place` is where the guest is picked up (In) or dropped (Out), such as "Sandakan Airport". `minutes` is the usual drive, shown on the run sheet.
 - A route's two prices are charge items. The item's charging unit decides the quantity, so the shared item is normally Per guest and the private item Per stay.
@@ -99,7 +101,7 @@ Double · 104    Transfer out   Not set                                         
 `SyncTransferCharge` works like the boat fare:
 
 1. Removes the transfer's unposted charge rows. A posted row is kept, and the toast warns: "The old transfer charge is already posted. Reverse it on the folio if needed."
-2. Adds the route's shared item (Shared) or private item (Private) as an undated add-on through `AddUnitAddOn`, and links the rows in `unit_transfer_add_ons`. Included adds nothing.
+2. Adds the route's shared item (Shared) or private item (Private) as an undated add-on through `AddUnitAddOn`, and links the rows in `unit_transport_leg_add_ons`. Included adds nothing.
 3. Adds nothing when the route has no item for that type ("charge by hand"), or when the unit's rate plan includes the item (`RatePlanIncludes`), so a package that includes the transfer is not charged twice.
 
 Changing the vehicle or driver does not touch the charge.

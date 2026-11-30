@@ -46,7 +46,7 @@ test('the migration copies boat crew and drivers into one list, merges a driver 
         ->and($merged->works_for)->toBe('Kina Tours')
         ->and($merged->phone)->toBe('+60 12 111 2222')
         ->and(TransportCrewMember::query()->where('name', 'Ah Seng')->exists())->toBeTrue()
-        ->and(vanRunPicks($transfer)[1])->toBe($ali->id)
+        ->and(vanRunPicks(movedTransfer($transfer))[1])->toBe($ali->id)
         ->and($departure->crew()->pluck('transport_crew.id')->all())->toBe([$ali->id]);
 });
 

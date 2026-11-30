@@ -65,7 +65,7 @@ class SetUnitTransfer
             ->where('direction', $data->direction->value)
             ->first();
 
-        $chargeChanges = $existing === null || $existing->mode !== $data->mode || $existing->transfer_route_id !== $route->id;
+        $chargeChanges = $existing === null || $existing->charge_type !== $data->mode || $existing->transfer_route_id !== $route->id;
 
         if (! $chargeChanges && substr($existing->pickup_time, 0, 5) === substr($time, 0, 5) && $existing->flight_number === $flightNumber && $existing->note === $note && $existing->bags === $data->bags) {
             return UnitTransferResult::done();
@@ -75,7 +75,7 @@ class SetUnitTransfer
             ['reservation_unit_id' => $locked->id, 'direction' => $data->direction->value],
             [
                 'property_id' => $locked->property_id,
-                'mode' => $data->mode->value,
+                'charge_type' => $data->mode->value,
                 'transfer_route_id' => $route->id,
                 'pickup_time' => $time,
                 'flight_number' => $flightNumber,

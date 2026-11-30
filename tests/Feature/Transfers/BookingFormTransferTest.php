@@ -91,11 +91,11 @@ test('the booking form sets the transfer in and out on every room, with the shar
         $in = $unit->transfers->firstWhere('direction', TransferDirection::In);
         $out = $unit->transfers->firstWhere('direction', TransferDirection::Out);
 
-        expect($in->mode)->toBe(TransferMode::Shared)
+        expect($in->charge_type)->toBe(TransferMode::Shared)
             ->and($in->pickup_time)->toStartWith('14:35')
             ->and($in->flight_number)->toBe('AK 6231')
             ->and($in->bags)->toBe(2)
-            ->and($out->mode)->toBe(TransferMode::Included)
+            ->and($out->charge_type)->toBe(TransferMode::Included)
             ->and(UnitAddOn::query()->where('reservation_unit_id', $unit->id)->sole()->quantity)->toBe(2);
     }
 });

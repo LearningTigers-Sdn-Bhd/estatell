@@ -68,7 +68,7 @@ class TransferManifestRow extends Data implements ReportRow
             total: $unit->adults + $unit->children,
             bags: $transfer->bags,
             flight: $transfer->flight_number,
-            mode: $transfer->mode->label(),
+            mode: $transfer->charge_type->label(),
             vehicle: $vehicle === null ? null : ($vehicle->registration === null ? $vehicle->name : "{$vehicle->name} · {$vehicle->registration}"),
             driver: $driver === null ? null : ($driver->works_for === null ? $driver->name : "{$driver->name} ({$driver->works_for})"),
             reservation: $unit->reservation->reference,

@@ -33,7 +33,7 @@ class SyncBoatFare
     public function __invoke(?User $actor, ReservationUnit $unit, UnitBoatTrip $trip, ?BoatDeparture $departure): BoatTripResult
     {
         $links = BoatTripAddOn::query()
-            ->where('unit_boat_trip_id', $trip->id)
+            ->where('unit_transport_leg_id', $trip->id)
             ->with('unitAddOn')
             ->get();
 
@@ -74,7 +74,7 @@ class SyncBoatFare
         }
 
         foreach ($added->addOns as $addOn) {
-            BoatTripAddOn::query()->create(['unit_boat_trip_id' => $trip->id, 'unit_add_on_id' => $addOn->id]);
+            BoatTripAddOn::query()->create(['unit_transport_leg_id' => $trip->id, 'unit_add_on_id' => $addOn->id]);
         }
 
         return BoatTripResult::done($postedFareKept);

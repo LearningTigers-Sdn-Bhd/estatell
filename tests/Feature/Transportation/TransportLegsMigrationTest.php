@@ -1,18 +1,22 @@
 <?php
 
 use App\Enums\BoatMode;
+use App\Enums\TransferMode;
 use App\Enums\TransportMode;
 use App\Models\BoatTripAddOn;
 use App\Models\UnitBoatTrip;
+use App\Models\UnitTransfer;
+use App\Models\UnitTransferAddOn;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+require_once __DIR__.'/../Support/TransferHelpers.php';
 require_once __DIR__.'/../Support/TransportMigrationHelpers.php';
 
 test('the migration turns boat trips into legs, keeping their ids and fare add-ons', function () {
     $trip = UnitBoatTrip::factory()->create();
-    $addOn = BoatTripAddOn::factory()->create(['unit_boat_trip_id' => $trip->id]);
+    $addOn = BoatTripAddOn::factory()->create(['unit_transport_leg_id' => $trip->id]);
 
     atTransportMigration('2026_11_30_030419_rename_unit_boat_trips_to_unit_transport_legs', function ($migration) use ($trip, $addOn) {
         $migration->down();
@@ -51,4 +55,43 @@ test('a unit has one leg per mode and direction', function () {
 
     expect(fn () => DB::transaction(fn () => DB::table('unit_transport_legs')->insert($row)))->toThrow(Exception::class)
         ->and(fn () => DB::transaction(fn () => DB::table('unit_transport_legs')->insert([...$row, 'mode' => 'ferry'])))->toThrow(Exception::class);
+});
+
+test('the migration moves transfers and their charge add-ons onto road legs beside the boat legs', function () {
+    $fixture = transferFixture();
+    $trip = UnitBoatTrip::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id]);
+    $transfer = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transfer_route_id' => $fixture['in']->id, 'charge_type' => TransferMode::Private, 'flight_number' => 'AK6231', 'bags' => 3]);
+    $addOn = UnitTransferAddOn::factory()->create(['unit_transport_leg_id' => $transfer->id]);
+
+    atTransportMigration('2026_11_30_031122_move_unit_transfers_onto_unit_transport_legs', function ($migration) use ($transfer, $addOn) {
+        $migration->down();
+
+        expect(DB::table('unit_transfers')->where('id', $transfer->id)->value('mode'))->toBe('private')
+            ->and(DB::table('unit_transfer_add_ons')->where('unit_transfer_id', $transfer->id)->value('unit_add_on_id'))->toBe($addOn->unit_add_on_id)
+            ->and(DB::table('unit_transport_legs')->where('mode', 'road')->exists())->toBeFalse();
+
+        $migration->up();
+    });
+
+    $road = UnitTransfer::query()->sole();
+
+    expect(Schema::hasTable('unit_transfers'))->toBeFalse()
+        ->and(Schema::hasTable('unit_transfer_add_ons'))->toBeFalse()
+        ->and($road->mode)->toBe(TransportMode::Road)
+        ->and($road->charge_type)->toBe(TransferMode::Private)
+        ->and($road->only(['reservation_unit_id', 'transfer_route_id', 'flight_number', 'bags']))->toBe(['reservation_unit_id' => $fixture['unit']->id, 'transfer_route_id' => $fixture['in']->id, 'flight_number' => 'AK6231', 'bags' => 3])
+        ->and($road->addOns()->pluck('unit_add_on_id')->all())->toBe([$addOn->unit_add_on_id])
+        ->and(UnitBoatTrip::query()->pluck('id')->all())->toBe([$trip->id]);
+});
+
+test('a road leg needs a route and a pick-up time, and a boat leg has no road fields', function () {
+    $fixture = transferFixture();
+    $transfer = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transfer_route_id' => $fixture['in']->id]);
+    $trip = UnitBoatTrip::factory()->create();
+    $update = fn (int $id, array $values) => fn () => DB::transaction(fn () => DB::table('unit_transport_legs')->where('id', $id)->update($values));
+
+    expect($update($transfer->id, ['pickup_time' => null]))->toThrow(Exception::class)
+        ->and($update($transfer->id, ['charge_type' => 'scheduled']))->toThrow(Exception::class)
+        ->and($update($trip->id, ['flight_number' => 'AK6231']))->toThrow(Exception::class)
+        ->and($update($trip->id, ['charge_type' => 'shared']))->toThrow(Exception::class);
 });

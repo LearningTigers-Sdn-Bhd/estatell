@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\UnitTransfer;
 use Illuminate\Database\Migrations\Migration;
 
 /**
@@ -14,6 +15,7 @@ const TRANSPORT_MIGRATIONS = [
     '2026_11_30_025003_store_van_runs',
     '2026_11_30_030419_rename_unit_boat_trips_to_unit_transport_legs',
     '2026_11_30_030744_add_mode_and_charge_type_to_unit_transport_legs',
+    '2026_11_30_031122_move_unit_transfers_onto_unit_transport_legs',
 ];
 
 /**
@@ -36,4 +38,13 @@ function atTransportMigration(string $name, Closure $test): void
     foreach ($later as $file) {
         $load($file)->up();
     }
+}
+
+/**
+ * A transfer after the Transportation migrations ran again. Moving transfers onto legs gives each one a new id, so it is
+ * found by its unit and direction.
+ */
+function movedTransfer(UnitTransfer $transfer): UnitTransfer
+{
+    return UnitTransfer::query()->where('reservation_unit_id', $transfer->reservation_unit_id)->where('direction', $transfer->direction)->sole();
 }

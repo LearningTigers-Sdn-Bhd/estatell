@@ -14,12 +14,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * table. Removing the add-on or the trip removes the link. It has no `property_id`: the trip and the add-on scope it.
  *
  * @property int $id
- * @property int $unit_boat_trip_id
+ * @property int $unit_transport_leg_id
  * @property int $unit_add_on_id
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['unit_boat_trip_id', 'unit_add_on_id'])]
+#[Fillable(['unit_transport_leg_id', 'unit_add_on_id'])]
 class BoatTripAddOn extends Model
 {
     /** @use HasFactory<BoatTripAddOnFactory> */
@@ -30,7 +30,7 @@ class BoatTripAddOn extends Model
     /** @return BelongsTo<UnitBoatTrip, $this> */
     public function unitBoatTrip(): BelongsTo
     {
-        return $this->belongsTo(UnitBoatTrip::class);
+        return $this->belongsTo(UnitBoatTrip::class, 'unit_transport_leg_id');
     }
 
     /** @return BelongsTo<UnitAddOn, $this> */

@@ -151,7 +151,7 @@ class DemoCatchUpSeeder extends Seeder
             foreach ($transfers as $transfer) {
                 $result = app(SetUnitTransfer::class)($owner, $transfer->reservationUnit, new UnitTransferInputData(
                     direction: $transfer->direction,
-                    mode: $transfer->mode,
+                    mode: $transfer->charge_type,
                     routeId: $keep->id,
                     pickupTime: substr($transfer->pickup_time, 0, 5),
                     flightNumber: $transfer->flight_number,

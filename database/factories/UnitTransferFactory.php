@@ -27,7 +27,7 @@ class UnitTransferFactory extends Factory
             'property_id' => Property::factory(),
             'reservation_unit_id' => ReservationUnit::factory(),
             'direction' => TransferDirection::In,
-            'mode' => TransferMode::Shared,
+            'charge_type' => TransferMode::Shared,
             'transfer_route_id' => TransferRoute::factory(),
             'pickup_time' => '10:30',
             'flight_number' => null,

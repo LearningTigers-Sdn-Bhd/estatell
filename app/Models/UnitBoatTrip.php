@@ -8,6 +8,7 @@ use App\Enums\TransportMode;
 use Carbon\CarbonImmutable;
 use Database\Factories\UnitBoatTripFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $property_id
  * @property int $reservation_unit_id
  * @property BoatDirection $direction
- * @property TransportMode $mode Always boat: land transfers join the table as road legs next.
+ * @property TransportMode $mode Always boat: land transfers are the road legs of the same table.
  * @property BoatMode $charge_type
  * @property int|null $boat_departure_id What was booked.
  * @property int|null $boat_sailing_id The boat it goes on; null is the date's main sailing of the departure.
@@ -40,6 +41,12 @@ class UnitBoatTrip extends Model
 
     /** @var array<string, string> */
     protected $attributes = ['mode' => 'boat'];
+
+    /** Every query reads boat legs only: land transfers share the table as road legs. */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('mode', fn (Builder $query) => $query->where('unit_transport_legs.mode', TransportMode::Boat->value));
+    }
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -73,6 +80,6 @@ class UnitBoatTrip extends Model
     /** @return HasMany<BoatTripAddOn, $this> The fare add-on rows this trip created. */
     public function addOns(): HasMany
     {
-        return $this->hasMany(BoatTripAddOn::class);
+        return $this->hasMany(BoatTripAddOn::class, 'unit_transport_leg_id');
     }
 }

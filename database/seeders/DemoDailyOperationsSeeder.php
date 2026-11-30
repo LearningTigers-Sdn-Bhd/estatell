@@ -460,7 +460,7 @@ class DemoDailyOperationsSeeder extends Seeder
         $unit = $transfer->reservationUnit;
         $result = app(SetUnitTransfer::class)($owner, $unit, new UnitTransferInputData(
             direction: $transfer->direction,
-            mode: $transfer->mode,
+            mode: $transfer->charge_type,
             routeId: $transfer->transfer_route_id,
             pickupTime: substr($transfer->pickup_time, 0, 5),
             flightNumber: $transfer->flight_number,
@@ -481,7 +481,7 @@ class DemoDailyOperationsSeeder extends Seeder
      */
     private function runs(User $owner, Property $property, Collection $transfers, Collection $vehicles, Collection $drivers, bool $leaveOne): void
     {
-        $shared = $transfers->filter(fn (UnitTransfer $transfer): bool => $transfer->mode !== TransferMode::Private)->values();
+        $shared = $transfers->filter(fn (UnitTransfer $transfer): bool => $transfer->charge_type !== TransferMode::Private)->values();
         $unassigned = $leaveOne && $shared->count() > 1 ? $shared->slice(-1) : collect();
 
         foreach ($unassigned as $transfer) {
@@ -510,7 +510,7 @@ class DemoDailyOperationsSeeder extends Seeder
             $this->count($result->isRefused() ? "run refused ({$result->refusal})" : 'van runs');
         }
 
-        foreach ($transfers->filter(fn (UnitTransfer $transfer): bool => $transfer->mode === TransferMode::Private) as $transfer) {
+        foreach ($transfers->filter(fn (UnitTransfer $transfer): bool => $transfer->charge_type === TransferMode::Private) as $transfer) {
             $result = app(AssignTransfer::class)($owner, $transfer, $vehicles[1]->id, $drivers->last()->id);
             $this->count($result->isRefused() ? "private refused ({$result->refusal})" : 'private transfers');
         }

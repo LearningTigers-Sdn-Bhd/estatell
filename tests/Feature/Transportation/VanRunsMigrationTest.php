@@ -38,11 +38,11 @@ test('the migration puts transfers with the same date, direction, time, van and 
     $run = TransportRun::query()->where('mode', TransportMode::Road->value)->sole();
 
     expect(Schema::hasColumn('unit_transfers', 'transfer_vehicle_id'))->toBeFalse()
-        ->and($first->fresh()?->transport_run_id)->toBe($run->id)
-        ->and($second->fresh()?->transport_run_id)->toBe($run->id)
+        ->and(movedTransfer($first)->transport_run_id)->toBe($run->id)
+        ->and(movedTransfer($second)->transport_run_id)->toBe($run->id)
         ->and($run->date->toDateString())->toBe('2026-10-20')
         ->and($run->leaves_at)->toBe('10:30:00')
-        ->and(vanRunPicks($first))->toBe([$van->id, $driver->id]);
+        ->and(vanRunPicks(movedTransfer($first)))->toBe([$van->id, $driver->id]);
 });
 
 test('a van run follows its transfers: a new date or time moves them, and a run left empty is removed', function () {

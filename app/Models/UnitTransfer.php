@@ -4,9 +4,11 @@ namespace App\Models;
 
 use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportMode;
 use Carbon\CarbonImmutable;
 use Database\Factories\UnitTransferFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,7 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $property_id
  * @property int $reservation_unit_id
  * @property TransferDirection $direction
- * @property TransferMode $mode
+ * @property TransportMode $mode Always road: boat trips are the boat legs of the same table.
+ * @property TransferMode $charge_type
  * @property int $transfer_route_id
  * @property string $pickup_time `H:i:s`
  * @property string|null $flight_number
@@ -30,16 +33,27 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'reservation_unit_id', 'direction', 'mode', 'transfer_route_id', 'pickup_time', 'flight_number', 'bags', 'note', 'transport_run_id'])]
+#[Fillable(['property_id', 'reservation_unit_id', 'direction', 'charge_type', 'transfer_route_id', 'pickup_time', 'flight_number', 'bags', 'note', 'transport_run_id'])]
 class UnitTransfer extends Model
 {
     /** @use HasFactory<UnitTransferFactory> */
     use HasFactory;
 
+    protected $table = 'unit_transport_legs';
+
+    /** @var array<string, string> */
+    protected $attributes = ['mode' => 'road'];
+
+    /** Every query reads road legs only: boat trips share the table as boat legs. */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('mode', fn (Builder $query) => $query->where('unit_transport_legs.mode', TransportMode::Road->value));
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['direction' => TransferDirection::class, 'mode' => TransferMode::class];
+        return ['direction' => TransferDirection::class, 'mode' => TransportMode::class, 'charge_type' => TransferMode::class];
     }
 
     /** @return BelongsTo<ReservationUnit, $this> */
@@ -63,6 +77,6 @@ class UnitTransfer extends Model
     /** @return HasMany<UnitTransferAddOn, $this> The charge add-on rows this transfer created. */
     public function addOns(): HasMany
     {
-        return $this->hasMany(UnitTransferAddOn::class);
+        return $this->hasMany(UnitTransferAddOn::class, 'unit_transport_leg_id');
     }
 }

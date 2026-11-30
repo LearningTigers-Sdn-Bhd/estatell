@@ -20,7 +20,7 @@ class BoatTripAddOnFactory extends Factory
     public function definition(): array
     {
         return [
-            'unit_boat_trip_id' => UnitBoatTrip::factory(),
+            'unit_transport_leg_id' => UnitBoatTrip::factory(),
             'unit_add_on_id' => UnitAddOn::factory(),
         ];
     }

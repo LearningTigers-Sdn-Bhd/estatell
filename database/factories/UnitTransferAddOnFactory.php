@@ -18,7 +18,7 @@ class UnitTransferAddOnFactory extends Factory
     public function definition(): array
     {
         return [
-            'unit_transfer_id' => UnitTransfer::factory(),
+            'unit_transport_leg_id' => UnitTransfer::factory(),
             'unit_add_on_id' => UnitAddOn::factory(),
         ];
     }

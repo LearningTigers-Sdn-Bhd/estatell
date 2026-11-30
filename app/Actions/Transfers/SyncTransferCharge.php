@@ -31,7 +31,7 @@ class SyncTransferCharge
     public function __invoke(?User $actor, ReservationUnit $unit, UnitTransfer $transfer, ?TransferRoute $route, ?TransferMode $mode): UnitTransferResult
     {
         $links = UnitTransferAddOn::query()
-            ->where('unit_transfer_id', $transfer->id)
+            ->where('unit_transport_leg_id', $transfer->id)
             ->with('unitAddOn')
             ->get();
 
@@ -64,7 +64,7 @@ class SyncTransferCharge
         }
 
         foreach ($added->addOns as $addOn) {
-            UnitTransferAddOn::query()->create(['unit_transfer_id' => $transfer->id, 'unit_add_on_id' => $addOn->id]);
+            UnitTransferAddOn::query()->create(['unit_transport_leg_id' => $transfer->id, 'unit_add_on_id' => $addOn->id]);
         }
 
         return UnitTransferResult::done($postedChargeKept);

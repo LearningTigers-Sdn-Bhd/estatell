@@ -33,12 +33,12 @@ test('a shared transfer in charges the route\'s per-guest price and records the 
     $transfer = UnitTransfer::query()->sole();
     $addOn = UnitAddOn::query()->where('reservation_unit_id', $fixture['unit']->id)->sole();
 
-    expect($transfer->mode)->toBe(TransferMode::Shared)
+    expect($transfer->charge_type)->toBe(TransferMode::Shared)
         ->and($transfer->pickup_time)->toBe('10:30:00')
         ->and($transfer->flight_number)->toBe('AK 6231')
         ->and($addOn->charge_item_id)->toBe($fixture['shared']->id)
         ->and($addOn->quantity)->toBe(3)
-        ->and(UnitTransferAddOn::query()->where('unit_transfer_id', $transfer->id)->count())->toBe(1)
+        ->and(UnitTransferAddOn::query()->where('unit_transport_leg_id', $transfer->id)->count())->toBe(1)
         ->and(Activity::query()->where('event', 'reservation.transfer_set')->sole()->description)->toBe('Transfer in: Shared, Airport to hotel at 10:30.');
 });
 
@@ -55,7 +55,7 @@ test('switching to private replaces the unposted shared charge, and in package r
     $this->put(transferSetUrl($fixture, $fixture['unit'], 'in'), transferBody($fixture, 'included'))->assertSessionHasNoErrors();
 
     expect(UnitAddOn::query()->count())->toBe(0)
-        ->and(UnitTransfer::query()->sole()->mode)->toBe(TransferMode::Included);
+        ->and(UnitTransfer::query()->sole()->charge_type)->toBe(TransferMode::Included);
 });
 
 test('a new pick-up time keeps the charge, and a set that changes nothing logs nothing', function () {
@@ -189,7 +189,7 @@ test('the run sheet lists the transfers of a date by pick-up time, and staff ass
     $in = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transfer_route_id' => $fixture['in']->id, 'pickup_time' => '14:00']);
     $earlier = transferFixture();
     $otherUnit = ReservationUnit::factory()->for($fixture['reservation'])->create(['property_id' => $fixture['property']->id, 'arrival_date' => '2026-10-18', 'departure_date' => '2026-10-20', 'adults' => 4, 'children' => 0, 'status' => UnitStatus::Confirmed]);
-    UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $otherUnit->id, 'direction' => 'out', 'mode' => 'private', 'transfer_route_id' => $fixture['out']->id, 'pickup_time' => '09:00']);
+    UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $otherUnit->id, 'direction' => 'out', 'charge_type' => 'private', 'transfer_route_id' => $fixture['out']->id, 'pickup_time' => '09:00']);
     UnitTransfer::factory()->create(['property_id' => $earlier['property']->id, 'reservation_unit_id' => $earlier['unit']->id, 'transfer_route_id' => $earlier['in']->id]);
     $vehicle = TransportVehicle::factory()->road()->for($fixture['property'])->create();
     $driver = TransportCrewMember::factory()->driver()->for($fixture['property'])->create();

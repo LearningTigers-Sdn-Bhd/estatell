@@ -27,7 +27,7 @@ function conciergePlansSetup(): array
     $property = $setup['property'];
     Feature::for($property)->activate([Transfers::class, Facilities::class]);
     $route = TransferRoute::factory()->for($property)->out()->create(['place' => 'Sandakan Airport']);
-    UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $setup['unit']->id, 'direction' => 'out', 'transfer_route_id' => $route->id, 'pickup_time' => '11:00', 'flight_number' => 'AK 6232', 'mode' => TransferMode::Shared]);
+    UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $setup['unit']->id, 'direction' => 'out', 'transfer_route_id' => $route->id, 'pickup_time' => '11:00', 'flight_number' => 'AK 6232', 'charge_type' => TransferMode::Shared]);
     $safari = Facility::factory()->create(['property_id' => $property->id, 'name' => 'River Safari', 'booked_by' => FacilityBookedBy::Person]);
     $book = fn (array $attributes) => FacilityBooking::factory()->create([
         'event_id' => null,
