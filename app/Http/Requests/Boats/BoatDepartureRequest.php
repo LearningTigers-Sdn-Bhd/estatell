@@ -6,10 +6,10 @@ use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
-use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\TransportCrewMember;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -58,7 +58,7 @@ class BoatDepartureRequest extends FormRequest
         }
 
         $current = $this->route('departure');
-        if (! $current instanceof BoatDeparture) {
+        if (! $current instanceof TransportDeparture) {
             $current = null;
         }
 
@@ -73,11 +73,11 @@ class BoatDepartureRequest extends FormRequest
                         return;
                     }
 
-                    $taken = BoatDeparture::query()
+                    $taken = TransportDeparture::query()
                         ->where('transport_route_id', $route->id)
                         ->where('direction', $direction)
                         ->where('leaves_at', $value)
-                        ->when($current instanceof BoatDeparture, fn (Builder $query) => $query->whereKeyNot($current->id))
+                        ->when($current instanceof TransportDeparture, fn (Builder $query) => $query->whereKeyNot($current->id))
                         ->exists();
 
                     if ($taken) {
@@ -174,14 +174,14 @@ class BoatDepartureRequest extends FormRequest
      *
      * @return list<int>
      */
-    private function pickableCrewIds(Property $property, ?BoatDeparture $current): array
+    private function pickableCrewIds(Property $property, ?TransportDeparture $current): array
     {
         return array_values(TransportCrewMember::query()
             ->where('property_id', $property->id)
             ->where(function (Builder $query) use ($current): void {
                 $query->where('active', true);
 
-                if ($current instanceof BoatDeparture) {
+                if ($current instanceof TransportDeparture) {
                     $query->orWhereIn('id', $current->crew()->pluck('transport_crew.id'));
                 }
             })
@@ -204,7 +204,7 @@ class BoatDepartureRequest extends FormRequest
      * Whether this save makes the departure available: a create always does, an edit does when `active` is sent true,
      * and an edit without `active` keeps the departure's own state.
      */
-    private function savesAvailable(?BoatDeparture $current): bool
+    private function savesAvailable(?TransportDeparture $current): bool
     {
         if ($this->has('active')) {
             return filter_var($this->input('active'), FILTER_VALIDATE_BOOLEAN);

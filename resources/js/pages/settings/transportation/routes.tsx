@@ -21,7 +21,6 @@ import { useAvailableSwitch } from '@/components/pms/settings/use-available-swit
 import { StatusBadge } from '@/components/pms/status-badge';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { transportModeIcon } from '@/components/pms/transportation/route-shell';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Field,
@@ -250,30 +249,28 @@ function AddRouteSheet({
                 </FieldDescription>
                 <FieldError>{form.errors.per_person_charge_item_id}</FieldError>
             </Field>
-            {!isBoat && (
-                <Field data-invalid={!!form.errors.private_charge_item_id}>
-                    <FieldLabel htmlFor="route-private">
-                        {mode?.privateLabel ?? 'Private'} price
-                    </FieldLabel>
-                    <EnumSelect
-                        id="route-private"
-                        name="private_charge_item_id"
-                        options={[noCharge, ...privateFares]}
-                        value={form.data.private_charge_item_id}
-                        onValueChange={(value) =>
-                            form.setData('private_charge_item_id', value)
-                        }
-                        aria-invalid={!!form.errors.private_charge_item_id}
-                    />
-                    <FieldDescription>
-                        Added once when a room books a private vehicle. No price
-                        yet? Add the route, then create one on its page.
-                    </FieldDescription>
-                    <FieldError>
-                        {form.errors.private_charge_item_id}
-                    </FieldError>
-                </Field>
-            )}
+            <Field data-invalid={!!form.errors.private_charge_item_id}>
+                <FieldLabel htmlFor="route-private">
+                    {mode?.privateLabel ?? 'Private'} price
+                </FieldLabel>
+                <EnumSelect
+                    id="route-private"
+                    name="private_charge_item_id"
+                    options={[noCharge, ...privateFares]}
+                    value={form.data.private_charge_item_id}
+                    onValueChange={(value) =>
+                        form.setData('private_charge_item_id', value)
+                    }
+                    aria-invalid={!!form.errors.private_charge_item_id}
+                />
+                <FieldDescription>
+                    {isBoat
+                        ? 'Added once when a room books a charter.'
+                        : 'Added once when a room books a private vehicle.'}{' '}
+                    No price yet? Add the route, then create one on its page.
+                </FieldDescription>
+                <FieldError>{form.errors.private_charge_item_id}</FieldError>
+            </Field>
             <Field data-invalid={!!form.errors.default_vehicle_id}>
                 <FieldLabel htmlFor="route-vehicle">Default vehicle</FieldLabel>
                 <EnumSelect
@@ -526,14 +523,6 @@ export default function TransportRoutesPage({
                                                     >
                                                         {route.name}
                                                     </Link>
-                                                    {route.directionLabel && (
-                                                        <Badge variant="outline">
-                                                            {
-                                                                route.directionLabel
-                                                            }{' '}
-                                                            only
-                                                        </Badge>
-                                                    )}
                                                 </span>
                                             </TableCell>
                                             {showMode && (

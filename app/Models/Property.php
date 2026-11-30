@@ -246,10 +246,10 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasMany(TransactionCode::class);
     }
 
-    /** @return HasMany<BoatDeparture, $this> */
+    /** @return HasMany<TransportDeparture, $this> */
     public function boatDepartures(): HasMany
     {
-        return $this->hasMany(BoatDeparture::class);
+        return $this->hasMany(TransportDeparture::class);
     }
 
     /** @return HasMany<Facility, $this> */
@@ -310,10 +310,10 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasMany(FacilityBoat::class);
     }
 
-    /** @return HasMany<UnitTransfer, $this> */
-    public function unitTransfers(): HasMany
+    /** @return HasMany<UnitTransportLeg, $this> */
+    public function transportLegs(): HasMany
     {
-        return $this->hasMany(UnitTransfer::class);
+        return $this->hasMany(UnitTransportLeg::class);
     }
 
     /**

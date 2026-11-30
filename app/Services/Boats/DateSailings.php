@@ -5,12 +5,12 @@ namespace App\Services\Boats;
 use App\Enums\RunKind;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\ReservationUnit;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\TransportVehicle;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use App\Services\Transportation\DepartureValues;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -37,7 +37,7 @@ class DateSailings
     {
         $day = CarbonImmutable::parse($date->toDateString());
 
-        $departures = BoatDeparture::query()
+        $departures = TransportDeparture::query()
             ->where('property_id', $property->id)
             ->when($departureIds !== null, fn (Builder $query) => $query->whereKey($departureIds))
             ->with(['defaultBoat', 'route.defaultVehicle', 'crew'])
@@ -106,14 +106,14 @@ class DateSailings
      * The trips on a sailing: its own (`transport_run_id`), and on the main sailing also the trips of the departure and
      * date with no sailing. Units that hold inventory only.
      *
-     * @return Builder<UnitBoatTrip>
+     * @return Builder<UnitTransportLeg>
      */
     public function tripsOn(DateSailing $sailing): Builder
     {
         $departure = $sailing->departure;
 
         if ($departure === null) {
-            return UnitBoatTrip::query()
+            return UnitTransportLeg::query()->ofMode(TransportMode::Boat)
                 ->where('unit_transport_legs.property_id', $sailing->sailing?->property_id)
                 ->where('unit_transport_legs.direction', $sailing->direction->value)
                 ->where('unit_transport_legs.transport_run_id', $sailing->sailing?->id)
@@ -123,7 +123,7 @@ class DateSailings
                     ->whereIn('status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory())));
         }
 
-        return UnitBoatTrip::query()
+        return UnitTransportLeg::query()->ofMode(TransportMode::Boat)
             ->where('unit_transport_legs.property_id', $departure->property_id)
             ->where('unit_transport_legs.direction', $departure->direction->value)
             ->where('unit_transport_legs.transport_departure_id', $departure->id)
@@ -199,7 +199,7 @@ class DateSailings
      * @param  array<int, list<DateSailing>>  $sailingsByDeparture  From `forDate()`, for the trip's date.
      * @param  list<DateSailing>  $extras  From `extras()`, for the trip's date.
      */
-    public function sailingOf(UnitBoatTrip $trip, array $sailingsByDeparture, array $extras = []): ?DateSailing
+    public function sailingOf(UnitTransportLeg $trip, array $sailingsByDeparture, array $extras = []): ?DateSailing
     {
         if ($trip->transport_run_id !== null) {
             foreach ($extras as $extra) {
@@ -222,7 +222,7 @@ class DateSailings
         return $list[0] ?? null;
     }
 
-    private function inMemory(BoatDeparture $departure, CarbonImmutable $date): DateSailing
+    private function inMemory(TransportDeparture $departure, CarbonImmutable $date): DateSailing
     {
         return new DateSailing(
             departure: $departure,
@@ -240,7 +240,7 @@ class DateSailings
         );
     }
 
-    private function stored(BoatDeparture $departure, TransportRun $sailing, bool $isMain): DateSailing
+    private function stored(TransportDeparture $departure, TransportRun $sailing, bool $isMain): DateSailing
     {
         $leavesAt = $sailing->leaves_at === null ? substr($departure->leaves_at, 0, 5) : substr($sailing->leaves_at, 0, 5);
         $arrivesAt = $sailing->arrives_at === null ? substr($departure->arrives_at, 0, 5) : substr($sailing->arrives_at, 0, 5);
@@ -266,7 +266,7 @@ class DateSailings
      * The seat limit of one sailing: the boat's seats, else the departure's, else none. The main sailing with no boat
      * takes the departure's. Another sailing with no boat has none.
      */
-    private function limit(BoatDeparture $departure, ?TransportVehicle $boat, bool $isMain): ?int
+    private function limit(TransportDeparture $departure, ?TransportVehicle $boat, bool $isMain): ?int
     {
         if ($boat === null) {
             return $isMain ? $this->departureValues->seats($departure) : null;

@@ -1,8 +1,8 @@
 <?php
 
-use App\Models\BoatDeparture;
 use App\Models\TransportCrewMember;
-use App\Models\UnitTransfer;
+use App\Models\TransportDeparture;
+use App\Models\UnitTransportLeg;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -14,9 +14,9 @@ test('the migration copies boat crew and drivers into one list, merges a driver 
     $fixture = transferFixture();
     $property = $fixture['property'];
     $ali = TransportCrewMember::factory()->for($property)->create(['name' => 'Ali', 'phone' => null]);
-    $departure = BoatDeparture::factory()->for($property)->create();
+    $departure = TransportDeparture::factory()->for($property)->create();
     $departure->crew()->attach($ali->id, ['in_charge' => true]);
-    $transfer = UnitTransfer::factory()->create([
+    $transfer = UnitTransportLeg::factory()->road()->create([
         'property_id' => $property->id,
         'reservation_unit_id' => $fixture['unit']->id,
         'transport_route_id' => $fixture['in']->id,

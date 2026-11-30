@@ -2,8 +2,8 @@
 
 namespace App\Actions\Reservations;
 
-use App\Actions\Boats\SetBoatTrip;
 use App\Actions\Folio\SyncRoutingRules;
+use App\Actions\Transportation\SetTransportLeg;
 use App\Data\Reservations\NewUnitData;
 use App\Enums\BookingSourceType;
 use App\Enums\CompanyAccess;
@@ -52,7 +52,7 @@ class AddUnit
         private SyncRoutingRules $syncRoutingRules,
         private AddDayUseUnit $addDayUseUnit,
         private PackagePricing $packagePricing,
-        private SetBoatTrip $setBoatTrip,
+        private SetTransportLeg $setBoatTrip,
         private CompanyRateAccess $companyRateAccess,
     ) {}
 

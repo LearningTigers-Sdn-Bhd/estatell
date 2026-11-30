@@ -17,9 +17,9 @@ use App\Models\Company;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
-use App\Services\Boats\BoatTripAccess;
 use App\Services\Reservations\ReservationFormOptions;
 use App\Services\Reservations\UnitCapacity;
+use App\Services\Transportation\TransportLegAccess;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -37,7 +37,7 @@ class PortalBookings
     public function __construct(
         private PortalBookingRules $rules,
         private ReservationFormOptions $formOptions,
-        private BoatTripAccess $boatTripAccess,
+        private TransportLegAccess $legAccess,
         private UnitCapacity $capacity,
     ) {}
 
@@ -149,8 +149,8 @@ class PortalBookings
         return array_values($units->map(fn (ReservationUnit $unit): BoatSetupUnitData => BoatSetupUnitData::fromModel(
             $unit,
             trim($unit->roomType->name.' · '.($unit->guests->first()?->guest->full_name ?? ''), ' ·'),
-            $canChange && $this->boatTripAccess->refusalFor($unit, TransportDirection::In) === null,
-            $canChange && $this->boatTripAccess->refusalFor($unit, TransportDirection::Out) === null,
+            $canChange && $this->legAccess->refusalFor($unit, TransportMode::Boat, TransportDirection::In) === null,
+            $canChange && $this->legAccess->refusalFor($unit, TransportMode::Boat, TransportDirection::Out) === null,
         ))->all());
     }
 

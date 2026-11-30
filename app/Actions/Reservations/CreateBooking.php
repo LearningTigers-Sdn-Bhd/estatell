@@ -5,7 +5,7 @@ namespace App\Actions\Reservations;
 use App\Actions\FrontDesk\AutoAssignBookedUnit;
 use App\Actions\Guests\CreateGuest;
 use App\Actions\Guests\UpdateGuest;
-use App\Actions\Transfers\SetUnitTransfer;
+use App\Actions\Transportation\SetTransportLeg;
 use App\Data\Reservations\NewBookingData;
 use App\Data\Reservations\NewBookingGuestData;
 use App\Data\Reservations\NewReservationData;
@@ -30,14 +30,14 @@ class CreateBooking
         private AssignRoom $assignRoom,
         private AssignBed $assignBed,
         private AutoAssignBookedUnit $autoAssignBookedUnit,
-        private SetUnitTransfer $setUnitTransfer,
+        private SetTransportLeg $setUnitTransfer,
     ) {}
 
     /**
      * Save what the booking form collected, in one transaction, by running the other Actions in this order: the guest
      * tabs (`CreateGuest` or `UpdateGuest`), `CreateReservation` with its lines, `AttachGuest` for each guest who stays,
      * then `AssignRoom` or `AssignBed` for each pick, then `AutoAssignBookedUnit` for each unit left without a room or
-     * bed, then `SetUnitTransfer` for each road transfer on each overnight unit (not for a past stay). It holds no rules of its own. When any step is refused, everything rolls back, including new guests and the
+     * bed, then `SetTransportLeg` for each road transfer on each overnight unit (not for a past stay). It holds no rules of its own. When any step is refused, everything rolls back, including new guests and the
      * reference number, and the result names the step; auto-assign finding nothing free is not a refusal.
      * `$fromChannel` and `$allowPastArrival` (past and migrated stays) are passed to `CreateReservation`. A past stay is
      * not auto-assigned, and neither is a booking with `$autoAssignRooms` off (the wastays replay, which sets its own
@@ -103,7 +103,7 @@ class CreateBooking
     }
 
     /**
-     * The road transfers of the form, on every overnight unit, through `SetUnitTransfer`, which adds the charge. A day
+     * The road transfers of the form, on every overnight unit, through `SetTransportLeg`, which adds the charge. A day
      * use unit has none.
      *
      * @param  Collection<int, ReservationUnit>  $units

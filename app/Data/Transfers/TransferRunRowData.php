@@ -2,11 +2,11 @@
 
 namespace App\Data\Transfers;
 
-use App\Enums\TransferMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\TransportCrewMember;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use Spatie\LaravelData\Data;
 
 /**
@@ -25,7 +25,7 @@ class TransferRunRowData extends Data
         public ?string $guest,
         public TransportDirection $direction,
         public string $directionLabel,
-        public TransferMode $mode,
+        public TransportChargeType $mode,
         public string $modeLabel,
         public string $routeName,
         public string $place,
@@ -44,7 +44,7 @@ class TransferRunRowData extends Data
         public ?int $driverId,
     ) {}
 
-    public static function fromModel(UnitTransfer $transfer, ?string $room, bool $canViewGuest): self
+    public static function fromModel(UnitTransportLeg $transfer, ?string $room, bool $canViewGuest): self
     {
         $unit = $transfer->reservationUnit;
         $occupant = ($unit->guests->firstWhere('is_primary', true) ?? $unit->guests->first())->guest ?? $unit->reservation->booker;
@@ -58,7 +58,7 @@ class TransferRunRowData extends Data
             direction: $transfer->direction,
             directionLabel: $transfer->direction->label(TransportMode::Road),
             mode: $transfer->charge_type,
-            modeLabel: $transfer->charge_type->label(),
+            modeLabel: $transfer->charge_type->label($transfer->mode),
             routeName: $route->name,
             place: $route->place,
             minutes: $route->minutes,

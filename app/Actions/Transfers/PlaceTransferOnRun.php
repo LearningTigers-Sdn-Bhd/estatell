@@ -6,7 +6,7 @@ use App\Enums\RunKind;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\TransportRun;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 
 class PlaceTransferOnRun
 {
@@ -17,7 +17,7 @@ class PlaceTransferOnRun
      * staff picked a vehicle or driver. Picks are checked by the caller.
      * See docs/24-transportation/06-land-transfers.md#vans-board.
      */
-    public function __invoke(UnitTransfer $transfer, ?int $vehicleId, ?int $driverId): void
+    public function __invoke(UnitTransportLeg $transfer, ?int $vehicleId, ?int $driverId): void
     {
         $oldRunId = $transfer->transport_run_id;
         $run = $vehicleId === null && $driverId === null ? null : $this->runFor($transfer, $vehicleId, $driverId);
@@ -26,12 +26,12 @@ class PlaceTransferOnRun
             $transfer->forceFill(['transport_run_id' => $run?->id])->save();
         }
 
-        if ($oldRunId !== null && $oldRunId !== $run?->id && ! UnitTransfer::query()->where('transport_run_id', $oldRunId)->exists()) {
+        if ($oldRunId !== null && $oldRunId !== $run?->id && ! UnitTransportLeg::query()->ofMode(TransportMode::Road)->where('transport_run_id', $oldRunId)->exists()) {
             TransportRun::query()->whereKey($oldRunId)->where('mode', TransportMode::Road->value)->delete();
         }
     }
 
-    private function runFor(UnitTransfer $transfer, ?int $vehicleId, ?int $driverId): TransportRun
+    private function runFor(UnitTransportLeg $transfer, ?int $vehicleId, ?int $driverId): TransportRun
     {
         $unit = $transfer->reservationUnit()->firstOrFail();
         $date = $transfer->direction === TransportDirection::In ? $unit->arrival_date : $unit->departure_date;

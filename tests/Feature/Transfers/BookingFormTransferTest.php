@@ -2,8 +2,9 @@
 
 use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
-use App\Enums\TransferMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Models\ChargeItem;
 use App\Models\Guest;
@@ -15,7 +16,7 @@ use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\TransportRoute;
 use App\Models\UnitAddOn;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Database\Factories\BookingSourceFactory;
 use Laravel\Pennant\Feature;
@@ -52,8 +53,8 @@ function bookingTransferSetup(): array
         'property' => $property,
         'guest' => Guest::factory()->create(['property_id' => $property->id]),
         'line' => ['room_type_id' => $roomType->id, 'rate_plan_id' => $plan->id, 'adults' => 2, 'child_ages' => []],
-        'in' => TransportRoute::factory()->for($property)->oneWay(TransportDirection::In)->create(['name' => 'Airport to lodge', 'per_person_charge_item_id' => $shared->id]),
-        'out' => TransportRoute::factory()->for($property)->oneWay(TransportDirection::Out)->create(['name' => 'Lodge to airport']),
+        'in' => TransportRoute::factory()->for($property)->road()->create(['name' => 'Airport to lodge', 'per_person_charge_item_id' => $shared->id]),
+        'out' => TransportRoute::factory()->for($property)->road()->create(['name' => 'Lodge to airport']),
     ];
 }
 
@@ -79,7 +80,7 @@ test('the booking form sets the transfer in and out on every room, with the shar
     $setup = bookingTransferSetup();
 
     $this->actingAs($setup['user'])->post(route('reservations.store', $setup['property']->code), bookingTransferBody($setup, [
-        'transfer_in' => ['mode' => 'shared', 'transfer_route_id' => $setup['in']->id, 'pickup_time' => '14:35', 'flight_number' => 'ak 6231', 'bags' => 2],
+        'transfer_in' => ['mode' => 'per_person', 'transfer_route_id' => $setup['in']->id, 'pickup_time' => '14:35', 'flight_number' => 'ak 6231', 'bags' => 2],
         'transfer_out' => ['mode' => 'included', 'transfer_route_id' => $setup['out']->id, 'pickup_time' => '11:00'],
     ]))->assertSessionHasNoErrors();
 
@@ -91,24 +92,25 @@ test('the booking form sets the transfer in and out on every room, with the shar
         $in = $unit->transfers->firstWhere('direction', TransportDirection::In);
         $out = $unit->transfers->firstWhere('direction', TransportDirection::Out);
 
-        expect($in->charge_type)->toBe(TransferMode::Shared)
+        expect($in->charge_type)->toBe(TransportChargeType::PerPerson)
             ->and($in->pickup_time)->toStartWith('14:35')
             ->and($in->flight_number)->toBe('AK 6231')
             ->and($in->bags)->toBe(2)
-            ->and($out->charge_type)->toBe(TransferMode::Included)
+            ->and($out->charge_type)->toBe(TransportChargeType::Included)
             ->and(UnitAddOn::query()->where('reservation_unit_id', $unit->id)->sole()->quantity)->toBe(2);
     }
 });
 
-test('a route of the wrong direction refuses the whole booking on the Transfer in field', function () {
+test('a route turned off refuses the whole booking on the Transfer in field', function () {
     $setup = bookingTransferSetup();
+    $setup['out']->update(['active' => false]);
 
     $this->actingAs($setup['user'])->post(route('reservations.store', $setup['property']->code), bookingTransferBody($setup, [
-        'transfer_in' => ['mode' => 'shared', 'transfer_route_id' => $setup['out']->id, 'pickup_time' => '14:35'],
-    ]))->assertSessionHasErrors(['transfer_in' => 'Pick an available route of this direction.']);
+        'transfer_in' => ['mode' => 'per_person', 'transfer_route_id' => $setup['out']->id, 'pickup_time' => '14:35'],
+    ]))->assertSessionHasErrors(['transfer_in' => 'Pick an available route.']);
 
     expect(Reservation::query()->exists())->toBeFalse()
-        ->and(UnitTransfer::query()->exists())->toBeFalse();
+        ->and(UnitTransportLeg::query()->ofMode(TransportMode::Road)->exists())->toBeFalse();
 });
 
 test('the transfer fields are checked, and ignored while the Transfers feature is off', function () {
@@ -116,7 +118,7 @@ test('the transfer fields are checked, and ignored while the Transfers feature i
     $url = route('reservations.store', $setup['property']->code);
 
     $this->actingAs($setup['user'])->post($url, bookingTransferBody($setup, [
-        'transfer_in' => ['mode' => 'shared', 'flight_number' => 'AK-6231'],
+        'transfer_in' => ['mode' => 'per_person', 'flight_number' => 'AK-6231'],
     ]))->assertSessionHasErrors(['transfer_in.transfer_route_id', 'transfer_in.pickup_time', 'transfer_in.flight_number']);
 
     $this->get(route('reservations.new', $setup['property']->code))
@@ -125,10 +127,10 @@ test('the transfer fields are checked, and ignored while the Transfers feature i
     Feature::for($setup['property'])->deactivate(Transportation::class);
 
     $this->post($url, bookingTransferBody($setup, [
-        'transfer_in' => ['mode' => 'shared', 'transfer_route_id' => $setup['in']->id, 'pickup_time' => '14:35'],
+        'transfer_in' => ['mode' => 'per_person', 'transfer_route_id' => $setup['in']->id, 'pickup_time' => '14:35'],
     ]))->assertSessionHasNoErrors();
 
-    expect(UnitTransfer::query()->exists())->toBeFalse();
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Road)->exists())->toBeFalse();
 
     $this->get(route('reservations.new', $setup['property']->code))
         ->assertInertia(fn ($page) => $page->where('transferRoutes', []));

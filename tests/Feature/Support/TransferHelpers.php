@@ -3,7 +3,6 @@
 use App\Actions\Transfers\PlaceTransferOnRun;
 use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
-use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Transportation;
 use App\Models\BusinessDate;
@@ -13,7 +12,7 @@ use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\TransportRoute;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Laravel\Pennant\Feature;
 
@@ -53,8 +52,8 @@ function transferFixture(bool $featureOn = true): array
         'property' => $property,
         'reservation' => $reservation,
         'unit' => $unit,
-        'in' => TransportRoute::factory()->for($property)->oneWay(TransportDirection::In)->create(['name' => 'Airport to hotel', 'per_person_charge_item_id' => $shared->id, 'private_charge_item_id' => $private->id]),
-        'out' => TransportRoute::factory()->for($property)->oneWay(TransportDirection::Out)->create(['name' => 'Hotel to airport']),
+        'in' => TransportRoute::factory()->for($property)->road()->create(['name' => 'Airport to hotel', 'per_person_charge_item_id' => $shared->id, 'private_charge_item_id' => $private->id]),
+        'out' => TransportRoute::factory()->for($property)->road()->create(['name' => 'Hotel to airport']),
         'shared' => $shared,
         'private' => $private,
     ];
@@ -67,11 +66,11 @@ function transferFixture(bool $featureOn = true): array
  */
 function transferSetUrl(array $fixture, ReservationUnit $unit, string $direction): string
 {
-    return route('reservations.units.transfers.set', ['property' => $fixture['property']->code, 'reservation' => $unit->reservation_id, 'unit' => $unit->id, 'direction' => $direction]);
+    return route('reservations.units.transport.set', ['mode' => 'road', 'property' => $fixture['property']->code, 'reservation' => $unit->reservation_id, 'unit' => $unit->id, 'direction' => $direction]);
 }
 
 /** Put a transfer on the van run of this vehicle and driver, as the run sheet does. */
-function putOnVanRun(UnitTransfer $transfer, ?int $vehicleId, ?int $driverId): UnitTransfer
+function putOnVanRun(UnitTransportLeg $transfer, ?int $vehicleId, ?int $driverId): UnitTransportLeg
 {
     app(PlaceTransferOnRun::class)($transfer, $vehicleId, $driverId);
 
@@ -83,7 +82,7 @@ function putOnVanRun(UnitTransfer $transfer, ?int $vehicleId, ?int $driverId): U
  *
  * @return array{0: int|null, 1: int|null}
  */
-function vanRunPicks(UnitTransfer $transfer): array
+function vanRunPicks(UnitTransportLeg $transfer): array
 {
     $run = $transfer->fresh()?->transportRun;
 

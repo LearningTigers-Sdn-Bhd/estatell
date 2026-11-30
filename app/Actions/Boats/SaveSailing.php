@@ -4,10 +4,10 @@ namespace App\Actions\Boats;
 
 use App\Data\Boats\SailingData;
 use App\Enums\RunKind;
-use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Models\TransportCrewMember;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
@@ -36,10 +36,10 @@ class SaveSailing
      * `arrival_time` or `departure_time`, in the same transaction.
      *
      * Lock order is the departure, then the date's sailings of the departure, then the units (in id order), the same as
-     * `UpdateBoatDeparture` and `SetBoatTrip`. A date before the business date is read only (`date_closed`). See
+     * `UpdateBoatDeparture` and `SetTransportLeg`. A date before the business date is read only (`date_closed`). See
      * docs/24-transportation/04-sailings.md.
      */
-    public function __invoke(User $actor, BoatDeparture $departure, CarbonImmutable $date, SailingData $data, ?TransportRun $sailing = null): SailingResult
+    public function __invoke(User $actor, TransportDeparture $departure, CarbonImmutable $date, SailingData $data, ?TransportRun $sailing = null): SailingResult
     {
         $property = Property::query()->findOrFail($departure->property_id);
 
@@ -48,7 +48,7 @@ class SaveSailing
         }
 
         return DB::transaction(function () use ($actor, $property, $departure, $date, $data, $sailing): SailingResult {
-            $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
+            $locked = TransportDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
             $rows = TransportRun::query()
                 ->where('property_id', $property->id)
                 ->where('transport_departure_id', $locked->id)
@@ -129,7 +129,7 @@ class SaveSailing
     }
 
     /** The sailing as the pages read it before the save: the stored row, else the main sailing built from the timetable. */
-    private function find(Property $property, CarbonImmutable $date, BoatDeparture $departure, ?TransportRun $stored): DateSailing
+    private function find(Property $property, CarbonImmutable $date, TransportDeparture $departure, ?TransportRun $stored): DateSailing
     {
         $list = $this->dateSailings->forDate($property, $date, [$departure->id], true)[$departure->id];
 
@@ -142,7 +142,7 @@ class SaveSailing
      *
      * @return array<string, string|null>|null
      */
-    private function times(BoatDeparture $departure, DateSailing $before, SailingData $data): ?array
+    private function times(TransportDeparture $departure, DateSailing $before, SailingData $data): ?array
     {
         if (! $data->setsTimes) {
             return [];
@@ -176,7 +176,7 @@ class SaveSailing
     /**
      * Move the unit times of the sailing's trips when its property-side time changed. Returns how many units changed.
      */
-    private function followTime(TransportRun $stored, Property $property, BoatDeparture $departure, CarbonImmutable $date, string $oldTime): int
+    private function followTime(TransportRun $stored, Property $property, TransportDeparture $departure, CarbonImmutable $date, string $oldTime): int
     {
         $after = collect($this->dateSailings->forDate($property, $date, [$departure->id], true)[$departure->id])
             ->first(fn (DateSailing $sailing): bool => $sailing->sailing?->id === $stored->id);

@@ -4,10 +4,11 @@ namespace App\Http\Controllers\Boats;
 
 use App\Actions\Boats\MoveBoatTrips;
 use App\Actions\Boats\SetBoatTripTick;
+use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\BoatBoardTripsRequest;
 use App\Models\Property;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use App\Services\Boats\SailingRefusals;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
@@ -67,11 +68,11 @@ class BoatBoardTripController extends Controller
 
     /**
      * @param  list<int>  $ids
-     * @return Collection<int, UnitBoatTrip>
+     * @return Collection<int, UnitTransportLeg>
      */
     private function trips(Property $property, array $ids): Collection
     {
-        $trips = UnitBoatTrip::query()->where('property_id', $property->id)->whereKey($ids)->orderBy('id')->get();
+        $trips = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->where('property_id', $property->id)->whereKey($ids)->orderBy('id')->get();
 
         abort_unless($trips->count() === count($ids), 404);
 

@@ -2,7 +2,8 @@
 
 namespace App\Actions\Transfers;
 
-use App\Models\UnitTransfer;
+use App\Enums\TransportMode;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -14,10 +15,10 @@ use Illuminate\Support\Facades\DB;
  */
 class SetTransferTick
 {
-    public function __invoke(User $actor, UnitTransfer $transfer, bool $ticked): void
+    public function __invoke(User $actor, UnitTransportLeg $transfer, bool $ticked): void
     {
         DB::transaction(function () use ($actor, $transfer, $ticked): void {
-            $locked = UnitTransfer::query()->with('reservationUnit.reservation')->lockForUpdate()->findOrFail($transfer->id);
+            $locked = UnitTransportLeg::query()->ofMode(TransportMode::Road)->with('reservationUnit.reservation')->lockForUpdate()->findOrFail($transfer->id);
 
             if (($locked->ticked_at !== null) === $ticked) {
                 return;

@@ -8,11 +8,11 @@ use App\Data\Transportation\TransportFareAgeGroupData;
 use App\Enums\AgeBandPricing;
 use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
-use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\PropertyAgeGroup;
 use App\Models\Tax;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -127,14 +127,14 @@ class TransportFares
     {
         $counts = [];
 
-        BoatDeparture::query()
+        TransportDeparture::query()
             ->where('property_id', $property->id)
             ->where('active', true)
             ->whereNotNull('charge_item_id')
             ->selectRaw('charge_item_id, count(*) as departures')
             ->groupBy('charge_item_id')
             ->get()
-            ->each(function (BoatDeparture $row) use (&$counts): void {
+            ->each(function (TransportDeparture $row) use (&$counts): void {
                 $counts[(int) $row->charge_item_id] = ['departures' => (int) $row->departures, 'routes' => 0];
             });
 
@@ -155,14 +155,14 @@ class TransportFares
     /** Whether any departure or route, available or not, uses the charge item. */
     public function isUsed(ChargeItem $chargeItem): bool
     {
-        return BoatDeparture::query()->where('charge_item_id', $chargeItem->id)->exists()
+        return TransportDeparture::query()->where('charge_item_id', $chargeItem->id)->exists()
             || $this->routesUsing($chargeItem)->exists();
     }
 
     /** Whether an available departure or route uses the charge item. Pass `$lock` inside a transaction to hold those rows. */
     public function isUsedByAvailable(ChargeItem $chargeItem, bool $lock = false): bool
     {
-        $departures = BoatDeparture::query()->where('charge_item_id', $chargeItem->id)->where('active', true);
+        $departures = TransportDeparture::query()->where('charge_item_id', $chargeItem->id)->where('active', true);
         $routes = $this->routesUsing($chargeItem)->where('active', true);
 
         return ($lock ? $departures->lockForUpdate() : $departures)->exists()

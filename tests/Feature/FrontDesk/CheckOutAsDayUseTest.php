@@ -16,7 +16,6 @@ use App\Enums\StayType;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Events\ReservationChanged;
-use App\Models\BoatDeparture;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
 use App\Models\Folio;
@@ -27,9 +26,10 @@ use App\Models\RatePlan;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\RoomStatus;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\UnitAddOn;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use App\Services\FrontDesk\CheckOutAsDayUseQuote;
 use App\Services\NightAudit\StatisticsCalculator;
@@ -519,9 +519,9 @@ test('the quote prices whole minutes and ignores seconds', function () {
 
 test('an overnight checkout as day use takes the Boat out trip off its sailing and keeps the block end as the departure time', function () {
     $s = overnightDayUseCheckout();
-    $departure = BoatDeparture::factory()->for($s['property'])->create(['direction' => TransportDirection::Out, 'leaves_at' => '08:00', 'arrives_at' => '08:30']);
+    $departure = TransportDeparture::factory()->for($s['property'])->create(['direction' => TransportDirection::Out, 'leaves_at' => '08:00', 'arrives_at' => '08:30']);
     $sailing = TransportRun::factory()->forDeparture($departure)->create(['date' => $s['unit']->departure_date->toDateString()]);
-    $trip = UnitBoatTrip::factory()->out()->create(['property_id' => $s['property']->id, 'reservation_unit_id' => $s['unit']->id, 'transport_departure_id' => $departure->id, 'transport_run_id' => $sailing->id, 'ticked_at' => now(), 'ticked_by' => $s['user']->id]);
+    $trip = UnitTransportLeg::factory()->out()->create(['property_id' => $s['property']->id, 'reservation_unit_id' => $s['unit']->id, 'transport_departure_id' => $departure->id, 'transport_run_id' => $sailing->id, 'ticked_at' => now(), 'ticked_by' => $s['user']->id]);
 
     $result = app(CheckOutAsDayUse::class)($s['user'], $s['unit'], collect: dayUseCheckoutCollect($s, '120.00'), idempotencyKey: (string) Str::uuid());
 

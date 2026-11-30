@@ -127,11 +127,6 @@ export function RouteShell({
                             status={route.modeBadge}
                             icon={transportModeIcon(route.mode)}
                         />
-                        {route.directionLabel && (
-                            <Badge variant="outline">
-                                {route.directionLabel} only
-                            </Badge>
-                        )}
                         {!route.active && (
                             <Badge variant="outline">Unavailable</Badge>
                         )}

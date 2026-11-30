@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Actions\Boats\CreateBoatDeparture;
-use App\Actions\Boats\SetBoatTrip;
 use App\Actions\Catalogues\CreateChargeItem;
 use App\Actions\CityLedger\CreateCompany;
 use App\Actions\Facilities\BookFacility;
@@ -15,33 +14,30 @@ use App\Actions\Reservations\CreateMarketSegment;
 use App\Actions\Reservations\UpdateReservationMarketSegment;
 use App\Actions\Reservations\UpdateReservationSalesPerson;
 use App\Actions\Transfers\AssignTransfer;
-use App\Actions\Transfers\SetUnitTransfer;
 use App\Actions\Transportation\CreateTransportFare;
 use App\Actions\Transportation\SaveTransportCrewMember;
 use App\Actions\Transportation\SaveTransportRoute;
 use App\Actions\Transportation\SaveTransportVehicle;
-use App\Data\Boats\BoatTripData;
+use App\Actions\Transportation\SetTransportLeg;
 use App\Data\Facilities\FacilityBookingInputData;
 use App\Data\Reservations\NewAddOnData;
 use App\Data\Reservations\NewBookingData;
 use App\Data\Reservations\NewBookingGuestData;
 use App\Data\Reservations\NewUnitData;
-use App\Data\Transfers\UnitTransferInputData;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\BillingMode;
-use App\Enums\BoatMode;
 use App\Enums\ChargingUnit;
 use App\Enums\CompanyType;
 use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityRateBasis;
 use App\Enums\SellUnit;
 use App\Enums\TransactionCategory;
-use App\Enums\TransferMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Features\Facilities;
 use App\Features\Transportation;
-use App\Models\BoatDeparture;
 use App\Models\BookingSource;
 use App\Models\ChargeItem;
 use App\Models\Company;
@@ -55,9 +51,10 @@ use App\Models\Role;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\TransportCrewMember;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Reservations\SalesPeople;
@@ -325,7 +322,7 @@ class DemoOperationsSeeder extends Seeder
     /**
      * Jetty departures each way with a speedboat fare (Kopi Lane).
      *
-     * @return array{in: list<BoatDeparture>, out: list<BoatDeparture>}
+     * @return array{in: list<TransportDeparture>, out: list<TransportDeparture>}
      */
     private function boats(Property $property, User $owner): array
     {
@@ -337,7 +334,7 @@ class DemoOperationsSeeder extends Seeder
                 'mode' => TransportMode::Boat->value, 'name' => $pickup, 'place' => $pickup, 'minutes' => null, 'seats' => 20,
                 'per_person_charge_item_id' => $fare->id, 'private_charge_item_id' => null, 'default_vehicle_id' => null, 'active' => true,
             ]);
-        $departure = fn (TransportDirection $direction, string $leaves, string $arrives, string $pickup): BoatDeparture => BoatDeparture::query()
+        $departure = fn (TransportDirection $direction, string $leaves, string $arrives, string $pickup): TransportDeparture => TransportDeparture::query()
             ->where('property_id', $property->id)->where('direction', $direction->value)->where('leaves_at', $leaves.':00')->first()
             ?? app(CreateBoatDeparture::class)($property, $owner, $route($pickup), [
                 'direction' => $direction->value, 'leaves_at' => $leaves, 'arrives_at' => $arrives, 'pickup_point' => $pickup,
@@ -465,7 +462,7 @@ class DemoOperationsSeeder extends Seeder
      * @param  array<string, MarketSegment>  $segments
      * @param  array{in: TransportRoute, out: TransportRoute, vehicles: list<TransportVehicle>, drivers: list<TransportCrewMember>}  $transfer
      * @param  list<Facility>  $tours
-     * @param  array{in?: list<BoatDeparture>, out?: list<BoatDeparture>}  $departures
+     * @param  array{in?: list<TransportDeparture>, out?: list<TransportDeparture>}  $departures
      * @param  array<string, int>  $extras  Charge item code => share of stays (percent).
      */
     private function enrich(Property $property, User $owner, CarbonImmutable $today, array $segments, array $transfer, array $tours, array $departures, array $extras): void
@@ -512,11 +509,11 @@ class DemoOperationsSeeder extends Seeder
             }
 
             if (($departures['in'] ?? []) !== [] && ($departures['out'] ?? []) !== [] && mt_rand(1, 100) <= 12) {
-                $result = app(SetBoatTrip::class)($owner, $unit, new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $departures['in'][mt_rand(0, 1)]->id));
+                $result = app(SetTransportLeg::class)($owner, $unit, new TransportLegData(TransportMode::Boat, TransportDirection::In, TransportChargeType::PerPerson, departureId: $departures['in'][mt_rand(0, 1)]->id));
                 $this->tally($result->isRefused() ? null : 'boat trips', $result->refusal);
 
                 if (! $result->isRefused()) {
-                    $out = app(SetBoatTrip::class)($owner, $unit, new BoatTripData(TransportDirection::Out, BoatMode::Scheduled, $departures['out'][mt_rand(0, 1)]->id));
+                    $out = app(SetTransportLeg::class)($owner, $unit, new TransportLegData(TransportMode::Boat, TransportDirection::Out, TransportChargeType::PerPerson, departureId: $departures['out'][mt_rand(0, 1)]->id));
                     $this->tally($out->isRefused() ? null : 'boat trips', $out->refusal);
                 }
             }
@@ -543,13 +540,14 @@ class DemoOperationsSeeder extends Seeder
                 continue;
             }
 
-            $mode = $this->weighted(['shared' => 60, 'private' => 25, 'included' => 15]);
+            $mode = $this->weighted(['per_person' => 60, 'private' => 25, 'included' => 15]);
             $hour = $direction === TransportDirection::In ? mt_rand(8, 21) : mt_rand(6, 16);
-            $result = app(SetUnitTransfer::class)($owner, $unit, new UnitTransferInputData(
+            $result = app(SetTransportLeg::class)($owner, $unit, new TransportLegData(
+                mode: TransportMode::Road,
                 direction: $direction,
-                mode: TransferMode::from($mode),
+                chargeType: TransportChargeType::from($mode),
                 routeId: $route->id,
-                pickupTime: sprintf('%02d:%02d', $hour, [0, 15, 30, 45][mt_rand(0, 3)]),
+                time: sprintf('%02d:%02d', $hour, [0, 15, 30, 45][mt_rand(0, 3)]),
                 flightNumber: self::FLIGHTS[mt_rand(0, count(self::FLIGHTS) - 1)].' '.mt_rand(100, 6999),
                 note: mt_rand(1, 10) === 1 ? 'Child seat needed.' : null,
             ));
@@ -564,7 +562,7 @@ class DemoOperationsSeeder extends Seeder
             $date = $direction === TransportDirection::In ? $unit->arrival_date : $unit->departure_date;
 
             if ($date->lte($today->addDays(14))) {
-                $row = UnitTransfer::query()->where('reservation_unit_id', $unit->id)->where('direction', $direction->value)->firstOrFail();
+                $row = UnitTransportLeg::query()->ofMode(TransportMode::Road)->where('reservation_unit_id', $unit->id)->where('direction', $direction->value)->firstOrFail();
                 app(AssignTransfer::class)($owner, $row, $transfer['vehicles'][mt_rand(0, 1)]->id, $transfer['drivers'][mt_rand(0, 2)]->id);
             }
         }

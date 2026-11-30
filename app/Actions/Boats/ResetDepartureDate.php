@@ -2,9 +2,9 @@
 
 namespace App\Actions\Boats;
 
-use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\ReservationUnit;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
@@ -27,7 +27,7 @@ class ResetDepartureDate
      * the main sailing stay on it, and their unit times go back to the timetable when the main sailing had its own time.
      * A date with no sailings is done and logs nothing. Logs `boat_sailing.reset`.
      */
-    public function __invoke(User $actor, BoatDeparture $departure, CarbonImmutable $date): SailingResult
+    public function __invoke(User $actor, TransportDeparture $departure, CarbonImmutable $date): SailingResult
     {
         $property = Property::query()->findOrFail($departure->property_id);
 
@@ -36,7 +36,7 @@ class ResetDepartureDate
         }
 
         return DB::transaction(function () use ($actor, $property, $departure, $date): SailingResult {
-            $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
+            $locked = TransportDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
             $rows = TransportRun::query()
                 ->where('property_id', $property->id)
                 ->where('transport_departure_id', $locked->id)

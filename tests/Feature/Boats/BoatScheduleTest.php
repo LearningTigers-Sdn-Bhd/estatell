@@ -5,14 +5,13 @@ use App\Actions\Boats\AddSailingBoat;
 use App\Actions\Boats\CancelDepartureDate;
 use App\Actions\Boats\MoveBoatTrips;
 use App\Actions\Boats\SaveSailing;
-use App\Actions\Boats\SetBoatTrip;
 use App\Actions\Boats\UpdateBoatDeparture;
-use App\Data\Boats\BoatTripData;
+use App\Actions\Transportation\SetTransportLeg;
 use App\Data\Boats\SailingData;
-use App\Enums\BoatMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
-use App\Models\BoatDeparture;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\UnitAddOn;
 use App\Models\User;
@@ -22,6 +21,8 @@ use App\Services\Boats\DateSailings;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
+
+require_once __DIR__.'/../Support/TransportLegHelpers.php';
 
 require_once __DIR__.'/../Support/BoatSailingHelpers.php';
 
@@ -158,7 +159,7 @@ test('a cancelled departure leaves the seats picker for that date, is refused by
         ->assertJsonPath('seats.'.$setup['departure']->id, 0);
 
     $unit = sailingUnit($setup['property']);
-    $result = app(SetBoatTrip::class)($setup['owner'], $unit, new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $setup['departure']->id));
+    $result = app(SetTransportLeg::class)($setup['owner'], $unit, boatLeg(TransportDirection::In, TransportChargeType::PerPerson, $setup['departure']->id));
 
     expect($result->refusal)->toBe('departure_cancelled')
         ->and($result->detail)->toBe('The 09:00 boat in does not run on 20 Oct.')
@@ -174,7 +175,7 @@ test('a cancelled departure leaves the seats picker for that date, is refused by
     // After Undo the departure is back.
     app(CancelDepartureDate::class)($setup['owner'], $setup['departure'], $setup['date'], false);
 
-    expect(app(SetBoatTrip::class)($setup['owner'], $unit, new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $setup['departure']->id))->isRefused())->toBeFalse()
+    expect(app(SetTransportLeg::class)($setup['owner'], $unit, boatLeg(TransportDirection::In, TransportChargeType::PerPerson, $setup['departure']->id))->isRefused())->toBeFalse()
         ->and($seats->forDate(TransportDirection::In, $setup['date'], $ids))->toBe([$setup['departure']->id => 2, $setup['other']->id => 0]);
 });
 
@@ -184,8 +185,8 @@ test('the reservation boat Dialog shows the refusal on the field', function () {
     $unit = sailingUnit($setup['property']);
 
     $this->actingAs($setup['owner'])
-        ->put(route('reservations.units.boat-trips.set', ['property' => $setup['property']->code, 'reservation' => $unit->reservation_id, 'unit' => $unit->id, 'direction' => 'in']), ['mode' => 'scheduled', 'boat_departure_id' => $setup['departure']->id])
-        ->assertSessionHasErrors(['boat_departure_id' => 'The 09:00 boat in does not run on 20 Oct.']);
+        ->put(route('reservations.units.transport.set', ['mode' => 'boat', 'property' => $setup['property']->code, 'reservation' => $unit->reservation_id, 'unit' => $unit->id, 'direction' => 'in']), ['charge_type' => 'per_person', 'transport_departure_id' => $setup['departure']->id])
+        ->assertSessionHasErrors(['transport_departure_id' => 'The 09:00 boat in does not run on 20 Oct.']);
 });
 
 test('an extra trip is added, guests Move to it keeping the fare and taking its time, and it is deleted when empty', function () {
@@ -291,7 +292,7 @@ test('only users who manage reservations change the schedule, and another proper
 
     expect(TransportRun::query()->where('property_id', $setup['property']->id)->count())->toBe(0)
         ->and(TransportRun::query()->whereKey($extra->id)->exists())->toBeTrue()
-        ->and(BoatDeparture::query()->count())->toBeGreaterThan(0);
+        ->and(TransportDeparture::query()->count())->toBeGreaterThan(0);
 });
 
 test('Change boat on the board puts the trip on the picked boat of the departure and back on the main one', function () {
@@ -302,7 +303,7 @@ test('Change boat on the board puts the trip on the picked boat of the departure
     $this->actingAs($setup['owner']);
     $this->post(route('boats.sailings.store', $code), ['boat_departure_id' => $setup['departure']->id, 'date' => '2026-10-20', 'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id, 'assistant_ids' => []])->assertSessionHasNoErrors();
     $added = TransportRun::query()->where('vehicle_id', $setup['spare']->id)->sole();
-    $setUrl = route('reservations.units.boat-trips.set', ['property' => $code, 'reservation' => $trip->reservationUnit->reservation_id, 'unit' => $trip->reservation_unit_id, 'direction' => 'in']);
+    $setUrl = route('reservations.units.transport.set', ['mode' => 'boat', 'property' => $code, 'reservation' => $trip->reservationUnit->reservation_id, 'unit' => $trip->reservation_unit_id, 'direction' => 'in']);
 
     $this->get(route('boats.index', ['property' => $code, 'date' => '2026-10-20']), ['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'boats/index', 'X-Inertia-Partial-Data' => 'boatPicks', 'X-Inertia-Version' => Inertia\Inertia::getVersion()])
         ->assertJsonPath('props.boatPicks.0.boat', 'MV Sand Bay 1')
@@ -312,12 +313,12 @@ test('Change boat on the board puts the trip on the picked boat of the departure
         ->assertJsonPath('props.boatPicks.2.departureId', $setup['other']->id)
         ->assertJsonCount(3, 'props.boatPicks');
 
-    $this->put($setUrl, ['mode' => 'scheduled', 'boat_departure_id' => $setup['departure']->id, 'boat_sailing_id' => $added->id])->assertSessionHasNoErrors();
+    $this->put($setUrl, ['charge_type' => 'per_person', 'transport_departure_id' => $setup['departure']->id, 'boat_sailing_id' => $added->id])->assertSessionHasNoErrors();
 
     expect($trip->refresh()->transport_run_id)->toBe($added->id)
         ->and($trip->ticked_at)->toBeNull();
 
-    $this->put($setUrl, ['mode' => 'scheduled', 'boat_departure_id' => $setup['departure']->id, 'boat_sailing_id' => null])->assertSessionHasNoErrors();
+    $this->put($setUrl, ['charge_type' => 'per_person', 'transport_departure_id' => $setup['departure']->id, 'boat_sailing_id' => null])->assertSessionHasNoErrors();
 
     expect($trip->refresh()->transport_run_id)->toBeNull();
 });
@@ -330,13 +331,13 @@ test('a boat of another departure is refused, and a set without a boat keeps the
     $this->post(route('boats.sailings.store', $code), ['boat_departure_id' => $setup['departure']->id, 'date' => '2026-10-20', 'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id, 'assistant_ids' => []])->assertSessionHasNoErrors();
     $added = TransportRun::query()->where('vehicle_id', $setup['spare']->id)->sole();
     $trip->forceFill(['transport_run_id' => $added->id, 'note' => 'Late ferry'])->save();
-    $setUrl = route('reservations.units.boat-trips.set', ['property' => $code, 'reservation' => $trip->reservationUnit->reservation_id, 'unit' => $trip->reservation_unit_id, 'direction' => 'in']);
+    $setUrl = route('reservations.units.transport.set', ['mode' => 'boat', 'property' => $code, 'reservation' => $trip->reservationUnit->reservation_id, 'unit' => $trip->reservation_unit_id, 'direction' => 'in']);
 
-    $this->put($setUrl, ['mode' => 'scheduled', 'boat_departure_id' => $setup['other']->id, 'boat_sailing_id' => $added->id])->assertSessionHasErrors('boat_departure_id');
+    $this->put($setUrl, ['charge_type' => 'per_person', 'transport_departure_id' => $setup['other']->id, 'boat_sailing_id' => $added->id])->assertSessionHasErrors('transport_departure_id');
 
     expect($trip->refresh()->transport_departure_id)->toBe($setup['departure']->id);
 
-    $this->put($setUrl, ['mode' => 'scheduled', 'boat_departure_id' => $setup['departure']->id])->assertSessionHasNoErrors();
+    $this->put($setUrl, ['charge_type' => 'per_person', 'transport_departure_id' => $setup['departure']->id])->assertSessionHasNoErrors();
 
     expect($trip->refresh()->transport_run_id)->toBe($added->id)
         ->and($trip->note)->toBe('Late ferry');

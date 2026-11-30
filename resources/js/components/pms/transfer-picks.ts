@@ -4,7 +4,7 @@ import { transferPrice } from '@/components/pms/transfer-price';
 type Route = App.Data.Transfers.TransferRouteData;
 
 /**
- * The Transfer in or Transfer out of the booking form. `value` is "route id:mode" ("4:shared"), or empty for no
+ * The Transfer in or Transfer out of the booking form. `value` is "route id:charge type" ("4:per_person"), or empty for no
  * transfer. The other fields show once a transfer is picked.
  */
 export type TransferChoice = {
@@ -30,35 +30,29 @@ export const NO_TRANSFER: TransferChoice = {
 };
 
 const MODES = [
-    { value: 'shared', label: 'Shared' },
+    { value: 'per_person', label: 'Shared' },
     { value: 'private', label: 'Private vehicle' },
     { value: 'included', label: 'In package' },
 ] as const;
 
 /**
- * One option for each route of the direction and each way to charge it, "Airport to Kopi Lane · Shared", with what it
+ * One option for each route (every route runs both ways) and each way to charge it, "Airport to Kopi Lane · Shared", with what it
  * adds as the second line. A route without a private price still offers Private, charged by hand, as on the
  * reservation Transfers tab.
  */
 export function transferOptions(
     routes: Route[],
-    direction: 'in' | 'out',
     currency: App.Data.Property.CurrencyData | null,
 ): EnumOption[] {
     return [
         { value: '', label: 'No transfer' },
-        ...routes
-            .filter(
-                (route) =>
-                    route.direction === null || route.direction === direction,
-            )
-            .flatMap((route) =>
-                MODES.map((mode) => ({
-                    value: `${route.id}:${mode.value}`,
-                    label: `${route.name} · ${mode.label}`,
-                    description: transferPrice(route, mode.value, currency),
-                })),
-            ),
+        ...routes.flatMap((route) =>
+            MODES.map((mode) => ({
+                value: `${route.id}:${mode.value}`,
+                label: `${route.name} · ${mode.label}`,
+                description: transferPrice(route, mode.value, currency),
+            })),
+        ),
     ];
 }
 

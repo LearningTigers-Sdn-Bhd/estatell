@@ -3,11 +3,11 @@
 namespace App\Data\Reports;
 
 use App\Data\Boats\BoatJobData;
-use App\Enums\BoatMode;
 use App\Enums\BookingSourceType;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use Spatie\LaravelData\Data;
 
 /**
@@ -175,12 +175,12 @@ class BoatManifestRow extends Data implements ReportRow
      * @param  string|null  $room  The room number or bed label of the night the direction needs, when one is assigned.
      * @param  array{key: string, title: string, times: string, boat: ?string, crew: ?string, seats: ?int}|null  $sailing  The sailing of a scheduled trip on the date, named by `SailingLabels`.
      */
-    public static function fromModel(UnitBoatTrip $trip, ReservationUnit $unit, ?string $room, ?array $sailing = null): self
+    public static function fromModel(UnitTransportLeg $trip, ReservationUnit $unit, ?string $room, ?array $sailing = null): self
     {
         $reservation = $unit->reservation;
         $occupant = ($unit->guests->firstWhere('is_primary', true) ?? $unit->guests->first())->guest ?? $reservation->booker;
         $departure = $trip->boatDeparture;
-        $isScheduled = $trip->charge_type === BoatMode::Scheduled && $departure !== null && $sailing !== null;
+        $isScheduled = $trip->charge_type === TransportChargeType::PerPerson && $departure !== null && $sailing !== null;
 
         $time = substr($trip->direction === TransportDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
 
@@ -188,7 +188,7 @@ class BoatManifestRow extends Data implements ReportRow
             key: $trip->id,
             departure: $isScheduled
                 ? $sailing['times']
-                : ($trip->charge_type === BoatMode::Charter ? __('Charter :time', ['time' => $time]) : __('Own :time', ['time' => $time])),
+                : ($trip->charge_type === TransportChargeType::Private ? __('Charter :time', ['time' => $time]) : __('Own :time', ['time' => $time])),
             unit: $room ?? $unit->roomType->name,
             lead_guest: $occupant->full_name,
             agent: self::agentOf($unit),
@@ -201,7 +201,7 @@ class BoatManifestRow extends Data implements ReportRow
             boat_departure_id: $isScheduled ? $departure->id : null,
             seats: $isScheduled ? $sailing['seats'] : null,
             direction: $trip->direction->value,
-            boat: $isScheduled ? $sailing['boat'] : $trip->charge_type->label(),
+            boat: $isScheduled ? $sailing['boat'] : $trip->charge_type->label($trip->mode),
             crew: $isScheduled ? $sailing['crew'] : null,
             ticked: $trip->ticked_at !== null,
             mode: $trip->charge_type->value,

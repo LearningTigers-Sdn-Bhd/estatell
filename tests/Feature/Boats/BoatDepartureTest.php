@@ -1,12 +1,11 @@
 <?php
 
-use App\Enums\BoatMode;
 use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\TransactionCategory;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Features\Transportation;
-use App\Models\BoatDeparture;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
 use App\Models\MealPeriod;
@@ -14,9 +13,10 @@ use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use App\Services\Transportation\DepartureValues;
 use Illuminate\Database\QueryException;
@@ -74,7 +74,7 @@ test('the Boats routes return 404 and the settings item is hidden while the feat
     $this->actingAs($owner)->get(route('settings.transportation.routes.schedule', [$property->code, boatRoute($property)]))->assertNotFound();
     $this->post(route('settings.transportation.routes.departures.store', [$property->code, boatRoute($property)]), boatDeparturePayload())->assertNotFound();
 
-    expect(BoatDeparture::query()->count())->toBe(0);
+    expect(TransportDeparture::query()->count())->toBe(0);
 
     $this->actingAs($owner)
         ->get(route('settings.meal-periods', $property->code))
@@ -117,7 +117,7 @@ test('staff without settings access are refused and another property\'s departur
     $other = User::factory()->owner()->create();
     boatDepartureEnable($owner->property);
     boatDepartureEnable($frontDesk->property);
-    $otherDeparture = BoatDeparture::factory()->for($other->property)->create();
+    $otherDeparture = TransportDeparture::factory()->for($other->property)->create();
 
     $this->actingAs($frontDesk)
         ->get(route('settings.transportation.routes.schedule', [$frontDesk->property->code, boatRoute($frontDesk->property)]))
@@ -149,7 +149,7 @@ test('a departure is added available, with its direction, and logged', function 
         ->assertRedirect(route('settings.transportation.routes.schedule', [$owner->property->code, boatRoute($owner->property)]))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Boat departure added.']);
 
-    $departure = BoatDeparture::query()->sole();
+    $departure = TransportDeparture::query()->sole();
 
     expect($departure->property_id)->toBe($owner->property->id)
         ->and($departure->direction)->toBe(TransportDirection::Out)
@@ -163,9 +163,9 @@ test('the departures are sorted by leave time with their fares, and only Transpo
     boatDepartureEnable($property);
     $fare = boatDepartureTransportFare($property, ['name' => 'Ferry', 'active' => false]);
     ChargeItem::factory()->for($property)->create(['name' => 'Breakfast']);
-    BoatDeparture::factory()->for($property)->create(['leaves_at' => '13:00', 'arrives_at' => '13:45']);
-    BoatDeparture::factory()->for($property)->out()->create(['leaves_at' => '12:00', 'arrives_at' => '12:45', 'charge_item_id' => $fare->id]);
-    BoatDeparture::factory()->for($property)->create(['leaves_at' => '09:00', 'arrives_at' => '09:45']);
+    TransportDeparture::factory()->for($property)->create(['leaves_at' => '13:00', 'arrives_at' => '13:45']);
+    TransportDeparture::factory()->for($property)->out()->create(['leaves_at' => '12:00', 'arrives_at' => '12:45', 'charge_item_id' => $fare->id]);
+    TransportDeparture::factory()->for($property)->create(['leaves_at' => '09:00', 'arrives_at' => '09:45']);
 
     $this->actingAs($owner)
         ->get(route('settings.transportation.routes.schedule', [$property->code, boatRoute($property)]))
@@ -189,7 +189,7 @@ test('the departure fare lists per guest fares only, and a departure keeps a far
     boatDepartureEnable($property);
     $perGuest = boatDepartureTransportFare($property);
     $charter = boatDepartureTransportFare($property, ['name' => 'Charter', 'charging_unit' => ChargingUnit::PerItem]);
-    $departure = BoatDeparture::factory()->for($property)->create(['charge_item_id' => $charter->id, 'active' => false]);
+    $departure = TransportDeparture::factory()->for($property)->create(['charge_item_id' => $charter->id, 'active' => false]);
     $url = route('settings.transportation.routes.departures.update', ['property' => $property->code, 'transportRoute' => $departure->transport_route_id, 'departure' => $departure->id]);
 
     $this->actingAs($owner)
@@ -218,10 +218,10 @@ test('each departure lists the meals its property-side time allows, from the act
     MealPeriod::factory()->for($property)->create(['name' => 'Lunch', 'starts_at' => '12:00', 'ends_at' => '14:30']);
     MealPeriod::factory()->for($property)->create(['name' => 'Hi-Tea', 'starts_at' => '16:00', 'ends_at' => '17:30']);
     MealPeriod::factory()->for($property)->inactive()->create(['name' => 'Supper', 'starts_at' => '22:00', 'ends_at' => '23:00']);
-    BoatDeparture::factory()->for($property)->create(['leaves_at' => '11:45', 'arrives_at' => '12:30']);
-    BoatDeparture::factory()->for($property)->out()->create(['leaves_at' => '12:00', 'arrives_at' => '12:45']);
-    BoatDeparture::factory()->for($property)->out()->create(['leaves_at' => '14:30', 'arrives_at' => '15:15']);
-    BoatDeparture::factory()->for($property)->create(['leaves_at' => '15:00', 'arrives_at' => '15:30']);
+    TransportDeparture::factory()->for($property)->create(['leaves_at' => '11:45', 'arrives_at' => '12:30']);
+    TransportDeparture::factory()->for($property)->out()->create(['leaves_at' => '12:00', 'arrives_at' => '12:45']);
+    TransportDeparture::factory()->for($property)->out()->create(['leaves_at' => '14:30', 'arrives_at' => '15:15']);
+    TransportDeparture::factory()->for($property)->create(['leaves_at' => '15:00', 'arrives_at' => '15:30']);
 
     $this->actingAs($owner)
         ->get(route('settings.transportation.routes.schedule', [$property->code, boatRoute($property)]))
@@ -239,7 +239,7 @@ test('departures list no meals when the property has no active meal periods', fu
     boatDepartureEnable($property);
     $property->mealPeriods()->delete();
     MealPeriod::factory()->for($property)->inactive()->create(['name' => 'Lunch', 'starts_at' => '12:00', 'ends_at' => '14:30']);
-    BoatDeparture::factory()->for($property)->create(['leaves_at' => '11:45', 'arrives_at' => '12:30']);
+    TransportDeparture::factory()->for($property)->create(['leaves_at' => '11:45', 'arrives_at' => '12:30']);
 
     $this->actingAs($owner)
         ->get(route('settings.transportation.routes.schedule', [$property->code, boatRoute($property)]))
@@ -251,25 +251,25 @@ test('departures list no meals when the property has no active meal periods', fu
 test('a second departure in the same direction at the same time is refused', function () {
     $owner = User::factory()->owner()->create();
     boatDepartureEnable($owner->property);
-    BoatDeparture::factory()->for($owner->property)->create(['leaves_at' => '09:00', 'arrives_at' => '09:45']);
+    TransportDeparture::factory()->for($owner->property)->create(['leaves_at' => '09:00', 'arrives_at' => '09:45']);
 
     $this->actingAs($owner)
         ->post(route('settings.transportation.routes.departures.store', [$owner->property->code, boatRoute($owner->property)]), boatDeparturePayload())
         ->assertSessionHasErrors(['leaves_at' => 'A boat in already leaves at 09:00.']);
 
-    expect(BoatDeparture::query()->count())->toBe(1);
+    expect(TransportDeparture::query()->count())->toBe(1);
 });
 
 test('the other direction may leave at the same time', function () {
     $owner = User::factory()->owner()->create();
     boatDepartureEnable($owner->property);
-    BoatDeparture::factory()->for($owner->property)->create(['leaves_at' => '09:00', 'arrives_at' => '09:45']);
+    TransportDeparture::factory()->for($owner->property)->create(['leaves_at' => '09:00', 'arrives_at' => '09:45']);
 
     $this->actingAs($owner)
         ->post(route('settings.transportation.routes.departures.store', [$owner->property->code, boatRoute($owner->property)]), boatDeparturePayload(['direction' => 'out']))
         ->assertSessionHasNoErrors();
 
-    expect(BoatDeparture::query()->count())->toBe(2);
+    expect(TransportDeparture::query()->count())->toBe(2);
 });
 
 test('arrival must be after departure and seats must be above zero', function () {
@@ -285,7 +285,7 @@ test('arrival must be after departure and seats must be above zero', function ()
         ->post($url, boatDeparturePayload(['seats' => 0]))
         ->assertSessionHasErrors('seats');
 
-    expect(BoatDeparture::query()->count())->toBe(0);
+    expect(TransportDeparture::query()->count())->toBe(0);
 });
 
 test('a fare must be an available Transport item of this property', function (callable $makeFare) {
@@ -296,7 +296,7 @@ test('a fare must be an available Transport item of this property', function (ca
         ->post(route('settings.transportation.routes.departures.store', [$owner->property->code, boatRoute($owner->property)]), boatDeparturePayload(['charge_item_id' => $makeFare($owner->property)]))
         ->assertSessionHasErrors(['charge_item_id' => 'Choose a fare from this property.']);
 
-    expect(BoatDeparture::query()->count())->toBe(0);
+    expect(TransportDeparture::query()->count())->toBe(0);
 })->with([
     'not a Transport item' => [fn (Property $property) => ChargeItem::factory()->for($property)->create()->id],
     'another property\'s fare' => [fn () => boatDepartureTransportFare(Property::factory()->create())->id],
@@ -312,7 +312,7 @@ test('a new departure cannot take an unavailable fare, and says to turn the fare
         ->post(route('settings.transportation.routes.departures.store', [$property->code, boatRoute($property)]), boatDeparturePayload(['charge_item_id' => $fare->id]))
         ->assertSessionHasErrors(['charge_item_id' => 'Turn the fare Speedboat on first.']);
 
-    expect(BoatDeparture::query()->count())->toBe(0);
+    expect(TransportDeparture::query()->count())->toBe(0);
 });
 
 test('a departure keeps its current fare when it is unavailable and that fare becomes unavailable', function () {
@@ -320,7 +320,7 @@ test('a departure keeps its current fare when it is unavailable and that fare be
     $property = $owner->property;
     boatDepartureEnable($property);
     $fare = boatDepartureTransportFare($property);
-    $departure = BoatDeparture::factory()->for($property)->create(['charge_item_id' => $fare->id, 'active' => false]);
+    $departure = TransportDeparture::factory()->for($property)->create(['charge_item_id' => $fare->id, 'active' => false]);
     $fare->update(['active' => false]);
 
     $this->actingAs($owner)
@@ -336,7 +336,7 @@ test('an available departure cannot keep an unavailable fare, on turn-on or an e
     $property = $owner->property;
     boatDepartureEnable($property);
     $fare = boatDepartureTransportFare($property, ['active' => false]);
-    $departure = BoatDeparture::factory()->for($property)->create(['charge_item_id' => $fare->id, 'active' => false]);
+    $departure = TransportDeparture::factory()->for($property)->create(['charge_item_id' => $fare->id, 'active' => false]);
 
     $this->actingAs($owner)
         ->put(route('settings.transportation.routes.departures.update', ['property' => $property->code, 'transportRoute' => $departure->transport_route_id, 'departure' => $departure->id]), boatDeparturePayload(['charge_item_id' => $fare->id, 'active' => true]))
@@ -355,14 +355,14 @@ test('a fare that adds itself to every new booking cannot be a departure\'s fare
         ->post(route('settings.transportation.routes.departures.store', [$property->code, boatRoute($property)]), boatDeparturePayload(['charge_item_id' => $fare->id]))
         ->assertSessionHasErrors(['charge_item_id' => 'This fare is added to every new booking. Turn that off first.']);
 
-    expect(BoatDeparture::query()->count())->toBe(0);
+    expect(TransportDeparture::query()->count())->toBe(0);
 });
 
 test('turning a departure off saves at once with a toast, and on again', function () {
     $owner = User::factory()->owner()->create();
     $property = $owner->property;
     boatDepartureEnable($property);
-    $departure = BoatDeparture::factory()->for($property)->create();
+    $departure = TransportDeparture::factory()->for($property)->create();
     $url = route('settings.transportation.routes.departures.update', ['property' => $property->code, 'transportRoute' => $departure->transport_route_id, 'departure' => $departure->id]);
 
     $this->actingAs($owner)
@@ -383,7 +383,7 @@ test('editing logs the before and after times, and a save that changes nothing i
     $owner = User::factory()->owner()->create();
     $property = $owner->property;
     boatDepartureEnable($property);
-    $departure = BoatDeparture::factory()->for($property)->create();
+    $departure = TransportDeparture::factory()->for($property)->create();
     $url = route('settings.transportation.routes.departures.update', ['property' => $property->code, 'transportRoute' => $departure->transport_route_id, 'departure' => $departure->id]);
 
     $this->actingAs($owner)
@@ -405,13 +405,13 @@ test('deleting a departure removes it and logs the deletion', function () {
     $owner = User::factory()->owner()->create();
     $property = $owner->property;
     boatDepartureEnable($property);
-    $departure = BoatDeparture::factory()->for($property)->create();
+    $departure = TransportDeparture::factory()->for($property)->create();
 
     $this->actingAs($owner)
         ->delete(route('settings.transportation.routes.departures.destroy', ['property' => $property->code, 'transportRoute' => $departure->transport_route_id, 'departure' => $departure->id]))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Boat departure deleted.']);
 
-    expect(BoatDeparture::query()->count())->toBe(0)
+    expect(TransportDeparture::query()->count())->toBe(0)
         ->and(Activity::query()->where('event', 'boat_departure.deleted')->count())->toBe(1);
 });
 
@@ -438,13 +438,13 @@ test('the database enforces the departure invariants', function (array $attribut
 
 test('the database refuses a second departure at the same time in one direction', function () {
     $property = Property::factory()->create();
-    BoatDeparture::factory()->for($property)->create();
+    TransportDeparture::factory()->for($property)->create();
 
-    BoatDeparture::factory()->for($property)->create();
+    TransportDeparture::factory()->for($property)->create();
 })->throws(QueryException::class);
 
 test('the property-side time is the arrival for boat in and the departure for boat out', function () {
-    $departure = BoatDeparture::factory()->make(['leaves_at' => '09:00:00', 'arrives_at' => '09:45:00']);
+    $departure = TransportDeparture::factory()->make(['leaves_at' => '09:00:00', 'arrives_at' => '09:45:00']);
 
     expect(TransportDirection::In->propertyTime($departure))->toBe('09:45:00')
         ->and(TransportDirection::Out->propertyTime($departure))->toBe('09:00:00');
@@ -454,7 +454,7 @@ test('a turn-off sent as a form field, with active "0", saves it as unavailable'
     $owner = User::factory()->owner()->create();
     $property = $owner->property;
     boatDepartureEnable($property);
-    $departure = BoatDeparture::factory()->for($property)->create();
+    $departure = TransportDeparture::factory()->for($property)->create();
     $url = route('settings.transportation.routes.departures.update', ['property' => $property->code, 'transportRoute' => $departure->transport_route_id, 'departure' => $departure->id]);
 
     $this->actingAs($owner)
@@ -469,14 +469,14 @@ test('the departures page counts the bookings whose upcoming trips use each depa
     $property = $owner->property;
     boatDepartureEnable($property);
     BusinessDate::factory()->for($property)->create(['date' => '2026-10-10']);
-    $departure = BoatDeparture::factory()->for($property)->create(['leaves_at' => '09:00', 'arrives_at' => '09:45']);
+    $departure = TransportDeparture::factory()->for($property)->create(['leaves_at' => '09:00', 'arrives_at' => '09:45']);
     $reservation = Reservation::factory()->create(['property_id' => $property->id]);
     $unitA = ReservationUnit::factory()->for($reservation)->create(['property_id' => $property->id, 'arrival_date' => '2026-10-20', 'departure_date' => '2026-10-23']);
     $unitB = ReservationUnit::factory()->for($reservation)->create(['property_id' => $property->id, 'arrival_date' => '2026-10-20', 'departure_date' => '2026-10-23']);
     $past = ReservationUnit::factory()->for($reservation)->create(['property_id' => $property->id, 'arrival_date' => '2026-10-05', 'departure_date' => '2026-10-08']);
 
     foreach ([$unitA, $unitB, $past] as $unit) {
-        UnitBoatTrip::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'direction' => TransportDirection::In, 'charge_type' => BoatMode::Scheduled, 'transport_departure_id' => $departure->id]);
+        UnitTransportLeg::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'direction' => TransportDirection::In, 'charge_type' => TransportChargeType::PerPerson, 'transport_departure_id' => $departure->id]);
     }
 
     $this->actingAs($owner)
@@ -512,7 +512,7 @@ test('owners can set and update default boat and default crew on departures', fu
     ]))
         ->assertSessionHasNoErrors();
 
-    $departure = BoatDeparture::query()->sole();
+    $departure = TransportDeparture::query()->sole();
     expect($departure->default_vehicle_id)->toBe($boat1->id);
 
     // Index exposes boats list and departure defaults
@@ -545,7 +545,7 @@ test('a departure stays on its route when its pick-up point changes, and a blank
         ->post(route('settings.transportation.routes.departures.store', [$property->code, $route]), boatDeparturePayload(['pickup_point' => 'Kuala Besut jetty', 'seats' => '', 'charge_item_id' => '']))
         ->assertSessionHasNoErrors();
 
-    $departure = BoatDeparture::query()->sole();
+    $departure = TransportDeparture::query()->sole();
     $values = app(DepartureValues::class);
 
     expect($departure->transport_route_id)->toBe($route->id)

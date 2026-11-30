@@ -1,11 +1,11 @@
 <?php
 
-use App\Enums\TransferMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Models\TransportRoute;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use Laravel\Pennant\Feature;
 
 require_once __DIR__.'/../Support/ReportSetup.php';
@@ -473,9 +473,9 @@ test('with Transfers on, Pick-up and Drop-off show the road transfers of the roo
     [, $property] = reportSetup();
     Feature::for($property)->activate(Transportation::class, ['road']);
     $unit = arrivingUnit($property);
-    $place = fn (string $where, bool $out = false): TransportRoute => TransportRoute::factory()->for($property)->oneWay($out ? TransportDirection::Out : TransportDirection::In)->create(['place' => $where]);
-    UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'transport_route_id' => $place('Sandakan Airport')->id, 'pickup_time' => '10:30', 'flight_number' => 'AK 6231', 'charge_type' => TransferMode::Shared]);
-    UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'direction' => TransportDirection::Out, 'transport_route_id' => $place('Sepilok jetty', true)->id, 'pickup_time' => '08:00', 'flight_number' => null, 'charge_type' => TransferMode::Included]);
+    $place = fn (string $where, bool $out = false): TransportRoute => TransportRoute::factory()->for($property)->road()->create(['place' => $where]);
+    UnitTransportLeg::factory()->road()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'transport_route_id' => $place('Sandakan Airport')->id, 'pickup_time' => '10:30', 'flight_number' => 'AK 6231', 'charge_type' => TransportChargeType::PerPerson]);
+    UnitTransportLeg::factory()->road()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'direction' => TransportDirection::Out, 'transport_route_id' => $place('Sepilok jetty', true)->id, 'pickup_time' => '08:00', 'flight_number' => null, 'charge_type' => TransportChargeType::Included]);
     arrivingUnit($property);
 
     $rows = app(ArrivalsReport::class)->rows($property, new ReportFilters('2026-10-10', '2026-10-10'));

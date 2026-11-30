@@ -5,8 +5,8 @@ namespace App\Actions\Boats;
 use App\Data\Boats\SailingData;
 use App\Enums\RunKind;
 use App\Enums\TransportMode;
-use App\Models\BoatDeparture;
 use App\Models\Property;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
@@ -28,7 +28,7 @@ class AddSailingBoat
      * sailing is never the main one. The boat is required. Its crew starts empty unless the data names one. Locks the
      * departure and its sailings of the date, and logs `boat_sailing.boat_added`. See docs/24-transportation/04-sailings.md.
      */
-    public function __invoke(User $actor, BoatDeparture $departure, CarbonImmutable $date, SailingData $data): SailingResult
+    public function __invoke(User $actor, TransportDeparture $departure, CarbonImmutable $date, SailingData $data): SailingResult
     {
         $property = Property::query()->findOrFail($departure->property_id);
 
@@ -46,7 +46,7 @@ class AddSailingBoat
         }
 
         return DB::transaction(function () use ($actor, $property, $departure, $date, $data, $assistants): SailingResult {
-            $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
+            $locked = TransportDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
             $exists = TransportRun::query()
                 ->where('transport_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())

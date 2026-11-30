@@ -5,10 +5,10 @@ use App\Features\Transportation;
 require_once __DIR__.'/../Support/BoatSailingHelpers.php';
 
 use App\Enums\TransportDirection;
-use App\Models\BoatDeparture;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\TransportVehicle;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -25,12 +25,12 @@ function boardUrl(array $setup, array $query = []): string
 }
 
 /** A Boat out departure at 08:00 with a trip for a unit leaving on 20 Oct. */
-function boardOutTrip(array $setup): UnitBoatTrip
+function boardOutTrip(array $setup): UnitTransportLeg
 {
-    $out = BoatDeparture::factory()->for($setup['property'])->create(['direction' => TransportDirection::Out, 'leaves_at' => '08:00', 'arrives_at' => '08:30', 'pickup_point' => 'Resort jetty', 'seats' => 10]);
+    $out = TransportDeparture::factory()->for($setup['property'])->create(['direction' => TransportDirection::Out, 'leaves_at' => '08:00', 'arrives_at' => '08:30', 'pickup_point' => 'Resort jetty', 'seats' => 10]);
     $unit = sailingUnit($setup['property'], ['arrival_date' => '2026-10-17', 'departure_date' => '2026-10-20']);
 
-    return UnitBoatTrip::factory()->out()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $unit->id, 'transport_departure_id' => $out->id]);
+    return UnitTransportLeg::factory()->out()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $unit->id, 'transport_departure_id' => $out->id]);
 }
 
 function boardViewer(array $setup, array $permissions = ['reservations.view']): User
@@ -44,9 +44,9 @@ test('the board lists the sailings in time order across both directions, then ch
     sailingTrip($setup, $setup['other']);
     boardOutTrip($setup);
     $charterUnit = sailingUnit($setup['property']);
-    UnitBoatTrip::factory()->charter()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $charterUnit->id]);
+    UnitTransportLeg::factory()->charter()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $charterUnit->id]);
     $ownUnit = sailingUnit($setup['property'], ['arrival_time' => '10:30:00']);
-    UnitBoatTrip::factory()->own()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $ownUnit->id]);
+    UnitTransportLeg::factory()->own()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $ownUnit->id]);
     sailingUnit($setup['property'], ['arrival_date' => '2026-10-20']);
 
     $this->actingAs($setup['owner'])->get(boardUrl($setup))
@@ -135,7 +135,7 @@ test('a sailing with no guests still shows, an added boat has its own group and 
 
 test('a property with no departures shows the empty state with a link to Boats settings for who can manage them', function () {
     $setup = sailingSetup();
-    BoatDeparture::query()->delete();
+    TransportDeparture::query()->delete();
     $viewer = boardViewer($setup);
 
     $this->actingAs($setup['owner'])->get(boardUrl($setup))
@@ -314,7 +314,7 @@ test('a past date is read only for boats and crew, but the ticks still work', fu
     $code = $setup['property']->code;
     $this->actingAs($setup['owner']);
     $past = sailingUnit($setup['property'], ['arrival_date' => '2026-10-08', 'departure_date' => '2026-10-12']);
-    $trip = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $past->id, 'transport_departure_id' => $setup['departure']->id]);
+    $trip = UnitTransportLeg::factory()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $past->id, 'transport_departure_id' => $setup['departure']->id]);
 
     $this->put(route('boats.sailings.save', $code), ['boat_departure_id' => $setup['departure']->id, 'date' => '2026-10-08', 'boat_id' => $setup['spare']->id, 'assistant_ids' => []])
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'This date is closed. Past dates are read only.']);

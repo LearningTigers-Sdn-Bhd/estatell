@@ -2,9 +2,10 @@
 
 namespace App\Actions\Transfers;
 
+use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
 use App\Models\TransportCrewMember;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 
 class SyncTransfersToStay
 {
@@ -18,7 +19,7 @@ class SyncTransfersToStay
      */
     public function __invoke(ReservationUnit $unit): void
     {
-        $transfers = UnitTransfer::query()
+        $transfers = UnitTransportLeg::query()->ofMode(TransportMode::Road)
             ->where('reservation_unit_id', $unit->id)
             ->whereNotNull('transport_run_id')
             ->with('transportRun.crew')

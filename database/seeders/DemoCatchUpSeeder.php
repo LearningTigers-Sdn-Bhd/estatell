@@ -11,10 +11,10 @@ use App\Actions\Guests\CreateGuest;
 use App\Actions\Guests\UpdateGuest;
 use App\Actions\NightAudit\RunNightAudit;
 use App\Actions\Reservations\AttachGuest;
-use App\Actions\Transfers\SetUnitTransfer;
 use App\Actions\Transportation\SaveTransportRoute;
+use App\Actions\Transportation\SetTransportLeg;
 use App\Data\Reservations\CheckOutCollectData;
-use App\Data\Transfers\UnitTransferInputData;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\AuditTrigger;
 use App\Enums\PaymentMethodType;
 use App\Enums\StayType;
@@ -26,7 +26,7 @@ use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\TransportRoute;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use App\Services\FrontDesk\CheckOutSettlement;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -42,7 +42,7 @@ use RuntimeException;
  * other demo seeders. Every stay change goes through the production Actions:
  *
  * - **Stray routes**: Kopi Lane's test route "Airport to hostel" (priced with the Mount Kinabalu shuttle) hands its open
- *   transfers to "Airport to Kopi Lane" through `SetUnitTransfer`, which swaps the charge, and is turned off.
+ *   transfers to "Airport to Kopi Lane" through `SetTransportLeg`, which swaps the charge, and is turned off.
  * - **Booking dates**: bookings the seeders made in one go get a booking date a realistic lead time before arrival
  *   (`reservations.created_at` and the `reservation.created` activity), so "New bookings" and the pick-up reports read
  *   like real days. There is no Action for this: it is demo history only.
@@ -143,18 +143,19 @@ class DemoCatchUpSeeder extends Seeder
                 continue;
             }
 
-            $transfers = UnitTransfer::query()
+            $transfers = UnitTransportLeg::query()->ofMode(TransportMode::Road)
                 ->where('transport_route_id', $stray->id)
                 ->whereHas('reservationUnit', fn ($units) => $units->whereIn('status', [UnitStatus::Confirmed->value, UnitStatus::CheckedIn->value]))
                 ->with('reservationUnit')
                 ->get();
 
             foreach ($transfers as $transfer) {
-                $result = app(SetUnitTransfer::class)($owner, $transfer->reservationUnit, new UnitTransferInputData(
+                $result = app(SetTransportLeg::class)($owner, $transfer->reservationUnit, new TransportLegData(
+                    mode: TransportMode::Road,
                     direction: $transfer->direction,
-                    mode: $transfer->charge_type,
+                    chargeType: $transfer->charge_type,
                     routeId: $keep->id,
-                    pickupTime: substr($transfer->pickup_time, 0, 5),
+                    time: substr($transfer->pickup_time, 0, 5),
                     flightNumber: $transfer->flight_number,
                     note: $transfer->note,
                     bags: $transfer->bags,

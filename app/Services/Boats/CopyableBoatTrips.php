@@ -2,13 +2,14 @@
 
 namespace App\Services\Boats;
 
-use App\Data\Boats\BoatTripData;
+use App\Data\Transportation\TransportLegData;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\Reservation;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 
 /**
  * The boat trips that Add unit copies from the reservation's first unit. Reads only. A scheduled trip whose departure
@@ -18,7 +19,7 @@ use App\Models\UnitBoatTrip;
 class CopyableBoatTrips
 {
     /**
-     * @return array{trips: list<BoatTripData>, skipped: list<string>} The trips to copy, and the skipped trips as `Boat in 09:00`.
+     * @return array{trips: list<TransportLegData>, skipped: list<string>} The trips to copy, and the skipped trips as `Boat in 09:00`.
      */
     public function forNewUnit(Reservation $reservation, Property $property): array
     {
@@ -34,16 +35,16 @@ class CopyableBoatTrips
             return $result;
         }
 
-        $trips = UnitBoatTrip::query()
+        $trips = UnitTransportLeg::query()->ofMode(TransportMode::Boat)
             ->where('reservation_unit_id', $first->id)
             ->with('boatDeparture')
             ->get()
-            ->sortBy(fn (UnitBoatTrip $trip): int => $trip->direction === TransportDirection::In ? 0 : 1);
+            ->sortBy(fn (UnitTransportLeg $trip): int => $trip->direction === TransportDirection::In ? 0 : 1);
 
         foreach ($trips as $trip) {
-            if (! $trip->charge_type->needsDeparture()) {
+            if ($trip->charge_type !== TransportChargeType::PerPerson) {
                 $time = substr($trip->direction === TransportDirection::In ? $first->arrival_time : $first->departure_time, 0, 5);
-                $result['trips'][] = new BoatTripData($trip->direction, $trip->charge_type, null, $time, $trip->note);
+                $result['trips'][] = new TransportLegData(TransportMode::Boat, $trip->direction, $trip->charge_type, routeId: $trip->transport_route_id, time: $time, note: $trip->note);
 
                 continue;
             }
@@ -58,7 +59,7 @@ class CopyableBoatTrips
                 continue;
             }
 
-            $result['trips'][] = new BoatTripData($trip->direction, $trip->charge_type, $departure->id, null, $trip->note);
+            $result['trips'][] = new TransportLegData(TransportMode::Boat, $trip->direction, $trip->charge_type, departureId: $departure->id, note: $trip->note);
         }
 
         return $result;

@@ -4,12 +4,12 @@ use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\TransactionCategory;
 use App\Features\Transportation;
-use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\PropertyAgeGroup;
 use App\Models\PropertySetting;
 use App\Models\Tax;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -60,9 +60,9 @@ function boatFarePayload(array $overrides = []): array
 }
 
 /** A departure that uses the fare. Available unless said otherwise. */
-function boatFareDepartureUsing(Property $property, ChargeItem $fare, bool $available = true, string $leavesAt = '09:00'): BoatDeparture
+function boatFareDepartureUsing(Property $property, ChargeItem $fare, bool $available = true, string $leavesAt = '09:00'): TransportDeparture
 {
-    return BoatDeparture::factory()->for($property)->create(['charge_item_id' => $fare->id, 'active' => $available, 'leaves_at' => $leavesAt, 'arrives_at' => substr($leavesAt, 0, 2).':45']);
+    return TransportDeparture::factory()->for($property)->create(['charge_item_id' => $fare->id, 'active' => $available, 'leaves_at' => $leavesAt, 'arrives_at' => substr($leavesAt, 0, 2).':45']);
 }
 
 test('a new fare is a Transport item priced per guest, never added automatically, with its taxes and child prices', function () {
@@ -387,7 +387,7 @@ test('the fares list counts available routes, leaves out Transport items of othe
         ->get(route('settings.transportation.fares.index', $property->code))
         ->assertInertia(fn (Assert $page) => $page
             ->has('fares', 2)
-            ->where('charter', null));
+            ->missing('charter'));
 
     $counts = collect($this->get(route('settings.transportation.fares.index', $property->code))->inertiaProps('fares'))->keyBy('name');
 

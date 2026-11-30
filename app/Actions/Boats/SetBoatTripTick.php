@@ -2,7 +2,8 @@
 
 namespace App\Actions\Boats;
 
-use App\Models\UnitBoatTrip;
+use App\Enums\TransportMode;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -13,10 +14,10 @@ use Illuminate\Support\Facades\DB;
  */
 class SetBoatTripTick
 {
-    public function __invoke(User $actor, UnitBoatTrip $trip, bool $ticked): void
+    public function __invoke(User $actor, UnitTransportLeg $trip, bool $ticked): void
     {
         DB::transaction(function () use ($actor, $trip, $ticked): void {
-            $locked = UnitBoatTrip::query()->with('reservationUnit.reservation')->lockForUpdate()->findOrFail($trip->id);
+            $locked = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->with('reservationUnit.reservation')->lockForUpdate()->findOrFail($trip->id);
 
             if (($locked->ticked_at !== null) === $ticked) {
                 return;

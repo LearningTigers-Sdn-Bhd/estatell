@@ -56,7 +56,7 @@ use App\Services\Reservations\ReservationFormOptions;
 use App\Services\Reservations\ReservationRefusals;
 use App\Services\Reservations\SalesPeople;
 use App\Services\Reservations\WalkInOutcome;
-use App\Services\Transfers\ReservationTransfers;
+use App\Services\Transportation\ReservationTransport;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -427,7 +427,7 @@ class ReservationBookingController extends Controller
             'hasDayUse' => $property->roomTypes()->active()->where('sell_unit', SellUnit::Room)->exists(),
             'hasBoats' => Transportation::allows($property, TransportMode::Boat),
             'boatDepartures' => Transportation::allows($property, TransportMode::Boat) ? $options->boatDepartures($property) : [],
-            'transferRoutes' => Transportation::allows($property, TransportMode::Road) ? app(ReservationTransfers::class)->routes($property) : [],
+            'transferRoutes' => Transportation::allows($property, TransportMode::Road) ? app(ReservationTransport::class)->routes($property) : [],
             'autoAssignRooms' => (bool) $property->settings?->auto_assign_rooms,
             'currency' => CurrencyData::forProperty($property),
             'canOverrideRestrictions' => $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value),

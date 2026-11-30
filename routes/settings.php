@@ -231,7 +231,6 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::post('/', [TransportFareController::class, 'store'])->name('store');
             Route::put('{chargeItem}', [TransportFareController::class, 'update'])->name('update');
         });
-        Route::put('charter', [TransportFareController::class, 'charter'])->name('.charter');
         Route::prefix('crew')->name('.crew.')->group(function () {
             Route::get('/', [TransportCrewController::class, 'index'])->name('index');
             Route::post('/', [TransportCrewController::class, 'store'])->name('store');

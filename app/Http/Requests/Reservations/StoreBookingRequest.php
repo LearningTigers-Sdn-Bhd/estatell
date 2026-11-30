@@ -2,21 +2,20 @@
 
 namespace App\Http\Requests\Reservations;
 
-use App\Data\Boats\BoatTripData;
 use App\Data\Guests\IdentityDocumentInputData;
 use App\Data\Reservations\NewAddOnData;
 use App\Data\Reservations\NewBookingData;
 use App\Data\Reservations\NewBookingGuestData;
 use App\Data\Reservations\NewUnitData;
 use App\Data\Reservations\UnitPickData;
-use App\Data\Transfers\UnitTransferInputData;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\BillingMode;
-use App\Enums\BoatMode;
 use App\Enums\CollectedTaxesPayer;
 use App\Enums\IdentityDocumentType;
 use App\Enums\PermissionEnum;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
@@ -87,13 +86,13 @@ class StoreBookingRequest extends FormRequest
             'arrival_time' => ['nullable', 'date_format:H:i'],
             'departure_time' => ['nullable', 'date_format:H:i'],
             'boat_in' => ['prohibited_if:stay_type,day_use', 'nullable', 'array'],
-            'boat_in.mode' => ['required_with:boat_in', Rule::enum(BoatMode::class)],
-            'boat_in.boat_departure_id' => ['required_if:boat_in.mode,'.BoatMode::Scheduled->value, 'nullable', 'integer'],
+            'boat_in.mode' => ['required_with:boat_in', Rule::enum(TransportChargeType::class)],
+            'boat_in.boat_departure_id' => ['required_if:boat_in.mode,'.TransportChargeType::PerPerson->value, 'nullable', 'integer'],
             'boat_in.time' => ['nullable', 'date_format:H:i'],
             'boat_in.note' => ['nullable', 'string', 'max:255'],
             'boat_out' => ['prohibited_if:stay_type,day_use', 'nullable', 'array'],
-            'boat_out.mode' => ['required_with:boat_out', Rule::enum(BoatMode::class)],
-            'boat_out.boat_departure_id' => ['required_if:boat_out.mode,'.BoatMode::Scheduled->value, 'nullable', 'integer'],
+            'boat_out.mode' => ['required_with:boat_out', Rule::enum(TransportChargeType::class)],
+            'boat_out.boat_departure_id' => ['required_if:boat_out.mode,'.TransportChargeType::PerPerson->value, 'nullable', 'integer'],
             'boat_out.time' => ['nullable', 'date_format:H:i'],
             'boat_out.note' => ['nullable', 'string', 'max:255'],
             ...TransferPickRules::rules(),
@@ -365,7 +364,7 @@ class StoreBookingRequest extends FormRequest
     /**
      * The Boat in and Boat out trips of every line. Each unit of the booking takes the same trips.
      *
-     * @return list<BoatTripData>
+     * @return list<TransportLegData>
      */
     private function boatTrips(): array
     {
@@ -373,7 +372,7 @@ class StoreBookingRequest extends FormRequest
 
         foreach ([['boat_in', TransportDirection::In], ['boat_out', TransportDirection::Out]] as [$field, $direction]) {
             if (is_array($this->validated($field))) {
-                $trips[] = BoatTripData::fromInput([
+                $trips[] = TransportLegData::fromBoatInput([
                     'mode' => $this->string($field.'.mode')->toString(),
                     'boat_departure_id' => $this->input($field.'.boat_departure_id'),
                     'time' => $this->input($field.'.time'),
@@ -388,7 +387,7 @@ class StoreBookingRequest extends FormRequest
     /**
      * The Transfer in and Transfer out of the form, for every overnight unit. Empty while the Transfers feature is off.
      *
-     * @return list<UnitTransferInputData>
+     * @return list<TransportLegData>
      */
     private function transfers(): array
     {

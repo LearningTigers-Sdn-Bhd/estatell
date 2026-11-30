@@ -5,7 +5,7 @@ use App\Models\Property;
 use App\Models\TransportRoute;
 
 /**
- * The property's boat route of that name, added when missing. `BoatDeparture::factory()` puts a departure on the route of
+ * The property's boat route of that name, added when missing. `TransportDeparture::factory()` puts a departure on the route of
  * its pick-up point ("Kuala Besut jetty" by default) the same way, so a test and its factory departures share the route.
  */
 function boatRoute(Property $property, string $name = 'Kuala Besut jetty'): TransportRoute

@@ -4,9 +4,9 @@ namespace App\Services\Reservations;
 
 use App\Data\Reservations\ReservationActivityData;
 use App\Enums\BillingMode;
-use App\Enums\BoatMode;
 use App\Enums\CollectedTaxesPayer;
 use App\Enums\RemarkKind;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\ChargeItem;
@@ -133,6 +133,7 @@ class ReservationActivityLog
                 'amount' => data_get($properties->get('nights', []), '0.new_amount'),
             ]),
             'reservation.boat_trip_set' => $this->boatTripSetText($properties),
+            'reservation.transport_leg_set' => $properties->get('mode') === TransportMode::Boat->value ? $this->boatTripSetText($properties) : (string) $activity->description,
             'reservation.boat_trip_ticked' => $properties->get('ticked')
                 ? __(':direction: ticked on the manifest.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat)])
                 : __(':direction: tick removed on the manifest.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat)]),
@@ -166,22 +167,25 @@ class ReservationActivityLog
 
     /**
      * "Boat in: Scheduled boat 09:00 (Kuala Besut jetty)." for a scheduled trip, "Boat out: Own boat 11:30." otherwise.
+     * Entries from before step 11 (`reservation.boat_trip_set`) stored the old boat mode as `mode`; later ones
+     * (`reservation.transport_leg_set`) store `charge_type`.
      *
      * @param  Collection<string, mixed>  $properties
      */
     private function boatTripSetText(Collection $properties): string
     {
         $direction = TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat);
-        $mode = BoatMode::from((string) $properties->get('mode'));
+        $type = TransportChargeType::fromStored((string) ($properties->get('charge_type') ?? $properties->get('mode'))) ?? TransportChargeType::Own;
+        $label = $type->label(TransportMode::Boat);
         $pickup = (string) $properties->get('pickup_point');
 
-        if ($mode->needsDeparture()) {
+        if ($type === TransportChargeType::PerPerson) {
             return $pickup === ''
-                ? __(':direction: :mode :time.', ['direction' => $direction, 'mode' => $mode->label(), 'time' => $properties->get('boat_time')])
-                : __(':direction: :mode :time (:pickup).', ['direction' => $direction, 'mode' => $mode->label(), 'time' => $properties->get('boat_time'), 'pickup' => $pickup]);
+                ? __(':direction: :mode :time.', ['direction' => $direction, 'mode' => $label, 'time' => $properties->get('boat_time')])
+                : __(':direction: :mode :time (:pickup).', ['direction' => $direction, 'mode' => $label, 'time' => $properties->get('boat_time'), 'pickup' => $pickup]);
         }
 
-        return __(':direction: :mode :time.', ['direction' => $direction, 'mode' => $mode->label(), 'time' => $properties->get('unit_time')]);
+        return __(':direction: :mode :time.', ['direction' => $direction, 'mode' => $label, 'time' => $properties->get('unit_time')]);
     }
 
     /**

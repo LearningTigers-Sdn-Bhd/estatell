@@ -1,6 +1,6 @@
 <?php
 
-use App\Enums\BoatMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 
 beforeEach(function () {
@@ -14,9 +14,9 @@ beforeEach(function () {
  * dashboard shows their No boat rows.
  */
 $setTrips = function (): void {
-    $this->setBoatTrip($this->scenario('S7')->units()->firstOrFail(), TransportDirection::In, BoatMode::Scheduled, $this->boats['in0900']);
-    $this->setBoatTrip($this->scenario('S3')->units()->firstOrFail(), TransportDirection::In, BoatMode::Scheduled, $this->boats['in1300']);
-    $this->setBoatTrip($this->scenario('S11')->units()->firstOrFail(), TransportDirection::Out, BoatMode::Own, time: '11:30', note: "Guest's own speedboat");
+    $this->setBoatTrip($this->scenario('S7')->units()->firstOrFail(), TransportDirection::In, TransportChargeType::PerPerson, $this->boats['in0900']);
+    $this->setBoatTrip($this->scenario('S3')->units()->firstOrFail(), TransportDirection::In, TransportChargeType::PerPerson, $this->boats['in1300']);
+    $this->setBoatTrip($this->scenario('S11')->units()->firstOrFail(), TransportDirection::Out, TransportChargeType::Own, time: '11:30', note: "Guest's own speedboat");
 };
 
 test('boat in and boat out on the booking form', function () use ($setTrips) {
@@ -112,7 +112,7 @@ test('the boat column on arrivals', function () use ($setTrips) {
 
 test('the boat line on the reservation card', function () use ($setTrips) {
     $setTrips->call($this);
-    $this->setBoatTrip($this->scenario('S7')->units()->firstOrFail(), TransportDirection::In, BoatMode::Own, time: '10:30');
+    $this->setBoatTrip($this->scenario('S7')->units()->firstOrFail(), TransportDirection::In, TransportChargeType::Own, time: '10:30');
 
     $page = $this->open(route('reservations.index', $this->property))
         ->type('input[placeholder^="Search reservations"]', $this->scenario('S7')->reference)

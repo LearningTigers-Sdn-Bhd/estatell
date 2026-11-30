@@ -16,9 +16,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Add or change a route on Settings › Transportation › Routes. A new route takes one of the property's modes; a property
- * with one mode needs no `mode`. An edit keeps the route's mode and direction, whatever is sent. A boat route has no
- * private price until step 11: the charter price still comes from the Fares tab. The per person price is a per guest
- * fare and the private price a once per trip fare; a route keeps an item it already has that is not a fare.
+ * with one mode needs no `mode`. An edit keeps the route's mode, whatever is sent. The per person price is a per guest
+ * fare and the private price (charter, private vehicle) a once per trip fare; a route keeps an item it already has that is not a fare.
  */
 class TransportRouteRequest extends FormRequest
 {
@@ -53,7 +52,7 @@ class TransportRouteRequest extends FormRequest
             'minutes' => $optional('minutes'),
             'seats' => $optional('seats'),
             'per_person_charge_item_id' => $optional('per_person_charge_item_id'),
-            'private_charge_item_id' => $mode === TransportMode::Boat->value ? null : $optional('private_charge_item_id'),
+            'private_charge_item_id' => $optional('private_charge_item_id'),
             'default_vehicle_id' => $optional('default_vehicle_id'),
             // The Sheet has no Available switch, so an edit that sends none keeps the route's own state.
             'active' => $this->boolean('active', $route instanceof TransportRoute ? $route->active : true),

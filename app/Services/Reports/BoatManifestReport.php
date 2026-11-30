@@ -7,17 +7,17 @@ use App\Data\Reports\BoatManifestRow;
 use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportSection;
 use App\Data\Reports\ReportTotals;
-use App\Enums\BoatMode;
 use App\Enums\StayType;
 use App\Enums\Tone;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\ReservationUnit;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use App\Services\Boats\DateSailing;
 use App\Services\Boats\DateSailings;
 use App\Services\Boats\SailingLabels;
@@ -78,7 +78,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
                 function (ReservationUnit $unit, ?string $room) use ($tripByUnit, $direction, $sailings, $extras, &$positions): BoatManifestRow {
                     $trip = $tripByUnit[$unit->id];
                     $time = $direction === TransportDirection::In ? $unit->arrival_time : $unit->departure_time;
-                    $sailing = $trip->charge_type === BoatMode::Scheduled ? $this->dateSailings->sailingOf($trip, $sailings, $extras) : null;
+                    $sailing = $trip->charge_type === TransportChargeType::PerPerson ? $this->dateSailings->sailingOf($trip, $sailings, $extras) : null;
                     $positions[$trip->id] = $this->position($trip, $time, $sailing);
 
                     return BoatManifestRow::fromModel($trip, $unit, $room, $sailing === null ? null : $this->sailingDetails($sailing));
@@ -161,7 +161,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
         foreach ($rows as $row) {
             $groups[match (true) {
                 $row->not_set => 'not-set',
-                $row->sailing_key === null => $row->mode === BoatMode::Charter->value ? 'charter' : 'own',
+                $row->sailing_key === null => $row->mode === TransportChargeType::Private->value ? 'charter' : 'own',
                 default => $row->sailing_key,
             }][] = $row;
         }
@@ -186,7 +186,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
 
             if ($first->sailing_key === null) {
                 return new ReportSection(
-                    title: BoatMode::from($first->mode)->label(),
+                    title: TransportChargeType::from($first->mode)->label(TransportMode::Boat),
                     rowKeys: $keys,
                     subtotal: trans_choice(':count room|:count rooms', count($group)).' · '.__(':count pax', ['count' => $guests]),
                 );
@@ -273,7 +273,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
             ->filter(fn (DateSailing $sailing): bool => in_array($sailing->direction, $directions, true))
             ->sortBy(fn (DateSailing $sailing): array => [$sailing->leavesAt, $sailing->sortId()])
             ->values();
-        $departures = BoatDeparture::query()
+        $departures = TransportDeparture::query()
             ->where('property_id', $property->id)
             ->whereIn('direction', array_map(fn (TransportDirection $direction): string => $direction->value, $directions))
             ->orderBy('leaves_at')
@@ -299,7 +299,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
             }
         }
 
-        foreach ([BoatMode::Charter, BoatMode::Own] as $mode) {
+        foreach ([TransportChargeType::Private, TransportChargeType::Own] as $mode) {
             $printed = false;
 
             foreach ($directions as $direction) {
@@ -307,13 +307,13 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
 
                 if ($group !== []) {
                     $jetty = $departures->firstWhere('direction', $direction)?->pickup_point;
-                    $sections[] = $this->printSection($direction->value, mb_strtoupper($mode->label()), $jetty, $group, $mode->label(), []);
+                    $sections[] = $this->printSection($direction->value, mb_strtoupper($mode->label(TransportMode::Boat)), $jetty, $group, $mode->label(TransportMode::Boat), []);
                     $printed = true;
                 }
             }
 
             if (! $printed && $filters->boatGroup !== 'scheduled') {
-                $sections[] = $this->printSection('other', mb_strtoupper($mode->label()), null, [], $mode->label(), []);
+                $sections[] = $this->printSection('other', mb_strtoupper($mode->label(TransportMode::Boat)), null, [], $mode->label(TransportMode::Boat), []);
             }
         }
 
@@ -363,17 +363,17 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
      */
     public function hasDepartures(Property $property): bool
     {
-        return BoatDeparture::query()->where('property_id', $property->id)->exists();
+        return TransportDeparture::query()->where('property_id', $property->id)->exists();
     }
 
     /**
      * The trips of the date in one direction, by trip id, with their departure loaded.
      *
-     * @return Collection<int, UnitBoatTrip>
+     * @return Collection<int, UnitTransportLeg>
      */
     private function trips(Property $property, string $date, TransportDirection $direction): Collection
     {
-        return UnitBoatTrip::query()
+        return UnitTransportLeg::query()->ofMode(TransportMode::Boat)
             ->with('boatDeparture')
             ->where('property_id', $property->id)
             ->where('direction', $direction->value)
@@ -391,12 +391,12 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
      *
      * @return list<int|string>
      */
-    private function position(UnitBoatTrip $trip, string $unitTime, ?DateSailing $sailing): array
+    private function position(UnitTransportLeg $trip, string $unitTime, ?DateSailing $sailing): array
     {
         if ($sailing !== null) {
             return [0, $sailing->leavesAt, $sailing->sortId(), $trip->id];
         }
 
-        return [$trip->charge_type === BoatMode::Charter ? 1 : 2, $unitTime, 0, $trip->id];
+        return [$trip->charge_type === TransportChargeType::Private ? 1 : 2, $unitTime, 0, $trip->id];
     }
 }

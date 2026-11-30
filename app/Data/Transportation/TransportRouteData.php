@@ -4,7 +4,6 @@ namespace App\Data\Transportation;
 
 use App\Data\Shared\BadgeData;
 use App\Enums\ChargingUnit;
-use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\TransportRoute;
 use App\Services\Transportation\TransportFares;
@@ -12,7 +11,7 @@ use Spatie\LaravelData\Data;
 
 /**
  * One route on Settings › Transportation › Routes. The prices are the charge items' fixed amounts, null for "No charge".
- * A null direction is two-way. A price that is not a fare of its unit carries the warning to show (`TransportFares::notFareReason()`).
+ * A price that is not a fare of its unit carries the warning to show (`TransportFares::notFareReason()`).
  * Load `perPersonChargeItem.transactionCode`, `privateChargeItem.transactionCode`, `defaultVehicle` and count `departures`.
  */
 class TransportRouteData extends Data
@@ -22,8 +21,6 @@ class TransportRouteData extends Data
         public TransportMode $mode,
         public string $modeLabel,
         public BadgeData $modeBadge,
-        public ?TransportDirection $direction,
-        public ?string $directionLabel,
         public string $name,
         public string $place,
         public ?int $minutes,
@@ -51,8 +48,6 @@ class TransportRouteData extends Data
             mode: $route->mode,
             modeLabel: $route->mode->label(),
             modeBadge: BadgeData::fromTransportMode($route->mode),
-            direction: $route->direction,
-            directionLabel: $route->direction?->label($route->mode),
             name: $route->name,
             place: $route->place,
             minutes: $route->minutes,

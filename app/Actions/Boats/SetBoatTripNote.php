@@ -2,7 +2,8 @@
 
 namespace App\Actions\Boats;
 
-use App\Models\UnitBoatTrip;
+use App\Enums\TransportMode;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -12,12 +13,12 @@ use Illuminate\Support\Facades\DB;
  */
 class SetBoatTripNote
 {
-    public function __invoke(User $actor, UnitBoatTrip $trip, ?string $note): void
+    public function __invoke(User $actor, UnitTransportLeg $trip, ?string $note): void
     {
         $note = filled($note) ? trim((string) $note) : null;
 
         DB::transaction(function () use ($actor, $trip, $note): void {
-            $locked = UnitBoatTrip::query()->with('reservationUnit.reservation')->lockForUpdate()->findOrFail($trip->id);
+            $locked = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->with('reservationUnit.reservation')->lockForUpdate()->findOrFail($trip->id);
 
             if ($locked->note === $note) {
                 return;

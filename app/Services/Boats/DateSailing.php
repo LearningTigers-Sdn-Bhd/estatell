@@ -3,8 +3,8 @@
 namespace App\Services\Boats;
 
 use App\Enums\TransportDirection;
-use App\Models\BoatDeparture;
 use App\Models\TransportCrewMember;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\TransportVehicle;
 use Carbon\CarbonImmutable;
@@ -22,7 +22,7 @@ final class DateSailing
      * @param  Collection<int, TransportCrewMember>  $crew  The one in charge (`pivot->in_charge`) first, then the assistants.
      */
     public function __construct(
-        public readonly ?BoatDeparture $departure,
+        public readonly ?TransportDeparture $departure,
         public readonly TransportDirection $direction,
         public readonly ?string $pickupPoint,
         public readonly CarbonImmutable $date,

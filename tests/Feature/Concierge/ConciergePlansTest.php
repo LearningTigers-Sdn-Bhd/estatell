@@ -2,15 +2,14 @@
 
 use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityBookingStatus;
-use App\Enums\TransferMode;
-use App\Enums\TransportDirection;
+use App\Enums\TransportChargeType;
 use App\Features\Facilities;
 use App\Features\Transportation;
 use App\Models\Facility;
 use App\Models\FacilityBooking;
 use App\Models\Reservation;
 use App\Models\TransportRoute;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 
@@ -28,8 +27,8 @@ function conciergePlansSetup(): array
     $property = $setup['property'];
     Feature::for($property)->activate(Transportation::class, ['road']);
     Feature::for($property)->activate(Facilities::class);
-    $route = TransportRoute::factory()->for($property)->oneWay(TransportDirection::Out)->create(['place' => 'Sandakan Airport']);
-    UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $setup['unit']->id, 'direction' => 'out', 'transport_route_id' => $route->id, 'pickup_time' => '11:00', 'flight_number' => 'AK 6232', 'charge_type' => TransferMode::Shared]);
+    $route = TransportRoute::factory()->for($property)->road()->create(['place' => 'Sandakan Airport']);
+    UnitTransportLeg::factory()->road()->create(['property_id' => $property->id, 'reservation_unit_id' => $setup['unit']->id, 'direction' => 'out', 'transport_route_id' => $route->id, 'pickup_time' => '11:00', 'flight_number' => 'AK 6232', 'charge_type' => TransportChargeType::PerPerson]);
     $safari = Facility::factory()->create(['property_id' => $property->id, 'name' => 'River Safari', 'booked_by' => FacilityBookedBy::Person]);
     $book = fn (array $attributes) => FacilityBooking::factory()->create([
         'event_id' => null,

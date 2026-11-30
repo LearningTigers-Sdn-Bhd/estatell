@@ -2,7 +2,7 @@
 
 namespace App\Data\Boats;
 
-use App\Models\BoatDeparture;
+use App\Models\TransportDeparture;
 use Spatie\LaravelData\Data;
 
 /**
@@ -21,7 +21,7 @@ class BoatDepartureOptionData extends Data
         public ?int $seats,
     ) {}
 
-    public static function fromModel(BoatDeparture $departure, ?int $seats): self
+    public static function fromModel(TransportDeparture $departure, ?int $seats): self
     {
         return new self(
             id: $departure->id,

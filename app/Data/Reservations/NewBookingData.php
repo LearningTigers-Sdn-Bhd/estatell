@@ -2,7 +2,7 @@
 
 namespace App\Data\Reservations;
 
-use App\Data\Transfers\UnitTransferInputData;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\BillingMode;
 use App\Enums\CollectedTaxesPayer;
 use App\Models\BookingSource;
@@ -21,7 +21,7 @@ class NewBookingData extends Data
      * @param  list<NewBookingGuestData>  $guests
      * @param  list<UnitPickData>  $picks
      * @param  array<string, string>  $remarks  The remark of each `RemarkKind` value that has one.
-     * @param  list<UnitTransferInputData>  $transfers  The road transfer in and out, set on every overnight unit.
+     * @param  list<TransportLegData>  $transfers  The road transfer in and out, set on every overnight unit.
      */
     public function __construct(
         #[LiteralTypeScriptType('{ id: number, name: string }')]

@@ -1,33 +1,35 @@
 <?php
 
-use App\Actions\Boats\BoatTripResult;
-use App\Actions\Boats\ClearBoatTrip;
 use App\Actions\Boats\DeleteBoatDeparture;
-use App\Actions\Boats\SetBoatTrip;
 use App\Actions\Boats\UpdateBoatDeparture;
-use App\Data\Boats\BoatTripData;
-use App\Enums\BoatMode;
+use App\Actions\Transportation\ClearTransportLeg;
+use App\Actions\Transportation\SetTransportLeg;
+use App\Actions\Transportation\TransportLegResult;
 use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Features\Transportation;
-use App\Models\BoatDeparture;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\UnitAddOn;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use App\Services\Boats\BoatSeats;
 use App\Services\Reservations\ReservationActivityLog;
 use Carbon\CarbonImmutable;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
+
+require_once __DIR__.'/../Support/TransportLegHelpers.php';
 
 require_once __DIR__.'/../Support/BoatRouteHelpers.php';
 
@@ -36,7 +38,7 @@ require_once __DIR__.'/../Support/BoatRouteHelpers.php';
  * confirmed unit that arrives 20 Oct and leaves 23 Oct. Departures: a Boat in at 09:00 (arrives 09:45) and a Boat out
  * at 12:00 (arrives at the jetty 12:45).
  *
- * @return array{owner: User, property: Property, reservation: Reservation, unit: ReservationUnit, in: BoatDeparture, out: BoatDeparture}
+ * @return array{owner: User, property: Property, reservation: Reservation, unit: ReservationUnit, in: TransportDeparture, out: TransportDeparture}
  */
 function boatTripFixture(bool $featureOn = true): array
 {
@@ -57,8 +59,8 @@ function boatTripFixture(bool $featureOn = true): array
         'property' => $property,
         'reservation' => $reservation,
         'unit' => $unit,
-        'in' => BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20]),
-        'out' => BoatDeparture::factory()->for($property)->out()->create(['leaves_at' => '12:00', 'arrives_at' => '12:45', 'pickup_point' => 'Resort jetty', 'seats' => 20]),
+        'in' => TransportDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20]),
+        'out' => TransportDeparture::factory()->for($property)->out()->create(['leaves_at' => '12:00', 'arrives_at' => '12:45', 'pickup_point' => 'Resort jetty', 'seats' => 20]),
     ];
 }
 
@@ -98,23 +100,23 @@ function boatTripSetStatus(ReservationUnit $unit, UnitStatus $status): Reservati
     return $unit->refresh();
 }
 
-function boatTripSet(array $fixture, ReservationUnit $unit, TransportDirection $direction, BoatMode $mode, ?int $departureId = null, ?string $time = null, ?string $note = null): BoatTripResult
+function boatTripSet(array $fixture, ReservationUnit $unit, TransportDirection $direction, TransportChargeType $mode, ?int $departureId = null, ?string $time = null, ?string $note = null): TransportLegResult
 {
-    return app(SetBoatTrip::class)($fixture['owner'], $unit, new BoatTripData($direction, $mode, $departureId, $time, $note));
+    return app(SetTransportLeg::class)($fixture['owner'], $unit, boatLeg($direction, $mode, $departureId, $time, $note));
 }
 
 test('a scheduled boat in sets the trip, the unit arrival time and logs the trip', function () {
     $fixture = boatTripFixture();
 
-    $result = boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id);
+    $result = boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id);
 
     expect($result->isRefused())->toBeFalse();
-    $trip = UnitBoatTrip::query()->sole();
+    $trip = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->sole();
     expect($trip->transport_departure_id)->toBe($fixture['in']->id)
-        ->and($trip->charge_type)->toBe(BoatMode::Scheduled)
+        ->and($trip->charge_type)->toBe(TransportChargeType::PerPerson)
         ->and($fixture['unit']->refresh()->arrival_time)->toBe('09:45:00');
 
-    $activity = Activity::query()->where('event', 'reservation.boat_trip_set')->sole();
+    $activity = Activity::query()->where('event', 'reservation.transport_leg_set')->sole();
     expect($activity->properties->get('boat_time'))->toBe('09:00')
         ->and($activity->properties->get('pickup_point'))->toBe('Kuala Besut jetty');
 });
@@ -122,7 +124,7 @@ test('a scheduled boat in sets the trip, the unit arrival time and logs the trip
 test('a scheduled boat out sets the departure time from the departure, not the arrival', function () {
     $fixture = boatTripFixture();
 
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::Out, BoatMode::Scheduled, $fixture['out']->id);
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::Out, TransportChargeType::PerPerson, $fixture['out']->id);
 
     expect($fixture['unit']->refresh()->departure_time)->toBe('12:00:00')
         ->and($fixture['unit']->arrival_time)->toBe('15:00:00');
@@ -131,11 +133,11 @@ test('a scheduled boat out sets the departure time from the departure, not the a
 test('a charter trip takes the typed time and keeps no departure', function () {
     $fixture = boatTripFixture();
 
-    $result = boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Charter, null, '10:30', 'Private transfer');
+    $result = boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::Private, null, '10:30', 'Private transfer');
 
     expect($result->isRefused())->toBeFalse();
-    expect(UnitBoatTrip::query()->sole())
-        ->charge_type->toBe(BoatMode::Charter)
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->sole())
+        ->charge_type->toBe(TransportChargeType::Private)
         ->transport_departure_id->toBeNull()
         ->note->toBe('Private transfer');
     expect($fixture['unit']->refresh()->arrival_time)->toBe('10:30:00');
@@ -144,31 +146,31 @@ test('a charter trip takes the typed time and keeps no departure', function () {
 test('a charter or own trip without a time is refused and writes nothing', function () {
     $fixture = boatTripFixture();
 
-    $result = boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Own, null, null);
+    $result = boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::Own, null, null);
 
     expect($result->refusal)->toBe('time_required')
-        ->and(UnitBoatTrip::query()->count())->toBe(0)
-        ->and(Activity::query()->where('event', 'reservation.boat_trip_set')->count())->toBe(0);
+        ->and(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(0)
+        ->and(Activity::query()->where('event', 'reservation.transport_leg_set')->count())->toBe(0);
 });
 
 test('the set refusals write nothing and log nothing', function (callable $arrange, string $expected) {
     $fixture = boatTripFixture();
     $departureId = $arrange($fixture) ?? $fixture['in']->id;
 
-    $result = boatTripSet($fixture, $fixture['unit']->refresh(), TransportDirection::In, BoatMode::Scheduled, $departureId);
+    $result = boatTripSet($fixture, $fixture['unit']->refresh(), TransportDirection::In, TransportChargeType::PerPerson, $departureId);
 
     expect($result->refusal)->toBe($expected)
-        ->and(UnitBoatTrip::query()->count())->toBe(0)
-        ->and(Activity::query()->where('event', 'reservation.boat_trip_set')->count())->toBe(0)
+        ->and(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(0)
+        ->and(Activity::query()->where('event', 'reservation.transport_leg_set')->count())->toBe(0)
         ->and($fixture['unit']->refresh()->arrival_time)->toBe('15:00:00');
 })->with([
     'the feature is off' => [function (array &$f) {
         Feature::for($f['property'])->deactivate(Transportation::class);
-    }, 'boats_off'],
+    }, 'mode_off'],
     'boat in on a checked in unit' => [function (array &$f) {
         boatTripSetStatus($f['unit'], UnitStatus::CheckedIn);
     }, 'unit_not_open'],
-    'departure of another property' => [fn (array &$f) => BoatDeparture::factory()->create(['direction' => TransportDirection::In])->id, 'departure_not_found'],
+    'departure of another property' => [fn (array &$f) => TransportDeparture::factory()->create(['direction' => TransportDirection::In])->id, 'departure_not_found'],
     'inactive departure' => [function (array &$f) {
         $f['in']->update(['active' => false]);
     }, 'departure_not_found'],
@@ -179,21 +181,21 @@ test('boat out on a checked out unit is refused, and boat out on a checked in un
     $fixture = boatTripFixture();
 
     boatTripSetStatus($fixture['unit'], UnitStatus::CheckedIn);
-    expect(boatTripSet($fixture, $fixture['unit']->refresh(), TransportDirection::Out, BoatMode::Scheduled, $fixture['out']->id)->isRefused())->toBeFalse();
+    expect(boatTripSet($fixture, $fixture['unit']->refresh(), TransportDirection::Out, TransportChargeType::PerPerson, $fixture['out']->id)->isRefused())->toBeFalse();
 
     boatTripSetStatus($fixture['unit'], UnitStatus::CheckedOut);
-    expect(boatTripSet($fixture, $fixture['unit']->refresh(), TransportDirection::Out, BoatMode::Scheduled, $fixture['out']->id)->refusal)->toBe('unit_not_open');
+    expect(boatTripSet($fixture, $fixture['unit']->refresh(), TransportDirection::Out, TransportChargeType::PerPerson, $fixture['out']->id)->refusal)->toBe('unit_not_open');
 });
 
 test('replacing a trip updates its row in place, so its id stays', function () {
     $fixture = boatTripFixture();
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id);
-    $firstId = UnitBoatTrip::query()->sole()->id;
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id);
+    $firstId = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->sole()->id;
 
-    $other = BoatDeparture::factory()->for($fixture['property'])->create(['leaves_at' => '13:00', 'arrives_at' => '13:45']);
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $other->id);
+    $other = TransportDeparture::factory()->for($fixture['property'])->create(['leaves_at' => '13:00', 'arrives_at' => '13:45']);
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $other->id);
 
-    $trip = UnitBoatTrip::query()->sole();
+    $trip = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->sole();
     expect($trip->id)->toBe($firstId)
         ->and($trip->transport_departure_id)->toBe($other->id)
         ->and($fixture['unit']->refresh()->arrival_time)->toBe('13:45:00');
@@ -201,57 +203,57 @@ test('replacing a trip updates its row in place, so its id stays', function () {
 
 test('setting the same trip again changes nothing and logs nothing', function () {
     $fixture = boatTripFixture();
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id);
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id);
 
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id);
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id);
 
-    expect(Activity::query()->where('event', 'reservation.boat_trip_set')->count())->toBe(1);
+    expect(Activity::query()->where('event', 'reservation.transport_leg_set')->count())->toBe(1);
 });
 
 test('a full departure still takes the trip, because seats never refuse', function () {
     $fixture = boatTripFixture();
     $fixture['in']->update(['seats' => 1]);
 
-    expect(boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id)->isRefused())->toBeFalse();
+    expect(boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id)->isRefused())->toBeFalse();
 });
 
 test('clearing a trip removes it, keeps the unit time and logs it', function () {
     $fixture = boatTripFixture();
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id);
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id);
 
-    $result = app(ClearBoatTrip::class)($fixture['owner'], $fixture['unit']->refresh(), TransportDirection::In);
+    $result = app(ClearTransportLeg::class)($fixture['owner'], $fixture['unit']->refresh(), TransportMode::Boat, TransportDirection::In);
 
     expect($result->isRefused())->toBeFalse()
-        ->and(UnitBoatTrip::query()->count())->toBe(0)
+        ->and(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(0)
         ->and($fixture['unit']->refresh()->arrival_time)->toBe('09:45:00')
-        ->and(Activity::query()->where('event', 'reservation.boat_trip_cleared')->count())->toBe(1);
+        ->and(Activity::query()->where('event', 'reservation.transport_leg_cleared')->count())->toBe(1);
 });
 
 test('clearing a direction with no trip does nothing and logs nothing', function () {
     $fixture = boatTripFixture();
 
-    $result = app(ClearBoatTrip::class)($fixture['owner'], $fixture['unit'], TransportDirection::Out);
+    $result = app(ClearTransportLeg::class)($fixture['owner'], $fixture['unit'], TransportMode::Boat, TransportDirection::Out);
 
     expect($result->isRefused())->toBeFalse()
-        ->and(Activity::query()->where('event', 'reservation.boat_trip_cleared')->count())->toBe(0);
+        ->and(Activity::query()->where('event', 'reservation.transport_leg_cleared')->count())->toBe(0);
 });
 
 test('clearing is refused when the feature is off or the unit is checked out', function () {
     $fixture = boatTripFixture();
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id);
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id);
 
     boatTripSetStatus($fixture['unit'], UnitStatus::CheckedOut);
-    expect(app(ClearBoatTrip::class)($fixture['owner'], $fixture['unit']->refresh(), TransportDirection::In)->refusal)->toBe('unit_not_open');
+    expect(app(ClearTransportLeg::class)($fixture['owner'], $fixture['unit']->refresh(), TransportMode::Boat, TransportDirection::In)->refusal)->toBe('unit_not_open');
 
     Feature::for($fixture['property'])->deactivate(Transportation::class);
-    expect(app(ClearBoatTrip::class)($fixture['owner'], $fixture['unit'], TransportDirection::In)->refusal)->toBe('boats_off')
-        ->and(UnitBoatTrip::query()->count())->toBe(1);
+    expect(app(ClearTransportLeg::class)($fixture['owner'], $fixture['unit'], TransportMode::Boat, TransportDirection::In)->refusal)->toBe('mode_off')
+        ->and(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(1);
 });
 
 test('the activity line names the direction, the boat time and the pickup point', function () {
     $fixture = boatTripFixture();
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id);
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::Out, BoatMode::Own, null, '11:30');
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id);
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::Out, TransportChargeType::Own, null, '11:30');
 
     $texts = collect(app(ReservationActivityLog::class)->paginate($fixture['reservation'])->items())->pluck('text')->all();
 
@@ -267,7 +269,7 @@ test('seats count every guest on a trip by date and direction, and skip cancelle
 
     // Trips are rows here: SetBoatTrip itself refuses a checked-out unit, while seats count every status that holds a bed.
     foreach ([$fixture['unit'], $checkedOut, $cancelled, $otherDay] as $unit) {
-        UnitBoatTrip::factory()->create([
+        UnitTransportLeg::factory()->create([
             'property_id' => $fixture['property']->id,
             'reservation_unit_id' => $unit->id,
             'transport_departure_id' => $fixture['in']->id,
@@ -285,9 +287,9 @@ test('updating a departure time moves the upcoming scheduled units only, and cou
     $upcoming = $fixture['unit'];
     $checkedIn = boatTripUnit($fixture['reservation'], ['status' => UnitStatus::CheckedIn, 'arrival_time' => '09:45:00']);
     $past = boatTripUnit($fixture['reservation'], ['arrival_date' => '2026-10-05', 'arrival_time' => '09:45:00']);
-    boatTripSet($fixture, $upcoming, TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id);
+    boatTripSet($fixture, $upcoming, TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id);
     foreach ([$checkedIn, $past] as $unit) {
-        UnitBoatTrip::factory()->create([
+        UnitTransportLeg::factory()->create([
             'property_id' => $fixture['property']->id,
             'reservation_unit_id' => $unit->id,
             'transport_departure_id' => $fixture['in']->id,
@@ -309,7 +311,7 @@ test('updating a departure time moves the upcoming scheduled units only, and cou
 
 test('changing only the pick-up point moves no unit times', function () {
     $fixture = boatTripFixture();
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id);
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id);
 
     $result = app(UpdateBoatDeparture::class)($fixture['owner'], $fixture['in'], [
         'direction' => 'in', 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'New jetty', 'seats' => 20, 'charge_item_id' => null, 'active' => true,
@@ -321,7 +323,7 @@ test('changing only the pick-up point moves no unit times', function () {
 
 test('a departure cannot change its direction while a trip uses it', function () {
     $fixture = boatTripFixture();
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id);
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id);
 
     $result = app(UpdateBoatDeparture::class)($fixture['owner'], $fixture['in'], [
         'direction' => 'out', 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20, 'charge_item_id' => null, 'active' => true,
@@ -333,39 +335,39 @@ test('a departure cannot change its direction while a trip uses it', function ()
 
 test('a departure used by a trip of any status cannot be deleted, an unused one can', function () {
     $fixture = boatTripFixture();
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id);
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::PerPerson, $fixture['in']->id);
     boatTripSetStatus($fixture['unit'], UnitStatus::Cancelled);
 
     $refused = app(DeleteBoatDeparture::class)($fixture['owner'], $fixture['in']);
 
     expect($refused->refusal)->toBe('departure_in_use')
-        ->and(BoatDeparture::query()->whereKey($fixture['in']->id)->exists())->toBeTrue();
+        ->and(TransportDeparture::query()->whereKey($fixture['in']->id)->exists())->toBeTrue();
 
     $result = app(DeleteBoatDeparture::class)($fixture['owner'], $fixture['out']);
 
     expect($result->isRefused())->toBeFalse()
-        ->and(BoatDeparture::query()->whereKey($fixture['out']->id)->exists())->toBeFalse();
+        ->and(TransportDeparture::query()->whereKey($fixture['out']->id)->exists())->toBeFalse();
 });
 
 test('the trip routes set and clear a trip for staff with reservations.manage', function () {
     $fixture = boatTripFixture();
-    $url = route('reservations.units.boat-trips.set', [
+    $url = route('reservations.units.transport.set', ['mode' => 'boat',
         'property' => $fixture['property']->code, 'reservation' => $fixture['reservation']->id, 'unit' => $fixture['unit']->id, 'direction' => 'in',
     ]);
 
     $this->actingAs($fixture['owner'])
-        ->put($url, ['mode' => 'scheduled', 'boat_departure_id' => $fixture['in']->id])
+        ->put($url, ['charge_type' => 'per_person', 'transport_departure_id' => $fixture['in']->id])
         ->assertRedirect();
 
-    expect(UnitBoatTrip::query()->count())->toBe(1);
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(1);
 
     $this->actingAs($fixture['owner'])
-        ->delete(route('reservations.units.boat-trips.clear', [
+        ->delete(route('reservations.units.transport.clear', ['mode' => 'boat',
             'property' => $fixture['property']->code, 'reservation' => $fixture['reservation']->id, 'unit' => $fixture['unit']->id, 'direction' => 'in',
         ]))
         ->assertRedirect();
 
-    expect(UnitBoatTrip::query()->count())->toBe(0);
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(0);
 });
 
 test('the trip routes are 404 while the feature is off and refuse staff without reservations.manage', function () {
@@ -373,7 +375,7 @@ test('the trip routes are 404 while the feature is off and refuse staff without 
     $params = ['property' => $fixture['property']->code, 'reservation' => $fixture['reservation']->id, 'unit' => $fixture['unit']->id, 'direction' => 'in'];
 
     $this->actingAs($fixture['owner'])
-        ->put(route('reservations.units.boat-trips.set', $params), ['mode' => 'scheduled', 'boat_departure_id' => $fixture['in']->id])
+        ->put(route('reservations.units.transport.set', ['mode' => 'boat', ...$params]), ['charge_type' => 'per_person', 'transport_departure_id' => $fixture['in']->id])
         ->assertNotFound();
 
     Feature::for($fixture['property'])->activate(Transportation::class, ['boat']);
@@ -382,10 +384,10 @@ test('the trip routes are 404 while the feature is off and refuse staff without 
     $housekeeper->memberships()->create(['property_id' => $fixture['property']->id]);
 
     $this->actingAs($housekeeper)
-        ->put(route('reservations.units.boat-trips.set', $params), ['mode' => 'scheduled', 'boat_departure_id' => $fixture['in']->id])
+        ->put(route('reservations.units.transport.set', ['mode' => 'boat', ...$params]), ['charge_type' => 'per_person', 'transport_departure_id' => $fixture['in']->id])
         ->assertForbidden();
 
-    expect(UnitBoatTrip::query()->count())->toBe(0);
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(0);
 });
 
 test('the trip routes are 404 for a unit of another reservation or another property', function () {
@@ -393,18 +395,18 @@ test('the trip routes are 404 for a unit of another reservation or another prope
     $other = boatTripFixture();
 
     $this->actingAs($fixture['owner'])
-        ->put(route('reservations.units.boat-trips.set', [
+        ->put(route('reservations.units.transport.set', ['mode' => 'boat',
             'property' => $fixture['property']->code, 'reservation' => $fixture['reservation']->id, 'unit' => $other['unit']->id, 'direction' => 'in',
-        ]), ['mode' => 'charter', 'time' => '10:30'])
+        ]), ['charge_type' => 'private', 'time' => '10:30'])
         ->assertNotFound();
 
     $this->actingAs($fixture['owner'])
-        ->put(route('reservations.units.boat-trips.set', [
+        ->put(route('reservations.units.transport.set', ['mode' => 'boat',
             'property' => $other['property']->code, 'reservation' => $other['reservation']->id, 'unit' => $other['unit']->id, 'direction' => 'in',
-        ]), ['mode' => 'charter', 'time' => '10:30'])
+        ]), ['charge_type' => 'private', 'time' => '10:30'])
         ->assertNotFound();
 
-    expect(UnitBoatTrip::query()->count())->toBe(0);
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(0);
 });
 
 test('a refused trip route puts the message on its field', function () {
@@ -412,8 +414,8 @@ test('a refused trip route puts the message on its field', function () {
     $params = ['property' => $fixture['property']->code, 'reservation' => $fixture['reservation']->id, 'unit' => $fixture['unit']->id, 'direction' => 'in'];
 
     $this->actingAs($fixture['owner'])
-        ->put(route('reservations.units.boat-trips.set', $params), ['mode' => 'scheduled', 'boat_departure_id' => $fixture['out']->id])
-        ->assertSessionHasErrors(['boat_departure_id' => 'This boat is not available for this direction. Choose another.']);
+        ->put(route('reservations.units.transport.set', ['mode' => 'boat', ...$params]), ['charge_type' => 'per_person', 'transport_departure_id' => $fixture['out']->id])
+        ->assertSessionHasErrors(['transport_departure_id' => 'This boat is not available for this direction. Choose another.']);
 });
 
 test('a day use unit cannot take a boat trip through the trip route, and nothing is written', function () {
@@ -421,36 +423,37 @@ test('a day use unit cannot take a boat trip through the trip route, and nothing
     $day = ReservationUnit::factory()->for($fixture['reservation'])->dayUse('2026-10-20')->create(['property_id' => $fixture['property']->id]);
 
     $this->actingAs($fixture['owner'])
-        ->put(route('reservations.units.boat-trips.set', [
+        ->put(route('reservations.units.transport.set', ['mode' => 'boat',
             'property' => $fixture['property']->code, 'reservation' => $fixture['reservation']->id, 'unit' => $day->id, 'direction' => 'in',
-        ]), ['mode' => 'scheduled', 'boat_departure_id' => $fixture['in']->id])
+        ]), ['charge_type' => 'per_person', 'transport_departure_id' => $fixture['in']->id])
         ->assertSessionHasErrors(['form' => 'Day use bookings have no boat trips.']);
 
-    expect(UnitBoatTrip::query()->count())->toBe(0)
-        ->and(Activity::query()->where('event', 'reservation.boat_trip_set')->count())->toBe(0);
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(0)
+        ->and(Activity::query()->where('event', 'reservation.transport_leg_set')->count())->toBe(0);
 });
 
-test('a charter trip adds the charter charge once, and another mode removes it while it is not charged', function () {
+test('a charter trip adds its boat route\'s charter price once, and another mode removes it while it is not charged', function () {
     $fixture = boatTripFixture();
     $charter = ChargeItem::factory()->for($fixture['property'])->create(['name' => 'Charter Boat', 'default_amount' => '280.00', 'charging_unit' => ChargingUnit::PerItem]);
-    $fixture['property']->settings->update(['charter_charge_item_id' => $charter->id]);
+    $fixture['in']->route->update(['private_charge_item_id' => $charter->id]);
 
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Charter, time: '10:30');
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::Private, time: '10:30');
 
     $addOn = UnitAddOn::query()->where('reservation_unit_id', $fixture['unit']->id)->sole();
-    expect($addOn->charge_item_id)->toBe($charter->id)
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->sole()->transport_route_id)->toBe($fixture['in']->transport_route_id)
+        ->and($addOn->charge_item_id)->toBe($charter->id)
         ->and($addOn->quantity)->toBe(1)
         ->and($addOn->unit_amount)->toBe('280.00');
 
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Own, time: '10:30');
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::Own, time: '10:30');
 
     expect(UnitAddOn::query()->where('reservation_unit_id', $fixture['unit']->id)->count())->toBe(0);
 });
 
-test('a charter trip adds nothing when no charter charge is set', function () {
+test('a charter trip adds nothing when its route has no charter price', function () {
     $fixture = boatTripFixture();
 
-    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, BoatMode::Charter, time: '10:30');
+    boatTripSet($fixture, $fixture['unit'], TransportDirection::In, TransportChargeType::Private, time: '10:30');
 
     expect(UnitAddOn::query()->count())->toBe(0);
 });
@@ -464,6 +467,6 @@ test('a departure with a stored sailing but no trips cannot be deleted', functio
         ->assertRedirect()
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Boats or crew are set on dates for this departure. Turn it off instead.']);
 
-    expect(BoatDeparture::query()->whereKey($fixture['out']->id)->exists())->toBeTrue()
+    expect(TransportDeparture::query()->whereKey($fixture['out']->id)->exists())->toBeTrue()
         ->and(Activity::query()->where('event', 'boat_departure.deleted')->exists())->toBeFalse();
 });

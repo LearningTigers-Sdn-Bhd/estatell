@@ -6,17 +6,16 @@ use App\Actions\FrontDesk\ExtendStay;
 use App\Actions\FrontDesk\ProcessEarlyDeparture;
 use App\Actions\FrontDesk\StayDatesResult;
 use App\Actions\FrontDesk\UnitStayResult;
-use App\Enums\BoatMode;
 use App\Enums\ChargingUnit;
 use App\Enums\PackageUnit;
 use App\Enums\PolicyScope;
 use App\Enums\PricingBasis;
 use App\Enums\SystemTransactionCode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Events\ReservationChanged;
 use App\Events\StayDatesChanged;
-use App\Models\BoatDeparture;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
 use App\Models\FolioLine;
@@ -31,9 +30,10 @@ use App\Models\Room;
 use App\Models\RoomRevenuePolicy;
 use App\Models\RoomType;
 use App\Models\TransactionCode;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\UnitAddOn;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -504,14 +504,14 @@ test('extending the stay or the departure time tells the door locks', function (
  *
  * @param  array{property: Property, actor: User, unit: ReservationUnit}  $setup
  */
-function datesBoatTrip(array $setup, TransportDirection $direction): UnitBoatTrip
+function datesBoatTrip(array $setup, TransportDirection $direction): UnitTransportLeg
 {
-    $departure = BoatDeparture::factory()->for($setup['property'])->create($direction === TransportDirection::In
+    $departure = TransportDeparture::factory()->for($setup['property'])->create($direction === TransportDirection::In
         ? ['direction' => $direction, 'leaves_at' => '09:00', 'arrives_at' => '09:45']
         : ['direction' => $direction, 'leaves_at' => '08:00', 'arrives_at' => '08:30']);
     $sailing = TransportRun::factory()->forDeparture($departure)->create(['date' => $setup['unit']->{$direction->tripDateColumn()}->toDateString()]);
 
-    return UnitBoatTrip::factory()->create([
+    return UnitTransportLeg::factory()->create([
         'property_id' => $setup['property']->id,
         'reservation_unit_id' => $setup['unit']->id,
         'direction' => $direction,
@@ -560,7 +560,7 @@ test('the early departure Action moves the Boat out trip with the new date, and 
         ->and($out->refresh()->transport_run_id)->toBeNull()
         ->and($setup['unit']->refresh()->departure_time)->toBe('08:00:00');
 
-    $out->forceFill(['charge_type' => BoatMode::Charter, 'transport_departure_id' => null])->save();
+    $out->forceFill(['charge_type' => TransportChargeType::Private, 'transport_departure_id' => null])->save();
     $setup['unit']->forceFill(['departure_time' => '11:30:00'])->save();
 
     app(ProcessEarlyDeparture::class)($setup['actor'], $setup['unit'], today()->addDays(2)->toImmutable(), applyPolicy: false);

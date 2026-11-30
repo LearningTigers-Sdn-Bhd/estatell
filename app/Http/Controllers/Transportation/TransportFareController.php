@@ -2,13 +2,10 @@
 
 namespace App\Http\Controllers\Transportation;
 
-use App\Actions\Boats\SetCharterChargeItem;
 use App\Actions\Transportation\CreateTransportFare;
 use App\Actions\Transportation\UpdateTransportFare;
 use App\Data\Transportation\TransportFareRowData;
-use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
-use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transportation\TransportFareRequest;
@@ -16,12 +13,11 @@ use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Services\Transportation\TransportFares;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Settings › Transportation › Fares: the fares of both modes, and the charter charge of a boat property.
+ * Settings › Transportation › Fares: the fares of both modes.
  * See docs/24-transportation/07-transportation.md#fares.
  */
 class TransportFareController extends Controller
@@ -34,7 +30,7 @@ class TransportFareController extends Controller
 
     /**
      * Sends every fare of the property, in the charge item order, with its usage, and what the fare Sheet needs. The
-     * charter charge comes only when the property uses boats.
+     * charter price is a boat route's private price (step 11).
      */
     public function index(Property $property, TransportFares $fares): Response
     {
@@ -42,10 +38,6 @@ class TransportFareController extends Controller
 
         $usage = $fares->availableCounts($property);
         $ageGroups = $property->ageGroups()->ordered()->get();
-        $usesBoats = Transportation::allows($property, TransportMode::Boat);
-        $charterItem = $usesBoats && $property->settings->charter_charge_item_id !== null
-            ? ChargeItem::query()->with('transactionCode')->find($property->settings->charter_charge_item_id)
-            : null;
 
         return Inertia::render('settings/transportation/fares', [
             ...$fares->sheetProps($property),
@@ -57,10 +49,6 @@ class TransportFareController extends Controller
                 ->get()
                 ->map(fn (ChargeItem $chargeItem): TransportFareRowData => TransportFareRowData::fromModel($chargeItem, $usage[$chargeItem->id] ?? ['departures' => 0, 'routes' => 0], $ageGroups, $property->settings->currency))
                 ->all(),
-            'charter' => $usesBoats ? [
-                'chargeItemId' => $property->settings->charter_charge_item_id,
-                'options' => $fares->options($property, ChargingUnit::PerItem, $charterItem),
-            ] : null,
         ]);
     }
 
@@ -107,22 +95,5 @@ class TransportFareController extends Controller
         }
 
         return to_route('settings.transportation.fares.index', $property);
-    }
-
-    /** The Charter section of the Fares tab: the charge a Charter boat trip adds. Boat properties only. */
-    public function charter(Request $request, Property $property, SetCharterChargeItem $setCharterChargeItem): RedirectResponse
-    {
-        abort_unless(Transportation::allows($property, TransportMode::Boat), 404);
-
-        $validated = $request->validate(['charge_item_id' => ['nullable', 'integer']]);
-        $itemId = isset($validated['charge_item_id']) ? (int) $validated['charge_item_id'] : null;
-
-        if (! $setCharterChargeItem($request->user(), $property, $itemId)) {
-            return back()->withErrors(['charge_item_id' => __('Pick an available fare charged once per trip.')]);
-        }
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Charter boat charge saved.')]);
-
-        return back();
     }
 }

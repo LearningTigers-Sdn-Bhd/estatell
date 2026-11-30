@@ -2,7 +2,7 @@
 
 namespace App\Services\Transportation;
 
-use App\Models\BoatDeparture;
+use App\Models\TransportDeparture;
 use App\Models\TransportVehicle;
 
 /**
@@ -12,22 +12,22 @@ use App\Models\TransportVehicle;
  */
 class DepartureValues
 {
-    public function seats(BoatDeparture $departure): ?int
+    public function seats(TransportDeparture $departure): ?int
     {
         return $departure->seats ?? $departure->route->seats;
     }
 
-    public function chargeItemId(BoatDeparture $departure): ?int
+    public function chargeItemId(TransportDeparture $departure): ?int
     {
         return $departure->charge_item_id ?? $departure->route->per_person_charge_item_id;
     }
 
-    public function defaultVehicleId(BoatDeparture $departure): ?int
+    public function defaultVehicleId(TransportDeparture $departure): ?int
     {
         return $departure->default_vehicle_id ?? $departure->route->default_vehicle_id;
     }
 
-    public function defaultVehicle(BoatDeparture $departure): ?TransportVehicle
+    public function defaultVehicle(TransportDeparture $departure): ?TransportVehicle
     {
         return $departure->default_vehicle_id === null ? $departure->route->defaultVehicle : $departure->defaultBoat;
     }

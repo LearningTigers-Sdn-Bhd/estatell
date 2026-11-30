@@ -2,8 +2,7 @@
 
 namespace App\Data\Portal;
 
-use App\Data\Boats\BoatTripData;
-use App\Data\Transfers\UnitTransferInputData;
+use App\Data\Transportation\TransportLegData;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Attributes\WithCast;
 use Spatie\LaravelData\Casts\DateTimeInterfaceCast;
@@ -18,9 +17,9 @@ class NewPortalBookingData extends Data
 {
     /**
      * @param  list<NewPortalLineData>  $lines
-     * @param  list<BoatTripData>  $boatTrips  The trips of every room of the booking.
+     * @param  list<TransportLegData>  $boatTrips  The trips of every room of the booking.
      * @param  list<NewPortalGuestData>  $guests
-     * @param  list<UnitTransferInputData>  $transfers  The road transfers of every room of the booking.
+     * @param  list<TransportLegData>  $transfers  The road transfers of every room of the booking.
      */
     public function __construct(
         #[WithCast(DateTimeInterfaceCast::class, format: 'Y-m-d')]

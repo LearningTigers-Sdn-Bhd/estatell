@@ -2,7 +2,6 @@
 
 namespace Database\Factories;
 
-use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\Property;
 use App\Models\TransportRoute;
@@ -41,11 +40,5 @@ class TransportRouteFactory extends Factory
             'place' => 'Sandakan Airport',
             'minutes' => 40,
         ]);
-    }
-
-    /** A road route that runs one way only, as an unmerged route does until step 11. */
-    public function oneWay(TransportDirection $direction): static
-    {
-        return $this->road()->state(fn (array $attributes) => ['direction' => $direction]);
     }
 }

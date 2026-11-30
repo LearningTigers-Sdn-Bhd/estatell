@@ -17,7 +17,7 @@ use App\Models\Property;
 use App\Models\TransportCrewMember;
 use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
 use App\Services\Reports\ReportLayoutResolver;
@@ -104,7 +104,7 @@ class TransferRunSheetController extends Controller
         return back();
     }
 
-    public function assign(Request $request, Property $property, UnitTransfer $transfer, AssignTransfer $assign, TransferRefusals $refusals): RedirectResponse
+    public function assign(Request $request, Property $property, UnitTransportLeg $transfer, AssignTransfer $assign, TransferRefusals $refusals): RedirectResponse
     {
         abort_unless($transfer->property_id === $property->id, 404);
 
@@ -138,7 +138,7 @@ class TransferRunSheetController extends Controller
             'transfer_ids.*' => ['integer', 'distinct'],
             'ticked' => ['required', 'boolean'],
         ]);
-        $transfers = UnitTransfer::query()->where('property_id', $property->id)->whereKey($validated['transfer_ids'])->get();
+        $transfers = UnitTransportLeg::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->whereKey($validated['transfer_ids'])->get();
 
         abort_unless($transfers->count() === count($validated['transfer_ids']), 404);
 
@@ -150,7 +150,7 @@ class TransferRunSheetController extends Controller
     }
 
     /** The single Arrived or Left tick of a transfer row. A transfer of another property is a 404. */
-    public function setTick(Request $request, Property $property, UnitTransfer $transfer, SetTransferTick $setTick): RedirectResponse
+    public function setTick(Request $request, Property $property, UnitTransportLeg $transfer, SetTransferTick $setTick): RedirectResponse
     {
         abort_unless($transfer->property_id === $property->id, 404);
 
@@ -162,7 +162,7 @@ class TransferRunSheetController extends Controller
     }
 
     /** The Note field of a transfer row. A transfer of another property is a 404. */
-    public function note(Request $request, Property $property, UnitTransfer $transfer, SetTransferNote $setNote): RedirectResponse
+    public function note(Request $request, Property $property, UnitTransportLeg $transfer, SetTransferNote $setNote): RedirectResponse
     {
         abort_unless($transfer->property_id === $property->id, 404);
 

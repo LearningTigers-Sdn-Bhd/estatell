@@ -2,11 +2,11 @@
 
 namespace App\Http\Requests\Portal;
 
-use App\Data\Boats\BoatTripData;
 use App\Data\Portal\NewPortalBookingData;
 use App\Data\Portal\NewPortalGuestData;
-use App\Enums\BoatMode;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\IdentityDocumentType;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Http\Requests\Guests\GuestProfileRules;
 use App\Http\Requests\Transfers\TransferPickRules;
@@ -59,13 +59,13 @@ class StorePortalBookingRequest extends PortalOffersRequest
             'external_reference' => ['nullable', 'string', 'max:100'],
             'expected_total' => ['required', 'string', 'regex:/^\d+(\.\d{1,2})?$/'],
             'boat_in' => ['nullable', 'array'],
-            'boat_in.mode' => ['required_with:boat_in', Rule::enum(BoatMode::class)],
-            'boat_in.boat_departure_id' => ['required_if:boat_in.mode,'.BoatMode::Scheduled->value, 'nullable', 'integer'],
+            'boat_in.mode' => ['required_with:boat_in', Rule::enum(TransportChargeType::class)],
+            'boat_in.boat_departure_id' => ['required_if:boat_in.mode,'.TransportChargeType::PerPerson->value, 'nullable', 'integer'],
             'boat_in.time' => ['nullable', 'date_format:H:i'],
             'boat_in.note' => ['nullable', 'string', 'max:255'],
             'boat_out' => ['nullable', 'array'],
-            'boat_out.mode' => ['required_with:boat_out', Rule::enum(BoatMode::class)],
-            'boat_out.boat_departure_id' => ['required_if:boat_out.mode,'.BoatMode::Scheduled->value, 'nullable', 'integer'],
+            'boat_out.mode' => ['required_with:boat_out', Rule::enum(TransportChargeType::class)],
+            'boat_out.boat_departure_id' => ['required_if:boat_out.mode,'.TransportChargeType::PerPerson->value, 'nullable', 'integer'],
             'boat_out.time' => ['nullable', 'date_format:H:i'],
             'boat_out.note' => ['nullable', 'string', 'max:255'],
             ...TransferPickRules::rules(),
@@ -128,7 +128,7 @@ class StorePortalBookingRequest extends PortalOffersRequest
     }
 
     /**
-     * @return list<BoatTripData>
+     * @return list<TransportLegData>
      */
     private function boatTrips(): array
     {
@@ -138,7 +138,7 @@ class StorePortalBookingRequest extends PortalOffersRequest
             $trip = $this->validated($field);
 
             if (is_array($trip)) {
-                $trips[] = BoatTripData::fromInput([
+                $trips[] = TransportLegData::fromBoatInput([
                     'mode' => Arr::string($trip, 'mode'),
                     'boat_departure_id' => $trip['boat_departure_id'] ?? null,
                     'time' => $trip['time'] ?? null,

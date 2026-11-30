@@ -8,12 +8,12 @@ use App\Data\Boats\BoatPickData;
 use App\Data\Boats\BoatSailingCrewData;
 use App\Data\Reports\BoatManifestRow;
 use App\Data\Reports\ReportFilters;
-use App\Enums\BoatMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
-use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\TransportCrewMember;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Services\Reports\BoatManifestReport;
 use Carbon\CarbonImmutable;
@@ -64,7 +64,7 @@ class BoatBoard
         foreach ($rows as $row) {
             match (true) {
                 $row->not_set => $notSet[] = $row,
-                $row->sailing_key === null && $row->mode === BoatMode::Charter->value => $charter[] = $row,
+                $row->sailing_key === null && $row->mode === TransportChargeType::Private->value => $charter[] = $row,
                 $row->sailing_key === null => $own[] = $row,
                 default => $bySailing[$row->sailing_key][] = $row,
             };
@@ -108,8 +108,8 @@ class BoatBoard
         $jobs = $both ? $this->dateSailings->jobs($property, $date) : collect();
 
         if ($others || ($direction === 'both' && ($groups !== [] || $charter !== [] || $own !== [] || $notSet !== [] || $jobs->isNotEmpty()))) {
-            $groups[] = $this->plainGroup('charter', 'charter', BoatMode::Charter->label(), $charter);
-            $groups[] = $this->plainGroup('own', 'own', BoatMode::Own->label(), $own);
+            $groups[] = $this->plainGroup('charter', 'charter', TransportChargeType::Private->label(TransportMode::Boat), $charter);
+            $groups[] = $this->plainGroup('own', 'own', TransportChargeType::Own->label(TransportMode::Boat), $own);
             $groups[] = $this->plainGroup('jobs', 'jobs', __('Boat jobs'), [], array_values($jobs->map(fn (TransportRun $job): BoatJobData => BoatJobData::fromModel($job))->all()));
         }
 
@@ -168,7 +168,7 @@ class BoatBoard
 
     public function hasDepartures(Property $property): bool
     {
-        return BoatDeparture::query()->where('property_id', $property->id)->exists();
+        return TransportDeparture::query()->where('property_id', $property->id)->exists();
     }
 
     /**

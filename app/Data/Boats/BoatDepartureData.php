@@ -3,7 +3,7 @@
 namespace App\Data\Boats;
 
 use App\Enums\TransportDirection;
-use App\Models\BoatDeparture;
+use App\Models\TransportDeparture;
 use Spatie\LaravelData\Data;
 
 /**
@@ -43,7 +43,7 @@ class BoatDepartureData extends Data
      *
      * @param  list<string>  $meals
      */
-    public static function fromModel(BoatDeparture $boatDeparture, int $upcomingBookings = 0, array $meals = []): self
+    public static function fromModel(TransportDeparture $boatDeparture, int $upcomingBookings = 0, array $meals = []): self
     {
         return new self(
             id: $boatDeparture->id,

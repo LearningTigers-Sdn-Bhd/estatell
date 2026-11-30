@@ -3,19 +3,19 @@
 namespace App\Actions\Reservations;
 
 use App\Actions\Payments\RecordPayment;
-use App\Data\Boats\BoatTripData;
 use App\Data\Payments\NewPaymentData;
 use App\Data\Reservations\ArrivalImportRowData;
 use App\Data\Reservations\NewBookingData;
 use App\Data\Reservations\NewBookingGuestData;
 use App\Data\Reservations\NewUnitData;
 use App\Data\Reservations\UnitPickData;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\ArrivalImportOutcome;
 use App\Enums\BillingMode;
-use App\Enums\BoatMode;
 use App\Enums\FolioType;
 use App\Enums\PaymentMethodType;
 use App\Enums\PaymentPurpose;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
@@ -174,7 +174,7 @@ class ImportArrivals
     }
 
     /**
-     * @return list<BoatTripData>
+     * @return list<TransportLegData>
      */
     private function boatTrips(Property $property, ArrivalImportRowData $row): array
     {
@@ -183,9 +183,9 @@ class ImportArrivals
         foreach ([[TransportDirection::In, $row->boatIn, $row->boatInDepartureId, $row->arrivalTime ?? $property->settings->check_in_time ?? '15:00'],
             [TransportDirection::Out, $row->boatOut, $row->boatOutDepartureId, $row->departureTime ?? $property->settings->check_out_time ?? '11:00']] as [$direction, $given, $departureId, $unitTime]) {
             if ($departureId !== null) {
-                $trips[] = new BoatTripData(direction: $direction, mode: BoatMode::Scheduled, boatDepartureId: $departureId);
+                $trips[] = new TransportLegData(mode: TransportMode::Boat, direction: $direction, chargeType: TransportChargeType::PerPerson, departureId: $departureId);
             } elseif ($given !== null && str_contains($given, 'OWN')) {
-                $trips[] = new BoatTripData(direction: $direction, mode: BoatMode::Own, time: substr((string) $unitTime, 0, 5));
+                $trips[] = new TransportLegData(mode: TransportMode::Boat, direction: $direction, chargeType: TransportChargeType::Own, time: substr((string) $unitTime, 0, 5));
             }
         }
 

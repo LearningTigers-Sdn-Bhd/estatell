@@ -1,13 +1,10 @@
 <?php
 
-use App\Enums\BoatMode;
-use App\Enums\TransferMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportMode;
-use App\Models\BoatTripAddOn;
 use App\Models\TransportRun;
-use App\Models\UnitBoatTrip;
-use App\Models\UnitTransfer;
-use App\Models\UnitTransferAddOn;
+use App\Models\UnitTransportLeg;
+use App\Models\UnitTransportLegAddOn;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -17,8 +14,8 @@ require_once __DIR__.'/../Support/TransferHelpers.php';
 require_once __DIR__.'/../Support/TransportMigrationHelpers.php';
 
 test('the migration turns boat trips into legs, keeping their ids and fare add-ons', function () {
-    $trip = UnitBoatTrip::factory()->create();
-    $addOn = BoatTripAddOn::factory()->create(['unit_transport_leg_id' => $trip->id]);
+    $trip = UnitTransportLeg::factory()->create();
+    $addOn = UnitTransportLegAddOn::factory()->create(['unit_transport_leg_id' => $trip->id]);
 
     atTransportMigration('2026_11_30_030419_rename_unit_boat_trips_to_unit_transport_legs', function ($migration) use ($trip, $addOn) {
         $migration->down();
@@ -36,7 +33,7 @@ test('the migration turns boat trips into legs, keeping their ids and fare add-o
 });
 
 test('the migration gives every leg the boat mode and keeps the boat mode as its charge type', function () {
-    $trip = UnitBoatTrip::factory()->charter()->create();
+    $trip = UnitTransportLeg::factory()->charter()->create();
 
     atTransportMigration('2026_11_30_030744_add_mode_and_charge_type_to_unit_transport_legs', function ($migration) use ($trip) {
         $migration->down();
@@ -48,11 +45,11 @@ test('the migration gives every leg the boat mode and keeps the boat mode as its
     });
 
     expect($trip->fresh()?->mode)->toBe(TransportMode::Boat)
-        ->and($trip->fresh()?->charge_type)->toBe(BoatMode::Charter);
+        ->and($trip->fresh()?->charge_type)->toBe(TransportChargeType::Private);
 });
 
 test('a unit has one leg per mode and direction', function () {
-    $trip = UnitBoatTrip::factory()->create();
+    $trip = UnitTransportLeg::factory()->create();
     $row = Arr::except((array) DB::table('unit_transport_legs')->where('id', $trip->id)->first(), ['id']);
 
     expect(fn () => DB::transaction(fn () => DB::table('unit_transport_legs')->insert($row)))->toThrow(Exception::class)
@@ -61,9 +58,9 @@ test('a unit has one leg per mode and direction', function () {
 
 test('the migration moves transfers and their charge add-ons onto road legs beside the boat legs', function () {
     $fixture = transferFixture();
-    $trip = UnitBoatTrip::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id]);
-    $transfer = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transport_route_id' => $fixture['in']->id, 'charge_type' => TransferMode::Private, 'flight_number' => 'AK6231', 'bags' => 3]);
-    $addOn = UnitTransferAddOn::factory()->create(['unit_transport_leg_id' => $transfer->id]);
+    $trip = UnitTransportLeg::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id]);
+    $transfer = UnitTransportLeg::factory()->road()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transport_route_id' => $fixture['in']->id, 'charge_type' => TransportChargeType::Private, 'flight_number' => 'AK6231', 'bags' => 3]);
+    $addOn = UnitTransportLegAddOn::factory()->create(['unit_transport_leg_id' => $transfer->id]);
 
     atTransportMigration('2026_11_30_031122_move_unit_transfers_onto_unit_transport_legs', function ($migration) use ($transfer, $addOn) {
         $migration->down();
@@ -75,29 +72,29 @@ test('the migration moves transfers and their charge add-ons onto road legs besi
         $migration->up();
     });
 
-    $road = UnitTransfer::query()->sole();
+    $road = UnitTransportLeg::query()->ofMode(TransportMode::Road)->sole();
 
     expect(Schema::hasTable('unit_transfers'))->toBeFalse()
         ->and(Schema::hasTable('unit_transfer_add_ons'))->toBeFalse()
         ->and($road->mode)->toBe(TransportMode::Road)
-        ->and($road->charge_type)->toBe(TransferMode::Private)
+        ->and($road->charge_type)->toBe(TransportChargeType::Private)
         ->and($road->only(['reservation_unit_id', 'flight_number', 'bags']))->toBe(['reservation_unit_id' => $fixture['unit']->id, 'flight_number' => 'AK6231', 'bags' => 3])
         // Routes get new ids when they move onto transport_routes (step 9b).
         ->and($road->transportRoute->name)->toBe('Airport to hotel')
         ->and($road->addOns()->pluck('unit_add_on_id')->all())->toBe([$addOn->unit_add_on_id])
-        ->and(UnitBoatTrip::query()->pluck('id')->all())->toBe([$trip->id]);
+        ->and(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->pluck('id')->all())->toBe([$trip->id]);
 });
 
 test('a road leg needs a route and a pick-up time, and a boat leg has no road fields', function () {
     $fixture = transferFixture();
-    $transfer = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transport_route_id' => $fixture['in']->id]);
-    $trip = UnitBoatTrip::factory()->create();
+    $transfer = UnitTransportLeg::factory()->road()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transport_route_id' => $fixture['in']->id]);
+    $trip = UnitTransportLeg::factory()->create();
     $update = fn (int $id, array $values) => fn () => DB::transaction(fn () => DB::table('unit_transport_legs')->where('id', $id)->update($values));
 
     expect($update($transfer->id, ['pickup_time' => null]))->toThrow(Exception::class)
-        ->and($update($transfer->id, ['charge_type' => 'scheduled']))->toThrow(Exception::class)
+        ->and($update($transfer->id, ['charge_type' => 'per_person']))->toThrow(Exception::class)
         ->and($update($trip->id, ['flight_number' => 'AK6231']))->toThrow(Exception::class)
-        ->and($update($trip->id, ['charge_type' => 'shared']))->toThrow(Exception::class);
+        ->and($update($trip->id, ['charge_type' => 'per_person']))->toThrow(Exception::class);
 });
 
 test('the migration moves a boat leg\'s sailing into its run and renames the crew columns', function () {
@@ -105,8 +102,8 @@ test('the migration moves a boat leg\'s sailing into its run and renames the cre
     $sailing = TransportRun::factory()->forDeparture($setup['departure'])->create();
     $sailing->crew()->attach($setup['razak']->id, ['in_charge' => true]);
     $setup['departure']->crew()->sync([$setup['razak']->id => ['in_charge' => true]]);
-    $onSailing = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'transport_departure_id' => $setup['departure']->id, 'transport_run_id' => $sailing->id]);
-    $onMain = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'transport_departure_id' => $setup['departure']->id]);
+    $onSailing = UnitTransportLeg::factory()->create(['property_id' => $setup['property']->id, 'transport_departure_id' => $setup['departure']->id, 'transport_run_id' => $sailing->id]);
+    $onMain = UnitTransportLeg::factory()->create(['property_id' => $setup['property']->id, 'transport_departure_id' => $setup['departure']->id]);
 
     atTransportMigration('2026_11_30_041708_merge_leg_runs_and_rename_crew_columns', function ($migration) use ($onSailing, $sailing) {
         $migration->down();
@@ -128,7 +125,7 @@ test('the migration moves a boat leg\'s sailing into its run and renames the cre
 test('the migration renames the departure column on legs and runs, keeping every value', function () {
     $setup = sailingSetup();
     $sailing = TransportRun::factory()->forDeparture($setup['departure'])->create();
-    $trip = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'transport_departure_id' => $setup['departure']->id]);
+    $trip = UnitTransportLeg::factory()->create(['property_id' => $setup['property']->id, 'transport_departure_id' => $setup['departure']->id]);
 
     atTransportMigration('2026_11_30_042146_rename_boat_departure_id_on_legs_and_runs', function ($migration) use ($trip, $sailing, $setup) {
         $migration->down();

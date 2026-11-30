@@ -2,8 +2,8 @@
 
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
-use App\Models\BoatDeparture;
 use App\Models\Property;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -13,10 +13,10 @@ require_once __DIR__.'/../Support/TransportMigrationHelpers.php';
 test('the migration puts each property\'s departures on one boat route per pick-up point, whatever the direction', function () {
     $sandBay = Property::factory()->create();
     $other = Property::factory()->create();
-    $in = BoatDeparture::factory()->for($sandBay)->create(['pickup_point' => 'Terminal Feri Menumbok', 'leaves_at' => '06:00', 'arrives_at' => '07:00']);
-    $in2 = BoatDeparture::factory()->for($sandBay)->create(['pickup_point' => 'Terminal Feri Menumbok', 'leaves_at' => '08:00', 'arrives_at' => '11:00']);
-    $out = BoatDeparture::factory()->for($sandBay)->out()->create(['pickup_point' => 'Terminal Labuan', 'leaves_at' => '14:00', 'arrives_at' => '16:00']);
-    $none = BoatDeparture::factory()->for($other)->create(['pickup_point' => null]);
+    $in = TransportDeparture::factory()->for($sandBay)->create(['pickup_point' => 'Terminal Feri Menumbok', 'leaves_at' => '06:00', 'arrives_at' => '07:00']);
+    $in2 = TransportDeparture::factory()->for($sandBay)->create(['pickup_point' => 'Terminal Feri Menumbok', 'leaves_at' => '08:00', 'arrives_at' => '11:00']);
+    $out = TransportDeparture::factory()->for($sandBay)->out()->create(['pickup_point' => 'Terminal Labuan', 'leaves_at' => '14:00', 'arrives_at' => '16:00']);
+    $none = TransportDeparture::factory()->for($other)->create(['pickup_point' => null]);
     atTransportMigration('2026_11_30_021233_create_transport_routes_table', function ($migration) use ($sandBay, $in, $in2, $out, $none) {
         $migration->down();
 

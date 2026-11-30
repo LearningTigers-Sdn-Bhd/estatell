@@ -10,13 +10,13 @@ use App\Enums\CompanyStatus;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
-use App\Models\BoatDeparture;
 use App\Models\BookingSource;
 use App\Models\Company;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\RoomType;
+use App\Models\TransportDeparture;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\NightAudit\FirstBusinessDate;
 use App\Services\Property\MigrationWindow;
@@ -58,7 +58,7 @@ class ArrivalImportPlanner
         $companies = Company::query()->where('property_id', $property->id)->where('status', CompanyStatus::Active)->get()->keyBy(fn (Company $company): string => Str::lower(Str::squish($company->name)));
         $sources = BookingSource::query()->where('property_id', $property->id)->where('is_active', true)->where('type', '!=', BookingSourceType::BookingEngine)->get();
         $departures = Transportation::allows($property, TransportMode::Boat)
-            ? BoatDeparture::query()->where('property_id', $property->id)->where('active', true)->get()
+            ? TransportDeparture::query()->where('property_id', $property->id)->where('active', true)->get()
             : null;
 
         $resNos = array_map(fn (array $row): string => Str::upper((string) $row['res_no']), $rawRows);
@@ -375,7 +375,7 @@ class ArrivalImportPlanner
      * A time is matched to an active departure of the direction by its boat time or its property time. `OWN BOAT`
      * needs no departure, and a value that is not a time (`TBA`) sets no trip.
      *
-     * @param  Collection<int, BoatDeparture>|null  $departures  Null when the property has no boats.
+     * @param  Collection<int, TransportDeparture>|null  $departures  Null when the property has no boats.
      * @return array{0: ?int, 1: ?string} The departure id and a problem.
      */
     private function departure(?Collection $departures, TransportDirection $direction, string $value): array
@@ -393,7 +393,7 @@ class ArrivalImportPlanner
         $time = strlen($digits) === 3 ? '0'.$digits : $digits;
         $time = substr($time, 0, 2).':'.substr($time, 2, 2);
 
-        $match = $departures->first(fn (BoatDeparture $departure): bool => $departure->direction === $direction
+        $match = $departures->first(fn (TransportDeparture $departure): bool => $departure->direction === $direction
             && (substr((string) $departure->leaves_at, 0, 5) === $time || substr($direction->propertyTime($departure), 0, 5) === $time));
 
         if ($match === null) {

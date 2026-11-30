@@ -1,6 +1,7 @@
 <?php
 
-use App\Models\UnitTransfer;
+use App\Enums\TransportMode;
+use App\Models\UnitTransportLeg;
 use Illuminate\Database\Migrations\Migration;
 
 /**
@@ -21,6 +22,7 @@ const TRANSPORT_MIGRATIONS = [
     '2026_11_30_042855_rename_vehicle_columns_on_runs_and_departures',
     '2026_11_30_045450_merge_boats_and_transfers_into_transportation_feature',
     '2026_11_30_060622_move_transfer_routes_onto_transport_routes',
+    '2026_11_30_104717_make_transport_legs_one_charge_type',
 ];
 
 /**
@@ -49,7 +51,7 @@ function atTransportMigration(string $name, Closure $test): void
  * A transfer after the Transportation migrations ran again. Moving transfers onto legs gives each one a new id, so it is
  * found by its unit and direction.
  */
-function movedTransfer(UnitTransfer $transfer): UnitTransfer
+function movedTransfer(UnitTransportLeg $transfer): UnitTransportLeg
 {
-    return UnitTransfer::query()->where('reservation_unit_id', $transfer->reservation_unit_id)->where('direction', $transfer->direction)->sole();
+    return UnitTransportLeg::query()->ofMode(TransportMode::Road)->where('reservation_unit_id', $transfer->reservation_unit_id)->where('direction', $transfer->direction)->sole();
 }

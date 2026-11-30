@@ -5,7 +5,7 @@ namespace App\Data\Reports;
 use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
 use App\Models\TransportCrewMember;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use Spatie\LaravelData\Data;
 
 /**
@@ -47,7 +47,7 @@ class TransferManifestRow extends Data implements ReportRow
      *
      * @param  string|null  $room  The room number or bed label of the night the direction needs, when one is assigned.
      */
-    public static function fromModel(UnitTransfer $transfer, ReservationUnit $unit, ?string $room, bool $canViewGuest, ?string $party = null): self
+    public static function fromModel(UnitTransportLeg $transfer, ReservationUnit $unit, ?string $room, bool $canViewGuest, ?string $party = null): self
     {
         $occupant = ($unit->guests->firstWhere('is_primary', true) ?? $unit->guests->first())->guest ?? $unit->reservation->booker;
         $route = $transfer->transportRoute;
@@ -69,7 +69,7 @@ class TransferManifestRow extends Data implements ReportRow
             total: $unit->adults + $unit->children,
             bags: $transfer->bags,
             flight: $transfer->flight_number,
-            mode: $transfer->charge_type->label(),
+            mode: $transfer->charge_type->label($transfer->mode),
             vehicle: $vehicle === null ? null : ($vehicle->registration === null ? $vehicle->name : "{$vehicle->name} · {$vehicle->registration}"),
             driver: $driver === null ? null : ($driver->works_for === null ? $driver->name : "{$driver->name} ({$driver->works_for})"),
             reservation: $unit->reservation->reference,

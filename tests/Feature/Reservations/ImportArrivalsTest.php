@@ -9,13 +9,13 @@ use App\Enums\PaymentMethodType;
 use App\Enums\PermissionEnum;
 use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
-use App\Models\BoatDeparture;
 use App\Models\Company;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\TransactionCode;
+use App\Models\TransportDeparture;
 use App\Models\UnitNight;
 use App\Models\User;
 use Database\Factories\BookingSourceFactory;
@@ -194,7 +194,7 @@ test('the import needs folio.manual and the property of the user', function () {
 test('boat times become boat trips on a boat property, and an unknown time is a problem', function () {
     $setup = arrivalImportSetup();
     Feature::for($setup['property'])->activate(Transportation::class, ['boat']);
-    $boatIn = BoatDeparture::factory()->create(['property_id' => $setup['property']->id, 'leaves_at' => '10:30', 'arrives_at' => '11:15']);
+    $boatIn = TransportDeparture::factory()->create(['property_id' => $setup['property']->id, 'leaves_at' => '10:30', 'arrives_at' => '11:15']);
     $file = fn (string $remarks): UploadedFile => ezeeArrivalFile([
         ['Res. No' => 'RES600', 'Guest' => 'Ms.SEA', 'Room' => ' 102 - Deluxe Room (King)', 'Rate(RM)' => '100.00', 'Arrival' => '20/10/2026', 'Departure' => '21/10/2026', 'Nights' => '1', 'Reservation Remarks' => $remarks],
     ]);
@@ -209,7 +209,7 @@ test('boat times become boat trips on a boat property, and an unknown time is a 
     $unit = Reservation::query()->where('property_id', $setup['property']->id)->sole()->units()->sole();
     expect(DB::table('unit_transport_legs')->where('reservation_unit_id', $unit->id)->orderBy('direction')->get(['direction', 'charge_type', 'transport_departure_id'])->map(fn ($trip): array => (array) $trip)->all())
         ->toBe([
-            ['direction' => 'in', 'charge_type' => 'scheduled', 'transport_departure_id' => $boatIn->id],
+            ['direction' => 'in', 'charge_type' => 'per_person', 'transport_departure_id' => $boatIn->id],
             ['direction' => 'out', 'charge_type' => 'own', 'transport_departure_id' => null],
         ]);
 });

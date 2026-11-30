@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\DB;
 class SaveTransportRoute
 {
     /**
-     * Add a boat or road route to the property, or change one (`$route`). The mode is set once, when it is added, and a new
-     * route runs both ways; a road route that kept one direction in the move keeps it until step 11. A route is never
+     * Add a boat or road route to the property, or change one (`$route`). The mode is set once, when it is added, and every
+     * route runs both ways. A route is never
      * deleted, so the legs that used it keep it; turning it off hides it from the pickers. Logs `transport_route.created`
      * or `transport_route.updated`. See docs/24-transportation/07-transportation.md#settings.
      *

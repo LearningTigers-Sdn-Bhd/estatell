@@ -2,8 +2,8 @@
 
 namespace App\Actions\Boats;
 
-use App\Models\BoatDeparture;
 use App\Models\Property;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use App\Models\User;
 use Illuminate\Support\Arr;
@@ -20,9 +20,9 @@ class CreateBoatDeparture
      *
      * @param  array<string, mixed>  $attributes  Validated departure fields, with `in_charge_id` and `assistant_ids` for the default crew.
      */
-    public function __invoke(Property $property, User $actor, TransportRoute $route, array $attributes): BoatDeparture
+    public function __invoke(Property $property, User $actor, TransportRoute $route, array $attributes): TransportDeparture
     {
-        return DB::transaction(function () use ($property, $actor, $route, $attributes): BoatDeparture {
+        return DB::transaction(function () use ($property, $actor, $route, $attributes): TransportDeparture {
             $property = Property::query()->lockForUpdate()->findOrFail($property->id);
 
             $inChargeId = Arr::pull($attributes, 'in_charge_id');
@@ -52,7 +52,7 @@ class CreateBoatDeparture
     }
 
     /** @return array{direction: string, leaves_at: string, arrives_at: string, pickup_point: string|null, seats: int|null, charge_item_id: int|null, default_boat_id: int|null, active: bool} */
-    private function snapshot(BoatDeparture $boatDeparture): array
+    private function snapshot(TransportDeparture $boatDeparture): array
     {
         return [
             'direction' => $boatDeparture->direction->value,
@@ -67,7 +67,7 @@ class CreateBoatDeparture
     }
 
     /** @return array{in_charge: int|null, assistants: list<int>} */
-    private function crewSnapshot(BoatDeparture $boatDeparture): array
+    private function crewSnapshot(TransportDeparture $boatDeparture): array
     {
         $crew = $boatDeparture->crew()->get();
 

@@ -2,19 +2,19 @@
 
 namespace App\Data\Transfers;
 
-use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\TransportRoute;
 use Spatie\LaravelData\Data;
 
 /**
- * One road route in the transfer pickers. The prices are the charge items' fixed amounts, null for "No charge". A null
- * direction is a two-way route, shown in both pickers. Load `perPersonChargeItem` and `privateChargeItem`.
+ * One route in the leg and transfer pickers. Every route is two-way (step 11). The prices are the charge items' fixed
+ * amounts, null for "No charge". `shared*` is the per person price. Load `perPersonChargeItem` and `privateChargeItem`.
  */
 class TransferRouteData extends Data
 {
     public function __construct(
         public int $id,
-        public ?TransportDirection $direction,
+        public TransportMode $mode,
         public string $name,
         public string $place,
         public ?int $minutes,
@@ -31,7 +31,7 @@ class TransferRouteData extends Data
     {
         return new self(
             id: $route->id,
-            direction: $route->direction,
+            mode: $route->mode,
             name: $route->name,
             place: $route->place,
             minutes: $route->minutes,

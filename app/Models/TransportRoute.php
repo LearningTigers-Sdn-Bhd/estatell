@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use Carbon\CarbonImmutable;
 use Database\Factories\TransportRouteFactory;
@@ -21,7 +20,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $property_id
  * @property TransportMode $mode
- * @property TransportDirection|null $direction Null: two-way. A road route that did not merge keeps its one direction until step 11.
  * @property string $name
  * @property string $place Where guests are picked up (In) or dropped (Out).
  * @property int|null $minutes
@@ -34,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $updated_at
  * @property-read int|null $departures_count Set by withCount('departures').
  */
-#[Fillable(['property_id', 'mode', 'direction', 'name', 'place', 'minutes', 'seats', 'per_person_charge_item_id', 'private_charge_item_id', 'default_vehicle_id', 'active'])]
+#[Fillable(['property_id', 'mode', 'name', 'place', 'minutes', 'seats', 'per_person_charge_item_id', 'private_charge_item_id', 'default_vehicle_id', 'active'])]
 class TransportRoute extends Model
 {
     /** @use HasFactory<TransportRouteFactory> */
@@ -43,7 +41,7 @@ class TransportRoute extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['mode' => TransportMode::class, 'direction' => TransportDirection::class, 'minutes' => 'integer', 'seats' => 'integer', 'active' => 'boolean'];
+        return ['mode' => TransportMode::class, 'minutes' => 'integer', 'seats' => 'integer', 'active' => 'boolean'];
     }
 
     /** @return BelongsTo<Property, $this> */
@@ -70,25 +68,15 @@ class TransportRoute extends Model
         return $this->belongsTo(TransportVehicle::class, 'default_vehicle_id');
     }
 
-    /** @return HasMany<BoatDeparture, $this> */
+    /** @return HasMany<TransportDeparture, $this> */
     public function departures(): HasMany
     {
-        return $this->hasMany(BoatDeparture::class);
+        return $this->hasMany(TransportDeparture::class);
     }
 
     /** @param Builder<TransportRoute> $query */
     public function scopeOfMode(Builder $query, TransportMode $mode): void
     {
         $query->where('mode', $mode->value);
-    }
-
-    /**
-     * Routes a leg of this direction can use: two-way routes and the one-way routes of that direction.
-     *
-     * @param  Builder<TransportRoute>  $query
-     */
-    public function scopeServing(Builder $query, TransportDirection $direction): void
-    {
-        $query->where(fn (Builder $query) => $query->whereNull('direction')->orWhere('direction', $direction->value));
     }
 }

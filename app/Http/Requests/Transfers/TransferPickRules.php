@@ -2,14 +2,14 @@
 
 namespace App\Http\Requests\Transfers;
 
-use App\Data\Transfers\UnitTransferInputData;
-use App\Enums\TransferMode;
+use App\Data\Transportation\TransportLegData;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use Illuminate\Validation\Rule;
 
 /**
  * The `transfer_in` and `transfer_out` picks of a booking (the booking form and the company portal): the shape the
- * reservation Transfers tab checks, and the input data for every room. `SetUnitTransfer` checks the route, its direction
+ * reservation Transfers tab checks, and the input data for every room. `SetTransportLeg` checks the route, its direction
  * and its price. See docs/24-transportation/06-land-transfers.md#booking-form.
  */
 class TransferPickRules
@@ -24,7 +24,7 @@ class TransferPickRules
         foreach (['transfer_in', 'transfer_out'] as $field) {
             $rules += [
                 $field => ['prohibited_if:stay_type,day_use', 'nullable', 'array'],
-                $field.'.mode' => ['required_with:'.$field, Rule::enum(TransferMode::class)],
+                $field.'.mode' => ['required_with:'.$field, Rule::enum(TransportChargeType::class)],
                 $field.'.transfer_route_id' => ['required_with:'.$field, 'integer'],
                 $field.'.pickup_time' => ['required_with:'.$field, 'date_format:H:i'],
                 $field.'.flight_number' => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9 ]+$/'],
@@ -57,7 +57,7 @@ class TransferPickRules
      * The validated picks as input data, Transfer in first.
      *
      * @param  array<string, mixed>  $validated
-     * @return list<UnitTransferInputData>
+     * @return list<TransportLegData>
      */
     public static function inputs(array $validated): array
     {
@@ -67,14 +67,7 @@ class TransferPickRules
             $pick = $validated[$field] ?? null;
 
             if (is_array($pick)) {
-                $transfers[] = new UnitTransferInputData(
-                    direction: $direction,
-                    mode: TransferMode::from((string) $pick['mode']),
-                    routeId: (int) $pick['transfer_route_id'],
-                    pickupTime: (string) $pick['pickup_time'],
-                    flightNumber: $pick['flight_number'] ?? null,
-                    bags: isset($pick['bags']) ? (int) $pick['bags'] : null,
-                );
+                $transfers[] = TransportLegData::fromRoadInput($pick, $direction);
             }
         }
 

@@ -220,29 +220,27 @@ export default function TransportRouteDetails({
                                     openSheet('per_guest', perPersonLabel, pick)
                                 }
                             />
-                            {!isBoat && (
-                                <RoutePriceField
-                                    name="private_charge_item_id"
-                                    label={privateLabel}
-                                    initialValue={id(route.privateChargeItemId)}
-                                    fares={privateFares}
-                                    current={notFare(
-                                        route.privateChargeItemId,
-                                        route.privateChargeItemName,
-                                        route.privateNotFare,
-                                    )}
-                                    money={money}
-                                    error={errors.private_charge_item_id}
-                                    description="Charged once per trip when a room books a private vehicle."
-                                    onNewFare={(pick) =>
-                                        openSheet(
-                                            'per_item',
-                                            privateLabel,
-                                            pick,
-                                        )
-                                    }
-                                />
-                            )}
+                            <RoutePriceField
+                                name="private_charge_item_id"
+                                label={privateLabel}
+                                initialValue={id(route.privateChargeItemId)}
+                                fares={privateFares}
+                                current={notFare(
+                                    route.privateChargeItemId,
+                                    route.privateChargeItemName,
+                                    route.privateNotFare,
+                                )}
+                                money={money}
+                                error={errors.private_charge_item_id}
+                                description={
+                                    isBoat
+                                        ? 'Charged once per trip when a room books a charter.'
+                                        : 'Charged once per trip when a room books a private vehicle.'
+                                }
+                                onNewFare={(pick) =>
+                                    openSheet('per_item', privateLabel, pick)
+                                }
+                            />
                         </>
                     )}
                 </SettingsSection>

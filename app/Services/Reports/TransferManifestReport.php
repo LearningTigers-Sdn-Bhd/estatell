@@ -10,7 +10,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\Tone;
 use App\Enums\TransportDirection;
 use App\Models\Property;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Services\Guests\GuestParty;
 use App\Services\Reservations\ReservationRoomBox;
 use App\Services\Transfers\TransferRunSheet;
@@ -54,7 +54,7 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
         $date = CarbonImmutable::parse($filters->from);
 
         return array_values($transfers
-            ->map(fn (UnitTransfer $transfer): TransferManifestRow => TransferManifestRow::fromModel(
+            ->map(fn (UnitTransportLeg $transfer): TransferManifestRow => TransferManifestRow::fromModel(
                 $transfer,
                 $transfer->reservationUnit,
                 $rooms[$transfer->direction->value][$transfer->reservation_unit_id] ?? null,

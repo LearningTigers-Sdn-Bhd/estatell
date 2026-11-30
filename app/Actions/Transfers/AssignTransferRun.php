@@ -4,7 +4,7 @@ namespace App\Actions\Transfers;
 
 use App\Enums\TransportMode;
 use App\Models\Property;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -25,7 +25,7 @@ class AssignTransferRun
     {
         try {
             return DB::transaction(function () use ($actor, $property, $transferIds, $vehicleId, $driverId, $pickupTime): UnitTransferResult {
-                $transfers = UnitTransfer::query()
+                $transfers = UnitTransportLeg::query()->ofMode(TransportMode::Road)
                     ->where('property_id', $property->id)
                     ->whereKey($transferIds)
                     ->with('reservationUnit.reservation')

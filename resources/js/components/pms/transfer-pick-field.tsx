@@ -81,7 +81,7 @@ export function TransferPickField({
                 <EnumSelect
                     id={id}
                     aria-label={label}
-                    options={transferOptions(routes, direction, currency)}
+                    options={transferOptions(routes, currency)}
                     value={value.value}
                     onValueChange={pick}
                     aria-invalid={!!error}

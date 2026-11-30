@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-use App\Models\BoatDeparture;
+use App\Models\TransportDeparture;
 
 /**
  * Which way a leg goes: in to the property on the unit's arrival date, or out on its departure date. Boats and land
@@ -35,7 +35,7 @@ enum TransportDirection: string
     /**
      * The time at the property: the arrival for Boat in, the departure for Boat out. Returns `HH:MM:SS`.
      */
-    public function propertyTime(BoatDeparture $departure): string
+    public function propertyTime(TransportDeparture $departure): string
     {
         return match ($this) {
             self::In => $departure->arrives_at,
@@ -44,7 +44,7 @@ enum TransportDirection: string
     }
 
     /**
-     * The unit statuses that take a boat trip in this direction. Boat in only before check-in; Boat out until check-out.
+     * The unit statuses that can change a leg in this direction: In only before check-in; Out until check-out.
      *
      * @return list<UnitStatus>
      */
@@ -62,6 +62,15 @@ enum TransportDirection: string
         return match ($this) {
             self::In => 'arrival_date',
             self::Out => 'departure_date',
+        };
+    }
+
+    /** The unit's expected time a boat leg in this direction sets: the arrival time for In, the departure time for Out. */
+    public function unitTimeColumn(): string
+    {
+        return match ($this) {
+            self::In => 'arrival_time',
+            self::Out => 'departure_time',
         };
     }
 }

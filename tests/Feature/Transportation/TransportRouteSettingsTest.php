@@ -2,6 +2,7 @@
 
 use App\Data\Transportation\TransportRouteData;
 use App\Enums\ChargingUnit;
+use App\Enums\TransactionCategory;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Models\ChargeItem;
@@ -65,18 +66,27 @@ test('a route refuses a taken name, a price that is not one of its fares and a v
             'default_vehicle_id',
         ]);
 
-    // A boat route may share a road route's name, and takes no private price until step 11.
+    // A boat route may share a road route's name. Its private price is the charter price: a once per trip fare.
     $this->post(route('settings.transportation.routes.store', $fixture['property']->code), [
         'mode' => 'boat',
         'name' => 'Airport to hotel',
         'place' => 'Jetty',
         'private_charge_item_id' => $fixture['private']->id,
+    ])->assertSessionHasErrors(['private_charge_item_id' => 'Pick an available fare charged once per trip.']);
+
+    $charter = ChargeItem::factory()->for($fixture['property'])->create(['charging_unit' => ChargingUnit::PerItem, 'name' => 'Charter boat']);
+    $charter->transactionCode->update(['category' => TransactionCategory::Transport]);
+    $this->post(route('settings.transportation.routes.store', $fixture['property']->code), [
+        'mode' => 'boat',
+        'name' => 'Airport to hotel',
+        'place' => 'Jetty',
+        'private_charge_item_id' => $charter->id,
     ])->assertSessionHasNoErrors();
 
-    expect(TransportRoute::query()->ofMode(TransportMode::Boat)->sole()->private_charge_item_id)->toBeNull();
+    expect(TransportRoute::query()->ofMode(TransportMode::Boat)->sole()->private_charge_item_id)->toBe($charter->id);
 });
 
-test('the Available switch turns a route off, and an edit keeps its mode and direction', function () {
+test('the Available switch turns a route off, and an edit keeps its mode', function () {
     $fixture = transferFixture();
     $url = route('settings.transportation.routes.update', [$fixture['property']->code, $fixture['in']->id]);
     $row = ['mode' => 'boat', 'name' => 'Airport to hotel', 'place' => 'Sandakan Airport'];
@@ -90,7 +100,6 @@ test('the Available switch turns a route off, and an edit keeps its mode and dir
     expect($route->active)->toBeFalse()
         ->and($route->place)->toBe('SDK Airport')
         ->and($route->mode)->toBe(TransportMode::Road)
-        ->and($route->direction?->value)->toBe('in')
         ->and(Activity::query()->where('event', 'transport_route.updated')->count())->toBe(2);
 });
 
@@ -104,7 +113,6 @@ test('the routes page lists the routes of the property\'s modes and needs the fe
             ->where('modes', ['road'])
             ->has('routes', 2)
             ->where('routes.0.name', 'Airport to hotel')
-            ->where('routes.0.directionLabel', 'Transfer in')
             ->where('routes.0.perPersonAmount', $fixture['shared']->default_amount));
 
     $other = transferFixture();
@@ -130,7 +138,6 @@ test('a new route opens on its page, whose Details tab has the route, the routes
     $this->get(route('settings.transportation.routes.show', [$code, $route]))
         ->assertInertia(fn ($page) => $page->component('settings/transportation/route')
             ->where('route.name', 'Jetty and hotel')
-            ->where('route.directionLabel', null)
             ->where('modeOption.perPersonLabel', 'Shared')
             ->has('routeSwitch', 3)
             ->has('perPersonFares')

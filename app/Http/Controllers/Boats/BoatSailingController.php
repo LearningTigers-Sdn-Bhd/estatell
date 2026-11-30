@@ -14,8 +14,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\BoatDepartureDateRequest;
 use App\Http\Requests\Boats\CancelBoatDepartureRequest;
 use App\Http\Requests\Boats\SaveBoatSailingRequest;
-use App\Models\BoatDeparture;
 use App\Models\Property;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Services\Boats\SailingRefusals;
 use Illuminate\Http\RedirectResponse;
@@ -59,14 +59,14 @@ class BoatSailingController extends Controller
         return $this->respond($removeSailing($request->user(), $sailing), $sailing->transport_departure_id === null ? __('Extra trip deleted.') : __('Boat removed.'), $refusals);
     }
 
-    public function reset(BoatDepartureDateRequest $request, Property $property, BoatDeparture $departure, ResetDepartureDate $resetDate, SailingRefusals $refusals): RedirectResponse
+    public function reset(BoatDepartureDateRequest $request, Property $property, TransportDeparture $departure, ResetDepartureDate $resetDate, SailingRefusals $refusals): RedirectResponse
     {
         abort_unless($departure->property_id === $property->id, 404);
 
         return $this->respond($resetDate($request->user(), $departure, $request->sailingDate()), __('Back to the timetable.'), $refusals);
     }
 
-    public function cancel(CancelBoatDepartureRequest $request, Property $property, BoatDeparture $departure, CancelDepartureDate $cancelDate, SailingRefusals $refusals): RedirectResponse
+    public function cancel(CancelBoatDepartureRequest $request, Property $property, TransportDeparture $departure, CancelDepartureDate $cancelDate, SailingRefusals $refusals): RedirectResponse
     {
         abort_unless($departure->property_id === $property->id, 404);
 
@@ -75,9 +75,9 @@ class BoatSailingController extends Controller
         return $this->respond($cancelDate($request->user(), $departure, $request->sailingDate(), $cancelled), $cancelled ? __('Trip cancelled.') : __('Trip restored.'), $refusals);
     }
 
-    private function departure(Property $property, int $id): BoatDeparture
+    private function departure(Property $property, int $id): TransportDeparture
     {
-        return BoatDeparture::query()->where('property_id', $property->id)->findOrFail($id);
+        return TransportDeparture::query()->where('property_id', $property->id)->findOrFail($id);
     }
 
     private function respond(SailingResult $result, string $success, SailingRefusals $refusals): RedirectResponse

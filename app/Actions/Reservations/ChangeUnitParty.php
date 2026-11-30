@@ -2,9 +2,9 @@
 
 namespace App\Actions\Reservations;
 
-use App\Actions\Boats\ResyncBoatFares;
 use App\Actions\Folio\PostCharge;
 use App\Actions\Folio\ReverseLine;
+use App\Actions\Transportation\ResyncLegCharges;
 use App\Actions\Webhooks\TriggerWebhook;
 use App\Data\Folio\NewChargeData;
 use App\Data\Reservations\NewAddOnData;
@@ -14,9 +14,9 @@ use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\UnitAddOn;
 use App\Models\User;
-use App\Services\Boats\BoatFareAddOns;
 use App\Services\Reservations\PostedAddOnAdjustment;
 use App\Services\Reservations\UnitPartyChangePreview;
+use App\Services\Transportation\LegChargeAddOns;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 
@@ -26,8 +26,8 @@ class ChangeUnitParty
         private UnitPartyChangePreview $preview,
         private ChangeNightPrice $changeNightPrice,
         private AddUnitAddOn $addUnitAddOn,
-        private BoatFareAddOns $boatFareAddOns,
-        private ResyncBoatFares $resyncBoatFares,
+        private LegChargeAddOns $legChargeAddOns,
+        private ResyncLegCharges $resyncLegCharges,
         private ReverseLine $reverseLine,
         private PostCharge $postCharge,
     ) {}
@@ -37,7 +37,7 @@ class ChangeUnitParty
      * `UnitPartyChangePreview`: nights not charged yet take the new price, charged nights are corrected through
      * `ChangeNightPrice` only with `$repriceCharged`, and an overridden night keeps its price. The per-guest add-ons
      * not posted yet (a jetty fee) are written again for the new party, and the boat fares that are not charged yet
-     * follow through `ResyncBoatFares`. Charged per-guest add-ons are corrected (`PostedAddOnAdjustments`: the
+     * follow through `ResyncLegCharges`. Charged per-guest add-ons are corrected (`PostedAddOnAdjustments`: the
      * difference is charged, or the lines are reversed and charged again), except the keys in `$skipAddOns`, which staff
      * correct by hand, and a correction that reverses a line without `$canReverse` (`folio.reverse`). `$channelRevision` is an OTA change of the guests: never refused for too many guests. The unit
      * row is locked first, and a refusal from any step rolls everything back. See docs/12-reservations/14-change-guests.md.
@@ -114,7 +114,7 @@ class ChangeUnitParty
                     }
                 }
 
-                $boatRefusal = ($this->resyncBoatFares)($actor, $locked);
+                $boatRefusal = ($this->resyncLegCharges)($actor, $locked);
 
                 if ($boatRefusal !== null) {
                     throw new UnitPartyRefused($boatRefusal);
@@ -156,7 +156,7 @@ class ChangeUnitParty
      */
     private function rewritePerGuestAddOns(User $actor, ReservationUnit $unit): void
     {
-        $fareIds = $this->boatFareAddOns->idsFor($unit);
+        $fareIds = $this->legChargeAddOns->idsFor($unit);
         $rows = $unit->addOns()
             ->whereNull('folio_line_id')
             ->whereNotIn('id', $fareIds)

@@ -6,7 +6,7 @@ import {
     boatSetPayload,
     choiceFromTrip,
     type BoatChoice,
-    type BoatDeparture,
+    type TransportDeparture,
     type BoatSetUnitPayload,
 } from '@/components/pms/reservations/boat-trips';
 import { Button } from '@/components/ui/button';
@@ -33,7 +33,7 @@ export function BookingBoatsDialog({
     propertyCode: string;
     reservationId: number;
     units: Unit[];
-    departures: BoatDeparture[];
+    departures: TransportDeparture[];
 }) {
     const [rows, setRows] = useState<Record<number, Row>>(() =>
         Object.fromEntries(

@@ -18,7 +18,6 @@ use App\Enums\DiscountType;
 use App\Enums\PaymentMethodType;
 use App\Enums\PricingBasis;
 use App\Enums\TransactionKind;
-use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Company;
 use App\Models\Discount;
@@ -27,6 +26,7 @@ use App\Models\Property;
 use App\Models\RatePlan;
 use App\Models\RoomType;
 use App\Models\TransactionCode;
+use App\Models\TransportDeparture;
 use App\Models\User;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Payments\AvailablePaymentMethod;
@@ -112,8 +112,8 @@ class ReservationFormOptions
     {
         $values = app(DepartureValues::class);
 
-        return array_values(BoatDeparture::query()->where('property_id', $property->id)->where('active', true)->with('route')->ordered()->get()
-            ->map(fn (BoatDeparture $departure): BoatDepartureOptionData => BoatDepartureOptionData::fromModel($departure, $values->seats($departure)))->all());
+        return array_values(TransportDeparture::query()->where('property_id', $property->id)->where('active', true)->with('route')->ordered()->get()
+            ->map(fn (TransportDeparture $departure): BoatDepartureOptionData => BoatDepartureOptionData::fromModel($departure, $values->seats($departure)))->all());
     }
 
     /**

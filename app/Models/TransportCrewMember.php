@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property bool $active
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
- * @property-read Pivot&object{in_charge: bool} $pivot The crew row when loaded through BoatDeparture::crew() or TransportRun::crew().
+ * @property-read Pivot&object{in_charge: bool} $pivot The crew row when loaded through TransportDeparture::crew() or TransportRun::crew().
  */
 #[Fillable(['name', 'phone', 'works_for', 'active'])]
 class TransportCrewMember extends Model

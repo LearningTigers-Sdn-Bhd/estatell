@@ -4,7 +4,7 @@ namespace App\Actions\Boats;
 
 use App\Enums\RunKind;
 use App\Enums\TransportMode;
-use App\Models\BoatDeparture;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Services\Transportation\DepartureValues;
 use Carbon\CarbonImmutable;
@@ -18,7 +18,7 @@ class StoreMainSailing
      * the departure lock and has checked that the date has no sailing of the departure yet. See
      * docs/24-transportation/04-sailings.md#main-sailing.
      */
-    public function __invoke(BoatDeparture $departure, CarbonImmutable $date): TransportRun
+    public function __invoke(TransportDeparture $departure, CarbonImmutable $date): TransportRun
     {
         $sailing = TransportRun::query()->create([
             'mode' => TransportMode::Boat,

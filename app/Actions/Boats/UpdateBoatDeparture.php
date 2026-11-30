@@ -3,8 +3,8 @@
 namespace App\Actions\Boats;
 
 use App\Enums\TransportDirection;
-use App\Models\BoatDeparture;
 use App\Models\ReservationUnit;
+use App\Models\TransportDeparture;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use Illuminate\Support\Arr;
@@ -16,7 +16,7 @@ class UpdateBoatDeparture
 
     /**
      * Save a departure. The departure row is locked first, then the upcoming units of its trips, in id order (the same
-     * order `SetBoatTrip` uses). When the property-side time changes (`arrives_at` for Boat in, `leaves_at` for Boat out),
+     * order `SetTransportLeg` uses). When the property-side time changes (`arrives_at` for Boat in, `leaves_at` for Boat out),
      * every upcoming unit of a scheduled trip takes it as its `arrival_time` or `departure_time`, in the same transaction.
      * A direction change is refused while any trip uses the departure. A save that changes nothing is not logged. The
      * log counts the bookings whose times moved. See docs/24-transportation/01-boat-settings.md#actions.
@@ -24,10 +24,10 @@ class UpdateBoatDeparture
      * @param  array<string, mixed>  $attributes  Validated departure fields, the full row. `in_charge_id` and `assistant_ids` set the
      *                                            default crew; without them the crew stays as it is.
      */
-    public function __invoke(User $actor, BoatDeparture $boatDeparture, array $attributes): BoatDepartureResult
+    public function __invoke(User $actor, TransportDeparture $boatDeparture, array $attributes): BoatDepartureResult
     {
         return DB::transaction(function () use ($actor, $boatDeparture, $attributes): BoatDepartureResult {
-            $boatDeparture = BoatDeparture::query()->lockForUpdate()->findOrFail($boatDeparture->id);
+            $boatDeparture = TransportDeparture::query()->lockForUpdate()->findOrFail($boatDeparture->id);
             $before = $this->snapshot($boatDeparture) + ['crew' => $this->crewSnapshot($boatDeparture)];
             $setsCrew = array_key_exists('in_charge_id', $attributes) || array_key_exists('assistant_ids', $attributes);
             $inChargeId = Arr::pull($attributes, 'in_charge_id');
@@ -96,7 +96,7 @@ class UpdateBoatDeparture
     }
 
     /** @return array{direction: string, leaves_at: string, arrives_at: string, pickup_point: string|null, seats: int|null, charge_item_id: int|null, default_boat_id: int|null, active: bool} */
-    private function snapshot(BoatDeparture $boatDeparture): array
+    private function snapshot(TransportDeparture $boatDeparture): array
     {
         return [
             'direction' => $boatDeparture->direction->value,
@@ -111,7 +111,7 @@ class UpdateBoatDeparture
     }
 
     /** @return array{in_charge: int|null, assistants: list<int>} */
-    private function crewSnapshot(BoatDeparture $boatDeparture): array
+    private function crewSnapshot(TransportDeparture $boatDeparture): array
     {
         $crew = $boatDeparture->crew()->get();
 

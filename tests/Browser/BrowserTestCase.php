@@ -3,7 +3,6 @@
 namespace Tests\Browser;
 
 use App\Actions\Boats\CreateBoatDeparture;
-use App\Actions\Boats\SetBoatTrip;
 use App\Actions\Boats\UpdateBoatDeparture;
 use App\Actions\CityLedger\SetCompanyPortalLogin;
 use App\Actions\Onboarding\RegisterPropertyOwner;
@@ -14,19 +13,19 @@ use App\Actions\Onboarding\SaveOnboardingTaxes;
 use App\Actions\Onboarding\SavePropertyBasics;
 use App\Actions\Staff\AssignStaffRole;
 use App\Actions\Transportation\CreateTransportFare;
-use App\Data\Boats\BoatTripData;
+use App\Actions\Transportation\SetTransportLeg;
 use App\Data\Onboarding\NewPropertyOwnerData;
-use App\Enums\BoatMode;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\PricingBasis;
 use App\Enums\PropertyType;
 use App\Enums\SellUnit;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Enums\WeekendNights;
 use App\Features\Transportation;
-use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Company;
 use App\Models\Property;
@@ -36,6 +35,7 @@ use App\Models\ReservationUnit;
 use App\Models\Role;
 use App\Models\RoomType;
 use App\Models\Tax;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -395,7 +395,7 @@ abstract class BrowserTestCase extends TestCase
      * in departures leave the Kuala Besut jetty at 09:00, 13:00 and 16:00 (the last one turned off); the Boat out
      * departures leave the resort jetty at 08:00 and 12:00. Call it after signing in.
      *
-     * @return array{speedboat: ChargeItem, ferry: ChargeItem, in0900: BoatDeparture, in1300: BoatDeparture, in1600: BoatDeparture, out0800: BoatDeparture, out1200: BoatDeparture}
+     * @return array{speedboat: ChargeItem, ferry: ChargeItem, in0900: TransportDeparture, in1300: TransportDeparture, in1600: TransportDeparture, out0800: TransportDeparture, out1200: TransportDeparture}
      */
     protected function enableBoats(): array
     {
@@ -421,7 +421,7 @@ abstract class BrowserTestCase extends TestCase
         ]);
         $routes = ['in' => $route('Kuala Besut jetty'), 'out' => $route('Resort jetty')];
 
-        $departure = fn (TransportDirection $direction, string $leaves, string $arrives, ?int $seats, ?ChargeItem $fare): BoatDeparture => app(CreateBoatDeparture::class)($this->property, $owner, $routes[$direction->value], [
+        $departure = fn (TransportDirection $direction, string $leaves, string $arrives, ?int $seats, ?ChargeItem $fare): TransportDeparture => app(CreateBoatDeparture::class)($this->property, $owner, $routes[$direction->value], [
             'direction' => $direction->value, 'leaves_at' => $leaves, 'arrives_at' => $arrives,
             'pickup_point' => $direction === TransportDirection::In ? 'Kuala Besut jetty' : 'Resort jetty',
             'seats' => $seats, 'charge_item_id' => $fare?->id,
@@ -443,13 +443,20 @@ abstract class BrowserTestCase extends TestCase
     }
 
     /**
-     * Set one direction of a unit's boat trip through the real `SetBoatTrip` action, as the property Owner. A scheduled
+     * Set one direction of a unit's boat trip through the real `SetTransportLeg` action, as the property Owner. A scheduled
      * trip names its departure; a charter or own boat trip names its time.
      */
-    protected function setBoatTrip(ReservationUnit $unit, TransportDirection $direction, BoatMode $mode, ?BoatDeparture $departure = null, ?string $time = null, ?string $note = null): void
+    protected function setBoatTrip(ReservationUnit $unit, TransportDirection $direction, TransportChargeType $mode, ?TransportDeparture $departure = null, ?string $time = null, ?string $note = null): void
     {
         $owner = User::query()->where('email', 'owner@kinabalu-hostel.test')->firstOrFail();
-        $result = app(SetBoatTrip::class)($owner, $unit, new BoatTripData($direction, $mode, $departure?->id, $time, $note));
+        $result = app(SetTransportLeg::class)($owner, $unit, new TransportLegData(
+            mode: TransportMode::Boat,
+            direction: $direction,
+            chargeType: $mode,
+            departureId: $departure?->id,
+            time: $time,
+            note: $note,
+        ));
 
         $this->assertNull($result->refusal, "The boat trip was refused: {$result->refusal}.");
     }

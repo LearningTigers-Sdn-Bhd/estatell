@@ -11,11 +11,11 @@ import {
     NOT_SET,
     overSeatsMessage,
     pickedTime,
-    type BoatDeparture,
+    type TransportDeparture,
 } from './boat-trips';
 import { bookingPayload, emptyLine, type BookingForm } from './booking-lines';
 
-const inBoat: BoatDeparture = {
+const inBoat: TransportDeparture = {
     id: 12,
     direction: 'in',
     leavesAt: '09:00',
@@ -23,7 +23,7 @@ const inBoat: BoatDeparture = {
     pickupPoint: 'Kuala Besut jetty',
     seats: 20,
 };
-const noLimit: BoatDeparture = {
+const noLimit: TransportDeparture = {
     id: 13,
     direction: 'in',
     leavesAt: '13:00',
@@ -31,7 +31,7 @@ const noLimit: BoatDeparture = {
     pickupPoint: null,
     seats: null,
 };
-const outBoat: BoatDeparture = {
+const outBoat: TransportDeparture = {
     id: 14,
     direction: 'out',
     leavesAt: '12:00',
@@ -121,7 +121,7 @@ describe('the request value of a pick', () => {
         expect(
             boatTripPayload({ value: '12', note: 'ignored' }, '09:45'),
         ).toEqual({
-            mode: 'scheduled',
+            mode: 'per_person',
             boat_departure_id: 12,
             time: null,
             note: null,
@@ -135,7 +135,7 @@ describe('the request value of a pick', () => {
                 '10:30',
             ),
         ).toEqual({
-            mode: 'charter',
+            mode: 'private',
             boat_departure_id: null,
             time: '10:30',
             note: 'Private transfer',
@@ -197,13 +197,13 @@ describe('the booking payload', () => {
         );
 
         expect(payload.boat_in).toEqual({
-            mode: 'scheduled',
+            mode: 'per_person',
             boat_departure_id: 12,
             time: null,
             note: null,
         });
         expect(payload.boat_out).toEqual({
-            mode: 'charter',
+            mode: 'private',
             boat_departure_id: null,
             time: '10:15',
             note: 'Transfer',
@@ -228,13 +228,15 @@ describe('the booking payload', () => {
 describe('the trip shown on a unit', () => {
     const scheduled = {
         direction: 'in',
-        mode: 'scheduled',
+        mode: 'per_person',
         modeLabel: 'Scheduled boat',
         boatDepartureId: 7,
         departureAvailable: true,
         time: null,
         note: null,
         summary: 'Scheduled boat · 09:00 Kuala Besut → 09:45',
+        short: '09:00 boat',
+        routeId: null,
     } as App.Data.Boats.UnitBoatTripData;
 
     test('no trip is Not set', () => {
@@ -281,13 +283,13 @@ describe('the Set boats request', () => {
             {
                 unit_id: 4,
                 in: {
-                    mode: 'scheduled',
+                    mode: 'per_person',
                     boat_departure_id: 7,
                     time: null,
                     note: null,
                 },
                 out: {
-                    mode: 'charter',
+                    mode: 'private',
                     boat_departure_id: null,
                     time: '11:30',
                     note: 'Dock',

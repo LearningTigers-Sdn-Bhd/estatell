@@ -69,10 +69,10 @@ class TransportRun extends Model
         return $this->belongsTo(Property::class);
     }
 
-    /** @return BelongsTo<BoatDeparture, $this> */
+    /** @return BelongsTo<TransportDeparture, $this> */
     public function boatDeparture(): BelongsTo
     {
-        return $this->belongsTo(BoatDeparture::class, 'transport_departure_id');
+        return $this->belongsTo(TransportDeparture::class, 'transport_departure_id');
     }
 
     /** @return BelongsTo<TransportVehicle, $this> */
@@ -87,10 +87,10 @@ class TransportRun extends Model
         return $this->belongsTo(TransportVehicle::class, 'vehicle_id');
     }
 
-    /** @return HasMany<UnitTransfer, $this> The transfers on this van run. */
+    /** @return HasMany<UnitTransportLeg, $this> The road legs on this van run. */
     public function transfers(): HasMany
     {
-        return $this->hasMany(UnitTransfer::class);
+        return $this->hasMany(UnitTransportLeg::class)->where('unit_transport_legs.mode', TransportMode::Road->value);
     }
 
     /**
@@ -107,10 +107,10 @@ class TransportRun extends Model
             ->orderBy('transport_crew.name');
     }
 
-    /** @return HasMany<UnitBoatTrip, $this> The trips moved to this sailing. Trips with no sailing are not in it. */
+    /** @return HasMany<UnitTransportLeg, $this> The boat legs moved to this sailing. Legs with no sailing are not in it. */
     public function trips(): HasMany
     {
-        return $this->hasMany(UnitBoatTrip::class, 'transport_run_id');
+        return $this->hasMany(UnitTransportLeg::class)->where('unit_transport_legs.mode', TransportMode::Boat->value);
     }
 
     /**

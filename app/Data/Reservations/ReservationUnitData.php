@@ -6,9 +6,11 @@ use App\Data\Boats\UnitBoatTripData;
 use App\Data\Shared\BadgeData;
 use App\Enums\StayType;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
 use App\Models\ReservationUnitChild;
 use App\Models\UnitNight;
+use App\Models\UnitTransportLeg;
 use App\Services\Reservations\StayLabel;
 use Brick\Math\BigDecimal;
 use Spatie\LaravelData\Data;
@@ -63,6 +65,8 @@ class ReservationUnitData extends Data
         public ?UnitBoatTripData $boatOut = null,
         public bool $canSetBoatIn = false,
         public bool $canSetBoatOut = false,
+        public ?string $transferIn = null,
+        public ?string $transferOut = null,
         public bool $hasPriceOverride = false,
         public bool $canChangeGuests = false,
         public array $taxWaivers = [],
@@ -113,10 +117,27 @@ class ReservationUnitData extends Data
             boatOut: $isDayUse ? null : UnitBoatTripData::forDirection($trips, TransportDirection::Out, $unit),
             canSetBoatIn: $canSetBoatIn,
             canSetBoatOut: $canSetBoatOut,
+            transferIn: self::transferShort($unit, TransportDirection::In),
+            transferOut: self::transferShort($unit, TransportDirection::Out),
             hasPriceOverride: $hasPriceOverride,
             canChangeGuests: $canChangeGuests,
             taxWaivers: array_values($unit->loadMissing('taxWaivers.tax')->taxWaivers->sortBy('tax_id')->map(UnitTaxWaiverData::fromModel(...))->all()),
             taxWaiverForm: $taxWaiverForm,
         );
+    }
+
+    /**
+     * The inline text of a road leg on the Units tab, "10:30 Shared", or null when the unit has none or its transfers
+     * were not loaded (Land transfers off).
+     */
+    private static function transferShort(ReservationUnit $unit, TransportDirection $direction): ?string
+    {
+        if (! $unit->relationLoaded('transfers')) {
+            return null;
+        }
+
+        $leg = $unit->transfers->first(fn (UnitTransportLeg $leg): bool => $leg->direction === $direction);
+
+        return $leg === null ? null : substr((string) $leg->pickup_time, 0, 5).' '.$leg->charge_type->label(TransportMode::Road);
     }
 }

@@ -5,7 +5,7 @@ use App\Enums\UnitStatus;
 use App\Models\ReservationUnit;
 use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Spatie\Activitylog\Models\Activity;
 
@@ -22,10 +22,10 @@ function transferRunFixture(): array
     $property = $fixture['property'];
     $fixture['van'] = TransportVehicle::factory()->road()->for($property)->create(['name' => 'Van 1', 'seats' => 10]);
     $fixture['driver'] = TransportCrewMember::factory()->driver()->for($property)->create(['name' => 'Ali']);
-    $fixture['transfers'] = collect(['09:40', '10:05', '10:20'])->map(function (string $time) use ($fixture, $property): UnitTransfer {
+    $fixture['transfers'] = collect(['09:40', '10:05', '10:20'])->map(function (string $time) use ($fixture, $property): UnitTransportLeg {
         $unit = ReservationUnit::factory()->for($fixture['reservation'])->create(['property_id' => $property->id, 'arrival_date' => '2026-10-20', 'departure_date' => '2026-10-22', 'status' => UnitStatus::Confirmed]);
 
-        return UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'transport_route_id' => $fixture['in']->id, 'pickup_time' => $time]);
+        return UnitTransportLeg::factory()->road()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'transport_route_id' => $fixture['in']->id, 'pickup_time' => $time]);
     })->all();
 
     return $fixture;
@@ -129,7 +129,7 @@ test('Mark arrived on the bulk bar ticks every picked transfer, and ids of anoth
         ->and($third->fresh()->ticked_at)->toBeNull();
 
     $other = transferFixture();
-    $otherTransfer = UnitTransfer::factory()->create(['property_id' => $other['property']->id, 'reservation_unit_id' => $other['unit']->id, 'transport_route_id' => $other['in']->id]);
+    $otherTransfer = UnitTransportLeg::factory()->road()->create(['property_id' => $other['property']->id, 'reservation_unit_id' => $other['unit']->id, 'transport_route_id' => $other['in']->id]);
 
     $this->put($url, ['transfer_ids' => [$third->id, $otherTransfer->id], 'ticked' => true])->assertNotFound();
     expect($third->fresh()->ticked_at)->toBeNull();
@@ -162,7 +162,7 @@ test('the tick and the note need reservations.manage, and a transfer of another 
     $this->put(route('transfers.tick', $fixture['property']->code), ['transfer_ids' => [$transfer->id], 'ticked' => true])->assertForbidden();
 
     $other = transferFixture();
-    $otherTransfer = UnitTransfer::factory()->create(['property_id' => $other['property']->id, 'reservation_unit_id' => $other['unit']->id, 'transport_route_id' => $other['in']->id]);
+    $otherTransfer = UnitTransportLeg::factory()->road()->create(['property_id' => $other['property']->id, 'reservation_unit_id' => $other['unit']->id, 'transport_route_id' => $other['in']->id]);
 
     $this->actingAs($fixture['owner'])->put(route('transfers.set-tick', [$fixture['property']->code, $otherTransfer->id]), ['ticked' => true])->assertNotFound();
     $this->put(route('transfers.note', [$fixture['property']->code, $otherTransfer->id]), ['note' => 'Hi'])->assertNotFound();

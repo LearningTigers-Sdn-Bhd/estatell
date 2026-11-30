@@ -2,13 +2,12 @@
 
 use App\Data\Reports\HouseStatusRow;
 use App\Data\Reports\ReportFilters;
-use App\Enums\BoatMode;
 use App\Enums\ChargingUnit;
 use App\Enums\RoomBlockReason;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Transportation;
-use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Guest;
 use App\Models\Property;
@@ -18,10 +17,11 @@ use App\Models\Room;
 use App\Models\RoomBlock;
 use App\Models\RoomType;
 use App\Models\Tag;
+use App\Models\TransportDeparture;
 use App\Models\UnitAddOn;
-use App\Models\UnitBoatTrip;
 use App\Models\UnitGuest;
 use App\Models\UnitNight;
+use App\Models\UnitTransportLeg;
 use App\Services\Reports\HouseStatusReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\View;
@@ -62,9 +62,9 @@ function houseStatusUnit(Property $property, RoomType $type, string $room, strin
     return $unit;
 }
 
-function houseStatusTrip(ReservationUnit $unit, TransportDirection $direction, ?BoatDeparture $departure, BoatMode $mode = BoatMode::Scheduled): void
+function houseStatusTrip(ReservationUnit $unit, TransportDirection $direction, ?TransportDeparture $departure, TransportChargeType $mode = TransportChargeType::PerPerson): void
 {
-    UnitBoatTrip::factory()->create([
+    UnitTransportLeg::factory()->create([
         'property_id' => $unit->property_id,
         'reservation_unit_id' => $unit->id,
         'direction' => $direction,
@@ -89,8 +89,8 @@ test('rooms group by boat time, then boat not set, room move, stay-over and mana
     foreach (['A05' => $king, 'B01' => $twin, 'C02' => $twin, 'D04' => $twin, 'E01' => $twin, 'E02' => $twin, 'F01' => $twin] as $number => $type) {
         Room::factory()->for($property)->create(['room_type_id' => $type->id, 'number' => $number, 'print_label' => $number === 'D04' ? 'QUADRUPLE' : null]);
     }
-    $out = BoatDeparture::factory()->for($property)->out()->create(['leaves_at' => '11:30', 'arrives_at' => '12:15']);
-    $in = BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '12:30', 'arrives_at' => '13:15']);
+    $out = TransportDeparture::factory()->for($property)->out()->create(['leaves_at' => '11:30', 'arrives_at' => '12:15']);
+    $in = TransportDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '12:30', 'arrives_at' => '13:15']);
 
     $leaving = houseStatusUnit($property, $king, 'A05', '2026-10-18', '2026-10-20', status: UnitStatus::CheckedOut);
     houseStatusTrip($leaving, TransportDirection::Out, $out);

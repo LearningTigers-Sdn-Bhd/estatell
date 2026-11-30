@@ -5,8 +5,8 @@ namespace Database\Factories;
 use App\Enums\RunKind;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
-use App\Models\BoatDeparture;
 use App\Models\Property;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -27,7 +27,7 @@ class TransportRunFactory extends Factory
             'date' => '2026-10-20',
             'kind' => RunKind::Guests,
             'direction' => TransportDirection::In,
-            'transport_departure_id' => BoatDeparture::factory(),
+            'transport_departure_id' => TransportDeparture::factory(),
             'leaves_at' => null,
             'arrives_at' => null,
             'mode' => TransportMode::Boat,
@@ -35,7 +35,7 @@ class TransportRunFactory extends Factory
         ];
     }
 
-    public function forDeparture(BoatDeparture $departure): static
+    public function forDeparture(TransportDeparture $departure): static
     {
         return $this->state(fn (array $attributes) => [
             'property_id' => $departure->property_id,

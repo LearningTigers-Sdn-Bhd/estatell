@@ -1,6 +1,6 @@
 <?php
 
-use App\Enums\BoatMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 
 beforeEach(function () {
@@ -42,7 +42,7 @@ test('the meal times popover', function () {
 
 test('turn off a departure that bookings use', function () {
     $unit = $this->scenario('S7')->units()->firstOrFail();
-    $this->setBoatTrip($unit, TransportDirection::In, BoatMode::Scheduled, $this->boats['in0900']);
+    $this->setBoatTrip($unit, TransportDirection::In, TransportChargeType::PerPerson, $this->boats['in0900']);
 
     $page = $this->open(route('settings.transportation.routes.schedule', [$this->property, $this->boats['in0900']->transport_route_id]))
         ->waitForText('Pick-up point')

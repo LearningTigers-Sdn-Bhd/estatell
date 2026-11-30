@@ -4,14 +4,14 @@ namespace App\Services\Concierge;
 
 use App\Data\Concierge\ConciergePlanData;
 use App\Enums\FacilityBookingStatus;
-use App\Enums\TransferMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Features\Facilities;
 use App\Features\Transportation;
 use App\Models\FacilityBooking;
 use App\Models\ReservationUnit;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use Carbon\CarbonImmutable;
 use Laravel\Pennant\Feature;
 
@@ -32,7 +32,7 @@ class ConciergePlans
         $plans = [];
 
         if (Transportation::allows($property, TransportMode::Road)) {
-            $transfers = UnitTransfer::query()
+            $transfers = UnitTransportLeg::query()->ofMode(TransportMode::Road)
                 ->where('reservation_unit_id', $stay->id)
                 ->with('transportRoute')
                 ->get();
@@ -67,7 +67,7 @@ class ConciergePlans
         return $plans;
     }
 
-    private function transfer(ReservationUnit $stay, UnitTransfer $transfer): ConciergePlanData
+    private function transfer(ReservationUnit $stay, UnitTransportLeg $transfer): ConciergePlanData
     {
         $isIn = $transfer->direction === TransportDirection::In;
         $place = $transfer->transportRoute->place;
@@ -80,9 +80,9 @@ class ConciergePlans
             detail: implode(' · ', array_filter([
                 $transfer->flight_number === null ? null : __('Flight :number', ['number' => $transfer->flight_number]),
                 match ($transfer->charge_type) {
-                    TransferMode::Shared => __('Shared van'),
-                    TransferMode::Private => __('Private vehicle'),
-                    TransferMode::Included => __('In your package'),
+                    TransportChargeType::PerPerson => __('Shared van'),
+                    TransportChargeType::Private => __('Private vehicle'),
+                    default => __('In your package'),
                 },
             ])),
         );

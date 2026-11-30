@@ -2,6 +2,10 @@
 
 namespace App\Enums;
 
+use App\Services\Transportation\BoatTransport;
+use App\Services\Transportation\RoadTransport;
+use App\Services\Transportation\TransportStrategy;
+
 /**
  * How guests travel: by boat or by road. Every Transportation row belongs to one mode.
  * See docs/24-transportation/07-transportation.md.
@@ -25,6 +29,15 @@ enum TransportMode: string
         return match ($this) {
             self::Boat => Tone::Info,
             self::Road => Tone::Neutral,
+        };
+    }
+
+    /** The class that holds what differs by mode (Decision 9). */
+    public function strategy(): TransportStrategy
+    {
+        return match ($this) {
+            self::Boat => app(BoatTransport::class),
+            self::Road => app(RoadTransport::class),
         };
     }
 

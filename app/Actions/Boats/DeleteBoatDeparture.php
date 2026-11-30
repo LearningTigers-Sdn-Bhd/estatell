@@ -2,7 +2,7 @@
 
 namespace App\Actions\Boats;
 
-use App\Models\BoatDeparture;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use App\Models\TransportRun;
 use App\Models\User;
@@ -18,10 +18,10 @@ class DeleteBoatDeparture
      * stored sailing of any date, for example a boat set on one date (`departure_has_sailings`), so the switch is the way
      * to stop using it. A route left with no departure is removed with it. The restrict foreign keys from the trips and the sailings are the database's own guard.
      */
-    public function __invoke(User $actor, BoatDeparture $boatDeparture): BoatDepartureResult
+    public function __invoke(User $actor, TransportDeparture $boatDeparture): BoatDepartureResult
     {
         return DB::transaction(function () use ($actor, $boatDeparture): BoatDepartureResult {
-            $boatDeparture = BoatDeparture::query()->lockForUpdate()->findOrFail($boatDeparture->id);
+            $boatDeparture = TransportDeparture::query()->lockForUpdate()->findOrFail($boatDeparture->id);
 
             if ($this->boatTripUsage->isUsed($boatDeparture)) {
                 return BoatDepartureResult::refused(BoatDepartureResult::REFUSAL_DEPARTURE_IN_USE);
@@ -38,7 +38,7 @@ class DeleteBoatDeparture
             $routeId = $boatDeparture->transport_route_id;
             $boatDeparture->delete();
 
-            if (! BoatDeparture::query()->where('transport_route_id', $routeId)->exists()) {
+            if (! TransportDeparture::query()->where('transport_route_id', $routeId)->exists()) {
                 TransportRoute::query()->whereKey($routeId)->delete();
             }
 

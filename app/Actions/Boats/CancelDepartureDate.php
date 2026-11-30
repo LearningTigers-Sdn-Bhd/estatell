@@ -4,8 +4,8 @@ namespace App\Actions\Boats;
 
 use App\Enums\RunKind;
 use App\Enums\UnitStatus;
-use App\Models\BoatDeparture;
 use App\Models\Property;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
@@ -24,7 +24,7 @@ class CancelDepartureDate
      * and logs nothing. Locks the departure, then the date's sailings. Logs `boat_sailing.cancelled` or
      * `boat_sailing.restored`. See docs/24-transportation/04-sailings.md#cancel.
      */
-    public function __invoke(User $actor, BoatDeparture $departure, CarbonImmutable $date, bool $cancelled = true): SailingResult
+    public function __invoke(User $actor, TransportDeparture $departure, CarbonImmutable $date, bool $cancelled = true): SailingResult
     {
         $property = Property::query()->findOrFail($departure->property_id);
 
@@ -33,7 +33,7 @@ class CancelDepartureDate
         }
 
         return DB::transaction(function () use ($actor, $property, $departure, $date, $cancelled): SailingResult {
-            $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
+            $locked = TransportDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
             $rows = TransportRun::query()
                 ->where('property_id', $property->id)
                 ->where('transport_departure_id', $locked->id)
@@ -84,7 +84,7 @@ class CancelDepartureDate
     }
 
     /** The guests of every trip booked on the departure on the date, on any of its sailings or on an extra trip. */
-    private function guests(BoatDeparture $departure, CarbonImmutable $date): int
+    private function guests(TransportDeparture $departure, CarbonImmutable $date): int
     {
         return (int) DB::table('unit_transport_legs')
             ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')

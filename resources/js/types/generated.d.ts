@@ -316,15 +316,6 @@ canSetBoatOut: boolean,
 boatIn: App.Data.Boats.UnitBoatTripData | null,
 boatOut: App.Data.Boats.UnitBoatTripData | null,
 };
-export type BoatTripData = {
-direction: App.Enums.TransportDirection,
-mode: App.Enums.BoatMode,
-boatDepartureId: number | null,
-time: string | null,
-note: string | null,
-boatSailingId: number | null,
-pickedSailing: boolean,
-};
 export type SailingData = {
 boatId: number | null,
 inChargeId: number | null,
@@ -337,9 +328,10 @@ pickupPoint: string | null,
 };
 export type UnitBoatTripData = {
 direction: App.Enums.TransportDirection,
-mode: App.Enums.BoatMode,
+mode: App.Enums.TransportChargeType,
 modeLabel: string,
 boatDepartureId: number | null,
+routeId: number | null,
 departureAvailable: boolean,
 time: string | null,
 note: string | null,
@@ -3635,8 +3627,8 @@ guests: App.Data.Portal.NewPortalGuestData[],
 groupName: string | null,
 externalReference: string | null,
 expectedTotal: string,
-boatTrips: App.Data.Boats.BoatTripData[],
-transfers: App.Data.Transfers.UnitTransferInputData[],
+boatTrips: App.Data.Transportation.TransportLegData[],
+transfers: App.Data.Transportation.TransportLegData[],
 };
 export type NewPortalGuestData = {
 fullName: string | null,
@@ -5835,7 +5827,7 @@ creditOverrideReason: string | null,
 salesPersonId: number | null,
 marketSegmentId: number | null,
 remarks: Partial<Record<App.Enums.RemarkKind, string>>,
-transfers: App.Data.Transfers.UnitTransferInputData[],
+transfers: App.Data.Transportation.TransportLegData[],
 };
 export type NewBookingGuestData = {
 guestId: number | null,
@@ -5880,7 +5872,7 @@ startTime: string | null,
 hours: number | null,
 roomId: number | null,
 declinedAutoAddOns: number[],
-boatTrips: App.Data.Boats.BoatTripData[],
+boatTrips: App.Data.Transportation.TransportLegData[],
 wholeRoomId: number | null,
 };
 export type NightPriceChangePreviewData = {
@@ -6115,6 +6107,8 @@ boatIn: App.Data.Boats.UnitBoatTripData | null,
 boatOut: App.Data.Boats.UnitBoatTripData | null,
 canSetBoatIn: boolean,
 canSetBoatOut: boolean,
+transferIn: string | null,
+transferOut: string | null,
 hasPriceOverride: boolean,
 canChangeGuests: boolean,
 taxWaivers: App.Data.Reservations.UnitTaxWaiverData[],
@@ -6660,7 +6654,7 @@ active: boolean,
 };
 export type TransferRouteData = {
 id: number,
-direction: App.Enums.TransportDirection | null,
+mode: App.Enums.TransportMode,
 name: string,
 place: string,
 minutes: number | null,
@@ -6679,7 +6673,7 @@ reference: string,
 guest: string | null,
 direction: App.Enums.TransportDirection,
 directionLabel: string,
-mode: App.Enums.TransferMode,
+mode: App.Enums.TransportChargeType,
 modeLabel: string,
 routeName: string,
 place: string,
@@ -6703,33 +6697,6 @@ name: string,
 plate: string | null,
 seats: number | null,
 active: boolean,
-};
-export type UnitTransferInputData = {
-direction: App.Enums.TransportDirection,
-mode: App.Enums.TransferMode,
-routeId: number,
-pickupTime: string,
-flightNumber: string | null,
-note: string | null,
-bags: number | null,
-};
-export type UnitTransferRowData = {
-unitId: number,
-unitLabel: string,
-direction: App.Enums.TransportDirection,
-directionLabel: string,
-date: string,
-mode: App.Enums.TransferMode | null,
-modeLabel: string | null,
-routeId: number | null,
-routeName: string | null,
-pickupTime: string | null,
-flightNumber: string | null,
-bags: number | null,
-note: string | null,
-vehicle: string | null,
-driver: string | null,
-canEdit: boolean,
 };
 }
 namespace Transportation {
@@ -6760,13 +6727,47 @@ childrenSummary: string,
 taxes: App.Data.Catalogues.ChargeItemTaxData[],
 childPrices: App.Data.Catalogues.ChargeItemChildPriceData[],
 };
+export type TransportLegData = {
+mode: App.Enums.TransportMode,
+direction: App.Enums.TransportDirection,
+chargeType: App.Enums.TransportChargeType,
+routeId: number | null,
+departureId: number | null,
+time: string | null,
+flightNumber: string | null,
+bags: number | null,
+note: string | null,
+sailingId: number | null,
+pickedSailing: boolean,
+};
+export type TransportLegRowData = {
+unitId: number,
+unitLabel: string,
+mode: App.Enums.TransportMode,
+direction: App.Enums.TransportDirection,
+directionLabel: string,
+date: string,
+chargeType: App.Enums.TransportChargeType | null,
+chargeTypeLabel: string | null,
+routeId: number | null,
+routeName: string | null,
+departureId: number | null,
+departureLabel: string | null,
+departureAvailable: boolean,
+time: string | null,
+flightNumber: string | null,
+bags: number | null,
+note: string | null,
+run: string | null,
+price: string | null,
+needsRoute: boolean,
+canEdit: boolean,
+};
 export type TransportRouteData = {
 id: number,
 mode: App.Enums.TransportMode,
 modeLabel: string,
 modeBadge: App.Data.Shared.BadgeData,
-direction: App.Enums.TransportDirection | null,
-directionLabel: string | null,
 name: string,
 place: string,
 minutes: number | null,
@@ -6877,7 +6878,6 @@ export type AuditStep = 'claim_business_date' | 'resolve_missed_arrivals' | 'res
 export type AuditStepStatus = 'running' | 'completed' | 'failed';
 export type AuditTrigger = 'scheduled' | 'manual';
 export type BillingMode = 'master_pays' | 'master_pays_all' | 'each_pays';
-export type BoatMode = 'scheduled' | 'charter' | 'own';
 export type BookableOnlineResult = 'saved' | 'not-available' | 'last-plan';
 export type BookingChangeKind = 'new' | 'cancellation' | 'amendment' | 'no-show';
 export type BookingClientType = 'microsite' | 'api-only' | 'demo';
@@ -7087,7 +7087,7 @@ export type TermsPreset = 'standard_hotel' | 'hostel' | 'resort' | 'serviced_apa
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 export type TransactionCategory = 'room' | 'food_and_beverage' | 'laundry' | 'minibar' | 'transport' | 'facility' | 'fee' | 'tax' | 'discount' | 'cash' | 'card' | 'bank_transfer' | 'e_wallet' | 'ota_collected' | 'direct_bill' | 'deposit' | 'refund' | 'adjustment' | 'opening_balance' | 'old_system' | 'online' | 'other';
 export type TransactionKind = 'charge' | 'payment' | 'adjustment' | 'tax';
-export type TransferMode = 'shared' | 'private' | 'included';
+export type TransportChargeType = 'per_person' | 'private' | 'included' | 'own';
 export type TransportDirection = 'in' | 'out';
 export type TransportMode = 'boat' | 'road';
 export type UnitAction = 'check-in' | 'check-out' | 'check-out-as-day-use' | 'late-check-out' | 'change-dates' | 'cancel' | 'no-show' | 'reinstate' | 'move-room' | 'undo-check-in' | 'undo-check-out' | 'waive-tax';

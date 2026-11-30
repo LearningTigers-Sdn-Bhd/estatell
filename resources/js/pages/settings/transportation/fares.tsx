@@ -1,8 +1,7 @@
 import { transportation } from '@/routes/settings';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import { TransportFareSheet } from '@/components/pms/settings/transport-fare-sheet';
 import { TransportFareTable } from '@/components/pms/settings/transport-fare-table';
@@ -12,22 +11,13 @@ import {
 } from '@/components/pms/settings/transportation-settings-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
-import {
-    Field,
-    FieldDescription,
-    FieldError,
-    FieldLabel,
-} from '@/components/ui/field';
-import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
-import { charter } from '@/routes/settings/transportation';
 import { update } from '@/routes/settings/transportation/fares';
 
 type Fare = App.Data.Transportation.TransportFareRowData;
 type AgeGroup = App.Data.Transportation.TransportFareAgeGroupData;
 type Tax = App.Data.Catalogues.ChargeItemTaxData;
 type Option = { value: string; label: string };
-type Charter = { chargeItemId: number | null; options: Option[] };
 
 type SheetState = {
     open: boolean;
@@ -46,75 +36,12 @@ function fareValues(fare: Fare) {
     };
 }
 
-function CharterForm({
-    chargeItemId,
-    chargeItems,
-}: {
-    chargeItemId: number | null;
-    chargeItems: Option[];
-}) {
-    const form = useForm({
-        charge_item_id: chargeItemId === null ? '' : String(chargeItemId),
-    });
-
-    const submit = (event: React.FormEvent) => {
-        event.preventDefault();
-        form.transform((data) => ({
-            charge_item_id:
-                data.charge_item_id === '' ? null : Number(data.charge_item_id),
-        }));
-        form.put(charter.url(), { preserveScroll: true });
-    };
-
-    return (
-        <form onSubmit={submit} className="flex flex-col gap-3">
-            <h2 className="text-base font-medium">Charter</h2>
-            <Field data-invalid={!!form.errors.charge_item_id}>
-                <FieldLabel htmlFor="charter-charge">
-                    Charge for a charter
-                </FieldLabel>
-                <div className="flex flex-wrap items-center gap-2">
-                    <EnumSelect
-                        id="charter-charge"
-                        className="w-64"
-                        options={chargeItems}
-                        allLabel="Nothing (charge by hand)"
-                        placeholder="Choose a charge"
-                        value={form.data.charge_item_id}
-                        onValueChange={(value) =>
-                            form.setData('charge_item_id', value)
-                        }
-                    />
-                    <Button
-                        type="submit"
-                        variant="outline"
-                        disabled={!form.isDirty || form.processing}
-                        focusableWhenDisabled
-                    >
-                        {form.processing && (
-                            <Spinner data-icon="inline-start" />
-                        )}
-                        Save
-                    </Button>
-                </div>
-                <FieldDescription>
-                    A fare charged once per trip. Picking Charter as a room's
-                    boat adds it once. Changing or clearing the trip removes it
-                    while it is not charged.
-                </FieldDescription>
-                <FieldError>{form.errors.charge_item_id}</FieldError>
-            </Field>
-        </form>
-    );
-}
-
 export default function TransportFaresPage({
     fares,
     ageGroups,
     taxes,
     pricings,
     units,
-    charter: charterSettings,
     currency,
 }: {
     fares: Fare[];
@@ -122,7 +49,6 @@ export default function TransportFaresPage({
     taxes: Tax[];
     pricings: Option[];
     units: Option[];
-    charter: Charter | null;
     currency: App.Data.Property.CurrencyData;
 }) {
     const [sheet, setSheet] = useState<SheetState>({ open: false, fare: null });
@@ -205,13 +131,6 @@ export default function TransportFaresPage({
                                 onEdit={openEdit}
                             />
                         </section>
-
-                        {charterSettings && (
-                            <CharterForm
-                                chargeItemId={charterSettings.chargeItemId}
-                                chargeItems={charterSettings.options}
-                            />
-                        )}
                     </div>
                 </TransportationSettingsTabs>
             </div>

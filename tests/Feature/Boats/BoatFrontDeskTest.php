@@ -8,11 +8,11 @@ use App\Enums\PageOrientation;
 use App\Enums\ReportKey;
 use App\Enums\StayType;
 use App\Enums\TransportDirection;
-use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
-use App\Models\UnitBoatTrip;
+use App\Models\TransportDeparture;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use App\Services\Boats\BoatTimeLabel;
 use App\Services\Reports\ReportLayoutResolver;
@@ -57,7 +57,7 @@ function boatDeskUnit(Property $property, string $arrivalTime, string $departure
 
 function boatDeskTrip(ReservationUnit $unit, TransportDirection $direction, ?string $mode = null): void
 {
-    $factory = UnitBoatTrip::factory()->state([
+    $factory = UnitTransportLeg::factory()->state([
         'property_id' => $unit->property_id,
         'reservation_unit_id' => $unit->id,
         'direction' => $direction,
@@ -66,7 +66,7 @@ function boatDeskTrip(ReservationUnit $unit, TransportDirection $direction, ?str
     $factory = match ($mode) {
         'charter' => $factory->charter(),
         'own' => $factory->own(),
-        default => $factory->state(['transport_departure_id' => BoatDeparture::query()->where('property_id', $unit->property_id)->where('direction', $direction)->first()?->id ?? BoatDeparture::factory()->create(['property_id' => $unit->property_id, 'direction' => $direction])->id]),
+        default => $factory->state(['transport_departure_id' => TransportDeparture::query()->where('property_id', $unit->property_id)->where('direction', $direction)->first()?->id ?? TransportDeparture::factory()->create(['property_id' => $unit->property_id, 'direction' => $direction])->id]),
     };
 
     $factory->create();

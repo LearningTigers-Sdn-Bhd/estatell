@@ -1,10 +1,10 @@
 <?php
 
-use App\Enums\BoatMode;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Features\Transportation;
-use App\Models\BoatDeparture;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Models\PropertySetting;
@@ -14,7 +14,8 @@ use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Room;
 use App\Models\RoomType;
-use App\Models\UnitBoatTrip;
+use App\Models\TransportDeparture;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Database\Factories\BookingSourceFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -29,7 +30,7 @@ beforeEach(function () {
  * An owner, a property with the Boats feature on, two rooms of one room type with a plan and rates for 20 to 26 Oct,
  * a guest, a Boat in departure at 09:00 (arrives 09:45) and a Boat out departure at 12:00 (arrives at the jetty 12:45).
  *
- * @return array{user: User, property: Property, roomType: RoomType, plan: RatePlan, guest: Guest, in: BoatDeparture, out: BoatDeparture}
+ * @return array{user: User, property: Property, roomType: RoomType, plan: RatePlan, guest: Guest, in: TransportDeparture, out: TransportDeparture}
  */
 function boatBookingSetup(): array
 {
@@ -54,8 +55,8 @@ function boatBookingSetup(): array
         'roomType' => $roomType,
         'plan' => $plan,
         'guest' => Guest::factory()->create(['property_id' => $property->id, 'full_name' => 'Tan Wei Ming', 'phone' => '+60123456789']),
-        'in' => BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20]),
-        'out' => BoatDeparture::factory()->for($property)->out()->create(['leaves_at' => '12:00', 'arrives_at' => '12:45', 'pickup_point' => 'Resort jetty', 'seats' => 20]),
+        'in' => TransportDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20]),
+        'out' => TransportDeparture::factory()->for($property)->out()->create(['leaves_at' => '12:00', 'arrives_at' => '12:45', 'pickup_point' => 'Resort jetty', 'seats' => 20]),
     ];
 }
 
@@ -100,7 +101,7 @@ function boatBookingStoreUrl(array $setup): string
 function boatBookingWithBoatIn(array $setup): Reservation
 {
     test()->actingAs($setup['user'])
-        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'scheduled', 'boat_departure_id' => $setup['in']->id]]))
+        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id]]))
         ->assertSessionHasNoErrors();
 
     return Reservation::query()->sole();
@@ -112,13 +113,13 @@ test('a booking with a scheduled boat in sets the trip and the arrival time on e
     $this->actingAs($setup['user'])
         ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, [
             'lines' => [boatBookingLine($setup), boatBookingLine($setup)],
-            'boat_in' => ['mode' => 'scheduled', 'boat_departure_id' => $setup['in']->id],
+            'boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id],
         ]))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 
     expect(ReservationUnit::query()->count())->toBe(2)
-        ->and(UnitBoatTrip::query()->where('direction', TransportDirection::In)->where('transport_departure_id', $setup['in']->id)->count())->toBe(2)
+        ->and(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->where('direction', TransportDirection::In)->where('transport_departure_id', $setup['in']->id)->count())->toBe(2)
         ->and(ReservationUnit::query()->pluck('arrival_time')->unique()->all())->toBe(['09:45:00']);
 });
 
@@ -128,12 +129,12 @@ test('a booking with a charter boat out sends the typed time and the note to eve
     $this->actingAs($setup['user'])
         ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, [
             'departure_time' => '12:30',
-            'boat_out' => ['mode' => 'charter', 'time' => '12:30', 'note' => 'Private transfer'],
+            'boat_out' => ['mode' => 'private', 'time' => '12:30', 'note' => 'Private transfer'],
         ]))
         ->assertSessionHasNoErrors();
 
-    expect(UnitBoatTrip::query()->sole())
-        ->charge_type->toBe(BoatMode::Charter)
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->sole())
+        ->charge_type->toBe(TransportChargeType::Private)
         ->note->toBe('Private transfer')
         ->and(ReservationUnit::query()->sole()->departure_time)->toBe('12:30:00');
 });
@@ -144,12 +145,12 @@ test('a refused boat in rolls the whole booking back and names the Stay row', fu
 
     $this->actingAs($setup['user'])
         ->from(route('reservations.new', ['property' => $setup['property']->code]))
-        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'scheduled', 'boat_departure_id' => $setup['in']->id]]))
+        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id]]))
         ->assertSessionHasErrors(['boat_in' => 'This boat is not available for this direction. Choose another.']);
 
     expect(Reservation::query()->count())->toBe(0)
         ->and(ReservationUnit::query()->count())->toBe(0)
-        ->and(UnitBoatTrip::query()->count())->toBe(0)
+        ->and(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(0)
         ->and(Activity::query()->count())->toBe(0);
 });
 
@@ -158,7 +159,7 @@ test('a boat in while the Boats feature is off is refused on the Stay row', func
     Feature::for($setup['property'])->deactivate(Transportation::class);
 
     $this->actingAs($setup['user'])
-        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'scheduled', 'boat_departure_id' => $setup['in']->id]]))
+        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id]]))
         ->assertSessionHasErrors(['boat_in' => 'Boats is not on for this property.']);
 
     expect(Reservation::query()->count())->toBe(0);
@@ -173,7 +174,7 @@ test('a day use booking takes no boat trip', function () {
             'start_time' => '10:00',
             'departure_date' => null,
             'lines' => [boatBookingLine($setup, ['hours' => 4, 'room_id' => null])],
-            'boat_in' => ['mode' => 'scheduled', 'boat_departure_id' => $setup['in']->id],
+            'boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id],
         ]))
         ->assertSessionHasErrors('boat_in');
 
@@ -186,14 +187,14 @@ test('the booking with a boat trip runs with lazy loading prevented', function (
 
     try {
         $this->actingAs($setup['user'])
-            ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'scheduled', 'boat_departure_id' => $setup['in']->id]]))
+            ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id]]))
             ->assertSessionHasNoErrors()
             ->assertRedirect();
     } finally {
         Model::preventLazyLoading(false);
     }
 
-    expect(UnitBoatTrip::query()->count())->toBe(1);
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(1);
 });
 
 test('add unit copies the boat trips of the first unit to the new unit', function () {
@@ -212,7 +213,7 @@ test('add unit copies the boat trips of the first unit to the new unit', functio
         ->assertSessionHasNoErrors()
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Unit added.']);
 
-    expect(UnitBoatTrip::query()->where('transport_departure_id', $setup['in']->id)->count())->toBe(2)
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->where('transport_departure_id', $setup['in']->id)->count())->toBe(2)
         ->and(ReservationUnit::query()->latest('id')->first()->arrival_time)->toBe('09:45:00');
 });
 
@@ -234,13 +235,13 @@ test('add unit skips a departure that is no longer available and names it in the
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Unit added. Boat in 09:00 was skipped. It is no longer available.']);
 
     expect(ReservationUnit::query()->count())->toBe(2)
-        ->and(UnitBoatTrip::query()->count())->toBe(1);
+        ->and(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(1);
 });
 
 test('add unit copies a charter boat out with its time and note', function () {
     $setup = boatBookingSetup();
     $this->actingAs($setup['user'])
-        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['departure_time' => '12:30', 'boat_out' => ['mode' => 'charter', 'time' => '12:30', 'note' => 'Private transfer']]))
+        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['departure_time' => '12:30', 'boat_out' => ['mode' => 'private', 'time' => '12:30', 'note' => 'Private transfer']]))
         ->assertSessionHasNoErrors();
     $reservation = Reservation::query()->sole();
 
@@ -255,7 +256,7 @@ test('add unit copies a charter boat out with its time and note', function () {
         ])
         ->assertSessionHasNoErrors();
 
-    $copied = UnitBoatTrip::query()->where('direction', TransportDirection::Out)->where('charge_type', BoatMode::Charter)->get();
+    $copied = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->where('direction', TransportDirection::Out)->where('charge_type', TransportChargeType::Private)->get();
 
     expect($copied)->toHaveCount(2)
         ->and($copied->pluck('note')->unique()->all())->toBe(['Private transfer'])
@@ -280,17 +281,17 @@ test('add unit copies nothing and is not refused while the Boats feature is off'
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Unit added.']);
 
     expect(ReservationUnit::query()->count())->toBe(2)
-        ->and(UnitBoatTrip::query()->count())->toBe(1);
+        ->and(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(1);
 });
 
 test('the boat seats count the guests of each trip by direction and date', function () {
     $setup = boatBookingSetup();
-    $late = BoatDeparture::factory()->for($setup['property'])->create(['direction' => TransportDirection::In, 'leaves_at' => '13:00', 'arrives_at' => '13:45', 'seats' => null, 'active' => false]);
+    $late = TransportDeparture::factory()->for($setup['property'])->create(['direction' => TransportDirection::In, 'leaves_at' => '13:00', 'arrives_at' => '13:45', 'seats' => null, 'active' => false]);
 
     $this->actingAs($setup['user'])
         ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, [
             'lines' => [boatBookingLine($setup, ['child_ages' => [4]]), boatBookingLine($setup)],
-            'boat_in' => ['mode' => 'scheduled', 'boat_departure_id' => $setup['in']->id],
+            'boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id],
         ]))
         ->assertSessionHasNoErrors();
 

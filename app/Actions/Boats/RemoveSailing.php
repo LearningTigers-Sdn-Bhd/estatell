@@ -4,8 +4,8 @@ namespace App\Actions\Boats;
 
 use App\Enums\RunKind;
 use App\Enums\TransportMode;
-use App\Models\BoatDeparture;
 use App\Models\Property;
+use App\Models\TransportDeparture;
 use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
@@ -35,7 +35,7 @@ class RemoveSailing
         }
 
         return DB::transaction(function () use ($actor, $property, $sailing): SailingResult {
-            $departure = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($sailing->transport_departure_id);
+            $departure = TransportDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($sailing->transport_departure_id);
             $rows = TransportRun::query()
                 ->where('transport_departure_id', $departure->id)
                 ->whereDate('date', $sailing->date->toDateString())

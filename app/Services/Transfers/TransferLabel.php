@@ -4,7 +4,7 @@ namespace App\Services\Transfers;
 
 use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 
 /**
  * A room's road transfer in one line, for the lists the desk reads: "10:30 · Sandakan Airport · AK 6231 · Shared".
@@ -18,7 +18,7 @@ class TransferLabel
      */
     public function forUnit(ReservationUnit $unit, TransportDirection $direction): ?string
     {
-        $transfer = $unit->transfers->first(fn (UnitTransfer $candidate): bool => $candidate->direction === $direction);
+        $transfer = $unit->transfers->first(fn (UnitTransportLeg $candidate): bool => $candidate->direction === $direction);
 
         if ($transfer === null) {
             return null;
@@ -28,7 +28,7 @@ class TransferLabel
             substr($transfer->pickup_time, 0, 5),
             $transfer->transportRoute->place,
             $transfer->flight_number,
-            $transfer->charge_type->label(),
+            $transfer->charge_type->label($transfer->mode),
         ]));
     }
 }

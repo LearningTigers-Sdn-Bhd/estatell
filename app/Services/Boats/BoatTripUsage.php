@@ -3,11 +3,12 @@
 namespace App\Services\Boats;
 
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\ReservationUnit;
-use App\Models\UnitBoatTrip;
+use App\Models\TransportDeparture;
+use App\Models\UnitTransportLeg;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
 use Carbon\CarbonImmutable;
@@ -34,9 +35,9 @@ class BoatTripUsage
     }
 
     /** Whether any trip of any status uses the departure. */
-    public function isUsed(BoatDeparture $boatDeparture): bool
+    public function isUsed(TransportDeparture $boatDeparture): bool
     {
-        return UnitBoatTrip::query()->where('transport_departure_id', $boatDeparture->id)->exists();
+        return UnitTransportLeg::query()->ofMode(TransportMode::Boat)->where('transport_departure_id', $boatDeparture->id)->exists();
     }
 
     /**
@@ -46,11 +47,11 @@ class BoatTripUsage
      *
      * @return EloquentCollection<int, ReservationUnit>
      */
-    public function upcomingUnits(BoatDeparture $boatDeparture, CarbonImmutable $businessDate, bool $lock = false): Collection
+    public function upcomingUnits(TransportDeparture $boatDeparture, CarbonImmutable $businessDate, bool $lock = false): Collection
     {
         $query = ReservationUnit::query()
             ->select(['id', 'reservation_id'])
-            ->whereIn('id', UnitBoatTrip::query()
+            ->whereIn('id', UnitTransportLeg::query()->ofMode(TransportMode::Boat)
                 ->select('reservation_unit_id')
                 ->where('transport_departure_id', $boatDeparture->id)
                 ->where('direction', $boatDeparture->direction->value)
@@ -73,7 +74,7 @@ class BoatTripUsage
      *
      * @return Closure(Builder): void
      */
-    private function sailingWithOwnTime(BoatDeparture $boatDeparture): Closure
+    private function sailingWithOwnTime(TransportDeparture $boatDeparture): Closure
     {
         $timeColumn = $boatDeparture->direction === TransportDirection::In ? 'arrives_at' : 'leaves_at';
         $dateColumn = $boatDeparture->direction->tripDateColumn();
@@ -95,7 +96,7 @@ class BoatTripUsage
     }
 
     /** How many distinct reservations the upcoming units belong to. Used for "5 upcoming bookings". */
-    public function upcomingBookingCount(BoatDeparture $boatDeparture, CarbonImmutable $businessDate): int
+    public function upcomingBookingCount(TransportDeparture $boatDeparture, CarbonImmutable $businessDate): int
     {
         return $this->upcomingUnits($boatDeparture, $businessDate)->pluck('reservation_id')->unique()->count();
     }

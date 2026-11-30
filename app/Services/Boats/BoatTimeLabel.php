@@ -2,8 +2,8 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\BoatMode;
 use App\Enums\StayType;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
 
@@ -28,9 +28,9 @@ class BoatTimeLabel
         $time = substr($direction === TransportDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
 
         return match ($trip->charge_type) {
-            BoatMode::Scheduled => __(':time boat', ['time' => $time]),
-            BoatMode::Charter => __('Charter :time', ['time' => $time]),
-            BoatMode::Own => __('Own :time', ['time' => $time]),
+            TransportChargeType::PerPerson => __(':time boat', ['time' => $time]),
+            TransportChargeType::Private => __('Charter :time', ['time' => $time]),
+            default => __('Own :time', ['time' => $time]),
         };
     }
 }

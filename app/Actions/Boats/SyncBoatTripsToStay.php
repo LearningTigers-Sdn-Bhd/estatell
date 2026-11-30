@@ -2,10 +2,11 @@
 
 namespace App\Actions\Boats;
 
-use App\Enums\BoatMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use App\Services\Boats\SailingTimes;
 
 class SyncBoatTripsToStay
@@ -26,7 +27,7 @@ class SyncBoatTripsToStay
      */
     public function __invoke(ReservationUnit $unit, string $previousArrival, string $previousDeparture): void
     {
-        $trips = UnitBoatTrip::query()->with('boatDeparture')->where('reservation_unit_id', $unit->id)->get();
+        $trips = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->with('boatDeparture')->where('reservation_unit_id', $unit->id)->get();
 
         foreach ($trips as $trip) {
             $previous = $trip->direction === TransportDirection::In ? $previousArrival : $previousDeparture;
@@ -38,7 +39,7 @@ class SyncBoatTripsToStay
 
             $trip->forceFill(['transport_run_id' => null, 'ticked_at' => null, 'ticked_by' => null])->save();
 
-            if ($trip->charge_type !== BoatMode::Scheduled || $trip->boatDeparture === null
+            if ($trip->charge_type !== TransportChargeType::PerPerson || $trip->boatDeparture === null
                 || ! in_array($unit->status, $trip->direction->unitStatuses(), true)) {
                 continue;
             }

@@ -11,19 +11,18 @@ use App\Actions\Facilities\SaveFacilityGuide;
 use App\Actions\Reservations\SaveReservationRemarks;
 use App\Actions\Transfers\AssignTransfer;
 use App\Actions\Transfers\AssignTransferRun;
-use App\Actions\Transfers\SetUnitTransfer;
 use App\Actions\Transportation\SaveTransportCrewMember;
 use App\Actions\Transportation\SaveTransportVehicle;
+use App\Actions\Transportation\SetTransportLeg;
 use App\Data\Facilities\FacilityBookingInputData;
-use App\Data\Transfers\UnitTransferInputData;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\RemarkKind;
-use App\Enums\TransferMode;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Models\BoatDeparture;
 use App\Models\Facility;
 use App\Models\FacilityBoat;
 use App\Models\FacilityBooking;
@@ -34,9 +33,10 @@ use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
 use App\Models\Role;
 use App\Models\TransportCrewMember;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use App\Services\NightAudit\CurrentBusinessDate;
 use Carbon\CarbonImmutable;
@@ -193,7 +193,7 @@ class DemoDailyOperationsSeeder extends Seeder
      */
     private function islandBoats(Property $property, User $owner): void
     {
-        $departures = BoatDeparture::query()->where('property_id', $property->id)->orderBy('leaves_at')->get();
+        $departures = TransportDeparture::query()->where('property_id', $property->id)->orderBy('leaves_at')->get();
 
         if ($departures->isEmpty()) {
             return;
@@ -308,8 +308,8 @@ class DemoDailyOperationsSeeder extends Seeder
     private function newTransfers(Property $property, User $owner, CarbonImmutable $from, CarbonImmutable $to): void
     {
         $routes = [
-            'in' => TransportRoute::query()->ofMode(TransportMode::Road)->serving(TransportDirection::In)->where('property_id', $property->id)->where('active', true)->orderBy('id')->first(),
-            'out' => TransportRoute::query()->ofMode(TransportMode::Road)->serving(TransportDirection::Out)->where('property_id', $property->id)->where('active', true)->orderBy('id')->first(),
+            'in' => TransportRoute::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('active', true)->orderBy('id')->first(),
+            'out' => TransportRoute::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('active', true)->orderBy('id')->first(),
         ];
         $units = ReservationUnit::query()
             ->where('property_id', $property->id)
@@ -334,11 +334,12 @@ class DemoDailyOperationsSeeder extends Seeder
                 }
 
                 $times = self::RUN_TIMES[$direction->value];
-                $result = app(SetUnitTransfer::class)($owner, $unit, new UnitTransferInputData(
+                $result = app(SetTransportLeg::class)($owner, $unit, new TransportLegData(
+                    mode: TransportMode::Road,
                     direction: $direction,
-                    mode: crc32('mode '.$unit->id) % 4 === 0 ? TransferMode::Included : TransferMode::Shared,
+                    chargeType: crc32('mode '.$unit->id) % 4 === 0 ? TransportChargeType::Included : TransportChargeType::PerPerson,
                     routeId: $route->id,
-                    pickupTime: $times[crc32('time '.$unit->id.$direction->value) % count($times)],
+                    time: $times[crc32('time '.$unit->id.$direction->value) % count($times)],
                     flightNumber: ['AK', 'MH', 'OD', 'TR'][crc32('airline '.$unit->id) % 4].' '.(100 + crc32('flight '.$unit->id.$direction->value) % 6800),
                 ));
                 $this->count($result->isRefused() ? "transfer refused ({$result->refusal})" : 'new transfers');
@@ -427,13 +428,13 @@ class DemoDailyOperationsSeeder extends Seeder
             return;
         }
 
-        $transfers = UnitTransfer::query()
+        $transfers = UnitTransportLeg::query()->ofMode(TransportMode::Road)
             ->where('property_id', $property->id)
             ->whereHas('reservationUnit', fn ($units) => $units->whereIn('status', [UnitStatus::Confirmed, UnitStatus::CheckedIn]))
             ->with('reservationUnit')
             ->orderBy('id')
             ->get()
-            ->filter(function (UnitTransfer $transfer) use ($from, $to): bool {
+            ->filter(function (UnitTransportLeg $transfer) use ($from, $to): bool {
                 $date = $transfer->direction === TransportDirection::In ? $transfer->reservationUnit->arrival_date : $transfer->reservationUnit->departure_date;
 
                 return $date->betweenIncluded($from, $to);
@@ -444,25 +445,26 @@ class DemoDailyOperationsSeeder extends Seeder
             $this->bags($owner, $transfer);
         }
 
-        $days = $transfers->groupBy(fn (UnitTransfer $transfer): string => ($transfer->direction === TransportDirection::In ? $transfer->reservationUnit->arrival_date : $transfer->reservationUnit->departure_date)->toDateString());
+        $days = $transfers->groupBy(fn (UnitTransportLeg $transfer): string => ($transfer->direction === TransportDirection::In ? $transfer->reservationUnit->arrival_date : $transfer->reservationUnit->departure_date)->toDateString());
 
         foreach ($days as $date => $dayTransfers) {
             $this->runs($owner, $property, $dayTransfers, $vehicles, $drivers, $from->diffInDays(CarbonImmutable::parse((string) $date)) % 3 === 0);
         }
     }
 
-    private function bags(User $owner, UnitTransfer $transfer): void
+    private function bags(User $owner, UnitTransportLeg $transfer): void
     {
         if ($transfer->bags !== null) {
             return;
         }
 
         $unit = $transfer->reservationUnit;
-        $result = app(SetUnitTransfer::class)($owner, $unit, new UnitTransferInputData(
+        $result = app(SetTransportLeg::class)($owner, $unit, new TransportLegData(
+            mode: TransportMode::Road,
             direction: $transfer->direction,
-            mode: $transfer->charge_type,
+            chargeType: $transfer->charge_type,
             routeId: $transfer->transport_route_id,
-            pickupTime: substr($transfer->pickup_time, 0, 5),
+            time: substr($transfer->pickup_time, 0, 5),
             flightNumber: $transfer->flight_number,
             note: $transfer->note,
             bags: max(1, $unit->adults + mt_rand(-1, 2)),
@@ -475,13 +477,13 @@ class DemoDailyOperationsSeeder extends Seeder
      * ones keep their time on the second van with the last driver. With `$leaveOne` (every third day), the last shared
      * transfer of the date gets no van.
      *
-     * @param  Collection<int, UnitTransfer>  $transfers
+     * @param  Collection<int, UnitTransportLeg>  $transfers
      * @param  Collection<int, TransportVehicle>  $vehicles
      * @param  Collection<int, TransportCrewMember>  $drivers
      */
     private function runs(User $owner, Property $property, Collection $transfers, Collection $vehicles, Collection $drivers, bool $leaveOne): void
     {
-        $shared = $transfers->filter(fn (UnitTransfer $transfer): bool => $transfer->charge_type !== TransferMode::Private)->values();
+        $shared = $transfers->filter(fn (UnitTransportLeg $transfer): bool => $transfer->charge_type !== TransportChargeType::Private)->values();
         $unassigned = $leaveOne && $shared->count() > 1 ? $shared->slice(-1) : collect();
 
         foreach ($unassigned as $transfer) {
@@ -489,7 +491,7 @@ class DemoDailyOperationsSeeder extends Seeder
             $this->count('left with no van');
         }
 
-        $groups = $shared->slice(0, $shared->count() - $unassigned->count())->groupBy(function (UnitTransfer $transfer): string {
+        $groups = $shared->slice(0, $shared->count() - $unassigned->count())->groupBy(function (UnitTransportLeg $transfer): string {
             $times = self::RUN_TIMES[$transfer->direction->value];
             $minutes = (int) substr($transfer->pickup_time, 0, 2) * 60 + (int) substr($transfer->pickup_time, 3, 2);
             $nearest = collect($times)->sortBy(fn (string $time): int => abs((int) substr($time, 0, 2) * 60 - $minutes))->first();
@@ -502,7 +504,7 @@ class DemoDailyOperationsSeeder extends Seeder
             $result = app(AssignTransferRun::class)(
                 $owner,
                 $property,
-                array_values($group->map(fn (UnitTransfer $transfer): int => $transfer->id)->all()),
+                array_values($group->map(fn (UnitTransportLeg $transfer): int => $transfer->id)->all()),
                 $vehicles[$index % 2]->id,
                 $drivers[$index % max(1, $drivers->count() - 1)]->id,
                 $time,
@@ -510,7 +512,7 @@ class DemoDailyOperationsSeeder extends Seeder
             $this->count($result->isRefused() ? "run refused ({$result->refusal})" : 'van runs');
         }
 
-        foreach ($transfers->filter(fn (UnitTransfer $transfer): bool => $transfer->charge_type === TransferMode::Private) as $transfer) {
+        foreach ($transfers->filter(fn (UnitTransportLeg $transfer): bool => $transfer->charge_type === TransportChargeType::Private) as $transfer) {
             $result = app(AssignTransfer::class)($owner, $transfer, $vehicles[1]->id, $drivers->last()->id);
             $this->count($result->isRefused() ? "private refused ({$result->refusal})" : 'private transfers');
         }

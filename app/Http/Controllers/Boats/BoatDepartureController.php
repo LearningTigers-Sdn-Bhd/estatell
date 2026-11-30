@@ -20,11 +20,11 @@ use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\BoatDepartureRequest;
-use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\MealPeriod;
 use App\Models\Property;
 use App\Models\TransportCrewMember;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
 use App\Services\Boats\BoatTripUsage;
@@ -67,7 +67,7 @@ class BoatDepartureController extends Controller
                 ->with(['chargeItem', 'defaultBoat', 'crew'])
                 ->ordered()
                 ->get()
-                ->map(fn (BoatDeparture $boatDeparture): BoatDepartureData => BoatDepartureData::fromModel(
+                ->map(fn (TransportDeparture $boatDeparture): BoatDepartureData => BoatDepartureData::fromModel(
                     $boatDeparture,
                     $upcoming[$boatDeparture->id] ?? 0,
                     $departureMeals->forDeparture($boatDeparture, $mealPeriods),
@@ -113,7 +113,7 @@ class BoatDepartureController extends Controller
     /**
      * The Available switch sends the full row with a new `active`, so the toast names the change. Other saves say "saved".
      */
-    public function update(BoatDepartureRequest $request, Property $property, TransportRoute $transportRoute, BoatDeparture $departure, UpdateBoatDeparture $updateBoatDeparture): RedirectResponse
+    public function update(BoatDepartureRequest $request, Property $property, TransportRoute $transportRoute, TransportDeparture $departure, UpdateBoatDeparture $updateBoatDeparture): RedirectResponse
     {
         $this->ensureBoatRoute($property, $transportRoute);
         $boatDeparture = $departure;
@@ -145,7 +145,7 @@ class BoatDepartureController extends Controller
         return $this->toSchedule($property, $transportRoute);
     }
 
-    public function destroy(Request $request, Property $property, TransportRoute $transportRoute, BoatDeparture $departure, DeleteBoatDeparture $deleteBoatDeparture): RedirectResponse
+    public function destroy(Request $request, Property $property, TransportRoute $transportRoute, TransportDeparture $departure, DeleteBoatDeparture $deleteBoatDeparture): RedirectResponse
     {
         $this->ensureBoatRoute($property, $transportRoute);
         $boatDeparture = $departure;

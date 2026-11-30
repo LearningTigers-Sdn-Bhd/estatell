@@ -4,9 +4,10 @@ namespace App\Services\Transfers;
 
 use App\Data\Transfers\TransferRunRowData;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Models\Property;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Services\Reservations\ReservationRoomBox;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,7 +40,7 @@ class TransferRunSheet
         ];
 
         return array_values($transfers
-            ->map(fn (UnitTransfer $transfer): TransferRunRowData => TransferRunRowData::fromModel(
+            ->map(fn (UnitTransportLeg $transfer): TransferRunRowData => TransferRunRowData::fromModel(
                 $transfer,
                 $rooms[$transfer->direction->value][$transfer->reservation_unit_id] ?? null,
                 $canViewGuest,
@@ -51,13 +52,13 @@ class TransferRunSheet
      * The transfers of the date in run sheet order (pick-up time, then id). The Transfer manifest reads the same query,
      * so the sheet and its exports always list the same transfers.
      *
-     * @return Builder<UnitTransfer>
+     * @return Builder<UnitTransportLeg>
      */
     public function query(Property $property, CarbonImmutable $date): Builder
     {
         $statuses = [UnitStatus::Confirmed->value, UnitStatus::CheckedIn->value, UnitStatus::CheckedOut->value];
 
-        return UnitTransfer::query()
+        return UnitTransportLeg::query()->ofMode(TransportMode::Road)
             ->where('property_id', $property->id)
             ->whereHas('reservationUnit', fn (Builder $unit) => $unit->whereIn('status', $statuses))
             ->where(fn (Builder $query) => $query

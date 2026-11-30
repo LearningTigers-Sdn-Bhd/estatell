@@ -11,7 +11,7 @@ use App\Models\ReservationUnit;
 use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 use App\Models\UnitGuest;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +38,7 @@ function transferManifestFixture(): array
         'children' => 0,
         ...$attributes,
     ]);
-    $transfer = fn (ReservationUnit $unit, array $attributes, ?int $vehicleId = null, ?int $driverId = null): UnitTransfer => putOnVanRun(UnitTransfer::factory()->create([
+    $transfer = fn (ReservationUnit $unit, array $attributes, ?int $vehicleId = null, ?int $driverId = null): UnitTransportLeg => putOnVanRun(UnitTransportLeg::factory()->road()->create([
         'property_id' => $property->id,
         'reservation_unit_id' => $unit->id,
         'transport_route_id' => $fixture['in']->id,
@@ -160,7 +160,7 @@ test('the export query count does not grow with the number of transfers', functi
 
     foreach (range(1, 5) as $index) {
         $unit = ReservationUnit::factory()->for($fixture['reservation'])->create(['property_id' => $fixture['property']->id, 'arrival_date' => '2026-10-20', 'departure_date' => '2026-10-21', 'status' => UnitStatus::Confirmed]);
-        putOnVanRun(UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $unit->id, 'transport_route_id' => $fixture['in']->id]), null, TransportCrewMember::factory()->driver()->for($fixture['property'])->create()->id);
+        putOnVanRun(UnitTransportLeg::factory()->road()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $unit->id, 'transport_route_id' => $fixture['in']->id]), null, TransportCrewMember::factory()->driver()->for($fixture['property'])->create()->id);
     }
 
     expect($count())->toBe($few);
