@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One room travelling one way in one mode (Decision 6). At most one per unit, mode and direction. The date is the unit's
- * arrival (In) or departure (Out) date. Replaced `UnitTransportLeg` and `UnitTransportLeg` in step 11.
+ * arrival (In) or departure (Out) date. Replaced `UnitBoatTrip` and `UnitTransfer` in step 11.
  *
  * By mode:
  * - Boat: a per person leg names its departure (the departure names the route); a private (charter) leg names its

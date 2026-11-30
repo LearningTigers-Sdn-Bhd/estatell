@@ -23,8 +23,8 @@ class ClearTransportLeg
     /**
      * Remove one leg ("Not set") and its unposted charge rows. A posted row stays on the folio, and the result says so.
      * The unit's expected time stays. A van run left with no leg is removed. A unit with no leg in that mode and
-     * direction is done with nothing written; a mode that is off refuses. Logs `reservation.transport_leg_cleared`. Replaced `ClearTransportLeg` and
-     * `ClearTransportLeg` in step 11.
+     * direction is done with nothing written; a mode that is off refuses. Logs `reservation.transport_leg_cleared`. Replaced `ClearBoatTrip` and
+     * `ClearUnitTransfer` in step 11.
      */
     public function __invoke(?User $actor, ReservationUnit $unit, TransportMode $mode, TransportDirection $direction): TransportLegResult
     {

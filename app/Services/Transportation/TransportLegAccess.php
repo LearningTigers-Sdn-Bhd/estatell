@@ -12,7 +12,7 @@ use App\Models\ReservationUnit;
  * Whether a unit's leg in one mode and direction can still change, and why not. In while the unit is Confirmed; Out
  * while it is Confirmed or CheckedIn. A mode that sets the unit's time (boat) has no legs on a day use unit, because its
  * times are its start and end. The Actions refuse with it and the Transport tab shows ✎ from it. Reads only.
- * Replaced `TransportLegAccess` and `TransportLegAccess` in step 11.
+ * Replaced `BoatTripAccess` and `TransferAccess` in step 11.
  */
 class TransportLegAccess
 {

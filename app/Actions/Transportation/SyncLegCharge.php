@@ -25,8 +25,8 @@ class SyncLegCharge
      * says so. Then the leg's fare (`TransportStrategy::chargeItemId`: the departure's or route's per person fare, or
      * the route's private fare) is added as an undated add-on and linked to the leg, unless the rate plan includes it or
      * the room already has that item as an add-on of its own. Included and own boat add nothing. Pass `$clear` to only
-     * remove. Call it inside the caller's transaction, with the unit row locked. Replaced `SyncLegCharge`,
-     * `SyncLegCharge` and the charter charge in step 11. See docs/24-transportation/07-transportation.md#fares.
+     * remove. Call it inside the caller's transaction, with the unit row locked. Replaced `SyncBoatFare`,
+     * `SyncTransferCharge` and the charter charge in step 11. See docs/24-transportation/07-transportation.md#fares.
      */
     public function __invoke(?User $actor, ReservationUnit $unit, UnitTransportLeg $leg, bool $clear = false): TransportLegResult
     {

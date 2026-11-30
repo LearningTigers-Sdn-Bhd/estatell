@@ -88,11 +88,11 @@ test('the migration moves transfers and their charge add-ons onto road legs besi
 test('a road leg needs a route and a pick-up time, and a boat leg has no road fields', function () {
     $fixture = transferFixture();
     $transfer = UnitTransportLeg::factory()->road()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transport_route_id' => $fixture['in']->id]);
-    $trip = UnitTransportLeg::factory()->create();
+    $trip = UnitTransportLeg::factory()->own()->create();
     $update = fn (int $id, array $values) => fn () => DB::transaction(fn () => DB::table('unit_transport_legs')->where('id', $id)->update($values));
 
     expect($update($transfer->id, ['pickup_time' => null]))->toThrow(Exception::class)
-        ->and($update($transfer->id, ['charge_type' => 'per_person']))->toThrow(Exception::class)
+        ->and($update($transfer->id, ['charge_type' => 'own']))->toThrow(Exception::class)
         ->and($update($trip->id, ['flight_number' => 'AK6231']))->toThrow(Exception::class)
         ->and($update($trip->id, ['charge_type' => 'per_person']))->toThrow(Exception::class);
 });

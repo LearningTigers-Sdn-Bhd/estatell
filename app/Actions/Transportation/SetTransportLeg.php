@@ -31,7 +31,7 @@ class SetTransportLeg
      * Lock order is the departure (shared), then the unit, the same as `UpdateBoatDeparture`, so the two cannot deadlock.
      * The charge is synced only when the charge type, route or departure changes (`SyncLegCharge`); a charge refusal
      * rolls everything back. Logs `reservation.transport_leg_set`. The routes check `reservations.manage`; this checks
-     * the mode is on for other callers (bookings, Add unit). Replaced `SetTransportLeg` and `SetTransportLeg` in step 11.
+     * the mode is on for other callers (bookings, Add unit). Replaced `SetBoatTrip` and `SetUnitTransfer` in step 11.
      * See docs/24-transportation/07-transportation.md#transport-tab.
      */
     public function __invoke(?User $actor, ReservationUnit $unit, TransportLegData $data): TransportLegResult
