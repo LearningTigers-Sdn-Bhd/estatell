@@ -5,11 +5,7 @@ namespace App\Http\Controllers\Transportation;
 use App\Actions\Boats\SetCharterChargeItem;
 use App\Actions\Transportation\CreateTransportFare;
 use App\Actions\Transportation\UpdateTransportFare;
-use App\Data\Catalogues\ChargeItemTaxData;
-use App\Data\Property\CurrencyData;
-use App\Data\Transportation\TransportFareAgeGroupData;
 use App\Data\Transportation\TransportFareRowData;
-use App\Enums\AgeBandPricing;
 use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
 use App\Enums\TransportMode;
@@ -18,8 +14,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Transportation\TransportFareRequest;
 use App\Models\ChargeItem;
 use App\Models\Property;
-use App\Models\PropertyAgeGroup;
-use App\Models\Tax;
 use App\Services\Transportation\TransportFares;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,8 +33,8 @@ class TransportFareController extends Controller
     }
 
     /**
-     * Sends every fare of the property, in the charge item order, with its usage. The property's age groups and taxes
-     * come once, for the Sheet. The charter charge comes only when the property uses boats.
+     * Sends every fare of the property, in the charge item order, with its usage, and what the fare Sheet needs. The
+     * charter charge comes only when the property uses boats.
      */
     public function index(Property $property, TransportFares $fares): Response
     {
@@ -54,6 +48,7 @@ class TransportFareController extends Controller
             : null;
 
         return Inertia::render('settings/transportation/fares', [
+            ...$fares->sheetProps($property),
             'modes' => Transportation::modeValues($property),
             'fares' => $fares->query($property)
                 ->with(['transactionCode.applicableTaxes', 'childPrices'])
@@ -62,35 +57,24 @@ class TransportFareController extends Controller
                 ->get()
                 ->map(fn (ChargeItem $chargeItem): TransportFareRowData => TransportFareRowData::fromModel($chargeItem, $usage[$chargeItem->id] ?? ['departures' => 0, 'routes' => 0], $ageGroups, $property->settings->currency))
                 ->all(),
-            'ageGroups' => $ageGroups
-                ->map(fn (PropertyAgeGroup $ageGroup): TransportFareAgeGroupData => TransportFareAgeGroupData::fromModel($ageGroup))
-                ->all(),
-            'taxes' => $property->taxes()
-                ->orderByDesc('enabled')
-                ->orderBy('name')
-                ->get()
-                ->map(fn (Tax $tax): ChargeItemTaxData => ChargeItemTaxData::fromModel($tax))
-                ->all(),
             'charter' => $usesBoats ? [
                 'chargeItemId' => $property->settings->charter_charge_item_id,
                 'options' => $fares->options($property, ChargingUnit::PerItem, $charterItem),
             ] : null,
-            'pricings' => AgeBandPricing::options(),
-            'units' => array_map(
-                fn (ChargingUnit $unit): array => ['value' => $unit->value, 'label' => $unit === ChargingUnit::PerItem ? __('Once per trip') : $unit->label()],
-                TransportFares::UNITS,
-            ),
-            'currency' => CurrencyData::forProperty($property),
         ]);
     }
 
+    /**
+     * Back to the page the Sheet was opened on: the Fares tab, or a route page, which picks the new fare from `fareAdded`.
+     */
     public function store(TransportFareRequest $request, Property $property, CreateTransportFare $createFare): RedirectResponse
     {
         $fare = $createFare($property, $request->user(), $request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name added.', ['name' => $fare->name])]);
+        Inertia::flash('fareAdded', $fare->id);
 
-        return to_route('settings.transportation.fares.index', $property);
+        return back();
     }
 
     /**

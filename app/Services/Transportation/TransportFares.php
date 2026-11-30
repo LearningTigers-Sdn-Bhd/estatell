@@ -2,11 +2,17 @@
 
 namespace App\Services\Transportation;
 
+use App\Data\Catalogues\ChargeItemTaxData;
+use App\Data\Property\CurrencyData;
+use App\Data\Transportation\TransportFareAgeGroupData;
+use App\Enums\AgeBandPricing;
 use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
+use App\Models\PropertyAgeGroup;
+use App\Models\Tax;
 use App\Models\TransportRoute;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -35,18 +41,62 @@ class TransportFares
     /** Whether the charge item is a fare of this unit that a picker can offer: available, priced and never added by itself. */
     public function fits(ChargeItem $chargeItem, ChargingUnit $unit): bool
     {
-        return $chargeItem->charging_unit === $unit
-            && $chargeItem->active
-            && ! $chargeItem->auto_add
-            && $chargeItem->default_amount !== null
-            && $chargeItem->transactionCode?->category === TransactionCategory::Transport;
+        return $this->notFareReason($chargeItem, $unit) === null;
+    }
+
+    /**
+     * Why a price field's item is not a fare of the field's unit, for the warning under the field, or null when it is one.
+     * Needs the item's transaction code.
+     */
+    public function notFareReason(ChargeItem $chargeItem, ChargingUnit $unit): ?string
+    {
+        $why = match (true) {
+            $chargeItem->transactionCode?->category !== TransactionCategory::Transport => __(':name is not a transport charge', ['name' => $chargeItem->name]),
+            $chargeItem->charging_unit !== $unit => __(':name is charged :unit', ['name' => $chargeItem->name, 'unit' => mb_strtolower(self::unitLabel($chargeItem->charging_unit))]),
+            ! $chargeItem->active => __(':name is unavailable', ['name' => $chargeItem->name]),
+            $chargeItem->auto_add => __(':name is added to every new booking', ['name' => $chargeItem->name]),
+            $chargeItem->default_amount === null => __(':name has no fixed price', ['name' => $chargeItem->name]),
+            default => null,
+        };
+
+        return $why === null ? null : __(':why, so it isn\'t a fare. Pick a fare or create one.', ['why' => $why]);
+    }
+
+    /** "Per guest", or "Once per trip" for a per item fare. */
+    public static function unitLabel(ChargingUnit $unit): string
+    {
+        return $unit === ChargingUnit::PerItem ? __('Once per trip') : $unit->label();
+    }
+
+    /**
+     * What the fare Sheet needs besides the fare: the property's age groups and taxes, the child pricings, the two units
+     * and the currency. The Fares tab and a route page both open the Sheet.
+     *
+     * @return array{ageGroups: list<TransportFareAgeGroupData>, taxes: list<ChargeItemTaxData>, pricings: list<array{value: string, label: string}>, units: list<array{value: string, label: string}>, currency: CurrencyData}
+     */
+    public function sheetProps(Property $property): array
+    {
+        return [
+            'ageGroups' => array_values($property->ageGroups()->ordered()->get()
+                ->map(fn (PropertyAgeGroup $ageGroup): TransportFareAgeGroupData => TransportFareAgeGroupData::fromModel($ageGroup))
+                ->all()),
+            'taxes' => array_values($property->taxes()
+                ->orderByDesc('enabled')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Tax $tax): ChargeItemTaxData => ChargeItemTaxData::fromModel($tax))
+                ->all()),
+            'pricings' => AgeBandPricing::options(),
+            'units' => array_map(fn (ChargingUnit $unit): array => ['value' => $unit->value, 'label' => self::unitLabel($unit)], self::UNITS),
+            'currency' => CurrencyData::forProperty($property),
+        ];
     }
 
     /**
      * The choices of a fare picker: the available fares of the unit, and the item the field already has when it does
      * not fit, marked "Not a fare", so nothing is cleared silently.
      *
-     * @return list<array{value: string, label: string}>
+     * @return list<array{value: string, label: string, amount: ?string}>
      */
     public function options(Property $property, ChargingUnit $unit, ?ChargeItem $current = null): array
     {
@@ -57,11 +107,11 @@ class TransportFares
             ->whereNotNull('default_amount')
             ->ordered()
             ->get()
-            ->map(fn (ChargeItem $item): array => ['value' => (string) $item->id, 'label' => $item->name])
+            ->map(fn (ChargeItem $item): array => ['value' => (string) $item->id, 'label' => $item->name, 'amount' => $item->default_amount])
             ->all();
 
         if ($current !== null && ! $this->fits($current, $unit)) {
-            $options[] = ['value' => (string) $current->id, 'label' => __(':name (Not a fare)', ['name' => $current->name])];
+            $options[] = ['value' => (string) $current->id, 'label' => __(':name (Not a fare)', ['name' => $current->name]), 'amount' => $current->default_amount];
         }
 
         return array_values($options);

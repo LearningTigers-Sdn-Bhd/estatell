@@ -114,7 +114,7 @@ Fares tab and pickers: built in step 9c. The one charge sync: step 11. Before 9c
 | Route, Private    | Charter        | Private vehicle | Once per trip fares           |
 | Departure fare    | Fare           | (no departures) | Per guest fares, or "Route's" |
 
-- A picker lists available fares of its unit with a fixed price and auto-add off (`TransportFares::options()`). It still shows the item a route, departure or the charter already has when it does not fit, marked "Not a fare", until staff change it. Nothing is cleared silently. A save that keeps that item passes; any other item that is not a fare of the unit is refused: "Pick an available fare charged per guest." or "…once per trip."
+- A picker lists available fares of its unit with a fixed price and auto-add off (`TransportFares::options()`). An item a route, departure or the charter already has that does not fit stays until staff change it. Nothing is cleared silently. On a route page it is the field's value but not listed, with a warning under the field (`TransportFares::notFareReason()`, for example "Airport transfer is charged per stay, so it isn't a fare. Pick a fare or create one."); the Routes list marks it ⚠ with the same text on hover. The departure form and the charter list still show it as "(Not a fare)". A save that keeps that item passes; any other item that is not a fare of the unit is refused: "Pick an available fare charged per guest." or "…once per trip."
 - Until step 11, `SyncBoatFare` and `SyncTransferCharge` keep their code. Step 9 only changes where they read the price: road from the transport route, boat from the departure (its own columns stay filled).
 - Step 11: one charge sync for every leg (replaces `SyncBoatFare` and `SyncTransferCharge`). It skips the fare when the rate plan includes it (`RatePlanIncludes::includesChargeItem`) and when the room already has that item as its own add-on. Road gains that second check; today only boat has it.
 - **Included** and **Own** add nothing, as today.
@@ -175,7 +175,7 @@ Routes                                                                     [+ Ad
 - Every route of the property's modes, by mode, then name. A toolbar searches name and place, and, when the property uses both modes, has All, Boat and Road toggles (each with its icon); both filter in the browser. The Mode column shows only when the property uses both modes, as a toned badge with an icon (`TransportMode::tone()`: Boat info, Road neutral). Seats show with a seat icon. Each price cell has the fare's name, then its plain amount; the currency is in the header. A route of a mode that is off is not listed and its update route is a 404.
 - A road route that kept one direction in the move shows a "Transfer in only" or "Transfer out only" badge and is offered only in that direction's picker (`TransportRoute::scopeServing()`). A new route is two-way. Step 11 makes the rest two-way.
 - The name and **Edit** open the [route page](#route-page).
-- **Add route** opens a Sheet, and saving opens the new route's page: Mode (only on Add, and only when both modes are on; set once), Name, Pick-up and drop-off at, Minutes, Seats, the per person price ("Shared" for road, "Scheduled boat" for boats, from `TransportMode::perPersonPriceLabel()`), the private price (road only, "Private vehicle"), Default vehicle (active vehicles of the route's mode). A name is unique per property and mode. The price pickers list the [fares](#fares) of their unit.
+- **Add route** opens a Sheet, and saving opens the new route's page: Mode (only on Add, and only when both modes are on; set once), Name, Pick-up and drop-off at, Minutes, Seats, the per person price ("Shared" for road, "Scheduled boat" for boats, from `TransportMode::perPersonPriceLabel()`), the private price (road only, "Private vehicle"), Default vehicle (active vehicles of the route's mode). A name is unique per property and mode. The price pickers list the [fares](#fares) of their unit. The Sheet cannot open the fare Sheet (one overlay level), so a hint under each price says: "No price yet? Add the route, then create one on its page."
 - A boat route has no private price until step 11: the charter price stays on the Fares tab.
 - `SaveTransportRoute` logs `transport_route.created` or `.updated`. Older entries keep `transfer_route.*`.
 
@@ -183,10 +183,30 @@ Routes                                                                     [+ Ad
 
 Like the room type page (`RouteShell`, a Detail workspace with no rail): the header is the route's name with its mode, "… only" and Unavailable badges and a back link to Routes. Its own tabs are links. The breadcrumbs are Transportation › Routes › {route} › {tab}; the route crumb switches to another route on the same tab (`TransportRouteSwitchData`).
 
-| Tab          | URL                         | Content                                                                                                                 |
-| ------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Details      | `…/routes/{route}`          | The route's form in one settings section with a save bar. It sends no `active`: the Available switch stays on the list. |
-| Schedule (n) | `…/routes/{route}/schedule` | Boat routes only (a road route's is a 404): the departures, below                                                       |
+| Tab          | URL                         | Content                                                                                                                                                 |
+| ------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Details      | `…/routes/{route}`          | The route's form in one settings section with a save bar, ending in a Prices sub-heading. It sends no `active`: the Available switch stays on the list. |
+| Schedule (n) | `…/routes/{route}/schedule` | Boat routes only (a road route's is a 404): the departures, below                                                                                       |
+
+### Route prices
+
+Staff set a route's prices on its page. The Details card ends with a **Prices** sub-heading (the ticket icon of the Fares tab): "What a trip on this route costs. Pick a fare, or create one." Under it, one field per price: "Scheduled boat price" for a boat route; "Shared price" and "Private vehicle price" for a road route.
+
+```
+ Default vehicle
+ [None                      ▾]
+ ──────────────────────────────────────────────────────────
+ [🎫] Prices
+      What a trip on this route costs. Pick a fare, or create one.
+ Shared price                      Private vehicle price
+ [No charge                 ▾]     [Airport transfer           ▾]
+ Charged per guest when a room     ⚠ Airport transfer is charged per stay,
+ takes the shared van.               so it isn't a fare. Pick a fare or create one.
+```
+
+- Each field (`RoutePriceField`) lists No charge, the fares of its unit with their amounts, then **New fare**.
+- **New fare** opens the fare Sheet over the page with the field's unit fixed (no unit picker; no Children for once per trip), titled "{field} for {route}", and the name "{route} · {field}" to start from. The fare saves at once (`settings.transportation.fares.store` returns to the page it came from and flashes `fareAdded`); the field then picks it. The route itself changes only on **Save details**, and the page keeps its unsaved fields meanwhile.
+- One card and one save: two saves on a short page would leave staff unsure which to press.
 
 ### Schedule
 

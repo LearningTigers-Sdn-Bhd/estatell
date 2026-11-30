@@ -50,7 +50,7 @@ class BoatDepartureController extends Controller
     {
         $this->ensureBoatRoute($property, $transportRoute);
         abort_if($property->settings === null, 404);
-        $transportRoute->load(['perPersonChargeItem', 'privateChargeItem', 'defaultVehicle'])->loadCount('departures');
+        $transportRoute->load(['perPersonChargeItem.transactionCode', 'privateChargeItem.transactionCode', 'defaultVehicle'])->loadCount('departures');
 
         $upcoming = $boatTripUsage->upcomingBookingCounts($property, $boatTripUsage->businessDate($property));
         $mealPeriods = $property->mealPeriods()

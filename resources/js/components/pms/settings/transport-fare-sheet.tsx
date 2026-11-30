@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import type { Page } from '@inertiajs/core';
 import { useState } from 'react';
 import { ChargeItemChildrenField } from '@/components/pms/charge-item-children-field';
 import { ChargeItemTaxesField } from '@/components/pms/charge-item-taxes-field';
@@ -39,6 +40,13 @@ type Props = {
     /** Per guest and once per trip. */
     units: Option[];
     currency: App.Data.Property.CurrencyData;
+    /**
+     * Opened from a route's price field: the field's unit (no unit picker), the field and route it is for, and the
+     * name to start from. A new fare is not edited from there.
+     */
+    from?: { unit: string; title: string; name: string };
+    /** Called with the new fare's id after an add. */
+    onAdded?: (fareId: number) => void;
 };
 
 type ChildPriceValues = {
@@ -57,12 +65,16 @@ type FormData = {
     child_prices: ChildPriceValues[];
 };
 
-function toFormData(fare: Fare | null, ageGroups: AgeGroup[]): FormData {
+function toFormData(
+    fare: Fare | null,
+    ageGroups: AgeGroup[],
+    from?: Props['from'],
+): FormData {
     if (fare === null) {
         return {
-            name: '',
-            code: '',
-            charging_unit: 'per_guest',
+            name: from?.name ?? '',
+            code: from ? suggestCode(from.name) : '',
+            charging_unit: from?.unit ?? 'per_guest',
             default_amount: '',
             allow_override: true,
             tax_ids: [],
@@ -114,8 +126,10 @@ function TransportFareForm({
     pricings,
     units,
     currency,
+    from,
+    onAdded,
 }: Props) {
-    const form = useForm<FormData>(toFormData(fare, ageGroups));
+    const form = useForm<FormData>(toFormData(fare, ageGroups, from));
     const errors = form.errors as Record<string, string | undefined>;
     const [codeEdited, setCodeEdited] = useState(false);
     const isNew = fare === null;
@@ -143,9 +157,21 @@ function TransportFareForm({
     };
 
     const submit = () => {
+        // Keep the page's state: a route page keeps its unsaved fields while a fare is added from it.
         const options = {
             preserveScroll: true,
-            onSuccess: () => onOpenChange(false),
+            preserveState: true,
+            onSuccess: (page: Page) => {
+                onOpenChange(false);
+
+                const fareId = (
+                    page.flash as { fareAdded?: number } | undefined
+                )?.fareAdded;
+
+                if (!fare && fareId) {
+                    onAdded?.(fareId);
+                }
+            },
         };
 
         if (fare) {
@@ -161,8 +187,16 @@ function TransportFareForm({
             size="lg"
             open={open}
             onOpenChange={onOpenChange}
-            title={fare ? `Edit fare · ${fare.name}` : 'Add fare'}
-            description="The one-way price of a trip in or out."
+            title={
+                fare
+                    ? `Edit fare · ${fare.name}`
+                    : from
+                      ? 'New fare'
+                      : 'Add fare'
+            }
+            description={
+                from?.title ?? 'The one-way price of a trip in or out.'
+            }
             errors={form.errors}
             dirty={form.isDirty}
             discardTitle="Discard this fare?"
@@ -216,27 +250,36 @@ function TransportFareForm({
                     </div>
                 </Section>
 
-                <Section title="Price · one way">
-                    <Field data-invalid={!!errors.charging_unit}>
-                        <FieldLabel htmlFor="transport-fare-unit">
-                            Charged
-                        </FieldLabel>
-                        <EnumSelect
-                            id="transport-fare-unit"
-                            className="sm:max-w-60"
-                            options={units}
-                            value={form.data.charging_unit}
-                            onValueChange={(value) =>
-                                form.setData('charging_unit', value)
-                            }
-                            aria-invalid={!!errors.charging_unit}
-                        />
-                        <FieldDescription>
-                            Per guest for a shared van or a scheduled boat. Once
-                            per trip for a private vehicle or a charter.
-                        </FieldDescription>
-                        <FieldError>{errors.charging_unit}</FieldError>
-                    </Field>
+                <Section
+                    title={
+                        from
+                            ? `Price · ${perGuest ? 'one way, per guest' : 'once per trip'}`
+                            : 'Price · one way'
+                    }
+                >
+                    {!from && (
+                        <Field data-invalid={!!errors.charging_unit}>
+                            <FieldLabel htmlFor="transport-fare-unit">
+                                Charged
+                            </FieldLabel>
+                            <EnumSelect
+                                id="transport-fare-unit"
+                                className="sm:max-w-60"
+                                options={units}
+                                value={form.data.charging_unit}
+                                onValueChange={(value) =>
+                                    form.setData('charging_unit', value)
+                                }
+                                aria-invalid={!!errors.charging_unit}
+                            />
+                            <FieldDescription>
+                                Per guest for a shared van or a scheduled boat.
+                                Once per trip for a private vehicle or a
+                                charter.
+                            </FieldDescription>
+                            <FieldError>{errors.charging_unit}</FieldError>
+                        </Field>
+                    )}
                     <Field data-invalid={!!errors.default_amount}>
                         <FieldLabel htmlFor="transport-fare-amount">
                             {perGuest ? 'Adult' : 'Price'}

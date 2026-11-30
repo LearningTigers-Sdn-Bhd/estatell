@@ -1,11 +1,15 @@
 import { Head } from '@inertiajs/react';
-import { FileText } from 'lucide-react';
+import { FileText, Ticket } from 'lucide-react';
+import { useState } from 'react';
 import { OptionalBadge } from '@/components/pms/optional-badge';
 import { SettingsSection } from '@/components/pms/settings-section';
 import {
     SettingsInput,
     SettingsSelect,
 } from '@/components/pms/settings/form-fields';
+import { TransportFareSheet } from '@/components/pms/settings/transport-fare-sheet';
+import { RoutePriceField } from '@/components/pms/transportation/route-price-field';
+import type { FareOption } from '@/components/pms/transportation/route-price-field';
 import {
     RouteShell,
     routeHeadingClassName,
@@ -17,7 +21,48 @@ type TransportRoute = App.Data.Transportation.TransportRouteData;
 type Option = { value: string; label: string };
 type ModeOption = Option & { perPersonLabel: string; privateLabel: string };
 
+type FareSheetProps = {
+    ageGroups: App.Data.Transportation.TransportFareAgeGroupData[];
+    taxes: App.Data.Catalogues.ChargeItemTaxData[];
+    pricings: Option[];
+    units: Option[];
+    currency: App.Data.Property.CurrencyData;
+};
+type SheetState = {
+    open: boolean;
+    from: { unit: string; title: string; name: string };
+    pick: (fareId: number) => void;
+};
+
 const id = (value: number | null) => (value === null ? '' : String(value));
+
+/** The route's item for a price field when it is not a fare, for the field's warning. */
+function notFare(
+    itemId: number | null,
+    name: string | null,
+    warning: string | null,
+) {
+    return itemId === null || warning === null
+        ? null
+        : { value: String(itemId), label: name ?? '', warning };
+}
+
+/** The Prices sub-heading inside the Details card: a rule, the ticket icon of the Fares tab, a title and a line. */
+function PricesHeading() {
+    return (
+        <div className="flex items-start gap-3 border-t pt-5 md:col-span-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                <Ticket aria-hidden className="size-4" />
+            </span>
+            <div className="min-w-0 space-y-1">
+                <h4 className="text-base font-medium">Prices</h4>
+                <p className="text-sm text-muted-foreground">
+                    What a trip on this route costs. Pick a fare, or create one.
+                </p>
+            </div>
+        </div>
+    );
+}
 
 /**
  * A route's Details tab: where it runs and its default price, seats and vehicle. The Available switch stays on the
@@ -29,15 +74,39 @@ export default function TransportRouteDetails({
     perPersonFares,
     privateFares,
     vehicles,
+    fareSheet,
 }: {
     route: TransportRoute;
     routeSwitch: App.Data.Transportation.TransportRouteSwitchData[];
     modeOption: ModeOption;
-    perPersonFares: Option[];
-    privateFares: Option[];
+    perPersonFares: FareOption[];
+    privateFares: FareOption[];
     vehicles: App.Data.Transportation.TransportVehicleData[];
+    fareSheet: FareSheetProps;
 }) {
     const isBoat = route.mode === 'boat';
+    const perPersonLabel = `${modeOption.perPersonLabel} price`;
+    const privateLabel = `${modeOption.privateLabel} price`;
+    const money = new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency: fareSheet.currency.code,
+    });
+    const [sheet, setSheet] = useState<SheetState | null>(null);
+
+    const openSheet = (
+        unit: string,
+        fieldLabel: string,
+        pick: (fareId: number) => void,
+    ) =>
+        setSheet({
+            open: true,
+            from: {
+                unit,
+                title: `${fieldLabel} for ${route.name}`,
+                name: `${route.name} · ${fieldLabel.replace(/ price$/, '')}`,
+            },
+            pick,
+        });
 
     return (
         <>
@@ -114,30 +183,6 @@ export default function TransportRouteDetails({
                                 }
                             />
                             <SettingsSelect
-                                name="per_person_charge_item_id"
-                                label={`${modeOption.perPersonLabel} price`}
-                                value={id(route.perPersonChargeItemId)}
-                                options={perPersonFares}
-                                allLabel="No charge"
-                                error={errors.per_person_charge_item_id}
-                                description={
-                                    isBoat
-                                        ? 'The fare of a departure with no fare of its own. Lists fares charged per guest.'
-                                        : 'Added when a room takes the shared van. Lists fares charged per guest.'
-                                }
-                            />
-                            {!isBoat && (
-                                <SettingsSelect
-                                    name="private_charge_item_id"
-                                    label={`${modeOption.privateLabel} price`}
-                                    value={id(route.privateChargeItemId)}
-                                    options={privateFares}
-                                    allLabel="No charge"
-                                    error={errors.private_charge_item_id}
-                                    description="Added once when a room books a private vehicle. Lists fares charged once per trip."
-                                />
-                            )}
-                            <SettingsSelect
                                 name="default_vehicle_id"
                                 label="Default vehicle"
                                 value={id(route.defaultVehicleId)}
@@ -153,10 +198,74 @@ export default function TransportRouteDetails({
                                         : 'Suggested when staff plan the van runs.'
                                 }
                             />
+                            <PricesHeading />
+                            <RoutePriceField
+                                name="per_person_charge_item_id"
+                                label={perPersonLabel}
+                                initialValue={id(route.perPersonChargeItemId)}
+                                fares={perPersonFares}
+                                current={notFare(
+                                    route.perPersonChargeItemId,
+                                    route.perPersonChargeItemName,
+                                    route.perPersonNotFare,
+                                )}
+                                money={money}
+                                error={errors.per_person_charge_item_id}
+                                description={
+                                    isBoat
+                                        ? 'Charged per guest. A departure with no fare of its own uses it.'
+                                        : 'Charged per guest when a room takes the shared van.'
+                                }
+                                onNewFare={(pick) =>
+                                    openSheet('per_guest', perPersonLabel, pick)
+                                }
+                            />
+                            {!isBoat && (
+                                <RoutePriceField
+                                    name="private_charge_item_id"
+                                    label={privateLabel}
+                                    initialValue={id(route.privateChargeItemId)}
+                                    fares={privateFares}
+                                    current={notFare(
+                                        route.privateChargeItemId,
+                                        route.privateChargeItemName,
+                                        route.privateNotFare,
+                                    )}
+                                    money={money}
+                                    error={errors.private_charge_item_id}
+                                    description="Charged once per trip when a room books a private vehicle."
+                                    onNewFare={(pick) =>
+                                        openSheet(
+                                            'per_item',
+                                            privateLabel,
+                                            pick,
+                                        )
+                                    }
+                                />
+                            )}
                         </>
                     )}
                 </SettingsSection>
             </RouteShell>
+
+            {sheet && (
+                <TransportFareSheet
+                    open={sheet.open}
+                    onOpenChange={(open) =>
+                        setSheet((current) =>
+                            current ? { ...current, open } : current,
+                        )
+                    }
+                    fare={null}
+                    ageGroups={fareSheet.ageGroups}
+                    taxes={fareSheet.taxes}
+                    pricings={fareSheet.pricings}
+                    units={fareSheet.units}
+                    currency={fareSheet.currency}
+                    from={sheet.from}
+                    onAdded={sheet.pick}
+                />
+            )}
         </>
     );
 }

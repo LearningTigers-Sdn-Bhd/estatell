@@ -16,6 +16,8 @@ export type EnumOption = {
     label: string;
     /** Shown but not pickable, for example a room already picked on another line. */
     disabled?: boolean;
+    /** Not listed in the menu, but still shown in the trigger while it is the value, for example a value kept until changed. */
+    hidden?: boolean;
     /** A heading to list the option under. Options that share a group sit together, in the order they first appear. */
     group?: string;
     /** A second, muted line under the label in the menu, for example a price or why the option is disabled. */
@@ -89,7 +91,7 @@ export function EnumSelect({
     const items = allLabel
         ? [{ value: '', label: allLabel }, ...options]
         : options;
-    const groups = groupOptions(items);
+    const groups = groupOptions(items.filter((option) => !option.hidden));
     const triggerRef = useRef<HTMLButtonElement>(null);
 
     return (

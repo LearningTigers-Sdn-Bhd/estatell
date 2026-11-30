@@ -1,5 +1,6 @@
 <?php
 
+use App\Data\Transportation\TransportRouteData;
 use App\Enums\ChargingUnit;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
@@ -137,7 +138,7 @@ test('a new route opens on its page, whose Details tab has the route, the routes
             ->has('vehicles'));
 });
 
-test('each price picker lists only the fares of its unit, and a route keeps an item it has that is not a fare', function () {
+test('each price picker lists only the fares of its unit, and a route keeps an item it has that is not a fare, with a warning', function () {
     $fixture = transferFixture();
     $property = $fixture['property'];
     $route = $fixture['in'];
@@ -147,18 +148,19 @@ test('each price picker lists only the fares of its unit, and a route keeps an i
     transportFare($property, attributes: ['name' => 'Every booking', 'auto_add' => true]);
     transportFare($property, ChargingUnit::PerStay, ['name' => 'Per stay transport']);
 
-    // The fixture's route has "Airport van" (per guest, not Transport) and "Private car" (per stay): neither is a fare.
+    // The fixture's route has "Airport van" (per guest, not Transport) and "Private car" (per stay): neither is a fare,
+    // so neither is listed; each stays as the field's value with a warning, on the page and in the Routes list.
     $this->actingAs($fixture['owner'])
         ->get(route('settings.transportation.routes.show', [$property->code, $route]))
         ->assertInertia(fn ($page) => $page
-            ->where('perPersonFares', [
-                ['value' => (string) $perGuest->id, 'label' => 'Shared van'],
-                ['value' => (string) $fixture['shared']->id, 'label' => 'Airport van (Not a fare)'],
-            ])
-            ->where('privateFares', [
-                ['value' => (string) $perTrip->id, 'label' => 'Private van'],
-                ['value' => (string) $fixture['private']->id, 'label' => 'Private car (Not a fare)'],
-            ]));
+            ->where('perPersonFares', [['value' => (string) $perGuest->id, 'label' => 'Shared van', 'amount' => '30.00']])
+            ->where('privateFares', [['value' => (string) $perTrip->id, 'label' => 'Private van', 'amount' => '30.00']])
+            ->where('route.perPersonNotFare', "Airport van is not a transport charge, so it isn't a fare. Pick a fare or create one.")
+            ->where('route.privateNotFare', "Private car is not a transport charge, so it isn't a fare. Pick a fare or create one.")
+            ->has('fareSheet.units', 2));
+
+    $this->get(route('settings.transportation.routes.index', $property->code))
+        ->assertInertia(fn ($page) => $page->where('routes.0.privateNotFare', "Private car is not a transport charge, so it isn't a fare. Pick a fare or create one."));
 
     $url = route('settings.transportation.routes.update', [$property->code, $route]);
     $row = ['name' => $route->name, 'place' => $route->place, 'per_person_charge_item_id' => $fixture['shared']->id, 'private_charge_item_id' => $fixture['private']->id];
@@ -172,6 +174,46 @@ test('each price picker lists only the fares of its unit, and a route keeps an i
 
     expect($route->refresh()->per_person_charge_item_id)->toBe($perGuest->id)
         ->and($route->private_charge_item_id)->toBe($perTrip->id);
+
+    $this->get(route('settings.transportation.routes.show', [$property->code, $route]))
+        ->assertInertia(fn ($page) => $page->where('route.perPersonNotFare', null)->where('route.privateNotFare', null));
+});
+
+test('the warning names why a route price is not a fare', function () {
+    $fixture = transferFixture();
+    $property = $fixture['property'];
+    $route = $fixture['in'];
+    $warning = fn (): ?string => TransportRouteData::fromModel($route->refresh()->load(['perPersonChargeItem.transactionCode', 'privateChargeItem.transactionCode']))->privateNotFare;
+
+    $route->update(['private_charge_item_id' => transportFare($property, ChargingUnit::PerStay, ['name' => 'Airport transfer'])->id]);
+    expect($warning())->toBe("Airport transfer is charged per stay, so it isn't a fare. Pick a fare or create one.");
+
+    $route->update(['private_charge_item_id' => transportFare($property, ChargingUnit::PerItem, ['name' => 'Old van', 'active' => false])->id]);
+    expect($warning())->toBe("Old van is unavailable, so it isn't a fare. Pick a fare or create one.");
+
+    $route->update(['private_charge_item_id' => transportFare($property, ChargingUnit::PerItem, ['name' => 'Van', 'default_amount' => null])->id]);
+    expect($warning())->toBe("Van has no fixed price, so it isn't a fare. Pick a fare or create one.");
+});
+
+test('a fare added from a route page returns to that page with the new fare to pick', function () {
+    $fixture = transferFixture();
+    $code = $fixture['property']->code;
+    $routePage = route('settings.transportation.routes.show', [$code, $fixture['in']]);
+
+    $this->actingAs($fixture['owner'])
+        ->from($routePage)
+        ->post(route('settings.transportation.fares.store', $code), [
+            'name' => 'Airport to hotel · Private vehicle',
+            'code' => 'AIRPORT_PRIVATE',
+            'charging_unit' => 'per_item',
+            'default_amount' => '150.00',
+            'allow_override' => true,
+            'tax_ids' => [],
+        ])
+        ->assertRedirect($routePage)
+        ->assertInertiaFlash('fareAdded', ChargeItem::query()->where('name', 'Airport to hotel · Private vehicle')->sole()->id);
+
+    $this->get($routePage)->assertInertia(fn ($page) => $page->where('privateFares.0.label', 'Airport to hotel · Private vehicle'));
 });
 
 test('a route page is a 404 for another property\'s route and for a mode the property does not use', function () {

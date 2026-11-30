@@ -45,7 +45,7 @@ class TransportRouteController extends Controller
             'routes' => TransportRoute::query()
                 ->where('property_id', $property->id)
                 ->whereIn('mode', $modeValues)
-                ->with(['perPersonChargeItem', 'privateChargeItem', 'defaultVehicle'])
+                ->with(['perPersonChargeItem.transactionCode', 'privateChargeItem.transactionCode', 'defaultVehicle'])
                 ->withCount('departures')
                 ->orderBy('mode')
                 ->orderBy('name')
@@ -71,9 +71,11 @@ class TransportRouteController extends Controller
             'route' => TransportRouteData::fromModel($transportRoute),
             'routeSwitch' => TransportRouteSwitchData::forProperty($property),
             'modeOption' => $this->modeOptions([$transportRoute->mode])[0],
-            'perPersonFares' => $this->fares->options($property, ChargingUnit::PerGuest, $transportRoute->perPersonChargeItem),
-            'privateFares' => $this->fares->options($property, ChargingUnit::PerItem, $transportRoute->privateChargeItem),
+            // Only the fares that fit: an item the route has that is not one shows as the field's value, with a warning.
+            'perPersonFares' => $this->fares->options($property, ChargingUnit::PerGuest),
+            'privateFares' => $this->fares->options($property, ChargingUnit::PerItem),
             'vehicles' => $this->vehicles($property, [$transportRoute->mode->value]),
+            'fareSheet' => $this->fares->sheetProps($property),
         ]);
     }
 

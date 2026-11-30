@@ -1,5 +1,11 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Armchair, Layers, Plus, Route as RouteIcon } from 'lucide-react';
+import {
+    Armchair,
+    Layers,
+    Plus,
+    Route as RouteIcon,
+    TriangleAlert,
+} from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
@@ -34,6 +40,11 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { transportation } from '@/routes/settings';
 import { show, store, update } from '@/routes/settings/transportation/routes';
 
@@ -234,8 +245,8 @@ function AddRouteSheet({
                 />
                 <FieldDescription>
                     {isBoat
-                        ? 'The fare of a departure that has none of its own. Lists fares charged per guest.'
-                        : 'Added when a room takes the shared van. Lists fares charged per guest.'}
+                        ? 'The fare of a departure that has none of its own. No price yet? Add the route, then create one on its page.'
+                        : 'Added when a room takes the shared van. No price yet? Add the route, then create one on its page.'}
                 </FieldDescription>
                 <FieldError>{form.errors.per_person_charge_item_id}</FieldError>
             </Field>
@@ -255,8 +266,8 @@ function AddRouteSheet({
                         aria-invalid={!!form.errors.private_charge_item_id}
                     />
                     <FieldDescription>
-                        Added once when a room books a private vehicle. A
-                        package that includes the item is not charged again.
+                        Added once when a room books a private vehicle. No price
+                        yet? Add the route, then create one on its page.
                     </FieldDescription>
                     <FieldError>
                         {form.errors.private_charge_item_id}
@@ -319,15 +330,39 @@ export default function TransportRoutesPage({
     );
     const currencyCode = currency?.code ? ` (${currency.code})` : '';
     /** The fare's name on the first line and its plain amount below it; the currency is in the header. */
-    const price = (amount: string | null, name: string | null) =>
-        amount === null ? (
+    /** A price cell: the item's name and amount. A ⚠ marks an item that is not a fare, with the reason on hover. */
+    const price = (
+        amount: string | null,
+        name: string | null,
+        notFare: string | null,
+    ) =>
+        name === null ? (
             <span className="text-muted-foreground">—</span>
         ) : (
             <span className="flex flex-col">
-                <span>{name}</span>
-                <span className="text-muted-foreground">
-                    <MoneyText amount={amount} currency={currency} plain />
-                </span>
+                {notFare ? (
+                    <Tooltip>
+                        <TooltipTrigger
+                            render={
+                                <span className="inline-flex items-center gap-1 text-warning-text" />
+                            }
+                        >
+                            <TriangleAlert
+                                aria-label="Not a fare"
+                                className="size-3.5 shrink-0"
+                            />
+                            {name}
+                        </TooltipTrigger>
+                        <TooltipContent>{notFare}</TooltipContent>
+                    </Tooltip>
+                ) : (
+                    <span>{name}</span>
+                )}
+                {amount !== null && (
+                    <span className="text-muted-foreground">
+                        <MoneyText amount={amount} currency={currency} plain />
+                    </span>
+                )}
             </span>
         );
 
@@ -534,12 +569,14 @@ export default function TransportRoutesPage({
                                                 {price(
                                                     route.perPersonAmount,
                                                     route.perPersonChargeItemName,
+                                                    route.perPersonNotFare,
                                                 )}
                                             </TableCell>
                                             <TableCell>
                                                 {price(
                                                     route.privateAmount,
                                                     route.privateChargeItemName,
+                                                    route.privateNotFare,
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-right">

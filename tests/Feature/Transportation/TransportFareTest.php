@@ -73,6 +73,7 @@ test('a new fare is a Transport item priced per guest, never added automatically
     $tax = Tax::factory()->for($property)->create(['name' => 'SST']);
 
     $this->actingAs($owner)
+        ->from(route('settings.transportation.fares.index', $property->code))
         ->post(route('settings.transportation.fares.store', $property->code), boatFarePayload([
             'tax_ids' => [$tax->id],
             'child_prices' => [
