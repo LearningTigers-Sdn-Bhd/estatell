@@ -35,7 +35,9 @@ Fortify authenticates one guard (`fortify.guard = web`). A separate `admins` tab
    └─ staff ─────► /p/{code}/dashboard   (or onboarding)
 ```
 
-Custom `LoginResponse` and `TwoFactorLoginResponse` (`app/Http/Responses`) choose the destination. A stored intended URL wins. A signed-in admin who opens a guest page (for example `/login`) is sent to `/admin`.
+Custom `LoginResponse` and `TwoFactorLoginResponse` (`app/Http/Responses`) choose the destination. The new-device code check ends in the same `LoginResponse`. A stored intended URL wins. A signed-in admin who opens a guest page (for example `/login`) is sent to `/admin`.
+
+The intended URL can be stale: an expired email verification link, or a page saved when another user's session expired on a shared computer. So `LoginResponse` flashes it for one request (`login.landing`). If that first page answers 403 or 404, the error handler in `bootstrap/app.php` sends the user to `/dashboard` (their home) with a toast. A 403 or 404 at any other time still shows the error page.
 
 ## Access
 
