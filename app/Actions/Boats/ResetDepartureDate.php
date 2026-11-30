@@ -53,7 +53,7 @@ class ResetDepartureDate
 
             foreach ($views->skip(1) as $added) {
                 $guests = (int) $this->dateSailings->tripsOn($added)
-                    ->join('reservation_units', 'reservation_units.id', '=', 'unit_boat_trips.reservation_unit_id')
+                    ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')
                     ->sum(DB::raw('reservation_units.adults + reservation_units.children'));
 
                 if ($guests > 0) {
@@ -66,7 +66,7 @@ class ResetDepartureDate
             $unitsChanged = 0;
 
             if ($main->timeChanged) {
-                $units = ReservationUnit::query()->whereIn('id', $this->dateSailings->tripsOn($main)->select('unit_boat_trips.reservation_unit_id'));
+                $units = ReservationUnit::query()->whereIn('id', $this->dateSailings->tripsOn($main)->select('unit_transport_legs.reservation_unit_id'));
                 $timetable = substr($locked->direction->propertyTime($locked), 0, 5);
                 $unitsChanged = count(($this->setUnitTimes)($units, $locked->direction, $timetable));
             }

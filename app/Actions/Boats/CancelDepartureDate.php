@@ -86,10 +86,10 @@ class CancelDepartureDate
     /** The guests of every trip booked on the departure on the date, on any of its sailings or on an extra trip. */
     private function guests(BoatDeparture $departure, CarbonImmutable $date): int
     {
-        return (int) DB::table('unit_boat_trips')
-            ->join('reservation_units', 'reservation_units.id', '=', 'unit_boat_trips.reservation_unit_id')
-            ->where('unit_boat_trips.boat_departure_id', $departure->id)
-            ->where('unit_boat_trips.direction', $departure->direction->value)
+        return (int) DB::table('unit_transport_legs')
+            ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')
+            ->where('unit_transport_legs.boat_departure_id', $departure->id)
+            ->where('unit_transport_legs.direction', $departure->direction->value)
             ->whereDate("reservation_units.{$departure->direction->tripDateColumn()}", $date->toDateString())
             ->whereIn('reservation_units.status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory()))
             ->sum(DB::raw('reservation_units.adults + reservation_units.children'));

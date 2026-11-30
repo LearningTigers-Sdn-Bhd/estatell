@@ -110,29 +110,29 @@ class DateSailings
 
         if ($departure === null) {
             return UnitBoatTrip::query()
-                ->where('unit_boat_trips.property_id', $sailing->sailing?->property_id)
-                ->where('unit_boat_trips.direction', $sailing->direction->value)
-                ->where('unit_boat_trips.boat_sailing_id', $sailing->sailing?->id)
-                ->whereIn('unit_boat_trips.reservation_unit_id', ReservationUnit::query()
+                ->where('unit_transport_legs.property_id', $sailing->sailing?->property_id)
+                ->where('unit_transport_legs.direction', $sailing->direction->value)
+                ->where('unit_transport_legs.boat_sailing_id', $sailing->sailing?->id)
+                ->whereIn('unit_transport_legs.reservation_unit_id', ReservationUnit::query()
                     ->select('id')
                     ->whereDate($sailing->direction->tripDateColumn(), $sailing->date->toDateString())
                     ->whereIn('status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory())));
         }
 
         return UnitBoatTrip::query()
-            ->where('unit_boat_trips.property_id', $departure->property_id)
-            ->where('unit_boat_trips.direction', $departure->direction->value)
-            ->where('unit_boat_trips.boat_departure_id', $departure->id)
-            ->whereIn('unit_boat_trips.reservation_unit_id', ReservationUnit::query()
+            ->where('unit_transport_legs.property_id', $departure->property_id)
+            ->where('unit_transport_legs.direction', $departure->direction->value)
+            ->where('unit_transport_legs.boat_departure_id', $departure->id)
+            ->whereIn('unit_transport_legs.reservation_unit_id', ReservationUnit::query()
                 ->select('id')
                 ->where('property_id', $departure->property_id)
                 ->whereDate($departure->direction->tripDateColumn(), $sailing->date->toDateString())
                 ->whereIn('status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory())))
             ->where(function (Builder $query) use ($sailing): void {
-                $query->where('unit_boat_trips.boat_sailing_id', $sailing->sailing?->id);
+                $query->where('unit_transport_legs.boat_sailing_id', $sailing->sailing?->id);
 
                 if ($sailing->isMain) {
-                    $query->orWhereNull('unit_boat_trips.boat_sailing_id');
+                    $query->orWhereNull('unit_transport_legs.boat_sailing_id');
                 }
             });
     }

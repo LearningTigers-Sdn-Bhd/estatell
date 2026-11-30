@@ -206,7 +206,7 @@ test('boat times become boat trips on a boat property, and an unknown time is a 
         ->assertInertiaFlash('toast.type', 'success');
 
     $unit = Reservation::query()->where('property_id', $setup['property']->id)->sole()->units()->sole();
-    expect(DB::table('unit_boat_trips')->where('reservation_unit_id', $unit->id)->orderBy('direction')->get(['direction', 'mode', 'boat_departure_id'])->map(fn ($trip): array => (array) $trip)->all())
+    expect(DB::table('unit_transport_legs')->where('reservation_unit_id', $unit->id)->orderBy('direction')->get(['direction', 'mode', 'boat_departure_id'])->map(fn ($trip): array => (array) $trip)->all())
         ->toBe([
             ['direction' => 'in', 'mode' => 'scheduled', 'boat_departure_id' => $boatIn->id],
             ['direction' => 'out', 'mode' => 'own', 'boat_departure_id' => null],

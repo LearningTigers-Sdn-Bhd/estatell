@@ -12,9 +12,9 @@ Needs the `Boats` feature.
 
 `ReportKey::BoatManifest` stays in the [core reports](../22-reports/01-core-reports.md) registry, with no page and no menu entry, as `ReportKey::HousekeepingTasks` does for Housekeeping. The shared services need the key: the column layout (`ReportLayoutResolver`), the PDF (`ReportPdf`) and the spreadsheet (`ReportSpreadsheet`).
 
-| Report        | `ReportKey`    | Source                                        | Dates    | Default orientation | Category   | Icon   |
-| ------------- | -------------- | --------------------------------------------- | -------- | ------------------- | ---------- | ------ |
-| Boat manifest | `BoatManifest` | `BoatManifest` service over `unit_boat_trips` | One date | Landscape           | Front desk | `ship` |
+| Report        | `ReportKey`    | Source                                            | Dates    | Default orientation | Category   | Icon   |
+| ------------- | -------------- | ------------------------------------------------- | -------- | ------------------- | ---------- | ------ |
+| Boat manifest | `BoatManifest` | `BoatManifest` service over `unit_transport_legs` | One date | Landscape           | Front desk | `ship` |
 
 - There is no `reports.boat-manifest` page and no sidebar entry. `listedInReportsMenu()` stays false. Its old URL is a 404.
 - The board's export routes and the shared layout routes return 404 when the Boats feature is off (`boats` middleware, `ReportKey::feature()`, `EnsureReportIsAvailable`).
@@ -66,7 +66,7 @@ Sailings of kind Job ([Jobs](04-sailings.md#jobs)) come in a last group **Boat j
 Staff tick a row when its guests have arrived (Boat in) or left (Boat out).
 
 ```
-unit_boat_trips (adds)   ticked_at (nullable), ticked_by (nullable, FK users, null on delete)
+unit_transport_legs (adds) ticked_at (nullable), ticked_by (nullable, FK users, null on delete)
 ```
 
 - `boats.trips.set-tick` (`PUT /p/{code}/boats/trips/{trip}/tick`, `boats` and `reservations.manage`) runs `SetBoatTripTick`. It replaces `reports.boat-manifest.tick`. A trip of another property is a 404. A user without the permission sees the state as text only. On the board it is a **Mark arrived** or **Mark left** button with a confirm, and **Undo** once ticked ([Boat Trips board](05-boats-board.md#layout)).

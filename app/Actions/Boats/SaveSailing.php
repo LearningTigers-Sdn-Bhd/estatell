@@ -185,7 +185,7 @@ class SaveSailing
             return 0;
         }
 
-        $units = ReservationUnit::query()->whereIn('id', $this->dateSailings->tripsOn($after)->select('unit_boat_trips.reservation_unit_id'));
+        $units = ReservationUnit::query()->whereIn('id', $this->dateSailings->tripsOn($after)->select('unit_transport_legs.reservation_unit_id'));
 
         return count(($this->setUnitTimes)($units, $departure->direction, $after->propertyTime()));
     }

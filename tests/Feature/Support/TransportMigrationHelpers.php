@@ -12,6 +12,7 @@ const TRANSPORT_MIGRATIONS = [
     '2026_11_30_021233_create_transport_routes_table',
     '2026_11_30_023100_rename_boat_sailings_to_transport_runs',
     '2026_11_30_025003_store_van_runs',
+    '2026_11_30_030419_rename_unit_boat_trips_to_unit_transport_legs',
 ];
 
 /**

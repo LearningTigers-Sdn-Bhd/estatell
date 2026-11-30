@@ -155,7 +155,7 @@ test('with boats off the column is out of the layout and no trip is read', funct
         ->where('layout.columns', fn ($columns) => ! collect($columns)->contains(fn ($column) => $column['key'] === 'boat'))
         ->where('rows.data.0.boat', null));
 
-    expect(collect(DB::getQueryLog())->contains(fn (array $query): bool => str_contains($query['query'], 'unit_boat_trips')))->toBeFalse();
+    expect(collect(DB::getQueryLog())->contains(fn (array $query): bool => str_contains($query['query'], 'unit_transport_legs')))->toBeFalse();
     expect(collect(ReportKey::Departures->columnsFor($property))->pluck('key')->contains('boat'))->toBeFalse();
 });
 
@@ -226,5 +226,5 @@ test('the reservations list sends one boat text per side, Mixed for units that d
     DB::enableQueryLog();
 
     expect(boatDeskCardTexts($user, $property)[$single->reservation->reference])->toBe([null, null])
-        ->and(collect(DB::getQueryLog())->contains(fn (array $query): bool => str_contains($query['query'], 'unit_boat_trips')))->toBeFalse();
+        ->and(collect(DB::getQueryLog())->contains(fn (array $query): bool => str_contains($query['query'], 'unit_transport_legs')))->toBeFalse();
 });

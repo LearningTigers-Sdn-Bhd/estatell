@@ -1222,7 +1222,11 @@ Transportation (decided 2026-11-30): Boats and Land transfers become one module 
 - [x] `refactor(transportation): turn boat sailings into runs` — `boat_sailings` and `boat_sailing_crew` renamed `transport_runs` and `transport_run_crew` (ids kept), `mode` boat on every run; the sailing Actions and factory set it. Tests: `tests/Feature/Transportation/TransportRunsMigrationTest.php`
 - [x] `refactor(transportation): rename the BoatSailing model to TransportRun`
 - [x] `refactor(transportation): store van runs` — `unit_transfers.transport_run_id` replaces the vehicle and driver columns; one road run per date, direction, pick-up time, vehicle and driver (`transport_runs_road_check`); `PlaceTransferOnRun`, `SyncTransfersToStay` in the three stay change Actions; request fields unchanged. Tests: `tests/Feature/Transportation/VanRunsMigrationTest.php`
-- [ ] `refactor(transportation): store legs for boats and vans`
+- [x] `refactor(transportation): rename boat trips to legs` — `unit_boat_trips` and `boat_trip_add_ons` renamed `unit_transport_legs` and `unit_transport_leg_add_ons` (ids kept); `UnitBoatTrip` and `BoatTripAddOn` read the new tables, and the raw queries in the boat Actions and Services follow. Tests: `tests/Feature/Transportation/TransportLegsMigrationTest.php`.
+- [ ] `refactor(transportation): give legs a mode and a charge type`
+- [ ] `refactor(transportation): move transfers onto legs`
+- [ ] `refactor(transportation): one charge type and one direction enum`
+- [ ] `refactor(transportation): rename the leg and run columns`
 - [ ] `feat(transportation): one feature with Boats and Land transfers`
 - [ ] `feat(transportation): Settings › Transportation`
 - [ ] `feat(transportation): the Today list and Runs board`

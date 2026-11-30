@@ -55,8 +55,8 @@ test('trips with no sailing are on the main sailing, and a moved trip is on its 
 
     expect($service->sailingOf($plain->refresh(), $sailings)->key())->toBe($main->key())
         ->and($service->sailingOf($moved->refresh(), $sailings)->key())->toBe($second->key())
-        ->and($service->tripsOn($main)->pluck('unit_boat_trips.id')->all())->toBe([$plain->id])
-        ->and($service->tripsOn($second)->pluck('unit_boat_trips.id')->all())->toBe([$moved->id]);
+        ->and($service->tripsOn($main)->pluck('unit_transport_legs.id')->all())->toBe([$plain->id])
+        ->and($service->tripsOn($second)->pluck('unit_transport_legs.id')->all())->toBe([$moved->id]);
 });
 
 test('the first change stores the main sailing with the copied boat and crew', function () {

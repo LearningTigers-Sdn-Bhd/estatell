@@ -25,7 +25,7 @@ The reports a small property needs daily and monthly, with a shared frame: a dat
 | Deposit liability             | `DepositLiability`   | `FolioBalancesOnDate` (every credit balance)                                     | One date | Landscape           | –             |
 | Non-national guests           | `NonNationalGuests`  | foreign units that stayed, and their tourism tax lines                           | Range    | Landscape           | 31 days       |
 | Police report                 | `PoliceReport`       | every guest of a unit that stayed (`unit_guests`)                                | Range    | Landscape           | 31 days       |
-| Boat manifest                 | `BoatManifest`       | `unit_boat_trips` (only with the Boats feature)                                  | One date | Landscape           | –             |
+| Boat manifest                 | `BoatManifest`       | `unit_transport_legs` (only with the Boats feature)                              | One date | Landscape           | –             |
 | Transfer manifest             | `TransferManifest`   | `unit_transfers` (only with the Transfers feature)                               | One date | Landscape           | –             |
 | Housekeeping tasks            | `HousekeepingTasks`  | `room_statuses`, `unit_nights`, `room_blocks`                                    | One date | Landscape           | –             |
 | Checked out                   | `CheckedOut`         | `reservation_units`                                                              | Range    | Portrait            | 31 days       |

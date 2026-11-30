@@ -53,7 +53,7 @@ class RemoveSailing
             $view = collect($this->dateSailings->forDate($property, $sailing->date, [$departure->id], true)[$departure->id])
                 ->first(fn (DateSailing $date): bool => $date->sailing?->id === $sailing->id);
             $guests = (int) $this->dateSailings->tripsOn($view)
-                ->join('reservation_units', 'reservation_units.id', '=', 'unit_boat_trips.reservation_unit_id')
+                ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')
                 ->sum(DB::raw('reservation_units.adults + reservation_units.children'));
 
             if ($guests > 0) {
@@ -96,7 +96,7 @@ class RemoveSailing
 
             $view = collect($this->dateSailings->extras($property, $locked->date))->first(fn (DateSailing $extra): bool => $extra->sailing?->id === $locked->id);
             $guests = (int) $this->dateSailings->tripsOn($view)
-                ->join('reservation_units', 'reservation_units.id', '=', 'unit_boat_trips.reservation_unit_id')
+                ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')
                 ->sum(DB::raw('reservation_units.adults + reservation_units.children'));
 
             if ($guests > 0) {

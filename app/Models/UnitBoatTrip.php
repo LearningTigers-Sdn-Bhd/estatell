@@ -34,6 +34,8 @@ class UnitBoatTrip extends Model
     /** @use HasFactory<UnitBoatTripFactory> */
     use HasFactory;
 
+    protected $table = 'unit_transport_legs';
+
     /** @return array<string, string> */
     protected function casts(): array
     {

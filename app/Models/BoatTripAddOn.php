@@ -25,6 +25,8 @@ class BoatTripAddOn extends Model
     /** @use HasFactory<BoatTripAddOnFactory> */
     use HasFactory;
 
+    protected $table = 'unit_transport_leg_add_ons';
+
     /** @return BelongsTo<UnitBoatTrip, $this> */
     public function unitBoatTrip(): BelongsTo
     {
