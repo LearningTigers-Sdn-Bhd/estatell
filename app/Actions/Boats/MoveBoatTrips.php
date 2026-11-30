@@ -4,9 +4,9 @@ namespace App\Actions\Boats;
 
 use App\Data\Boats\BoatTripData;
 use App\Data\Reservations\ReservationUnitOptionData;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\SailingKind;
+use App\Enums\TransportDirection;
 use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\ReservationUnit;
@@ -109,7 +109,7 @@ class MoveBoatTrips
                     return SailingResult::refused(SailingResult::REFUSAL_SAILING_NOT_FOUND);
                 }
 
-                $timeColumn = $direction === BoatDirection::In ? 'arrival_time' : 'departure_time';
+                $timeColumn = $direction === TransportDirection::In ? 'arrival_time' : 'departure_time';
                 $postedFareKept = false;
 
                 foreach ($trips as $listed) {

@@ -3,7 +3,7 @@
 namespace App\Services\Transfers;
 
 use App\Data\Transfers\TransferRunRowData;
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Models\Property;
 use App\Models\UnitTransfer;
@@ -44,10 +44,10 @@ class TransferRunSheet
             ->whereHas('reservationUnit', fn (Builder $unit) => $unit->whereIn('status', $statuses))
             ->where(fn (Builder $query) => $query
                 ->where(fn (Builder $in) => $in
-                    ->where('direction', TransferDirection::In->value)
+                    ->where('direction', TransportDirection::In->value)
                     ->whereHas('reservationUnit', fn (Builder $unit) => $unit->whereDate('arrival_date', $date)))
                 ->orWhere(fn (Builder $out) => $out
-                    ->where('direction', TransferDirection::Out->value)
+                    ->where('direction', TransportDirection::Out->value)
                     ->whereHas('reservationUnit', fn (Builder $unit) => $unit->whereDate('departure_date', $date))))
             ->orderBy('pickup_time')
             ->orderBy('id');

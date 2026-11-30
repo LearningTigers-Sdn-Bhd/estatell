@@ -4,7 +4,7 @@ namespace App\Actions\Boats;
 
 use App\Data\Boats\BoatTripData;
 use App\Data\Reservations\ReservationUnitOptionData;
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Models\BoatDeparture;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
@@ -62,7 +62,7 @@ class SetBoatTrips
                 ->get();
 
             foreach ($units as $unit) {
-                foreach (BoatDirection::cases() as $direction) {
+                foreach (TransportDirection::cases() as $direction) {
                     $change = $changes[$unit->id];
 
                     if (! array_key_exists($direction->value, $change)) {

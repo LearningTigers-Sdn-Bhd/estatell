@@ -2,7 +2,7 @@
 
 namespace App\Data\Boats;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Models\BoatDeparture;
 use Spatie\LaravelData\Data;
 
@@ -18,7 +18,7 @@ class BoatDepartureData extends Data
      */
     public function __construct(
         public int $id,
-        public BoatDirection $direction,
+        public TransportDirection $direction,
         public string $leavesAt,
         public string $arrivesAt,
         public ?string $pickupPoint,

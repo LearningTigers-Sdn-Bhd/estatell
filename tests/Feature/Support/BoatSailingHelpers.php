@@ -2,10 +2,10 @@
 
 use App\Actions\Boats\SetBoatTrip;
 use App\Data\Boats\BoatTripData;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
@@ -42,10 +42,10 @@ function sailingSetup(): array
     $spare = TransportVehicle::factory()->boat()->for($property)->create(['name' => 'MV Sand Bay 2', 'seats' => 8]);
     $din = TransportCrewMember::factory()->for($property)->create(['name' => 'Din']);
     $razak = TransportCrewMember::factory()->for($property)->create(['name' => 'Razak']);
-    $departure = BoatDeparture::factory()->for($property)->create(['direction' => BoatDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20, 'default_boat_id' => $boat->id]);
+    $departure = BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20, 'default_boat_id' => $boat->id]);
     $departure->crew()->attach($din->id, ['in_charge' => true]);
     $departure->crew()->attach($razak->id, ['in_charge' => false]);
-    $other = BoatDeparture::factory()->for($property)->create(['direction' => BoatDirection::In, 'leaves_at' => '11:00', 'arrives_at' => '11:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20]);
+    $other = BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '11:00', 'arrives_at' => '11:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20]);
 
     return compact('owner', 'property', 'departure', 'other', 'boat', 'spare', 'din', 'razak') + ['date' => CarbonImmutable::parse('2026-10-20')];
 }
@@ -80,7 +80,7 @@ function sailingFare(Property $property, string $amount): ChargeItem
 function sailingTrip(array $setup, BoatDeparture $departure, array $unit = []): UnitBoatTrip
 {
     $unit = sailingUnit($setup['property'], $unit);
-    $result = app(SetBoatTrip::class)($setup['owner'], $unit, new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $departure->id));
+    $result = app(SetBoatTrip::class)($setup['owner'], $unit, new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $departure->id));
     expect($result->isRefused())->toBeFalse();
 
     return UnitBoatTrip::query()->where('reservation_unit_id', $unit->id)->sole();

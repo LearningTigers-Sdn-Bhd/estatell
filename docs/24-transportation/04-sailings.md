@@ -16,7 +16,7 @@ Staff change sailings on the [Boat Trips board](05-boats-board.md). Needs the `B
 
 ```
 transport_runs      id, property_id, mode (boat), date, kind (SailingKind),
-                    direction (BoatDirection) null,
+                    direction (TransportDirection) null,
                     boat_departure_id null → boat_departures (restrict),
                     leaves_at time null, arrives_at time null, pickup_point text null,
                     boat_id null → transport_vehicles (restrict),

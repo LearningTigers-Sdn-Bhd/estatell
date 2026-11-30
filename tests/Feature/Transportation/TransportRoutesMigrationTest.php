@@ -1,6 +1,6 @@
 <?php
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\Property;
@@ -34,7 +34,7 @@ test('the migration puts each property\'s departures on one boat route per pick-
             ->and($in->fresh()?->transport_route_id)->toBe($routes[0]->id)
             ->and($in2->fresh()?->transport_route_id)->toBe($routes[0]->id)
             ->and($out->fresh()?->transport_route_id)->toBe($routes[1]->id)
-            ->and($out->fresh()?->direction)->toBe(BoatDirection::Out)
+            ->and($out->fresh()?->direction)->toBe(TransportDirection::Out)
             ->and($none->fresh()?->route?->name)->toBe('Main jetty');
     });
 });

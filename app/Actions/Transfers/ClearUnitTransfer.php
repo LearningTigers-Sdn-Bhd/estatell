@@ -2,7 +2,7 @@
 
 namespace App\Actions\Transfers;
 
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
 use App\Models\TransportRun;
@@ -23,7 +23,7 @@ class ClearUnitTransfer
      * result says so. A unit with no transfer in that direction is done with nothing written. Logs
      * `reservation.transfer_cleared`.
      */
-    public function __invoke(?User $actor, ReservationUnit $unit, TransferDirection $direction): UnitTransferResult
+    public function __invoke(?User $actor, ReservationUnit $unit, TransportDirection $direction): UnitTransferResult
     {
         try {
             return DB::transaction(function () use ($actor, $unit, $direction): UnitTransferResult {
@@ -61,7 +61,7 @@ class ClearUnitTransfer
                     ->causedBy($actor)
                     ->event('reservation.transfer_cleared')
                     ->withProperties(['property_id' => $locked->property_id, 'reservation_unit_id' => $locked->id, 'direction' => $direction->value])
-                    ->log(__(':direction removed.', ['direction' => $direction->label()]));
+                    ->log(__(':direction removed.', ['direction' => $direction->label(TransportMode::Road)]));
 
                 return UnitTransferResult::done($charge->postedChargeKept);
             });

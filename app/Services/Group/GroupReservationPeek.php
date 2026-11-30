@@ -7,7 +7,7 @@ use App\Data\Group\GroupPeekUnitData;
 use App\Data\Property\CurrencyData;
 use App\Data\Shared\BadgeData;
 use App\Enums\PermissionEnum;
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Transfers;
 use App\Models\Property;
@@ -106,8 +106,8 @@ class GroupReservationPeek
                 adults: $unit->adults,
                 children: $unit->children,
                 party: $canViewGuest ? $this->guestParty->line([$unit], $unit->arrival_date, $booker) : null,
-                transferIn: $transfers ? $this->transferLabel->forUnit($unit, TransferDirection::In) : null,
-                transferOut: $transfers ? $this->transferLabel->forUnit($unit, TransferDirection::Out) : null,
+                transferIn: $transfers ? $this->transferLabel->forUnit($unit, TransportDirection::In) : null,
+                transferOut: $transfers ? $this->transferLabel->forUnit($unit, TransportDirection::Out) : null,
             ))->all()),
             remarks: $reservation->remarks->mapWithKeys(fn (ReservationRemark $remark): array => [$remark->kind->label() => $remark->body])->all(),
             total: $money['total'],

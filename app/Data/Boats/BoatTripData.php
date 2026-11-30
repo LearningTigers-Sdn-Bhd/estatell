@@ -2,8 +2,8 @@
 
 namespace App\Data\Boats;
 
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportDirection;
 use Spatie\LaravelData\Data;
 
 /**
@@ -15,7 +15,7 @@ use Spatie\LaravelData\Data;
 class BoatTripData extends Data
 {
     public function __construct(
-        public BoatDirection $direction,
+        public TransportDirection $direction,
         public BoatMode $mode,
         public ?int $boatDepartureId = null,
         public ?string $time = null,
@@ -30,7 +30,7 @@ class BoatTripData extends Data
      *
      * @param  array{mode: string, boat_departure_id?: int|string|null, boat_sailing_id?: int|string|null, time?: string|null, note?: string|null}  $input
      */
-    public static function fromInput(array $input, BoatDirection $direction): self
+    public static function fromInput(array $input, TransportDirection $direction): self
     {
         $mode = BoatMode::from($input['mode']);
         $scheduled = $mode->needsDeparture();

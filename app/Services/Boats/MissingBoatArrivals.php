@@ -2,7 +2,7 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Models\Property;
 use App\Models\ReservationUnit;
@@ -21,7 +21,7 @@ class MissingBoatArrivals
         return ReservationUnit::query()->where('property_id', $property->id)
             ->where('status', UnitStatus::Confirmed)
             ->whereBetween('arrival_date', [$date->toDateString(), $date->addDay()->toDateString()])
-            ->whereDoesntHave('boatTrips', fn ($trips) => $trips->where('direction', BoatDirection::In))
+            ->whereDoesntHave('boatTrips', fn ($trips) => $trips->where('direction', TransportDirection::In))
             ->with(['reservation.booker', 'roomType'])->orderBy('arrival_date')->orderBy('arrival_time')->orderBy('id')->get();
     }
 }

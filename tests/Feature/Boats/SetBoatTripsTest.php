@@ -3,9 +3,9 @@
 use App\Actions\Boats\BoatTripsResult;
 use App\Actions\Boats\SetBoatTrips;
 use App\Data\Boats\BoatTripData;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
@@ -49,7 +49,7 @@ function bulkTripFixture(bool $featureOn = true): array
         'reservation' => $reservation,
         'first' => bulkTripUnit($reservation),
         'second' => bulkTripUnit($reservation),
-        'in' => BoatDeparture::factory()->for($property)->create(['direction' => BoatDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20]),
+        'in' => BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20]),
         'out' => BoatDeparture::factory()->for($property)->out()->create(['leaves_at' => '12:00', 'arrives_at' => '12:45', 'pickup_point' => 'Resort jetty', 'seats' => 20]),
     ];
 }
@@ -94,11 +94,11 @@ test('units of one reservation take their trips in one change, and each unit log
 
     $result = app(SetBoatTrips::class)($fixture['owner'], $fixture['reservation'], [
         $fixture['first']->id => [
-            'in' => new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $fixture['in']->id),
-            'out' => new BoatTripData(BoatDirection::Out, BoatMode::Own, null, '11:30', "Guest's speedboat"),
+            'in' => new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id),
+            'out' => new BoatTripData(TransportDirection::Out, BoatMode::Own, null, '11:30', "Guest's speedboat"),
         ],
         $fixture['second']->id => [
-            'in' => new BoatTripData(BoatDirection::In, BoatMode::Charter, null, '10:30', null),
+            'in' => new BoatTripData(TransportDirection::In, BoatMode::Charter, null, '10:30', null),
         ],
     ]);
 
@@ -115,8 +115,8 @@ test('a refusal on a later unit saves nothing on the earlier one and names the u
     bulkTripSetStatus($fixture['second'], UnitStatus::CheckedIn);
 
     $result = app(SetBoatTrips::class)($fixture['owner'], $fixture['reservation'], [
-        $fixture['first']->id => ['in' => new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $fixture['in']->id)],
-        $fixture['second']->id => ['in' => new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $fixture['in']->id)],
+        $fixture['first']->id => ['in' => new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id)],
+        $fixture['second']->id => ['in' => new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id)],
     ]);
 
     expect($result)->toBeInstanceOf(BoatTripsResult::class)
@@ -132,8 +132,8 @@ test('a null direction clears only that direction, and a missing direction is le
     $fixture = bulkTripFixture();
     app(SetBoatTrips::class)($fixture['owner'], $fixture['reservation'], [
         $fixture['first']->id => [
-            'in' => new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $fixture['in']->id),
-            'out' => new BoatTripData(BoatDirection::Out, BoatMode::Scheduled, $fixture['out']->id),
+            'in' => new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id),
+            'out' => new BoatTripData(TransportDirection::Out, BoatMode::Scheduled, $fixture['out']->id),
         ],
     ]);
 
@@ -151,8 +151,8 @@ test('a day use unit refuses the whole change with day_use', function () {
     $day = ReservationUnit::factory()->for($fixture['reservation'])->dayUse('2026-10-20')->create(['property_id' => $fixture['property']->id]);
 
     $result = app(SetBoatTrips::class)($fixture['owner'], $fixture['reservation'], [
-        $fixture['first']->id => ['in' => new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $fixture['in']->id)],
-        $day->id => ['in' => new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $fixture['in']->id)],
+        $fixture['first']->id => ['in' => new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id)],
+        $day->id => ['in' => new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id)],
     ]);
 
     expect($result->refusal)->toBe('day_use')
@@ -224,7 +224,7 @@ test('the reservation page gives the unit its boat trips and whether Change show
     $day = ReservationUnit::factory()->for($fixture['reservation'])->dayUse('2026-10-20')->create(['property_id' => $fixture['property']->id]);
 
     app(SetBoatTrips::class)($fixture['owner'], $fixture['reservation'], [
-        $fixture['first']->id => ['in' => new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $fixture['in']->id)],
+        $fixture['first']->id => ['in' => new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $fixture['in']->id)],
     ]);
     $page = route('reservations.show', ['property' => $fixture['property']->code, 'reservation' => $fixture['reservation']->id, 'unit' => $fixture['first']->id]);
 

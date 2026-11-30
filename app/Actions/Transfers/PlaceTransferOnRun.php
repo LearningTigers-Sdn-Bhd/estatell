@@ -3,7 +3,7 @@
 namespace App\Actions\Transfers;
 
 use App\Enums\SailingKind;
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\TransportRun;
 use App\Models\UnitTransfer;
@@ -34,7 +34,7 @@ class PlaceTransferOnRun
     private function runFor(UnitTransfer $transfer, ?int $vehicleId, ?int $driverId): TransportRun
     {
         $unit = $transfer->reservationUnit()->firstOrFail();
-        $date = $transfer->direction === TransferDirection::In ? $unit->arrival_date : $unit->departure_date;
+        $date = $transfer->direction === TransportDirection::In ? $unit->arrival_date : $unit->departure_date;
 
         $candidates = TransportRun::query()
             ->where('property_id', $transfer->property_id)

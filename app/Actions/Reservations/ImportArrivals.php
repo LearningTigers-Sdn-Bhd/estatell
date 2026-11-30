@@ -12,11 +12,11 @@ use App\Data\Reservations\NewUnitData;
 use App\Data\Reservations\UnitPickData;
 use App\Enums\ArrivalImportOutcome;
 use App\Enums\BillingMode;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\FolioType;
 use App\Enums\PaymentMethodType;
 use App\Enums\PaymentPurpose;
+use App\Enums\TransportDirection;
 use App\Features\Boats;
 use App\Models\BookingSource;
 use App\Models\Folio;
@@ -180,8 +180,8 @@ class ImportArrivals
     {
         $trips = [];
 
-        foreach ([[BoatDirection::In, $row->boatIn, $row->boatInDepartureId, $row->arrivalTime ?? $property->settings->check_in_time ?? '15:00'],
-            [BoatDirection::Out, $row->boatOut, $row->boatOutDepartureId, $row->departureTime ?? $property->settings->check_out_time ?? '11:00']] as [$direction, $given, $departureId, $unitTime]) {
+        foreach ([[TransportDirection::In, $row->boatIn, $row->boatInDepartureId, $row->arrivalTime ?? $property->settings->check_in_time ?? '15:00'],
+            [TransportDirection::Out, $row->boatOut, $row->boatOutDepartureId, $row->departureTime ?? $property->settings->check_out_time ?? '11:00']] as [$direction, $given, $departureId, $unitTime]) {
             if ($departureId !== null) {
                 $trips[] = new BoatTripData(direction: $direction, mode: BoatMode::Scheduled, boatDepartureId: $departureId);
             } elseif ($given !== null && str_contains($given, 'OWN')) {

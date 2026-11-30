@@ -3,6 +3,7 @@
 namespace App\Actions\Transfers;
 
 use App\Data\Transfers\UnitTransferInputData;
+use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
 use App\Models\TransferRoute;
 use App\Models\TransportCrewMember;
@@ -116,7 +117,7 @@ class SetUnitTransfer
                 'flight_number' => $flightNumber,
             ])
             ->log(__(':direction: :mode, :route at :time.', [
-                'direction' => $data->direction->label(),
+                'direction' => $data->direction->label(TransportMode::Road),
                 'mode' => $data->mode->label(),
                 'route' => $route->name,
                 'time' => substr($time, 0, 5),

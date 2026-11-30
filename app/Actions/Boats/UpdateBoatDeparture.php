@@ -2,7 +2,7 @@
 
 namespace App\Actions\Boats;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Models\BoatDeparture;
 use App\Models\ReservationUnit;
 use App\Models\TransportRoute;
@@ -36,7 +36,7 @@ class UpdateBoatDeparture
             $assistantIds = array_map('intval', Arr::pull($attributes, 'assistant_ids') ?? []);
             $oldPropertyTime = substr($boatDeparture->direction->propertyTime($boatDeparture), 0, 5);
 
-            $direction = BoatDirection::tryFrom((string) ($attributes['direction'] ?? $boatDeparture->direction->value));
+            $direction = TransportDirection::tryFrom((string) ($attributes['direction'] ?? $boatDeparture->direction->value));
 
             if ($direction !== $boatDeparture->direction && $this->boatTripUsage->isUsed($boatDeparture)) {
                 return BoatDepartureResult::refused(BoatDepartureResult::REFUSAL_DEPARTURE_IN_USE);
@@ -73,7 +73,7 @@ class UpdateBoatDeparture
                 $units = $this->boatTripUsage->upcomingUnits($boatDeparture, $this->boatTripUsage->businessDate($boatDeparture->property), lock: true);
 
                 if ($units->isNotEmpty()) {
-                    $column = $boatDeparture->direction === BoatDirection::In ? 'arrival_time' : 'departure_time';
+                    $column = $boatDeparture->direction === TransportDirection::In ? 'arrival_time' : 'departure_time';
 
                     ReservationUnit::query()->whereKey($units->modelKeys())->update([$column => $newPropertyTime.':00', 'updated_at' => now()]);
 

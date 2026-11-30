@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use Carbon\CarbonImmutable;
 use Database\Factories\UnitBoatTripFactory;
@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $property_id
  * @property int $reservation_unit_id
- * @property BoatDirection $direction
+ * @property TransportDirection $direction
  * @property TransportMode $mode Always boat: land transfers are the road legs of the same table.
  * @property BoatMode $charge_type
  * @property int|null $boat_departure_id What was booked.
@@ -52,7 +52,7 @@ class UnitBoatTrip extends Model
     protected function casts(): array
     {
         return [
-            'direction' => BoatDirection::class,
+            'direction' => TransportDirection::class,
             'mode' => TransportMode::class,
             'charge_type' => BoatMode::class,
             'ticked_at' => 'datetime',

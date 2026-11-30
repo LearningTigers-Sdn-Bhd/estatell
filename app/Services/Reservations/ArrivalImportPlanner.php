@@ -5,9 +5,10 @@ namespace App\Services\Reservations;
 use App\Data\Reservations\ArrivalImportRowData;
 use App\Data\Shared\BadgeData;
 use App\Enums\ArrivalImportOutcome;
-use App\Enums\BoatDirection;
 use App\Enums\BookingSourceType;
 use App\Enums\CompanyStatus;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
 use App\Models\BookingSource;
@@ -195,8 +196,8 @@ class ArrivalImportPlanner
             $problems[] = __(':source needs a company.', ['source' => $source->name]);
         }
 
-        [$boatInId, $boatInProblem] = $this->departure($context['departures'], BoatDirection::In, $value('boat_in'));
-        [$boatOutId, $boatOutProblem] = $this->departure($context['departures'], BoatDirection::Out, $value('boat_out'));
+        [$boatInId, $boatInProblem] = $this->departure($context['departures'], TransportDirection::In, $value('boat_in'));
+        [$boatOutId, $boatOutProblem] = $this->departure($context['departures'], TransportDirection::Out, $value('boat_out'));
         array_push($problems, ...array_filter([$boatInProblem, $boatOutProblem]));
 
         if ($outcome->isPastStay()) {
@@ -378,7 +379,7 @@ class ArrivalImportPlanner
      * @param  Collection<int, BoatDeparture>|null  $departures  Null when the property has no boats.
      * @return array{0: ?int, 1: ?string} The departure id and a problem.
      */
-    private function departure(?Collection $departures, BoatDirection $direction, string $value): array
+    private function departure(?Collection $departures, TransportDirection $direction, string $value): array
     {
         if ($value === '' || $departures === null || str_contains($value, 'OWN')) {
             return [null, null];
@@ -397,7 +398,7 @@ class ArrivalImportPlanner
             && (substr((string) $departure->leaves_at, 0, 5) === $time || substr($direction->propertyTime($departure), 0, 5) === $time));
 
         if ($match === null) {
-            return [null, __('No :direction departure at :time.', ['direction' => $direction->label(), 'time' => $time])];
+            return [null, __('No :direction departure at :time.', ['direction' => $direction->label(TransportMode::Boat), 'time' => $time])];
         }
 
         return [$match->id, null];

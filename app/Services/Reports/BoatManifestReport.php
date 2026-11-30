@@ -7,10 +7,11 @@ use App\Data\Reports\BoatManifestRow;
 use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportSection;
 use App\Data\Reports\ReportTotals;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\StayType;
 use App\Enums\Tone;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Models\BoatDeparture;
 use App\Models\Property;
@@ -48,7 +49,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
      */
     public function rows(Property $property, ReportFilters $filters, ?array $rowKeys = null): array
     {
-        $directions = $filters->bothDirections ? [BoatDirection::Out, BoatDirection::In] : [$filters->direction ?? BoatDirection::In];
+        $directions = $filters->bothDirections ? [TransportDirection::Out, TransportDirection::In] : [$filters->direction ?? TransportDirection::In];
         $keys = $rowKeys === null ? null : array_map(intval(...), $rowKeys);
         $rows = [];
         $positions = [];
@@ -63,7 +64,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
             }
 
             $tripByUnit = $trips->keyBy('reservation_unit_id');
-            $rooms = fn (array $unitIds): array => $direction === BoatDirection::In
+            $rooms = fn (array $unitIds): array => $direction === TransportDirection::In
                 ? $this->roomBox->assignmentsForUnits(array_values(array_map(intval(...), $unitIds)))
                 : $this->roomBox->lastNightAssignmentsForUnits(array_values(array_map(intval(...), $unitIds)));
 
@@ -76,7 +77,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
                 $rooms,
                 function (ReservationUnit $unit, ?string $room) use ($tripByUnit, $direction, $sailings, $extras, &$positions): BoatManifestRow {
                     $trip = $tripByUnit[$unit->id];
-                    $time = $direction === BoatDirection::In ? $unit->arrival_time : $unit->departure_time;
+                    $time = $direction === TransportDirection::In ? $unit->arrival_time : $unit->departure_time;
                     $sailing = $trip->charge_type === BoatMode::Scheduled ? $this->dateSailings->sailingOf($trip, $sailings, $extras) : null;
                     $positions[$trip->id] = $this->position($trip, $time, $sailing);
 
@@ -92,15 +93,15 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
                     ->where('stay_type', StayType::Overnight->value)
                     ->whereDoesntHave('boatTrips', fn ($trips) => $trips->where('direction', $direction->value))
                     ->when($keys !== null, fn ($query) => $query->whereIn('id', array_map(
-                        fn (int $key): int => intdiv(-$key - ($direction === BoatDirection::Out ? 1 : 0), 2),
-                        array_values(array_filter($keys, fn (int $key): bool => $key < 0 && (-$key % 2 === 1) === ($direction === BoatDirection::Out))),
+                        fn (int $key): int => intdiv(-$key - ($direction === TransportDirection::Out ? 1 : 0), 2),
+                        array_values(array_filter($keys, fn (int $key): bool => $key < 0 && (-$key % 2 === 1) === ($direction === TransportDirection::Out))),
                     )))
                     ->orderBy('id'),
                 null,
                 $rooms,
                 function (ReservationUnit $unit, ?string $room) use ($direction, &$positions): BoatManifestRow {
                     $row = BoatManifestRow::notSet($unit, $direction, $room);
-                    $positions[$row->key] = [3, $direction->value, $direction === BoatDirection::In ? $unit->arrival_time : $unit->departure_time, $unit->id];
+                    $positions[$row->key] = [3, $direction->value, $direction === TransportDirection::In ? $unit->arrival_time : $unit->departure_time, $unit->id];
 
                     return $row;
                 },
@@ -166,7 +167,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
         }
 
         $prefix = fn (BoatManifestRow $row): string => $filters->bothDirections
-            ? BoatDirection::from($row->direction)->label().' · '
+            ? TransportDirection::from($row->direction)->label(TransportMode::Boat).' · '
             : '';
 
         return array_values(array_map(function (array $group) use ($prefix): ReportSection {
@@ -265,7 +266,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
      */
     public function printData(Property $property, ReportFilters $filters, array $rows): array
     {
-        $directions = $filters->bothDirections ? [BoatDirection::Out, BoatDirection::In] : [$filters->direction ?? BoatDirection::In];
+        $directions = $filters->bothDirections ? [TransportDirection::Out, TransportDirection::In] : [$filters->direction ?? TransportDirection::In];
         $sailings = collect($this->dateSailings->forDate($property, CarbonImmutable::parse($filters->from)))
             ->flatten()
             ->merge($this->dateSailings->extras($property, CarbonImmutable::parse($filters->from)))
@@ -274,7 +275,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
             ->values();
         $departures = BoatDeparture::query()
             ->where('property_id', $property->id)
-            ->whereIn('direction', array_map(fn (BoatDirection $direction): string => $direction->value, $directions))
+            ->whereIn('direction', array_map(fn (TransportDirection $direction): string => $direction->value, $directions))
             ->orderBy('leaves_at')
             ->orderBy('id')
             ->get();
@@ -342,7 +343,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
     private function printSection(string $kind, string $heading, ?string $jetty, array $rows, ?string $boat, array $crew): array
     {
         return [
-            'band' => BoatDirection::tryFrom($kind)?->label() ?? match ($kind) {
+            'band' => TransportDirection::tryFrom($kind)?->label(TransportMode::Boat) ?? match ($kind) {
                 'other' => __('In or out'),
                 'job' => __('No guests'),
                 default => __('Boat not set'),
@@ -370,7 +371,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
      *
      * @return Collection<int, UnitBoatTrip>
      */
-    private function trips(Property $property, string $date, BoatDirection $direction): Collection
+    private function trips(Property $property, string $date, TransportDirection $direction): Collection
     {
         return UnitBoatTrip::query()
             ->with('boatDeparture')

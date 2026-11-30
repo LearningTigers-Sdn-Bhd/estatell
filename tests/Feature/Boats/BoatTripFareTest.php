@@ -7,13 +7,13 @@ use App\Actions\Boats\SetBoatTrips;
 use App\Actions\FrontDesk\CancelUnit;
 use App\Data\Boats\BoatTripData;
 use App\Enums\AgeBandPricing;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\PolicyScope;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionCategory;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
@@ -75,8 +75,8 @@ function fareTripSetup(): array
         'child' => $child,
         'reservation' => $reservation,
         'unit' => fareMakeUnit($reservation),
-        'in' => fareMakeDeparture($property, BoatDirection::In, '09:00', '09:45', $fare),
-        'out' => fareMakeDeparture($property, BoatDirection::Out, '12:00', '12:45', $fare),
+        'in' => fareMakeDeparture($property, TransportDirection::In, '09:00', '09:45', $fare),
+        'out' => fareMakeDeparture($property, TransportDirection::Out, '12:00', '12:45', $fare),
     ];
 }
 
@@ -93,7 +93,7 @@ function fareMakeItem(Property $property, string $name, string $amount, bool $ac
     return $item->refresh();
 }
 
-function fareMakeDeparture(Property $property, BoatDirection $direction, string $leavesAt, string $arrivesAt, ?ChargeItem $fare): BoatDeparture
+function fareMakeDeparture(Property $property, TransportDirection $direction, string $leavesAt, string $arrivesAt, ?ChargeItem $fare): BoatDeparture
 {
     return BoatDeparture::factory()->for($property)->create([
         'direction' => $direction,
@@ -134,7 +134,7 @@ function fareMakeUnit(Reservation $reservation, array $attributes = []): Reserva
     return $unit;
 }
 
-function fareSetTrip(array $setup, ReservationUnit $unit, BoatDirection $direction, BoatMode $mode, ?int $departureId = null, ?string $time = null): BoatTripResult
+function fareSetTrip(array $setup, ReservationUnit $unit, TransportDirection $direction, BoatMode $mode, ?int $departureId = null, ?string $time = null): BoatTripResult
 {
     return app(SetBoatTrip::class)($setup['owner'], $unit, new BoatTripData($direction, $mode, $departureId, $time));
 }
@@ -148,7 +148,7 @@ function fareRows(ReservationUnit $unit): Collection
 test('a scheduled boat in with a fare adds an adult row and a child row, both linked to the trip', function () {
     $setup = fareTripSetup();
 
-    expect(fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $setup['in']->id)->isRefused())->toBeFalse();
+    expect(fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $setup['in']->id)->isRefused())->toBeFalse();
 
     $rows = fareRows($setup['unit']);
     $trip = UnitBoatTrip::query()->where('reservation_unit_id', $setup['unit']->id)->sole();
@@ -163,11 +163,11 @@ test('a scheduled boat in with a fare adds an adult row and a child row, both li
 
 test('no departure fare, a charter and an own boat add no fare rows and no links', function () {
     $setup = fareTripSetup();
-    $noFare = fareMakeDeparture($setup['property'], BoatDirection::In, '07:00', '07:45', null);
+    $noFare = fareMakeDeparture($setup['property'], TransportDirection::In, '07:00', '07:45', null);
 
-    fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $noFare->id);
-    fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Charter, null, '10:30');
-    fareSetTrip($setup, $setup['unit'], BoatDirection::Out, BoatMode::Own, null, '11:30');
+    fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $noFare->id);
+    fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Charter, null, '10:30');
+    fareSetTrip($setup, $setup['unit'], TransportDirection::Out, BoatMode::Own, null, '11:30');
 
     expect(fareRows($setup['unit']))->toHaveCount(0)
         ->and(BoatTripAddOn::query()->count())->toBe(0)
@@ -178,7 +178,7 @@ test('a package plan that includes the fare adds no fare rows, and the trip is s
     $setup = fareTripSetup();
     RatePlanInclusion::factory()->create(['rate_plan_id' => $setup['unit']->rate_plan_id, 'charge_item_id' => $setup['fare']->id]);
 
-    expect(fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $setup['in']->id)->isRefused())->toBeFalse();
+    expect(fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $setup['in']->id)->isRefused())->toBeFalse();
 
     expect(fareRows($setup['unit']))->toHaveCount(0)
         ->and(UnitBoatTrip::query()->where('reservation_unit_id', $setup['unit']->id)->count())->toBe(1);
@@ -186,14 +186,14 @@ test('a package plan that includes the fare adds no fare rows, and the trip is s
 
 test('changing the departure replaces the unposted fare rows and links the new ones to the same trip', function () {
     $setup = fareTripSetup();
-    fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $setup['in']->id);
+    fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $setup['in']->id);
     $oldIds = fareRows($setup['unit'])->pluck('id')->all();
     $tripId = UnitBoatTrip::query()->where('reservation_unit_id', $setup['unit']->id)->sole()->id;
 
     $ferry = fareMakeItem($setup['property'], 'Ferry', '20.00');
-    $later = fareMakeDeparture($setup['property'], BoatDirection::In, '13:00', '13:45', $ferry);
+    $later = fareMakeDeparture($setup['property'], TransportDirection::In, '13:00', '13:45', $ferry);
 
-    expect(fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $later->id)->isRefused())->toBeFalse();
+    expect(fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $later->id)->isRefused())->toBeFalse();
 
     $rows = fareRows($setup['unit']);
 
@@ -207,9 +207,9 @@ test('changing the departure replaces the unposted fare rows and links the new o
 
 test('clearing a trip removes its unposted fare rows and links, keeps the unit time and logs it', function () {
     $setup = fareTripSetup();
-    fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $setup['in']->id);
+    fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $setup['in']->id);
 
-    $result = app(ClearBoatTrip::class)($setup['owner'], $setup['unit'], BoatDirection::In);
+    $result = app(ClearBoatTrip::class)($setup['owner'], $setup['unit'], TransportDirection::In);
 
     expect($result->isRefused())->toBeFalse()
         ->and(fareRows($setup['unit']))->toHaveCount(0)
@@ -221,12 +221,12 @@ test('clearing a trip removes its unposted fare rows and links, keeps the unit t
 
 test('a posted fare row is kept on change, its link stays, and the save toast warns to reverse it on the folio', function () {
     $setup = fareTripSetup();
-    fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $setup['in']->id);
+    fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $setup['in']->id);
     $posted = fareRows($setup['unit'])->first();
     $posted->forceFill(['folio_line_id' => FolioLine::factory()->create()->id])->save();
 
     $ferry = fareMakeItem($setup['property'], 'Ferry', '20.00');
-    $later = fareMakeDeparture($setup['property'], BoatDirection::In, '13:00', '13:45', $ferry);
+    $later = fareMakeDeparture($setup['property'], TransportDirection::In, '13:00', '13:45', $ferry);
 
     $this->actingAs($setup['owner'])
         ->put(route('reservations.units.boat-trips.set', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id, 'unit' => $setup['unit']->id, 'direction' => 'in']), [
@@ -250,7 +250,7 @@ test('a boat out set on a checked in unit gets the business date as its fare ser
     $setup = fareTripSetup();
     $checkedIn = fareMakeUnit($setup['reservation'], ['status' => UnitStatus::CheckedIn]);
 
-    expect(fareSetTrip($setup, $checkedIn, BoatDirection::Out, BoatMode::Scheduled, $setup['out']->id)->isRefused())->toBeFalse();
+    expect(fareSetTrip($setup, $checkedIn, TransportDirection::Out, BoatMode::Scheduled, $setup['out']->id)->isRefused())->toBeFalse();
 
     $rows = fareRows($checkedIn);
 
@@ -262,7 +262,7 @@ test('a refused fare refuses the trip with fare_not_found on the departure field
     $setup = fareTripSetup();
     $setup['fare']->update(['active' => false]);
 
-    expect(fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $setup['in']->id)->refusal)->toBe(BoatTripResult::REFUSAL_FARE_NOT_FOUND);
+    expect(fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $setup['in']->id)->refusal)->toBe(BoatTripResult::REFUSAL_FARE_NOT_FOUND);
 
     $this->actingAs($setup['owner'])
         ->put(route('reservations.units.boat-trips.set', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id, 'unit' => $setup['unit']->id, 'direction' => 'in']), [
@@ -279,10 +279,10 @@ test('a refused fare refuses the trip with fare_not_found on the departure field
 
 test('a setting that changes nothing keeps the fare rows as they are and logs nothing', function () {
     $setup = fareTripSetup();
-    fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $setup['in']->id);
+    fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $setup['in']->id);
     $before = fareRows($setup['unit'])->pluck('id')->all();
 
-    expect(fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $setup['in']->id)->isRefused())->toBeFalse();
+    expect(fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $setup['in']->id)->isRefused())->toBeFalse();
 
     expect(fareRows($setup['unit'])->pluck('id')->all())->toBe($before)
         ->and(Activity::query()->where('event', 'reservation.boat_trip_set')->count())->toBe(1);
@@ -292,7 +292,7 @@ test('a boat out on a checked out unit is refused and adds no fare rows', functi
     $setup = fareTripSetup();
     $checkedOut = fareMakeUnit($setup['reservation'], ['status' => UnitStatus::CheckedOut]);
 
-    expect(fareSetTrip($setup, $checkedOut, BoatDirection::Out, BoatMode::Scheduled, $setup['out']->id)->refusal)->toBe(BoatTripResult::REFUSAL_UNIT_NOT_OPEN)
+    expect(fareSetTrip($setup, $checkedOut, TransportDirection::Out, BoatMode::Scheduled, $setup['out']->id)->refusal)->toBe(BoatTripResult::REFUSAL_UNIT_NOT_OPEN)
         ->and(fareRows($checkedOut))->toHaveCount(0)
         ->and(BoatTripAddOn::query()->count())->toBe(0);
 });
@@ -329,7 +329,7 @@ function fareBookingSetup(): array
         'plan' => $plan,
         'guest' => Guest::factory()->create(['property_id' => $property->id, 'full_name' => 'Tan Wei Ming', 'phone' => '+60123456789']),
         'fare' => $fare,
-        'in' => fareMakeDeparture($property, BoatDirection::In, '09:00', '09:45', $fare),
+        'in' => fareMakeDeparture($property, TransportDirection::In, '09:00', '09:45', $fare),
     ];
 }
 
@@ -377,8 +377,8 @@ test('set boats adds the fares of every unit it changes, and a refused fare on o
     $setup = fareTripSetup();
     $second = fareMakeUnit($setup['reservation']);
     $changes = [
-        $setup['unit']->id => ['in' => new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $setup['in']->id)],
-        $second->id => ['in' => new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $setup['in']->id)],
+        $setup['unit']->id => ['in' => new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $setup['in']->id)],
+        $second->id => ['in' => new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $setup['in']->id)],
     ];
 
     expect(app(SetBoatTrips::class)($setup['owner'], $setup['reservation'], $changes)->isRefused())->toBeFalse()
@@ -392,8 +392,8 @@ test('set boats adds the fares of every unit it changes, and a refused fare on o
     $second->update(['arrival_time' => '15:00:00']);
 
     $refusedFare = fareMakeItem($setup['property'], 'Ferry', '20.00', active: false);
-    $refused = fareMakeDeparture($setup['property'], BoatDirection::In, '13:00', '13:45', $refusedFare);
-    $changes[$second->id] = ['in' => new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $refused->id)];
+    $refused = fareMakeDeparture($setup['property'], TransportDirection::In, '13:00', '13:45', $refusedFare);
+    $changes[$second->id] = ['in' => new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $refused->id)];
 
     $result = app(SetBoatTrips::class)($setup['owner'], $setup['reservation'], $changes);
 
@@ -408,7 +408,7 @@ test('set boats adds the fares of every unit it changes, and a refused fare on o
 test('cancelling a unit with remove add-ons removes its fare rows and their links', function () {
     $setup = fareTripSetup();
     RoomRevenuePolicy::factory()->for($setup['property'])->fixed('75.00')->forCode(SystemTransactionCode::CancellationRevenue, PolicyScope::WholeStay)->create();
-    fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $setup['in']->id);
+    fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $setup['in']->id);
     expect(BoatTripAddOn::query()->count())->toBe(2);
 
     app(CancelUnit::class)($setup['owner'], $setup['unit'], true, 'Guest cancelled', null, true);
@@ -422,7 +422,7 @@ test('a room that already has the fare item as its own add-on is not charged aga
     $setup = fareTripSetup();
     UnitAddOn::factory()->create(['reservation_unit_id' => $setup['unit']->id, 'charge_item_id' => $setup['fare']->id, 'quantity' => 2, 'unit_amount' => '35.00']);
 
-    fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $setup['in']->id);
+    fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $setup['in']->id);
 
     expect(UnitAddOn::query()->where('reservation_unit_id', $setup['unit']->id)->count())->toBe(1)
         ->and(BoatTripAddOn::query()->count())->toBe(0);
@@ -430,8 +430,8 @@ test('a room that already has the fare item as its own add-on is not charged aga
 
 test('a boat fare names its direction on the folio, after the age group, and a plain add-on keeps its name', function () {
     $setup = fareTripSetup();
-    fareSetTrip($setup, $setup['unit'], BoatDirection::In, BoatMode::Scheduled, $setup['in']->id);
-    fareSetTrip($setup, $setup['unit'], BoatDirection::Out, BoatMode::Scheduled, $setup['out']->id);
+    fareSetTrip($setup, $setup['unit'], TransportDirection::In, BoatMode::Scheduled, $setup['in']->id);
+    fareSetTrip($setup, $setup['unit'], TransportDirection::Out, BoatMode::Scheduled, $setup['out']->id);
     $towel = fareMakeItem($setup['property'], 'Extra towel', '5.00');
     UnitAddOn::factory()->create(['reservation_unit_id' => $setup['unit']->id, 'charge_item_id' => $towel->id, 'quantity' => 1, 'unit_amount' => '5.00', 'service_date' => null]);
     $names = UnitAddOn::query()

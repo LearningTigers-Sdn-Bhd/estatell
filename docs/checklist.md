@@ -1225,12 +1225,12 @@ Transportation (decided 2026-11-30): Boats and Land transfers become one module 
 - [x] `refactor(transportation): rename boat trips to legs` — `unit_boat_trips` and `boat_trip_add_ons` renamed `unit_transport_legs` and `unit_transport_leg_add_ons` (ids kept); `UnitBoatTrip` and `BoatTripAddOn` read the new tables, and the raw queries in the boat Actions and Services follow. Tests: `tests/Feature/Transportation/TransportLegsMigrationTest.php`.
 - [x] `refactor(transportation): give legs a mode and a charge type` — the boat `mode` column renamed `charge_type` (still `BoatMode`), a new `mode` (`TransportMode`, boat on every row, the `UnitBoatTrip` default) with its CHECK, and UNIQUE (reservation_unit_id, mode, direction). Request fields, `BoatTripData` and activity properties keep `mode`. Tests: `tests/Feature/Transportation/TransportLegsMigrationTest.php`.
 - [x] `refactor(transportation): move transfers onto legs` — `unit_transfers` and `unit_transfer_add_ons` copied into `unit_transport_legs` (mode road, the transfer mode as `charge_type`, new ids, counts checked) and `unit_transport_leg_add_ons`, whose link column becomes `unit_transport_leg_id`; the legs get `transfer_route_id`, `pickup_time`, `flight_number`, `bags` and `transport_run_id`, the charge type CHECK by mode and `unit_transport_legs_shape_check`. `UnitBoatTrip` and `UnitTransfer` each read their own mode (a global scope). Tests: `tests/Feature/Transportation/TransportLegsMigrationTest.php`.
-- [ ] `refactor(transportation): one charge type and one direction enum`
+- [x] `refactor(transportation): one direction enum` — `TransportDirection` replaces `BoatDirection` and `TransferDirection` (values unchanged); `label(TransportMode)` says "Boat in" or "Transfer in", and `options(TransportMode)`. The charge type enum moved to the Transport tab item, which rebuilds the fields that send it (decided 2026-11-30).
 - [ ] `refactor(transportation): rename the leg and run columns`
 - [ ] `feat(transportation): one feature with Boats and Land transfers`
 - [ ] `feat(transportation): Settings › Transportation`
 - [ ] `feat(transportation): the Today list and Runs board`
-- [ ] `feat(transportation): the reservation Transport tab`
+- [ ] `feat(transportation): the reservation Transport tab` — with `TransportChargeType` (per_person, private, included, own) replacing `BoatMode` and `TransferMode`: a data migration, the request values, the frontend and old activity log values
 - [ ] `feat(transportation): legs on the booking form and the portal`
 - [ ] `docs(transportation): fold the old boat and transfer docs into the module docs`
 

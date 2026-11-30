@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Enums\BoatDirection;
 use App\Enums\SailingKind;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\Property;
@@ -26,7 +26,7 @@ class TransportRunFactory extends Factory
             'property_id' => Property::factory(),
             'date' => '2026-10-20',
             'kind' => SailingKind::Guests,
-            'direction' => BoatDirection::In,
+            'direction' => TransportDirection::In,
             'boat_departure_id' => BoatDeparture::factory(),
             'leaves_at' => null,
             'arrives_at' => null,

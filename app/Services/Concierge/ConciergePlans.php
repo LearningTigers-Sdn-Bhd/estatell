@@ -4,8 +4,8 @@ namespace App\Services\Concierge;
 
 use App\Data\Concierge\ConciergePlanData;
 use App\Enums\FacilityBookingStatus;
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use App\Features\Facilities;
 use App\Features\Transfers;
 use App\Models\FacilityBooking;
@@ -68,7 +68,7 @@ class ConciergePlans
 
     private function transfer(ReservationUnit $stay, UnitTransfer $transfer): ConciergePlanData
     {
-        $isIn = $transfer->direction === TransferDirection::In;
+        $isIn = $transfer->direction === TransportDirection::In;
         $place = $transfer->transferRoute->place;
 
         return new ConciergePlanData(

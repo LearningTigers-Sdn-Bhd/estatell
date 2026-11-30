@@ -12,8 +12,8 @@ use App\Data\Boats\BoatDepartureData;
 use App\Data\Boats\BoatFareData;
 use App\Data\Meals\MealPeriodData;
 use App\Data\Property\CurrencyData;
-use App\Enums\BoatDirection;
 use App\Enums\TransactionCategory;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\BoatDepartureRequest;
@@ -90,7 +90,7 @@ class BoatDepartureController extends Controller
                 ->get()
                 ->map(fn (TransportCrewMember $crewMember): BoatCrewMemberData => BoatCrewMemberData::fromModel($crewMember))
                 ->all(),
-            'directions' => BoatDirection::options(),
+            'directions' => TransportDirection::options(TransportMode::Boat),
             'currency' => CurrencyData::forProperty($property),
         ]);
     }
@@ -124,7 +124,7 @@ class BoatDepartureController extends Controller
 
         if ($isActive !== $wasActive) {
             $time = substr($boatDeparture->leaves_at, 0, 5);
-            $direction = Str::lower($boatDeparture->direction->label());
+            $direction = Str::lower($boatDeparture->direction->label(TransportMode::Boat));
             $message = $isActive
                 ? __(':time :direction is available.', ['time' => $time, 'direction' => $direction])
                 : __(':time :direction is unavailable.', ['time' => $time, 'direction' => $direction]);

@@ -5,7 +5,6 @@ require_once __DIR__.'/../Support/DayUseSetup.php';
 use App\Actions\Catalogues\UpdateDayUseTaxes;
 use App\Actions\FrontDesk\CheckOutAsDayUse;
 use App\Data\Reservations\CheckOutCollectData;
-use App\Enums\BoatDirection;
 use App\Enums\ChargingUnit;
 use App\Enums\FolioStatus;
 use App\Enums\HousekeepingStatus;
@@ -14,6 +13,7 @@ use App\Enums\InclusionStart;
 use App\Enums\PermissionEnum;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Events\ReservationChanged;
 use App\Models\BoatDeparture;
@@ -519,7 +519,7 @@ test('the quote prices whole minutes and ignores seconds', function () {
 
 test('an overnight checkout as day use takes the Boat out trip off its sailing and keeps the block end as the departure time', function () {
     $s = overnightDayUseCheckout();
-    $departure = BoatDeparture::factory()->for($s['property'])->create(['direction' => BoatDirection::Out, 'leaves_at' => '08:00', 'arrives_at' => '08:30']);
+    $departure = BoatDeparture::factory()->for($s['property'])->create(['direction' => TransportDirection::Out, 'leaves_at' => '08:00', 'arrives_at' => '08:30']);
     $sailing = TransportRun::factory()->forDeparture($departure)->create(['date' => $s['unit']->departure_date->toDateString()]);
     $trip = UnitBoatTrip::factory()->out()->create(['property_id' => $s['property']->id, 'reservation_unit_id' => $s['unit']->id, 'boat_departure_id' => $departure->id, 'boat_sailing_id' => $sailing->id, 'ticked_at' => now(), 'ticked_by' => $s['user']->id]);
 

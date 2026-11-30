@@ -5,8 +5,8 @@ namespace App\Services\Transfers;
 use App\Data\Transfers\TransferRouteData;
 use App\Data\Transfers\UnitTransferRowData;
 use App\Enums\PermissionEnum;
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Models\Property;
 use App\Models\ReservationUnit;
@@ -48,7 +48,7 @@ class ReservationTransfers
                 continue;
             }
 
-            foreach (TransferDirection::cases() as $direction) {
+            foreach (TransportDirection::cases() as $direction) {
                 $transfer = $transfers->get($unit->id.'-'.$direction->value);
 
                 if ($transfer === null && in_array($unit->status, [UnitStatus::Cancelled, UnitStatus::NoShow], true)) {

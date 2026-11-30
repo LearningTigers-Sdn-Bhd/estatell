@@ -3,7 +3,8 @@
 namespace App\Services\Boats;
 
 use App\Data\Boats\BoatTripData;
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Features\Boats;
 use App\Models\Property;
 use App\Models\Reservation;
@@ -38,11 +39,11 @@ class CopyableBoatTrips
             ->where('reservation_unit_id', $first->id)
             ->with('boatDeparture')
             ->get()
-            ->sortBy(fn (UnitBoatTrip $trip): int => $trip->direction === BoatDirection::In ? 0 : 1);
+            ->sortBy(fn (UnitBoatTrip $trip): int => $trip->direction === TransportDirection::In ? 0 : 1);
 
         foreach ($trips as $trip) {
             if (! $trip->charge_type->needsDeparture()) {
-                $time = substr($trip->direction === BoatDirection::In ? $first->arrival_time : $first->departure_time, 0, 5);
+                $time = substr($trip->direction === TransportDirection::In ? $first->arrival_time : $first->departure_time, 0, 5);
                 $result['trips'][] = new BoatTripData($trip->direction, $trip->charge_type, null, $time, $trip->note);
 
                 continue;
@@ -52,8 +53,8 @@ class CopyableBoatTrips
 
             if ($departure === null || ! $departure->active) {
                 $result['skipped'][] = $departure === null
-                    ? $trip->direction->label()
-                    : $trip->direction->label().' '.substr($departure->leaves_at, 0, 5);
+                    ? $trip->direction->label(TransportMode::Boat)
+                    : $trip->direction->label(TransportMode::Boat).' '.substr($departure->leaves_at, 0, 5);
 
                 continue;
             }

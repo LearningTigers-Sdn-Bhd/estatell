@@ -4,10 +4,11 @@ namespace App\Services\Reservations;
 
 use App\Data\Reservations\ReservationActivityData;
 use App\Enums\BillingMode;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\CollectedTaxesPayer;
 use App\Enums\RemarkKind;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\ChargeItem;
 use App\Models\Guest;
 use App\Models\MarketSegment;
@@ -133,12 +134,12 @@ class ReservationActivityLog
             ]),
             'reservation.boat_trip_set' => $this->boatTripSetText($properties),
             'reservation.boat_trip_ticked' => $properties->get('ticked')
-                ? __(':direction: ticked on the manifest.', ['direction' => BoatDirection::from((string) $properties->get('direction'))->label()])
-                : __(':direction: tick removed on the manifest.', ['direction' => BoatDirection::from((string) $properties->get('direction'))->label()]),
+                ? __(':direction: ticked on the manifest.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat)])
+                : __(':direction: tick removed on the manifest.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat)]),
             'reservation.boat_trip_moved' => $properties->get('boat') === null
-                ? __(':direction: moved to the :time boat.', ['direction' => BoatDirection::from((string) $properties->get('direction'))->label(), 'time' => $properties->get('boat_time')])
-                : __(':direction: moved to :boat (:time).', ['direction' => BoatDirection::from((string) $properties->get('direction'))->label(), 'boat' => $properties->get('boat'), 'time' => $properties->get('boat_time')]),
-            'reservation.boat_trip_cleared' => __(':direction: not set.', ['direction' => BoatDirection::from((string) $properties->get('direction'))->label()]),
+                ? __(':direction: moved to the :time boat.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat), 'time' => $properties->get('boat_time')])
+                : __(':direction: moved to :boat (:time).', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat), 'boat' => $properties->get('boat'), 'time' => $properties->get('boat_time')]),
+            'reservation.boat_trip_cleared' => __(':direction: not set.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat)]),
             default => (string) $activity->description,
         };
 
@@ -167,7 +168,7 @@ class ReservationActivityLog
      */
     private function boatTripSetText(Collection $properties): string
     {
-        $direction = BoatDirection::from((string) $properties->get('direction'))->label();
+        $direction = TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat);
         $mode = BoatMode::from((string) $properties->get('mode'));
         $pickup = (string) $properties->get('pickup_point');
 

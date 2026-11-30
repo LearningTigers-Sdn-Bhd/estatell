@@ -2,7 +2,7 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Models\BoatDeparture;
 use App\Models\Property;
@@ -75,7 +75,7 @@ class BoatTripUsage
      */
     private function sailingWithOwnTime(BoatDeparture $boatDeparture): Closure
     {
-        $timeColumn = $boatDeparture->direction === BoatDirection::In ? 'arrives_at' : 'leaves_at';
+        $timeColumn = $boatDeparture->direction === TransportDirection::In ? 'arrives_at' : 'leaves_at';
         $dateColumn = $boatDeparture->direction->tripDateColumn();
 
         return function ($query) use ($timeColumn, $dateColumn): void {
@@ -111,7 +111,7 @@ class BoatTripUsage
     {
         $counts = [];
 
-        foreach (BoatDirection::cases() as $direction) {
+        foreach (TransportDirection::cases() as $direction) {
             $rows = DB::table('unit_transport_legs')
                 ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')
                 ->where('unit_transport_legs.property_id', $property->id)

@@ -2,8 +2,8 @@
 
 namespace App\Data\Boats;
 
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
 use App\Models\UnitBoatTrip;
 use Illuminate\Support\Collection;
@@ -20,7 +20,7 @@ use Spatie\LaravelData\Data;
 class UnitBoatTripData extends Data
 {
     public function __construct(
-        public BoatDirection $direction,
+        public TransportDirection $direction,
         public BoatMode $mode,
         public string $modeLabel,
         public ?int $boatDepartureId,
@@ -36,7 +36,7 @@ class UnitBoatTripData extends Data
      *
      * @param  Collection<int, UnitBoatTrip>  $trips
      */
-    public static function forDirection(Collection $trips, BoatDirection $direction, ReservationUnit $unit): ?self
+    public static function forDirection(Collection $trips, TransportDirection $direction, ReservationUnit $unit): ?self
     {
         $trip = $trips->first(fn (UnitBoatTrip $trip): bool => $trip->direction === $direction);
 
@@ -46,7 +46,7 @@ class UnitBoatTripData extends Data
 
         $departure = $trip->boatDeparture;
         $available = $departure !== null && $departure->active;
-        $time = $trip->charge_type->needsDeparture() ? null : substr($direction === BoatDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
+        $time = $trip->charge_type->needsDeparture() ? null : substr($direction === TransportDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
 
         $parts = [$trip->charge_type->label()];
 

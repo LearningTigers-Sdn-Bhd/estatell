@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use Carbon\CarbonImmutable;
 use Database\Factories\TransferRouteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $property_id
- * @property TransferDirection $direction
+ * @property TransportDirection $direction
  * @property string $name
  * @property string $place Where the guest is picked up (In) or dropped (Out).
  * @property int|null $minutes
@@ -35,7 +35,7 @@ class TransferRoute extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['direction' => TransferDirection::class, 'minutes' => 'integer', 'active' => 'boolean'];
+        return ['direction' => TransportDirection::class, 'minutes' => 'integer', 'active' => 'boolean'];
     }
 
     /** @return BelongsTo<Property, $this> */

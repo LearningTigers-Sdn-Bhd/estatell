@@ -2,8 +2,8 @@
 
 use App\Enums\ChargingUnit;
 use App\Enums\SystemTransactionCode;
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use App\Features\Transfers;
 use App\Models\ChargeItem;
 use App\Models\Reservation;
@@ -51,8 +51,8 @@ test('the agent sets the road transfers when booking, for every room, and the pr
     $units = Reservation::query()->sole()->units()->get();
 
     expect($units)->toHaveCount(2)
-        ->and(UnitTransfer::query()->where('direction', TransferDirection::In)->where('charge_type', TransferMode::Private)->count())->toBe(2)
-        ->and(UnitTransfer::query()->where('direction', TransferDirection::Out)->count())->toBe(2)
+        ->and(UnitTransfer::query()->where('direction', TransportDirection::In)->where('charge_type', TransferMode::Private)->count())->toBe(2)
+        ->and(UnitTransfer::query()->where('direction', TransportDirection::Out)->count())->toBe(2)
         ->and(UnitAddOn::query()->where('charge_item_id', $setup['van']->id)->count())->toBe(2);
 });
 

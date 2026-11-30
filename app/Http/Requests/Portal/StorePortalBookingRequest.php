@@ -5,9 +5,9 @@ namespace App\Http\Requests\Portal;
 use App\Data\Boats\BoatTripData;
 use App\Data\Portal\NewPortalBookingData;
 use App\Data\Portal\NewPortalGuestData;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\IdentityDocumentType;
+use App\Enums\TransportDirection;
 use App\Http\Requests\Guests\GuestProfileRules;
 use App\Http\Requests\Transfers\TransferPickRules;
 use App\Models\Property;
@@ -134,7 +134,7 @@ class StorePortalBookingRequest extends PortalOffersRequest
     {
         $trips = [];
 
-        foreach ([['boat_in', BoatDirection::In], ['boat_out', BoatDirection::Out]] as [$field, $direction]) {
+        foreach ([['boat_in', TransportDirection::In], ['boat_out', TransportDirection::Out]] as [$field, $direction]) {
             $trip = $this->validated($field);
 
             if (is_array($trip)) {

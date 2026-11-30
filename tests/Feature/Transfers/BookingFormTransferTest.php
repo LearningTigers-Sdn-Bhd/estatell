@@ -2,8 +2,8 @@
 
 use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use App\Features\Transfers;
 use App\Models\ChargeItem;
 use App\Models\Guest;
@@ -88,8 +88,8 @@ test('the booking form sets the transfer in and out on every room, with the shar
     expect($units)->toHaveCount(2);
 
     foreach ($units as $unit) {
-        $in = $unit->transfers->firstWhere('direction', TransferDirection::In);
-        $out = $unit->transfers->firstWhere('direction', TransferDirection::Out);
+        $in = $unit->transfers->firstWhere('direction', TransportDirection::In);
+        $out = $unit->transfers->firstWhere('direction', TransportDirection::Out);
 
         expect($in->charge_type)->toBe(TransferMode::Shared)
             ->and($in->pickup_time)->toStartWith('14:35')

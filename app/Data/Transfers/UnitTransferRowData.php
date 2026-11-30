@@ -2,8 +2,9 @@
 
 namespace App\Data\Transfers;
 
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
 use App\Models\TransportCrewMember;
 use App\Models\UnitTransfer;
@@ -19,7 +20,7 @@ class UnitTransferRowData extends Data
     public function __construct(
         public int $unitId,
         public string $unitLabel,
-        public TransferDirection $direction,
+        public TransportDirection $direction,
         public string $directionLabel,
         public string $date,
         public ?TransferMode $mode,
@@ -35,7 +36,7 @@ class UnitTransferRowData extends Data
         public bool $canEdit,
     ) {}
 
-    public static function fromUnit(ReservationUnit $unit, string $unitLabel, TransferDirection $direction, ?UnitTransfer $transfer, bool $canEdit): self
+    public static function fromUnit(ReservationUnit $unit, string $unitLabel, TransportDirection $direction, ?UnitTransfer $transfer, bool $canEdit): self
     {
         $driver = $transfer?->transportRun?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge);
 
@@ -43,8 +44,8 @@ class UnitTransferRowData extends Data
             unitId: $unit->id,
             unitLabel: $unitLabel,
             direction: $direction,
-            directionLabel: $direction->label(),
-            date: ($direction === TransferDirection::In ? $unit->arrival_date : $unit->departure_date)->toDateString(),
+            directionLabel: $direction->label(TransportMode::Road),
+            date: ($direction === TransportDirection::In ? $unit->arrival_date : $unit->departure_date)->toDateString(),
             mode: $transfer?->charge_type,
             modeLabel: $transfer?->charge_type->label(),
             routeId: $transfer?->transfer_route_id,

@@ -3,8 +3,8 @@
 namespace App\Services\Boats;
 
 use App\Actions\Boats\BoatTripResult;
-use App\Enums\BoatDirection;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
 
 /**
@@ -17,7 +17,7 @@ class BoatTripAccess
      * The refusal code `SetBoatTrip` and `ClearBoatTrip` return for the unit, or null when it can take the trip. A day use
      * unit has no boat trips, because its times are its start and end.
      */
-    public function refusalFor(ReservationUnit $unit, BoatDirection $direction): ?string
+    public function refusalFor(ReservationUnit $unit, TransportDirection $direction): ?string
     {
         if ($unit->stay_type === StayType::DayUse) {
             return BoatTripResult::REFUSAL_DAY_USE;

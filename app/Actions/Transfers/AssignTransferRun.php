@@ -2,6 +2,7 @@
 
 namespace App\Actions\Transfers;
 
+use App\Enums\TransportMode;
 use App\Models\Property;
 use App\Models\UnitTransfer;
 use App\Models\User;
@@ -53,7 +54,7 @@ class AssignTransferRun
                                 'from' => $from,
                                 'to' => $pickupTime,
                             ])
-                            ->log(__(':direction pick-up time :from → :to.', ['direction' => $transfer->direction->label(), 'from' => $from, 'to' => $pickupTime]));
+                            ->log(__(':direction pick-up time :from → :to.', ['direction' => $transfer->direction->label(TransportMode::Road), 'from' => $from, 'to' => $pickupTime]));
                     }
 
                     $result = ($this->assign)($actor, $transfer, $vehicleId, $driverId);

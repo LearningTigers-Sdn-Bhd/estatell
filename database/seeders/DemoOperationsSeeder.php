@@ -28,7 +28,6 @@ use App\Data\Reservations\NewBookingGuestData;
 use App\Data\Reservations\NewUnitData;
 use App\Data\Transfers\UnitTransferInputData;
 use App\Enums\BillingMode;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\ChargingUnit;
 use App\Enums\CompanyType;
@@ -36,8 +35,8 @@ use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityRateBasis;
 use App\Enums\SellUnit;
 use App\Enums\TransactionCategory;
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
@@ -273,7 +272,7 @@ class DemoOperationsSeeder extends Seeder
             ]);
         $shared = $item('Airport shuttle (shared)', 'SHUTTLE_SHARED', '35.00', ChargingUnit::PerGuest);
         $private = $item('Airport transfer (private van)', 'TRANSFER_PRIVATE', '120.00', ChargingUnit::PerStay);
-        $route = fn (TransferDirection $direction, string $name): TransferRoute => TransferRoute::query()->where('property_id', $property->id)->where('name', $name)->first()
+        $route = fn (TransportDirection $direction, string $name): TransferRoute => TransferRoute::query()->where('property_id', $property->id)->where('name', $name)->first()
             ?? app(SaveTransferRoute::class)($owner, $property, [
                 'direction' => $direction, 'name' => $name, 'place' => 'Kota Kinabalu International Airport (BKI)', 'minutes' => 25,
                 'shared_charge_item_id' => $shared->id, 'private_charge_item_id' => $private->id, 'active' => true,
@@ -284,8 +283,8 @@ class DemoOperationsSeeder extends Seeder
             ?? app(SaveTransferDriver::class)($owner, $property, ['name' => $name, 'phone' => $phone, 'works_for' => $subcontractor, 'active' => true]);
 
         return [
-            'in' => $route(TransferDirection::In, "Airport to {$short}"),
-            'out' => $route(TransferDirection::Out, "{$short} to airport"),
+            'in' => $route(TransportDirection::In, "Airport to {$short}"),
+            'out' => $route(TransportDirection::Out, "{$short} to airport"),
             'vehicles' => [$vehicle('Van 1', 'SAA 1234 A', 10), $vehicle('Van 2', 'SAB 5678 C', 12)],
             'drivers' => [$driver('Ali Ahmad', '+60 12 830 1122', null), $driver('Ravi Kumar', '+60 13 554 2310', null), $driver('Ah Seng', '+60 16 821 7789', 'Borneo Express Transport')],
         ];
@@ -335,7 +334,7 @@ class DemoOperationsSeeder extends Seeder
     {
         $fare = ChargeItem::query()->where('property_id', $property->id)->where('name', 'Speedboat fare')->first()
             ?? app(CreateBoatFare::class)($property, $owner, ['name' => 'Speedboat fare', 'code' => 'SPEEDBOAT', 'default_amount' => '40.00', 'allow_override' => false, 'tax_ids' => []]);
-        $departure = fn (BoatDirection $direction, string $leaves, string $arrives, string $pickup): BoatDeparture => BoatDeparture::query()
+        $departure = fn (TransportDirection $direction, string $leaves, string $arrives, string $pickup): BoatDeparture => BoatDeparture::query()
             ->where('property_id', $property->id)->where('direction', $direction->value)->where('leaves_at', $leaves.':00')->first()
             ?? app(CreateBoatDeparture::class)($property, $owner, [
                 'direction' => $direction->value, 'leaves_at' => $leaves, 'arrives_at' => $arrives, 'pickup_point' => $pickup,
@@ -343,8 +342,8 @@ class DemoOperationsSeeder extends Seeder
             ]);
 
         return [
-            'in' => [$departure(BoatDirection::In, '09:00', '09:45', 'Jesselton Point jetty'), $departure(BoatDirection::In, '14:00', '14:45', 'Jesselton Point jetty')],
-            'out' => [$departure(BoatDirection::Out, '08:00', '08:45', 'Resort jetty'), $departure(BoatDirection::Out, '12:00', '12:45', 'Resort jetty')],
+            'in' => [$departure(TransportDirection::In, '09:00', '09:45', 'Jesselton Point jetty'), $departure(TransportDirection::In, '14:00', '14:45', 'Jesselton Point jetty')],
+            'out' => [$departure(TransportDirection::Out, '08:00', '08:45', 'Resort jetty'), $departure(TransportDirection::Out, '12:00', '12:45', 'Resort jetty')],
         ];
     }
 
@@ -510,11 +509,11 @@ class DemoOperationsSeeder extends Seeder
             }
 
             if (($departures['in'] ?? []) !== [] && ($departures['out'] ?? []) !== [] && mt_rand(1, 100) <= 12) {
-                $result = app(SetBoatTrip::class)($owner, $unit, new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $departures['in'][mt_rand(0, 1)]->id));
+                $result = app(SetBoatTrip::class)($owner, $unit, new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $departures['in'][mt_rand(0, 1)]->id));
                 $this->tally($result->isRefused() ? null : 'boat trips', $result->refusal);
 
                 if (! $result->isRefused()) {
-                    $out = app(SetBoatTrip::class)($owner, $unit, new BoatTripData(BoatDirection::Out, BoatMode::Scheduled, $departures['out'][mt_rand(0, 1)]->id));
+                    $out = app(SetBoatTrip::class)($owner, $unit, new BoatTripData(TransportDirection::Out, BoatMode::Scheduled, $departures['out'][mt_rand(0, 1)]->id));
                     $this->tally($out->isRefused() ? null : 'boat trips', $out->refusal);
                 }
             }
@@ -536,13 +535,13 @@ class DemoOperationsSeeder extends Seeder
      */
     private function transfers(User $owner, ReservationUnit $unit, array $transfer, CarbonImmutable $today): void
     {
-        foreach ([[TransferDirection::In, $transfer['in'], 40], [TransferDirection::Out, $transfer['out'], 35]] as [$direction, $route, $share]) {
+        foreach ([[TransportDirection::In, $transfer['in'], 40], [TransportDirection::Out, $transfer['out'], 35]] as [$direction, $route, $share]) {
             if (mt_rand(1, 100) > $share) {
                 continue;
             }
 
             $mode = $this->weighted(['shared' => 60, 'private' => 25, 'included' => 15]);
-            $hour = $direction === TransferDirection::In ? mt_rand(8, 21) : mt_rand(6, 16);
+            $hour = $direction === TransportDirection::In ? mt_rand(8, 21) : mt_rand(6, 16);
             $result = app(SetUnitTransfer::class)($owner, $unit, new UnitTransferInputData(
                 direction: $direction,
                 mode: TransferMode::from($mode),
@@ -559,7 +558,7 @@ class DemoOperationsSeeder extends Seeder
             }
 
             $this->tally('transfers');
-            $date = $direction === TransferDirection::In ? $unit->arrival_date : $unit->departure_date;
+            $date = $direction === TransportDirection::In ? $unit->arrival_date : $unit->departure_date;
 
             if ($date->lte($today->addDays(14))) {
                 $row = UnitTransfer::query()->where('reservation_unit_id', $unit->id)->where('direction', $direction->value)->firstOrFail();

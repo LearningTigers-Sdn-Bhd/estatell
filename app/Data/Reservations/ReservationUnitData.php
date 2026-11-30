@@ -4,8 +4,8 @@ namespace App\Data\Reservations;
 
 use App\Data\Boats\UnitBoatTripData;
 use App\Data\Shared\BadgeData;
-use App\Enums\BoatDirection;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
 use App\Models\ReservationUnitChild;
 use App\Models\UnitNight;
@@ -109,8 +109,8 @@ class ReservationUnitData extends Data
             priceOverrideBy: $overrideBy,
             actions: $actions,
             canChangePrice: $canChangePrice,
-            boatIn: $isDayUse ? null : UnitBoatTripData::forDirection($trips, BoatDirection::In, $unit),
-            boatOut: $isDayUse ? null : UnitBoatTripData::forDirection($trips, BoatDirection::Out, $unit),
+            boatIn: $isDayUse ? null : UnitBoatTripData::forDirection($trips, TransportDirection::In, $unit),
+            boatOut: $isDayUse ? null : UnitBoatTripData::forDirection($trips, TransportDirection::Out, $unit),
             canSetBoatIn: $canSetBoatIn,
             canSetBoatOut: $canSetBoatOut,
             hasPriceOverride: $hasPriceOverride,

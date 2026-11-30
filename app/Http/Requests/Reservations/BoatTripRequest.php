@@ -3,8 +3,8 @@
 namespace App\Http\Requests\Reservations;
 
 use App\Data\Boats\BoatTripData;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportDirection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -38,7 +38,7 @@ class BoatTripRequest extends FormRequest
     /**
      * The trip as staff set it. A scheduled trip keeps no time, and a charter or own boat trip keeps no departure.
      */
-    public function toTripData(BoatDirection $direction): BoatTripData
+    public function toTripData(TransportDirection $direction): BoatTripData
     {
         return BoatTripData::fromInput([
             'mode' => $this->string('mode')->toString(),

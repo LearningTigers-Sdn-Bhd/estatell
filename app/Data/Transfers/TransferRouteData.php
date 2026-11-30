@@ -2,7 +2,8 @@
 
 namespace App\Data\Transfers;
 
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\TransferRoute;
 use Spatie\LaravelData\Data;
 
@@ -14,7 +15,7 @@ class TransferRouteData extends Data
 {
     public function __construct(
         public int $id,
-        public TransferDirection $direction,
+        public TransportDirection $direction,
         public string $directionLabel,
         public string $name,
         public string $place,
@@ -33,7 +34,7 @@ class TransferRouteData extends Data
         return new self(
             id: $route->id,
             direction: $route->direction,
-            directionLabel: $route->direction->label(),
+            directionLabel: $route->direction->label(TransportMode::Road),
             name: $route->name,
             place: $route->place,
             minutes: $route->minutes,

@@ -3,7 +3,7 @@
 namespace App\Services\Boats;
 
 use App\Data\Meals\MealPeriodData;
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Models\BoatDeparture;
 use App\Services\Meals\MealTimeRule;
 
@@ -20,7 +20,7 @@ class DepartureMeals
     public function forDeparture(BoatDeparture $departure, array $mealPeriods): array
     {
         $time = $departure->direction->propertyTime($departure);
-        $matches = array_filter($mealPeriods, fn (MealPeriodData $mealPeriod): bool => $departure->direction === BoatDirection::In
+        $matches = array_filter($mealPeriods, fn (MealPeriodData $mealPeriod): bool => $departure->direction === TransportDirection::In
             ? MealTimeRule::countsOnArrival($time, $mealPeriod->endsAt)
             : MealTimeRule::countsOnDeparture($time, $mealPeriod->startsAt));
 

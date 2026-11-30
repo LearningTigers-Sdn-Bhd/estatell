@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\Property;
@@ -23,7 +23,7 @@ class BoatDepartureFactory extends Factory
     {
         return [
             'property_id' => Property::factory(),
-            'direction' => BoatDirection::In,
+            'direction' => TransportDirection::In,
             'leaves_at' => '09:00',
             'arrives_at' => '09:45',
             'pickup_point' => 'Kuala Besut jetty',
@@ -40,7 +40,7 @@ class BoatDepartureFactory extends Factory
 
     public function out(): static
     {
-        return $this->state(fn (array $attributes) => ['direction' => BoatDirection::Out]);
+        return $this->state(fn (array $attributes) => ['direction' => TransportDirection::Out]);
     }
 
     public function inactive(): static

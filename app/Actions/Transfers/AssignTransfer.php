@@ -54,7 +54,7 @@ class AssignTransfer
                     'transfer_vehicle_id' => $vehicleId,
                     'transfer_driver_id' => $driverId,
                 ])
-                ->log(__(':direction vehicle and driver set.', ['direction' => $locked->direction->label()]));
+                ->log(__(':direction vehicle and driver set.', ['direction' => $locked->direction->label(TransportMode::Road)]));
 
             return UnitTransferResult::done();
         });

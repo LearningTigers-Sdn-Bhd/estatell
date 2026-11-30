@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Transfers;
 
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\TransferRoute;
@@ -53,7 +53,7 @@ class TransferRouteRequest extends FormRequest
         };
 
         return [
-            'direction' => ['required', Rule::enum(TransferDirection::class)],
+            'direction' => ['required', Rule::enum(TransportDirection::class)],
             'name' => [
                 'required', 'string', 'max:60',
                 function (string $attribute, mixed $value, Closure $fail) use ($property, $routeId): void {
@@ -77,14 +77,14 @@ class TransferRouteRequest extends FormRequest
     }
 
     /**
-     * @return array{direction: TransferDirection, name: string, place: string, minutes: ?int, shared_charge_item_id: ?int, private_charge_item_id: ?int, active: bool}
+     * @return array{direction: TransportDirection, name: string, place: string, minutes: ?int, shared_charge_item_id: ?int, private_charge_item_id: ?int, active: bool}
      */
     public function routeAttributes(): array
     {
         $optionalInt = fn (string $key): ?int => $this->validated($key) === null ? null : (int) $this->validated($key);
 
         return [
-            'direction' => TransferDirection::from((string) $this->validated('direction')),
+            'direction' => TransportDirection::from((string) $this->validated('direction')),
             'name' => (string) $this->validated('name'),
             'place' => (string) $this->validated('place'),
             'minutes' => $optionalInt('minutes'),

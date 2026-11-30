@@ -3,8 +3,8 @@
 namespace App\Http\Requests\Transfers;
 
 use App\Data\Transfers\UnitTransferInputData;
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -43,7 +43,7 @@ class UnitTransferRequest extends FormRequest
         return ['flight_number.regex' => __('Use letters and numbers only, such as AK 6231.')];
     }
 
-    public function toInputData(TransferDirection $direction): UnitTransferInputData
+    public function toInputData(TransportDirection $direction): UnitTransferInputData
     {
         return new UnitTransferInputData(
             direction: $direction,

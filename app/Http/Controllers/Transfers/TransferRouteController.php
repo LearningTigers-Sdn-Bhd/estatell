@@ -5,7 +5,8 @@ namespace App\Http\Controllers\Transfers;
 use App\Actions\Transfers\SaveTransferRoute;
 use App\Data\Property\CurrencyData;
 use App\Data\Transfers\TransferRouteData;
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transfers\TransferRouteRequest;
 use App\Models\ChargeItem;
@@ -37,7 +38,7 @@ class TransferRouteController extends Controller
                 ->get()
                 ->map(fn (TransferRoute $route): TransferRouteData => TransferRouteData::fromModel($route))
                 ->all(),
-            'directions' => TransferDirection::options(),
+            'directions' => TransportDirection::options(TransportMode::Road),
             'chargeItems' => ChargeItem::query()
                 ->where('property_id', $property->id)
                 ->active()

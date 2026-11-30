@@ -8,7 +8,7 @@ use App\Actions\Boats\SaveSailing;
 use App\Actions\Boats\UpdateBoatDeparture;
 use App\Data\Boats\SailingData;
 use App\Data\Reports\ReportFilters;
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Features\Boats;
 use App\Models\TransportCrewMember;
 use App\Models\TransportRun;
@@ -348,7 +348,7 @@ test('the manifest has a section per sailing, with its own seats', function () {
     $moved->update(['boat_sailing_id' => $added->id]);
     sailingTrip($setup, $setup['other']);
     $report = app(BoatManifestReport::class);
-    $filters = new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: BoatDirection::In);
+    $filters = new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: TransportDirection::In);
 
     $rows = $report->rows($setup['property'], $filters);
     $sections = $report->sections($rows, $filters);
@@ -382,7 +382,7 @@ test('a cancelled sailing is left out of the printed sheet, and an empty sailing
     $setup = sailingSetup();
     TransportRun::factory()->forDeparture($setup['other'])->cancelled()->create(['date' => '2026-10-20']);
     app(AddSailingBoat::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['spare']->id, inChargeId: $setup['razak']->id));
-    $filters = new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: BoatDirection::In);
+    $filters = new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: TransportDirection::In);
 
     $data = app(BoatManifestReport::class)->printData($setup['property'], $filters, []);
 

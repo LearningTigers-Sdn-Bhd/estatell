@@ -4,8 +4,8 @@ namespace App\Services\Reservations;
 
 use App\Data\Boats\BoatSetupUnitData;
 use App\Data\Reservations\ReservationUnitOptionData;
-use App\Enums\BoatDirection;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Models\ReservationUnit;
 use App\Services\Boats\BoatTripAccess;
@@ -44,8 +44,8 @@ class ReservationBoatSetup
             ->map(fn (ReservationUnit $unit): BoatSetupUnitData => BoatSetupUnitData::fromModel(
                 $unit,
                 ReservationUnitOptionData::fromModel($unit, $assigned[$unit->id] ?? null)->label,
-                $canManage && $this->boatTripAccess->refusalFor($unit, BoatDirection::In) === null,
-                $canManage && $this->boatTripAccess->refusalFor($unit, BoatDirection::Out) === null,
+                $canManage && $this->boatTripAccess->refusalFor($unit, TransportDirection::In) === null,
+                $canManage && $this->boatTripAccess->refusalFor($unit, TransportDirection::Out) === null,
             ))
             ->all());
     }

@@ -11,7 +11,6 @@ use App\Actions\Reservations\CreatePastStay;
 use App\Data\Property\CurrencyData;
 use App\Data\Reservations\WalkInPaymentData;
 use App\Enums\BillingMode;
-use App\Enums\BoatDirection;
 use App\Enums\CollectedTaxesPayer;
 use App\Enums\Gender;
 use App\Enums\IdentityDocumentType;
@@ -20,6 +19,7 @@ use App\Enums\OldFolioMode;
 use App\Enums\PermissionEnum;
 use App\Enums\RemarkKind;
 use App\Enums\SellUnit;
+use App\Enums\TransportDirection;
 use App\Features\Boats;
 use App\Features\Transfers;
 use App\Http\Controllers\Controller;
@@ -374,7 +374,7 @@ class ReservationBookingController extends Controller
      */
     public function boatSeats(BoatSeatsRequest $request, Property $property, BoatSeats $boatSeats): JsonResponse
     {
-        $direction = BoatDirection::from($request->string('direction')->toString());
+        $direction = TransportDirection::from($request->string('direction')->toString());
         $departureIds = array_values($property->boatDepartures()
             ->where('direction', $direction->value)
             ->where('active', true)

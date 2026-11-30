@@ -8,8 +8,9 @@ use App\Data\Boats\BoatPickData;
 use App\Data\Boats\BoatSailingCrewData;
 use App\Data\Reports\BoatManifestRow;
 use App\Data\Reports\ReportFilters;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\TransportCrewMember;
@@ -42,7 +43,7 @@ class BoatBoard
     {
         $both = in_array($direction, ['both', 'other'], true);
         $others = $direction === 'other';
-        $directions = $both ? [BoatDirection::Out, BoatDirection::In] : [BoatDirection::from($direction)];
+        $directions = $both ? [TransportDirection::Out, TransportDirection::In] : [TransportDirection::from($direction)];
         $rows = $this->manifest->rows($property, new ReportFilters(
             from: $date->toDateString(),
             to: $date->toDateString(),
@@ -181,9 +182,9 @@ class BoatBoard
             key: $sailing->key(),
             kind: 'sailing',
             direction: $sailing->direction->value,
-            directionLabel: $sailing->direction->label(),
+            directionLabel: $sailing->direction->label(TransportMode::Boat),
             time: $sailing->leavesAt,
-            title: $sailing->direction->label().' '.$sailing->leavesAt,
+            title: $sailing->direction->label(TransportMode::Boat).' '.$sailing->leavesAt,
             times: $this->labels->times($sailing),
             boat: $this->labels->boat($sailing),
             inCharge: $sailing->inCharge()?->name,

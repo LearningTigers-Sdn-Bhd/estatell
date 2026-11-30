@@ -13,7 +13,7 @@ Island and jetty properties (Perhentian, Redang, Tioman, Semporna) bring guests 
 ## Data model
 
 ```
-transport_departures  id, property_id, transport_route_id → transport_routes (restrict), direction (BoatDirection),
+transport_departures  id, property_id, transport_route_id → transport_routes (restrict), direction (TransportDirection),
                  leaves_at time, arrives_at time,
                  pickup_point text null, seats int null,
                  charge_item_id null → charge_items (the fare, restrict),
@@ -39,10 +39,10 @@ transport_departure_crew  id, boat_departure_id → boat_departures (cascade),
 
 ## Enums
 
-| Enum                  | Cases (label)                    | Notes                                                                                   |
-| --------------------- | -------------------------------- | --------------------------------------------------------------------------------------- |
-| `BoatDirection`       | In ("Boat in"), Out ("Boat out") | `propertyTime(BoatDeparture)`: `arrives_at` for In, `leaves_at` for Out                 |
-| `TransactionCategory` | adds Transport ("Transport")     | In `chargeItemCases()`, so also a folio routing category. Marks a charge item as a fare |
+| Enum                  | Cases (label)                    | Notes                                                                                                 |
+| --------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `TransportDirection`  | In ("Boat in"), Out ("Boat out") | `label(TransportMode::Boat)`. `propertyTime(BoatDeparture)`: `arrives_at` for In, `leaves_at` for Out |
+| `TransactionCategory` | adds Transport ("Transport")     | In `chargeItemCases()`, so also a folio routing category. Marks a charge item as a fare               |
 
 ## Where it lives
 

@@ -5,9 +5,8 @@ namespace App\Services\Reports;
 use App\Data\Reports\ArrivalRow;
 use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportTotals;
-use App\Enums\BoatDirection;
 use App\Enums\StayType;
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Features\Transfers;
@@ -45,7 +44,7 @@ class ArrivalsReport implements HasTotals, Report
             ->whereIn('status', UnitStatus::holdingInventory())
             ->when($filters->boatNotSet, fn (Builder $query) => $query
                 ->where('stay_type', StayType::Overnight->value)
-                ->whereDoesntHave('boatTrips', fn (Builder $trips) => $trips->where('direction', BoatDirection::In->value)));
+                ->whereDoesntHave('boatTrips', fn (Builder $trips) => $trips->where('direction', TransportDirection::In->value)));
     }
 
     /**
@@ -76,9 +75,9 @@ class ArrivalsReport implements HasTotals, Report
                 $unit,
                 $room,
                 $money,
-                $boats ? $this->boatTimes->forUnit($unit, BoatDirection::In) : null,
-                $transfers ? $this->transferLabel->forUnit($unit, TransferDirection::In) : null,
-                $transfers ? $this->transferLabel->forUnit($unit, TransferDirection::Out) : null,
+                $boats ? $this->boatTimes->forUnit($unit, TransportDirection::In) : null,
+                $transfers ? $this->transferLabel->forUnit($unit, TransportDirection::In) : null,
+                $transfers ? $this->transferLabel->forUnit($unit, TransportDirection::Out) : null,
             ),
         );
     }

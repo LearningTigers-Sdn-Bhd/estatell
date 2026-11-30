@@ -19,8 +19,8 @@ use App\Data\Transfers\UnitTransferInputData;
 use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\RemarkKind;
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Models\BoatDeparture;
@@ -308,8 +308,8 @@ class DemoDailyOperationsSeeder extends Seeder
     private function newTransfers(Property $property, User $owner, CarbonImmutable $from, CarbonImmutable $to): void
     {
         $routes = [
-            'in' => TransferRoute::query()->where('property_id', $property->id)->where('direction', TransferDirection::In)->where('active', true)->orderBy('id')->first(),
-            'out' => TransferRoute::query()->where('property_id', $property->id)->where('direction', TransferDirection::Out)->where('active', true)->orderBy('id')->first(),
+            'in' => TransferRoute::query()->where('property_id', $property->id)->where('direction', TransportDirection::In)->where('active', true)->orderBy('id')->first(),
+            'out' => TransferRoute::query()->where('property_id', $property->id)->where('direction', TransportDirection::Out)->where('active', true)->orderBy('id')->first(),
         ];
         $units = ReservationUnit::query()
             ->where('property_id', $property->id)
@@ -322,13 +322,13 @@ class DemoDailyOperationsSeeder extends Seeder
             ->get();
 
         foreach ($units as $unit) {
-            foreach ([TransferDirection::In, TransferDirection::Out] as $direction) {
-                $date = $direction === TransferDirection::In ? $unit->arrival_date : $unit->departure_date;
+            foreach ([TransportDirection::In, TransportDirection::Out] as $direction) {
+                $date = $direction === TransportDirection::In ? $unit->arrival_date : $unit->departure_date;
                 $route = $routes[$direction->value];
-                $share = $direction === TransferDirection::In ? 60 : 50;
+                $share = $direction === TransportDirection::In ? 60 : 50;
 
                 if ($route === null || ! $date->betweenIncluded($from, $to) || $unit->transfers->contains('direction', $direction)
-                    || ($direction === TransferDirection::In && $unit->status !== UnitStatus::Confirmed)
+                    || ($direction === TransportDirection::In && $unit->status !== UnitStatus::Confirmed)
                     || crc32($direction->value.' transfer '.$unit->id) % 100 >= $share) {
                     continue;
                 }
@@ -434,7 +434,7 @@ class DemoDailyOperationsSeeder extends Seeder
             ->orderBy('id')
             ->get()
             ->filter(function (UnitTransfer $transfer) use ($from, $to): bool {
-                $date = $transfer->direction === TransferDirection::In ? $transfer->reservationUnit->arrival_date : $transfer->reservationUnit->departure_date;
+                $date = $transfer->direction === TransportDirection::In ? $transfer->reservationUnit->arrival_date : $transfer->reservationUnit->departure_date;
 
                 return $date->betweenIncluded($from, $to);
             })
@@ -444,7 +444,7 @@ class DemoDailyOperationsSeeder extends Seeder
             $this->bags($owner, $transfer);
         }
 
-        $days = $transfers->groupBy(fn (UnitTransfer $transfer): string => ($transfer->direction === TransferDirection::In ? $transfer->reservationUnit->arrival_date : $transfer->reservationUnit->departure_date)->toDateString());
+        $days = $transfers->groupBy(fn (UnitTransfer $transfer): string => ($transfer->direction === TransportDirection::In ? $transfer->reservationUnit->arrival_date : $transfer->reservationUnit->departure_date)->toDateString());
 
         foreach ($days as $date => $dayTransfers) {
             $this->runs($owner, $property, $dayTransfers, $vehicles, $drivers, $from->diffInDays(CarbonImmutable::parse((string) $date)) % 3 === 0);

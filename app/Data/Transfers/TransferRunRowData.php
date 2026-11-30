@@ -2,8 +2,9 @@
 
 namespace App\Data\Transfers;
 
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\TransportCrewMember;
 use App\Models\UnitTransfer;
 use Spatie\LaravelData\Data;
@@ -19,7 +20,7 @@ class TransferRunRowData extends Data
         public int $reservationId,
         public string $reference,
         public ?string $guest,
-        public TransferDirection $direction,
+        public TransportDirection $direction,
         public string $directionLabel,
         public TransferMode $mode,
         public string $modeLabel,
@@ -45,7 +46,7 @@ class TransferRunRowData extends Data
             reference: $unit->reservation->reference,
             guest: $canViewGuest ? $unit->reservation->booker->full_name : null,
             direction: $transfer->direction,
-            directionLabel: $transfer->direction->label(),
+            directionLabel: $transfer->direction->label(TransportMode::Road),
             mode: $transfer->charge_type,
             modeLabel: $transfer->charge_type->label(),
             routeName: $route->name,

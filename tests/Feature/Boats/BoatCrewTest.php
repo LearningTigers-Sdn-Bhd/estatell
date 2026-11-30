@@ -1,6 +1,6 @@
 <?php
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
@@ -38,7 +38,7 @@ function boatCrewSetup(): array
 function boatCrewDeparturePayload(array $overrides = []): array
 {
     return array_merge([
-        'direction' => BoatDirection::In->value,
+        'direction' => TransportDirection::In->value,
         'leaves_at' => '09:00',
         'arrives_at' => '09:45',
     ], $overrides);

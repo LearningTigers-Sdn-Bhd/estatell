@@ -2,7 +2,7 @@
 
 namespace App\Actions\Boats;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Features\Boats;
 use App\Models\Property;
 use App\Models\ReservationUnit;
@@ -24,7 +24,7 @@ class ClearBoatTrip
      * no trip does nothing and logs nothing. The unposted fare rows go with it, in the same transaction; a posted fare row
      * is kept and the result says so (`postedFareKept`). Same unit checks as `SetBoatTrip`. See docs/24-transportation/02-boat-trips.md.
      */
-    public function __invoke(User $actor, ReservationUnit $unit, BoatDirection $direction): BoatTripResult
+    public function __invoke(User $actor, ReservationUnit $unit, TransportDirection $direction): BoatTripResult
     {
         $property = Property::query()->findOrFail($unit->property_id);
 
@@ -39,7 +39,7 @@ class ClearBoatTrip
         }
     }
 
-    private function clear(User $actor, ReservationUnit $unit, BoatDirection $direction): BoatTripResult
+    private function clear(User $actor, ReservationUnit $unit, TransportDirection $direction): BoatTripResult
     {
         $locked = ReservationUnit::query()->lockForUpdate()->findOrFail($unit->id);
 

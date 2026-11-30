@@ -6,10 +6,10 @@ use App\Data\Boats\BoatDepartureOptionData;
 use App\Data\Boats\BoatSetupUnitData;
 use App\Data\Portal\PortalBookingData;
 use App\Data\Portal\PortalBookingRowData;
-use App\Enums\BoatDirection;
 use App\Enums\CompanyStatus;
 use App\Enums\PortalCancelMode;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Models\Company;
@@ -149,8 +149,8 @@ class PortalBookings
         return array_values($units->map(fn (ReservationUnit $unit): BoatSetupUnitData => BoatSetupUnitData::fromModel(
             $unit,
             trim($unit->roomType->name.' · '.($unit->guests->first()?->guest->full_name ?? ''), ' ·'),
-            $canChange && $this->boatTripAccess->refusalFor($unit, BoatDirection::In) === null,
-            $canChange && $this->boatTripAccess->refusalFor($unit, BoatDirection::Out) === null,
+            $canChange && $this->boatTripAccess->refusalFor($unit, TransportDirection::In) === null,
+            $canChange && $this->boatTripAccess->refusalFor($unit, TransportDirection::Out) === null,
         ))->all());
     }
 

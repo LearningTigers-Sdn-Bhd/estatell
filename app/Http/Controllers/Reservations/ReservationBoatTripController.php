@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Reservations;
 use App\Actions\Boats\ClearBoatTrip;
 use App\Actions\Boats\SetBoatTrip;
 use App\Actions\Boats\SetBoatTrips;
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservations\BoatTripRequest;
 use App\Http\Requests\Reservations\BoatTripsRequest;
@@ -25,7 +25,7 @@ class ReservationBoatTripController extends Controller
     /**
      * A refusal goes back to the Dialog as an error on the field it belongs to. Nothing is saved.
      */
-    public function set(BoatTripRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, BoatDirection $direction, SetBoatTrip $setBoatTrip, ReservationRefusals $refusals): RedirectResponse
+    public function set(BoatTripRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, TransportDirection $direction, SetBoatTrip $setBoatTrip, ReservationRefusals $refusals): RedirectResponse
     {
         $page = route('reservations.show', ['property' => $property, 'reservation' => $reservation, 'unit' => $unit->id]);
         $result = $setBoatTrip($request->user(), $unit, $request->toTripData($direction));
@@ -60,7 +60,7 @@ class ReservationBoatTripController extends Controller
     /**
      * Clear a direction to "Not set". A refusal is an error toast and nothing is written.
      */
-    public function clear(Request $request, Property $property, Reservation $reservation, ReservationUnit $unit, BoatDirection $direction, ClearBoatTrip $clearBoatTrip, ReservationRefusals $refusals): RedirectResponse
+    public function clear(Request $request, Property $property, Reservation $reservation, ReservationUnit $unit, TransportDirection $direction, ClearBoatTrip $clearBoatTrip, ReservationRefusals $refusals): RedirectResponse
     {
         $page = route('reservations.show', ['property' => $property, 'reservation' => $reservation, 'unit' => $unit->id]);
         $result = $clearBoatTrip($request->user(), $unit, $direction);

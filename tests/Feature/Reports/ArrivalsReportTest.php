@@ -1,7 +1,7 @@
 <?php
 
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use App\Features\Transfers;
 use App\Models\TransferRoute;
 use App\Models\UnitTransfer;
@@ -474,7 +474,7 @@ test('with Transfers on, Pick-up and Drop-off show the road transfers of the roo
     $unit = arrivingUnit($property);
     $place = fn (string $where, bool $out = false): TransferRoute => TransferRoute::factory()->for($property)->when($out, fn ($factory) => $factory->out())->create(['place' => $where]);
     UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'transfer_route_id' => $place('Sandakan Airport')->id, 'pickup_time' => '10:30', 'flight_number' => 'AK 6231', 'charge_type' => TransferMode::Shared]);
-    UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'direction' => TransferDirection::Out, 'transfer_route_id' => $place('Sepilok jetty', true)->id, 'pickup_time' => '08:00', 'flight_number' => null, 'charge_type' => TransferMode::Included]);
+    UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'direction' => TransportDirection::Out, 'transfer_route_id' => $place('Sepilok jetty', true)->id, 'pickup_time' => '08:00', 'flight_number' => null, 'charge_type' => TransferMode::Included]);
     arrivingUnit($property);
 
     $rows = app(ArrivalsReport::class)->rows($property, new ReportFilters('2026-10-10', '2026-10-10'));

@@ -5,8 +5,8 @@ namespace App\Actions\Boats;
 use App\Actions\Reservations\AddUnitAddOn;
 use App\Data\Boats\BoatTripData;
 use App\Data\Reservations\NewAddOnData;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportDirection;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
 use App\Models\BoatTripAddOn;
@@ -117,7 +117,7 @@ class SetBoatTrip
         };
         $boatDepartureId = $data->mode->needsDeparture() ? $departure->id : null;
         $boatSailingId = $sailing === null || $sailing->isMain ? null : $sailing->sailing?->id;
-        $timeColumn = $data->direction === BoatDirection::In ? 'arrival_time' : 'departure_time';
+        $timeColumn = $data->direction === TransportDirection::In ? 'arrival_time' : 'departure_time';
 
         $existing = UnitBoatTrip::query()
             ->where('reservation_unit_id', $locked->id)

@@ -10,7 +10,7 @@ Needs the `Boats` feature (see [Boat settings](01-boat-settings.md#feature-flag)
 
 ```
 unit_transport_legs  id, property_id, reservation_unit_id, mode (TransportMode, boat),
-                   direction (BoatDirection), charge_type (BoatMode), boat_departure_id null → boat_departures (restrict),
+                   direction (TransportDirection), charge_type (BoatMode), boat_departure_id null → boat_departures (restrict),
                    boat_sailing_id null → boat_sailings (null on delete),
                    note text null, ticked_at null, ticked_by null, timestamps
                    UNIQUE (reservation_unit_id, mode, direction)

@@ -1,10 +1,10 @@
 <?php
 
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\ChargingUnit;
 use App\Enums\CompanyStatus;
 use App\Enums\SystemTransactionCode;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
@@ -32,8 +32,8 @@ function portalBoatSetup(): array
     Feature::for($setup['property'])->activate(Boats::class);
     TransactionCode::factory()->for($setup['property'])->system(SystemTransactionCode::RoomRevenue)->create();
     $setup['fare'] = ChargeItem::factory()->for($setup['property'])->create(['name' => 'Jetty', 'default_amount' => '10.00', 'charging_unit' => ChargingUnit::PerGuest]);
-    $setup['in'] = BoatDeparture::factory()->for($setup['property'])->create(['direction' => BoatDirection::In, 'leaves_at' => '10:00', 'arrives_at' => '10:30', 'charge_item_id' => $setup['fare']->id]);
-    $setup['out'] = BoatDeparture::factory()->for($setup['property'])->create(['direction' => BoatDirection::Out, 'leaves_at' => '11:30', 'arrives_at' => '12:00', 'charge_item_id' => null]);
+    $setup['in'] = BoatDeparture::factory()->for($setup['property'])->create(['direction' => TransportDirection::In, 'leaves_at' => '10:00', 'arrives_at' => '10:30', 'charge_item_id' => $setup['fare']->id]);
+    $setup['out'] = BoatDeparture::factory()->for($setup['property'])->create(['direction' => TransportDirection::Out, 'leaves_at' => '11:30', 'arrives_at' => '12:00', 'charge_item_id' => null]);
 
     return $setup;
 }

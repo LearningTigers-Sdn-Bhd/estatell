@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportDirection;
 use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\ReservationUnit;
@@ -27,7 +27,7 @@ class UnitBoatTripFactory extends Factory
         return [
             'property_id' => Property::factory(),
             'reservation_unit_id' => ReservationUnit::factory(),
-            'direction' => BoatDirection::In,
+            'direction' => TransportDirection::In,
             'charge_type' => BoatMode::Scheduled,
             'boat_departure_id' => BoatDeparture::factory(),
             'note' => null,
@@ -36,7 +36,7 @@ class UnitBoatTripFactory extends Factory
 
     public function out(): static
     {
-        return $this->state(fn (array $attributes) => ['direction' => BoatDirection::Out]);
+        return $this->state(fn (array $attributes) => ['direction' => TransportDirection::Out]);
     }
 
     public function charter(): static

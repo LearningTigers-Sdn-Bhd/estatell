@@ -2,7 +2,7 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Models\Property;
 use Carbon\CarbonInterface;
@@ -53,7 +53,7 @@ class BoatSeats
      * @param  list<int>  $departureIds
      * @return array<int, int> Seats by departure id.
      */
-    public function forDate(BoatDirection $direction, CarbonInterface $date, array $departureIds): array
+    public function forDate(TransportDirection $direction, CarbonInterface $date, array $departureIds): array
     {
         $departureIds = array_values(array_diff($departureIds, $this->dateSailings->cancelledDepartureIds($departureIds, $date)));
 

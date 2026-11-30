@@ -76,13 +76,13 @@ unit_transport_leg_add_ons  id, unit_transport_leg_id (cascade), unit_add_on_id 
 
 ## Enums
 
-| Enum                  | Cases                                              | Notes                                                                                                                       |
-| --------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `TransportMode`       | Boat, Road                                         | `strategy()`                                                                                                                |
-| `TransportDirection`  | In, Out                                            | Replaces `BoatDirection` and `TransferDirection`                                                                            |
-| `TransportChargeType` | PerPerson, Private, Included, Own                  | The label comes from the mode: Boat "Scheduled boat", "Charter", "Own boat"; Road "Shared", "Private vehicle", "In package" |
-| `RunKind`             | Guests, Job                                        | Replaces `SailingKind`                                                                                                      |
-| `RunJobType`          | Diesel, Linen, Supplies, Staff, Maintenance, Other | Replaces `BoatJobType`                                                                                                      |
+| Enum                  | Cases                                              | Notes                                                                                                                                                                                                          |
+| --------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TransportMode`       | Boat, Road                                         | `strategy()`                                                                                                                                                                                                   |
+| `TransportDirection`  | In, Out                                            | Replaces `BoatDirection` and `TransferDirection` (step 7d). `label(TransportMode)`: "Boat in", "Transfer in"                                                                                                   |
+| `TransportChargeType` | PerPerson, Private, Included, Own                  | The label comes from the mode: Boat "Scheduled boat", "Charter", "Own boat"; Road "Shared", "Private vehicle", "In package". Comes with steps 11–12, which rebuild the request fields and screens that send it |
+| `RunKind`             | Guests, Job                                        | Replaces `SailingKind`                                                                                                                                                                                         |
+| `RunJobType`          | Diesel, Linen, Supplies, Staff, Maintenance, Other | Replaces `BoatJobType`                                                                                                                                                                                         |
 
 ## Data migration
 
@@ -132,11 +132,11 @@ One commit each, on `refactor/transportation`. Steps 3–7e change the data laye
 | 7a  | `refactor(transportation): rename boat trips to legs`                            | `unit_boat_trips`, `boat_trip_add_ons` (renamed). Done                                                                    |
 | 7b  | `refactor(transportation): give legs a mode and a charge type`                   | `unit_transport_legs.mode` (BoatMode) renamed `charge_type`; `mode` boat on every row. Done                               |
 | 7c  | `refactor(transportation): move transfers onto legs`                             | `unit_transfers`, `unit_transfer_add_ons` (copied, new ids); the add-on link column becomes `unit_transport_leg_id`. Done |
-| 7d  | `refactor(transportation): one charge type and one direction enum`               | `BoatMode`, `TransferMode`, `BoatDirection`, `TransferDirection`                                                          |
+| 7d  | `refactor(transportation): one direction enum`                                   | `BoatDirection`, `TransferDirection`. Done                                                                                |
 | 7e  | `refactor(transportation): rename the leg and run columns`                       | `boat_departure_id`, `transfer_route_id`; `boat_sailing_id` merges into the legs' `transport_run_id`                      |
 | 8   | `feat(transportation): one feature with Boats and Land transfers`                | The `Boats` and `Transfers` features                                                                                      |
 | 9   | `feat(transportation): Settings › Transportation`                                | Settings › Boats and › Transfers; road routes, route prices, seats and default vehicle, the charter setting               |
 | 10  | `feat(transportation): the Today list and Runs board`                            | Boat Trips board, Transfers run sheet and Vans board                                                                      |
-| 11  | `feat(transportation): the reservation Transport tab`                            | Boats row, Set boats, Transfers tab                                                                                       |
+| 11  | `feat(transportation): the reservation Transport tab`                            | Boats row, Set boats, Transfers tab; `BoatMode` and `TransferMode` become `TransportChargeType`                           |
 | 12  | `feat(transportation): legs on the booking form and the portal`                  | Boat and transfer fields                                                                                                  |
 | 13  | `docs(transportation): fold the old boat and transfer docs into the module docs` | Docs 01–06                                                                                                                |

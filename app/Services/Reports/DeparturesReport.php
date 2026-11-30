@@ -5,8 +5,8 @@ namespace App\Services\Reports;
 use App\Data\Reports\DepartureRow;
 use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportTotals;
-use App\Enums\BoatDirection;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Models\Property;
@@ -41,7 +41,7 @@ class DeparturesReport implements HasTotals, Report
             ->whereIn('status', UnitStatus::holdingInventory())
             ->when($filters->boatNotSet, fn (Builder $query) => $query
                 ->where('stay_type', StayType::Overnight->value)
-                ->whereDoesntHave('boatTrips', fn (Builder $trips) => $trips->where('direction', BoatDirection::Out->value)));
+                ->whereDoesntHave('boatTrips', fn (Builder $trips) => $trips->where('direction', TransportDirection::Out->value)));
     }
 
     /**
@@ -60,7 +60,7 @@ class DeparturesReport implements HasTotals, Report
                 ->orderBy('id'),
             $rowKeys,
             fn (array $unitIds): array => $this->roomBox->lastNightAssignmentsForUnits($unitIds),
-            fn (ReservationUnit $unit, ?string $room, array $money): DepartureRow => DepartureRow::fromModel($unit, $room, $money, $boats ? $this->boatTimes->forUnit($unit, BoatDirection::Out) : null),
+            fn (ReservationUnit $unit, ?string $room, array $money): DepartureRow => DepartureRow::fromModel($unit, $room, $money, $boats ? $this->boatTimes->forUnit($unit, TransportDirection::Out) : null),
         );
     }
 

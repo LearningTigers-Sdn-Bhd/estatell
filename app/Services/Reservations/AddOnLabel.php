@@ -2,6 +2,7 @@
 
 namespace App\Services\Reservations;
 
+use App\Enums\TransportMode;
 use App\Models\BoatTripAddOn;
 use App\Models\UnitAddOn;
 
@@ -24,7 +25,7 @@ class AddOnLabel
         $trip = $addOn->boatTripLinks->first(fn (BoatTripAddOn $link): bool => $link->unitBoatTrip !== null)?->unitBoatTrip;
 
         if ($trip !== null) {
-            $parts[] = $trip->direction->label();
+            $parts[] = $trip->direction->label(TransportMode::Boat);
         }
 
         return implode(' · ', $parts);

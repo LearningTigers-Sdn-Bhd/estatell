@@ -2,7 +2,7 @@
 
 namespace App\Services\Transfers;
 
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
 use App\Models\UnitTransfer;
 
@@ -16,7 +16,7 @@ class TransferLabel
     /**
      * Expects the unit's `transfers.transferRoute` loaded.
      */
-    public function forUnit(ReservationUnit $unit, TransferDirection $direction): ?string
+    public function forUnit(ReservationUnit $unit, TransportDirection $direction): ?string
     {
         $transfer = $unit->transfers->first(fn (UnitTransfer $candidate): bool => $candidate->direction === $direction);
 

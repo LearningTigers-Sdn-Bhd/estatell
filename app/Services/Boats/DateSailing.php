@@ -2,7 +2,7 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Models\BoatDeparture;
 use App\Models\TransportCrewMember;
 use App\Models\TransportRun;
@@ -23,7 +23,7 @@ final class DateSailing
      */
     public function __construct(
         public readonly ?BoatDeparture $departure,
-        public readonly BoatDirection $direction,
+        public readonly TransportDirection $direction,
         public readonly ?string $pickupPoint,
         public readonly CarbonImmutable $date,
         public readonly ?TransportRun $sailing,
@@ -52,7 +52,7 @@ final class DateSailing
     /** The time at the property: the arrival for Boat in, the departure for Boat out. */
     public function propertyTime(): string
     {
-        return $this->direction === BoatDirection::In ? $this->arrivesAt : $this->leavesAt;
+        return $this->direction === TransportDirection::In ? $this->arrivesAt : $this->leavesAt;
     }
 
     /** An extra trip: a guest sailing that is not on the timetable. */

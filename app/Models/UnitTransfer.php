@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use Carbon\CarbonImmutable;
 use Database\Factories\UnitTransferFactory;
@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $property_id
  * @property int $reservation_unit_id
- * @property TransferDirection $direction
+ * @property TransportDirection $direction
  * @property TransportMode $mode Always road: boat trips are the boat legs of the same table.
  * @property TransferMode $charge_type
  * @property int $transfer_route_id
@@ -53,7 +53,7 @@ class UnitTransfer extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['direction' => TransferDirection::class, 'mode' => TransportMode::class, 'charge_type' => TransferMode::class];
+        return ['direction' => TransportDirection::class, 'mode' => TransportMode::class, 'charge_type' => TransferMode::class];
     }
 
     /** @return BelongsTo<ReservationUnit, $this> */

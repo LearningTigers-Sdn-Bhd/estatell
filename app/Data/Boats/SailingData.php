@@ -2,7 +2,7 @@
 
 namespace App\Data\Boats;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use Spatie\LaravelData\Data;
 
 /**
@@ -22,7 +22,7 @@ class SailingData extends Data
         public bool $setsTimes = false,
         public ?string $leavesAt = null,
         public ?string $arrivesAt = null,
-        public ?BoatDirection $direction = null,
+        public ?TransportDirection $direction = null,
         public ?string $pickupPoint = null,
     ) {}
 

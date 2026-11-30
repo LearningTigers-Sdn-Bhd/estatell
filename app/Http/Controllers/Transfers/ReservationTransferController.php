@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Transfers;
 
 use App\Actions\Transfers\ClearUnitTransfer;
 use App\Actions\Transfers\SetUnitTransfer;
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transfers\UnitTransferRequest;
 use App\Models\Property;
@@ -24,7 +24,7 @@ class ReservationTransferController extends Controller
     /**
      * A refusal goes back to the Dialog as an error on the field it belongs to. Nothing is saved.
      */
-    public function set(UnitTransferRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, TransferDirection $direction, SetUnitTransfer $setTransfer, TransferRefusals $refusals): RedirectResponse
+    public function set(UnitTransferRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, TransportDirection $direction, SetUnitTransfer $setTransfer, TransferRefusals $refusals): RedirectResponse
     {
         $page = route('reservations.transfers', ['property' => $property, 'reservation' => $reservation]);
         $result = $setTransfer($request->user(), $unit, $request->toInputData($direction));
@@ -41,7 +41,7 @@ class ReservationTransferController extends Controller
     /**
      * Remove a direction. A refusal is an error toast and nothing is written.
      */
-    public function clear(Request $request, Property $property, Reservation $reservation, ReservationUnit $unit, TransferDirection $direction, ClearUnitTransfer $clearTransfer, TransferRefusals $refusals): RedirectResponse
+    public function clear(Request $request, Property $property, Reservation $reservation, ReservationUnit $unit, TransportDirection $direction, ClearUnitTransfer $clearTransfer, TransferRefusals $refusals): RedirectResponse
     {
         $page = route('reservations.transfers', ['property' => $property, 'reservation' => $reservation]);
         $result = $clearTransfer($request->user(), $unit, $direction);

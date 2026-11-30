@@ -11,13 +11,13 @@ use App\Data\Reservations\NewUnitData;
 use App\Data\Reservations\UnitPickData;
 use App\Data\Transfers\UnitTransferInputData;
 use App\Enums\BillingMode;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\CollectedTaxesPayer;
 use App\Enums\IdentityDocumentType;
 use App\Enums\PermissionEnum;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
 use App\Features\Transfers;
 use App\Http\Requests\Concerns\ValidatesRemarks;
 use App\Http\Requests\Guests\GuestProfileRules;
@@ -371,7 +371,7 @@ class StoreBookingRequest extends FormRequest
     {
         $trips = [];
 
-        foreach ([['boat_in', BoatDirection::In], ['boat_out', BoatDirection::Out]] as [$field, $direction]) {
+        foreach ([['boat_in', TransportDirection::In], ['boat_out', TransportDirection::Out]] as [$field, $direction]) {
             if (is_array($this->validated($field))) {
                 $trips[] = BoatTripData::fromInput([
                     'mode' => $this->string($field.'.mode')->toString(),

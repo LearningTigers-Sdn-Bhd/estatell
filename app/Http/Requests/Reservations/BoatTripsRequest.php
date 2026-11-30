@@ -3,8 +3,8 @@
 namespace App\Http\Requests\Reservations;
 
 use App\Data\Boats\BoatTripData;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportDirection;
 use App\Models\Property;
 use App\Models\Reservation;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -86,7 +86,7 @@ class BoatTripsRequest extends FormRequest
         foreach ($this->validated('units') as $row) {
             $change = [];
 
-            foreach (BoatDirection::cases() as $direction) {
+            foreach (TransportDirection::cases() as $direction) {
                 if (! array_key_exists($direction->value, $row)) {
                     continue;
                 }

@@ -9,8 +9,8 @@ use App\Actions\Boats\SetBoatTrip;
 use App\Actions\Boats\UpdateBoatDeparture;
 use App\Data\Boats\BoatTripData;
 use App\Data\Boats\SailingData;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Models\BoatDeparture;
 use App\Models\TransportRun;
@@ -158,7 +158,7 @@ test('a cancelled departure leaves the seats picker for that date, is refused by
         ->assertJsonPath('seats.'.$setup['departure']->id, 0);
 
     $unit = sailingUnit($setup['property']);
-    $result = app(SetBoatTrip::class)($setup['owner'], $unit, new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $setup['departure']->id));
+    $result = app(SetBoatTrip::class)($setup['owner'], $unit, new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $setup['departure']->id));
 
     expect($result->refusal)->toBe('departure_cancelled')
         ->and($result->detail)->toBe('The 09:00 boat in does not run on 20 Oct.')
@@ -167,15 +167,15 @@ test('a cancelled departure leaves the seats picker for that date, is refused by
     $seats = app(BoatSeats::class);
     $ids = [$setup['departure']->id, $setup['other']->id];
 
-    expect($seats->forDate(BoatDirection::In, $setup['date'], $ids))->toBe([$setup['other']->id => 0])
+    expect($seats->forDate(TransportDirection::In, $setup['date'], $ids))->toBe([$setup['other']->id => 0])
         ->and($seats->limitsForDate($setup['property'], $setup['date'], $ids))->toBe([$setup['other']->id => 20])
         ->and($seats->cancelledForDate($ids, $setup['date']))->toBe([$setup['departure']->id]);
 
     // After Undo the departure is back.
     app(CancelDepartureDate::class)($setup['owner'], $setup['departure'], $setup['date'], false);
 
-    expect(app(SetBoatTrip::class)($setup['owner'], $unit, new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $setup['departure']->id))->isRefused())->toBeFalse()
-        ->and($seats->forDate(BoatDirection::In, $setup['date'], $ids))->toBe([$setup['departure']->id => 2, $setup['other']->id => 0]);
+    expect(app(SetBoatTrip::class)($setup['owner'], $unit, new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $setup['departure']->id))->isRefused())->toBeFalse()
+        ->and($seats->forDate(TransportDirection::In, $setup['date'], $ids))->toBe([$setup['departure']->id => 2, $setup['other']->id => 0]);
 });
 
 test('the reservation boat Dialog shows the refusal on the field', function () {
@@ -204,7 +204,7 @@ test('an extra trip is added, guests Move to it keeping the fare and taking its 
 
     $extra = TransportRun::query()->whereNull('boat_departure_id')->sole();
 
-    expect($extra->direction)->toBe(BoatDirection::In)
+    expect($extra->direction)->toBe(TransportDirection::In)
         ->and($extra->leaves_at)->toBe('13:00:00')
         ->and($extra->pickup_point)->toBe('Jeti Kuala Besut')
         ->and(Activity::query()->where('event', 'boat_sailing.extra_added')->count())->toBe(1);
@@ -248,12 +248,12 @@ test('an extra trip needs a direction and times in order, and the manifest names
     $setup = sailingSetup();
     $add = fn (SailingData $data) => app(AddExtraSailing::class)($setup['owner'], $setup['property'], $setup['date'], $data);
 
-    expect($add(new SailingData(setsTimes: true, leavesAt: '13:00', arrivesAt: '12:00', direction: BoatDirection::In))->refusal)->toBe('times_invalid')
+    expect($add(new SailingData(setsTimes: true, leavesAt: '13:00', arrivesAt: '12:00', direction: TransportDirection::In))->refusal)->toBe('times_invalid')
         ->and($add(new SailingData(setsTimes: true, leavesAt: '13:00', arrivesAt: '13:45'))->refusal)->toBe('times_invalid')
-        ->and($add(new SailingData(boatId: $setup['spare']->id, setsTimes: true, leavesAt: '13:00', arrivesAt: '13:45', direction: BoatDirection::In, assistantIds: [$setup['razak']->id]))->refusal)->toBe('in_charge_required')
+        ->and($add(new SailingData(boatId: $setup['spare']->id, setsTimes: true, leavesAt: '13:00', arrivesAt: '13:45', direction: TransportDirection::In, assistantIds: [$setup['razak']->id]))->refusal)->toBe('in_charge_required')
         ->and(TransportRun::query()->count())->toBe(0);
 
-    $extra = $add(new SailingData(setsTimes: true, leavesAt: '13:00', arrivesAt: '13:45', direction: BoatDirection::In))->sailing;
+    $extra = $add(new SailingData(setsTimes: true, leavesAt: '13:00', arrivesAt: '13:45', direction: TransportDirection::In))->sailing;
     $view = app(DateSailings::class)->extras($setup['property'], $setup['date']);
 
     expect($view)->toHaveCount(1)
@@ -269,7 +269,7 @@ test('past dates are closed for time, cancel and extra trips', function () {
 
     expect(app(SaveSailing::class)($setup['owner'], $setup['departure'], $past, scheduleTimes($setup, '09:15', '10:00'))->refusal)->toBe('date_closed')
         ->and(app(CancelDepartureDate::class)($setup['owner'], $setup['departure'], $past)->refusal)->toBe('date_closed')
-        ->and(app(AddExtraSailing::class)($setup['owner'], $setup['property'], $past, new SailingData(setsTimes: true, leavesAt: '13:00', arrivesAt: '13:45', direction: BoatDirection::In))->refusal)->toBe('date_closed')
+        ->and(app(AddExtraSailing::class)($setup['owner'], $setup['property'], $past, new SailingData(setsTimes: true, leavesAt: '13:00', arrivesAt: '13:45', direction: TransportDirection::In))->refusal)->toBe('date_closed')
         ->and(TransportRun::query()->count())->toBe(0);
 
     $this->actingAs($setup['owner'])->put(route('boats.departures.cancel', [$code, $setup['departure']->id]), ['date' => '2026-10-09', 'cancelled' => true])

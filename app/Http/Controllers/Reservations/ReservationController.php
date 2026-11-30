@@ -19,7 +19,6 @@ use App\Data\Reservations\ReservationUnitOptionData;
 use App\Data\Reservations\UnitTaxWaiverFormData;
 use App\Data\Shared\BadgeData;
 use App\Enums\BillingMode;
-use App\Enums\BoatDirection;
 use App\Enums\CollectedTaxesPayer;
 use App\Enums\Gender;
 use App\Enums\IdentityDocumentType;
@@ -35,6 +34,7 @@ use App\Enums\ReservationStatus;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
 use App\Enums\TransactionKind;
+use App\Enums\TransportDirection;
 use App\Enums\UnitAction;
 use App\Enums\UnitMovement;
 use App\Enums\UnitStatus;
@@ -427,8 +427,8 @@ class ReservationController extends Controller
             $actionMenu->for($user, $unit),
             $canChangePrice,
             $charged,
-            canSetBoatIn: $canManageBoats && $boatAccess->refusalFor($unit, BoatDirection::In) === null,
-            canSetBoatOut: $canManageBoats && $boatAccess->refusalFor($unit, BoatDirection::Out) === null,
+            canSetBoatIn: $canManageBoats && $boatAccess->refusalFor($unit, TransportDirection::In) === null,
+            canSetBoatOut: $canManageBoats && $boatAccess->refusalFor($unit, TransportDirection::Out) === null,
             hasPriceOverride: $override !== null,
             canChangeGuests: $user->can(PermissionEnum::ReservationsManage->value)
                 && in_array($unit->status, [UnitStatus::Confirmed, UnitStatus::CheckedIn], true)

@@ -2,6 +2,7 @@
 
 namespace App\Data\Reports;
 
+use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
 use App\Models\TransportCrewMember;
 use App\Models\UnitTransfer;
@@ -56,7 +57,7 @@ class TransferManifestRow extends Data implements ReportRow
         return new self(
             key: $transfer->id,
             pickup: substr($transfer->pickup_time, 0, 5),
-            direction: $transfer->direction->label(),
+            direction: $transfer->direction->label(TransportMode::Road),
             route: $route->name,
             place: $route->place,
             unit: $room ?? $unit->roomType->name,

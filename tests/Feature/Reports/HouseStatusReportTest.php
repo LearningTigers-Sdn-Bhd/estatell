@@ -2,10 +2,10 @@
 
 use App\Data\Reports\HouseStatusRow;
 use App\Data\Reports\ReportFilters;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\ChargingUnit;
 use App\Enums\RoomBlockReason;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
@@ -62,7 +62,7 @@ function houseStatusUnit(Property $property, RoomType $type, string $room, strin
     return $unit;
 }
 
-function houseStatusTrip(ReservationUnit $unit, BoatDirection $direction, ?BoatDeparture $departure, BoatMode $mode = BoatMode::Scheduled): void
+function houseStatusTrip(ReservationUnit $unit, TransportDirection $direction, ?BoatDeparture $departure, BoatMode $mode = BoatMode::Scheduled): void
 {
     UnitBoatTrip::factory()->create([
         'property_id' => $unit->property_id,
@@ -90,12 +90,12 @@ test('rooms group by boat time, then boat not set, room move, stay-over and mana
         Room::factory()->for($property)->create(['room_type_id' => $type->id, 'number' => $number, 'print_label' => $number === 'D04' ? 'QUADRUPLE' : null]);
     }
     $out = BoatDeparture::factory()->for($property)->out()->create(['leaves_at' => '11:30', 'arrives_at' => '12:15']);
-    $in = BoatDeparture::factory()->for($property)->create(['direction' => BoatDirection::In, 'leaves_at' => '12:30', 'arrives_at' => '13:15']);
+    $in = BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '12:30', 'arrives_at' => '13:15']);
 
     $leaving = houseStatusUnit($property, $king, 'A05', '2026-10-18', '2026-10-20', status: UnitStatus::CheckedOut);
-    houseStatusTrip($leaving, BoatDirection::Out, $out);
+    houseStatusTrip($leaving, TransportDirection::Out, $out);
     $arriving = houseStatusUnit($property, $twin, 'B01', '2026-10-20', '2026-10-22', adults: 3);
-    houseStatusTrip($arriving, BoatDirection::In, $in);
+    houseStatusTrip($arriving, TransportDirection::In, $in);
     houseStatusUnit($property, $twin, 'C02', '2026-10-20', '2026-10-21');
     houseStatusUnit($property, $twin, 'D04', '2026-10-19', '2026-10-22', adults: 4);
     houseStatusUnit($property, $twin, 'E01', '2026-10-19', '2026-10-22', rooms: ['2026-10-20' => 'E02', '2026-10-21' => 'E02']);

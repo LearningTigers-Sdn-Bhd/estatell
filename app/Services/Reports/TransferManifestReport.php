@@ -8,7 +8,7 @@ use App\Data\Reports\ReportTotals;
 use App\Data\Reports\TransferManifestRow;
 use App\Enums\PermissionEnum;
 use App\Enums\Tone;
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Models\Property;
 use App\Models\UnitTransfer;
 use App\Services\Guests\GuestParty;
@@ -41,14 +41,14 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
             ->when($rowKeys !== null, fn ($query) => $query->whereIn('id', array_map(intval(...), $rowKeys)))
             ->with(['transferRoute', 'transportRun.vehicle', 'transportRun.crew', 'reservationUnit.reservation.booker', 'reservationUnit.roomType', 'reservationUnit.guests.guest'])
             ->get();
-        $unitIds = fn (TransferDirection $direction): array => array_values(array_map(intval(...), $transfers
+        $unitIds = fn (TransportDirection $direction): array => array_values(array_map(intval(...), $transfers
             ->where('direction', $direction)
             ->pluck('reservation_unit_id')
             ->unique()
             ->all()));
         $rooms = [
-            TransferDirection::In->value => $this->roomBox->assignmentsForUnits($unitIds(TransferDirection::In)),
-            TransferDirection::Out->value => $this->roomBox->lastNightAssignmentsForUnits($unitIds(TransferDirection::Out)),
+            TransportDirection::In->value => $this->roomBox->assignmentsForUnits($unitIds(TransportDirection::In)),
+            TransportDirection::Out->value => $this->roomBox->lastNightAssignmentsForUnits($unitIds(TransportDirection::Out)),
         ];
         $canViewGuest = Auth::user()?->can(PermissionEnum::GuestsView->value) ?? false;
         $date = CarbonImmutable::parse($filters->from);

@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Models\Property;
 use App\Models\TransferRoute;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -21,7 +21,7 @@ class TransferRouteFactory extends Factory
     {
         return [
             'property_id' => Property::factory(),
-            'direction' => TransferDirection::In,
+            'direction' => TransportDirection::In,
             'name' => 'Route '.fake()->unique()->numberBetween(1000, 99999),
             'place' => 'Sandakan Airport',
             'minutes' => 40,
@@ -33,6 +33,6 @@ class TransferRouteFactory extends Factory
 
     public function out(): static
     {
-        return $this->state(fn (array $attributes) => ['direction' => TransferDirection::Out]);
+        return $this->state(fn (array $attributes) => ['direction' => TransportDirection::Out]);
     }
 }

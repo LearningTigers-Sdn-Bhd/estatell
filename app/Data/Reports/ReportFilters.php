@@ -2,10 +2,10 @@
 
 namespace App\Data\Reports;
 
-use App\Enums\BoatDirection;
 use App\Enums\ChargeBucket;
 use App\Enums\PaymentDateBasis;
 use App\Enums\ReportGroup;
+use App\Enums\TransportDirection;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
 
@@ -30,7 +30,7 @@ class ReportFilters extends Data
         public ?int $staff = null,
         public bool $refundsOnly = false,
         public bool $foreignOnly = false,
-        public ?BoatDirection $direction = null,
+        public ?TransportDirection $direction = null,
         public ?ChargeBucket $bucket = null,
         public ?string $search = null,
         public bool $bothDirections = false,

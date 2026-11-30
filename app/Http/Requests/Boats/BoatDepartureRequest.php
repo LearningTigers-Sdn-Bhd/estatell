@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Boats;
 
-use App\Enums\BoatDirection;
 use App\Enums\TransactionCategory;
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
@@ -56,11 +56,11 @@ class BoatDepartureRequest extends FormRequest
         }
 
         return [
-            'direction' => ['required', Rule::enum(BoatDirection::class)],
+            'direction' => ['required', Rule::enum(TransportDirection::class)],
             'leaves_at' => [
                 'bail', 'required', 'date_format:H:i',
                 function (string $attribute, mixed $value, Closure $fail) use ($property, $current): void {
-                    $direction = BoatDirection::tryFrom((string) $this->input('direction'));
+                    $direction = TransportDirection::tryFrom((string) $this->input('direction'));
 
                     if ($direction === null) {
                         return;
@@ -74,7 +74,7 @@ class BoatDepartureRequest extends FormRequest
                         ->exists();
 
                     if ($taken) {
-                        $fail(__('A :direction already leaves at :time.', ['direction' => Str::lower($direction->label()), 'time' => $value]));
+                        $fail(__('A :direction already leaves at :time.', ['direction' => Str::lower($direction->label(TransportMode::Boat)), 'time' => $value]));
                     }
                 },
             ],

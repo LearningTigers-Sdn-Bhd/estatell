@@ -242,7 +242,7 @@ active: boolean,
 };
 export type BoatDepartureData = {
 id: number,
-direction: App.Enums.BoatDirection,
+direction: App.Enums.TransportDirection,
 leavesAt: string,
 arrivesAt: string,
 pickupPoint: string | null,
@@ -335,7 +335,7 @@ boatIn: App.Data.Boats.UnitBoatTripData | null,
 boatOut: App.Data.Boats.UnitBoatTripData | null,
 };
 export type BoatTripData = {
-direction: App.Enums.BoatDirection,
+direction: App.Enums.TransportDirection,
 mode: App.Enums.BoatMode,
 boatDepartureId: number | null,
 time: string | null,
@@ -350,11 +350,11 @@ assistantIds: number[],
 setsTimes: boolean,
 leavesAt: string | null,
 arrivesAt: string | null,
-direction: App.Enums.BoatDirection | null,
+direction: App.Enums.TransportDirection | null,
 pickupPoint: string | null,
 };
 export type UnitBoatTripData = {
-direction: App.Enums.BoatDirection,
+direction: App.Enums.TransportDirection,
 mode: App.Enums.BoatMode,
 modeLabel: string,
 boatDepartureId: number | null,
@@ -5240,7 +5240,7 @@ code: string | null,
 staff: number | null,
 refundsOnly: boolean,
 foreignOnly: boolean,
-direction: App.Enums.BoatDirection | null,
+direction: App.Enums.TransportDirection | null,
 bucket: App.Enums.ChargeBucket | null,
 search: string | null,
 bothDirections: boolean,
@@ -6677,7 +6677,7 @@ active: boolean,
 };
 export type TransferRouteData = {
 id: number,
-direction: App.Enums.TransferDirection,
+direction: App.Enums.TransportDirection,
 directionLabel: string,
 name: string,
 place: string,
@@ -6695,7 +6695,7 @@ id: number,
 reservationId: number,
 reference: string,
 guest: string | null,
-direction: App.Enums.TransferDirection,
+direction: App.Enums.TransportDirection,
 directionLabel: string,
 mode: App.Enums.TransferMode,
 modeLabel: string,
@@ -6717,7 +6717,7 @@ seats: number | null,
 active: boolean,
 };
 export type UnitTransferInputData = {
-direction: App.Enums.TransferDirection,
+direction: App.Enums.TransportDirection,
 mode: App.Enums.TransferMode,
 routeId: number,
 pickupTime: string,
@@ -6728,7 +6728,7 @@ bags: number | null,
 export type UnitTransferRowData = {
 unitId: number,
 unitLabel: string,
-direction: App.Enums.TransferDirection,
+direction: App.Enums.TransportDirection,
 directionLabel: string,
 date: string,
 mode: App.Enums.TransferMode | null,
@@ -6822,7 +6822,6 @@ export type AuditStep = 'claim_business_date' | 'resolve_missed_arrivals' | 'res
 export type AuditStepStatus = 'running' | 'completed' | 'failed';
 export type AuditTrigger = 'scheduled' | 'manual';
 export type BillingMode = 'master_pays' | 'master_pays_all' | 'each_pays';
-export type BoatDirection = 'in' | 'out';
 export type BoatJobType = 'diesel' | 'linen' | 'supplies' | 'staff' | 'maintenance' | 'other';
 export type BoatMode = 'scheduled' | 'charter' | 'own';
 export type BookableOnlineResult = 'saved' | 'not-available' | 'last-plan';
@@ -7033,8 +7032,8 @@ export type TermsPreset = 'standard_hotel' | 'hostel' | 'resort' | 'serviced_apa
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 export type TransactionCategory = 'room' | 'food_and_beverage' | 'laundry' | 'minibar' | 'transport' | 'facility' | 'fee' | 'tax' | 'discount' | 'cash' | 'card' | 'bank_transfer' | 'e_wallet' | 'ota_collected' | 'direct_bill' | 'deposit' | 'refund' | 'adjustment' | 'opening_balance' | 'old_system' | 'online' | 'other';
 export type TransactionKind = 'charge' | 'payment' | 'adjustment' | 'tax';
-export type TransferDirection = 'in' | 'out';
 export type TransferMode = 'shared' | 'private' | 'included';
+export type TransportDirection = 'in' | 'out';
 export type TransportMode = 'boat' | 'road';
 export type UnitAction = 'check-in' | 'check-out' | 'check-out-as-day-use' | 'late-check-out' | 'change-dates' | 'cancel' | 'no-show' | 'reinstate' | 'move-room' | 'undo-check-in' | 'undo-check-out' | 'waive-tax';
 export type UnitMovement = 'arrivals' | 'departures';

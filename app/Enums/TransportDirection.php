@@ -4,24 +4,30 @@ namespace App\Enums;
 
 use App\Models\BoatDeparture;
 
-enum BoatDirection: string
+/**
+ * Which way a leg goes: in to the property on the unit's arrival date, or out on its departure date. Boats and land
+ * transfers share it; the label names the mode. See docs/24-transportation/07-transportation.md#enums.
+ */
+enum TransportDirection: string
 {
     case In = 'in';
     case Out = 'out';
 
-    public function label(): string
+    public function label(TransportMode $mode): string
     {
-        return match ($this) {
-            self::In => __('Boat in'),
-            self::Out => __('Boat out'),
+        return match ([$mode, $this]) {
+            [TransportMode::Boat, self::In] => __('Boat in'),
+            [TransportMode::Boat, self::Out] => __('Boat out'),
+            [TransportMode::Road, self::In] => __('Transfer in'),
+            [TransportMode::Road, self::Out] => __('Transfer out'),
         };
     }
 
     /** @return list<array{value: string, label: string}> */
-    public static function options(): array
+    public static function options(TransportMode $mode): array
     {
         return array_map(
-            fn (self $direction): array => ['value' => $direction->value, 'label' => $direction->label()],
+            fn (self $direction): array => ['value' => $direction->value, 'label' => $direction->label($mode)],
             self::cases(),
         );
     }
@@ -50,7 +56,7 @@ enum BoatDirection: string
         };
     }
 
-    /** The stay date a trip in this direction sits on: the arrival for Boat in, the departure for Boat out. */
+    /** The stay date a leg in this direction sits on: the arrival for In, the departure for Out. */
     public function tripDateColumn(): string
     {
         return match ($this) {

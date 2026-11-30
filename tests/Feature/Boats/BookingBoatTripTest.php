@@ -1,8 +1,8 @@
 <?php
 
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\TransportDirection;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
 use App\Models\Guest;
@@ -54,7 +54,7 @@ function boatBookingSetup(): array
         'roomType' => $roomType,
         'plan' => $plan,
         'guest' => Guest::factory()->create(['property_id' => $property->id, 'full_name' => 'Tan Wei Ming', 'phone' => '+60123456789']),
-        'in' => BoatDeparture::factory()->for($property)->create(['direction' => BoatDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20]),
+        'in' => BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20]),
         'out' => BoatDeparture::factory()->for($property)->out()->create(['leaves_at' => '12:00', 'arrives_at' => '12:45', 'pickup_point' => 'Resort jetty', 'seats' => 20]),
     ];
 }
@@ -118,7 +118,7 @@ test('a booking with a scheduled boat in sets the trip and the arrival time on e
         ->assertRedirect();
 
     expect(ReservationUnit::query()->count())->toBe(2)
-        ->and(UnitBoatTrip::query()->where('direction', BoatDirection::In)->where('boat_departure_id', $setup['in']->id)->count())->toBe(2)
+        ->and(UnitBoatTrip::query()->where('direction', TransportDirection::In)->where('boat_departure_id', $setup['in']->id)->count())->toBe(2)
         ->and(ReservationUnit::query()->pluck('arrival_time')->unique()->all())->toBe(['09:45:00']);
 });
 
@@ -255,7 +255,7 @@ test('add unit copies a charter boat out with its time and note', function () {
         ])
         ->assertSessionHasNoErrors();
 
-    $copied = UnitBoatTrip::query()->where('direction', BoatDirection::Out)->where('charge_type', BoatMode::Charter)->get();
+    $copied = UnitBoatTrip::query()->where('direction', TransportDirection::Out)->where('charge_type', BoatMode::Charter)->get();
 
     expect($copied)->toHaveCount(2)
         ->and($copied->pluck('note')->unique()->all())->toBe(['Private transfer'])
@@ -285,7 +285,7 @@ test('add unit copies nothing and is not refused while the Boats feature is off'
 
 test('the boat seats count the guests of each trip by direction and date', function () {
     $setup = boatBookingSetup();
-    $late = BoatDeparture::factory()->for($setup['property'])->create(['direction' => BoatDirection::In, 'leaves_at' => '13:00', 'arrives_at' => '13:45', 'seats' => null, 'active' => false]);
+    $late = BoatDeparture::factory()->for($setup['property'])->create(['direction' => TransportDirection::In, 'leaves_at' => '13:00', 'arrives_at' => '13:45', 'seats' => null, 'active' => false]);
 
     $this->actingAs($setup['user'])
         ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, [

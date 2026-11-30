@@ -2,8 +2,8 @@
 
 namespace App\Data\Transfers;
 
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use Spatie\LaravelData\Data;
 
 /**
@@ -13,7 +13,7 @@ use Spatie\LaravelData\Data;
 class UnitTransferInputData extends Data
 {
     public function __construct(
-        public TransferDirection $direction,
+        public TransportDirection $direction,
         public TransferMode $mode,
         public int $routeId,
         public string $pickupTime,

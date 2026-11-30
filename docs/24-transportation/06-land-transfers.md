@@ -18,7 +18,7 @@ Built like [Boats](../24-transportation/01-boat-settings.md), but on its own tab
 ## Data model
 
 ```
-transfer_routes    id, property_id, direction (TransferDirection), name ≤ 60, place ≤ 120,
+transfer_routes    id, property_id, direction (TransportDirection), name ≤ 60, place ≤ 120,
                    minutes int null, shared_charge_item_id null → charge_items (restrict),
                    private_charge_item_id null → charge_items (restrict), active (default true), timestamps
                    UNIQUE (property_id, lower(name)); CHECK minutes IS NULL OR minutes > 0
@@ -30,7 +30,7 @@ transport_crew     id, property_id, name ≤ 60, phone ≤ 30 null, works_for �
                    active, timestamps; UNIQUE (property_id, lower(name)). One list with the boat crew since 2026-11-30
 
 unit_transport_legs  (road legs) id, property_id, reservation_unit_id → reservation_units (cascade),
-                   mode 'road', direction (TransferDirection), charge_type (TransferMode),
+                   mode 'road', direction (TransportDirection), charge_type (TransferMode),
                    transfer_route_id → transfer_routes (restrict), pickup_time time,
                    flight_number ≤ 10 null, bags 0–99 null (added 2026-11-25), note null,
                    transport_run_id null → transport_runs (null on delete), timestamps
@@ -52,10 +52,10 @@ Transfers are the road legs of `unit_transport_legs`, beside the boat trips, sin
 
 ## Enums
 
-| Enum                | Cases (label)                                                           |
-| ------------------- | ----------------------------------------------------------------------- |
-| `TransferDirection` | In ("Transfer in"), Out ("Transfer out")                                |
-| `TransferMode`      | Shared ("Shared"), Private ("Private vehicle"), Included ("In package") |
+| Enum                 | Cases (label)                                                              |
+| -------------------- | -------------------------------------------------------------------------- |
+| `TransportDirection` | In ("Transfer in"), Out ("Transfer out") with `label(TransportMode::Road)` |
+| `TransferMode`       | Shared ("Shared"), Private ("Private vehicle"), Included ("In package")    |
 
 ## Settings
 

@@ -2,10 +2,10 @@
 
 require_once __DIR__.'/../Support/ReportSetup.php';
 
-use App\Enums\BoatDirection;
 use App\Enums\PageOrientation;
 use App\Enums\ReportKey;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
 use App\Models\Property;
@@ -54,7 +54,7 @@ function boatDeskUnit(Property $property, string $arrivalTime, string $departure
     ]);
 }
 
-function boatDeskTrip(ReservationUnit $unit, BoatDirection $direction, ?string $mode = null): void
+function boatDeskTrip(ReservationUnit $unit, TransportDirection $direction, ?string $mode = null): void
 {
     $factory = UnitBoatTrip::factory()->state([
         'property_id' => $unit->property_id,
@@ -76,33 +76,33 @@ test('the label shows the scheduled, charter and own trip times, a dash without 
     $labels = app(BoatTimeLabel::class);
 
     $scheduled = boatDeskUnit($property, '09:00:00', '10:00:00');
-    boatDeskTrip($scheduled, BoatDirection::In);
+    boatDeskTrip($scheduled, TransportDirection::In);
     $charter = boatDeskUnit($property, '10:30:00', '11:00:00');
-    boatDeskTrip($charter, BoatDirection::In, 'charter');
+    boatDeskTrip($charter, TransportDirection::In, 'charter');
     $own = boatDeskUnit($property, '09:00:00', '11:30:00');
-    boatDeskTrip($own, BoatDirection::Out, 'own');
+    boatDeskTrip($own, TransportDirection::Out, 'own');
     $none = boatDeskUnit($property, '09:00:00', '10:00:00');
     $dayUse = boatDeskUnit($property, '09:00:00', '10:00:00', ['stay_type' => StayType::DayUse, 'arrival_date' => '2026-10-10', 'departure_date' => '2026-10-10']);
-    boatDeskTrip($dayUse, BoatDirection::In);
+    boatDeskTrip($dayUse, TransportDirection::In);
 
-    $label = fn (ReservationUnit $unit, BoatDirection $direction): string => $labels->forUnit($unit->load('boatTrips'), $direction);
+    $label = fn (ReservationUnit $unit, TransportDirection $direction): string => $labels->forUnit($unit->load('boatTrips'), $direction);
 
-    expect($label($scheduled, BoatDirection::In))->toBe('09:00 boat')
-        ->and($label($charter, BoatDirection::In))->toBe('Charter 10:30')
-        ->and($label($own, BoatDirection::Out))->toBe('Own 11:30')
-        ->and($label($own, BoatDirection::In))->toBe('—')
-        ->and($label($none, BoatDirection::In))->toBe('—')
-        ->and($label($dayUse, BoatDirection::In))->toBe('—');
+    expect($label($scheduled, TransportDirection::In))->toBe('09:00 boat')
+        ->and($label($charter, TransportDirection::In))->toBe('Charter 10:30')
+        ->and($label($own, TransportDirection::Out))->toBe('Own 11:30')
+        ->and($label($own, TransportDirection::In))->toBe('—')
+        ->and($label($none, TransportDirection::In))->toBe('—')
+        ->and($label($dayUse, TransportDirection::In))->toBe('—');
 });
 
 test('arrivals and departures show the matching trip, in time order, with the boat column', function () {
     [$user, $property] = boatDeskSetup();
     $late = boatDeskUnit($property, '11:30:00', '14:00:00', ['arrival_date' => '2026-10-10', 'departure_date' => '2026-10-12']);
-    boatDeskTrip($late, BoatDirection::In, 'own');
+    boatDeskTrip($late, TransportDirection::In, 'own');
     $early = boatDeskUnit($property, '09:00:00', '14:00:00', ['arrival_date' => '2026-10-10', 'departure_date' => '2026-10-12']);
-    boatDeskTrip($early, BoatDirection::In);
+    boatDeskTrip($early, TransportDirection::In);
     $leaving = boatDeskUnit($property, '09:00:00', '12:15:00');
-    boatDeskTrip($leaving, BoatDirection::Out, 'charter');
+    boatDeskTrip($leaving, TransportDirection::Out, 'charter');
     $query = 'from=2026-10-10&to=2026-10-10';
 
     $this->actingAs($user)->get("/p/{$property->code}/reports/guest-list?tab=arrivals&{$query}")->assertInertia(fn (Assert $page) => $page
@@ -121,9 +121,9 @@ test('arrivals and departures show the matching trip, in time order, with the bo
 test('Boat not set keeps the arrivals and departures with no trip in their direction, and boats off hides it', function () {
     [$user, $property] = boatDeskSetup();
     $set = boatDeskUnit($property, '09:00:00', '10:00:00', ['arrival_date' => '2026-10-10', 'departure_date' => '2026-10-12']);
-    boatDeskTrip($set, BoatDirection::In);
+    boatDeskTrip($set, TransportDirection::In);
     $onlyOut = boatDeskUnit($property, '09:00:00', '10:00:00', ['arrival_date' => '2026-10-10', 'departure_date' => '2026-10-12']);
-    boatDeskTrip($onlyOut, BoatDirection::Out);
+    boatDeskTrip($onlyOut, TransportDirection::Out);
     $leaving = boatDeskUnit($property, '09:00:00', '12:15:00');
     $query = 'from=2026-10-10&to=2026-10-10&no_boat=1';
     $keys = fn ($rows): array => collect($rows)->pluck('key')->all();
@@ -148,7 +148,7 @@ test('Boat not set keeps the arrivals and departures with no trip in their direc
 test('with boats off the column is out of the layout and no trip is read', function () {
     [$user, $property] = boatDeskSetup(featureOn: false);
     $unit = boatDeskUnit($property, '09:00:00', '10:00:00', ['arrival_date' => '2026-10-10', 'departure_date' => '2026-10-12']);
-    boatDeskTrip($unit, BoatDirection::In);
+    boatDeskTrip($unit, TransportDirection::In);
     DB::enableQueryLog();
 
     $this->actingAs($user)->get("/p/{$property->code}/reports/guest-list?tab=arrivals&from=2026-10-10&to=2026-10-10")->assertInertia(fn (Assert $page) => $page
@@ -201,16 +201,16 @@ test('the reservations list sends one boat text per side, Mixed for units that d
     [$user, $property] = boatDeskSetup();
 
     $single = boatDeskUnit($property, '09:00:00', '11:30:00', ['arrival_date' => '2026-10-12', 'departure_date' => '2026-10-15']);
-    boatDeskTrip($single, BoatDirection::In);
-    boatDeskTrip($single, BoatDirection::Out, 'own');
+    boatDeskTrip($single, TransportDirection::In);
+    boatDeskTrip($single, TransportDirection::Out, 'own');
 
     $group = Reservation::factory()->create(['property_id' => $property->id]);
     $attributes = ['reservation_id' => $group->id, 'arrival_date' => '2026-10-12', 'departure_date' => '2026-10-15', 'arrival_time' => '09:00:00', 'departure_time' => '11:30:00'];
     $first = ReservationUnit::factory()->create(['property_id' => $property->id, ...$attributes]);
     $second = ReservationUnit::factory()->create(['property_id' => $property->id, ...$attributes]);
-    boatDeskTrip($first, BoatDirection::In);
-    boatDeskTrip($second, BoatDirection::In);
-    boatDeskTrip($first, BoatDirection::Out, 'own');
+    boatDeskTrip($first, TransportDirection::In);
+    boatDeskTrip($second, TransportDirection::In);
+    boatDeskTrip($first, TransportDirection::Out, 'own');
 
     $none = boatDeskUnit($property, '09:00:00', '11:30:00', ['arrival_date' => '2026-10-12', 'departure_date' => '2026-10-15']);
     $dayUse = boatDeskUnit($property, '09:00:00', '10:00:00', ['stay_type' => StayType::DayUse, 'arrival_date' => '2026-10-12', 'departure_date' => '2026-10-12']);

@@ -2,9 +2,9 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
 
 /**
@@ -15,7 +15,7 @@ class BoatTimeLabel
 {
     public const NONE = '—';
 
-    public function forUnit(ReservationUnit $unit, BoatDirection $direction): string
+    public function forUnit(ReservationUnit $unit, TransportDirection $direction): string
     {
         $trip = $unit->stay_type === StayType::DayUse
             ? null
@@ -25,7 +25,7 @@ class BoatTimeLabel
             return self::NONE;
         }
 
-        $time = substr($direction === BoatDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
+        $time = substr($direction === TransportDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
 
         return match ($trip->charge_type) {
             BoatMode::Scheduled => __(':time boat', ['time' => $time]),

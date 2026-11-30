@@ -6,13 +6,13 @@ use App\Actions\Boats\SetBoatTrip;
 use App\Data\Boats\BoatTripData;
 use App\Data\Reports\BoatManifestRow;
 use App\Data\Reports\ReportFilters;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\PageOrientation;
 use App\Enums\PermissionEnum;
 use App\Enums\ReportKey;
 use App\Enums\Tone;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
@@ -64,7 +64,7 @@ function manifestSetup(DefaultRoleEnum $role = DefaultRoleEnum::Manager, bool $f
     return [$user, $property];
 }
 
-function manifestDeparture(Property $property, BoatDirection $direction, string $leavesAt, string $arrivesAt, ?int $seats = 20): BoatDeparture
+function manifestDeparture(Property $property, TransportDirection $direction, string $leavesAt, string $arrivesAt, ?int $seats = 20): BoatDeparture
 {
     return BoatDeparture::factory()->for($property)->create([
         'direction' => $direction,
@@ -114,7 +114,7 @@ function manifestUnit(Property $property, array $attributes = [], ?string $guest
     return $unit;
 }
 
-function manifestTrip(Property $property, ReservationUnit $unit, BoatDirection $direction = BoatDirection::In, ?BoatDeparture $departure = null, BoatMode $mode = BoatMode::Scheduled): UnitBoatTrip
+function manifestTrip(Property $property, ReservationUnit $unit, TransportDirection $direction = TransportDirection::In, ?BoatDeparture $departure = null, BoatMode $mode = BoatMode::Scheduled): UnitBoatTrip
 {
     return UnitBoatTrip::factory()->create([
         'property_id' => $property->id,
@@ -131,7 +131,7 @@ function manifestTrip(Property $property, ReservationUnit $unit, BoatDirection $
  *
  * @return list<BoatManifestRow>
  */
-function manifestRows(Property $property, BoatDirection $direction, string $date = '2026-10-20'): array
+function manifestRows(Property $property, TransportDirection $direction, string $date = '2026-10-20'): array
 {
     return app(BoatManifestReport::class)->rows($property, new ReportFilters(from: $date, to: $date, direction: $direction));
 }
@@ -180,9 +180,9 @@ test('the rows reach the board for reservations.view, scoped to the property, an
     [$front, $frontProperty] = manifestSetup(DefaultRoleEnum::FrontDesk);
     [$manager, $own] = manifestSetup();
     [, $other] = manifestSetup();
-    $departure = manifestDeparture($own, BoatDirection::In, '09:00:00', '09:45:00');
+    $departure = manifestDeparture($own, TransportDirection::In, '09:00:00', '09:45:00');
     $unit = manifestUnit($own);
-    manifestTrip($own, $unit, BoatDirection::In, $departure);
+    manifestTrip($own, $unit, TransportDirection::In, $departure);
 
     $this->actingAs($front)->get(manifestUrl($frontProperty, '?date=2026-10-20'))->assertOk();
     $this->actingAs($manager)->get(manifestUrl($other, '?date=2026-10-20'))->assertNotFound();
@@ -199,17 +199,17 @@ test('the rows reach the board for reservations.view, scoped to the property, an
 
 test('Boat in matches the arrival date and Boat out matches the departure date', function () {
     [, $property] = manifestSetup();
-    $inDeparture = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    $outDeparture = manifestDeparture($property, BoatDirection::Out, '12:00:00', '12:45:00');
+    $inDeparture = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    $outDeparture = manifestDeparture($property, TransportDirection::Out, '12:00:00', '12:45:00');
 
     $arriving = manifestUnit($property);
-    manifestTrip($property, $arriving, BoatDirection::In, $inDeparture);
+    manifestTrip($property, $arriving, TransportDirection::In, $inDeparture);
 
     $leaving = manifestUnit($property, ['arrival_date' => '2026-10-18', 'departure_date' => '2026-10-20']);
-    manifestTrip($property, $leaving, BoatDirection::Out, $outDeparture);
+    manifestTrip($property, $leaving, TransportDirection::Out, $outDeparture);
 
-    $inRows = manifestRows($property, BoatDirection::In);
-    $outRows = manifestRows($property, BoatDirection::Out);
+    $inRows = manifestRows($property, TransportDirection::In);
+    $outRows = manifestRows($property, TransportDirection::Out);
 
     expect($inRows)->toHaveCount(1)
         ->and($inRows[0]->reservation)->toBe($arriving->reservation->reference)
@@ -219,26 +219,26 @@ test('Boat in matches the arrival date and Boat out matches the departure date',
 
 test('cancelled and no-show units are left out of the manifest', function () {
     [, $property] = manifestSetup();
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
 
-    manifestTrip($property, manifestUnit($property, ['status' => UnitStatus::Cancelled]), BoatDirection::In, $departure);
-    manifestTrip($property, manifestUnit($property, ['status' => UnitStatus::NoShow]), BoatDirection::In, $departure);
-    manifestTrip($property, manifestUnit($property, ['status' => UnitStatus::CheckedIn]), BoatDirection::In, $departure);
+    manifestTrip($property, manifestUnit($property, ['status' => UnitStatus::Cancelled]), TransportDirection::In, $departure);
+    manifestTrip($property, manifestUnit($property, ['status' => UnitStatus::NoShow]), TransportDirection::In, $departure);
+    manifestTrip($property, manifestUnit($property, ['status' => UnitStatus::CheckedIn]), TransportDirection::In, $departure);
 
-    expect(manifestRows($property, BoatDirection::In))->toHaveCount(1);
+    expect(manifestRows($property, TransportDirection::In))->toHaveCount(1);
 });
 
 test('rows follow the departure time, then charter trips, then own boat trips, each in time order', function () {
     [, $property] = manifestSetup();
-    $late = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    $early = manifestDeparture($property, BoatDirection::In, '07:30:00', '08:15:00');
+    $late = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    $early = manifestDeparture($property, TransportDirection::In, '07:30:00', '08:15:00');
 
-    manifestTrip($property, manifestUnit($property, ['arrival_time' => '10:30:00']), BoatDirection::In, null, BoatMode::Own);
-    manifestTrip($property, manifestUnit($property, ['arrival_time' => '11:30:00']), BoatDirection::In, null, BoatMode::Charter);
-    manifestTrip($property, manifestUnit($property), BoatDirection::In, $late);
-    manifestTrip($property, manifestUnit($property), BoatDirection::In, $early);
+    manifestTrip($property, manifestUnit($property, ['arrival_time' => '10:30:00']), TransportDirection::In, null, BoatMode::Own);
+    manifestTrip($property, manifestUnit($property, ['arrival_time' => '11:30:00']), TransportDirection::In, null, BoatMode::Charter);
+    manifestTrip($property, manifestUnit($property), TransportDirection::In, $late);
+    manifestTrip($property, manifestUnit($property), TransportDirection::In, $early);
 
-    $departures = array_map(fn ($row) => $row->cells()['departure'], manifestRows($property, BoatDirection::In));
+    $departures = array_map(fn ($row) => $row->cells()['departure'], manifestRows($property, TransportDirection::In));
 
     expect($departures)->toBe([
         '07:30 Kuala Besut jetty → 08:15',
@@ -247,7 +247,7 @@ test('rows follow the departure time, then charter trips, then own boat trips, e
         'Own 10:30',
     ]);
 
-    $sections = app(BoatManifestReport::class)->sections(manifestRows($property, BoatDirection::In), new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: BoatDirection::In));
+    $sections = app(BoatManifestReport::class)->sections(manifestRows($property, TransportDirection::In), new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: TransportDirection::In));
 
     expect(array_map(fn ($section): string => $section->title, array_slice($sections, 2)))->toBe(['Charter', 'Own boat'])
         ->and($sections[2]->subtotal)->toBe('1 room · 3 pax');
@@ -255,24 +255,24 @@ test('rows follow the departure time, then charter trips, then own boat trips, e
 
 test('the lead guest is the first guest of the unit, else the booker', function () {
     [, $property] = manifestSetup();
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
 
     $withGuest = manifestUnit($property, [], 'Aisyah Rahman');
     $withoutGuest = manifestUnit($property, [], null);
-    manifestTrip($property, $withGuest, BoatDirection::In, $departure);
-    manifestTrip($property, $withoutGuest, BoatDirection::In, $departure);
+    manifestTrip($property, $withGuest, TransportDirection::In, $departure);
+    manifestTrip($property, $withoutGuest, TransportDirection::In, $departure);
 
-    $names = collect(manifestRows($property, BoatDirection::In))->map(fn ($row) => $row->lead_guest)->all();
+    $names = collect(manifestRows($property, TransportDirection::In))->map(fn ($row) => $row->lead_guest)->all();
 
     expect($names)->toContain('Aisyah Rahman', 'Booker Name');
 });
 
 test('the row shows the lead guest phone and no identity numbers', function () {
     [, $property] = manifestSetup();
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    manifestTrip($property, manifestUnit($property), BoatDirection::In, $departure);
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    manifestTrip($property, manifestUnit($property), TransportDirection::In, $departure);
 
-    $row = manifestRows($property, BoatDirection::In)[0];
+    $row = manifestRows($property, TransportDirection::In)[0];
 
     expect($row->cells())->toHaveKeys(['departure', 'unit', 'lead_guest', 'phone', 'adults', 'children', 'total', 'reservation', 'note'])
         ->and($row->cells()['phone'])->toBe('+60123456789')
@@ -282,15 +282,15 @@ test('the row shows the lead guest phone and no identity numbers', function () {
 
 test('each departure has a subtotal in seats, with the warning tone over its limit', function () {
     [, $property] = manifestSetup();
-    $full = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00', 20);
-    $open = manifestDeparture($property, BoatDirection::In, '10:00:00', '10:45:00', null);
-    $over = manifestDeparture($property, BoatDirection::In, '11:00:00', '11:45:00', 5);
+    $full = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00', 20);
+    $open = manifestDeparture($property, TransportDirection::In, '10:00:00', '10:45:00', null);
+    $over = manifestDeparture($property, TransportDirection::In, '11:00:00', '11:45:00', 5);
 
     foreach ([$full, $full, $open, $over] as $departure) {
-        manifestTrip($property, manifestUnit($property, ['adults' => 4, 'children' => 3]), BoatDirection::In, $departure);
+        manifestTrip($property, manifestUnit($property, ['adults' => 4, 'children' => 3]), TransportDirection::In, $departure);
     }
 
-    $sections = app(BoatManifestReport::class)->sections(manifestRows($property, BoatDirection::In), new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: BoatDirection::In));
+    $sections = app(BoatManifestReport::class)->sections(manifestRows($property, TransportDirection::In), new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: TransportDirection::In));
     $subtotals = array_map(fn ($section) => [$section->subtotal, $section->tone], $sections);
 
     expect($subtotals)->toBe([
@@ -302,23 +302,23 @@ test('each departure has a subtotal in seats, with the warning tone over its lim
 
 test('a subtotal equals the seats BoatSeats counts for the departure', function () {
     [, $property] = manifestSetup();
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    manifestTrip($property, manifestUnit($property, ['adults' => 4, 'children' => 3]), BoatDirection::In, $departure);
-    manifestTrip($property, manifestUnit($property, ['adults' => 4, 'children' => 3, 'status' => UnitStatus::CheckedOut]), BoatDirection::In, $departure);
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    manifestTrip($property, manifestUnit($property, ['adults' => 4, 'children' => 3]), TransportDirection::In, $departure);
+    manifestTrip($property, manifestUnit($property, ['adults' => 4, 'children' => 3, 'status' => UnitStatus::CheckedOut]), TransportDirection::In, $departure);
 
-    $rows = manifestRows($property, BoatDirection::In);
+    $rows = manifestRows($property, TransportDirection::In);
     $taken = array_sum(array_map(fn ($row) => $row->total, $rows));
 
-    expect($taken)->toBe(app(BoatSeats::class)->forDate(BoatDirection::In, CarbonImmutable::parse('2026-10-20'), [$departure->id])[$departure->id]);
+    expect($taken)->toBe(app(BoatSeats::class)->forDate(TransportDirection::In, CarbonImmutable::parse('2026-10-20'), [$departure->id])[$departure->id]);
 });
 
 test('the total row sums adults, children and guests for the whole date and direction', function () {
     [, $property] = manifestSetup();
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    manifestTrip($property, manifestUnit($property, ['adults' => 2, 'children' => 1]), BoatDirection::In, $departure);
-    manifestTrip($property, manifestUnit($property, ['adults' => 3, 'children' => 0]), BoatDirection::In, null, BoatMode::Charter);
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    manifestTrip($property, manifestUnit($property, ['adults' => 2, 'children' => 1]), TransportDirection::In, $departure);
+    manifestTrip($property, manifestUnit($property, ['adults' => 3, 'children' => 0]), TransportDirection::In, null, BoatMode::Charter);
 
-    $rows = manifestRows($property, BoatDirection::In);
+    $rows = manifestRows($property, TransportDirection::In);
 
     expect(ReportKey::BoatManifest->totals($rows)->figures)
         ->toMatchArray(['adults' => 5, 'children' => 1, 'total' => 6, 'departure' => null]);
@@ -326,26 +326,26 @@ test('the total row sums adults, children and guests for the whole date and dire
 
 test('the room is the first night for Boat in, the last night for Boat out, else the room type', function () {
     [, $property] = manifestSetup();
-    $inDeparture = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    $outDeparture = manifestDeparture($property, BoatDirection::Out, '12:00:00', '12:45:00');
+    $inDeparture = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    $outDeparture = manifestDeparture($property, TransportDirection::Out, '12:00:00', '12:45:00');
     $first = Room::factory()->for($property)->create(['number' => '101']);
     $last = Room::factory()->for($property)->create(['number' => '202']);
 
     $arriving = manifestUnit($property);
     UnitNight::factory()->create(['reservation_unit_id' => $arriving->id, 'date' => '2026-10-20', 'room_id' => $first->id]);
     UnitNight::factory()->create(['reservation_unit_id' => $arriving->id, 'date' => '2026-10-21', 'room_id' => $last->id]);
-    manifestTrip($property, $arriving, BoatDirection::In, $inDeparture);
+    manifestTrip($property, $arriving, TransportDirection::In, $inDeparture);
 
     $leaving = manifestUnit($property, ['arrival_date' => '2026-10-18', 'departure_date' => '2026-10-20']);
     UnitNight::factory()->create(['reservation_unit_id' => $leaving->id, 'date' => '2026-10-18', 'room_id' => $first->id]);
     UnitNight::factory()->create(['reservation_unit_id' => $leaving->id, 'date' => '2026-10-19', 'room_id' => $last->id]);
-    manifestTrip($property, $leaving, BoatDirection::Out, $outDeparture);
+    manifestTrip($property, $leaving, TransportDirection::Out, $outDeparture);
 
     $unassigned = manifestUnit($property);
-    manifestTrip($property, $unassigned, BoatDirection::In, $inDeparture);
+    manifestTrip($property, $unassigned, TransportDirection::In, $inDeparture);
 
-    $rooms = collect(manifestRows($property, BoatDirection::In))->mapWithKeys(fn ($row) => [$row->reservation => $row->unit])->all();
-    $outRoom = manifestRows($property, BoatDirection::Out, '2026-10-20')[0]->unit;
+    $rooms = collect(manifestRows($property, TransportDirection::In))->mapWithKeys(fn ($row) => [$row->reservation => $row->unit])->all();
+    $outRoom = manifestRows($property, TransportDirection::Out, '2026-10-20')[0]->unit;
 
     expect($rooms[$arriving->reservation->reference])->toBe('101')
         ->and($outRoom)->toBe('202')
@@ -389,13 +389,13 @@ test('the board direction defaults to Boat in and out and a direction is read fr
 
 test('the PDF is landscape, whatever the saved layout says, and bands every departure in time order', function () {
     [$manager, $property] = manifestSetup();
-    $first = manifestDeparture($property, BoatDirection::Out, '08:00:00', '08:45:00');
-    $empty = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    $last = manifestDeparture($property, BoatDirection::Out, '14:30:00', '15:15:00');
-    manifestTrip($property, manifestUnit($property, ['arrival_date' => '2026-10-17', 'departure_date' => '2026-10-20']), BoatDirection::Out, $first);
-    manifestTrip($property, manifestUnit($property, ['arrival_date' => '2026-10-17', 'departure_date' => '2026-10-20']), BoatDirection::Out, $last);
-    $ownBoat = manifestTrip($property, manifestUnit($property), BoatDirection::In, null, BoatMode::Own);
-    $charterBoat = manifestTrip($property, manifestUnit($property), BoatDirection::In, null, BoatMode::Charter);
+    $first = manifestDeparture($property, TransportDirection::Out, '08:00:00', '08:45:00');
+    $empty = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    $last = manifestDeparture($property, TransportDirection::Out, '14:30:00', '15:15:00');
+    manifestTrip($property, manifestUnit($property, ['arrival_date' => '2026-10-17', 'departure_date' => '2026-10-20']), TransportDirection::Out, $first);
+    manifestTrip($property, manifestUnit($property, ['arrival_date' => '2026-10-17', 'departure_date' => '2026-10-20']), TransportDirection::Out, $last);
+    $ownBoat = manifestTrip($property, manifestUnit($property), TransportDirection::In, null, BoatMode::Own);
+    $charterBoat = manifestTrip($property, manifestUnit($property), TransportDirection::In, null, BoatMode::Charter);
     $captured = manifestPdfView();
     ReportLayout::factory()->create(['property_id' => $property->id, 'report_key' => ReportKey::BoatManifest->value, 'orientation' => PageOrientation::Portrait]);
 
@@ -421,10 +421,10 @@ test('the PDF is landscape, whatever the saved layout says, and bands every depa
 
 test('the board tabs export their own rows: scheduled boats on Boat in and Boat out, Charter, Own boat and Boat jobs on Others, an empty one as a blank block', function () {
     [$manager, $property] = manifestSetup();
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    manifestDeparture($property, BoatDirection::In, '11:00:00', '11:45:00');
-    $scheduled = manifestTrip($property, manifestUnit($property), BoatDirection::In, $departure);
-    $charter = manifestTrip($property, manifestUnit($property), BoatDirection::In, null, BoatMode::Charter);
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    manifestDeparture($property, TransportDirection::In, '11:00:00', '11:45:00');
+    $scheduled = manifestTrip($property, manifestUnit($property), TransportDirection::In, $departure);
+    $charter = manifestTrip($property, manifestUnit($property), TransportDirection::In, null, BoatMode::Charter);
     $captured = manifestPdfView();
 
     $this->actingAs($manager)->post(manifestUrl($property).'/pdf', ['date' => '2026-10-20', 'direction' => 'both', 'boat_group' => 'other'])->assertOk();
@@ -443,11 +443,11 @@ test('the board tabs export their own rows: scheduled boats on Boat in and Boat 
 test('a printed row names its guest, agent, pax, boat, crew and tick', function () {
     [$manager, $property] = manifestSetup();
     $boat = TransportVehicle::factory()->boat()->create(['property_id' => $property->id, 'name' => 'SA10716']);
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
     $sailing = TransportRun::factory()->forDeparture($departure)->create(['date' => '2026-10-20', 'boat_id' => $boat->id]);
     $sailing->crew()->attach(TransportCrewMember::factory()->for($property)->create(['name' => 'Awang'])->id, ['in_charge' => true]);
     $sailing->crew()->attach(TransportCrewMember::factory()->for($property)->create(['name' => 'Daus'])->id, ['in_charge' => false]);
-    $trip = manifestTrip($property, manifestUnit($property), BoatDirection::In, $departure);
+    $trip = manifestTrip($property, manifestUnit($property), TransportDirection::In, $departure);
     $trip->forceFill(['ticked_at' => now(), 'ticked_by' => $manager->id])->save();
     $captured = manifestPdfView();
 
@@ -465,8 +465,8 @@ test('a printed row names its guest, agent, pax, boat, crew and tick', function 
 
 test('selected rows print only their own sections, so an empty departure is left out', function () {
     [$manager, $property] = manifestSetup();
-    manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    $charter = manifestTrip($property, manifestUnit($property), BoatDirection::In, null, BoatMode::Charter);
+    manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    $charter = manifestTrip($property, manifestUnit($property), TransportDirection::In, null, BoatMode::Charter);
     $captured = manifestPdfView();
 
     $this->actingAs($manager)->post(manifestUrl($property).'/pdf', [
@@ -481,7 +481,7 @@ test('selected rows print only their own sections, so an empty departure is left
 
 test('ticking a row records who and when, unticking clears it, and repeats log nothing', function () {
     [$manager, $property] = manifestSetup();
-    $trip = manifestTrip($property, manifestUnit($property), BoatDirection::In, manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00'));
+    $trip = manifestTrip($property, manifestUnit($property), TransportDirection::In, manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00'));
     $url = route('boats.trips.set-tick', [$property->code, $trip->id]);
 
     $this->actingAs($manager)->put($url, ['ticked' => true])->assertRedirect();
@@ -501,7 +501,7 @@ test('ticking a row records who and when, unticking clears it, and repeats log n
 
 test('ticking needs reservations.manage and keeps to the property', function () {
     [$manager, $property] = manifestSetup();
-    $trip = manifestTrip($property, manifestUnit($property), BoatDirection::In, manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00'));
+    $trip = manifestTrip($property, manifestUnit($property), TransportDirection::In, manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00'));
     $viewer = User::factory()->for($property)->withPermissions([PermissionEnum::ReservationsView])->create();
     [$otherManager, $otherProperty] = manifestSetup();
 
@@ -514,7 +514,7 @@ test('ticking needs reservations.manage and keeps to the property', function () 
 
 test('the row note saves trimmed, keeps the tick, clears when blank and logs only a change', function () {
     [$manager, $property] = manifestSetup();
-    $trip = manifestTrip($property, manifestUnit($property), BoatDirection::In, manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00'));
+    $trip = manifestTrip($property, manifestUnit($property), TransportDirection::In, manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00'));
     $trip->forceFill(['ticked_at' => now(), 'ticked_by' => $manager->id])->save();
     $url = route('boats.trips.note', [$property->code, $trip->id]);
     $logged = fn (): int => Activity::query()->where('event', 'reservation.boat_trip_note_set')->count();
@@ -536,7 +536,7 @@ test('the row note saves trimmed, keeps the tick, clears when blank and logs onl
 
 test('the row note needs reservations.manage and keeps to the property', function () {
     [, $property] = manifestSetup();
-    $trip = manifestTrip($property, manifestUnit($property), BoatDirection::In, manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00'));
+    $trip = manifestTrip($property, manifestUnit($property), TransportDirection::In, manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00'));
     $viewer = User::factory()->for($property)->withPermissions([PermissionEnum::ReservationsView])->create();
     [$otherManager, $otherProperty] = manifestSetup();
 
@@ -548,25 +548,25 @@ test('the row note needs reservations.manage and keeps to the property', functio
 
 test('moving the trip to another boat clears its tick, and a note change keeps it', function () {
     [$manager, $property] = manifestSetup();
-    $first = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    $second = manifestDeparture($property, BoatDirection::In, '12:00:00', '12:45:00');
+    $first = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    $second = manifestDeparture($property, TransportDirection::In, '12:00:00', '12:45:00');
     $unit = manifestUnit($property);
-    $trip = manifestTrip($property, $unit, BoatDirection::In, $first);
+    $trip = manifestTrip($property, $unit, TransportDirection::In, $first);
     $trip->forceFill(['ticked_at' => now(), 'ticked_by' => $manager->id])->save();
 
-    app(SetBoatTrip::class)($manager, $unit, new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $first->id, null, 'Window seat'));
+    app(SetBoatTrip::class)($manager, $unit, new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $first->id, null, 'Window seat'));
     expect($trip->fresh()->ticked_at)->not->toBeNull();
 
-    app(SetBoatTrip::class)($manager, $unit, new BoatTripData(BoatDirection::In, BoatMode::Scheduled, $second->id, null, 'Window seat'));
+    app(SetBoatTrip::class)($manager, $unit, new BoatTripData(TransportDirection::In, BoatMode::Scheduled, $second->id, null, 'Window seat'));
     expect($trip->fresh()->ticked_at)->toBeNull();
 });
 
 test('the spreadsheet is flat, keeps the charter and own boat trips and lists Charter before Own boat', function () {
     [$manager, $property] = manifestSetup();
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    manifestTrip($property, manifestUnit($property), BoatDirection::In, $departure);
-    manifestTrip($property, manifestUnit($property, ['arrival_time' => '09:30:00']), BoatDirection::In, null, BoatMode::Own);
-    manifestTrip($property, manifestUnit($property, ['arrival_time' => '10:30:00']), BoatDirection::In, null, BoatMode::Charter);
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    manifestTrip($property, manifestUnit($property), TransportDirection::In, $departure);
+    manifestTrip($property, manifestUnit($property, ['arrival_time' => '09:30:00']), TransportDirection::In, null, BoatMode::Own);
+    manifestTrip($property, manifestUnit($property, ['arrival_time' => '10:30:00']), TransportDirection::In, null, BoatMode::Charter);
 
     $response = $this->actingAs($manager)->post(manifestUrl($property).'/spreadsheet', [
         'date' => '2026-10-20',
@@ -584,8 +584,8 @@ test('the spreadsheet is flat, keeps the charter and own boat trips and lists Ch
 test('the export routes need reservations.view, not reports.view, and send the rows the board shows', function () {
     [$front, $property] = manifestSetup(DefaultRoleEnum::FrontDesk);
     $nobody = User::factory()->for($property)->withPermissions([PermissionEnum::GuestsView])->create();
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    manifestTrip($property, manifestUnit($property), BoatDirection::In, $departure);
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    manifestTrip($property, manifestUnit($property), TransportDirection::In, $departure);
 
     setPermissionsTeamId($property->id);
 
@@ -602,10 +602,10 @@ test('the export routes need reservations.view, not reports.view, and send the r
 test('an export keeps to the ticked trips and drops the ids of another property', function () {
     [$manager, $property] = manifestSetup();
     [, $other] = manifestSetup();
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    $ticked = manifestTrip($property, manifestUnit($property, [], 'Ticked Guest'), BoatDirection::In, $departure);
-    manifestTrip($property, manifestUnit($property, [], 'Other Guest'), BoatDirection::In, $departure);
-    $foreign = manifestTrip($other, manifestUnit($other, [], 'Foreign Guest'), BoatDirection::In, manifestDeparture($other, BoatDirection::In, '09:00:00', '09:45:00'));
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    $ticked = manifestTrip($property, manifestUnit($property, [], 'Ticked Guest'), TransportDirection::In, $departure);
+    manifestTrip($property, manifestUnit($property, [], 'Other Guest'), TransportDirection::In, $departure);
+    $foreign = manifestTrip($other, manifestUnit($other, [], 'Foreign Guest'), TransportDirection::In, manifestDeparture($other, TransportDirection::In, '09:00:00', '09:45:00'));
 
     $response = $this->actingAs($manager)->post(route('boats.spreadsheet', $property->code), [
         'date' => '2026-10-20',
@@ -626,13 +626,13 @@ test('an export keeps to the ticked trips and drops the ids of another property'
 
 test('the query count does not grow with the number of rows', function () {
     [$manager, $property] = manifestSetup();
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
-    manifestTrip($property, manifestUnit($property), BoatDirection::In, $departure);
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
+    manifestTrip($property, manifestUnit($property), TransportDirection::In, $departure);
     manifestQueryCount($manager, $property);
     $one = manifestQueryCount($manager, $property);
 
     foreach (range(1, 9) as $index) {
-        manifestTrip($property, manifestUnit($property), BoatDirection::In, $departure);
+        manifestTrip($property, manifestUnit($property), TransportDirection::In, $departure);
     }
 
     expect(manifestQueryCount($manager, $property))->toBe($one);
@@ -640,34 +640,34 @@ test('the query count does not grow with the number of rows', function () {
 
 test('a unit that arrives with no boat set is listed to follow up, with its agent', function () {
     [, $property] = manifestSetup();
-    $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
+    $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
     $withTrip = manifestUnit($property);
-    manifestTrip($property, $withTrip, BoatDirection::In, $departure);
+    manifestTrip($property, $withTrip, TransportDirection::In, $departure);
     $missing = manifestUnit($property, [], 'Lim Pock Gin');
     $missing->reservation->forceFill(['company_id' => Company::factory()->for($property)->create(['name' => 'Good Earth'])->id])->save();
     manifestUnit($property, ['status' => UnitStatus::Cancelled], 'Cancelled Guest');
 
-    $rows = manifestRows($property, BoatDirection::In);
-    $sections = app(BoatManifestReport::class)->sections($rows, new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: BoatDirection::In));
+    $rows = manifestRows($property, TransportDirection::In);
+    $sections = app(BoatManifestReport::class)->sections($rows, new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: TransportDirection::In));
 
     expect(array_map(fn (BoatManifestRow $row): array => [$row->lead_guest, $row->agent, $row->not_set], $rows))->toBe([
         ['Lead Guest', 'Direct booking', false],
         ['Lim Pock Gin', 'Good Earth', true],
     ])
-        ->and($rows[1]->key)->toBe(BoatManifestRow::notSetKey($missing->id, BoatDirection::In))
+        ->and($rows[1]->key)->toBe(BoatManifestRow::notSetKey($missing->id, TransportDirection::In))
         ->and(end($sections)->title)->toBe('Boat not set: follow up')
         ->and(end($sections)->tone)->toBe(Tone::Warning);
 });
 
 test('Boat in and out together lists every departure of the date in time order', function () {
     [$manager, $property] = manifestSetup();
-    $out = manifestDeparture($property, BoatDirection::Out, '08:00:00', '08:45:00');
-    $in = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
+    $out = manifestDeparture($property, TransportDirection::Out, '08:00:00', '08:45:00');
+    $in = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
     $leaving = manifestUnit($property, ['arrival_date' => '2026-10-18', 'departure_date' => '2026-10-20'], 'Tan Danping');
-    manifestTrip($property, $leaving, BoatDirection::Out, $out);
+    manifestTrip($property, $leaving, TransportDirection::Out, $out);
     $arriving = manifestUnit($property, [], 'Wang Jue Ying');
-    manifestTrip($property, $arriving, BoatDirection::In, $in);
-    manifestTrip($property, $arriving, BoatDirection::Out, $out);
+    manifestTrip($property, $arriving, TransportDirection::In, $in);
+    manifestTrip($property, $arriving, TransportDirection::Out, $out);
 
     $filters = new ReportFilters(from: '2026-10-20', to: '2026-10-20', bothDirections: true);
     $rows = app(BoatManifestReport::class)->rows($property, $filters);

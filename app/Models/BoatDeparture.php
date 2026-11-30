@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use Carbon\CarbonImmutable;
 use Database\Factories\BoatDepartureFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property int $id
  * @property int $property_id
  * @property int $transport_route_id
- * @property BoatDirection $direction
+ * @property TransportDirection $direction
  * @property string $leaves_at Time of day, HH:MM:SS.
  * @property string $arrives_at Time of day, HH:MM:SS.
  * @property string|null $pickup_point
@@ -43,7 +43,7 @@ class BoatDeparture extends Model
     protected function casts(): array
     {
         return [
-            'direction' => BoatDirection::class,
+            'direction' => TransportDirection::class,
             'seats' => 'integer',
             'active' => 'boolean',
         ];

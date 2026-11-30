@@ -243,7 +243,7 @@ export function UnitsTab({
     const [changingPrice, setChangingPrice] = useState(false);
     const [changingGuests, setChangingGuests] = useState(false);
     const [boatChange, setBoatChange] = useState<{
-        direction: App.Enums.BoatDirection;
+        direction: App.Enums.TransportDirection;
         open: boolean;
     }>({ direction: 'in', open: false });
 

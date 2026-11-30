@@ -3,8 +3,8 @@
 namespace App\Http\Requests\Transfers;
 
 use App\Data\Transfers\UnitTransferInputData;
-use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use Illuminate\Validation\Rule;
 
 /**
@@ -63,7 +63,7 @@ class TransferPickRules
     {
         $transfers = [];
 
-        foreach ([['transfer_in', TransferDirection::In], ['transfer_out', TransferDirection::Out]] as [$field, $direction]) {
+        foreach ([['transfer_in', TransportDirection::In], ['transfer_out', TransportDirection::Out]] as [$field, $direction]) {
             $pick = $validated[$field] ?? null;
 
             if (is_array($pick)) {

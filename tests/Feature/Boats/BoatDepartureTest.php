@@ -1,10 +1,10 @@
 <?php
 
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\TransactionCategory;
+use App\Enums\TransportDirection;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
 use App\Models\BusinessDate;
@@ -53,7 +53,7 @@ function boatDepartureTransportFare(Property $property, array $attributes = []):
 function boatDeparturePayload(array $overrides = []): array
 {
     return array_merge([
-        'direction' => BoatDirection::In->value,
+        'direction' => TransportDirection::In->value,
         'leaves_at' => '09:00',
         'arrives_at' => '09:45',
         'pickup_point' => 'Kuala Besut jetty',
@@ -131,7 +131,7 @@ test('a departure is added available, with its direction, and logged', function 
     $departure = BoatDeparture::query()->sole();
 
     expect($departure->property_id)->toBe($owner->property->id)
-        ->and($departure->direction)->toBe(BoatDirection::Out)
+        ->and($departure->direction)->toBe(TransportDirection::Out)
         ->and($departure->active)->toBeTrue()
         ->and(Activity::query()->where('event', 'boat_departure.created')->count())->toBe(1);
 });
@@ -400,8 +400,8 @@ test('the database refuses a second departure at the same time in one direction'
 test('the property-side time is the arrival for boat in and the departure for boat out', function () {
     $departure = BoatDeparture::factory()->make(['leaves_at' => '09:00:00', 'arrives_at' => '09:45:00']);
 
-    expect(BoatDirection::In->propertyTime($departure))->toBe('09:45:00')
-        ->and(BoatDirection::Out->propertyTime($departure))->toBe('09:00:00');
+    expect(TransportDirection::In->propertyTime($departure))->toBe('09:45:00')
+        ->and(TransportDirection::Out->propertyTime($departure))->toBe('09:00:00');
 });
 
 test('a turn-off sent as a form field, with active "0", saves it as unavailable', function () {
@@ -430,7 +430,7 @@ test('the departures page counts the bookings whose upcoming trips use each depa
     $past = ReservationUnit::factory()->for($reservation)->create(['property_id' => $property->id, 'arrival_date' => '2026-10-05', 'departure_date' => '2026-10-08']);
 
     foreach ([$unitA, $unitB, $past] as $unit) {
-        UnitBoatTrip::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'direction' => BoatDirection::In, 'charge_type' => BoatMode::Scheduled, 'boat_departure_id' => $departure->id]);
+        UnitBoatTrip::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'direction' => TransportDirection::In, 'charge_type' => BoatMode::Scheduled, 'boat_departure_id' => $departure->id]);
     }
 
     $this->actingAs($owner)

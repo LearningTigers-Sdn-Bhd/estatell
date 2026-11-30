@@ -2,7 +2,7 @@
 
 require_once __DIR__.'/../Support/BoatSailingHelpers.php';
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
 use App\Models\TransportRun;
@@ -26,7 +26,7 @@ function boardUrl(array $setup, array $query = []): string
 /** A Boat out departure at 08:00 with a trip for a unit leaving on 20 Oct. */
 function boardOutTrip(array $setup): UnitBoatTrip
 {
-    $out = BoatDeparture::factory()->for($setup['property'])->create(['direction' => BoatDirection::Out, 'leaves_at' => '08:00', 'arrives_at' => '08:30', 'pickup_point' => 'Resort jetty', 'seats' => 10]);
+    $out = BoatDeparture::factory()->for($setup['property'])->create(['direction' => TransportDirection::Out, 'leaves_at' => '08:00', 'arrives_at' => '08:30', 'pickup_point' => 'Resort jetty', 'seats' => 10]);
     $unit = sailingUnit($setup['property'], ['arrival_date' => '2026-10-17', 'departure_date' => '2026-10-20']);
 
     return UnitBoatTrip::factory()->out()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $unit->id, 'boat_departure_id' => $out->id]);

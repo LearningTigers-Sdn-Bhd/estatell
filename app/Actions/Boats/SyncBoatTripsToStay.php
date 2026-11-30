@@ -2,8 +2,8 @@
 
 namespace App\Actions\Boats;
 
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
 use App\Models\UnitBoatTrip;
 use App\Services\Boats\SailingTimes;
@@ -29,7 +29,7 @@ class SyncBoatTripsToStay
         $trips = UnitBoatTrip::query()->with('boatDeparture')->where('reservation_unit_id', $unit->id)->get();
 
         foreach ($trips as $trip) {
-            $previous = $trip->direction === BoatDirection::In ? $previousArrival : $previousDeparture;
+            $previous = $trip->direction === TransportDirection::In ? $previousArrival : $previousDeparture;
             $current = $unit->{$trip->direction->tripDateColumn()}->toDateString();
 
             if ($previous === $current) {
@@ -43,7 +43,7 @@ class SyncBoatTripsToStay
                 continue;
             }
 
-            $column = $trip->direction === BoatDirection::In ? 'arrival_time' : 'departure_time';
+            $column = $trip->direction === TransportDirection::In ? 'arrival_time' : 'departure_time';
             $time = $this->sailingTimes->forTrip($trip->boatDeparture, $unit->{$trip->direction->tripDateColumn()});
 
             if (substr((string) $unit->{$column}, 0, 5) !== substr($time, 0, 5)) {

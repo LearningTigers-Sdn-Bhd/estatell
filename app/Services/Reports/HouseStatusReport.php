@@ -8,12 +8,13 @@ use App\Data\Reports\HouseStatusRow;
 use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportSection;
 use App\Data\Reports\ReportTotals;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\PermissionEnum;
 use App\Enums\RoomBlockReason;
 use App\Enums\StayType;
 use App\Enums\Tone;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Models\Property;
@@ -109,13 +110,13 @@ class HouseStatusReport implements HasPrintView, HasSections, HasTotals, Report
             };
 
             if ($unit->departure_date->toDateString() === $today) {
-                $rows[] = $tile('out', $lastNight[$unit->id] ?? null, $this->movementGroup($unit, BoatDirection::Out, $boatsOn, $trips->get($unit->id)));
+                $rows[] = $tile('out', $lastNight[$unit->id] ?? null, $this->movementGroup($unit, TransportDirection::Out, $boatsOn, $trips->get($unit->id)));
 
                 continue;
             }
 
             if ($unit->arrival_date->toDateString() === $today) {
-                $rows[] = $tile('in', $roomsToday[$unit->id] ?? null, $this->movementGroup($unit, BoatDirection::In, $boatsOn, $trips->get($unit->id)));
+                $rows[] = $tile('in', $roomsToday[$unit->id] ?? null, $this->movementGroup($unit, TransportDirection::In, $boatsOn, $trips->get($unit->id)));
 
                 continue;
             }
@@ -254,10 +255,10 @@ class HouseStatusReport implements HasPrintView, HasSections, HasTotals, Report
      * @param  Collection<int, UnitBoatTrip>|null  $trips
      * @return array{key: string, label: string, order: array{int, string, string}, warning?: bool}
      */
-    private function movementGroup(ReservationUnit $unit, BoatDirection $direction, bool $boatsOn, ?Collection $trips): array
+    private function movementGroup(ReservationUnit $unit, TransportDirection $direction, bool $boatsOn, ?Collection $trips): array
     {
-        $time = substr($direction === BoatDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
-        $word = $direction === BoatDirection::In ? __('In') : __('Out');
+        $time = substr($direction === TransportDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
+        $word = $direction === TransportDirection::In ? __('In') : __('Out');
 
         if (! $boatsOn) {
             return ['key' => $direction->value.':'.$time, 'label' => $word.' · '.$time, 'order' => [0, $time, $direction->value]];
@@ -272,7 +273,7 @@ class HouseStatusReport implements HasPrintView, HasSections, HasTotals, Report
         if ($trip->charge_type === BoatMode::Scheduled && $trip->boatDeparture !== null) {
             $leaves = substr($trip->boatDeparture->leaves_at, 0, 5);
 
-            return ['key' => 'departure:'.$trip->boatDeparture->id, 'label' => $direction->label().' · '.$leaves, 'order' => [0, $leaves, $direction->value]];
+            return ['key' => 'departure:'.$trip->boatDeparture->id, 'label' => $direction->label(TransportMode::Boat).' · '.$leaves, 'order' => [0, $leaves, $direction->value]];
         }
 
         $mode = $trip->charge_type === BoatMode::Charter ? __('Charter') : __('Own boat');

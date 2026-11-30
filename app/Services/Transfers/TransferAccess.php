@@ -3,7 +3,7 @@
 namespace App\Services\Transfers;
 
 use App\Actions\Transfers\UnitTransferResult;
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Models\ReservationUnit;
 
@@ -13,11 +13,11 @@ use App\Models\ReservationUnit;
  */
 class TransferAccess
 {
-    public function refusalFor(ReservationUnit $unit, TransferDirection $direction): ?string
+    public function refusalFor(ReservationUnit $unit, TransportDirection $direction): ?string
     {
         $open = match ($direction) {
-            TransferDirection::In => [UnitStatus::Confirmed],
-            TransferDirection::Out => [UnitStatus::Confirmed, UnitStatus::CheckedIn],
+            TransportDirection::In => [UnitStatus::Confirmed],
+            TransportDirection::Out => [UnitStatus::Confirmed, UnitStatus::CheckedIn],
         };
 
         return in_array($unit->status, $open, true) ? null : UnitTransferResult::REFUSAL_UNIT_NOT_OPEN;

@@ -6,13 +6,13 @@ use App\Actions\FrontDesk\ExtendStay;
 use App\Actions\FrontDesk\ProcessEarlyDeparture;
 use App\Actions\FrontDesk\StayDatesResult;
 use App\Actions\FrontDesk\UnitStayResult;
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\ChargingUnit;
 use App\Enums\PackageUnit;
 use App\Enums\PolicyScope;
 use App\Enums\PricingBasis;
 use App\Enums\SystemTransactionCode;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Events\ReservationChanged;
 use App\Events\StayDatesChanged;
@@ -504,9 +504,9 @@ test('extending the stay or the departure time tells the door locks', function (
  *
  * @param  array{property: Property, actor: User, unit: ReservationUnit}  $setup
  */
-function datesBoatTrip(array $setup, BoatDirection $direction): UnitBoatTrip
+function datesBoatTrip(array $setup, TransportDirection $direction): UnitBoatTrip
 {
-    $departure = BoatDeparture::factory()->for($setup['property'])->create($direction === BoatDirection::In
+    $departure = BoatDeparture::factory()->for($setup['property'])->create($direction === TransportDirection::In
         ? ['direction' => $direction, 'leaves_at' => '09:00', 'arrives_at' => '09:45']
         : ['direction' => $direction, 'leaves_at' => '08:00', 'arrives_at' => '08:30']);
     $sailing = TransportRun::factory()->forDeparture($departure)->create(['date' => $setup['unit']->{$direction->tripDateColumn()}->toDateString()]);
@@ -524,8 +524,8 @@ function datesBoatTrip(array $setup, BoatDirection $direction): UnitBoatTrip
 
 test('moving the arrival takes the Boat in trip off its sailing and gives the unit the new date\'s boat time', function () {
     $setup = datesSetup();
-    $in = datesBoatTrip($setup, BoatDirection::In);
-    $out = datesBoatTrip($setup, BoatDirection::Out);
+    $in = datesBoatTrip($setup, TransportDirection::In);
+    $out = datesBoatTrip($setup, TransportDirection::Out);
     TransportRun::factory()->forDeparture($in->boatDeparture)->create(['date' => today()->addDays(2)->toDateString(), 'leaves_at' => '10:00:00', 'arrives_at' => '10:45:00']);
 
     expect(changeDates($setup, arrival: today()->addDays(2))->isRefused())->toBeFalse();
@@ -539,7 +539,7 @@ test('moving the arrival takes the Boat in trip off its sailing and gives the un
 
 test('shortening the stay moves the Boat out trip to the main sailing of the new date', function () {
     $setup = datesSetup();
-    $out = datesBoatTrip($setup, BoatDirection::Out);
+    $out = datesBoatTrip($setup, TransportDirection::Out);
     $setup['unit']->forceFill(['departure_time' => '08:30:00'])->save();
 
     expect(changeDates($setup, departure: today()->addDays(3))->isRefused())->toBeFalse();
@@ -551,7 +551,7 @@ test('shortening the stay moves the Boat out trip to the main sailing of the new
 
 test('the early departure Action moves the Boat out trip with the new date, and a charter trip keeps its typed time', function () {
     $setup = datesSetup();
-    $out = datesBoatTrip($setup, BoatDirection::Out);
+    $out = datesBoatTrip($setup, TransportDirection::Out);
     $setup['unit']->forceFill(['departure_time' => '11:30:00'])->save();
 
     $result = app(ProcessEarlyDeparture::class)($setup['actor'], $setup['unit'], today()->addDays(3)->toImmutable(), applyPolicy: false);

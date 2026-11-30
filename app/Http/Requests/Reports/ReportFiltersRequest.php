@@ -3,13 +3,13 @@
 namespace App\Http\Requests\Reports;
 
 use App\Data\Reports\ReportFilters;
-use App\Enums\BoatDirection;
 use App\Enums\ChargeBucket;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\PaymentDateBasis;
 use App\Enums\ReportGroup;
 use App\Enums\ReportKey;
 use App\Enums\TabbedReport;
+use App\Enums\TransportDirection;
 use App\Features\Boats;
 use App\Models\Property;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -78,7 +78,7 @@ class ReportFiltersRequest extends FormRequest
                 'search' => ['nullable', 'string', 'max:100'],
             ] : []),
             ...($this->reportKey()->hasDirectionFilter() ? [
-                'direction' => ['nullable', Rule::in([...array_column(BoatDirection::cases(), 'value'), 'both'])],
+                'direction' => ['nullable', Rule::in([...array_column(TransportDirection::cases(), 'value'), 'both'])],
                 'boat_group' => ['nullable', Rule::in(['scheduled', 'other'])],
             ] : []),
             ...($this->reportKey()->hasFacilityFilters() ? [
@@ -248,13 +248,13 @@ class ReportFiltersRequest extends FormRequest
      * The direction of the Boat manifest: the `direction` in the URL. Null with `both`.
      * Other reports ignore it.
      */
-    private function direction(): ?BoatDirection
+    private function direction(): ?TransportDirection
     {
         if (! $this->reportKey()->hasDirectionFilter() || $this->bothDirections()) {
             return null;
         }
 
-        return BoatDirection::tryFrom($this->string('direction')->toString()) ?? BoatDirection::In;
+        return TransportDirection::tryFrom($this->string('direction')->toString()) ?? TransportDirection::In;
     }
 
     /**
@@ -277,7 +277,7 @@ class ReportFiltersRequest extends FormRequest
      */
     private function bothDirections(): bool
     {
-        return $this->reportKey()->hasDirectionFilter() && BoatDirection::tryFrom($this->string('direction')->toString()) === null;
+        return $this->reportKey()->hasDirectionFilter() && TransportDirection::tryFrom($this->string('direction')->toString()) === null;
     }
 
     /**

@@ -1,7 +1,7 @@
 <?php
 
-use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
+use App\Enums\TransportDirection;
 use Illuminate\Support\Facades\File;
 
 beforeEach(function () {
@@ -16,10 +16,10 @@ beforeEach(function () {
 $setTomorrowsTrips = function (): void {
     $deluxe = $this->scenario('G1')->units()->where('status', 'confirmed')->orderBy('id')->get();
 
-    $this->setBoatTrip($deluxe[0], BoatDirection::In, BoatMode::Scheduled, $this->boats['in0900']);
-    $this->setBoatTrip($deluxe[1], BoatDirection::In, BoatMode::Scheduled, $this->boats['in1300']);
-    $this->setBoatTrip($deluxe[2], BoatDirection::In, BoatMode::Charter, time: '15:30', note: 'Wedding party, 2 bags each');
-    $this->setBoatTrip($this->scenario('S3')->units()->firstOrFail(), BoatDirection::In, BoatMode::Scheduled, $this->boats['in1300']);
+    $this->setBoatTrip($deluxe[0], TransportDirection::In, BoatMode::Scheduled, $this->boats['in0900']);
+    $this->setBoatTrip($deluxe[1], TransportDirection::In, BoatMode::Scheduled, $this->boats['in1300']);
+    $this->setBoatTrip($deluxe[2], TransportDirection::In, BoatMode::Charter, time: '15:30', note: 'Wedding party, 2 bags each');
+    $this->setBoatTrip($this->scenario('S3')->units()->firstOrFail(), TransportDirection::In, BoatMode::Scheduled, $this->boats['in1300']);
 };
 
 test('the boat trips board for tomorrow', function () use ($setTomorrowsTrips) {
