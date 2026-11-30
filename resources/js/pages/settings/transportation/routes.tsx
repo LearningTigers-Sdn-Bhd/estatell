@@ -1,17 +1,20 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Plus, Route as RouteIcon } from 'lucide-react';
+import { Armchair, Layers, Plus, Route as RouteIcon } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
-import { formatMoney } from '@/components/pms/money-text';
+import { FilterBar } from '@/components/pms/filter-bar';
+import { MoneyText } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
 import {
     TransportationSettingsTabs,
     transportationSettingsTabs,
 } from '@/components/pms/settings/transportation-settings-tabs';
 import { useAvailableSwitch } from '@/components/pms/settings/use-available-switch';
+import { StatusBadge } from '@/components/pms/status-badge';
 import { withTabCrumb } from '@/components/pms/tab-links';
+import { transportModeIcon } from '@/components/pms/transportation/route-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -30,6 +33,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { transportation } from '@/routes/settings';
 import { show, store, update } from '@/routes/settings/transportation/routes';
 
@@ -298,9 +302,32 @@ export default function TransportRoutesPage({
     const [adding, setAdding] = useState(false);
     const { togglingIds, toggle } =
         useAvailableSwitch<TransportRoute>('routes');
+    const [search, setSearch] = useState('');
+    const [modeFilter, setModeFilter] = useState<
+        'all' | App.Enums.TransportMode
+    >('all');
     const showMode = modeOptions.length > 1;
+    const term = search.trim().toLowerCase();
+    const shown = routes.filter(
+        (route) =>
+            (modeFilter === 'all' || route.mode === modeFilter) &&
+            (term === '' ||
+                route.name.toLowerCase().includes(term) ||
+                route.place.toLowerCase().includes(term)),
+    );
+    const currencyCode = currency?.code ? ` (${currency.code})` : '';
+    /** The fare's name on the first line and its plain amount below it; the currency is in the header. */
     const price = (amount: string | null, name: string | null) =>
-        amount === null ? '—' : `${name} · ${formatMoney(amount, currency)}`;
+        amount === null ? (
+            <span className="text-muted-foreground">—</span>
+        ) : (
+            <span className="flex flex-col">
+                <span>{name}</span>
+                <span className="text-muted-foreground">
+                    <MoneyText amount={amount} currency={currency} plain />
+                </span>
+            </span>
+        );
 
     return (
         <>
@@ -325,6 +352,47 @@ export default function TransportRoutesPage({
                             </Button>
                         </div>
 
+                        <FilterBar
+                            search={search}
+                            onSearchChange={setSearch}
+                            searchPlaceholder="Search routes"
+                        >
+                            {showMode && (
+                                <ToggleGroup
+                                    variant="outline"
+                                    spacing={0}
+                                    value={[modeFilter]}
+                                    onValueChange={(value) =>
+                                        value[0] &&
+                                        setModeFilter(
+                                            value[0] as typeof modeFilter,
+                                        )
+                                    }
+                                    aria-label="Mode"
+                                >
+                                    <ToggleGroupItem value="all">
+                                        <Layers data-icon="inline-start" />
+                                        All
+                                    </ToggleGroupItem>
+                                    {modeOptions.map((option) => {
+                                        const Icon = transportModeIcon(
+                                            option.value as App.Enums.TransportMode,
+                                        );
+
+                                        return (
+                                            <ToggleGroupItem
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                <Icon data-icon="inline-start" />
+                                                {option.label}
+                                            </ToggleGroupItem>
+                                        );
+                                    })}
+                                </ToggleGroup>
+                            )}
+                        </FilterBar>
+
                         <div className="overflow-auto rounded-lg border">
                             <Table>
                                 <TableHeader>
@@ -345,8 +413,12 @@ export default function TransportRoutesPage({
                                         <TableHead className="text-right">
                                             Seats
                                         </TableHead>
-                                        <TableHead>Per person</TableHead>
-                                        <TableHead>Private</TableHead>
+                                        <TableHead>
+                                            Per person{currencyCode}
+                                        </TableHead>
+                                        <TableHead>
+                                            Private{currencyCode}
+                                        </TableHead>
                                         <TableHead className="w-20">
                                             <span className="sr-only">
                                                 Actions
@@ -355,20 +427,28 @@ export default function TransportRoutesPage({
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {routes.length === 0 && (
+                                    {shown.length === 0 && (
                                         <TableRow className="hover:bg-transparent">
                                             <TableCell
                                                 colSpan={showMode ? 9 : 8}
                                             >
-                                                <EmptyState
-                                                    icon={RouteIcon}
-                                                    title="No routes yet."
-                                                    description="Add a route for each place guests travel from, such as the airport or the jetty."
-                                                />
+                                                {routes.length === 0 ? (
+                                                    <EmptyState
+                                                        icon={RouteIcon}
+                                                        title="No routes yet."
+                                                        description="Add a route for each place guests travel from, such as the airport or the jetty."
+                                                    />
+                                                ) : (
+                                                    <EmptyState
+                                                        icon={RouteIcon}
+                                                        title="No routes match."
+                                                        description="Try another name or place, or show all modes."
+                                                    />
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     )}
-                                    {routes.map((route) => (
+                                    {shown.map((route) => (
                                         <TableRow
                                             key={route.id}
                                             className={
@@ -421,7 +501,12 @@ export default function TransportRoutesPage({
                                             </TableCell>
                                             {showMode && (
                                                 <TableCell>
-                                                    {route.modeLabel}
+                                                    <StatusBadge
+                                                        status={route.modeBadge}
+                                                        icon={transportModeIcon(
+                                                            route.mode,
+                                                        )}
+                                                    />
                                                 </TableCell>
                                             )}
                                             <TableCell>{route.place}</TableCell>
@@ -429,7 +514,19 @@ export default function TransportRoutesPage({
                                                 {route.minutes ?? '—'}
                                             </TableCell>
                                             <TableCell className="text-right tabular-nums">
-                                                {route.seats ?? '—'}
+                                                {route.seats === null ? (
+                                                    <span className="text-muted-foreground">
+                                                        —
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-1">
+                                                        {route.seats}
+                                                        <Armchair
+                                                            aria-hidden
+                                                            className="size-3.5 text-muted-foreground"
+                                                        />
+                                                    </span>
+                                                )}
                                             </TableCell>
                                             <TableCell>
                                                 {price(

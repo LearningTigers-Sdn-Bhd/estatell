@@ -2,6 +2,7 @@
 
 namespace App\Data\Transportation;
 
+use App\Data\Shared\BadgeData;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\TransportRoute;
@@ -17,6 +18,7 @@ class TransportRouteData extends Data
         public int $id,
         public TransportMode $mode,
         public string $modeLabel,
+        public BadgeData $modeBadge,
         public ?TransportDirection $direction,
         public ?string $directionLabel,
         public string $name,
@@ -41,6 +43,7 @@ class TransportRouteData extends Data
             id: $route->id,
             mode: $route->mode,
             modeLabel: $route->mode->label(),
+            modeBadge: BadgeData::fromTransportMode($route->mode),
             direction: $route->direction,
             directionLabel: $route->direction?->label($route->mode),
             name: $route->name,

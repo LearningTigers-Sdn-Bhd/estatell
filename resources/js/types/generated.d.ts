@@ -6756,6 +6756,7 @@ export type TransportRouteData = {
 id: number,
 mode: App.Enums.TransportMode,
 modeLabel: string,
+modeBadge: App.Data.Shared.BadgeData,
 direction: App.Enums.TransportDirection | null,
 directionLabel: string | null,
 name: string,

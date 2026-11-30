@@ -19,6 +19,15 @@ enum TransportMode: string
         };
     }
 
+    /** The mode's badge tone: boats info, road neutral. The label always says the mode. */
+    public function tone(): Tone
+    {
+        return match ($this) {
+            self::Boat => Tone::Info,
+            self::Road => Tone::Neutral,
+        };
+    }
+
     /** @return list<array{value: string, label: string}> */
     public static function options(): array
     {

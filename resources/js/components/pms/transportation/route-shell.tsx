@@ -1,6 +1,8 @@
-import { CalendarClock, FileText } from 'lucide-react';
+import { Bus, CalendarClock, FileText, Ship } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/pms/page-header';
+import { StatusBadge } from '@/components/pms/status-badge';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { Workspace } from '@/components/pms/workspace';
@@ -12,6 +14,11 @@ type TransportRoute = App.Data.Transportation.TransportRouteData;
 type RouteSwitch = App.Data.Transportation.TransportRouteSwitchData;
 
 export type RouteTab = 'details' | 'schedule';
+
+/** The icon of a transport mode, beside its label on badges and filters. */
+export function transportModeIcon(mode: App.Enums.TransportMode): LucideIcon {
+    return mode === 'boat' ? Ship : Bus;
+}
 
 /**
  * The tabs of a route page: Details, and Schedule for a boat route. The tab bar and the breadcrumbs use the same list.
@@ -116,7 +123,10 @@ export function RouteShell({
                 back={{ href: index.url(), label: 'Routes' }}
                 badge={
                     <span className="flex flex-wrap gap-1.5">
-                        <Badge variant="secondary">{route.modeLabel}</Badge>
+                        <StatusBadge
+                            status={route.modeBadge}
+                            icon={transportModeIcon(route.mode)}
+                        />
                         {route.directionLabel && (
                             <Badge variant="outline">
                                 {route.directionLabel} only

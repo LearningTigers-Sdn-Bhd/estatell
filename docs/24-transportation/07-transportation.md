@@ -169,7 +169,7 @@ Routes                                                                     [+ Ad
  [●  ]      Terminal Feri Menumbok            Boat  Terminal Feri …       —    8      Speedboat · RM 50  —  Edit
 ```
 
-- Every route of the property's modes, by mode, then name. The Mode column shows only when the property uses both modes. A route of a mode that is off is not listed and its update route is a 404.
+- Every route of the property's modes, by mode, then name. A toolbar searches name and place, and, when the property uses both modes, has All, Boat and Road toggles (each with its icon); both filter in the browser. The Mode column shows only when the property uses both modes, as a toned badge with an icon (`TransportMode::tone()`: Boat info, Road neutral). Seats show with a seat icon. Each price cell has the fare's name, then its plain amount; the currency is in the header. A route of a mode that is off is not listed and its update route is a 404.
 - A road route that kept one direction in the move shows a "Transfer in only" or "Transfer out only" badge and is offered only in that direction's picker (`TransportRoute::scopeServing()`). A new route is two-way. Step 11 makes the rest two-way.
 - The name and **Edit** open the [route page](#route-page).
 - **Add route** opens a Sheet, and saving opens the new route's page: Mode (only on Add, and only when both modes are on; set once), Name, Pick-up and drop-off at, Minutes, Seats, the per person price ("Shared" for road, "Scheduled boat" for boats, from `TransportMode::perPersonPriceLabel()`), the private price (road only, "Private vehicle"), Default vehicle (active vehicles of the route's mode). A name is unique per property and mode. The price pickers list every active fixed-price charge item until step 9c.
