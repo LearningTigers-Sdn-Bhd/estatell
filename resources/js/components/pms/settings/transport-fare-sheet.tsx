@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { ChargeItemChildrenField } from '@/components/pms/charge-item-children-field';
 import { ChargeItemTaxesField } from '@/components/pms/charge-item-taxes-field';
+import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
@@ -20,10 +21,10 @@ import {
 } from '@/components/ui/input-group';
 import { Input } from '@/components/ui/input';
 import { suggestCode } from '@/lib/charge-code';
-import { store, update } from '@/routes/settings/boats/fares';
+import { store, update } from '@/routes/settings/transportation/fares';
 
-type Fare = App.Data.Boats.BoatFareRowData;
-type AgeGroup = App.Data.Boats.BoatFareAgeGroupData;
+type Fare = App.Data.Transportation.TransportFareRowData;
+type AgeGroup = App.Data.Transportation.TransportFareAgeGroupData;
 type Tax = App.Data.Catalogues.ChargeItemTaxData;
 type Option = { value: string; label: string };
 
@@ -35,6 +36,8 @@ type Props = {
     ageGroups: AgeGroup[];
     taxes: Tax[];
     pricings: Option[];
+    /** Per guest and once per trip. */
+    units: Option[];
     currency: App.Data.Property.CurrencyData;
 };
 
@@ -47,6 +50,7 @@ type ChildPriceValues = {
 type FormData = {
     name: string;
     code: string;
+    charging_unit: string;
     default_amount: string;
     allow_override: boolean;
     tax_ids: string[];
@@ -58,6 +62,7 @@ function toFormData(fare: Fare | null, ageGroups: AgeGroup[]): FormData {
         return {
             name: '',
             code: '',
+            charging_unit: 'per_guest',
             default_amount: '',
             allow_override: true,
             tax_ids: [],
@@ -73,6 +78,7 @@ function toFormData(fare: Fare | null, ageGroups: AgeGroup[]): FormData {
     return {
         name: fare.name,
         code: fare.code,
+        charging_unit: fare.chargingUnit,
         default_amount: fare.amount ?? '',
         allow_override: fare.allowOverride,
         tax_ids: fare.taxes.map((tax) => String(tax.id)),
@@ -99,13 +105,14 @@ function Section({
     );
 }
 
-function BoatFareForm({
+function TransportFareForm({
     open,
     onOpenChange,
     fare,
     ageGroups,
     taxes,
     pricings,
+    units,
     currency,
 }: Props) {
     const form = useForm<FormData>(toFormData(fare, ageGroups));
@@ -113,6 +120,7 @@ function BoatFareForm({
     const [codeEdited, setCodeEdited] = useState(false);
     const isNew = fare === null;
     const groups = fare ? fare.childPrices : ageGroups;
+    const perGuest = form.data.charging_unit === 'per_guest';
 
     const setName = (name: string) => {
         form.setData((data) => ({
@@ -154,7 +162,7 @@ function BoatFareForm({
             open={open}
             onOpenChange={onOpenChange}
             title={fare ? `Edit fare · ${fare.name}` : 'Add fare'}
-            description="The one-way price per guest for a boat."
+            description="The one-way price of a trip in or out."
             errors={form.errors}
             dirty={form.isDirty}
             discardTitle="Discard this fare?"
@@ -166,11 +174,11 @@ function BoatFareForm({
                 <Section title="Details">
                     <div className="grid gap-4 sm:grid-cols-2">
                         <Field data-invalid={!!errors.name}>
-                            <FieldLabel htmlFor="boat-fare-name">
+                            <FieldLabel htmlFor="transport-fare-name">
                                 Name
                             </FieldLabel>
                             <Input
-                                id="boat-fare-name"
+                                id="transport-fare-name"
                                 maxLength={100}
                                 value={form.data.name}
                                 onChange={(event) =>
@@ -181,11 +189,11 @@ function BoatFareForm({
                             <FieldError>{errors.name}</FieldError>
                         </Field>
                         <Field data-invalid={!!errors.code}>
-                            <FieldLabel htmlFor="boat-fare-code">
+                            <FieldLabel htmlFor="transport-fare-code">
                                 Code
                             </FieldLabel>
                             <Input
-                                id="boat-fare-code"
+                                id="transport-fare-code"
                                 maxLength={20}
                                 value={form.data.code}
                                 onChange={(event) => {
@@ -208,15 +216,35 @@ function BoatFareForm({
                     </div>
                 </Section>
 
-                <Section title="Price · one way, per guest">
+                <Section title="Price · one way">
+                    <Field data-invalid={!!errors.charging_unit}>
+                        <FieldLabel htmlFor="transport-fare-unit">
+                            Charged
+                        </FieldLabel>
+                        <EnumSelect
+                            id="transport-fare-unit"
+                            className="sm:max-w-60"
+                            options={units}
+                            value={form.data.charging_unit}
+                            onValueChange={(value) =>
+                                form.setData('charging_unit', value)
+                            }
+                            aria-invalid={!!errors.charging_unit}
+                        />
+                        <FieldDescription>
+                            Per guest for a shared van or a scheduled boat. Once
+                            per trip for a private vehicle or a charter.
+                        </FieldDescription>
+                        <FieldError>{errors.charging_unit}</FieldError>
+                    </Field>
                     <Field data-invalid={!!errors.default_amount}>
-                        <FieldLabel htmlFor="boat-fare-amount">
-                            Adult
+                        <FieldLabel htmlFor="transport-fare-amount">
+                            {perGuest ? 'Adult' : 'Price'}
                         </FieldLabel>
                         <InputGroup className="sm:max-w-60">
                             <InputGroupAddon>{currency.code}</InputGroupAddon>
                             <InputGroupInput
-                                id="boat-fare-amount"
+                                id="transport-fare-amount"
                                 placeholder="0.00"
                                 type="number"
                                 min="0.01"
@@ -237,31 +265,33 @@ function BoatFareForm({
                     </Field>
                     <Field orientation="horizontal">
                         <Checkbox
-                            id="boat-fare-override"
+                            id="transport-fare-override"
                             checked={form.data.allow_override}
                             onCheckedChange={(checked) =>
                                 form.setData('allow_override', checked)
                             }
                         />
                         <FieldContent>
-                            <FieldLabel htmlFor="boat-fare-override">
+                            <FieldLabel htmlFor="transport-fare-override">
                                 Allow another amount when charging
                             </FieldLabel>
                         </FieldContent>
                     </Field>
                 </Section>
 
-                <Section title="Children">
-                    <ChargeItemChildrenField
-                        groups={groups}
-                        rows={form.data.child_prices}
-                        pricings={pricings}
-                        currency={currency}
-                        errors={errors}
-                        enteredWhenCharging={false}
-                        onChange={setChildPrice}
-                    />
-                </Section>
+                {perGuest && (
+                    <Section title="Children">
+                        <ChargeItemChildrenField
+                            groups={groups}
+                            rows={form.data.child_prices}
+                            pricings={pricings}
+                            currency={currency}
+                            errors={errors}
+                            enteredWhenCharging={false}
+                            onChange={setChildPrice}
+                        />
+                    </Section>
+                )}
 
                 <Section title="Taxes">
                     <ChargeItemTaxesField
@@ -276,7 +306,7 @@ function BoatFareForm({
                 </Section>
 
                 <FieldDescription>
-                    New prices apply to new boat trips. Booked trips keep their
+                    New prices apply to new trips. Booked trips keep their
                     price.
                 </FieldDescription>
             </FieldGroup>
@@ -287,6 +317,6 @@ function BoatFareForm({
 /**
  * Adds or edits one fare. Keyed on each opening, so it always starts from the fare it was opened for.
  */
-export function BoatFareSheet(props: Props) {
-    return <BoatFareForm key={useFreshOnOpen(props.open)} {...props} />;
+export function TransportFareSheet(props: Props) {
+    return <TransportFareForm key={useFreshOnOpen(props.open)} {...props} />;
 }

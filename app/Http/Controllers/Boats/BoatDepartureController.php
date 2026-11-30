@@ -14,7 +14,7 @@ use App\Data\Meals\MealPeriodData;
 use App\Data\Property\CurrencyData;
 use App\Data\Transportation\TransportRouteData;
 use App\Data\Transportation\TransportRouteSwitchData;
-use App\Enums\TransactionCategory;
+use App\Enums\ChargingUnit;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
@@ -29,6 +29,7 @@ use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\DepartureMeals;
+use App\Services\Transportation\TransportFares;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -45,7 +46,7 @@ class BoatDepartureController extends Controller
      * blank departure field takes, the active meal periods for the Meals header and the form preview, and the property's
      * Transport charge items as fare choices. A road route has no schedule.
      */
-    public function index(Property $property, TransportRoute $transportRoute, BoatTripUsage $boatTripUsage, DepartureMeals $departureMeals): Response
+    public function index(Property $property, TransportRoute $transportRoute, BoatTripUsage $boatTripUsage, DepartureMeals $departureMeals, TransportFares $fares): Response
     {
         $this->ensureBoatRoute($property, $transportRoute);
         abort_if($property->settings === null, 404);
@@ -73,8 +74,8 @@ class BoatDepartureController extends Controller
                 ))
                 ->all(),
             'mealPeriods' => $mealPeriods,
-            'fares' => $property->chargeItems()
-                ->whereHas('transactionCode', fn ($query) => $query->where('category', TransactionCategory::Transport->value))
+            'fares' => $fares->query($property)
+                ->where('charging_unit', ChargingUnit::PerGuest->value)
                 ->orderByDesc('active')
                 ->ordered()
                 ->get()

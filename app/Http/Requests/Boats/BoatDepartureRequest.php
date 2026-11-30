@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Boats;
 
+use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
@@ -98,6 +99,13 @@ class BoatDepartureRequest extends FormRequest
 
                     if ($fare === null) {
                         $fail(__('Choose a fare from this property.'));
+
+                        return;
+                    }
+
+                    // A departure's fare is charged per guest. One it already has that is not stays until staff change it.
+                    if ($fare->charging_unit !== ChargingUnit::PerGuest && (int) $value !== $current?->charge_item_id) {
+                        $fail(__('Pick an available fare charged per guest.'));
 
                         return;
                     }

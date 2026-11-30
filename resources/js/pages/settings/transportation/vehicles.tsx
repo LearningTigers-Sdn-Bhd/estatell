@@ -199,7 +199,7 @@ export default function TransportVehiclesPage({
                     description="Your own boats and road vehicles, picked for each run on the boards."
                 />
 
-                <TransportationSettingsTabs activeTab="vehicles" modes={modes}>
+                <TransportationSettingsTabs activeTab="vehicles">
                     <section className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-4">
                             <h2 className="text-base font-medium">Vehicles</h2>
@@ -333,10 +333,10 @@ export default function TransportVehiclesPage({
     );
 }
 
-TransportVehiclesPage.layout = (props: { modes: Mode[] }) => ({
+TransportVehiclesPage.layout = () => ({
     breadcrumbs: withTabCrumb(
         [{ title: 'Transportation', href: transportation() }],
-        transportationSettingsTabs(props.modes),
+        transportationSettingsTabs(),
         'vehicles',
     ),
 });

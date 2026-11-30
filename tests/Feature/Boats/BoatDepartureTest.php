@@ -183,6 +183,31 @@ test('the departures are sorted by leave time with their fares, and only Transpo
             ->where('directions.0', ['value' => 'in', 'label' => 'Boat in']));
 });
 
+test('the departure fare lists per guest fares only, and a departure keeps a fare of another unit until staff change it', function () {
+    $owner = User::factory()->owner()->create();
+    $property = $owner->property;
+    boatDepartureEnable($property);
+    $perGuest = boatDepartureTransportFare($property);
+    $charter = boatDepartureTransportFare($property, ['name' => 'Charter', 'charging_unit' => ChargingUnit::PerItem]);
+    $departure = BoatDeparture::factory()->for($property)->create(['charge_item_id' => $charter->id, 'active' => false]);
+    $url = route('settings.transportation.routes.departures.update', ['property' => $property->code, 'transportRoute' => $departure->transport_route_id, 'departure' => $departure->id]);
+
+    $this->actingAs($owner)
+        ->get(route('settings.transportation.routes.schedule', [$property->code, $departure->transport_route_id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('fares', 1)
+            ->where('fares.0.name', 'Speedboat')
+            ->where('departures.0.fare.name', 'Charter')
+            ->where('departures.0.fare.isFare', false));
+
+    $this->put($url, boatDeparturePayload(['charge_item_id' => $charter->id, 'active' => false]))->assertSessionHasNoErrors();
+    $this->post(route('settings.transportation.routes.departures.store', [$property->code, $departure->transport_route_id]), boatDeparturePayload(['charge_item_id' => $charter->id, 'leaves_at' => '15:00', 'arrives_at' => '15:45']))
+        ->assertSessionHasErrors(['charge_item_id' => 'Pick an available fare charged per guest.']);
+    $this->put($url, boatDeparturePayload(['charge_item_id' => $perGuest->id, 'active' => false]))->assertSessionHasNoErrors();
+
+    expect($departure->refresh()->charge_item_id)->toBe($perGuest->id);
+});
+
 test('each departure lists the meals its property-side time allows, from the active meal periods', function () {
     $owner = User::factory()->owner()->create();
     $property = $owner->property;

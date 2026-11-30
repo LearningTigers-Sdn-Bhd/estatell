@@ -7,14 +7,15 @@ use App\Data\Property\CurrencyData;
 use App\Data\Transportation\TransportRouteData;
 use App\Data\Transportation\TransportRouteSwitchData;
 use App\Data\Transportation\TransportVehicleData;
+use App\Enums\ChargingUnit;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transportation\TransportRouteRequest;
-use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
+use App\Services\Transportation\TransportFares;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,6 +26,8 @@ use Inertia\Response;
  */
 class TransportRouteController extends Controller
 {
+    public function __construct(private TransportFares $fares) {}
+
     /** An old Transfers › Routes or Boats › Departures link. */
     public function redirectToIndex(Property $property): RedirectResponse
     {
@@ -49,7 +52,8 @@ class TransportRouteController extends Controller
                 ->get()
                 ->map(fn (TransportRoute $route): TransportRouteData => TransportRouteData::fromModel($route))
                 ->all(),
-            'chargeItems' => $this->chargeItems($property),
+            'perPersonFares' => $this->fares->options($property, ChargingUnit::PerGuest),
+            'privateFares' => $this->fares->options($property, ChargingUnit::PerItem),
             'vehicles' => $this->vehicles($property, $modeValues),
             'currency' => CurrencyData::forProperty($property),
         ]);
@@ -61,13 +65,14 @@ class TransportRouteController extends Controller
     public function show(Property $property, TransportRoute $transportRoute): Response
     {
         abort_unless(Transportation::allows($property, $transportRoute->mode), 404);
-        $transportRoute->load(['perPersonChargeItem', 'privateChargeItem', 'defaultVehicle'])->loadCount('departures');
+        $transportRoute->load(['perPersonChargeItem.transactionCode', 'privateChargeItem.transactionCode', 'defaultVehicle'])->loadCount('departures');
 
         return Inertia::render('settings/transportation/route', [
             'route' => TransportRouteData::fromModel($transportRoute),
             'routeSwitch' => TransportRouteSwitchData::forProperty($property),
             'modeOption' => $this->modeOptions([$transportRoute->mode])[0],
-            'chargeItems' => $this->chargeItems($property),
+            'perPersonFares' => $this->fares->options($property, ChargingUnit::PerGuest, $transportRoute->perPersonChargeItem),
+            'privateFares' => $this->fares->options($property, ChargingUnit::PerItem, $transportRoute->privateChargeItem),
             'vehicles' => $this->vehicles($property, [$transportRoute->mode->value]),
         ]);
     }
@@ -111,23 +116,6 @@ class TransportRouteController extends Controller
             'perPersonLabel' => $mode->perPersonPriceLabel(),
             'privateLabel' => $mode->privatePriceLabel(),
         ], $modes);
-    }
-
-    /**
-     * The price choices: active charge items with a fixed price, until step 9c filters them by unit.
-     *
-     * @return list<array{value: string, label: string}>
-     */
-    private function chargeItems(Property $property): array
-    {
-        return array_values(ChargeItem::query()
-            ->where('property_id', $property->id)
-            ->active()
-            ->whereNotNull('default_amount')
-            ->ordered()
-            ->get()
-            ->map(fn (ChargeItem $item): array => ['value' => (string) $item->id, 'label' => $item->name])
-            ->all());
     }
 
     /**

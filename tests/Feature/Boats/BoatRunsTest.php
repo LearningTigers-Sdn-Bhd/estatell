@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\ChargingUnit;
+use App\Enums\TransactionCategory;
 use App\Enums\TransportDirection;
 use App\Features\Transportation;
 use App\Models\BoatDeparture;
@@ -25,13 +27,21 @@ function boatRunsSetup(): array
     return ['owner' => $owner, 'property' => $property, 'departure' => $departure];
 }
 
-test('the charter charge is an active item with a fixed price', function () {
+test('the charter charge is an available fare charged once per trip', function () {
     $setup = boatRunsSetup();
-    $charter = ChargeItem::factory()->for($setup['property'])->create(['default_amount' => '280.00']);
-    $priceless = ChargeItem::factory()->for($setup['property'])->create(['default_amount' => null]);
-    $url = route('settings.boats.charter', $setup['property']->code);
+    $fare = function (array $attributes) use ($setup): ChargeItem {
+        $item = ChargeItem::factory()->for($setup['property'])->create(['default_amount' => '280.00', 'charging_unit' => ChargingUnit::PerItem, ...$attributes]);
+        $item->transactionCode->update(['category' => TransactionCategory::Transport]);
 
-    $this->actingAs($setup['owner'])->put($url, ['charge_item_id' => $priceless->id])->assertSessionHasErrors('charge_item_id');
+        return $item;
+    };
+    $charter = $fare([]);
+    $perGuest = $fare(['charging_unit' => ChargingUnit::PerGuest]);
+    $notTransport = ChargeItem::factory()->for($setup['property'])->create(['default_amount' => '280.00', 'charging_unit' => ChargingUnit::PerItem]);
+    $url = route('settings.transportation.charter', $setup['property']->code);
+
+    $this->actingAs($setup['owner'])->put($url, ['charge_item_id' => $perGuest->id])->assertSessionHasErrors(['charge_item_id' => 'Pick an available fare charged once per trip.']);
+    $this->put($url, ['charge_item_id' => $notTransport->id])->assertSessionHasErrors('charge_item_id');
     $this->put($url, ['charge_item_id' => $charter->id])->assertSessionHasNoErrors();
 
     expect($setup['property']->settings->refresh()->charter_charge_item_id)->toBe($charter->id);

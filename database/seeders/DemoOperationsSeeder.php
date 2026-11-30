@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Actions\Boats\CreateBoatDeparture;
-use App\Actions\Boats\CreateBoatFare;
 use App\Actions\Boats\SetBoatTrip;
 use App\Actions\Catalogues\CreateChargeItem;
 use App\Actions\CityLedger\CreateCompany;
@@ -17,6 +16,7 @@ use App\Actions\Reservations\UpdateReservationMarketSegment;
 use App\Actions\Reservations\UpdateReservationSalesPerson;
 use App\Actions\Transfers\AssignTransfer;
 use App\Actions\Transfers\SetUnitTransfer;
+use App\Actions\Transportation\CreateTransportFare;
 use App\Actions\Transportation\SaveTransportCrewMember;
 use App\Actions\Transportation\SaveTransportRoute;
 use App\Actions\Transportation\SaveTransportVehicle;
@@ -330,7 +330,7 @@ class DemoOperationsSeeder extends Seeder
     private function boats(Property $property, User $owner): array
     {
         $fare = ChargeItem::query()->where('property_id', $property->id)->where('name', 'Speedboat fare')->first()
-            ?? app(CreateBoatFare::class)($property, $owner, ['name' => 'Speedboat fare', 'code' => 'SPEEDBOAT', 'default_amount' => '40.00', 'allow_override' => false, 'tax_ids' => []]);
+            ?? app(CreateTransportFare::class)($property, $owner, ['name' => 'Speedboat fare', 'code' => 'SPEEDBOAT', 'charging_unit' => 'per_guest', 'default_amount' => '40.00', 'allow_override' => false, 'tax_ids' => []]);
         // One boat route per jetty, as the Step 5 migration made them.
         $route = fn (string $pickup): TransportRoute => TransportRoute::query()->ofMode(TransportMode::Boat)->where('property_id', $property->id)->where('name', $pickup)->first()
             ?? app(SaveTransportRoute::class)($owner, $property, [

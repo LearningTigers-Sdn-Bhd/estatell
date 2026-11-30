@@ -1,17 +1,16 @@
 <?php
 
-namespace App\Actions\Boats;
+namespace App\Actions\Transportation;
 
 use App\Actions\Catalogues\CreateChargeItem;
 use App\Actions\Catalogues\UpdateChargeItem;
-use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-class CreateBoatFare
+class CreateTransportFare
 {
     public function __construct(
         private CreateChargeItem $createChargeItem,
@@ -19,10 +18,10 @@ class CreateBoatFare
     ) {}
 
     /**
-     * Add a fare: a Transport charge item, priced per guest, never added to bookings automatically, available.
+     * Add a fare: a Transport charge item, per guest or once per trip, never added to bookings automatically, available.
      * The charge item Actions do the work; the fare's own rules are the fixed values here.
      *
-     * @param  array<string, mixed>  $attributes  Validated fare fields: `name`, `code`, `default_amount`, `allow_override`, `tax_ids`, and `child_prices` when sent.
+     * @param  array<string, mixed>  $attributes  Validated fare fields: `name`, `code`, `charging_unit`, `default_amount`, `allow_override`, `tax_ids`, and `child_prices` when sent.
      */
     public function __invoke(Property $property, User $actor, array $attributes): ChargeItem
     {
@@ -39,7 +38,7 @@ class CreateBoatFare
                 'category' => TransactionCategory::Transport,
                 'description' => null,
                 'default_amount' => $attributes['default_amount'],
-                'charging_unit' => ChargingUnit::PerGuest,
+                'charging_unit' => $attributes['charging_unit'],
                 'allow_override' => $attributes['allow_override'],
                 'active' => true,
                 'auto_add' => false,

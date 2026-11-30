@@ -3,7 +3,6 @@
 namespace Tests\Browser;
 
 use App\Actions\Boats\CreateBoatDeparture;
-use App\Actions\Boats\CreateBoatFare;
 use App\Actions\Boats\SetBoatTrip;
 use App\Actions\Boats\UpdateBoatDeparture;
 use App\Actions\CityLedger\SetCompanyPortalLogin;
@@ -14,6 +13,7 @@ use App\Actions\Onboarding\SaveOnboardingRoomTypes;
 use App\Actions\Onboarding\SaveOnboardingTaxes;
 use App\Actions\Onboarding\SavePropertyBasics;
 use App\Actions\Staff\AssignStaffRole;
+use App\Actions\Transportation\CreateTransportFare;
 use App\Data\Boats\BoatTripData;
 use App\Data\Onboarding\NewPropertyOwnerData;
 use App\Enums\BoatMode;
@@ -405,15 +405,15 @@ abstract class BrowserTestCase extends TestCase
         $ageGroups = PropertyAgeGroup::query()->where('property_id', $this->property->id)->orderBy('min_age')->get();
         $sst = Tax::query()->where('property_id', $this->property->id)->where('name', 'like', '%SST%')->firstOrFail();
 
-        $speedboat = app(CreateBoatFare::class)($this->property, $owner, [
-            'name' => 'Speedboat', 'code' => 'SPEEDBOAT', 'default_amount' => '35.00', 'allow_override' => false, 'tax_ids' => [$sst->id],
+        $speedboat = app(CreateTransportFare::class)($this->property, $owner, [
+            'name' => 'Speedboat', 'code' => 'SPEEDBOAT', 'charging_unit' => 'per_guest', 'default_amount' => '35.00', 'allow_override' => false, 'tax_ids' => [$sst->id],
             'child_prices' => [
                 ['property_age_group_id' => $ageGroups->first()->id, 'pricing' => 'free', 'value' => null],
                 ['property_age_group_id' => $ageGroups->last()->id, 'pricing' => 'percent', 'value' => '50'],
             ],
         ]);
-        $ferry = app(CreateBoatFare::class)($this->property, $owner, [
-            'name' => 'Ferry', 'code' => 'FERRY', 'default_amount' => '25.00', 'allow_override' => false, 'tax_ids' => [], 'child_prices' => null,
+        $ferry = app(CreateTransportFare::class)($this->property, $owner, [
+            'name' => 'Ferry', 'code' => 'FERRY', 'charging_unit' => 'per_guest', 'default_amount' => '25.00', 'allow_override' => false, 'tax_ids' => [], 'child_prices' => null,
         ]);
 
         $route = fn (string $jetty): TransportRoute => TransportRoute::query()->create([

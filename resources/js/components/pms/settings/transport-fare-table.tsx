@@ -25,19 +25,34 @@ import {
 } from '@/components/ui/tooltip';
 import { edit as editChargeItem } from '@/routes/settings/charge-items';
 
-type Fare = App.Data.Boats.BoatFareRowData;
+type Fare = App.Data.Transportation.TransportFareRowData;
 type Option = { value: string; label: string };
 
+const plural = (count: number, word: string) =>
+    `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/** "2 departures, 1 route", or null when nothing available uses the fare. */
+function usedByText(fare: Fare): string | null {
+    const parts = [
+        fare.usedByRoutes > 0 ? plural(fare.usedByRoutes, 'route') : null,
+        fare.usedByDepartures > 0
+            ? plural(fare.usedByDepartures, 'departure')
+            : null,
+    ].filter((part) => part !== null);
+
+    return parts.length === 0 ? null : parts.join(', ');
+}
+
 /**
- * The Fares tab's list. Unavailable fares stay in place and are muted. A fare that an available departure uses cannot
- * be turned off, so its switch is disabled with the reason. With no fares the table keeps its header and shows the
+ * The Fares tab's list. Unavailable fares stay in place and are muted. A fare that an available route or departure
+ * uses cannot be turned off, so its switch is disabled with the reason. With no fares the table keeps its header and shows the
  * empty state in one row.
  */
-export function BoatFareTable({
+export function TransportFareTable({
     fares,
     money,
     currency,
-    chargingUnits,
+    units,
     togglingIds,
     onToggleActive,
     onEdit,
@@ -45,7 +60,7 @@ export function BoatFareTable({
     fares: Fare[];
     money: Intl.NumberFormat;
     currency: App.Data.Property.CurrencyData;
-    chargingUnits: Option[];
+    units: Option[];
     togglingIds: Set<number>;
     onToggleActive: (fare: Fare, active: boolean) => void;
     onEdit: (fare: Fare) => void;
@@ -57,7 +72,7 @@ export function BoatFareTable({
                     <TableRow>
                         <TableHead>Available</TableHead>
                         <TableHead>Name</TableHead>
-                        <TableHead className="text-right">Adult</TableHead>
+                        <TableHead className="text-right">Price</TableHead>
                         <TableHead>Children</TableHead>
                         <TableHead>Taxes</TableHead>
                         <TableHead>Used by</TableHead>
@@ -73,14 +88,15 @@ export function BoatFareTable({
                                 <EmptyState
                                     icon={Ticket}
                                     title="No fares yet."
-                                    description="A fare is the one-way price per guest for a boat."
+                                    description="A fare is the one-way price of a trip, per guest or once per trip."
                                 />
                             </TableCell>
                         </TableRow>
                     )}
                     {fares.map((fare) => {
-                        const inUse = fare.active && fare.usedBy > 0;
-                        const unit = chargingUnits.find(
+                        const usedBy = usedByText(fare);
+                        const inUse = fare.active && usedBy !== null;
+                        const unit = units.find(
                             (option) => option.value === fare.chargingUnit,
                         );
                         const toggle = (
@@ -115,7 +131,7 @@ export function BoatFareTable({
                                                 {toggle}
                                             </TooltipTrigger>
                                             <TooltipContent>
-                                                {`Used by ${fare.usedBy} available ${fare.usedBy === 1 ? 'departure' : 'departures'}. Change their fare first.`}
+                                                {`Used by ${usedBy} that ${fare.usedByRoutes + fare.usedByDepartures === 1 ? 'is' : 'are'} available. Change their fare first.`}
                                             </TooltipContent>
                                         </Tooltip>
                                     ) : (
@@ -126,12 +142,11 @@ export function BoatFareTable({
                                     <span className="font-medium">
                                         {fare.name}
                                     </span>
-                                    {fare.chargingUnit !== 'per_guest' &&
-                                        unit && (
-                                            <span className="block text-xs text-muted-foreground">
-                                                {unit.label}
-                                            </span>
-                                        )}
+                                    {unit && (
+                                        <span className="block text-xs text-muted-foreground">
+                                            {unit.label}
+                                        </span>
+                                    )}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums">
                                     {fare.amount === null
@@ -149,14 +164,10 @@ export function BoatFareTable({
                                               .join(', ')}
                                 </TableCell>
                                 <TableCell>
-                                    {fare.usedBy === 0 ? (
+                                    {usedBy ?? (
                                         <span className="text-muted-foreground">
                                             —
                                         </span>
-                                    ) : fare.usedBy === 1 ? (
-                                        '1 departure'
-                                    ) : (
-                                        `${fare.usedBy} departures`
                                     )}
                                 </TableCell>
                                 <TableCell>

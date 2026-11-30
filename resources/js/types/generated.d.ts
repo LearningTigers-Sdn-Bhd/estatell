@@ -266,30 +266,12 @@ propertyTime: string,
 pickupPoint: string | null,
 seats: number | null,
 };
-export type BoatFareAgeGroupData = {
-ageGroupId: number,
-label: string,
-minAge: number,
-maxAge: number,
-};
 export type BoatFareData = {
 id: number,
 name: string,
 amount: string | null,
 active: boolean,
-};
-export type BoatFareRowData = {
-id: number,
-name: string,
-code: string,
-amount: string | null,
-allowOverride: boolean,
-active: boolean,
-chargingUnit: App.Enums.ChargingUnit,
-usedBy: number,
-childrenSummary: string,
-taxes: App.Data.Catalogues.ChargeItemTaxData[],
-childPrices: App.Data.Catalogues.ChargeItemChildPriceData[],
+isFare: boolean,
 };
 export type BoatJobData = {
 id: number,
@@ -6751,6 +6733,26 @@ name: string,
 phone: string | null,
 worksFor: string | null,
 active: boolean,
+};
+export type TransportFareAgeGroupData = {
+ageGroupId: number,
+label: string,
+minAge: number,
+maxAge: number,
+};
+export type TransportFareRowData = {
+id: number,
+name: string,
+code: string,
+amount: string | null,
+allowOverride: boolean,
+active: boolean,
+chargingUnit: App.Enums.ChargingUnit,
+usedByDepartures: number,
+usedByRoutes: number,
+childrenSummary: string,
+taxes: App.Data.Catalogues.ChargeItemTaxData[],
+childPrices: App.Data.Catalogues.ChargeItemChildPriceData[],
 };
 export type TransportRouteData = {
 id: number,

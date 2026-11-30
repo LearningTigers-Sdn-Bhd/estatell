@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\ChargingUnit;
+use App\Enums\TransactionCategory;
 use App\Enums\TransportDirection;
 use App\Features\Transportation;
 use App\Models\BoatDeparture;
@@ -141,13 +143,14 @@ test('unavailable crew and crew of another property cannot be picked, but a curr
 
 test('the charter charge is on the fares tab and saves there', function () {
     ['owner' => $owner, 'property' => $property] = boatCrewSetup();
-    $item = ChargeItem::factory()->for($property)->create(['name' => 'Charter Boat', 'default_amount' => '450.00']);
+    $item = ChargeItem::factory()->for($property)->create(['name' => 'Charter Boat', 'default_amount' => '450.00', 'charging_unit' => ChargingUnit::PerItem]);
+    $item->transactionCode->update(['category' => TransactionCategory::Transport]);
 
-    $this->actingAs($owner)->get(route('settings.boats.fares.index', $property->code))
-        ->assertInertia(fn (Assert $page) => $page->component('settings/boats/fares')->where('charterChargeItemId', null)->where('chargeItems.0.label', 'Charter Boat'));
+    $this->actingAs($owner)->get(route('settings.transportation.fares.index', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->component('settings/transportation/fares')->where('charter.chargeItemId', null)->where('charter.options.0.label', 'Charter Boat'));
 
-    $this->put(route('settings.boats.charter', $property->code), ['charge_item_id' => $item->id])->assertSessionHasNoErrors();
+    $this->put(route('settings.transportation.charter', $property->code), ['charge_item_id' => $item->id])->assertSessionHasNoErrors();
 
-    $this->get(route('settings.boats.fares.index', $property->code))
-        ->assertInertia(fn (Assert $page) => $page->where('charterChargeItemId', $item->id));
+    $this->get(route('settings.transportation.fares.index', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('charter.chargeItemId', $item->id));
 });

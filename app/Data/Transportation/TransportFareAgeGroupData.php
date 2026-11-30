@@ -1,12 +1,12 @@
 <?php
 
-namespace App\Data\Boats;
+namespace App\Data\Transportation;
 
 use App\Models\PropertyAgeGroup;
 use Spatie\LaravelData\Data;
 
 /** An age group of the property, for the fare Sheet's Children rows when a fare is new. */
-class BoatFareAgeGroupData extends Data
+class TransportFareAgeGroupData extends Data
 {
     public function __construct(
         public int $ageGroupId,

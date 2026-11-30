@@ -32,7 +32,6 @@ import { transportation } from '@/routes/settings';
 import { store, update } from '@/routes/settings/transportation/crew';
 
 type CrewMember = App.Data.Transportation.TransportCrewMemberData;
-type Mode = App.Enums.TransportMode;
 
 /** The full row, so the update route can save it with a new `active`. */
 function crewMemberValues(member: CrewMember) {
@@ -133,13 +132,7 @@ function CrewMemberDialog({
     );
 }
 
-export default function TransportCrewPage({
-    modes,
-    crew,
-}: {
-    modes: Mode[];
-    crew: CrewMember[];
-}) {
+export default function TransportCrewPage({ crew }: { crew: CrewMember[] }) {
     const [dialog, setDialog] = useState<{
         open: boolean;
         member: CrewMember | null;
@@ -156,7 +149,7 @@ export default function TransportCrewPage({
                     description="One list of skippers, boat crew and drivers. A person can drive in the morning and crew a boat in the afternoon."
                 />
 
-                <TransportationSettingsTabs activeTab="crew" modes={modes}>
+                <TransportationSettingsTabs activeTab="crew">
                     <section className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-4">
                             <h2 className="text-base font-medium">Crew</h2>
@@ -277,10 +270,10 @@ export default function TransportCrewPage({
     );
 }
 
-TransportCrewPage.layout = (props: { modes: Mode[] }) => ({
+TransportCrewPage.layout = () => ({
     breadcrumbs: withTabCrumb(
         [{ title: 'Transportation', href: transportation() }],
-        transportationSettingsTabs(props.modes),
+        transportationSettingsTabs(),
         'crew',
     ),
 });

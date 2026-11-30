@@ -2,6 +2,7 @@
 
 use App\Actions\Transfers\PlaceTransferOnRun;
 use App\Enums\ChargingUnit;
+use App\Enums\TransactionCategory;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Transportation;
@@ -87,4 +88,17 @@ function vanRunPicks(UnitTransfer $transfer): array
     $run = $transfer->fresh()?->transportRun;
 
     return [$run?->vehicle_id, $run?->crew->first(fn ($member): bool => (bool) $member->pivot->in_charge)?->id];
+}
+
+/**
+ * A fare of the property: an available Transport charge item with a fixed price, charged per guest unless said otherwise.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function transportFare(Property $property, ChargingUnit $unit = ChargingUnit::PerGuest, array $attributes = []): ChargeItem
+{
+    $fare = ChargeItem::factory()->for($property)->create(['default_amount' => '30.00', 'charging_unit' => $unit, ...$attributes]);
+    $fare->transactionCode->update(['category' => TransactionCategory::Transport]);
+
+    return $fare->refresh();
 }

@@ -29,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property bool $active
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
- * @property-read int $departures Set by a selectRaw alias of count(*) in BoatFareUsage.
+ * @property-read int $departures Set by a selectRaw alias of count(*) in TransportFares.
  */
 #[Fillable(['transport_route_id', 'direction', 'leaves_at', 'arrives_at', 'pickup_point', 'seats', 'charge_item_id', 'default_vehicle_id', 'active'])]
 class BoatDeparture extends Model

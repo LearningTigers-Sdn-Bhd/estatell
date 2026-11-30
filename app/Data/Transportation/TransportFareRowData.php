@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Data\Boats;
+namespace App\Data\Transportation;
 
 use App\Data\Catalogues\ChargeItemChildPriceData;
 use App\Data\Catalogues\ChargeItemTaxData;
@@ -17,7 +17,7 @@ use Spatie\LaravelData\Data;
 /**
  * One row of the Fares tab and the values of its fare Sheet. Times and money are strings as stored.
  */
-class BoatFareRowData extends Data
+class TransportFareRowData extends Data
 {
     /**
      * @param  list<ChargeItemTaxData>  $taxes
@@ -31,7 +31,8 @@ class BoatFareRowData extends Data
         public bool $allowOverride,
         public bool $active,
         public ChargingUnit $chargingUnit,
-        public int $usedBy,
+        public int $usedByDepartures,
+        public int $usedByRoutes,
         public string $childrenSummary,
         #[DataCollectionOf(ChargeItemTaxData::class)]
         public array $taxes,
@@ -40,12 +41,13 @@ class BoatFareRowData extends Data
     ) {}
 
     /**
-     * The fare's taxes, age group prices and the count of available departures that use it. The item needs its
+     * The fare's taxes, age group prices and the counts of available departures and routes that use it. The item needs its
      * transaction code, applicable taxes and child prices loaded.
      *
+     * @param  array{departures: int, routes: int}  $usedBy
      * @param  Collection<int, PropertyAgeGroup>  $ageGroups  Ordered as the Children rows are shown.
      */
-    public static function fromModel(ChargeItem $chargeItem, int $usedBy, Collection $ageGroups, Currency $currency): self
+    public static function fromModel(ChargeItem $chargeItem, array $usedBy, Collection $ageGroups, Currency $currency): self
     {
         $prices = $chargeItem->childPrices->keyBy('property_age_group_id');
         $childPrices = array_values($ageGroups
@@ -60,8 +62,10 @@ class BoatFareRowData extends Data
             allowOverride: $chargeItem->allow_override,
             active: $chargeItem->active,
             chargingUnit: $chargeItem->charging_unit,
-            usedBy: $usedBy,
-            childrenSummary: self::childrenSummary($childPrices, $currency),
+            usedByDepartures: $usedBy['departures'],
+            usedByRoutes: $usedBy['routes'],
+            // A once per trip fare charges the trip, not each guest, so it has no child prices.
+            childrenSummary: $chargeItem->charging_unit->pricesChildren() ? self::childrenSummary($childPrices, $currency) : '—',
             taxes: array_values($chargeItem->transactionCode->applicableTaxes
                 ->map(fn (Tax $tax): ChargeItemTaxData => ChargeItemTaxData::fromModel($tax))
                 ->values()

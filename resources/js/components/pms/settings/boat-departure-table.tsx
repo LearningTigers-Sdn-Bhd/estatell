@@ -99,7 +99,11 @@ function MealsHeader({ mealPeriods }: { mealPeriods: MealPeriod[] }) {
 
 /** The fare's name, with its adult price when it has one. Shared with the departure form. */
 export function fareLabel(fare: Fare, money: Intl.NumberFormat): string {
-    const name = fare.active ? fare.name : `${fare.name} (unavailable)`;
+    const name = !fare.isFare
+        ? `${fare.name} (Not a fare)`
+        : fare.active
+          ? fare.name
+          : `${fare.name} (unavailable)`;
 
     return fare.amount === null
         ? name

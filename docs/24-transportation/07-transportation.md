@@ -99,10 +99,13 @@ unit_transport_leg_add_ons  id, unit_transport_leg_id (cascade), unit_add_on_id 
 
 ## Fares
 
-Fares tab and pickers: step 9c. The one charge sync: step 11. Boats already work this way (fares on Settings › Boats › Fares, the departure picker lists Transport items only). Road and charter did not: their pickers listed every priced charge item, of any category or charging unit.
+Fares tab and pickers: built in step 9c. The one charge sync: step 11. Before 9c only the boat departure picker listed Transport items; road and charter pickers listed every priced charge item, of any category or charging unit.
 
 - A fare is a charge item in the Transport category, never added to bookings automatically. It is **per guest** (`PerGuest`) or **once per trip** (`PerItem`, quantity 1).
-- Settings › Transportation › Fares lists every active Transport charge item with one of those two units, for both modes. **Add fare** fixes the category, the auto-add flag and offers only the two units, like `CreateBoatFare` today.
+- Settings › Transportation › Fares (`TransportFareController`) shows for both modes. It lists every Transport charge item with one of those two units, available or not (`TransportFares::query()`). A Transport item of another unit is not listed; it stays on Charge items. **Add fare** (`CreateTransportFare`) fixes the category and the auto-add flag, and offers only the two units ("Per guest", "Once per trip"). `UpdateTransportFare` saves the same; the Available switch sends no unit, so the fare keeps its own.
+- A once per trip fare has no Children section and shows "—" in the Children column. The price column is "Price", with the unit under the name.
+- **Used by** counts available routes and available departures ("1 route, 2 departures"). A fare that either uses cannot be turned off: the switch is disabled with the reason, and `UpdateTransportFare` and the charge item page refuse it ("This fare is used by an available route or departure. Change their fare first."). A fare any route or departure uses cannot be added to every new booking.
+- The Charter section shows only when the property uses boats. It lists once per trip fares (`SetCharterChargeItem`, `settings.transportation.charter`; the PUT is a 404 without boats).
 - The pickers filter by unit. The labels follow the mode:
 
 | Picker            | Boat label     | Road label      | Lists                         |
@@ -111,7 +114,7 @@ Fares tab and pickers: step 9c. The one charge sync: step 11. Boats already work
 | Route, Private    | Charter        | Private vehicle | Once per trip fares           |
 | Departure fare    | Fare           | (no departures) | Per guest fares, or "Route's" |
 
-- A picker still shows the item a route already has when it does not fit, marked "Not a fare", until staff change it. Nothing is cleared silently.
+- A picker lists available fares of its unit with a fixed price and auto-add off (`TransportFares::options()`). It still shows the item a route, departure or the charter already has when it does not fit, marked "Not a fare", until staff change it. Nothing is cleared silently. A save that keeps that item passes; any other item that is not a fare of the unit is refused: "Pick an available fare charged per guest." or "…once per trip."
 - Until step 11, `SyncBoatFare` and `SyncTransferCharge` keep their code. Step 9 only changes where they read the price: road from the transport route, boat from the departure (its own columns stay filled).
 - Step 11: one charge sync for every leg (replaces `SyncBoatFare` and `SyncTransferCharge`). It skips the fare when the rate plan includes it (`RatePlanIncludes::includesChargeItem`) and when the room already has that item as its own add-on. Road gains that second check; today only boat has it.
 - **Included** and **Own** add nothing, as today.
@@ -140,22 +143,22 @@ Activity log entries keep their old event names (`reservation.boat_trip_set`, `r
 
 ## Settings
 
-Built in steps 9a and 9b. Settings sidebar: one **Transportation** item (icon `ship`, `settings.manage`), shown when the feature has at least one mode. It replaces the Boats and Transfers items. One tab bar (`TransportationSettingsTabs`) shows only the tabs of the property's modes:
+Built in steps 9a, 9b and 9c. Settings sidebar: one **Transportation** item (icon `ship`, `settings.manage`), shown when the feature has at least one mode. It replaces the Boats and Transfers items. One tab bar (`TransportationSettingsTabs`) shows only the tabs of the property's modes:
 
 ```
 Settings › Transportation
- [ Routes ]  Fares   [ Vehicles ]  Crew
- └ shared ┘ └ boat ┘ └──── shared ────┘
+ [ Routes ]  Fares  Vehicles  Crew
+ └──────────── shared ────────────┘
 ```
 
-| Tab      | Mode   | Page                                                        |
-| -------- | ------ | ----------------------------------------------------------- |
-| Routes   | Shared | below; a boat route's departures are on its Schedule        |
-| Fares    | Boat   | [Boat settings › Fares](01-boat-settings.md#fares-tab) (9c) |
-| Vehicles | Shared | below                                                       |
-| Crew     | Shared | below                                                       |
+| Tab      | Mode   | Page                                                 |
+| -------- | ------ | ---------------------------------------------------- |
+| Routes   | Shared | below; a boat route's departures are on its Schedule |
+| Fares    | Shared | [Fares](#fares), built in 9c                         |
+| Vehicles | Shared | below                                                |
+| Crew     | Shared | below                                                |
 
-`/settings/transportation` opens Routes. Each page gets `modes` (`Transportation::modeValues()`) for its tabs and breadcrumbs.
+`/settings/transportation` opens Routes. Every tab shows for both modes, so the tab bar takes no modes. Old `settings/boats/fares` links redirect to Fares.
 
 ### Routes tab
 
@@ -172,7 +175,7 @@ Routes                                                                     [+ Ad
 - Every route of the property's modes, by mode, then name. A toolbar searches name and place, and, when the property uses both modes, has All, Boat and Road toggles (each with its icon); both filter in the browser. The Mode column shows only when the property uses both modes, as a toned badge with an icon (`TransportMode::tone()`: Boat info, Road neutral). Seats show with a seat icon. Each price cell has the fare's name, then its plain amount; the currency is in the header. A route of a mode that is off is not listed and its update route is a 404.
 - A road route that kept one direction in the move shows a "Transfer in only" or "Transfer out only" badge and is offered only in that direction's picker (`TransportRoute::scopeServing()`). A new route is two-way. Step 11 makes the rest two-way.
 - The name and **Edit** open the [route page](#route-page).
-- **Add route** opens a Sheet, and saving opens the new route's page: Mode (only on Add, and only when both modes are on; set once), Name, Pick-up and drop-off at, Minutes, Seats, the per person price ("Shared" for road, "Scheduled boat" for boats, from `TransportMode::perPersonPriceLabel()`), the private price (road only, "Private vehicle"), Default vehicle (active vehicles of the route's mode). A name is unique per property and mode. The price pickers list every active fixed-price charge item until step 9c.
+- **Add route** opens a Sheet, and saving opens the new route's page: Mode (only on Add, and only when both modes are on; set once), Name, Pick-up and drop-off at, Minutes, Seats, the per person price ("Shared" for road, "Scheduled boat" for boats, from `TransportMode::perPersonPriceLabel()`), the private price (road only, "Private vehicle"), Default vehicle (active vehicles of the route's mode). A name is unique per property and mode. The price pickers list the [fares](#fares) of their unit.
 - A boat route has no private price until step 11: the charter price stays on the Fares tab.
 - `SaveTransportRoute` logs `transport_route.created` or `.updated`. Older entries keep `transfer_route.*`.
 
@@ -274,7 +277,7 @@ Revised 2026-11-30: step 9 had leg work in it (the one charge sync, the charter 
 | 8b  | `fix(transportation): keep van runs off the boat board`                          | `DateSailings::extras()`, `RemoveSailing` and `MoveBoatTrips` read boat runs only (`TransportRun::ofMode()`). Done                                                                                                                                                                                              |
 | 9a  | `feat(transportation): Settings › Transportation vehicles and crew`              | Settings › Boats › Boats and Crew, Settings › Transfers › Vehicles and Drivers. Done                                                                                                                                                                                                                            |
 | 9b  | `feat(transportation): routes and their schedule`                                | Road routes into `transport_routes` ([merge rule](#data-migration)); legs' `transfer_route_id` becomes `transport_route_id` in the database only (request fields keep their names); route prices, seats and default vehicle; departures as the route's Schedule tab; one resolver for "the route's value". Done |
-| 9c  | `feat(transportation): the shared Fares tab`                                     | Settings › Boats › Fares; fare pickers filtered by unit, "Not a fare" kept. The charge syncs keep their code                                                                                                                                                                                                    |
+| 9c  | `feat(transportation): the shared Fares tab`                                     | Settings › Boats › Fares; fare pickers filtered by unit, "Not a fare" kept. The charge syncs keep their code. Done                                                                                                                                                                                              |
 | 10  | `feat(transportation): the Today list and Runs board`                            | Boat Trips board, Transfers run sheet and Vans board; `SailingKind` and `BoatJobType` become `RunKind` and `RunJobType`                                                                                                                                                                                         |
 | 11  | `feat(transportation): the reservation Transport tab`                            | Boats row, Set boats, Transfers tab; `BoatMode` and `TransferMode` become `TransportChargeType`; one leg model; one charge sync; the charter price on routes; strategy classes; two-way routes for the unmerged ones; departure columns that equal the route's cleared                                          |
 | 12  | `feat(transportation): legs on the booking form and the portal`                  | Boat and transfer fields                                                                                                                                                                                                                                                                                        |

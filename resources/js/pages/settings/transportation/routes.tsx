@@ -67,13 +67,15 @@ function AddRouteSheet({
     open,
     onOpenChange,
     modeOptions,
-    chargeItems,
+    perPersonFares,
+    privateFares,
     vehicles,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     modeOptions: ModeOption[];
-    chargeItems: Option[];
+    perPersonFares: Option[];
+    privateFares: Option[];
     vehicles: Vehicle[];
 }) {
     const form = useForm({
@@ -88,7 +90,7 @@ function AddRouteSheet({
     });
     const mode = modeOptions.find((option) => option.value === form.data.mode);
     const isBoat = form.data.mode === 'boat';
-    const priceOptions = [{ value: NONE, label: 'No charge' }, ...chargeItems];
+    const noCharge = { value: NONE, label: 'No charge' };
     const vehicleOptions = [
         { value: NONE, label: 'No default vehicle' },
         ...vehicles
@@ -223,7 +225,7 @@ function AddRouteSheet({
                 <EnumSelect
                     id="route-per-person"
                     name="per_person_charge_item_id"
-                    options={priceOptions}
+                    options={[noCharge, ...perPersonFares]}
                     value={form.data.per_person_charge_item_id}
                     onValueChange={(value) =>
                         form.setData('per_person_charge_item_id', value)
@@ -232,8 +234,8 @@ function AddRouteSheet({
                 />
                 <FieldDescription>
                     {isBoat
-                        ? 'The fare of a departure that has none of its own. Use a charge item charged per guest.'
-                        : 'Added when a room takes the shared van. Use a charge item charged per guest.'}
+                        ? 'The fare of a departure that has none of its own. Lists fares charged per guest.'
+                        : 'Added when a room takes the shared van. Lists fares charged per guest.'}
                 </FieldDescription>
                 <FieldError>{form.errors.per_person_charge_item_id}</FieldError>
             </Field>
@@ -245,7 +247,7 @@ function AddRouteSheet({
                     <EnumSelect
                         id="route-private"
                         name="private_charge_item_id"
-                        options={priceOptions}
+                        options={[noCharge, ...privateFares]}
                         value={form.data.private_charge_item_id}
                         onValueChange={(value) =>
                             form.setData('private_charge_item_id', value)
@@ -287,17 +289,17 @@ function AddRouteSheet({
 export default function TransportRoutesPage({
     routes,
     modeOptions,
-    chargeItems,
+    perPersonFares,
+    privateFares,
     vehicles,
     currency,
-    modes,
 }: {
     routes: TransportRoute[];
     modeOptions: ModeOption[];
-    chargeItems: Option[];
+    perPersonFares: Option[];
+    privateFares: Option[];
     vehicles: Vehicle[];
     currency: App.Data.Property.CurrencyData | null;
-    modes: App.Enums.TransportMode[];
 }) {
     const [adding, setAdding] = useState(false);
     const { togglingIds, toggle } =
@@ -339,7 +341,7 @@ export default function TransportRoutesPage({
                     description="Where guests travel between, with the default price, seats and vehicle. Open a boat route to set its departures."
                 />
 
-                <TransportationSettingsTabs activeTab="routes" modes={modes}>
+                <TransportationSettingsTabs activeTab="routes">
                     <section className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-4">
                             <h2 className="text-base font-medium">Routes</h2>
@@ -568,17 +570,18 @@ export default function TransportRoutesPage({
                 open={adding}
                 onOpenChange={setAdding}
                 modeOptions={modeOptions}
-                chargeItems={chargeItems}
+                perPersonFares={perPersonFares}
+                privateFares={privateFares}
                 vehicles={vehicles}
             />
         </>
     );
 }
 
-TransportRoutesPage.layout = (props: { modes: App.Enums.TransportMode[] }) => ({
+TransportRoutesPage.layout = () => ({
     breadcrumbs: withTabCrumb(
         [{ title: 'Transportation', href: transportation() }],
-        transportationSettingsTabs(props.modes),
+        transportationSettingsTabs(),
         'routes',
     ),
 });

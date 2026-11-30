@@ -46,8 +46,8 @@ transport_departure_crew  id, transport_departure_id → transport_departures (c
 
 ## Where it lives
 
-- Since step 9b: Settings › **Transportation** › Routes, each boat route with its Schedule (the old Departures tab); the Fares tab stays until 9c. The Boats and Crew tabs moved to the shared [Vehicles and Crew](07-transportation.md#settings) tabs. `SettingsNavigation` adds the item only when the feature has a mode and the user has `settings.manage`.
-- Each tab has its own URL. The departure URLs moved under the route in step 9b; the Fares URLs below are unchanged.
+- Since step 9b: Settings › **Transportation** › Routes, each boat route with its Schedule (the old Departures tab); the Fares tab moved to the shared [Fares](07-transportation.md#fares) tab in 9c. The Boats and Crew tabs moved to the shared [Vehicles and Crew](07-transportation.md#settings) tabs. `SettingsNavigation` adds the item only when the feature has a mode and the user has `settings.manage`.
+- Each tab has its own URL. The departure URLs moved under the route in step 9b, the fare URLs to `settings/transportation/fares` in 9c.
 
 ## Routes
 
@@ -56,13 +56,10 @@ All need `settings.manage` and the `Boats` feature.
 | Route                                                | Name                                  | Purpose                                                                   |
 | ---------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------- |
 | `GET /p/{code}/settings/boats`, `…/boats/departures` | `settings.boats`, `.departures.index` | Old links: redirect to [Routes](07-transportation.md#routes)              |
-| `GET /p/{code}/settings/boats/fares`                 | `settings.boats.fares.index`          | Fares tab                                                                 |
-| `POST /p/{code}/settings/boats/fares`                | `settings.boats.fares.store`          | Add a fare                                                                |
-| `PUT /p/{code}/settings/boats/fares/{chargeItem}`    | `settings.boats.fares.update`         | Edit, and the Available switch                                            |
-| `PUT /p/{code}/settings/boats/charter`               | `settings.boats.charter`              | Charter charge (Fares tab)                                                |
+| `GET /p/{code}/settings/boats/fares`                 | `settings.boats.fares.index`          | Old link: redirects to [Fares](07-transportation.md#fares)                |
 | `GET /p/{code}/settings/boats/boats`, `…/boats/crew` | `settings.boats.boats`, `.crew`       | Old links: redirect to [Vehicles and Crew](07-transportation.md#settings) |
 
-`{chargeItem}` on the fare routes must be a Transport charge item of the property, or the route returns 404.
+The fare routes are now `settings.transportation.fares.*` and `settings.transportation.charter`. `{chargeItem}` must be a Transport charge item of the property, or the route returns 404.
 
 ## Departures tab
 
@@ -189,6 +186,8 @@ Assistants     [Daus ×]                    ▾
 
 ## Fares tab
 
+Since step 9c the tab is Settings › Transportation › Fares, shared by both modes: see [Fares](07-transportation.md#fares) for what changed (two units, routes in Used by, filtered pickers). The rest of this section still holds.
+
 ```
 Settings › Boats
  Departures  [ Fares ]  Boats  Crew
@@ -216,18 +215,18 @@ Charter
  Picking Charter as a room's boat adds this charge once.
 ```
 
-- **Charge for a charter** (`property_settings.charter_charge_item_id`) lists the property's active charge items with a fixed price, and "Nothing (charge by hand)".
-- `SetCharterChargeItem` saves it (`settings.boats.charter`) and logs `boats.charter_item_set`. How the trip adds it: [Charter charge](02-boat-trips.md#fare).
+- **Charge for a charter** (`property_settings.charter_charge_item_id`) lists the once per trip fares since step 9c (the current item stays, marked "Not a fare"), and "Nothing (charge by hand)".
+- `SetCharterChargeItem` saves it (`settings.transportation.charter`) and logs `boats.charter_item_set`. How the trip adds it: [Charter charge](02-boat-trips.md#fare).
 
 ### Available switch
 
 Same control as on Departures. It sends the fare with the new `active` value to the fare update route, which calls `UpdateChargeItem`, so the fare's transaction code follows as for any charge item. The fare Sheet leaves `active` out, and the update route then keeps the fare's Available state.
 
-| Action                                   | What happens                                                                                                                                                                     |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Turn on                                  | Saves. The item moves to the end of the charge item list (the existing reactivation rule).                                                                                       |
-| Turn off, no available departure uses it | Saves                                                                                                                                                                            |
-| An available departure uses it           | The switch is disabled. Tooltip: "Used by 2 available departures. Change their fare first." `UpdateBoatFare` also refuses it (`fare_in_use`), and the page shows an error toast. |
+| Action                                   | What happens                                                                                                                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Turn on                                  | Saves. The item moves to the end of the charge item list (the existing reactivation rule).                                                                                            |
+| Turn off, no available departure uses it | Saves                                                                                                                                                                                 |
+| An available departure uses it           | The switch is disabled. Tooltip: "Used by 2 available departures. Change their fare first." `UpdateTransportFare` also refuses it (`fare_in_use`), and the page shows an error toast. |
 
 ### Add or edit fare
 
@@ -265,10 +264,10 @@ Taxes
 
 ### Actions
 
-| Action           | Does                                                                                                                                                       |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CreateBoatFare` | Calls `CreateChargeItem` (category Transport) and then `UpdateChargeItem` (PerGuest, the price, child prices, taxes, `auto_add` false) in one transaction. |
-| `UpdateBoatFare` | Calls `UpdateChargeItem` with the Sheet values and keeps PerGuest, Transport and `auto_add` false.                                                         |
+| Action                | Does                                                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CreateTransportFare` | Calls `CreateChargeItem` (category Transport) and then `UpdateChargeItem` (the unit, PerGuest or PerItem, the price, child prices, taxes, `auto_add` false) in one transaction. |
+| `UpdateTransportFare` | Calls `UpdateChargeItem` with the Sheet values (one of the two units) and keeps Transport and `auto_add` false.                                                                 |
 
 Boats never write `charge_items` directly. Both Actions live in `app/Actions/Boats/`.
 

@@ -5,7 +5,6 @@ use App\Http\Controllers\Accounting\AccountingSettingsController;
 use App\Http\Controllers\AiAssistant\AiAssistantSettingsController;
 use App\Http\Controllers\ApiAccess\KioskController;
 use App\Http\Controllers\Boats\BoatDepartureController;
-use App\Http\Controllers\Boats\BoatFareController;
 use App\Http\Controllers\BookingEngine\BookingApiController;
 use App\Http\Controllers\BookingEngine\BookingWebsiteController;
 use App\Http\Controllers\BookingEngine\NearbyPlaceController;
@@ -56,6 +55,7 @@ use App\Http\Controllers\Staff\StaffRoleController;
 use App\Http\Controllers\Staff\StaffStatusController;
 use App\Http\Controllers\Staff\StaffTemporaryPasswordController;
 use App\Http\Controllers\Transportation\TransportCrewController;
+use App\Http\Controllers\Transportation\TransportFareController;
 use App\Http\Controllers\Transportation\TransportRouteController;
 use App\Http\Controllers\Transportation\TransportVehicleController;
 use Illuminate\Support\Facades\Route;
@@ -180,17 +180,12 @@ Route::prefix('settings')->name('settings.')->group(function () {
     });
 
     Route::middleware(['boats', 'can:'.PermissionEnum::SettingsManage->value])->scopeBindings()->group(function () {
-        // Old links: departures moved to each route's Schedule in step 9b, the boats and crew to Settings › Transportation in 9a.
+        // Old links: departures moved to each route's Schedule in step 9b, the boats and crew to Settings › Transportation in 9a, the fares in 9c.
         Route::get('boats', [TransportRouteController::class, 'redirectToIndex'])->name('boats');
         Route::get('boats/departures', [TransportRouteController::class, 'redirectToIndex'])->name('boats.departures.index');
         Route::get('boats/boats', [TransportVehicleController::class, 'redirectToIndex'])->name('boats.boats');
         Route::get('boats/crew', [TransportCrewController::class, 'redirectToIndex'])->name('boats.crew');
-        Route::put('boats/charter', [BoatFareController::class, 'charter'])->name('boats.charter');
-        Route::prefix('boats/fares')->name('boats.fares.')->group(function () {
-            Route::get('/', [BoatFareController::class, 'index'])->name('index');
-            Route::post('/', [BoatFareController::class, 'store'])->name('store');
-            Route::put('{chargeItem}', [BoatFareController::class, 'update'])->name('update');
-        });
+        Route::get('boats/fares', [TransportFareController::class, 'redirectToIndex'])->name('boats.fares.index');
     });
 
     Route::middleware(['ai-assistant', 'can:'.PermissionEnum::SettingsManage->value])->prefix('ai-assistant')->name('ai-assistant.')->group(function () {
@@ -231,6 +226,12 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::post('/', [TransportVehicleController::class, 'store'])->name('store');
             Route::put('{vehicle}', [TransportVehicleController::class, 'update'])->name('update');
         });
+        Route::prefix('fares')->name('.fares.')->group(function () {
+            Route::get('/', [TransportFareController::class, 'index'])->name('index');
+            Route::post('/', [TransportFareController::class, 'store'])->name('store');
+            Route::put('{chargeItem}', [TransportFareController::class, 'update'])->name('update');
+        });
+        Route::put('charter', [TransportFareController::class, 'charter'])->name('.charter');
         Route::prefix('crew')->name('.crew.')->group(function () {
             Route::get('/', [TransportCrewController::class, 'index'])->name('index');
             Route::post('/', [TransportCrewController::class, 'store'])->name('store');

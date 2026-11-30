@@ -26,13 +26,15 @@ const id = (value: number | null) => (value === null ? '' : String(value));
 export default function TransportRouteDetails({
     route,
     modeOption,
-    chargeItems,
+    perPersonFares,
+    privateFares,
     vehicles,
 }: {
     route: TransportRoute;
     routeSwitch: App.Data.Transportation.TransportRouteSwitchData[];
     modeOption: ModeOption;
-    chargeItems: Option[];
+    perPersonFares: Option[];
+    privateFares: Option[];
     vehicles: App.Data.Transportation.TransportVehicleData[];
 }) {
     const isBoat = route.mode === 'boat';
@@ -115,13 +117,13 @@ export default function TransportRouteDetails({
                                 name="per_person_charge_item_id"
                                 label={`${modeOption.perPersonLabel} price`}
                                 value={id(route.perPersonChargeItemId)}
-                                options={chargeItems}
+                                options={perPersonFares}
                                 allLabel="No charge"
                                 error={errors.per_person_charge_item_id}
                                 description={
                                     isBoat
-                                        ? 'The fare of a departure with no fare of its own. Use a charge item charged per guest.'
-                                        : 'Added when a room takes the shared van. Use a charge item charged per guest.'
+                                        ? 'The fare of a departure with no fare of its own. Lists fares charged per guest.'
+                                        : 'Added when a room takes the shared van. Lists fares charged per guest.'
                                 }
                             />
                             {!isBoat && (
@@ -129,10 +131,10 @@ export default function TransportRouteDetails({
                                     name="private_charge_item_id"
                                     label={`${modeOption.privateLabel} price`}
                                     value={id(route.privateChargeItemId)}
-                                    options={chargeItems}
+                                    options={privateFares}
                                     allLabel="No charge"
                                     error={errors.private_charge_item_id}
-                                    description="Added once when a room books a private vehicle."
+                                    description="Added once when a room books a private vehicle. Lists fares charged once per trip."
                                 />
                             )}
                             <SettingsSelect

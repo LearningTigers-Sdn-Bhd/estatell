@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Transportation;
 
+use App\Enums\ChargingUnit;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\TransportRoute;
+use App\Services\Transportation\TransportFares;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -15,7 +17,8 @@ use Illuminate\Validation\Rule;
 /**
  * Add or change a route on Settings › Transportation › Routes. A new route takes one of the property's modes; a property
  * with one mode needs no `mode`. An edit keeps the route's mode and direction, whatever is sent. A boat route has no
- * private price until step 11: the charter price still comes from Boat fares.
+ * private price until step 11: the charter price still comes from the Fares tab. The per person price is a per guest
+ * fare and the private price a once per trip fare; a route keeps an item it already has that is not a fare.
  */
 class TransportRouteRequest extends FormRequest
 {
@@ -66,9 +69,17 @@ class TransportRouteRequest extends FormRequest
         $route = $this->route('transportRoute');
         $routeId = $route instanceof TransportRoute ? $route->id : null;
         $modes = array_map(fn (TransportMode $mode): string => $mode->value, Transportation::modes($property));
-        $chargeItem = function (string $attribute, mixed $value, Closure $fail) use ($property): void {
-            if (! ChargeItem::query()->where('property_id', $property->id)->active()->whereNotNull('default_amount')->whereKey((int) $value)->exists()) {
-                $fail(__('Pick an active charge item with a fixed price.'));
+        $fare = fn (ChargingUnit $unit): Closure => function (string $attribute, mixed $value, Closure $fail) use ($property, $route, $unit): void {
+            if ($route instanceof TransportRoute && (int) $value === $route->getAttribute($attribute)) {
+                return;
+            }
+
+            $chargeItem = ChargeItem::query()->where('property_id', $property->id)->with('transactionCode')->find((int) $value);
+
+            if ($chargeItem === null || ! app(TransportFares::class)->fits($chargeItem, $unit)) {
+                $fail($unit === ChargingUnit::PerGuest
+                    ? __('Pick an available fare charged per guest.')
+                    : __('Pick an available fare charged once per trip.'));
             }
         };
 
@@ -97,8 +108,8 @@ class TransportRouteRequest extends FormRequest
             'place' => ['required', 'string', 'max:120'],
             'minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
             'seats' => ['nullable', 'integer', 'min:1', 'max:9999'],
-            'per_person_charge_item_id' => ['nullable', 'integer', $chargeItem],
-            'private_charge_item_id' => ['nullable', 'integer', $chargeItem],
+            'per_person_charge_item_id' => ['nullable', 'integer', $fare(ChargingUnit::PerGuest)],
+            'private_charge_item_id' => ['nullable', 'integer', $fare(ChargingUnit::PerItem)],
             'default_vehicle_id' => [
                 'nullable', 'integer',
                 Rule::exists('transport_vehicles', 'id')->where('property_id', $property->id)->where('mode', $this->input('mode'))->where('active', true),

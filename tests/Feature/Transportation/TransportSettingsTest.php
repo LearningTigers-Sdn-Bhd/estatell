@@ -134,5 +134,5 @@ test('Transportation opens on its first tab, and the old boat and transfer setti
 
     Feature::for($property)->activate(Transportation::class, ['boat']);
     $this->get(route('settings.transportation', $code))->assertRedirect(route('settings.transportation.routes.index', $code));
-    $this->get(route('settings.boats.fares.index', $code))->assertInertia(fn (Assert $page) => $page->where('modes', ['boat']));
+    $this->get(route('settings.transportation.fares.index', $code))->assertInertia(fn (Assert $page) => $page->where('modes', ['boat']));
 });

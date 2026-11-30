@@ -4,8 +4,8 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
-import { BoatFareSheet } from '@/components/pms/settings/boat-fare-sheet';
-import { BoatFareTable } from '@/components/pms/settings/boat-fare-table';
+import { TransportFareSheet } from '@/components/pms/settings/transport-fare-sheet';
+import { TransportFareTable } from '@/components/pms/settings/transport-fare-table';
 import {
     TransportationSettingsTabs,
     transportationSettingsTabs,
@@ -20,13 +20,14 @@ import {
 } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
-import { charter } from '@/routes/settings/boats';
-import { update } from '@/routes/settings/boats/fares';
+import { charter } from '@/routes/settings/transportation';
+import { update } from '@/routes/settings/transportation/fares';
 
-type Fare = App.Data.Boats.BoatFareRowData;
-type AgeGroup = App.Data.Boats.BoatFareAgeGroupData;
+type Fare = App.Data.Transportation.TransportFareRowData;
+type AgeGroup = App.Data.Transportation.TransportFareAgeGroupData;
 type Tax = App.Data.Catalogues.ChargeItemTaxData;
 type Option = { value: string; label: string };
+type Charter = { chargeItemId: number | null; options: Option[] };
 
 type SheetState = {
     open: boolean;
@@ -40,6 +41,7 @@ function fareValues(fare: Fare) {
         default_amount: fare.amount ?? '',
         allow_override: fare.allowOverride,
         tax_ids: fare.taxes.map((tax) => String(tax.id)),
+        charging_unit: fare.chargingUnit,
         active: fare.active,
     };
 }
@@ -96,9 +98,9 @@ function CharterForm({
                     </Button>
                 </div>
                 <FieldDescription>
-                    Picking Charter as a room's boat adds this charge once.
-                    Changing or clearing the trip removes it while it is not
-                    charged.
+                    A fare charged once per trip. Picking Charter as a room's
+                    boat adds it once. Changing or clearing the trip removes it
+                    while it is not charged.
                 </FieldDescription>
                 <FieldError>{form.errors.charge_item_id}</FieldError>
             </Field>
@@ -106,26 +108,22 @@ function CharterForm({
     );
 }
 
-export default function BoatFaresPage({
+export default function TransportFaresPage({
     fares,
     ageGroups,
     taxes,
     pricings,
-    chargingUnits,
-    charterChargeItemId,
-    chargeItems,
+    units,
+    charter: charterSettings,
     currency,
-    modes,
 }: {
     fares: Fare[];
     ageGroups: AgeGroup[];
     taxes: Tax[];
     pricings: Option[];
-    chargingUnits: Option[];
-    charterChargeItemId: number | null;
-    chargeItems: Option[];
+    units: Option[];
+    charter: Charter | null;
     currency: App.Data.Property.CurrencyData;
-    modes: App.Enums.TransportMode[];
 }) {
     const [sheet, setSheet] = useState<SheetState>({ open: false, fare: null });
     const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
@@ -178,15 +176,15 @@ export default function BoatFaresPage({
 
     return (
         <>
-            <Head title="Boats" />
+            <Head title="Fares" />
 
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
                     title="Transportation"
-                    description="The one-way price per guest for each boat. Guests are charged a fare on their booking when they take a boat."
+                    description="The prices of trips in and out. A fare is charged per guest, or once per trip for a private vehicle or charter."
                 />
 
-                <TransportationSettingsTabs activeTab="fares" modes={modes}>
+                <TransportationSettingsTabs activeTab="fares">
                     <div className="flex flex-col gap-8">
                         <section className="flex flex-col gap-3">
                             <div className="flex items-center justify-between gap-4">
@@ -197,26 +195,28 @@ export default function BoatFaresPage({
                                 </Button>
                             </div>
 
-                            <BoatFareTable
+                            <TransportFareTable
                                 fares={fares}
                                 money={money}
                                 currency={currency}
-                                chargingUnits={chargingUnits}
+                                units={units}
                                 togglingIds={togglingIds}
                                 onToggleActive={toggleActive}
                                 onEdit={openEdit}
                             />
                         </section>
 
-                        <CharterForm
-                            chargeItemId={charterChargeItemId}
-                            chargeItems={chargeItems}
-                        />
+                        {charterSettings && (
+                            <CharterForm
+                                chargeItemId={charterSettings.chargeItemId}
+                                chargeItems={charterSettings.options}
+                            />
+                        )}
                     </div>
                 </TransportationSettingsTabs>
             </div>
 
-            <BoatFareSheet
+            <TransportFareSheet
                 open={sheet.open}
                 onOpenChange={(open) =>
                     setSheet((current) => ({ ...current, open }))
@@ -225,16 +225,17 @@ export default function BoatFaresPage({
                 ageGroups={ageGroups}
                 taxes={taxes}
                 pricings={pricings}
+                units={units}
                 currency={currency}
             />
         </>
     );
 }
 
-BoatFaresPage.layout = (props: { modes: App.Enums.TransportMode[] }) => ({
+TransportFaresPage.layout = () => ({
     breadcrumbs: withTabCrumb(
         [{ title: 'Transportation', href: transportation() }],
-        transportationSettingsTabs(props.modes),
+        transportationSettingsTabs(),
         'fares',
     ),
 });

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ChargingUnit;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Models\ChargeItem;
@@ -14,6 +15,7 @@ require_once __DIR__.'/../Support/TransferHelpers.php';
 test('a road route is added two-way with its prices and vehicle, and the toast names it', function () {
     $fixture = transferFixture();
     $van = TransportVehicle::factory()->road()->for($fixture['property'])->create();
+    $shared = transportFare($fixture['property']);
 
     $this->actingAs($fixture['owner'])
         ->post(route('settings.transportation.routes.store', $fixture['property']->code), [
@@ -21,7 +23,7 @@ test('a road route is added two-way with its prices and vehicle, and the toast n
             'place' => 'Sandakan jetty',
             'minutes' => 25,
             'seats' => 10,
-            'per_person_charge_item_id' => $fixture['shared']->id,
+            'per_person_charge_item_id' => $shared->id,
             'private_charge_item_id' => '',
             'default_vehicle_id' => $van->id,
         ])
@@ -35,14 +37,14 @@ test('a road route is added two-way with its prices and vehicle, and the toast n
         ->and($route->direction)->toBeNull()
         ->and($route->minutes)->toBe(25)
         ->and($route->seats)->toBe(10)
-        ->and($route->per_person_charge_item_id)->toBe($fixture['shared']->id)
+        ->and($route->per_person_charge_item_id)->toBe($shared->id)
         ->and($route->private_charge_item_id)->toBeNull()
         ->and($route->default_vehicle_id)->toBe($van->id)
         ->and($route->active)->toBeTrue()
         ->and(Activity::query()->where('event', 'transport_route.created')->count())->toBe(1);
 });
 
-test('a route refuses a taken name, a price that is not an active fixed-price item and a vehicle of the other mode', function () {
+test('a route refuses a taken name, a price that is not one of its fares and a vehicle of the other mode', function () {
     $fixture = transferFixture();
     Feature::for($fixture['property'])->activate(Transportation::class, ['boat', 'road']);
     $foreign = ChargeItem::factory()->create(['default_amount' => '10.00']);
@@ -58,7 +60,7 @@ test('a route refuses a taken name, a price that is not an active fixed-price it
         ])
         ->assertSessionHasErrors([
             'name' => 'Another route already uses this name.',
-            'per_person_charge_item_id' => 'Pick an active charge item with a fixed price.',
+            'per_person_charge_item_id' => 'Pick an available fare charged per guest.',
             'default_vehicle_id',
         ]);
 
@@ -130,8 +132,46 @@ test('a new route opens on its page, whose Details tab has the route, the routes
             ->where('route.directionLabel', null)
             ->where('modeOption.perPersonLabel', 'Shared')
             ->has('routeSwitch', 3)
-            ->has('chargeItems')
+            ->has('perPersonFares')
+            ->has('privateFares')
             ->has('vehicles'));
+});
+
+test('each price picker lists only the fares of its unit, and a route keeps an item it has that is not a fare', function () {
+    $fixture = transferFixture();
+    $property = $fixture['property'];
+    $route = $fixture['in'];
+    $perGuest = transportFare($property, attributes: ['name' => 'Shared van']);
+    $perTrip = transportFare($property, ChargingUnit::PerItem, ['name' => 'Private van']);
+    transportFare($property, attributes: ['name' => 'Old van', 'active' => false]);
+    transportFare($property, attributes: ['name' => 'Every booking', 'auto_add' => true]);
+    transportFare($property, ChargingUnit::PerStay, ['name' => 'Per stay transport']);
+
+    // The fixture's route has "Airport van" (per guest, not Transport) and "Private car" (per stay): neither is a fare.
+    $this->actingAs($fixture['owner'])
+        ->get(route('settings.transportation.routes.show', [$property->code, $route]))
+        ->assertInertia(fn ($page) => $page
+            ->where('perPersonFares', [
+                ['value' => (string) $perGuest->id, 'label' => 'Shared van'],
+                ['value' => (string) $fixture['shared']->id, 'label' => 'Airport van (Not a fare)'],
+            ])
+            ->where('privateFares', [
+                ['value' => (string) $perTrip->id, 'label' => 'Private van'],
+                ['value' => (string) $fixture['private']->id, 'label' => 'Private car (Not a fare)'],
+            ]));
+
+    $url = route('settings.transportation.routes.update', [$property->code, $route]);
+    $row = ['name' => $route->name, 'place' => $route->place, 'per_person_charge_item_id' => $fixture['shared']->id, 'private_charge_item_id' => $fixture['private']->id];
+
+    $this->put($url, $row)->assertSessionHasNoErrors();
+    $this->put($url, [...$row, 'private_charge_item_id' => $perGuest->id])
+        ->assertSessionHasErrors(['private_charge_item_id' => 'Pick an available fare charged once per trip.']);
+    $this->put($url, [...$row, 'per_person_charge_item_id' => $perTrip->id])
+        ->assertSessionHasErrors(['per_person_charge_item_id' => 'Pick an available fare charged per guest.']);
+    $this->put($url, [...$row, 'per_person_charge_item_id' => $perGuest->id, 'private_charge_item_id' => $perTrip->id])->assertSessionHasNoErrors();
+
+    expect($route->refresh()->per_person_charge_item_id)->toBe($perGuest->id)
+        ->and($route->private_charge_item_id)->toBe($perTrip->id);
 });
 
 test('a route page is a 404 for another property\'s route and for a mode the property does not use', function () {
