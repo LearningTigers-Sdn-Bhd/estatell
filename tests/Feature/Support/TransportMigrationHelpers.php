@@ -1,0 +1,35 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+
+/**
+ * The Transportation migrations, in the order they run. A test of one of them rolls back the later ones first, so it
+ * meets the schema that migration was written for. See docs/24-transportation/07-transportation.md#build-order.
+ */
+const TRANSPORT_MIGRATIONS = [
+    '2026_11_30_015219_create_transport_vehicles_table',
+    '2026_11_30_020325_create_transport_crew_table',
+    '2026_11_30_021233_create_transport_routes_table',
+];
+
+/**
+ * Run `$test` with the schema of one Transportation migration: every later one is rolled back before and run again
+ * after. `$test` gets the migration, to call its `down()` and `up()`.
+ *
+ * @param  Closure(Migration): void  $test
+ */
+function atTransportMigration(string $name, Closure $test): void
+{
+    $later = array_slice(TRANSPORT_MIGRATIONS, array_search($name, TRANSPORT_MIGRATIONS, true) + 1);
+    $load = fn (string $file): Migration => require database_path("migrations/{$file}.php");
+
+    foreach (array_reverse($later) as $file) {
+        $load($file)->down();
+    }
+
+    $test($load($name));
+
+    foreach ($later as $file) {
+        $load($file)->up();
+    }
+}

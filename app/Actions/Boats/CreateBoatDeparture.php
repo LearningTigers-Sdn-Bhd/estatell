@@ -10,10 +10,10 @@ use Illuminate\Support\Facades\DB;
 
 class CreateBoatDeparture
 {
-    public function __construct(private SyncBoatDepartureCrew $syncCrew) {}
+    public function __construct(private SyncBoatDepartureCrew $syncCrew, private ResolveBoatRoute $resolveRoute) {}
 
     /**
-     * Add a departure to the property, available. The property row is locked so two saves of the same time run one
+     * Add a departure to the property, available, on the route of its pick-up point. The property row is locked so two saves of the same time run one
      * after the other; the unique index still guards the time.
      *
      * @param  array<string, mixed>  $attributes  Validated departure fields, with `in_charge_id` and `assistant_ids` for the default crew.
@@ -29,6 +29,7 @@ class CreateBoatDeparture
             $boatDeparture = $property->boatDepartures()->create([
                 'active' => true,
                 ...$attributes,
+                'transport_route_id' => ($this->resolveRoute)($property, $attributes['pickup_point'] ?? null)->id,
             ]);
 
             ($this->syncCrew)($boatDeparture, $inChargeId === null ? null : (int) $inChargeId, array_values(array_map('intval', $assistantIds)));

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 require_once __DIR__.'/../Support/TransferHelpers.php';
+require_once __DIR__.'/../Support/TransportMigrationHelpers.php';
 
 test('the migration copies boats and vans into one table, keeps boat ids and moves every van reference to its new id', function () {
     $fixture = transferFixture();
@@ -22,20 +23,20 @@ test('the migration copies boats and vans into one table, keeps boat ids and mov
         'transfer_route_id' => $fixture['in']->id,
         'transfer_vehicle_id' => $van->id,
     ]);
-    $migration = require database_path('migrations/2026_11_30_015219_create_transport_vehicles_table.php');
+    atTransportMigration('2026_11_30_015219_create_transport_vehicles_table', function ($migration) use ($boat, $van, $transfer) {
+        $migration->down();
 
-    $migration->down();
+        expect(DB::table('boats')->where('id', $boat->id)->value('name'))->toBe('MV Kina 1')
+            ->and(DB::table('transfer_vehicles')->where('id', $van->id)->value('plate'))->toBe('SA 1234 B');
 
-    expect(DB::table('boats')->where('id', $boat->id)->value('name'))->toBe('MV Kina 1')
-        ->and(DB::table('transfer_vehicles')->where('id', $van->id)->value('plate'))->toBe('SA 1234 B');
+        // A van whose old id is taken by a boat must get a new id, and its transfer must follow it.
+        $oldVan = (array) DB::table('transfer_vehicles')->where('id', $van->id)->first();
+        DB::table('transfer_vehicles')->insert(['id' => $boat->id + 1000, 'name' => 'Van 1 (moved)'] + $oldVan);
+        DB::table('unit_transfers')->where('id', $transfer->id)->update(['transfer_vehicle_id' => $boat->id + 1000]);
+        DB::table('transfer_vehicles')->where('id', $van->id)->delete();
 
-    // A van whose old id is taken by a boat must get a new id, and its transfer must follow it.
-    $oldVan = (array) DB::table('transfer_vehicles')->where('id', $van->id)->first();
-    DB::table('transfer_vehicles')->insert(['id' => $boat->id + 1000, 'name' => 'Van 1 (moved)'] + $oldVan);
-    DB::table('unit_transfers')->where('id', $transfer->id)->update(['transfer_vehicle_id' => $boat->id + 1000]);
-    DB::table('transfer_vehicles')->where('id', $van->id)->delete();
-
-    $migration->up();
+        $migration->up();
+    });
 
     $copiedVan = TransportVehicle::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->sole();
 

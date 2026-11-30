@@ -14,6 +14,7 @@ use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
 use App\Models\UnitBoatTrip;
 use App\Models\User;
@@ -370,9 +371,11 @@ test('deleting a departure removes it and logs the deletion', function () {
 
 test('the database enforces the departure invariants', function (array $attributes) {
     $property = Property::factory()->create();
+    $route = TransportRoute::factory()->for($property)->create();
 
-    DB::table('boat_departures')->insert([
+    DB::table('transport_departures')->insert([
         'property_id' => $property->id,
+        'transport_route_id' => $route->id,
         'direction' => 'in',
         'leaves_at' => '09:00',
         'arrives_at' => '09:45',
@@ -482,4 +485,19 @@ test('owners can set and update default boat and default crew on departures', fu
 
     $departure->refresh();
     expect($departure->default_boat_id)->toBe($boat2->id);
+});
+
+test('a new pick-up point moves the departure to that point\'s route and removes the route it left empty', function () {
+    $owner = User::factory()->owner()->create();
+    $property = $owner->property;
+    boatDepartureEnable($property);
+    $departure = BoatDeparture::factory()->for($property)->create(['pickup_point' => 'Kuala Besut jetty']);
+    $oldRouteId = $departure->transport_route_id;
+
+    $this->actingAs($owner)
+        ->put(route('settings.boats.departures.update', ['property' => $property->code, 'boatDeparture' => $departure->id]), boatDeparturePayload(['pickup_point' => 'Merang jetty']))
+        ->assertSessionHasNoErrors();
+
+    expect($departure->refresh()->route?->name)->toBe('Merang jetty')
+        ->and(TransportRoute::query()->find($oldRouteId))->toBeNull();
 });

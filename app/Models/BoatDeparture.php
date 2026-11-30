@@ -13,10 +13,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
- * One boat that runs every day at the same time, in one direction.
+ * One boat that runs every day at the same time, in one direction, on a route (`transport_departures`). Its pick-up point
+ * names its route. See docs/24-transportation/07-transportation.md#data-model.
  *
  * @property int $id
  * @property int $property_id
+ * @property int $transport_route_id
  * @property BoatDirection $direction
  * @property string $leaves_at Time of day, HH:MM:SS.
  * @property string $arrives_at Time of day, HH:MM:SS.
@@ -29,11 +31,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property CarbonImmutable|null $updated_at
  * @property-read int $departures Set by a selectRaw alias of count(*) in BoatFareUsage.
  */
-#[Fillable(['direction', 'leaves_at', 'arrives_at', 'pickup_point', 'seats', 'charge_item_id', 'default_boat_id', 'active'])]
+#[Fillable(['transport_route_id', 'direction', 'leaves_at', 'arrives_at', 'pickup_point', 'seats', 'charge_item_id', 'default_boat_id', 'active'])]
 class BoatDeparture extends Model
 {
     /** @use HasFactory<BoatDepartureFactory> */
     use HasFactory;
+
+    protected $table = 'transport_departures';
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -49,6 +53,12 @@ class BoatDeparture extends Model
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    /** @return BelongsTo<TransportRoute, $this> */
+    public function route(): BelongsTo
+    {
+        return $this->belongsTo(TransportRoute::class, 'transport_route_id');
     }
 
     /** @return BelongsTo<ChargeItem, $this> */
@@ -70,10 +80,10 @@ class BoatDeparture extends Model
      */
     public function crew(): BelongsToMany
     {
-        return $this->belongsToMany(TransportCrewMember::class, 'boat_departure_crew', 'boat_departure_id', 'boat_crew_member_id')
+        return $this->belongsToMany(TransportCrewMember::class, 'transport_departure_crew', 'boat_departure_id', 'boat_crew_member_id')
             ->withPivot('in_charge')
             ->withTimestamps()
-            ->orderByDesc('boat_departure_crew.in_charge')
+            ->orderByDesc('transport_departure_crew.in_charge')
             ->orderBy('transport_crew.name');
     }
 

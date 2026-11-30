@@ -3,8 +3,10 @@
 namespace Database\Factories;
 
 use App\Enums\BoatDirection;
+use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\Property;
+use App\Models\TransportRoute;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -25,6 +27,11 @@ class BoatDepartureFactory extends Factory
             'leaves_at' => '09:00',
             'arrives_at' => '09:45',
             'pickup_point' => 'Kuala Besut jetty',
+            // The route of its pick-up point, as CreateBoatDeparture finds or adds it.
+            'transport_route_id' => fn (array $attributes): int => TransportRoute::query()->firstOrCreate(
+                ['property_id' => $attributes['property_id'], 'mode' => TransportMode::Boat, 'name' => $attributes['pickup_point'] ?? 'Main jetty'],
+                ['place' => $attributes['pickup_point'] ?? 'Main jetty', 'active' => true],
+            )->id,
             'seats' => 20,
             'charge_item_id' => null,
             'active' => true,

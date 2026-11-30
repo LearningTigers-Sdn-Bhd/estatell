@@ -13,23 +13,24 @@ Island and jetty properties (Perhentian, Redang, Tioman, Semporna) bring guests 
 ## Data model
 
 ```
-boat_departures  id, property_id, direction (BoatDirection),
+transport_departures  id, property_id, transport_route_id → transport_routes (restrict), direction (BoatDirection),
                  leaves_at time, arrives_at time,
                  pickup_point text null, seats int null,
                  charge_item_id null → charge_items (the fare, restrict),
                  default_boat_id null → transport_vehicles (null on delete),
                  active (default true), timestamps
-                 UNIQUE (property_id, direction, leaves_at)
+                 UNIQUE (transport_route_id, direction, leaves_at)
                  CHECK arrives_at > leaves_at
                  CHECK seats IS NULL OR seats > 0
 
-boat_departure_crew  id, boat_departure_id → boat_departures (cascade),
+transport_departure_crew  id, boat_departure_id → boat_departures (cascade),
                      boat_crew_member_id → transport_crew (restrict),
                      in_charge bool (default false), timestamps
                      UNIQUE (boat_departure_id, boat_crew_member_id)
                      UNIQUE (boat_departure_id) WHERE in_charge
 ```
 
+- Each departure sits on a **route** (`transport_routes`, mode boat), one per pick-up point: saving a departure finds or adds the route of its pick-up point (`ResolveBoatRoute`), and a route left with no departure is removed. The Departures tab does not show routes yet; see [Transportation](07-transportation.md).
 - One row is the **timetable**: a departure that runs every day at that time. A single date can differ (a second boat, another time, a cancelled trip, an extra trip). That lives in [sailings](04-sailings.md), changed on the [Boat Trips board](05-boats-board.md), never on the timetable. Seasonal closures (the east coast monsoon, November to February) use the property's closed dates or room blocks, not boat settings.
 - **Default boat and crew** prefill each date's first sailing. The crew is a list of [crew members](#crew-tab) with one **in charge** (the skipper). `boat_departure_crew` replaces the old free-text `default_crew` column (see [Migration](04-sailings.md#migration)).
 - `leaves_at` and `arrives_at` are times of day in the property time zone. A departure cannot cross midnight.

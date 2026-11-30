@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 require_once __DIR__.'/../Support/TransferHelpers.php';
+require_once __DIR__.'/../Support/TransportMigrationHelpers.php';
 
 test('the migration copies boat crew and drivers into one list, merges a driver with the crew member of the same name, and moves every reference', function () {
     $fixture = transferFixture();
@@ -20,20 +21,21 @@ test('the migration copies boat crew and drivers into one list, merges a driver 
         'reservation_unit_id' => $fixture['unit']->id,
         'transfer_route_id' => $fixture['in']->id,
     ]);
-    $migration = require database_path('migrations/2026_11_30_020325_create_transport_crew_table.php');
+    $crewBefore = TransportCrewMember::query()->count();
 
-    $migration->down();
+    atTransportMigration('2026_11_30_020325_create_transport_crew_table', function ($migration) use ($property, $ali, $transfer) {
+        $migration->down();
 
-    // Back to two lists: the drivers are "ALI" of Kina Tours (the same person as the crew member Ali) and Ah Seng.
-    DB::table('transfer_drivers')->delete();
-    DB::table('transfer_drivers')->insert([
-        ['id' => $ali->id + 500, 'property_id' => $property->id, 'name' => 'ALI', 'phone' => '+60 12 111 2222', 'subcontractor' => 'Kina Tours', 'active' => true, 'created_at' => now(), 'updated_at' => now()],
-        ['id' => $ali->id + 501, 'property_id' => $property->id, 'name' => 'Ah Seng', 'phone' => null, 'subcontractor' => null, 'active' => true, 'created_at' => now(), 'updated_at' => now()],
-    ]);
-    DB::table('unit_transfers')->where('id', $transfer->id)->update(['transfer_driver_id' => $ali->id + 500]);
-    $crewBefore = DB::table('boat_crew_members')->count();
+        // Back to two lists: the drivers are "ALI" of Kina Tours (the same person as the crew member Ali) and Ah Seng.
+        DB::table('transfer_drivers')->delete();
+        DB::table('transfer_drivers')->insert([
+            ['id' => $ali->id + 500, 'property_id' => $property->id, 'name' => 'ALI', 'phone' => '+60 12 111 2222', 'subcontractor' => 'Kina Tours', 'active' => true, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => $ali->id + 501, 'property_id' => $property->id, 'name' => 'Ah Seng', 'phone' => null, 'subcontractor' => null, 'active' => true, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        DB::table('unit_transfers')->where('id', $transfer->id)->update(['transfer_driver_id' => $ali->id + 500]);
 
-    $migration->up();
+        $migration->up();
+    });
 
     $merged = TransportCrewMember::query()->findOrFail($ali->id);
 
