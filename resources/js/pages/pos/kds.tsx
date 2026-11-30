@@ -418,7 +418,12 @@ export default function PosKds({
                                             'min-h-11 px-3',
                                         )}
                                     >
-                                        {row.name}
+                                        <span className="flex flex-col items-start leading-tight">
+                                            <span>{row.name}</span>
+                                            <span className="text-xs font-normal opacity-75">
+                                                {row.outlet}
+                                            </span>
+                                        </span>
                                     </Link>
                                 ))}
                             </nav>

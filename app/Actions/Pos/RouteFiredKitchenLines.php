@@ -4,16 +4,14 @@ namespace App\Actions\Pos;
 
 use App\Enums\PosKitchenStatus;
 use App\Enums\PosOrderLineKind;
-use App\Enums\PosOrderStatus;
 use App\Models\PosKitchenStation;
 use App\Models\PosOrderLine;
 use App\Models\PosOutlet;
 use App\Services\Pos\KitchenDisplay;
 
 /**
- * Give the lines that were sent to the kitchen before a station was set up the station of their item or category, so
- * they show on its screen. Only fired lines of open checks at this outlet are touched; a line that still has no station is
- * left as it is. Returns how many lines were routed. Run it after a station or its routing is saved.
+ * Route unserved lines on live kitchen tickets that have no station or were assigned to another outlet's station.
+ * Keep the kitchen status and timestamps so rerouting never fires the line again. Run after kitchen routing is saved.
  */
 class RouteFiredKitchenLines
 {
@@ -23,11 +21,11 @@ class RouteFiredKitchenLines
     {
         $lines = PosOrderLine::query()
             ->where('property_id', $outlet->property_id)
-            ->whereHas('order', fn ($orders) => $orders->where('pos_outlet_id', $outlet->id)->where('status', PosOrderStatus::Open->value))
-            ->where('kitchen_status', PosKitchenStatus::Fired->value)
+            ->whereHas('order', fn ($orders) => $this->kitchenDisplay->onScreen($orders->where('pos_outlet_id', $outlet->id), $outlet->property_id))
+            ->whereIn('kitchen_status', [PosKitchenStatus::Fired->value, PosKitchenStatus::Preparing->value, PosKitchenStatus::Ready->value])
             ->where('line_kind', '!=', PosOrderLineKind::PackagingFee->value)
-            ->whereNull('kitchen_station_id')
-            ->with('variant.item.category')
+            ->whereDoesntHave('kitchenStation', fn ($stations) => $stations->where('pos_outlet_id', $outlet->id))
+            ->with(['order', 'variant.item'])
             ->lockForUpdate()
             ->get();
 
@@ -37,13 +35,20 @@ class RouteFiredKitchenLines
         foreach ($lines as $line) {
             $stationId = $this->kitchenDisplay->stationIdFor($line);
 
-            if ($stationId === null) {
+            if ($stationId === $line->kitchen_station_id) {
                 continue;
             }
 
+            if ($line->kitchen_station_id !== null) {
+                $stationIds[$line->kitchen_station_id] = true;
+            }
+
             $line->forceFill(['kitchen_station_id' => $stationId])->save();
-            $stationIds[$stationId] = true;
-            $routed++;
+
+            if ($stationId !== null) {
+                $stationIds[$stationId] = true;
+                $routed++;
+            }
         }
 
         foreach (array_keys($stationIds) as $stationId) {

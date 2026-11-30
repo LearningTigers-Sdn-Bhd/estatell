@@ -126,6 +126,8 @@ pos_dining_options      id, property_id, pos_outlet_id → pos_outlets (cascade)
                         UNIQUE (pos_outlet_id, lower(name))
 ```
 
+Removing a method from an outlet (`RemovePosOutletPaymentMethod`) deletes only the outlet row. The property payment method and past payments stay. The only active cash method cannot be removed while a shift at that outlet is not closed.
+
 ### Phase 2 catalog extensions
 
 ```

@@ -247,6 +247,31 @@ export function PosCheckoutSheet({
     const [people, setPeople] = useState('2');
     const [errors, setErrors] = useState<Record<string, string>>({});
 
+    const split = tenders.length > 1;
+
+    // One payment for the whole bill: it keeps how the first row pays, and takes the full amount again.
+    const single = (rows: Tender[]): Tender[] => [
+        { ...rows[0], amount: order.grandTotal, tendered_amount: '' },
+    ];
+
+    function shareBill() {
+        const count = Math.min(20, Math.max(2, Number(people) || 2));
+        const cents = Math.round(total * 100);
+        const share = Math.floor(cents / count);
+        setTenders(
+            Array.from({ length: count }, (_, at) =>
+                blank(
+                    first?.tenderType ?? 'cash',
+                    (
+                        (at === count - 1
+                            ? cents - share * (count - 1)
+                            : share) / 100
+                    ).toFixed(2),
+                ),
+            ),
+        );
+    }
+
     const tenderLabel = (value: string) =>
         tenderTypes.find((option) => option.value === value)?.label ?? value;
     const types = Array.from(
@@ -459,7 +484,31 @@ export function PosCheckoutSheet({
                         </label>
                     </div>
                 )}
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
+                    <div
+                        className="flex gap-2"
+                        role="group"
+                        aria-label="How the bill is paid"
+                    >
+                        <Button
+                            type="button"
+                            variant={split ? 'outline' : 'default'}
+                            aria-pressed={!split}
+                            className="min-h-11"
+                            onClick={() => split && setTenders(single)}
+                        >
+                            Single payment
+                        </Button>
+                        <Button
+                            type="button"
+                            variant={split ? 'default' : 'outline'}
+                            aria-pressed={split}
+                            className="min-h-11"
+                            onClick={shareBill}
+                        >
+                            Share the bill
+                        </Button>
+                    </div>
                     <Field className="w-28">
                         <FieldLabel htmlFor="split-people">
                             Split evenly
@@ -473,33 +522,6 @@ export function PosCheckoutSheet({
                             onChange={(event) => setPeople(event.target.value)}
                         />
                     </Field>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="min-h-11"
-                        onClick={() => {
-                            const count = Math.min(
-                                20,
-                                Math.max(2, Number(people) || 2),
-                            );
-                            const cents = Math.round(total * 100);
-                            const share = Math.floor(cents / count);
-                            setTenders(
-                                Array.from({ length: count }, (_, at) =>
-                                    blank(
-                                        first?.tenderType ?? 'cash',
-                                        (
-                                            (at === count - 1
-                                                ? cents - share * (count - 1)
-                                                : share) / 100
-                                        ).toFixed(2),
-                                    ),
-                                ),
-                            );
-                        }}
-                    >
-                        Share the bill
-                    </Button>
                 </div>
                 {tenders.map((tender, index) => {
                     const rowRounding =
@@ -595,11 +617,15 @@ export function PosCheckoutSheet({
                                         className="size-11"
                                         aria-label="Remove this payment"
                                         onClick={() =>
-                                            setTenders((current) =>
-                                                current.filter(
+                                            setTenders((current) => {
+                                                const rest = current.filter(
                                                     (_, at) => at !== index,
-                                                ),
-                                            )
+                                                );
+
+                                                return rest.length === 1
+                                                    ? single(rest)
+                                                    : rest;
+                                            })
                                         }
                                     >
                                         <Trash2 aria-hidden="true" />

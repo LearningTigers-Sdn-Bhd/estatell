@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pos;
 
 use App\Actions\Pos\BatchCreatePosTables;
 use App\Actions\Pos\CreatePosTable;
+use App\Actions\Pos\RemovePosTable;
 use App\Actions\Pos\SavePosFloor;
 use App\Actions\Pos\SavePosTable;
 use App\Data\Pos\PosTableInputData;
@@ -111,6 +112,14 @@ class PosFloorController extends Controller
             $request->boolean('active', true),
         );
         $this->toast($savePosTable($request->user(), $property, $model, $data)->refusal, __('Table saved.'));
+
+        return back();
+    }
+
+    public function destroyTable(Request $request, Property $property, int $table, RemovePosTable $removePosTable): RedirectResponse
+    {
+        $model = PosTable::query()->where('property_id', $property->id)->findOrFail($table);
+        $this->toast($removePosTable($request->user(), $property, $model)->refusal, __('Table removed.'));
 
         return back();
     }

@@ -6,6 +6,7 @@ use App\Enums\PosDiningKind;
 use App\Enums\PosKitchenStatus;
 use App\Enums\PosOrderStatus;
 use App\Enums\PosOrderType;
+use App\Models\PosKitchenRoute;
 use App\Models\PosKitchenStation;
 use App\Models\PosOrder;
 use App\Models\PosOrderLine;
@@ -65,7 +66,8 @@ class KitchenDisplay
     }
 
     /**
-     * The station a line is cooked at: its item's station, else its category's. Null when neither is set, or for a combo parent.
+     * The station a line is cooked at, in the outlet of its order: the item's station there, else its category's. Null when
+     * the outlet routes neither, or for a combo parent.
      */
     public function stationIdFor(PosOrderLine $line): ?int
     {
@@ -75,9 +77,14 @@ class KitchenDisplay
             return null;
         }
 
-        $stationId = $item->kitchen_station_id ?? $item->category?->kitchen_station_id;
+        $routes = PosKitchenRoute::query()
+            ->where('pos_outlet_id', $line->order->pos_outlet_id)
+            ->where(fn (Builder $query) => $query->where('pos_item_id', $item->id)->orWhere('pos_category_id', $item->pos_category_id))
+            ->get();
 
-        return $stationId === null ? null : (int) $stationId;
+        $route = $routes->firstWhere('pos_item_id', $item->id) ?? $routes->firstWhere('pos_category_id', $item->pos_category_id);
+
+        return $route?->kitchen_station_id;
     }
 
     public static function stationVersionKey(int $stationId): string
@@ -137,7 +144,7 @@ class KitchenDisplay
                         ->where('updated_at', '>=', now()->subMinutes(self::VOID_VISIBLE_MINUTES))
                         ->whereNotNull('fired_at'));
             })
-            ->whereHas('order', fn (Builder $query) => $this->onScreen($query, $station->property_id))
+            ->whereHas('order', fn (Builder $query) => $this->onScreen($query->where('pos_outlet_id', $station->pos_outlet_id), $station->property_id))
             ->with(['order.table', 'order.reservationUnit.nights.room', 'order.diningOption', 'modifiers', 'variant.item', 'parentComboLine'])
             ->withSum('refundLines as refunded_quantity', 'quantity')
             ->withMax('refundLines as refunded_at', 'created_at')
@@ -165,7 +172,7 @@ class KitchenDisplay
         $rows = PosOrderLine::query()
             ->where('kitchen_station_id', $station->id)
             ->where('kitchen_status', PosKitchenStatus::Ready->value)
-            ->whereHas('order', fn (Builder $query) => $this->onScreen($query, $station->property_id))
+            ->whereHas('order', fn (Builder $query) => $this->onScreen($query->where('pos_outlet_id', $station->pos_outlet_id), $station->property_id))
             ->whereRaw('quantity > (select coalesce(sum(refunds.quantity), 0) from pos_order_lines as refunds where refunds.refund_of_order_line_id = pos_order_lines.id)')
             ->selectRaw('pos_order_id, max(ready_at) as bumped_at')
             ->groupBy('pos_order_id')

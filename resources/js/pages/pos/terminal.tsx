@@ -91,6 +91,7 @@ type Props = {
     currency: Currency;
     businessDate: string | null;
     prebill: boolean;
+    openFloorPlan: boolean;
     outlet: {
         id: number;
         name: string;
@@ -140,6 +141,7 @@ export default function PosTerminal(props: Props) {
         currency,
         businessDate,
         prebill,
+        openFloorPlan,
         outlet,
         floors,
         floorVersion,
@@ -172,8 +174,14 @@ export default function PosTerminal(props: Props) {
     const [switchKey, setSwitchKey] = useState(0);
     const [linkingRoom, setLinkingRoom] = useState(false);
     const [transferring, setTransferring] = useState(false);
+    const [tablesRequested, setTablesRequested] = useState(openFloorPlan);
     const [diningId, setDiningId] = useState<number>(
-        menu.diningOptions[0]?.id ?? 0,
+        (outlet.payLater && openFloorPlan
+            ? menu.diningOptions.find((option) => option.kind === 'dine_in')
+            : undefined
+        )?.id ??
+            menu.diningOptions[0]?.id ??
+            0,
     );
     const [receiptOpen, setReceiptOpen] = useState(
         outlet.printReceiptAfterPayment,
@@ -288,7 +296,9 @@ export default function PosTerminal(props: Props) {
     const showFloorBoard =
         outlet.payLater &&
         order === null &&
-        (selectedDining === undefined || selectedDining.kind === 'dine_in');
+        (tablesRequested ||
+            selectedDining === undefined ||
+            selectedDining.kind === 'dine_in');
 
     function addLine(
         orderId: number,
@@ -426,6 +436,7 @@ export default function PosTerminal(props: Props) {
 
     function handleDiningOption(optionId: number) {
         if (order === null) {
+            setTablesRequested(false);
             setDiningId(optionId);
 
             return;
@@ -507,6 +518,10 @@ export default function PosTerminal(props: Props) {
     ]
         .filter(Boolean)
         .join(' · ');
+    const tablesUrl = terminal.url(
+        { outlet: outlet.id },
+        { query: { register: register.id, tables: 1 } },
+    );
 
     const diningSwitcher =
         menu.diningOptions.length > 0 ? (
@@ -802,14 +817,7 @@ export default function PosTerminal(props: Props) {
                             {outlet.payLater && (
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <Link
-                                        href={terminal.url(
-                                            { outlet: outlet.id },
-                                            {
-                                                query: {
-                                                    register: register.id,
-                                                },
-                                            },
-                                        )}
+                                        href={tablesUrl}
                                         className={buttonVariants({
                                             variant: 'outline',
                                             className: 'min-h-11 bg-card',
@@ -819,7 +827,7 @@ export default function PosTerminal(props: Props) {
                                             data-icon="inline-start"
                                             aria-hidden="true"
                                         />
-                                        Floor plan
+                                        Back to tables
                                     </Link>
                                     <div
                                         className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-1"
@@ -1445,7 +1453,30 @@ export default function PosTerminal(props: Props) {
                                 currency={currency}
                                 prebill
                             />
-                            <div className="flex justify-end gap-2">
+                            {outlet.payLater && order.tableCode && (
+                                <p
+                                    role="status"
+                                    className="text-center text-sm font-medium text-foreground"
+                                >
+                                    Bill is still open on {order.tableCode}
+                                </p>
+                            )}
+                            <div className="flex flex-wrap justify-end gap-2">
+                                {outlet.payLater && order.tableCode && (
+                                    <Link
+                                        href={tablesUrl}
+                                        className={buttonVariants({
+                                            variant: 'outline',
+                                            className: 'mr-auto min-h-11',
+                                        })}
+                                    >
+                                        <ArrowLeft
+                                            data-icon="inline-start"
+                                            aria-hidden="true"
+                                        />
+                                        Back to tables
+                                    </Link>
+                                )}
                                 <Button
                                     type="button"
                                     variant="outline"

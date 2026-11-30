@@ -173,6 +173,7 @@ Route::middleware('pos')->group(function () {
         Route::put('outlets/{outlet}/registers/{register}', [PosOutletSettingsController::class, 'updateRegister'])->whereNumber(['outlet', 'register'])->name('registers.update');
         Route::post('outlets/{outlet}/payment-methods', [PosOutletSettingsController::class, 'storePaymentMethod'])->whereNumber('outlet')->name('payment-methods.store');
         Route::put('outlets/{outlet}/payment-methods/{method}', [PosOutletSettingsController::class, 'updatePaymentMethod'])->whereNumber(['outlet', 'method'])->name('payment-methods.update');
+        Route::delete('outlets/{outlet}/payment-methods/{method}', [PosOutletSettingsController::class, 'destroyPaymentMethod'])->whereNumber(['outlet', 'method'])->name('payment-methods.destroy');
     });
 
     Route::prefix('settings/pos')->name('settings.pos.')->middleware('can:'.PermissionEnum::PosInventory->value)->group(function () {
@@ -195,6 +196,7 @@ Route::middleware('pos')->group(function () {
         Route::post('floors/{floor}/tables', [PosFloorController::class, 'batchTables'])->whereNumber('floor')->name('tables.batch');
         Route::post('floors/{floor}/table', [PosFloorController::class, 'storeTable'])->whereNumber('floor')->name('tables.store');
         Route::put('tables/{table}', [PosFloorController::class, 'updateTable'])->whereNumber('table')->name('tables.update');
+        Route::delete('tables/{table}', [PosFloorController::class, 'destroyTable'])->whereNumber('table')->name('tables.destroy');
         Route::get('kitchen', [PosKitchenSettingsController::class, 'index'])->name('kitchen.index');
         Route::post('outlets/{outlet}/kitchen-stations', [PosKitchenSettingsController::class, 'storeStation'])->whereNumber('outlet')->name('kitchen-stations.store');
         Route::put('kitchen-stations/{station}', [PosKitchenSettingsController::class, 'updateStation'])->whereNumber('station')->name('kitchen-stations.update');

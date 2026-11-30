@@ -205,3 +205,7 @@ Mirrors `PostCharge`'s complete safety chain while accepting precalculated `TaxC
 | `SettlePosOrder`         | Unit `no_post`, closed folio, past departure date, or over cumulative stay limit | `room_no_post` / `folio_not_postable` / `room_charge_limit_exceeded` |
 | `RefundPosOrder`         | Exceeds remaining balance on `refund_of_order_line_id` or `refund_of_payment_id` | `exceeds_refundable_balance`                                         |
 | `ChangePosPaymentMethod` | Shift closed, `business_date` closed, or swapping `RoomCharge`                   | `tender_swap_not_allowed`                                            |
+
+## Single or shared payment
+
+**Take payment** switches between **Single payment** and **Share the bill** without closing. Going back to a single payment, or removing rows until one is left, gives that row the full bill.

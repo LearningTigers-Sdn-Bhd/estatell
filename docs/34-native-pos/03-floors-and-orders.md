@@ -11,7 +11,7 @@ Handle high-velocity counter service (Phase 1) and full-service hotel dining (Ph
 Configured on `pos_outlets.operation_mode` (`PosOperationMode`):
 
 - **`PayFirst`** (Phase 1 default — cafes, lobby kiosks, mini-marts, pool bars): Opens straight into the Order Screen with quick Dining Option pills. Payment settles the order and fires lines atomically.
-- **`PayLater`** (Phase 2 — hotel restaurants, lounges, full-service dining): Opens into the **Floor Plan & Active Tabs** board. Waiters open a table/tab, add items, **Send/Fire** lines, print Pre-Bill (which locks lines), and settle later.
+- **`PayLater`** (Phase 2 — hotel restaurants, lounges, full-service dining): Uses the outlet's default dining option on startup. Dine-in opens the **Floor Plan & Active Tabs** board. Waiters open a table, add items, send them to the kitchen, print the pre-bill, and settle later.
 
 ## Data model
 
@@ -173,6 +173,8 @@ stateDiagram-v2
 ## Floor plan, splits & merges (Phase 2)
 
 - **Batch table creation (`BatchCreatePosTables`)**: Prefix (`A`), start (`1`), end (`12`), seats (`4`), floor (`Indoor`) creates `A01`–`A12` in one action.
+- **Remove table (`RemovePosTable`)**: soft delete (`pos_tables.deleted_at`). The table leaves the floor plan, its QR slips stop working, and its code can be used again. Past checks keep their table link. A table with an open check cannot be removed. If the schema is rolled back, removed tables become inactive, and only conflicting archived codes are renamed to satisfy the old unique index.
+- **Back to tables**: the register and the pre-bill preview return to the floor plan. The preview says "Bill is still open on {table code}".
 - **Live table tile state (`TableFloorState`)**: Vacant vs Occupied (elapsed time, cover count, running total, pre-bill badge, and multi-bill badge when ≥2 open orders sit on one table).
 - **Split item quantity (`SplitOrderLineQuantity`)**: Breaks `3× Teh Tarik` into `1×` + `2×` preserving `kitchen_status` and `fired_at` without duplicating kitchen dockets.
 - **Move / AA split (`MovePosOrderItems`, `SplitPosOrder`)**: Moves chosen lines (or splits evenly/by seat) onto a new open check on the same or another table (`parent_order_id`). Settling a table with ≥2 open orders displays a confirmation selector listing each check's open time and total.

@@ -32,6 +32,7 @@ arch('POS models never depend on actions, services, DB or Hash')
         'App\Models\PosIngredient',
         'App\Models\PosItem',
         'App\Models\PosItemVariant',
+        'App\Models\PosKitchenRoute',
         'App\Models\PosKitchenStation',
         'App\Models\PosMenuSchedule',
         'App\Models\PosMenuScheduleTarget',

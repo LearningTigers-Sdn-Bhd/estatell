@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * A table on a floor plan, placed by its x/y position and size.
@@ -29,12 +30,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $active
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  */
 #[Fillable(['code', 'label', 'seats', 'shape', 'pos_x', 'pos_y', 'width', 'height', 'active'])]
 class PosTable extends Model
 {
     /** @use HasFactory<PosTableFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     /**
      * @return array<string, string>
