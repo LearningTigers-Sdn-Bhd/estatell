@@ -122,6 +122,7 @@ class PosRegisterController extends Controller
             'currency' => CurrencyData::forProperty($property),
             'businessDate' => $currentBusinessDate->date($property)?->toDateString(),
             'prebill' => $request->boolean('prebill'),
+            'openFloorPlan' => $request->boolean('tables'),
             'outlet' => [
                 'id' => $model->id,
                 'name' => $model->name,

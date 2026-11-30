@@ -21,6 +21,7 @@ import type {
     EditorFloor,
     EditorTable,
 } from '@/components/pms/pos/pos-floor-editor';
+import { PosRemoveDialog } from '@/components/pms/pos/pos-remove-dialog';
 import {
     PosSettingsShell,
     posSettingsBreadcrumbs,
@@ -39,6 +40,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { index as floorsIndex } from '@/routes/settings/pos/floors';
+import { destroy as destroyTable } from '@/routes/settings/pos/tables';
 
 type Props = {
     outlets: EnumOption[];
@@ -60,6 +62,10 @@ export default function PosFloors({ outlets, outlet, floors, shapes }: Props) {
         floorId: number;
         table: EditorTable | null;
     } | null>(null);
+
+    const [removingTable, setRemovingTable] = useState<EditorTable | null>(
+        null,
+    );
 
     const activeFloor = useMemo(
         () =>
@@ -617,8 +623,25 @@ export default function PosFloors({ outlets, outlet, floors, shapes }: Props) {
                     table={editingTable.table}
                     shapes={shapes}
                     onClose={() => setEditingTable(null)}
+                    onRemove={(table) => {
+                        setEditingTable(null);
+                        setRemovingTable(table);
+                    }}
                 />
             )}
+
+            <PosRemoveDialog
+                open={removingTable !== null}
+                onClose={() => setRemovingTable(null)}
+                title={`Remove table ${removingTable?.code ?? ''}?`}
+                description="It leaves the floor plan and its QR slips stop working. Past bills keep the table code. A table with an open bill cannot be removed."
+                label="Remove table"
+                url={
+                    removingTable
+                        ? destroyTable.url({ table: removingTable.id })
+                        : ''
+                }
+            />
         </PosSettingsShell>
     );
 }

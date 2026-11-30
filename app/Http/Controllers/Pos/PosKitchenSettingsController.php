@@ -13,6 +13,7 @@ use App\Http\Requests\Pos\SavePosKitchenRoutingRequest;
 use App\Http\Requests\Pos\SavePosKitchenStationRequest;
 use App\Models\PosCategory;
 use App\Models\PosItem;
+use App\Models\PosKitchenRoute;
 use App\Models\PosKitchenStation;
 use App\Models\PosOutlet;
 use App\Models\Property;
@@ -36,6 +37,10 @@ class PosKitchenSettingsController extends Controller
 
         $stations = $outlet === null ? collect() : PosKitchenStation::query()->where('pos_outlet_id', $outlet->id)->orderBy('sort_order')->orderBy('name')->get();
 
+        $routes = $outlet === null ? collect() : PosKitchenRoute::query()->where('pos_outlet_id', $outlet->id)->get();
+        $categoryStations = $routes->whereNotNull('pos_category_id')->pluck('kitchen_station_id', 'pos_category_id');
+        $itemStations = $routes->whereNotNull('pos_item_id')->pluck('kitchen_station_id', 'pos_item_id');
+
         return Inertia::render('settings/pos/kitchen', [
             'outlets' => $outlets->map(fn (PosOutlet $row): array => ['value' => (string) $row->id, 'label' => $row->name])->all(),
             'outlet' => $outlet === null ? null : ['id' => $outlet->id, 'name' => $outlet->name],
@@ -51,9 +56,9 @@ class PosKitchenSettingsController extends Controller
                 'active' => $station->active,
             ])->values()->all(),
             'categories' => $outlet === null ? [] : PosCategory::query()->where('property_id', $property->id)->orderBy('sort_order')->orderBy('name')->get()
-                ->map(fn (PosCategory $category): array => ['id' => $category->id, 'name' => $category->name, 'stationId' => $category->kitchen_station_id])->values()->all(),
+                ->map(fn (PosCategory $category): array => ['id' => $category->id, 'name' => $category->name, 'stationId' => $categoryStations->get($category->id)])->values()->all(),
             'items' => $outlet === null ? [] : PosItem::query()->where('property_id', $property->id)->with('category:id,name')->orderBy('name')->get()
-                ->map(fn (PosItem $item): array => ['id' => $item->id, 'name' => $item->name, 'category' => $item->category?->name, 'stationId' => $item->kitchen_station_id, 'isCombo' => $item->is_combo])->values()->all(),
+                ->map(fn (PosItem $item): array => ['id' => $item->id, 'name' => $item->name, 'category' => $item->category?->name, 'stationId' => $itemStations->get($item->id), 'isCombo' => $item->is_combo])->values()->all(),
             'stationModes' => PosStationMode::options(),
             'diningKinds' => PosDiningKind::options(),
         ]);

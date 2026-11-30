@@ -722,11 +722,13 @@ export function TableFormSheet({
     table,
     shapes,
     onClose,
+    onRemove,
 }: {
     floorId: number;
     table: EditorTable | null;
     shapes: EnumOption[];
     onClose: () => void;
+    onRemove: (table: EditorTable) => void;
 }) {
     const form = useForm({
         code: table?.code ?? '',
@@ -766,6 +768,17 @@ export function TableFormSheet({
             dirty={form.isDirty}
             processing={form.processing}
             submitLabel={table ? 'Save table' : 'Add table'}
+            footerStart={
+                table && (
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        onClick={() => onRemove(table)}
+                    >
+                        Remove table
+                    </Button>
+                )
+            }
             onSubmit={() => {
                 form.transform((data) => ({
                     ...data,

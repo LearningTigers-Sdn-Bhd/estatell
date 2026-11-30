@@ -51,6 +51,7 @@ import {
     store as storeCfdQr,
 } from '@/routes/settings/pos/outlets/cfd-qr';
 import {
+    destroy as destroyPaymentMethod,
     store as storePaymentMethod,
     update as updatePaymentMethod,
 } from '@/routes/settings/pos/payment-methods';
@@ -58,6 +59,7 @@ import {
     store as storeRegister,
     update as updateRegister,
 } from '@/routes/settings/pos/registers';
+import { PosRemoveDialog } from './pos-remove-dialog';
 import { unlessRefused } from './pos-unless-refused';
 
 export type OutletSettingsSection = 'controls' | 'accounting' | 'display';
@@ -924,6 +926,9 @@ export function OutletPaymentMethodsCard({
     const [editing, setEditing] = useState<{
         row: OutletPaymentMethodRow | null;
     } | null>(null);
+    const [removing, setRemoving] = useState<OutletPaymentMethodRow | null>(
+        null,
+    );
     const form = useForm({
         payment_method_id: '',
         tender_type: 'cash',
@@ -1078,6 +1083,20 @@ export function OutletPaymentMethodsCard({
                 errors={form.errors}
                 processing={form.processing}
                 submitLabel="Save payment method"
+                footerStart={
+                    editing?.row && (
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            onClick={() => {
+                                setRemoving(editing.row);
+                                setEditing(null);
+                            }}
+                        >
+                            Remove from outlet
+                        </Button>
+                    )
+                }
                 onSubmit={() => {
                     const options = {
                         preserveScroll: true,
@@ -1194,6 +1213,22 @@ export function OutletPaymentMethodsCard({
                     </div>
                 </div>
             </FormOverlay>
+
+            <PosRemoveDialog
+                open={removing !== null}
+                onClose={() => setRemoving(null)}
+                title={`Remove ${removing?.paymentMethodName ?? ''} from this outlet?`}
+                description="The register here stops offering it. The property payment method stays available everywhere else, and past payments do not change."
+                label="Remove payment method"
+                url={
+                    removing
+                        ? destroyPaymentMethod.url({
+                              outlet: outletId,
+                              method: removing.id,
+                          })
+                        : ''
+                }
+            />
         </section>
     );
 }

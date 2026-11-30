@@ -2,6 +2,7 @@
 
 use App\Actions\Pos\SettlePosOrder;
 use App\Enums\PosKitchenStatus;
+use App\Enums\PosOperationMode;
 use App\Enums\PosOrderStatus;
 use App\Models\PosOrder;
 use App\Models\PosStaffPin;
@@ -10,6 +11,7 @@ use App\Models\PosVoidReason;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/../Support/PosOrderSetup.php';
 
@@ -146,4 +148,18 @@ it('opens a shift from the launcher route and closes it through the count', func
 
     $open = $this->actingAs($s['manager'])->post(route('pos.shifts.open', $code), ['register_id' => $s['register']->id, 'opening_cash' => '150.00']);
     $open->assertRedirect(route('pos.terminal', ['property' => $code, 'outlet' => $s['outlet']->id, 'register' => $s['register']->id]));
+});
+
+it('allows an explicit return to tables without changing the registers dining default', function () {
+    $s = posOrderSetup();
+    $s['outlet']->forceFill(['operation_mode' => PosOperationMode::PayLater])->save();
+    $s['outlet']->diningOptions()->where('kind', 'dine_in')->update(['is_default' => false]);
+    $takeaway = $s['outlet']->diningOptions()->where('kind', 'takeaway')->firstOrFail();
+    $takeaway->forceFill(['is_default' => true])->save();
+    $params = ['property' => $s['property']->code, 'outlet' => $s['outlet']->id, 'register' => $s['register']->id];
+
+    $this->actingAs($s['manager'])->get(route('pos.terminal', $params))
+        ->assertInertia(fn (Assert $page) => $page->where('openFloorPlan', false)->where('menu.diningOptions.0.id', $takeaway->id));
+    $this->get(route('pos.terminal', $params + ['tables' => 1]))
+        ->assertInertia(fn (Assert $page) => $page->where('openFloorPlan', true)->where('menu.diningOptions.0.id', $takeaway->id));
 });

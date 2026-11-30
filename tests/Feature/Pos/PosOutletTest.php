@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Pos\PostPosCharge;
+use App\Actions\Pos\RemovePosOutletPaymentMethod;
 use App\Actions\Pos\SavePosOutlet;
 use App\Actions\Pos\SeedPosDiningOptions;
 use App\Data\Pos\PosChargeData;
@@ -9,6 +10,7 @@ use App\Enums\PosDiningKind;
 use App\Enums\PosOperationMode;
 use App\Enums\PosRoundingMode;
 use App\Enums\PosRoundingPolicy;
+use App\Enums\PosShiftStatus;
 use App\Enums\PosTenderType;
 use App\Features\Pos;
 use App\Models\PaymentMethod;
@@ -20,6 +22,7 @@ use Laravel\Pennant\Feature;
 
 require_once __DIR__.'/../Support/PosTerminalSetup.php';
 require_once __DIR__.'/../Support/PosSetup.php';
+require_once __DIR__.'/../Support/PosOrderSetup.php';
 
 it('saves a native outlet with no charge item and gives it the Malaysian dining options', function () {
     $setup = nativePosSetup();
@@ -159,4 +162,23 @@ it('creates a built-in POS outlet without a charge item via HTTP and configures 
 
     expect($row->fresh()->pulse_drawer)->toBeFalse()
         ->and($row->fresh()->sort_order)->toBe(2);
+});
+
+it('removes a payment method from one outlet only, and keeps the only cash method while a shift is open', function () {
+    $s = posOrderSetup();
+    $code = $s['property']->code;
+    $row = fn (PosTenderType $tender) => PosOutletPaymentMethod::query()->where('pos_outlet_id', $s['outlet']->id)->where('tender_type', $tender->value)->first();
+    $card = $row(PosTenderType::Card);
+
+    $this->actingAs($s['manager'])->delete(route('settings.pos.payment-methods.destroy', [$code, $s['outlet']->id, $card->id]))->assertRedirect();
+
+    expect($row(PosTenderType::Card))->toBeNull()
+        ->and($s['methods']['card']->fresh())->not->toBeNull()
+        ->and(app(RemovePosOutletPaymentMethod::class)($s['manager'], $s['property'], $s['outlet'], $row(PosTenderType::Cash))->refusal)->toBe('cash_payment_method_in_use')
+        ->and($row(PosTenderType::Cash))->not->toBeNull();
+
+    $s['shift']->forceFill(['status' => PosShiftStatus::Closed, 'closed_at' => now()])->save();
+
+    expect(app(RemovePosOutletPaymentMethod::class)($s['manager'], $s['property'], $s['outlet'], $row(PosTenderType::Cash))->refusal)->toBeNull()
+        ->and($row(PosTenderType::Cash))->toBeNull();
 });
