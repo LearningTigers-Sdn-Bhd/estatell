@@ -5,10 +5,10 @@ namespace App\Http\Requests\Boats;
 use App\Enums\BoatDirection;
 use App\Enums\TransactionCategory;
 use App\Enums\TransportMode;
-use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Builder;
@@ -162,17 +162,17 @@ class BoatDepartureRequest extends FormRequest
      */
     private function pickableCrewIds(Property $property, ?BoatDeparture $current): array
     {
-        return array_values(BoatCrewMember::query()
+        return array_values(TransportCrewMember::query()
             ->where('property_id', $property->id)
             ->where(function (Builder $query) use ($current): void {
                 $query->where('active', true);
 
                 if ($current instanceof BoatDeparture) {
-                    $query->orWhereIn('id', $current->crew()->pluck('boat_crew_members.id'));
+                    $query->orWhereIn('id', $current->crew()->pluck('transport_crew.id'));
                 }
             })
             ->get(['id'])
-            ->map(fn (BoatCrewMember $member): int => $member->id)
+            ->map(fn (TransportCrewMember $member): int => $member->id)
             ->all());
     }
 

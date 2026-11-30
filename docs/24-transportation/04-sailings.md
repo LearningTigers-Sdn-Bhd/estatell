@@ -33,7 +33,7 @@ boat_sailings       id, property_id, date, kind (SailingKind),
                     CHECK done_at IS NULL OR kind = 'job'
 
 boat_sailing_crew   id, boat_sailing_id → boat_sailings (cascade),
-                    boat_crew_member_id → boat_crew_members (restrict),
+                    boat_crew_member_id → transport_crew (restrict),
                     in_charge bool (default false), timestamps
                     UNIQUE (boat_sailing_id, boat_crew_member_id)
                     UNIQUE (boat_sailing_id) WHERE in_charge

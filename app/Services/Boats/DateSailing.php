@@ -3,9 +3,9 @@
 namespace App\Services\Boats;
 
 use App\Enums\BoatDirection;
-use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\BoatSailing;
+use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -19,7 +19,7 @@ use Illuminate\Support\Collection;
 final class DateSailing
 {
     /**
-     * @param  Collection<int, BoatCrewMember>  $crew  The one in charge (`pivot->in_charge`) first, then the assistants.
+     * @param  Collection<int, TransportCrewMember>  $crew  The one in charge (`pivot->in_charge`) first, then the assistants.
      */
     public function __construct(
         public readonly ?BoatDeparture $departure,
@@ -61,14 +61,14 @@ final class DateSailing
         return $this->departure === null;
     }
 
-    public function inCharge(): ?BoatCrewMember
+    public function inCharge(): ?TransportCrewMember
     {
-        return $this->crew->first(fn (BoatCrewMember $member): bool => (bool) $member->pivot->in_charge);
+        return $this->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge);
     }
 
-    /** @return Collection<int, BoatCrewMember> */
+    /** @return Collection<int, TransportCrewMember> */
     public function assistants(): Collection
     {
-        return $this->crew->reject(fn (BoatCrewMember $member): bool => (bool) $member->pivot->in_charge)->values();
+        return $this->crew->reject(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)->values();
     }
 }

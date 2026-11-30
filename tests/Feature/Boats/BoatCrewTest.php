@@ -3,11 +3,11 @@
 use App\Enums\BoatDirection;
 use App\Enums\TransportMode;
 use App\Features\Boats;
-use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\PropertySetting;
+use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -51,7 +51,7 @@ test('owners add and change crew, log it, and turn them off without deleting', f
     $this->actingAs($owner)->post(route('settings.boats.crew.store', $code), ['name' => 'Din', 'phone' => ' 013-222 1111 '])
         ->assertSessionHasNoErrors();
 
-    $din = BoatCrewMember::query()->sole();
+    $din = TransportCrewMember::query()->sole();
     expect($din->name)->toBe('Din')->and($din->phone)->toBe('+60132221111')->and($din->active)->toBeTrue();
     expect(Activity::query()->where('event', 'boat_crew_member.created')->count())->toBe(1);
 
@@ -75,20 +75,20 @@ test('owners add and change crew, log it, and turn them off without deleting', f
 test('a crew name is used once per property, ignoring case', function () {
     ['owner' => $owner, 'property' => $property] = boatCrewSetup();
     $code = $property->code;
-    $awang = BoatCrewMember::factory()->for($property)->create(['name' => 'Awang']);
-    BoatCrewMember::factory()->create(['name' => 'Daus']);
+    $awang = TransportCrewMember::factory()->for($property)->create(['name' => 'Awang']);
+    TransportCrewMember::factory()->create(['name' => 'Daus']);
 
     $this->actingAs($owner)->post(route('settings.boats.crew.store', $code), ['name' => 'awang'])->assertSessionHasErrors('name');
     // The same name on another property is fine, and a member can keep their own name.
     $this->post(route('settings.boats.crew.store', $code), ['name' => 'daus'])->assertSessionHasNoErrors();
     $this->put(route('settings.boats.crew.update', [$code, $awang]), ['name' => 'AWANG'])->assertSessionHasNoErrors();
 
-    expect(fn () => BoatCrewMember::factory()->for($property)->create(['name' => 'DAUS']))->toThrow(QueryException::class);
+    expect(fn () => TransportCrewMember::factory()->for($property)->create(['name' => 'DAUS']))->toThrow(QueryException::class);
 });
 
 test('the crew tab needs settings.manage and another property crew member is a 404', function () {
     ['owner' => $owner, 'property' => $property] = boatCrewSetup();
-    $other = BoatCrewMember::factory()->create();
+    $other = TransportCrewMember::factory()->create();
     $frontDesk = User::factory()->for($property)->withPermissions(['reports.view'])->create();
 
     $this->actingAs($frontDesk)->get(route('settings.boats.crew.index', $property->code))->assertForbidden();
@@ -97,7 +97,7 @@ test('the crew tab needs settings.manage and another property crew member is a 4
 
 test('a departure saves one in charge and several assistants', function () {
     ['owner' => $owner, 'property' => $property] = boatCrewSetup();
-    [$awang, $daus, $din] = BoatCrewMember::factory()->for($property)->count(3)->sequence(['name' => 'Awang'], ['name' => 'Daus'], ['name' => 'Din'])->create();
+    [$awang, $daus, $din] = TransportCrewMember::factory()->for($property)->count(3)->sequence(['name' => 'Awang'], ['name' => 'Daus'], ['name' => 'Din'])->create();
 
     $this->actingAs($owner)->post(route('settings.boats.departures.store', $property->code), boatCrewDeparturePayload([
         'in_charge_id' => $awang->id,
@@ -140,7 +140,7 @@ test('a departure saves one in charge and several assistants', function () {
 test('the database allows only one in charge per departure', function () {
     $property = Property::factory()->create();
     $departure = BoatDeparture::factory()->for($property)->create();
-    [$awang, $daus] = BoatCrewMember::factory()->for($property)->count(2)->create();
+    [$awang, $daus] = TransportCrewMember::factory()->for($property)->count(2)->create();
 
     DB::table('boat_departure_crew')->insert(['boat_departure_id' => $departure->id, 'boat_crew_member_id' => $awang->id, 'in_charge' => true]);
 
@@ -150,7 +150,7 @@ test('the database allows only one in charge per departure', function () {
 
 test('assistants need someone in charge, and the assistants cannot repeat', function () {
     ['owner' => $owner, 'property' => $property] = boatCrewSetup();
-    [$awang, $daus] = BoatCrewMember::factory()->for($property)->count(2)->create();
+    [$awang, $daus] = TransportCrewMember::factory()->for($property)->count(2)->create();
 
     $this->actingAs($owner)
         ->post(route('settings.boats.departures.store', $property->code), boatCrewDeparturePayload(['assistant_ids' => [$daus->id]]))
@@ -164,9 +164,9 @@ test('assistants need someone in charge, and the assistants cannot repeat', func
 
 test('unavailable crew and crew of another property cannot be picked, but a current pick is kept', function () {
     ['owner' => $owner, 'property' => $property] = boatCrewSetup();
-    $awang = BoatCrewMember::factory()->for($property)->create();
-    $razak = BoatCrewMember::factory()->for($property)->inactive()->create();
-    $stranger = BoatCrewMember::factory()->create();
+    $awang = TransportCrewMember::factory()->for($property)->create();
+    $razak = TransportCrewMember::factory()->for($property)->inactive()->create();
+    $stranger = TransportCrewMember::factory()->create();
 
     $this->actingAs($owner);
     $this->post(route('settings.boats.departures.store', $property->code), boatCrewDeparturePayload(['in_charge_id' => $razak->id]))
@@ -188,7 +188,7 @@ test('unavailable crew and crew of another property cannot be picked, but a curr
 
     $this->put(route('settings.boats.departures.update', [$property->code, $departure]), boatCrewDeparturePayload(['pickup_point' => 'Jetty', 'in_charge_id' => $awang->id, 'assistant_ids' => []]))
         ->assertSessionHasNoErrors();
-    expect($departure->crew()->pluck('boat_crew_members.id')->all())->toBe([$awang->id]);
+    expect($departure->crew()->pluck('transport_crew.id')->all())->toBe([$awang->id]);
 });
 
 test('boats save seats, the dialog keeps the state, and the switch names the change', function () {

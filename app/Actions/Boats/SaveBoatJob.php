@@ -5,9 +5,9 @@ namespace App\Actions\Boats;
 use App\Data\Boats\SailingData;
 use App\Enums\BoatJobType;
 use App\Enums\SailingKind;
-use App\Models\BoatCrewMember;
 use App\Models\BoatSailing;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\SailingChoices;
@@ -65,7 +65,7 @@ class SaveBoatJob
                 $crew->inChargeId,
                 $assistants,
                 $locked?->boat_id,
-                $locked === null ? [] : array_values($locked->crew->map(fn (BoatCrewMember $member): int => $member->id)->all()),
+                $locked === null ? [] : array_values($locked->crew->map(fn (TransportCrewMember $member): int => $member->id)->all()),
             );
 
             if ($refusal !== null) {

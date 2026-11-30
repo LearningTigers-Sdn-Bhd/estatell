@@ -69,7 +69,7 @@ class TransferManifestRow extends Data implements ReportRow
             flight: $transfer->flight_number,
             mode: $transfer->mode->label(),
             vehicle: $vehicle === null ? null : ($vehicle->registration === null ? $vehicle->name : "{$vehicle->name} · {$vehicle->registration}"),
-            driver: $driver === null ? null : ($driver->subcontractor === null ? $driver->name : "{$driver->name} ({$driver->subcontractor})"),
+            driver: $driver === null ? null : ($driver->works_for === null ? $driver->name : "{$driver->name} ({$driver->works_for})"),
             reservation: $unit->reservation->reference,
             note: $transfer->note,
             vehicle_id: $vehicle?->id,

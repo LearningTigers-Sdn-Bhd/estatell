@@ -6,8 +6,8 @@ use App\Actions\Boats\SaveBoatCrewMember;
 use App\Data\Boats\BoatCrewMemberData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\BoatCrewMemberRequest;
-use App\Models\BoatCrewMember;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -20,11 +20,11 @@ class BoatCrewController extends Controller
     public function index(Property $property): Response
     {
         return Inertia::render('settings/boats/crew', [
-            'crew' => BoatCrewMember::query()
+            'crew' => TransportCrewMember::query()
                 ->where('property_id', $property->id)
                 ->orderBy('name')
                 ->get()
-                ->map(fn (BoatCrewMember $crewMember): BoatCrewMemberData => BoatCrewMemberData::fromModel($crewMember))
+                ->map(fn (TransportCrewMember $crewMember): BoatCrewMemberData => BoatCrewMemberData::fromModel($crewMember))
                 ->all(),
         ]);
     }
@@ -40,7 +40,7 @@ class BoatCrewController extends Controller
     /**
      * The Available switch sends the full row with a new `active`, so the toast names the change. Other saves say "saved".
      */
-    public function update(BoatCrewMemberRequest $request, Property $property, BoatCrewMember $crewMember, SaveBoatCrewMember $saveBoatCrewMember): RedirectResponse
+    public function update(BoatCrewMemberRequest $request, Property $property, TransportCrewMember $crewMember, SaveBoatCrewMember $saveBoatCrewMember): RedirectResponse
     {
         $wasActive = $crewMember->active;
 

@@ -3,7 +3,7 @@
 namespace App\Actions\Transfers;
 
 use App\Enums\TransportMode;
-use App\Models\TransferDriver;
+use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 use App\Models\UnitTransfer;
 use App\Models\User;
@@ -27,7 +27,7 @@ class AssignTransfer
             }
 
             if ($driverId !== null && $driverId !== $locked->transfer_driver_id
-                && ! TransferDriver::query()->where('property_id', $locked->property_id)->where('active', true)->whereKey($driverId)->exists()) {
+                && ! TransportCrewMember::query()->where('property_id', $locked->property_id)->where('active', true)->whereKey($driverId)->exists()) {
                 return UnitTransferResult::refused(UnitTransferResult::REFUSAL_DRIVER_NOT_FOUND);
             }
 

@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Transfers;
 
 use App\Models\Property;
-use App\Models\TransferDriver;
+use App\Models\TransportCrewMember;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,7 +27,7 @@ class TransferDriverRequest extends FormRequest
             'name' => trim((string) $this->input('name')),
             'phone' => filled($this->input('phone')) ? trim((string) $this->input('phone')) : null,
             'subcontractor' => filled($this->input('subcontractor')) ? trim((string) $this->input('subcontractor')) : null,
-            'active' => $this->boolean('active', $driver instanceof TransferDriver ? $driver->active : true),
+            'active' => $this->boolean('active', $driver instanceof TransportCrewMember ? $driver->active : true),
         ]);
     }
 
@@ -39,13 +39,13 @@ class TransferDriverRequest extends FormRequest
         /** @var Property $property */
         $property = $this->route('property');
         $driver = $this->route('transferDriver');
-        $driverId = $driver instanceof TransferDriver ? $driver->id : null;
+        $driverId = $driver instanceof TransportCrewMember ? $driver->id : null;
 
         return [
             'name' => [
                 'required', 'string', 'max:60',
                 function (string $attribute, mixed $value, Closure $fail) use ($property, $driverId): void {
-                    $taken = TransferDriver::query()
+                    $taken = TransportCrewMember::query()
                         ->where('property_id', $property->id)
                         ->whereRaw('lower(name) = ?', [mb_strtolower((string) $value)])
                         ->when($driverId !== null, fn ($query) => $query->whereKeyNot($driverId))
@@ -63,14 +63,16 @@ class TransferDriverRequest extends FormRequest
     }
 
     /**
-     * @return array{name: string, phone: ?string, subcontractor: ?string, active: bool}
+     * The form's `subcontractor` is stored as the crew member's `works_for`.
+     *
+     * @return array{name: string, phone: ?string, works_for: ?string, active: bool}
      */
     public function driverAttributes(): array
     {
         return [
             'name' => (string) $this->validated('name'),
             'phone' => $this->validated('phone'),
-            'subcontractor' => $this->validated('subcontractor'),
+            'works_for' => $this->validated('subcontractor'),
             'active' => (bool) $this->validated('active'),
         ];
     }

@@ -66,15 +66,15 @@ class BoatDeparture extends Model
     /**
      * The default crew: one member is in charge (`pivot->in_charge`), the rest are assistants.
      *
-     * @return BelongsToMany<BoatCrewMember, $this>
+     * @return BelongsToMany<TransportCrewMember, $this>
      */
     public function crew(): BelongsToMany
     {
-        return $this->belongsToMany(BoatCrewMember::class, 'boat_departure_crew', 'boat_departure_id', 'boat_crew_member_id')
+        return $this->belongsToMany(TransportCrewMember::class, 'boat_departure_crew', 'boat_departure_id', 'boat_crew_member_id')
             ->withPivot('in_charge')
             ->withTimestamps()
             ->orderByDesc('boat_departure_crew.in_charge')
-            ->orderBy('boat_crew_members.name');
+            ->orderBy('transport_crew.name');
     }
 
     /** @param Builder<BoatDeparture> $query */

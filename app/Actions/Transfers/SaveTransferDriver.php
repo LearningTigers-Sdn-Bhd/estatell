@@ -3,7 +3,7 @@
 namespace App\Actions\Transfers;
 
 use App\Models\Property;
-use App\Models\TransferDriver;
+use App\Models\TransportCrewMember;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -16,10 +16,10 @@ class SaveTransferDriver
      *
      * @param  array<string, mixed>  $attributes
      */
-    public function __invoke(User $actor, Property $property, array $attributes, ?TransferDriver $driver = null): TransferDriver
+    public function __invoke(User $actor, Property $property, array $attributes, ?TransportCrewMember $driver = null): TransportCrewMember
     {
-        return DB::transaction(function () use ($actor, $property, $attributes, $driver): TransferDriver {
-            $driver ??= new TransferDriver;
+        return DB::transaction(function () use ($actor, $property, $attributes, $driver): TransportCrewMember {
+            $driver ??= new TransportCrewMember;
             $driver->fill($attributes);
             $driver->property_id = $property->id;
             $event = $driver->exists ? 'transfer_driver.updated' : 'transfer_driver.created';

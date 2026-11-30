@@ -10,8 +10,8 @@ use App\Data\Boats\SailingData;
 use App\Data\Reports\ReportFilters;
 use App\Enums\BoatDirection;
 use App\Features\Boats;
-use App\Models\BoatCrewMember;
 use App\Models\BoatSailing;
+use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 use App\Models\UnitAddOn;
 use App\Services\Boats\BoatSeats;
@@ -169,7 +169,7 @@ test('a date before the business date is closed, and a boat or crew that is off 
     $save = app(SaveSailing::class);
     $off = TransportVehicle::factory()->boat()->for($setup['property'])->create(['active' => false]);
     $foreign = TransportVehicle::factory()->boat()->create();
-    $offCrew = BoatCrewMember::factory()->for($setup['property'])->inactive()->create();
+    $offCrew = TransportCrewMember::factory()->for($setup['property'])->inactive()->create();
 
     expect($save($setup['owner'], $setup['departure'], CarbonImmutable::parse('2026-10-09'), new SailingData(boatId: $setup['spare']->id))->refusal)->toBe('date_closed')
         ->and(app(AddSailingBoat::class)($setup['owner'], $setup['departure'], CarbonImmutable::parse('2026-10-09'), new SailingData(boatId: $setup['spare']->id))->refusal)->toBe('date_closed')

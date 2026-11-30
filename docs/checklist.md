@@ -1217,7 +1217,7 @@ Transportation (decided 2026-11-30): Boats and Land transfers become one module 
 - [x] `docs(transportation): move the boat and transfer docs into one folder`
 - [x] `docs(transportation): plan the Transportation module`
 - [x] `refactor(transportation): share one vehicles table` — `transport_vehicles` (`TransportMode`), `TransportVehicle` with `ofMode()`; `Property::boats()` and `transferVehicles()` filter by mode; boats keep their ids, vans get new ids and `unit_transfers.transfer_vehicle_id` follows; the van form's Plate is stored as `registration`. Tests: `tests/Feature/Transportation/TransportVehiclesMigrationTest.php`
-- [ ] `refactor(transportation): share one crew table`
+- [x] `refactor(transportation): share one crew table` — `transport_crew` and `TransportCrewMember`; boat crew keep their ids, a driver with a crew member's name at the same property becomes that person (subcontractor → `works_for`, the crew phone kept), other drivers get new ids and `unit_transfers.transfer_driver_id` follows. The Crew and Drivers tabs show the same list. Tests: `tests/Feature/Transportation/TransportCrewMigrationTest.php`
 - [ ] `refactor(transportation): add routes and departures` — needs the pick-up point check on a copy of production first
 - [ ] `refactor(transportation): store runs for boats and vans`
 - [ ] `refactor(transportation): store legs for boats and vans`

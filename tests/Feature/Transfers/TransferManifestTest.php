@@ -8,7 +8,7 @@ use App\Enums\Tone;
 use App\Enums\UnitStatus;
 use App\Models\Guest;
 use App\Models\ReservationUnit;
-use App\Models\TransferDriver;
+use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 use App\Models\UnitGuest;
 use App\Models\UnitTransfer;
@@ -31,7 +31,7 @@ function transferManifestFixture(): array
     $property = $fixture['property'];
     $fixture['reservation']->booker->update(['full_name' => 'Tan Wei Ling', 'phone' => '+60123456789']);
     $vehicle = TransportVehicle::factory()->road()->for($property)->create(['name' => 'Van 1', 'registration' => 'SA 1234 B']);
-    $driver = TransferDriver::factory()->for($property)->create(['name' => 'Ali', 'subcontractor' => null]);
+    $driver = TransportCrewMember::factory()->driver()->for($property)->create(['name' => 'Ali', 'works_for' => null]);
     $unit = fn (array $attributes): ReservationUnit => ReservationUnit::factory()->for($fixture['reservation'])->create([
         'property_id' => $property->id,
         'status' => UnitStatus::Confirmed,
@@ -160,7 +160,7 @@ test('the export query count does not grow with the number of transfers', functi
 
     foreach (range(1, 5) as $index) {
         $unit = ReservationUnit::factory()->for($fixture['reservation'])->create(['property_id' => $fixture['property']->id, 'arrival_date' => '2026-10-20', 'departure_date' => '2026-10-21', 'status' => UnitStatus::Confirmed]);
-        UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $unit->id, 'transfer_route_id' => $fixture['in']->id, 'transfer_driver_id' => TransferDriver::factory()->for($fixture['property'])->create()->id]);
+        UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $unit->id, 'transfer_route_id' => $fixture['in']->id, 'transfer_driver_id' => TransportCrewMember::factory()->driver()->for($fixture['property'])->create()->id]);
     }
 
     expect($count())->toBe($few);

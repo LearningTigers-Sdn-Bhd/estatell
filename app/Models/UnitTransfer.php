@@ -61,10 +61,10 @@ class UnitTransfer extends Model
         return $this->belongsTo(TransportVehicle::class);
     }
 
-    /** @return BelongsTo<TransferDriver, $this> */
+    /** @return BelongsTo<TransportCrewMember, $this> */
     public function transferDriver(): BelongsTo
     {
-        return $this->belongsTo(TransferDriver::class);
+        return $this->belongsTo(TransportCrewMember::class);
     }
 
     /** @return HasMany<UnitTransferAddOn, $this> The charge add-on rows this transfer created. */

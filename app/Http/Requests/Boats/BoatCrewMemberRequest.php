@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Boats;
 
-use App\Models\BoatCrewMember;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -29,7 +29,7 @@ class BoatCrewMemberRequest extends FormRequest
             'name' => trim((string) $this->input('name')),
             'phone' => filled($this->input('phone')) ? trim((string) $this->input('phone')) : null,
             // The Dialog has no Available switch, so an edit that sends none keeps the person's own state.
-            'active' => $this->boolean('active', $crewMember instanceof BoatCrewMember ? $crewMember->active : true),
+            'active' => $this->boolean('active', $crewMember instanceof TransportCrewMember ? $crewMember->active : true),
         ]);
     }
 
@@ -41,13 +41,13 @@ class BoatCrewMemberRequest extends FormRequest
         /** @var Property $property */
         $property = $this->route('property');
         $crewMember = $this->route('crewMember');
-        $crewMemberId = $crewMember instanceof BoatCrewMember ? $crewMember->id : null;
+        $crewMemberId = $crewMember instanceof TransportCrewMember ? $crewMember->id : null;
 
         return [
             'name' => [
                 'required', 'string', 'max:60',
                 function (string $attribute, mixed $value, Closure $fail) use ($property, $crewMemberId): void {
-                    $taken = BoatCrewMember::query()
+                    $taken = TransportCrewMember::query()
                         ->where('property_id', $property->id)
                         ->whereRaw('lower(name) = ?', [mb_strtolower((string) $value)])
                         ->when($crewMemberId !== null, fn ($query) => $query->whereKeyNot($crewMemberId))

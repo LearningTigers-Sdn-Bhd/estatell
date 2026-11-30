@@ -17,11 +17,11 @@ use App\Enums\TransactionCategory;
 use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\BoatDepartureRequest;
-use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\MealPeriod;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\DepartureMeals;
@@ -83,12 +83,12 @@ class BoatDepartureController extends Controller
                 ->get()
                 ->map(fn (TransportVehicle $boat): BoatData => BoatData::fromModel($boat))
                 ->all(),
-            'crew' => BoatCrewMember::query()
+            'crew' => TransportCrewMember::query()
                 ->where('property_id', $property->id)
                 ->orderByDesc('active')
                 ->orderBy('name')
                 ->get()
-                ->map(fn (BoatCrewMember $crewMember): BoatCrewMemberData => BoatCrewMemberData::fromModel($crewMember))
+                ->map(fn (TransportCrewMember $crewMember): BoatCrewMemberData => BoatCrewMemberData::fromModel($crewMember))
                 ->all(),
             'directions' => BoatDirection::options(),
             'currency' => CurrencyData::forProperty($property),

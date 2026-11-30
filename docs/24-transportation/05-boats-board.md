@@ -149,7 +149,7 @@ A Dialog (`FormOverlay`, `sm`). The selects work as in the departure Sheet ([Add
 
 ### Crew pickers
 
-**In charge** and **Assistants** show each crew member's phone (`boat_crew_members.phone`) as a muted second line under the name. A crew member with no phone shows the name only. This applies to Change boat and crew, Trip or job and the departure Sheet in Settings. No schema change.
+**In charge** and **Assistants** show each crew member's phone (`transport_crew.phone`) as a muted second line under the name. A crew member with no phone shows the name only. This applies to Change boat and crew, Trip or job and the departure Sheet in Settings. No schema change.
 
 ### Trip or job
 

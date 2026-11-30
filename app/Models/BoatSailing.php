@@ -79,15 +79,15 @@ class BoatSailing extends Model
     /**
      * The crew of this sailing: one member is in charge (`pivot->in_charge`), the rest are assistants.
      *
-     * @return BelongsToMany<BoatCrewMember, $this>
+     * @return BelongsToMany<TransportCrewMember, $this>
      */
     public function crew(): BelongsToMany
     {
-        return $this->belongsToMany(BoatCrewMember::class, 'boat_sailing_crew', 'boat_sailing_id', 'boat_crew_member_id')
+        return $this->belongsToMany(TransportCrewMember::class, 'boat_sailing_crew', 'boat_sailing_id', 'boat_crew_member_id')
             ->withPivot('in_charge')
             ->withTimestamps()
             ->orderByDesc('boat_sailing_crew.in_charge')
-            ->orderBy('boat_crew_members.name');
+            ->orderBy('transport_crew.name');
     }
 
     /** @return HasMany<UnitBoatTrip, $this> The trips moved to this sailing. Trips with no sailing are not in it. */

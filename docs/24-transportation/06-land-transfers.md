@@ -26,15 +26,15 @@ transfer_routes    id, property_id, direction (TransferDirection), name ≤ 60, 
 transport_vehicles id, property_id, mode road, name ≤ 60, registration ≤ 30 null (the form's Plate), seats int null,
                    active, timestamps (shared with boats since 2026-11-30, see 07-transportation.md)
 
-transfer_drivers   id, property_id, name ≤ 60, phone ≤ 30 null, subcontractor ≤ 60 null, active, timestamps
-                   UNIQUE (property_id, lower(name))
+transport_crew     id, property_id, name ≤ 60, phone ≤ 30 null, works_for ≤ 60 null (the form's Subcontractor),
+                   active, timestamps; UNIQUE (property_id, lower(name)). One list with the boat crew since 2026-11-30
 
 unit_transfers     id, property_id, reservation_unit_id → reservation_units (cascade),
                    direction (TransferDirection), mode (TransferMode),
                    transfer_route_id → transfer_routes (restrict), pickup_time time,
                    flight_number ≤ 10 null, bags 0–99 null (added 2026-11-25), note ≤ 200 null,
                    transfer_vehicle_id null → transport_vehicles (restrict),
-                   transfer_driver_id null → transfer_drivers (restrict), timestamps
+                   transfer_driver_id null → transport_crew (restrict), timestamps
                    UNIQUE (reservation_unit_id, direction)
 
 unit_transfer_add_ons  id, unit_transfer_id → unit_transfers (cascade),

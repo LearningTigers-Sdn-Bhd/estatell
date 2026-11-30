@@ -2,14 +2,14 @@
 
 namespace Database\Factories;
 
-use App\Models\BoatCrewMember;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<BoatCrewMember>
+ * @extends Factory<TransportCrewMember>
  */
-class BoatCrewMemberFactory extends Factory
+class TransportCrewMemberFactory extends Factory
 {
     /**
      * @return array<string, mixed>
@@ -20,12 +20,19 @@ class BoatCrewMemberFactory extends Factory
             'property_id' => Property::factory(),
             'name' => fake()->unique()->firstName(),
             'phone' => null,
+            'works_for' => null,
             'active' => true,
         ];
     }
 
     public function inactive(): static
     {
-        return $this->state(fn (array $attributes) => ['active' => false]);
+        return $this->state(['active' => false]);
+    }
+
+    /** A driver: a name with a number, so it never meets a fixed crew name in a test. */
+    public function driver(): static
+    {
+        return $this->state(fn (): array => ['name' => fake()->unique()->firstName().' '.fake()->numberBetween(1, 999)]);
     }
 }

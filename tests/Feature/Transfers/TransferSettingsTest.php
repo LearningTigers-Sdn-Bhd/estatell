@@ -2,8 +2,8 @@
 
 use App\Enums\TransportMode;
 use App\Models\ChargeItem;
-use App\Models\TransferDriver;
 use App\Models\TransferRoute;
+use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 use App\Models\User;
 use Spatie\Activitylog\Models\Activity;
@@ -76,20 +76,20 @@ test('vehicles and drivers are added and edited, and a driver can name a subcont
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Driver added.']);
 
     $vehicle = TransportVehicle::query()->ofMode(TransportMode::Road)->sole();
-    $driver = TransferDriver::query()->sole();
+    $driver = TransportCrewMember::query()->sole();
     expect($vehicle->seats)->toBe(10)
-        ->and($driver->subcontractor)->toBe('Kina Tours');
+        ->and($driver->works_for)->toBe('Kina Tours');
 
     $this->put(route('settings.transfers.drivers.update', [$code, $driver->id]), ['name' => 'Ah Seng', 'subcontractor' => ''])
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Driver saved.']);
 
-    expect($driver->refresh()->subcontractor)->toBeNull()
+    expect($driver->refresh()->works_for)->toBeNull()
         ->and($driver->active)->toBeTrue();
 });
 
 test('the settings pages list the rows and need the feature, the permission and the property', function () {
     $fixture = transferFixture();
-    TransferDriver::factory()->for($fixture['property'])->create(['name' => 'Ali']);
+    TransportCrewMember::factory()->driver()->for($fixture['property'])->create(['name' => 'Ali']);
 
     $this->actingAs($fixture['owner'])
         ->get(route('settings.transfers', $fixture['property']->code))

@@ -2,8 +2,8 @@
 
 namespace App\Data\Boats;
 
-use App\Models\BoatCrewMember;
 use App\Models\BoatSailing;
+use App\Models\TransportCrewMember;
 use Spatie\LaravelData\Data;
 
 /**
@@ -33,8 +33,8 @@ class BoatJobData extends Data
 
     public static function fromModel(BoatSailing $job): self
     {
-        $inCharge = $job->crew->first(fn (BoatCrewMember $member): bool => (bool) $member->pivot->in_charge);
-        $assistants = $job->crew->reject(fn (BoatCrewMember $member): bool => (bool) $member->pivot->in_charge)->values();
+        $inCharge = $job->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge);
+        $assistants = $job->crew->reject(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)->values();
 
         return new self(
             id: $job->id,
@@ -45,8 +45,8 @@ class BoatJobData extends Data
             boat: $job->boat?->name,
             inChargeId: $inCharge?->id,
             inCharge: $inCharge?->name,
-            assistantIds: array_values($assistants->map(fn (BoatCrewMember $member): int => $member->id)->all()),
-            assistants: array_values($assistants->map(fn (BoatCrewMember $member): string => $member->name)->all()),
+            assistantIds: array_values($assistants->map(fn (TransportCrewMember $member): int => $member->id)->all()),
+            assistants: array_values($assistants->map(fn (TransportCrewMember $member): string => $member->name)->all()),
             note: $job->note,
             done: $job->done_at !== null,
         );

@@ -1,0 +1,56 @@
+<?php
+
+use App\Models\BoatDeparture;
+use App\Models\TransportCrewMember;
+use App\Models\UnitTransfer;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+require_once __DIR__.'/../Support/TransferHelpers.php';
+
+test('the migration copies boat crew and drivers into one list, merges a driver with the crew member of the same name, and moves every reference', function () {
+    $fixture = transferFixture();
+    $property = $fixture['property'];
+    $ali = TransportCrewMember::factory()->for($property)->create(['name' => 'Ali', 'phone' => null]);
+    $departure = BoatDeparture::factory()->for($property)->create();
+    $departure->crew()->attach($ali->id, ['in_charge' => true]);
+    $transfer = UnitTransfer::factory()->create([
+        'property_id' => $property->id,
+        'reservation_unit_id' => $fixture['unit']->id,
+        'transfer_route_id' => $fixture['in']->id,
+    ]);
+    $migration = require database_path('migrations/2026_11_30_020325_create_transport_crew_table.php');
+
+    $migration->down();
+
+    // Back to two lists: the drivers are "ALI" of Kina Tours (the same person as the crew member Ali) and Ah Seng.
+    DB::table('transfer_drivers')->delete();
+    DB::table('transfer_drivers')->insert([
+        ['id' => $ali->id + 500, 'property_id' => $property->id, 'name' => 'ALI', 'phone' => '+60 12 111 2222', 'subcontractor' => 'Kina Tours', 'active' => true, 'created_at' => now(), 'updated_at' => now()],
+        ['id' => $ali->id + 501, 'property_id' => $property->id, 'name' => 'Ah Seng', 'phone' => null, 'subcontractor' => null, 'active' => true, 'created_at' => now(), 'updated_at' => now()],
+    ]);
+    DB::table('unit_transfers')->where('id', $transfer->id)->update(['transfer_driver_id' => $ali->id + 500]);
+    $crewBefore = DB::table('boat_crew_members')->count();
+
+    $migration->up();
+
+    $merged = TransportCrewMember::query()->findOrFail($ali->id);
+
+    expect(Schema::hasTable('boat_crew_members'))->toBeFalse()
+        ->and(Schema::hasTable('transfer_drivers'))->toBeFalse()
+        ->and(TransportCrewMember::query()->count())->toBe($crewBefore + 1)
+        ->and($merged->name)->toBe('Ali')
+        ->and($merged->works_for)->toBe('Kina Tours')
+        ->and($merged->phone)->toBe('+60 12 111 2222')
+        ->and(TransportCrewMember::query()->where('name', 'Ah Seng')->exists())->toBeTrue()
+        ->and($transfer->fresh()?->transfer_driver_id)->toBe($ali->id)
+        ->and($departure->crew()->pluck('transport_crew.id')->all())->toBe([$ali->id]);
+});
+
+test('two crew members of one property may not share a name, ignoring case', function () {
+    $property = transferFixture()['property'];
+    TransportCrewMember::factory()->for($property)->create(['name' => 'Din']);
+
+    expect(fn () => TransportCrewMember::factory()->for($property)->create(['name' => 'DIN']))->toThrow(QueryException::class);
+});

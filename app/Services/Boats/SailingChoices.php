@@ -4,7 +4,7 @@ namespace App\Services\Boats;
 
 use App\Actions\Boats\SailingResult;
 use App\Enums\TransportMode;
-use App\Models\BoatCrewMember;
+use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 
 /**
@@ -33,7 +33,7 @@ class SailingChoices
         $crewIds = array_values(array_unique(array_filter([$inChargeId, ...$assistantIds])));
         $newCrewIds = array_values(array_diff($crewIds, $currentCrewIds));
 
-        if ($newCrewIds !== [] && BoatCrewMember::query()->where('property_id', $propertyId)->where('active', true)->whereKey($newCrewIds)->count() !== count($newCrewIds)) {
+        if ($newCrewIds !== [] && TransportCrewMember::query()->where('property_id', $propertyId)->where('active', true)->whereKey($newCrewIds)->count() !== count($newCrewIds)) {
             return SailingResult::REFUSAL_BOAT_UNAVAILABLE;
         }
 

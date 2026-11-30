@@ -7,7 +7,7 @@ use App\Data\Transfers\TransferDriverData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transfers\TransferDriverRequest;
 use App\Models\Property;
-use App\Models\TransferDriver;
+use App\Models\TransportCrewMember;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,11 +21,11 @@ class TransferDriverController extends Controller
     public function index(Property $property): Response
     {
         return Inertia::render('settings/transfers/drivers', [
-            'drivers' => TransferDriver::query()
+            'drivers' => TransportCrewMember::query()
                 ->where('property_id', $property->id)
                 ->orderBy('name')
                 ->get()
-                ->map(fn (TransferDriver $item): TransferDriverData => TransferDriverData::fromModel($item))
+                ->map(fn (TransportCrewMember $item): TransferDriverData => TransferDriverData::fromModel($item))
                 ->all(),
         ]);
     }
@@ -38,7 +38,7 @@ class TransferDriverController extends Controller
         return back();
     }
 
-    public function update(TransferDriverRequest $request, Property $property, TransferDriver $transferDriver, SaveTransferDriver $save): RedirectResponse
+    public function update(TransferDriverRequest $request, Property $property, TransportCrewMember $transferDriver, SaveTransferDriver $save): RedirectResponse
     {
         $wasActive = $transferDriver->active;
         $item = $save($request->user(), $property, $request->driverAttributes(), $transferDriver);

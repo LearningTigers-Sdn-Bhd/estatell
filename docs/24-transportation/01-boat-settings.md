@@ -24,7 +24,7 @@ boat_departures  id, property_id, direction (BoatDirection),
                  CHECK seats IS NULL OR seats > 0
 
 boat_departure_crew  id, boat_departure_id → boat_departures (cascade),
-                     boat_crew_member_id → boat_crew_members (restrict),
+                     boat_crew_member_id → transport_crew (restrict),
                      in_charge bool (default false), timestamps
                      UNIQUE (boat_departure_id, boat_crew_member_id)
                      UNIQUE (boat_departure_id) WHERE in_charge
@@ -321,9 +321,11 @@ Boats                                                         [+ Add boat]
 
 `BoatCrewController` (`settings.manage`): the people who run the boats. Crew members are names, not staff users: they do not sign in.
 
+Crew members are rows of `transport_crew`, one list with the drivers (since 2026-11-30, see [Transportation](07-transportation.md#data-model)). The Crew tab and the Drivers tab show the same people.
+
 ```
-boat_crew_members   id, property_id, name (≤ 60, unique per property ignoring case),
-                    phone (nullable, ≤ 30), active (default true), timestamps
+transport_crew   id, property_id, name (≤ 60, unique per property ignoring case),
+                 phone (nullable, ≤ 30), works_for (nullable, ≤ 60), active (default true), timestamps
 ```
 
 ```

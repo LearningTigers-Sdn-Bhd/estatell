@@ -10,10 +10,10 @@ use App\Data\Reports\BoatManifestRow;
 use App\Data\Reports\ReportFilters;
 use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
-use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\BoatSailing;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
 use App\Services\Reports\BoatManifestReport;
 use Carbon\CarbonImmutable;
 
@@ -187,7 +187,7 @@ class BoatBoard
             times: $this->labels->times($sailing),
             boat: $this->labels->boat($sailing),
             inCharge: $sailing->inCharge()?->name,
-            assistants: array_values($sailing->assistants()->map(fn (BoatCrewMember $member): string => $member->name)->all()),
+            assistants: array_values($sailing->assistants()->map(fn (TransportCrewMember $member): string => $member->name)->all()),
             taken: $taken,
             seats: $sailing->seats,
             departureId: $sailing->departure?->id,
@@ -205,7 +205,7 @@ class BoatBoard
             timeChanged: $sailing->timeChanged,
             boatId: $sailing->boat?->id,
             inChargeId: $sailing->inCharge()?->id,
-            assistantIds: array_values($sailing->assistants()->map(fn (BoatCrewMember $member): int => $member->id)->all()),
+            assistantIds: array_values($sailing->assistants()->map(fn (TransportCrewMember $member): int => $member->id)->all()),
             rows: $rows,
         );
     }

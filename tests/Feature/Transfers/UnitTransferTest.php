@@ -5,8 +5,8 @@ use App\Enums\UnitStatus;
 use App\Models\FolioLine;
 use App\Models\RatePlanInclusion;
 use App\Models\ReservationUnit;
-use App\Models\TransferDriver;
 use App\Models\TransferRoute;
+use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 use App\Models\UnitAddOn;
 use App\Models\UnitTransfer;
@@ -164,7 +164,7 @@ test('the Transfers tab lists both directions of each room, with the set transfe
         'reservation_unit_id' => $fixture['unit']->id,
         'transfer_route_id' => $fixture['in']->id,
         'flight_number' => 'AK 6231',
-        'transfer_driver_id' => TransferDriver::factory()->for($fixture['property'])->create(['name' => 'Ah Seng', 'subcontractor' => 'Kina Tours'])->id,
+        'transfer_driver_id' => TransportCrewMember::factory()->driver()->for($fixture['property'])->create(['name' => 'Ah Seng', 'works_for' => 'Kina Tours'])->id,
     ]);
 
     $this->actingAs($fixture['owner'])
@@ -193,7 +193,7 @@ test('the run sheet lists the transfers of a date by pick-up time, and staff ass
     UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $otherUnit->id, 'direction' => 'out', 'mode' => 'private', 'transfer_route_id' => $fixture['out']->id, 'pickup_time' => '09:00']);
     UnitTransfer::factory()->create(['property_id' => $earlier['property']->id, 'reservation_unit_id' => $earlier['unit']->id, 'transfer_route_id' => $earlier['in']->id]);
     $vehicle = TransportVehicle::factory()->road()->for($fixture['property'])->create();
-    $driver = TransferDriver::factory()->for($fixture['property'])->create();
+    $driver = TransportCrewMember::factory()->driver()->for($fixture['property'])->create();
 
     $this->actingAs($fixture['owner'])
         ->get(route('transfers.index', [$fixture['property']->code, 'date' => '2026-10-20']))

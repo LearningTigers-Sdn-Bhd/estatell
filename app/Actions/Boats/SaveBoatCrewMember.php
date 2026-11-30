@@ -2,8 +2,8 @@
 
 namespace App\Actions\Boats;
 
-use App\Models\BoatCrewMember;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -16,10 +16,10 @@ class SaveBoatCrewMember
      *
      * @param  array{name: string, phone: ?string, active: bool}  $attributes
      */
-    public function __invoke(User $actor, Property $property, array $attributes, ?BoatCrewMember $crewMember = null): BoatCrewMember
+    public function __invoke(User $actor, Property $property, array $attributes, ?TransportCrewMember $crewMember = null): TransportCrewMember
     {
-        return DB::transaction(function () use ($actor, $property, $attributes, $crewMember): BoatCrewMember {
-            $crewMember ??= new BoatCrewMember;
+        return DB::transaction(function () use ($actor, $property, $attributes, $crewMember): TransportCrewMember {
+            $crewMember ??= new TransportCrewMember;
             $crewMember->fill($attributes);
             $crewMember->property_id = $property->id;
             $event = $crewMember->exists ? 'boat_crew_member.updated' : 'boat_crew_member.created';

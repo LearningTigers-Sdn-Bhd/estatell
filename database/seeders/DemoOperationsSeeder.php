@@ -56,8 +56,8 @@ use App\Models\ReservationUnit;
 use App\Models\Role;
 use App\Models\Room;
 use App\Models\RoomType;
-use App\Models\TransferDriver;
 use App\Models\TransferRoute;
+use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 use App\Models\UnitTransfer;
 use App\Models\User;
@@ -262,7 +262,7 @@ class DemoOperationsSeeder extends Seeder
     /**
      * The airport routes, their prices, the vans and the drivers.
      *
-     * @return array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransferDriver>}
+     * @return array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransportCrewMember>}
      */
     private function transferSetup(Property $property, User $owner, string $short): array
     {
@@ -280,8 +280,8 @@ class DemoOperationsSeeder extends Seeder
             ]);
         $vehicle = fn (string $name, string $plate, int $seats): TransportVehicle => TransportVehicle::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('name', $name)->first()
             ?? app(SaveTransferVehicle::class)($owner, $property, ['name' => $name, 'registration' => $plate, 'seats' => $seats, 'active' => true]);
-        $driver = fn (string $name, string $phone, ?string $subcontractor): TransferDriver => TransferDriver::query()->where('property_id', $property->id)->where('name', $name)->first()
-            ?? app(SaveTransferDriver::class)($owner, $property, ['name' => $name, 'phone' => $phone, 'subcontractor' => $subcontractor, 'active' => true]);
+        $driver = fn (string $name, string $phone, ?string $subcontractor): TransportCrewMember => TransportCrewMember::query()->where('property_id', $property->id)->where('name', $name)->first()
+            ?? app(SaveTransferDriver::class)($owner, $property, ['name' => $name, 'phone' => $phone, 'works_for' => $subcontractor, 'active' => true]);
 
         return [
             'in' => $route(TransferDirection::In, "Airport to {$short}"),
@@ -461,7 +461,7 @@ class DemoOperationsSeeder extends Seeder
      * Segment, sales person, transfers, tours, boats and extras on the coming bookings.
      *
      * @param  array<string, MarketSegment>  $segments
-     * @param  array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransferDriver>}  $transfer
+     * @param  array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransportCrewMember>}  $transfer
      * @param  list<Facility>  $tours
      * @param  array{in?: list<BoatDeparture>, out?: list<BoatDeparture>}  $departures
      * @param  array<string, int>  $extras  Charge item code => share of stays (percent).
@@ -532,7 +532,7 @@ class DemoOperationsSeeder extends Seeder
      * A transfer in for about 40% of stays and out for about 35%, with a flight number; vans and drivers for the next
      * two weeks.
      *
-     * @param  array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransferDriver>}  $transfer
+     * @param  array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransportCrewMember>}  $transfer
      */
     private function transfers(User $owner, ReservationUnit $unit, array $transfer, CarbonImmutable $today): void
     {

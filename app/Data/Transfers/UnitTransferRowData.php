@@ -53,7 +53,7 @@ class UnitTransferRowData extends Data
             bags: $transfer?->bags,
             note: $transfer?->note,
             vehicle: $transfer?->transferVehicle?->name,
-            driver: $driver === null ? null : ($driver->subcontractor === null ? $driver->name : "{$driver->name} ({$driver->subcontractor})"),
+            driver: $driver === null ? null : ($driver->works_for === null ? $driver->name : "{$driver->name} ({$driver->works_for})"),
             canEdit: $canEdit,
         );
     }

@@ -12,7 +12,7 @@ use App\Enums\ReportKey;
 use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
-use App\Models\TransferDriver;
+use App\Models\TransportCrewMember;
 use App\Models\TransportVehicle;
 use App\Models\UnitTransfer;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -54,11 +54,11 @@ class TransferRunSheetController extends Controller
                 ->get()
                 ->map(fn (TransportVehicle $vehicle): TransferVehicleData => TransferVehicleData::fromModel($vehicle))
                 ->all(),
-            'drivers' => TransferDriver::query()
+            'drivers' => TransportCrewMember::query()
                 ->where('property_id', $property->id)
                 ->orderBy('name')
                 ->get()
-                ->map(fn (TransferDriver $driver): TransferDriverData => TransferDriverData::fromModel($driver))
+                ->map(fn (TransportCrewMember $driver): TransferDriverData => TransferDriverData::fromModel($driver))
                 ->all(),
         ]);
     }
