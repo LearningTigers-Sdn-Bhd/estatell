@@ -100,7 +100,7 @@ class TransportRun extends Model
      */
     public function crew(): BelongsToMany
     {
-        return $this->belongsToMany(TransportCrewMember::class, 'transport_run_crew', 'boat_sailing_id', 'boat_crew_member_id')
+        return $this->belongsToMany(TransportCrewMember::class, 'transport_run_crew', 'transport_run_id', 'transport_crew_id')
             ->withPivot('in_charge')
             ->withTimestamps()
             ->orderByDesc('transport_run_crew.in_charge')
@@ -110,7 +110,7 @@ class TransportRun extends Model
     /** @return HasMany<UnitBoatTrip, $this> The trips moved to this sailing. Trips with no sailing are not in it. */
     public function trips(): HasMany
     {
-        return $this->hasMany(UnitBoatTrip::class, 'boat_sailing_id');
+        return $this->hasMany(UnitBoatTrip::class, 'transport_run_id');
     }
 
     /** @param Builder<TransportRun> $query */

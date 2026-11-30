@@ -516,7 +516,7 @@ function datesBoatTrip(array $setup, TransportDirection $direction): UnitBoatTri
         'reservation_unit_id' => $setup['unit']->id,
         'direction' => $direction,
         'boat_departure_id' => $departure->id,
-        'boat_sailing_id' => $sailing->id,
+        'transport_run_id' => $sailing->id,
         'ticked_at' => now(),
         'ticked_by' => $setup['actor']->id,
     ]);
@@ -530,10 +530,10 @@ test('moving the arrival takes the Boat in trip off its sailing and gives the un
 
     expect(changeDates($setup, arrival: today()->addDays(2))->isRefused())->toBeFalse();
 
-    expect($in->refresh()->boat_sailing_id)->toBeNull()
+    expect($in->refresh()->transport_run_id)->toBeNull()
         ->and($in->ticked_at)->toBeNull()
         ->and($setup['unit']->refresh()->arrival_time)->toBe('10:45:00')
-        ->and($out->refresh()->boat_sailing_id)->not->toBeNull()
+        ->and($out->refresh()->transport_run_id)->not->toBeNull()
         ->and($out->ticked_at)->not->toBeNull();
 });
 
@@ -544,7 +544,7 @@ test('shortening the stay moves the Boat out trip to the main sailing of the new
 
     expect(changeDates($setup, departure: today()->addDays(3))->isRefused())->toBeFalse();
 
-    expect($out->refresh()->boat_sailing_id)->toBeNull()
+    expect($out->refresh()->transport_run_id)->toBeNull()
         ->and($out->ticked_at)->toBeNull()
         ->and($setup['unit']->refresh()->departure_time)->toBe('08:00:00');
 });
@@ -557,7 +557,7 @@ test('the early departure Action moves the Boat out trip with the new date, and 
     $result = app(ProcessEarlyDeparture::class)($setup['actor'], $setup['unit'], today()->addDays(3)->toImmutable(), applyPolicy: false);
 
     expect($result->isRefused())->toBeFalse()
-        ->and($out->refresh()->boat_sailing_id)->toBeNull()
+        ->and($out->refresh()->transport_run_id)->toBeNull()
         ->and($setup['unit']->refresh()->departure_time)->toBe('08:00:00');
 
     $out->forceFill(['charge_type' => BoatMode::Charter, 'boat_departure_id' => null])->save();

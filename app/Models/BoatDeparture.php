@@ -80,7 +80,7 @@ class BoatDeparture extends Model
      */
     public function crew(): BelongsToMany
     {
-        return $this->belongsToMany(TransportCrewMember::class, 'transport_departure_crew', 'boat_departure_id', 'boat_crew_member_id')
+        return $this->belongsToMany(TransportCrewMember::class, 'transport_departure_crew', 'transport_departure_id', 'transport_crew_id')
             ->withPivot('in_charge')
             ->withTimestamps()
             ->orderByDesc('transport_departure_crew.in_charge')

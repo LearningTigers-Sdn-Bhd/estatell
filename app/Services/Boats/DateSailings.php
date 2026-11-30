@@ -99,7 +99,7 @@ class DateSailings
     }
 
     /**
-     * The trips on a sailing: its own (`boat_sailing_id`), and on the main sailing also the trips of the departure and
+     * The trips on a sailing: its own (`transport_run_id`), and on the main sailing also the trips of the departure and
      * date with no sailing. Units that hold inventory only.
      *
      * @return Builder<UnitBoatTrip>
@@ -112,7 +112,7 @@ class DateSailings
             return UnitBoatTrip::query()
                 ->where('unit_transport_legs.property_id', $sailing->sailing?->property_id)
                 ->where('unit_transport_legs.direction', $sailing->direction->value)
-                ->where('unit_transport_legs.boat_sailing_id', $sailing->sailing?->id)
+                ->where('unit_transport_legs.transport_run_id', $sailing->sailing?->id)
                 ->whereIn('unit_transport_legs.reservation_unit_id', ReservationUnit::query()
                     ->select('id')
                     ->whereDate($sailing->direction->tripDateColumn(), $sailing->date->toDateString())
@@ -129,10 +129,10 @@ class DateSailings
                 ->whereDate($departure->direction->tripDateColumn(), $sailing->date->toDateString())
                 ->whereIn('status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory())))
             ->where(function (Builder $query) use ($sailing): void {
-                $query->where('unit_transport_legs.boat_sailing_id', $sailing->sailing?->id);
+                $query->where('unit_transport_legs.transport_run_id', $sailing->sailing?->id);
 
                 if ($sailing->isMain) {
-                    $query->orWhereNull('unit_transport_legs.boat_sailing_id');
+                    $query->orWhereNull('unit_transport_legs.transport_run_id');
                 }
             });
     }
@@ -196,9 +196,9 @@ class DateSailings
      */
     public function sailingOf(UnitBoatTrip $trip, array $sailingsByDeparture, array $extras = []): ?DateSailing
     {
-        if ($trip->boat_sailing_id !== null) {
+        if ($trip->transport_run_id !== null) {
             foreach ($extras as $extra) {
-                if ($extra->sailing?->id === $trip->boat_sailing_id) {
+                if ($extra->sailing?->id === $trip->transport_run_id) {
                     return $extra;
                 }
             }
@@ -206,9 +206,9 @@ class DateSailings
 
         $list = $sailingsByDeparture[$trip->boat_departure_id] ?? [];
 
-        if ($trip->boat_sailing_id !== null) {
+        if ($trip->transport_run_id !== null) {
             foreach ($list as $sailing) {
-                if ($sailing->sailing?->id === $trip->boat_sailing_id) {
+                if ($sailing->sailing?->id === $trip->transport_run_id) {
                     return $sailing;
                 }
             }

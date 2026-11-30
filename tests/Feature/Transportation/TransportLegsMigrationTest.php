@@ -4,6 +4,7 @@ use App\Enums\BoatMode;
 use App\Enums\TransferMode;
 use App\Enums\TransportMode;
 use App\Models\BoatTripAddOn;
+use App\Models\TransportRun;
 use App\Models\UnitBoatTrip;
 use App\Models\UnitTransfer;
 use App\Models\UnitTransferAddOn;
@@ -11,6 +12,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+require_once __DIR__.'/../Support/BoatSailingHelpers.php';
 require_once __DIR__.'/../Support/TransferHelpers.php';
 require_once __DIR__.'/../Support/TransportMigrationHelpers.php';
 
@@ -94,4 +96,29 @@ test('a road leg needs a route and a pick-up time, and a boat leg has no road fi
         ->and($update($transfer->id, ['charge_type' => 'scheduled']))->toThrow(Exception::class)
         ->and($update($trip->id, ['flight_number' => 'AK6231']))->toThrow(Exception::class)
         ->and($update($trip->id, ['charge_type' => 'shared']))->toThrow(Exception::class);
+});
+
+test('the migration moves a boat leg\'s sailing into its run and renames the crew columns', function () {
+    $setup = sailingSetup();
+    $sailing = TransportRun::factory()->forDeparture($setup['departure'])->create();
+    $sailing->crew()->attach($setup['razak']->id, ['in_charge' => true]);
+    $setup['departure']->crew()->sync([$setup['razak']->id => ['in_charge' => true]]);
+    $onSailing = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'boat_departure_id' => $setup['departure']->id, 'transport_run_id' => $sailing->id]);
+    $onMain = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'boat_departure_id' => $setup['departure']->id]);
+
+    atTransportMigration('2026_11_30_041708_merge_leg_runs_and_rename_crew_columns', function ($migration) use ($onSailing, $sailing) {
+        $migration->down();
+
+        expect(DB::table('unit_transport_legs')->where('id', $onSailing->id)->value('boat_sailing_id'))->toBe($sailing->id)
+            ->and(DB::table('unit_transport_legs')->where('id', $onSailing->id)->value('transport_run_id'))->toBeNull()
+            ->and(DB::table('transport_run_crew')->where('boat_sailing_id', $sailing->id)->count())->toBe(1);
+
+        $migration->up();
+    });
+
+    expect(Schema::hasColumn('unit_transport_legs', 'boat_sailing_id'))->toBeFalse()
+        ->and($onSailing->fresh()?->transport_run_id)->toBe($sailing->id)
+        ->and($onMain->fresh()?->transport_run_id)->toBeNull()
+        ->and($sailing->crew()->pluck('transport_crew.id')->all())->toBe([$setup['razak']->id])
+        ->and($setup['departure']->crew()->pluck('transport_crew.id')->all())->toBe([$setup['razak']->id]);
 });

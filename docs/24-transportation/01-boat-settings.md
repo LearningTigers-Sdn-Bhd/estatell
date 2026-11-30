@@ -23,10 +23,10 @@ transport_departures  id, property_id, transport_route_id → transport_routes (
                  CHECK arrives_at > leaves_at
                  CHECK seats IS NULL OR seats > 0
 
-transport_departure_crew  id, boat_departure_id → boat_departures (cascade),
-                     boat_crew_member_id → transport_crew (restrict),
+transport_departure_crew  id, transport_departure_id → transport_departures (cascade),
+                     transport_crew_id → transport_crew (restrict),
                      in_charge bool (default false), timestamps
-                     UNIQUE (boat_departure_id, boat_crew_member_id)
+                     UNIQUE (transport_departure_id, transport_crew_id)
                      UNIQUE (boat_departure_id) WHERE in_charge
 ```
 

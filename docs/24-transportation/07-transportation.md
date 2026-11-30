@@ -118,25 +118,27 @@ The screens change after the tables, from step 8.
 
 ## Build order
 
-One commit each, on `refactor/transportation`. Steps 3–7e change the data layer only: the screens look the same and the affected tests pass after each one.
+One commit each, on `refactor/transportation`. Steps 3–7g change the data layer only: the screens look the same and the affected tests pass after each one.
 
-| #   | Commit                                                                           | Replaces                                                                                                                  |
-| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `docs(transportation): move the boat and transfer docs into one folder`          | Done                                                                                                                      |
-| 2   | `docs(transportation): plan the Transportation module`                           | This doc                                                                                                                  |
-| 3   | `refactor(transportation): share one vehicles table`                             | `boats`, `transfer_vehicles`. Done                                                                                        |
-| 4   | `refactor(transportation): share one crew table`                                 | `boat_crew_members`, `transfer_drivers`. Done                                                                             |
-| 5   | `refactor(transportation): add routes and put boat departures on them`           | `boat_departures` (renamed), `boat_departure_crew` (renamed). Done                                                        |
-| 6   | `refactor(transportation): turn boat sailings into runs`                         | `boat_sailings`, `boat_sailing_crew` (renamed). Done                                                                      |
-| 6b  | `refactor(transportation): store van runs`                                       | Van and driver on each transfer. Done                                                                                     |
-| 7a  | `refactor(transportation): rename boat trips to legs`                            | `unit_boat_trips`, `boat_trip_add_ons` (renamed). Done                                                                    |
-| 7b  | `refactor(transportation): give legs a mode and a charge type`                   | `unit_transport_legs.mode` (BoatMode) renamed `charge_type`; `mode` boat on every row. Done                               |
-| 7c  | `refactor(transportation): move transfers onto legs`                             | `unit_transfers`, `unit_transfer_add_ons` (copied, new ids); the add-on link column becomes `unit_transport_leg_id`. Done |
-| 7d  | `refactor(transportation): one direction enum`                                   | `BoatDirection`, `TransferDirection`. Done                                                                                |
-| 7e  | `refactor(transportation): rename the leg and run columns`                       | `boat_departure_id`, `transfer_route_id`; `boat_sailing_id` merges into the legs' `transport_run_id`                      |
-| 8   | `feat(transportation): one feature with Boats and Land transfers`                | The `Boats` and `Transfers` features                                                                                      |
-| 9   | `feat(transportation): Settings › Transportation`                                | Settings › Boats and › Transfers; road routes, route prices, seats and default vehicle, the charter setting               |
-| 10  | `feat(transportation): the Today list and Runs board`                            | Boat Trips board, Transfers run sheet and Vans board                                                                      |
-| 11  | `feat(transportation): the reservation Transport tab`                            | Boats row, Set boats, Transfers tab; `BoatMode` and `TransferMode` become `TransportChargeType`                           |
-| 12  | `feat(transportation): legs on the booking form and the portal`                  | Boat and transfer fields                                                                                                  |
-| 13  | `docs(transportation): fold the old boat and transfer docs into the module docs` | Docs 01–06                                                                                                                |
+| #   | Commit                                                                           | Replaces                                                                                                                                |
+| --- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `docs(transportation): move the boat and transfer docs into one folder`          | Done                                                                                                                                    |
+| 2   | `docs(transportation): plan the Transportation module`                           | This doc                                                                                                                                |
+| 3   | `refactor(transportation): share one vehicles table`                             | `boats`, `transfer_vehicles`. Done                                                                                                      |
+| 4   | `refactor(transportation): share one crew table`                                 | `boat_crew_members`, `transfer_drivers`. Done                                                                                           |
+| 5   | `refactor(transportation): add routes and put boat departures on them`           | `boat_departures` (renamed), `boat_departure_crew` (renamed). Done                                                                      |
+| 6   | `refactor(transportation): turn boat sailings into runs`                         | `boat_sailings`, `boat_sailing_crew` (renamed). Done                                                                                    |
+| 6b  | `refactor(transportation): store van runs`                                       | Van and driver on each transfer. Done                                                                                                   |
+| 7a  | `refactor(transportation): rename boat trips to legs`                            | `unit_boat_trips`, `boat_trip_add_ons` (renamed). Done                                                                                  |
+| 7b  | `refactor(transportation): give legs a mode and a charge type`                   | `unit_transport_legs.mode` (BoatMode) renamed `charge_type`; `mode` boat on every row. Done                                             |
+| 7c  | `refactor(transportation): move transfers onto legs`                             | `unit_transfers`, `unit_transfer_add_ons` (copied, new ids); the add-on link column becomes `unit_transport_leg_id`. Done               |
+| 7d  | `refactor(transportation): one direction enum`                                   | `BoatDirection`, `TransferDirection`. Done                                                                                              |
+| 7e  | `refactor(transportation): one run column on legs and the crew columns`          | Legs' `boat_sailing_id` (into `transport_run_id`); the crew tables' `boat_sailing_id`, `boat_departure_id`, `boat_crew_member_id`. Done |
+| 7f  | `refactor(transportation): rename the departure columns`                         | `boat_departure_id` on legs and runs                                                                                                    |
+| 7g  | `refactor(transportation): rename the vehicle columns`                           | `boat_id` on runs, `default_boat_id` on departures                                                                                      |
+| 8   | `feat(transportation): one feature with Boats and Land transfers`                | The `Boats` and `Transfers` features                                                                                                    |
+| 9   | `feat(transportation): Settings › Transportation`                                | Settings › Boats and › Transfers; road routes, route prices, seats and default vehicle, the charter setting                             |
+| 10  | `feat(transportation): the Today list and Runs board`                            | Boat Trips board, Transfers run sheet and Vans board                                                                                    |
+| 11  | `feat(transportation): the reservation Transport tab`                            | Boats row, Set boats, Transfers tab; `BoatMode` and `TransferMode` become `TransportChargeType`                                         |
+| 12  | `feat(transportation): legs on the booking form and the portal`                  | Boat and transfer fields                                                                                                                |
+| 13  | `docs(transportation): fold the old boat and transfer docs into the module docs` | Docs 01–06                                                                                                                              |

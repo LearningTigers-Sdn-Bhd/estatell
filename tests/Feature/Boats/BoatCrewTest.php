@@ -142,9 +142,9 @@ test('the database allows only one in charge per departure', function () {
     $departure = BoatDeparture::factory()->for($property)->create();
     [$awang, $daus] = TransportCrewMember::factory()->for($property)->count(2)->create();
 
-    DB::table('transport_departure_crew')->insert(['boat_departure_id' => $departure->id, 'boat_crew_member_id' => $awang->id, 'in_charge' => true]);
+    DB::table('transport_departure_crew')->insert(['transport_departure_id' => $departure->id, 'transport_crew_id' => $awang->id, 'in_charge' => true]);
 
-    expect(fn () => DB::table('transport_departure_crew')->insert(['boat_departure_id' => $departure->id, 'boat_crew_member_id' => $daus->id, 'in_charge' => true]))
+    expect(fn () => DB::table('transport_departure_crew')->insert(['transport_departure_id' => $departure->id, 'transport_crew_id' => $daus->id, 'in_charge' => true]))
         ->toThrow(QueryException::class);
 });
 

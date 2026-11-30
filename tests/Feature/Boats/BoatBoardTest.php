@@ -225,14 +225,14 @@ test('Add boat adds a second sailing and needs a boat, Remove boat refuses guest
     expect(TransportRun::query()->count())->toBe(2);
 
     $trip = sailingTrip($setup, $setup['departure']);
-    $trip->update(['boat_sailing_id' => $added->id]);
+    $trip->update(['transport_run_id' => $added->id]);
     $this->delete(route('boats.sailings.destroy', [$code, $added->id]))
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Move the 2 guests first.']);
     $this->put(route('boats.departures.reset', [$code, $setup['departure']->id]), ['date' => '2026-10-20'])
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Move the 2 guests first.']);
     expect(TransportRun::query()->count())->toBe(2);
 
-    $trip->update(['boat_sailing_id' => null]);
+    $trip->update(['transport_run_id' => null]);
     $this->delete(route('boats.sailings.destroy', [$code, $added->id]))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Boat removed.']);
     expect(TransportRun::query()->count())->toBe(1);
@@ -255,9 +255,9 @@ test('Move to moves the ticked trips to a sailing or to a departure with no stor
     $this->post(route('boats.trips.move', $code), ['trip_ids' => [$first->id, $second->id], 'boat_sailing_id' => $added->id])
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Moved 2 rooms.']);
 
-    expect($first->refresh()->boat_sailing_id)->toBe($added->id)
+    expect($first->refresh()->transport_run_id)->toBe($added->id)
         ->and($first->ticked_at)->toBeNull()
-        ->and($second->refresh()->boat_sailing_id)->toBe($added->id);
+        ->and($second->refresh()->transport_run_id)->toBe($added->id);
 
     $this->post(route('boats.trips.move', $code), ['trip_ids' => [$first->id], 'boat_departure_id' => $setup['other']->id, 'date' => '2026-10-20'])
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Moved 1 room.']);
@@ -278,8 +278,8 @@ test('Move to takes at most 200 trips, and one refused trip moves none', functio
     $this->post(route('boats.trips.move', $code), ['trip_ids' => [$good->id, $wrongDate->id], 'boat_sailing_id' => $added->id])
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Guests can only move to a boat on the same date and direction.']);
 
-    expect($good->refresh()->boat_sailing_id)->toBeNull()
-        ->and($wrongDate->refresh()->boat_sailing_id)->toBeNull();
+    expect($good->refresh()->transport_run_id)->toBeNull()
+        ->and($wrongDate->refresh()->transport_run_id)->toBeNull();
 
     $this->post(route('boats.trips.move', $code), ['trip_ids' => [$good->id]])->assertSessionHasErrors(['boat_sailing_id', 'boat_departure_id']);
 });

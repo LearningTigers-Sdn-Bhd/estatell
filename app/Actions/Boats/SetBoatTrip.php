@@ -133,7 +133,7 @@ class SetBoatTrip
         $unchanged = $existing !== null
             && $existing->charge_type === $data->mode
             && $existing->boat_departure_id === $boatDepartureId
-            && (! $data->pickedSailing || $existing->boat_sailing_id === $boatSailingId)
+            && (! $data->pickedSailing || $existing->transport_run_id === $boatSailingId)
             && $existing->note === $note
             && substr($locked->{$timeColumn}, 0, 5) === substr($time, 0, 5);
 
@@ -144,7 +144,7 @@ class SetBoatTrip
         $otherBoat = $existing !== null && (
             $existing->charge_type !== $data->mode
             || $existing->boat_departure_id !== $boatDepartureId
-            || ($data->pickedSailing && $existing->boat_sailing_id !== $boatSailingId)
+            || ($data->pickedSailing && $existing->transport_run_id !== $boatSailingId)
         );
 
         $trip = UnitBoatTrip::query()->updateOrCreate(
@@ -154,8 +154,8 @@ class SetBoatTrip
                 'charge_type' => $data->mode->value,
                 'boat_departure_id' => $boatDepartureId,
                 'note' => $note,
-                ...($otherBoat ? ['ticked_at' => null, 'ticked_by' => null, 'boat_sailing_id' => null] : []),
-                ...($data->pickedSailing ? ['boat_sailing_id' => $boatSailingId] : []),
+                ...($otherBoat ? ['ticked_at' => null, 'ticked_by' => null, 'transport_run_id' => null] : []),
+                ...($data->pickedSailing ? ['transport_run_id' => $boatSailingId] : []),
             ],
         );
 

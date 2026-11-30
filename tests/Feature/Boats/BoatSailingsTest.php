@@ -47,7 +47,7 @@ test('trips with no sailing are on the main sailing, and a moved trip is on its 
     $plain = sailingTrip($setup, $setup['departure']);
     $moved = sailingTrip($setup, $setup['departure']);
     $added = ($a = app(AddSailingBoat::class))($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['spare']->id))->sailing;
-    $moved->update(['boat_sailing_id' => $added->id]);
+    $moved->update(['transport_run_id' => $added->id]);
 
     $sailings = app(DateSailings::class)->forDate($setup['property'], $setup['date']);
     $service = app(DateSailings::class);
@@ -127,7 +127,7 @@ test('an added boat is removed when it has no guests, and the main sailing is no
     expect(app(RemoveSailing::class)($setup['owner'], $main)->refusal)->toBe('sailing_is_main');
 
     $trip = sailingTrip($setup, $setup['departure']);
-    $trip->update(['boat_sailing_id' => $added->id]);
+    $trip->update(['transport_run_id' => $added->id]);
 
     $refused = app(RemoveSailing::class)($setup['owner'], $added);
 
@@ -136,7 +136,7 @@ test('an added boat is removed when it has no guests, and the main sailing is no
         ->and(TransportRun::query()->count())->toBe(2)
         ->and(Activity::query()->where('event', 'boat_sailing.removed')->count())->toBe(0);
 
-    $trip->update(['boat_sailing_id' => null]);
+    $trip->update(['transport_run_id' => null]);
 
     expect(app(RemoveSailing::class)($setup['owner'], $added)->isRefused())->toBeFalse()
         ->and(TransportRun::query()->count())->toBe(1)
@@ -147,14 +147,14 @@ test('Default deletes the stored sailings, and is refused while an added boat ha
     $setup = sailingSetup();
     $added = app(AddSailingBoat::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['spare']->id))->sailing;
     $trip = sailingTrip($setup, $setup['departure']);
-    $trip->update(['boat_sailing_id' => $added->id]);
+    $trip->update(['transport_run_id' => $added->id]);
 
     $refused = app(ResetDepartureDate::class)($setup['owner'], $setup['departure'], $setup['date']);
 
     expect($refused->refusal)->toBe('sailing_has_guests')
         ->and(TransportRun::query()->count())->toBe(2);
 
-    $trip->update(['boat_sailing_id' => null]);
+    $trip->update(['transport_run_id' => null]);
 
     expect(app(ResetDepartureDate::class)($setup['owner'], $setup['departure'], $setup['date'])->isRefused())->toBeFalse()
         ->and(TransportRun::query()->count())->toBe(0)
@@ -208,7 +208,7 @@ test('moving guests to another boat of the same departure keeps the fare, clears
     $trip->refresh();
 
     expect($result->isRefused())->toBeFalse()
-        ->and($trip->boat_sailing_id)->toBe($added->id)
+        ->and($trip->transport_run_id)->toBe($added->id)
         ->and($trip->boat_departure_id)->toBe($setup['departure']->id)
         ->and($trip->ticked_at)->toBeNull()
         ->and($trip->reservationUnit->arrival_time)->toBe('10:15:00')
@@ -220,7 +220,7 @@ test('moving guests to another boat of the same departure keeps the fare, clears
     $back = app(MoveBoatTrips::class)($setup['owner'], $setup['property'], [$trip->id], null, $setup['departure']->id);
 
     expect($back->isRefused())->toBeFalse()
-        ->and($trip->refresh()->boat_sailing_id)->toBeNull()
+        ->and($trip->refresh()->transport_run_id)->toBeNull()
         ->and($trip->reservationUnit->arrival_time)->toBe('09:45:00');
 });
 
@@ -238,7 +238,7 @@ test('moving guests to another departure changes the fare through SetBoatTrip an
 
     expect($result->isRefused())->toBeFalse()
         ->and($trip->boat_departure_id)->toBe($setup['other']->id)
-        ->and($trip->boat_sailing_id)->toBeNull()
+        ->and($trip->transport_run_id)->toBeNull()
         ->and($trip->reservationUnit->arrival_time)->toBe('11:45:00')
         ->and($rows->pluck('charge_item_id')->unique()->all())->toBe([$dear->id]);
 });
@@ -251,7 +251,7 @@ test('a move is all or nothing and names the room that is refused', function () 
     $bad->reservationUnit->update(['arrival_date' => '2026-10-21']);
 
     expect(app(MoveBoatTrips::class)($setup['owner'], $setup['property'], [$good->id, $bad->id], $added->id)->refusal)->toBe('target_mismatch')
-        ->and($good->refresh()->boat_sailing_id)->toBeNull();
+        ->and($good->refresh()->transport_run_id)->toBeNull();
 
     $bad->reservationUnit->update(['arrival_date' => '2026-10-20']);
     $setup['other']->update(['active' => false]);
@@ -268,7 +268,7 @@ test('a sailing time moves the unit times of its trips, and a timetable change l
     $onMain = sailingTrip($setup, $setup['departure']);
     $added = app(AddSailingBoat::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['spare']->id))->sailing;
     $onAdded = sailingTrip($setup, $setup['departure']);
-    $onAdded->update(['boat_sailing_id' => $added->id]);
+    $onAdded->update(['transport_run_id' => $added->id]);
     $checkedIn = sailingTrip($setup, $setup['departure']);
 
     $result = app(SaveSailing::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(
@@ -300,7 +300,7 @@ test('a sailing time moves the unit times of its trips, and a timetable change l
 
     expect($reset->refusal)->toBe('sailing_has_guests');
 
-    $onAdded->update(['boat_sailing_id' => null]);
+    $onAdded->update(['transport_run_id' => null]);
 
     expect(app(ResetDepartureDate::class)($setup['owner'], $setup['departure'], $setup['date'])->isRefused())->toBeFalse()
         ->and($onMain->reservationUnit->refresh()->arrival_time)->toBe('09:50:00');
@@ -345,7 +345,7 @@ test('the manifest has a section per sailing, with its own seats', function () {
     $added = app(AddSailingBoat::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['spare']->id, inChargeId: $setup['razak']->id))->sailing;
     sailingTrip($setup, $setup['departure']);
     $moved = sailingTrip($setup, $setup['departure'], ['adults' => 3]);
-    $moved->update(['boat_sailing_id' => $added->id]);
+    $moved->update(['transport_run_id' => $added->id]);
     sailingTrip($setup, $setup['other']);
     $report = app(BoatManifestReport::class);
     $filters = new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: TransportDirection::In);

@@ -24,14 +24,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property TransportMode $mode Always boat: land transfers are the road legs of the same table.
  * @property BoatMode $charge_type
  * @property int|null $boat_departure_id What was booked.
- * @property int|null $boat_sailing_id The boat it goes on; null is the date's main sailing of the departure.
+ * @property int|null $transport_run_id The boat it goes on; null is the date's main sailing of the departure.
  * @property string|null $note
  * @property CarbonImmutable|null $ticked_at When someone ticked on the manifest that the guests arrived or left.
  * @property int|null $ticked_by
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'reservation_unit_id', 'direction', 'charge_type', 'boat_departure_id', 'boat_sailing_id', 'note', 'ticked_at', 'ticked_by'])]
+#[Fillable(['property_id', 'reservation_unit_id', 'direction', 'charge_type', 'boat_departure_id', 'transport_run_id', 'note', 'ticked_at', 'ticked_by'])]
 class UnitBoatTrip extends Model
 {
     /** @use HasFactory<UnitBoatTripFactory> */
@@ -72,9 +72,9 @@ class UnitBoatTrip extends Model
     }
 
     /** @return BelongsTo<TransportRun, $this> */
-    public function boatSailing(): BelongsTo
+    public function transportRun(): BelongsTo
     {
-        return $this->belongsTo(TransportRun::class);
+        return $this->belongsTo(TransportRun::class, 'transport_run_id');
     }
 
     /** @return HasMany<BoatTripAddOn, $this> The fare add-on rows this trip created. */

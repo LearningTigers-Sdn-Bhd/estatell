@@ -33,7 +33,7 @@ class MoveBoatTrips
      * Move trips to another sailing of the same date and direction, as one change. The target is a stored sailing
      * (`$sailingId`), or the main sailing of a departure (`$departureId`, for a date that has no rows yet).
      *
-     * - Another boat of the same departure: `boat_sailing_id` is set (null for the main sailing). The booked departure and
+     * - Another boat of the same departure: `transport_run_id` is set (null for the main sailing). The booked departure and
      *   the fare stay.
      * - Another departure: `SetBoatTrip` runs with that departure, so the fare changes as for any departure change.
      * - The unit time follows the target sailing, and the tick clears, because the guests are now on another boat.
@@ -122,9 +122,9 @@ class MoveBoatTrips
                     }
 
                     if ($toExtra) {
-                        $trip->forceFill(['boat_sailing_id' => $target->sailing->id, 'ticked_at' => null, 'ticked_by' => null])->save();
+                        $trip->forceFill(['transport_run_id' => $target->sailing->id, 'ticked_at' => null, 'ticked_by' => null])->save();
                     } elseif ($trip->boat_departure_id === $departure->id) {
-                        $trip->forceFill(['boat_sailing_id' => $target->isMain ? null : $target->sailing->id, 'ticked_at' => null, 'ticked_by' => null])->save();
+                        $trip->forceFill(['transport_run_id' => $target->isMain ? null : $target->sailing->id, 'ticked_at' => null, 'ticked_by' => null])->save();
                     } else {
                         $set = ($this->setBoatTrip)($actor, $unit, new BoatTripData(
                             direction: $trip->direction,
@@ -140,7 +140,7 @@ class MoveBoatTrips
                         }
 
                         $postedFareKept = $postedFareKept || $set->postedFareKept;
-                        $trip->refresh()->forceFill(['boat_sailing_id' => $target->isMain ? null : $target->sailing->id])->save();
+                        $trip->refresh()->forceFill(['transport_run_id' => $target->isMain ? null : $target->sailing->id])->save();
                     }
 
                     if (substr((string) $unit->refresh()->{$timeColumn}, 0, 5) !== $target->propertyTime()) {

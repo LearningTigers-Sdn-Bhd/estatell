@@ -15,7 +15,7 @@ class SyncBoatTripsToStay
     /**
      * Keep a unit's boat trips in step after its stay dates moved. A trip sits on the unit's arrival date (Boat in) or
      * departure date (Boat out). When that date moved, the trip is no longer on the sailing it was moved to and the guest
-     * has not boarded: `boat_sailing_id` is cleared, the tick is cleared, and a scheduled trip's unit time goes back to the
+     * has not boarded: `transport_run_id` is cleared, the tick is cleared, and a scheduled trip's unit time goes back to the
      * main sailing's time on the new date (the timetable time, else that date's own time). A charter or own boat trip keeps
      * the time staff typed. A guest already checked in keeps their arrival time. Run it inside the caller's transaction,
      * after the unit's dates are saved; the caller holds the unit lock and logs the stay change (this logs nothing).
@@ -36,7 +36,7 @@ class SyncBoatTripsToStay
                 continue;
             }
 
-            $trip->forceFill(['boat_sailing_id' => null, 'ticked_at' => null, 'ticked_by' => null])->save();
+            $trip->forceFill(['transport_run_id' => null, 'ticked_at' => null, 'ticked_by' => null])->save();
 
             if ($trip->charge_type !== BoatMode::Scheduled || $trip->boatDeparture === null
                 || ! in_array($unit->status, $trip->direction->unitStatuses(), true)) {

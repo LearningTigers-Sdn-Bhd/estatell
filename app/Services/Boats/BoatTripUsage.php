@@ -85,9 +85,9 @@ class BoatTripUsage
                 ->whereNotNull("own_time.{$timeColumn}")
                 ->whereRaw("own_time.date = (select unit_date.{$dateColumn} from reservation_units as unit_date where unit_date.id = unit_transport_legs.reservation_unit_id)")
                 ->where(function ($on) {
-                    $on->whereColumn('own_time.id', 'unit_transport_legs.boat_sailing_id')
+                    $on->whereColumn('own_time.id', 'unit_transport_legs.transport_run_id')
                         ->orWhere(function ($main) {
-                            $main->whereNull('unit_transport_legs.boat_sailing_id')
+                            $main->whereNull('unit_transport_legs.transport_run_id')
                                 ->whereRaw('own_time.id = (select min(first_sailing.id) from transport_runs as first_sailing where first_sailing.boat_departure_id = own_time.boat_departure_id and first_sailing.date = own_time.date)');
                         });
                 });

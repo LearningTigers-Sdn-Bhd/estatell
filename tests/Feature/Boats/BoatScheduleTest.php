@@ -74,7 +74,7 @@ test('each boat of a departure has its own time, and a timetable change skips a 
     $onMain = sailingTrip($setup, $setup['departure']);
     $second = app(AddSailingBoat::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['spare']->id))->sailing;
     $onSecond = sailingTrip($setup, $setup['departure']);
-    $onSecond->update(['boat_sailing_id' => $second->id]);
+    $onSecond->update(['transport_run_id' => $second->id]);
 
     $result = app(SaveSailing::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['spare']->id, setsTimes: true, leavesAt: '09:30', arrivesAt: '10:15'), $second);
 
@@ -220,7 +220,7 @@ test('an extra trip is added, guests Move to it keeping the fare and taking its 
     $this->post(route('boats.trips.move', $code), ['trip_ids' => [$trip->id], 'boat_sailing_id' => $extra->id])->assertSessionHasNoErrors();
     $trip->refresh();
 
-    expect($trip->boat_sailing_id)->toBe($extra->id)
+    expect($trip->transport_run_id)->toBe($extra->id)
         ->and($trip->boat_departure_id)->toBe($setup['departure']->id)
         ->and($trip->reservationUnit->arrival_time)->toBe('13:45:00')
         ->and(UnitAddOn::query()->where('reservation_unit_id', $trip->reservation_unit_id)->pluck('id')->all())->toBe($rowsBefore);
@@ -236,7 +236,7 @@ test('an extra trip is added, guests Move to it keeping the fare and taking its 
 
     // Back to the main sailing, then the empty extra trip can go.
     app(MoveBoatTrips::class)($setup['owner'], $setup['property'], [$trip->id], null, $setup['departure']->id);
-    expect($trip->refresh()->boat_sailing_id)->toBeNull()
+    expect($trip->refresh()->transport_run_id)->toBeNull()
         ->and($trip->reservationUnit->arrival_time)->toBe('09:45:00');
 
     $this->delete(route('boats.sailings.destroy', [$code, $extra->id]))
@@ -314,12 +314,12 @@ test('Change boat on the board puts the trip on the picked boat of the departure
 
     $this->put($setUrl, ['mode' => 'scheduled', 'boat_departure_id' => $setup['departure']->id, 'boat_sailing_id' => $added->id])->assertSessionHasNoErrors();
 
-    expect($trip->refresh()->boat_sailing_id)->toBe($added->id)
+    expect($trip->refresh()->transport_run_id)->toBe($added->id)
         ->and($trip->ticked_at)->toBeNull();
 
     $this->put($setUrl, ['mode' => 'scheduled', 'boat_departure_id' => $setup['departure']->id, 'boat_sailing_id' => null])->assertSessionHasNoErrors();
 
-    expect($trip->refresh()->boat_sailing_id)->toBeNull();
+    expect($trip->refresh()->transport_run_id)->toBeNull();
 });
 
 test('a boat of another departure is refused, and a set without a boat keeps the boat and the note', function () {
@@ -329,7 +329,7 @@ test('a boat of another departure is refused, and a set without a boat keeps the
     $this->actingAs($setup['owner']);
     $this->post(route('boats.sailings.store', $code), ['boat_departure_id' => $setup['departure']->id, 'date' => '2026-10-20', 'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id, 'assistant_ids' => []])->assertSessionHasNoErrors();
     $added = TransportRun::query()->where('boat_id', $setup['spare']->id)->sole();
-    $trip->forceFill(['boat_sailing_id' => $added->id, 'note' => 'Late ferry'])->save();
+    $trip->forceFill(['transport_run_id' => $added->id, 'note' => 'Late ferry'])->save();
     $setUrl = route('reservations.units.boat-trips.set', ['property' => $code, 'reservation' => $trip->reservationUnit->reservation_id, 'unit' => $trip->reservation_unit_id, 'direction' => 'in']);
 
     $this->put($setUrl, ['mode' => 'scheduled', 'boat_departure_id' => $setup['other']->id, 'boat_sailing_id' => $added->id])->assertSessionHasErrors('boat_departure_id');
@@ -338,6 +338,6 @@ test('a boat of another departure is refused, and a set without a boat keeps the
 
     $this->put($setUrl, ['mode' => 'scheduled', 'boat_departure_id' => $setup['departure']->id])->assertSessionHasNoErrors();
 
-    expect($trip->refresh()->boat_sailing_id)->toBe($added->id)
+    expect($trip->refresh()->transport_run_id)->toBe($added->id)
         ->and($trip->note)->toBe('Late ferry');
 });

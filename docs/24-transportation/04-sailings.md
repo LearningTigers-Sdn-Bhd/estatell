@@ -32,11 +32,11 @@ transport_runs      id, property_id, mode (boat), date, kind (SailingKind),
                     CHECK arrives_at IS NULL OR leaves_at IS NULL OR arrives_at > leaves_at
                     CHECK done_at IS NULL OR kind = 'job'
 
-transport_run_crew  id, boat_sailing_id → boat_sailings (cascade),
-                    boat_crew_member_id → transport_crew (restrict),
+transport_run_crew  id, transport_run_id → transport_runs (cascade),
+                    transport_crew_id → transport_crew (restrict),
                     in_charge bool (default false), timestamps
-                    UNIQUE (boat_sailing_id, boat_crew_member_id)
-                    UNIQUE (boat_sailing_id) WHERE in_charge
+                    UNIQUE (transport_run_id, transport_crew_id)
+                    UNIQUE (transport_run_id) WHERE in_charge
 ```
 
 Sailings are stored in `transport_runs` and `transport_run_crew` (renamed from `boat_sailings` and `boat_sailing_crew` on 2026-11-30, ids kept), with `mode` boat. Van runs join them next. See [Transportation](07-transportation.md).
@@ -49,7 +49,7 @@ Sailings are stored in `transport_runs` and `transport_run_crew` (renamed from `
 
 - `date` and the times are in the property time zone. A sailing cannot cross midnight, as a departure.
 - `pickup_point` is null on a departure sailing (it uses the departure's) and optional on an extra trip.
-- Who is on a sailing: the trips whose `boat_sailing_id` points at it, and on the [main sailing](#main-sailing) also the trips of that departure and date with no sailing.
+- Who is on a sailing: the trips whose `transport_run_id` points at it, and on the [main sailing](#main-sailing) also the trips of that departure and date with no sailing.
 
 ## Enums
 
@@ -64,7 +64,7 @@ A fixed list, not types each property defines. Other with a note covers the rest
 
 - A date with **no sailing rows** for a departure runs as the timetable: one sailing with the default boat and crew. This sailing is not stored. `DateSailings` (`app/Services/Boats/`) builds it in memory, so a normal day needs no rows and no data entry.
 - The first change on a date for a departure (boat, crew, time, a second boat, cancel) stores that sailing first, copying the departure's default boat and crew. This is the **main sailing**: the departure's sailing on that date with the lowest id.
-- Trips of that departure and date with no `boat_sailing_id` are on the main sailing. A trip is on another sailing only when staff move it there ([Move](#move-guests)).
+- Trips of that departure and date with no `transport_run_id` are on the main sailing. A trip is on another sailing only when staff move it there ([Move](#move-guests)).
 - A later change to the departure's default boat or crew changes dates with no rows only. Stored sailings keep what they copied.
 - **Reset to timetable** on the board deletes a departure's stored sailings for the date and goes back to the timetable. It is refused while an added boat or an extra trip has guests (`sailing_has_guests`).
 
@@ -100,8 +100,8 @@ A fixed list, not types each property defines. Other with a note covers the rest
 
 `MoveBoatTrips` moves trips to another sailing of the **same date and direction**:
 
-- To another boat of the same departure: sets `boat_sailing_id`. The booked departure and the fare do not change.
-- To an extra trip: sets `boat_sailing_id`. The booked departure and the fare stay. The unit time takes the extra trip's time.
+- To another boat of the same departure: sets `transport_run_id`. The booked departure and the fare do not change.
+- To an extra trip: sets `transport_run_id`. The booked departure and the fare stay. The unit time takes the extra trip's time.
 - To another departure: calls `SetBoatTrip` with that departure, so the fare changes as for any departure change ([Fare](02-boat-trips.md#fare)).
 - The unit time follows the target sailing. The tick clears, because the guest is now on another boat.
 - It runs on many trips at once and is all or nothing. A refused unit names the room ("Double · 104: …").
@@ -132,7 +132,7 @@ All in `app/Actions/Boats/`. Each locks the date's sailings of the departure (or
 | `DeleteBoatJob`       | Deletes a job that is not done                                                                          | `boat_job.deleted`                                |
 | `SetBoatJobDone`      | Ticks or un-ticks a job                                                                                 | `boat_job.done`, `.undone`                        |
 | `MoveBoatTrips`       | Moves trips to another sailing ([Move](#move-guests))                                                   | `reservation.boat_trip_moved` on each reservation |
-| `SyncBoatTripsToStay` | Clears `boat_sailing_id` and resets the time when a trip's date moves                                   | none (the stay change logs)                       |
+| `SyncBoatTripsToStay` | Clears `transport_run_id` and resets the time when a trip's date moves                                  | none (the stay change logs)                       |
 
 | Refusal              | When                                                                                          |
 | -------------------- | --------------------------------------------------------------------------------------------- |

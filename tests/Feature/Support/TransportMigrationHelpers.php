@@ -16,6 +16,7 @@ const TRANSPORT_MIGRATIONS = [
     '2026_11_30_030419_rename_unit_boat_trips_to_unit_transport_legs',
     '2026_11_30_030744_add_mode_and_charge_type_to_unit_transport_legs',
     '2026_11_30_031122_move_unit_transfers_onto_unit_transport_legs',
+    '2026_11_30_041708_merge_leg_runs_and_rename_crew_columns',
 ];
 
 /**
