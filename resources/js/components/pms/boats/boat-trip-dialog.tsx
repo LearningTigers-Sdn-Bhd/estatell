@@ -22,7 +22,7 @@ type Props = {
     dateLabel: string;
     boats: Boat[];
     crew: CrewMember[];
-    /** From `BoatJobType::options()`. */
+    /** From `RunJobType::options()`. */
     jobTypes: EnumOption[];
     /** The job to edit. Without it the Dialog adds an extra trip or a job. */
     job?: Job | null;

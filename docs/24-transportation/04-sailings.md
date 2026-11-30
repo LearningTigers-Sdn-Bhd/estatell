@@ -15,12 +15,12 @@ Staff change sailings on the [Boat Trips board](05-boats-board.md). Needs the `B
 ## Data model
 
 ```
-transport_runs      id, property_id, mode (boat), date, kind (SailingKind),
+transport_runs      id, property_id, mode (boat), date, kind (RunKind),
                     direction (TransportDirection) null,
                     transport_departure_id null → transport_departures (restrict),
                     leaves_at time null, arrives_at time null, pickup_point text null,
                     vehicle_id null → transport_vehicles (restrict),
-                    job_type (BoatJobType) null, note text null (≤ 500),
+                    job_type (RunJobType) null, note text null (≤ 500),
                     cancelled_at null, cancelled_by null → users (null on delete),
                     done_at null, done_by null → users (null on delete),
                     timestamps
@@ -53,10 +53,10 @@ Sailings are stored in `transport_runs` and `transport_run_crew` (renamed from `
 
 ## Enums
 
-| Enum          | Cases (label)                                                                                                            | Notes                        |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| `SailingKind` | Guests ("Guest trip"), Job ("Boat job")                                                                                  |                              |
-| `BoatJobType` | Diesel ("Diesel"), Linen ("Linen"), Supplies ("Supplies"), Staff ("Staff"), Maintenance ("Maintenance"), Other ("Other") | `needsNote()` true for Other |
+| Enum         | Cases (label)                                                                                                            | Notes                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `RunKind`    | Guests ("Guest trip"), Job ("Boat job")                                                                                  |                              |
+| `RunJobType` | Diesel ("Diesel"), Linen ("Linen"), Supplies ("Supplies"), Staff ("Staff"), Maintenance ("Maintenance"), Other ("Other") | `needsNote()` true for Other |
 
 A fixed list, not types each property defines. Other with a note covers the rest.
 

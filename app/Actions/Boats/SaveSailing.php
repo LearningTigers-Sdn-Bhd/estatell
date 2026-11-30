@@ -3,7 +3,7 @@
 namespace App\Actions\Boats;
 
 use App\Data\Boats\SailingData;
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\ReservationUnit;
@@ -53,7 +53,7 @@ class SaveSailing
                 ->where('property_id', $property->id)
                 ->where('transport_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
-                ->where('kind', SailingKind::Guests->value)
+                ->where('kind', RunKind::Guests->value)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get();

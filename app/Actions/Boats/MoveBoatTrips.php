@@ -5,7 +5,7 @@ namespace App\Actions\Boats;
 use App\Data\Boats\BoatTripData;
 use App\Data\Reservations\ReservationUnitOptionData;
 use App\Enums\BoatMode;
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
@@ -60,7 +60,7 @@ class MoveBoatTrips
             $targetSailing = TransportRun::query()
                 ->ofMode(TransportMode::Boat)
                 ->where('property_id', $property->id)
-                ->where('kind', SailingKind::Guests->value)
+                ->where('kind', RunKind::Guests->value)
                 ->whereNull('cancelled_at')
                 ->find($sailingId);
             $departureId = $targetSailing?->transport_departure_id;

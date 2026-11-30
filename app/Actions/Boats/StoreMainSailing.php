@@ -2,7 +2,7 @@
 
 namespace App\Actions\Boats;
 
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\TransportRun;
@@ -24,7 +24,7 @@ class StoreMainSailing
             'mode' => TransportMode::Boat,
             'property_id' => $departure->property_id,
             'date' => $date->toDateString(),
-            'kind' => SailingKind::Guests,
+            'kind' => RunKind::Guests,
             'direction' => $departure->direction->value,
             'transport_departure_id' => $departure->id,
             'vehicle_id' => $this->departureValues->defaultVehicleId($departure),

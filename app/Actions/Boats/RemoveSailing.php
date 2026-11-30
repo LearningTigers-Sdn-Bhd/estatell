@@ -2,7 +2,7 @@
 
 namespace App\Actions\Boats;
 
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\Property;
@@ -88,7 +88,7 @@ class RemoveSailing
                 ->ofMode(TransportMode::Boat)
                 ->where('property_id', $property->id)
                 ->whereNull('transport_departure_id')
-                ->where('kind', SailingKind::Guests->value)
+                ->where('kind', RunKind::Guests->value)
                 ->lockForUpdate()
                 ->find($sailing->id);
 

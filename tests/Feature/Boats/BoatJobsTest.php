@@ -5,8 +5,8 @@ use App\Actions\Boats\SaveBoatJob;
 use App\Actions\Boats\SetBoatJobDone;
 use App\Data\Boats\SailingData;
 use App\Data\Reports\ReportFilters;
-use App\Enums\BoatJobType;
-use App\Enums\SailingKind;
+use App\Enums\RunJobType;
+use App\Enums\RunKind;
 use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Reports\BoatManifestReport;
@@ -27,7 +27,7 @@ function boatJob(array $setup, array $overrides = []): TransportRun
         $setup['owner'],
         $setup['property'],
         $setup['date'],
-        $overrides['type'] ?? BoatJobType::Maintenance,
+        $overrides['type'] ?? RunJobType::Maintenance,
         $overrides['leaves_at'] ?? '16:00',
         $overrides['note'] ?? 'Engine service',
         new SailingData(boatId: $setup['spare']->id, inChargeId: $setup['razak']->id, assistantIds: [$setup['din']->id]),
@@ -56,8 +56,8 @@ test('a boat job is a sailing of kind Job with its type, time, boat, crew and no
 
     $job = boatJob($setup);
 
-    expect($job->kind)->toBe(SailingKind::Job)
-        ->and($job->job_type)->toBe(BoatJobType::Maintenance)
+    expect($job->kind)->toBe(RunKind::Job)
+        ->and($job->job_type)->toBe(RunJobType::Maintenance)
         ->and([$job->leaves_at, $job->arrives_at, $job->direction, $job->transport_departure_id])->toBe(['16:00:00', null, null, null])
         ->and($job->vehicle_id)->toBe($setup['spare']->id)
         ->and($job->note)->toBe('Engine service')
@@ -78,7 +78,7 @@ test('staff add, edit and delete a job on the board, and Other needs a note', fu
 
     $this->put(route('boats.jobs.update', [$code, $job->id]), jobBody($setup, ['job_type' => 'maintenance', 'leaves_at' => '15:30', 'note' => '']))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Boat job saved.']);
-    expect([$job->refresh()->job_type, $job->leaves_at, $job->note])->toBe([BoatJobType::Maintenance, '15:30:00', null]);
+    expect([$job->refresh()->job_type, $job->leaves_at, $job->note])->toBe([RunJobType::Maintenance, '15:30:00', null]);
 
     $this->delete(route('boats.jobs.destroy', [$code, $job->id]))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Boat job deleted.']);
@@ -101,7 +101,7 @@ test('Done records who and when, a repeat changes nothing, and a done job cannot
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'This job is done. Untick Done first.']);
     $this->delete(route('boats.jobs.destroy', [$code, $job->id]))
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'This job is done. Untick Done first.']);
-    expect($job->refresh()->job_type)->toBe(BoatJobType::Maintenance)
+    expect($job->refresh()->job_type)->toBe(RunJobType::Maintenance)
         ->and(Activity::query()->where('event', 'boat_job.saved')->count())->toBe(1);
 
     app(SetBoatJobDone::class)($setup['owner'], $job, false);
@@ -120,13 +120,13 @@ test('a past date is read only for jobs except Done, and an unavailable boat is 
     $save = app(SaveBoatJob::class);
     $crew = new SailingData(boatId: $setup['spare']->id);
 
-    expect($save($setup['owner'], $setup['property'], $past, BoatJobType::Diesel, '09:00', null, $crew)->refusal)->toBe('date_closed')
-        ->and($save($setup['owner'], $setup['property'], $setup['date'], BoatJobType::Diesel, '09:00', null, $crew, $job)->refusal)->toBe('date_closed')
+    expect($save($setup['owner'], $setup['property'], $past, RunJobType::Diesel, '09:00', null, $crew)->refusal)->toBe('date_closed')
+        ->and($save($setup['owner'], $setup['property'], $setup['date'], RunJobType::Diesel, '09:00', null, $crew, $job)->refusal)->toBe('date_closed')
         ->and(app(DeleteBoatJob::class)($setup['owner'], $job)->refusal)->toBe('date_closed')
         ->and(app(SetBoatJobDone::class)($setup['owner'], $job, true)->isRefused())->toBeFalse();
 
     $setup['spare']->update(['active' => false]);
-    expect($save($setup['owner'], $setup['property'], $setup['date'], BoatJobType::Diesel, '09:00', null, $crew)->refusal)->toBe('boat_unavailable')
+    expect($save($setup['owner'], $setup['property'], $setup['date'], RunJobType::Diesel, '09:00', null, $crew)->refusal)->toBe('boat_unavailable')
         ->and(TransportRun::query()->count())->toBe(1);
 });
 

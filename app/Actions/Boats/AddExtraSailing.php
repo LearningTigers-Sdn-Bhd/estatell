@@ -3,7 +3,7 @@
 namespace App\Actions\Boats;
 
 use App\Data\Boats\SailingData;
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Enums\TransportMode;
 use App\Models\Property;
 use App\Models\TransportRun;
@@ -52,7 +52,7 @@ class AddExtraSailing
                 'mode' => TransportMode::Boat,
                 'property_id' => $property->id,
                 'date' => $date->toDateString(),
-                'kind' => SailingKind::Guests,
+                'kind' => RunKind::Guests,
                 'direction' => $data->direction->value,
                 'leaves_at' => $leavesAt.':00',
                 'arrives_at' => $arrivesAt.':00',

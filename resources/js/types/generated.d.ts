@@ -6688,6 +6688,7 @@ pickupTime: string,
 pax: number,
 flightNumber: string | null,
 note: string | null,
+runId: number | null,
 vehicleId: number | null,
 driverId: number | null,
 };
@@ -6871,7 +6872,6 @@ export type AuditStep = 'claim_business_date' | 'resolve_missed_arrivals' | 'res
 export type AuditStepStatus = 'running' | 'completed' | 'failed';
 export type AuditTrigger = 'scheduled' | 'manual';
 export type BillingMode = 'master_pays' | 'master_pays_all' | 'each_pays';
-export type BoatJobType = 'diesel' | 'linen' | 'supplies' | 'staff' | 'maintenance' | 'other';
 export type BoatMode = 'scheduled' | 'charter' | 'own';
 export type BookableOnlineResult = 'saved' | 'not-available' | 'last-plan';
 export type BookingChangeKind = 'new' | 'cancellation' | 'amendment' | 'no-show';
@@ -7058,7 +7058,8 @@ export type RoomBlockReason = 'maintenance' | 'owner_use' | 'out_of_order' | 'ot
 export type RoomBlockRefusal = 'unavailable' | 'ended' | 'blocked' | 'has_stay';
 export type RoomDayState = 'arriving' | 'in_house' | 'departing' | 'vacant' | 'blocked';
 export type RoutingRuleSource = 'billing_mode' | 'manual';
-export type SailingKind = 'guests' | 'job';
+export type RunJobType = 'diesel' | 'linen' | 'supplies' | 'staff' | 'maintenance' | 'other';
+export type RunKind = 'guests' | 'job';
 export type SellUnit = 'room' | 'bed';
 export type SignInResult = 'succeeded' | 'failed' | 'two_factor_failed' | 'locked_out';
 export type SignInSessionStatus = 'active' | 'idle' | 'signed_out' | 'ended';

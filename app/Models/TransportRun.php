@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Enums\BoatJobType;
-use App\Enums\SailingKind;
+use App\Enums\RunJobType;
+use App\Enums\RunKind;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use Carbon\CarbonImmutable;
@@ -25,14 +25,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $property_id
  * @property TransportMode $mode Boat for a sailing, Road for a van run.
  * @property CarbonImmutable $date
- * @property SailingKind $kind
+ * @property RunKind $kind
  * @property TransportDirection|null $direction
  * @property int|null $transport_departure_id
  * @property string|null $leaves_at Time of day, HH:MM:SS.
  * @property string|null $arrives_at Time of day, HH:MM:SS.
  * @property string|null $pickup_point
  * @property int|null $vehicle_id
- * @property BoatJobType|null $job_type
+ * @property RunJobType|null $job_type
  * @property string|null $note
  * @property CarbonImmutable|null $cancelled_at
  * @property int|null $cancelled_by
@@ -55,9 +55,9 @@ class TransportRun extends Model
         return [
             'mode' => TransportMode::class,
             'date' => 'immutable_date',
-            'kind' => SailingKind::class,
+            'kind' => RunKind::class,
             'direction' => TransportDirection::class,
-            'job_type' => BoatJobType::class,
+            'job_type' => RunJobType::class,
             'cancelled_at' => 'datetime',
             'done_at' => 'datetime',
         ];

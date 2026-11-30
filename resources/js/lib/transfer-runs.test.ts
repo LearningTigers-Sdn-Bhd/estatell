@@ -5,6 +5,7 @@ const transfer = (
     id: number,
     pickupTime: string,
     attributes: Partial<{
+        runId: number | null;
         routeName: string;
         minutes: number | null;
         pax: number;
@@ -14,6 +15,7 @@ const transfer = (
 ) => ({
     id,
     pickupTime,
+    runId: id,
     routeName: 'Airport to hotel',
     minutes: 45,
     pax: 2,
@@ -22,12 +24,13 @@ const transfer = (
     ...attributes,
 });
 
-test('transfers of one van, time and route make one run, with the pax against the seats', () => {
+test('transfers on one stored run make one run, with the pax against the seats', () => {
     const runs = transferRuns(
         [
-            transfer(1, '10:00', { pax: 6 }),
-            transfer(2, '10:00', { pax: 5 }),
-            transfer(3, '10:00', { vehicleId: null }),
+            transfer(1, '10:00', { pax: 6, runId: 10 }),
+            transfer(2, '10:00', { pax: 5, runId: 10 }),
+            transfer(3, '10:00', { vehicleId: null, runId: null }),
+            transfer(4, '10:00', { vehicleId: null, runId: 11 }),
         ],
         [{ id: 1, seats: 10 }],
     ).get(1)!;

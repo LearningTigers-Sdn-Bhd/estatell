@@ -2,7 +2,7 @@
 
 namespace App\Actions\Boats;
 
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Enums\UnitStatus;
 use App\Models\BoatDeparture;
 use App\Models\Property;
@@ -38,7 +38,7 @@ class CancelDepartureDate
                 ->where('property_id', $property->id)
                 ->where('transport_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
-                ->where('kind', SailingKind::Guests->value)
+                ->where('kind', RunKind::Guests->value)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get();

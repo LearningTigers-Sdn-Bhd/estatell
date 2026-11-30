@@ -6,7 +6,7 @@ use App\Actions\Boats\DeleteBoatJob;
 use App\Actions\Boats\SailingResult;
 use App\Actions\Boats\SaveBoatJob;
 use App\Actions\Boats\SetBoatJobDone;
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\SaveBoatJobRequest;
 use App\Models\Property;
@@ -62,7 +62,7 @@ class BoatJobController extends Controller
 
     private function ensureJob(Property $property, TransportRun $job): void
     {
-        abort_unless($job->property_id === $property->id && $job->kind === SailingKind::Job, 404);
+        abort_unless($job->property_id === $property->id && $job->kind === RunKind::Job, 404);
     }
 
     private function respond(SailingResult $result, string $success, SailingRefusals $refusals): RedirectResponse

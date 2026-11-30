@@ -6,7 +6,7 @@ Boats ([01](01-boat-settings.md)–[05](05-boats-board.md)) and [Land transfers]
 
 Transportation is one module on one set of `transport_*` tables. Boats and Land transfers become two **modes** of it.
 
-**Status: in progress, steps 1–9b built** (decided with the owner 2026-11-30, on `refactor/transportation`). Built one step per commit; see [Build order](#build-order). Until a step is built, the docs 01–06 describe what runs.
+**Status: in progress, steps 1–10 built** (decided with the owner 2026-11-30, on `refactor/transportation`). Built one step per commit; see [Build order](#build-order). Until a step is built, the docs 01–06 describe what runs.
 
 ## Decisions
 
@@ -21,7 +21,8 @@ Transportation is one module on one set of `transport_*` tables. Boats and Land 
 | 7   | Prices: **Per person** (scheduled boat, shared van), **Private** (charter, private vehicle), **Included** (in the package), **Own** (own boat, no charge).                                                     |
 | 8   | One list of vehicles (boats and vans) and one list of crew (skippers, crew, drivers). A person can drive in the morning and crew a boat in the afternoon.                                                      |
 | 9   | Behaviour that differs by mode lives in strategy classes (`BoatTransport`, `RoadTransport`), chosen by `TransportMode::strategy()`. For example, a boat sets the room's arrival time; a van does not. Step 11. |
-| 10  | Activities keep their own guides and boats (`facility_guides`, `facility_boats`) for now. Moving them to the shared lists comes with the Facilities redesign.                                                  |
+| 10  | `feat(transportation): run kinds and the Vans board on stored runs`                                                                                                                                            | `SailingKind` and `BoatJobType` become `RunKind` and `RunJobType`; the Vans board groups transfers by their stored run. Done |
+| 10b | `feat(transportation): redesign the Transfers page`                                                                                                                                                            | The run sheet: List and Vans board tabs, a group per van run, the road leg tick and note                                     |
 | 11  | Permissions do not change: `settings.manage` for settings, `reservations.view` and `reservations.manage` for legs, runs and boards.                                                                            |
 | 12  | A **fare** is a Transport charge item, either per guest or once per trip. Each fare picker lists only the fares that fit it, so rate plan inclusions work the same for road as for boat. See [Fares](#fares).  |
 
@@ -94,8 +95,8 @@ unit_transport_leg_add_ons  id, unit_transport_leg_id (cascade), unit_add_on_id 
 | `TransportMode`       | Boat, Road                                         | `strategy()`                                                                                                                                                                                                   |
 | `TransportDirection`  | In, Out                                            | Replaces `BoatDirection` and `TransferDirection` (step 7d). `label(TransportMode)`: "Boat in", "Transfer in"                                                                                                   |
 | `TransportChargeType` | PerPerson, Private, Included, Own                  | The label comes from the mode: Boat "Scheduled boat", "Charter", "Own boat"; Road "Shared", "Private vehicle", "In package". Comes with steps 11–12, which rebuild the request fields and screens that send it |
-| `RunKind`             | Guests, Job                                        | Replaces `SailingKind` (step 10)                                                                                                                                                                               |
-| `RunJobType`          | Diesel, Linen, Supplies, Staff, Maintenance, Other | Replaces `BoatJobType` (step 10)                                                                                                                                                                               |
+| `RunKind`             | Guests, Job                                        | Replaced `SailingKind` (step 10)                                                                                                                                                                               |
+| `RunJobType`          | Diesel, Linen, Supplies, Staff, Maintenance, Other | Replaced `BoatJobType` (step 10)                                                                                                                                                                               |
 
 ## Fares
 
@@ -266,7 +267,7 @@ The screens change after the tables, from step 8.
 | Today                                                            | Transportation                                                                                      |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Settings › Boats (4 tabs), Settings › Transfers (3 tabs)         | Settings › Transportation: Routes (each route has Details and Schedule tabs), Vehicles, Crew, Fares |
-| Front desk › Boat Trips, Front desk › Transfers                  | Front desk › Transportation: Today (every leg by time) and Runs (one card per vehicle)              |
+| Front desk › Boat Trips, Front desk › Transfers                  | Unchanged: two pages, each for its own mode (decided 2026-11-30)                                    |
 | Reservation Boats row and Transfers tab                          | One Transport tab, legs in travel order                                                             |
 | Boat in, Boat out, Transfer in, Transfer out on the booking form | In and Out, each with one or more legs                                                              |
 | Admin Features: Boats, Land transfers                            | Transportation, with Boats and Land transfers ticks                                                 |

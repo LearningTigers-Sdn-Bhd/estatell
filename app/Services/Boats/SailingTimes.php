@@ -2,7 +2,7 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Enums\TransportDirection;
 use App\Models\BoatDeparture;
 use App\Models\TransportRun;
@@ -22,7 +22,7 @@ class SailingTimes
         $own = TransportRun::query()
             ->where('transport_departure_id', $departure->id)
             ->whereDate('date', $date->toDateString())
-            ->where('kind', SailingKind::Guests->value)
+            ->where('kind', RunKind::Guests->value)
             ->orderBy('id')
             ->value($column);
 

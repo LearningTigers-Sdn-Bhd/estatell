@@ -3,7 +3,7 @@
 namespace App\Actions\Boats;
 
 use App\Data\Boats\SailingData;
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\Property;
@@ -50,7 +50,7 @@ class AddSailingBoat
             $exists = TransportRun::query()
                 ->where('transport_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
-                ->where('kind', SailingKind::Guests->value)
+                ->where('kind', RunKind::Guests->value)
                 ->lockForUpdate()
                 ->exists();
 
@@ -62,7 +62,7 @@ class AddSailingBoat
                 'mode' => TransportMode::Boat,
                 'property_id' => $property->id,
                 'date' => $date->toDateString(),
-                'kind' => SailingKind::Guests,
+                'kind' => RunKind::Guests,
                 'direction' => $locked->direction->value,
                 'transport_departure_id' => $locked->id,
                 'vehicle_id' => $data->boatId,

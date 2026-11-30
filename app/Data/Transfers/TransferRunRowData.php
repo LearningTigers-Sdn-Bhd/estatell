@@ -10,7 +10,7 @@ use App\Models\UnitTransfer;
 use Spatie\LaravelData\Data;
 
 /**
- * One transfer on the run sheet. `guest` is the booker's name, or null when the user may not see guests. Load the
+ * One transfer on the run sheet. `runId` is its stored van run, null when it has no van or driver. `guest` is the booker's name, or null when the user may not see guests. Load the
  * transfer with `transportRoute` and `reservationUnit.reservation.booker`.
  */
 class TransferRunRowData extends Data
@@ -31,6 +31,7 @@ class TransferRunRowData extends Data
         public int $pax,
         public ?string $flightNumber,
         public ?string $note,
+        public ?int $runId,
         public ?int $vehicleId,
         public ?int $driverId,
     ) {}
@@ -56,6 +57,7 @@ class TransferRunRowData extends Data
             pax: $unit->adults + $unit->children,
             flightNumber: $transfer->flight_number,
             note: $transfer->note,
+            runId: $transfer->transport_run_id,
             vehicleId: $transfer->transportRun?->vehicle_id,
             driverId: $transfer->transportRun?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id,
         );

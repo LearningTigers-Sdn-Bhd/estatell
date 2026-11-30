@@ -2,7 +2,7 @@
 
 namespace App\Actions\Transfers;
 
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\TransportRun;
@@ -57,7 +57,7 @@ class PlaceTransferOnRun
             'property_id' => $transfer->property_id,
             'mode' => TransportMode::Road,
             'date' => $date,
-            'kind' => SailingKind::Guests,
+            'kind' => RunKind::Guests,
             'direction' => $transfer->direction->value,
             'leaves_at' => $transfer->pickup_time,
             'vehicle_id' => $vehicleId,

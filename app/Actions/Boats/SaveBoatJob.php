@@ -3,8 +3,8 @@
 namespace App\Actions\Boats;
 
 use App\Data\Boats\SailingData;
-use App\Enums\BoatJobType;
-use App\Enums\SailingKind;
+use App\Enums\RunJobType;
+use App\Enums\RunKind;
 use App\Enums\TransportMode;
 use App\Models\Property;
 use App\Models\TransportCrewMember;
@@ -30,7 +30,7 @@ class SaveBoatJob
      * a boat or crew member that cannot be picked (`boat_unavailable`, `in_charge_required`). The request requires the note
      * for Other. Logs `boat_job.saved`. See docs/24-transportation/04-sailings.md#jobs.
      */
-    public function __invoke(User $actor, Property $property, CarbonImmutable $date, BoatJobType $type, string $leavesAt, ?string $note, SailingData $crew, ?TransportRun $job = null): SailingResult
+    public function __invoke(User $actor, Property $property, CarbonImmutable $date, RunJobType $type, string $leavesAt, ?string $note, SailingData $crew, ?TransportRun $job = null): SailingResult
     {
         $date = $job->date ?? $date;
 
@@ -46,7 +46,7 @@ class SaveBoatJob
             if ($job !== null) {
                 $locked = TransportRun::query()
                     ->where('property_id', $property->id)
-                    ->where('kind', SailingKind::Job->value)
+                    ->where('kind', RunKind::Job->value)
                     ->with('crew')
                     ->lockForUpdate()
                     ->find($job->id);
@@ -84,7 +84,7 @@ class SaveBoatJob
                 'mode' => TransportMode::Boat,
                 'property_id' => $property->id,
                 'date' => $date->toDateString(),
-                'kind' => SailingKind::Job,
+                'kind' => RunKind::Job,
             ]);
             $sailing->fill($attributes)->save();
 

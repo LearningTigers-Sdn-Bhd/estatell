@@ -3,10 +3,10 @@
 namespace App\Enums;
 
 /**
- * What a boat job is for: a boat and crew going out without guests. A fixed list; Other with a note covers the rest.
+ * What a job run is for: a vehicle and crew going out without guests. A fixed list; Other with a note covers the rest.
  * See docs/24-transportation/04-sailings.md#jobs.
  */
-enum BoatJobType: string
+enum RunJobType: string
 {
     case Diesel = 'diesel';
     case Linen = 'linen';

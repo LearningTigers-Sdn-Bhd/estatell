@@ -2,7 +2,10 @@
 
 namespace App\Enums;
 
-enum SailingKind: string
+/**
+ * What a run carries: guests, or a job with no guests (boat jobs today). See docs/24-transportation/07-transportation.md#enums.
+ */
+enum RunKind: string
 {
     case Guests = 'guests';
     case Job = 'job';

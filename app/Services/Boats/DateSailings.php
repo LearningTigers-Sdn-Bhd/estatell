@@ -2,7 +2,7 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Models\BoatDeparture;
@@ -47,7 +47,7 @@ class DateSailings
         $stored = $departures->isEmpty() ? collect() : TransportRun::query()
             ->where('property_id', $property->id)
             ->whereDate('date', $day->toDateString())
-            ->where('kind', SailingKind::Guests->value)
+            ->where('kind', RunKind::Guests->value)
             ->whereIn('transport_departure_id', $departures->modelKeys())
             ->with(['boat', 'crew'])
             ->orderBy('id')
@@ -94,7 +94,7 @@ class DateSailings
         return array_values(TransportRun::query()
             ->whereIn('transport_departure_id', $departureIds)
             ->whereDate('date', $date->toDateString())
-            ->where('kind', SailingKind::Guests->value)
+            ->where('kind', RunKind::Guests->value)
             ->whereNotNull('cancelled_at')
             ->distinct()
             ->pluck('transport_departure_id')
@@ -153,7 +153,7 @@ class DateSailings
             ->ofMode(TransportMode::Boat)
             ->where('property_id', $property->id)
             ->whereDate('date', $date->toDateString())
-            ->where('kind', SailingKind::Guests->value)
+            ->where('kind', RunKind::Guests->value)
             ->whereNull('transport_departure_id')
             ->with(['boat', 'crew'])
             ->orderBy('leaves_at')
@@ -186,7 +186,7 @@ class DateSailings
         return TransportRun::query()
             ->where('property_id', $property->id)
             ->whereDate('date', $date->toDateString())
-            ->where('kind', SailingKind::Job->value)
+            ->where('kind', RunKind::Job->value)
             ->with(['boat', 'crew'])
             ->orderBy('leaves_at')
             ->orderBy('id')

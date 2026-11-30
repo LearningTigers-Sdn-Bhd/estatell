@@ -2,7 +2,7 @@
 
 namespace App\Actions\Boats;
 
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Models\Property;
 use App\Models\TransportRun;
 use App\Models\User;
@@ -29,7 +29,7 @@ class DeleteBoatJob
         return DB::transaction(function () use ($actor, $property, $job): SailingResult {
             $locked = TransportRun::query()
                 ->where('property_id', $property->id)
-                ->where('kind', SailingKind::Job->value)
+                ->where('kind', RunKind::Job->value)
                 ->lockForUpdate()
                 ->find($job->id);
 
