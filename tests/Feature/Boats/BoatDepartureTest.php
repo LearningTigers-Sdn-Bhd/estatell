@@ -467,7 +467,7 @@ test('owners can set and update default boat and default crew on departures', fu
         ->assertSessionHasNoErrors();
 
     $departure = BoatDeparture::query()->sole();
-    expect($departure->default_boat_id)->toBe($boat1->id);
+    expect($departure->default_vehicle_id)->toBe($boat1->id);
 
     // Index exposes boats list and departure defaults
     $this->get(route('settings.boats.departures.index', $property->code))
@@ -484,7 +484,7 @@ test('owners can set and update default boat and default crew on departures', fu
         ->assertSessionHasNoErrors();
 
     $departure->refresh();
-    expect($departure->default_boat_id)->toBe($boat2->id);
+    expect($departure->default_vehicle_id)->toBe($boat2->id);
 });
 
 test('a new pick-up point moves the departure to that point\'s route and removes the route it left empty', function () {

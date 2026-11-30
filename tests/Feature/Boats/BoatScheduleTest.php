@@ -121,7 +121,7 @@ test('Cancel trip is refused while guests are booked, then cancels an empty date
 
     expect($sailing->cancelled_at)->not->toBeNull()
         ->and($sailing->cancelled_by)->toBe($setup['owner']->id)
-        ->and($sailing->boat_id)->toBe($setup['boat']->id)
+        ->and($sailing->vehicle_id)->toBe($setup['boat']->id)
         ->and(Activity::query()->where('event', 'boat_sailing.cancelled')->count())->toBe(1);
 
     // A repeat changes nothing and logs nothing.
@@ -301,7 +301,7 @@ test('Change boat on the board puts the trip on the picked boat of the departure
     $code = $setup['property']->code;
     $this->actingAs($setup['owner']);
     $this->post(route('boats.sailings.store', $code), ['boat_departure_id' => $setup['departure']->id, 'date' => '2026-10-20', 'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id, 'assistant_ids' => []])->assertSessionHasNoErrors();
-    $added = TransportRun::query()->where('boat_id', $setup['spare']->id)->sole();
+    $added = TransportRun::query()->where('vehicle_id', $setup['spare']->id)->sole();
     $setUrl = route('reservations.units.boat-trips.set', ['property' => $code, 'reservation' => $trip->reservationUnit->reservation_id, 'unit' => $trip->reservation_unit_id, 'direction' => 'in']);
 
     $this->get(route('boats.index', ['property' => $code, 'date' => '2026-10-20']), ['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'boats/index', 'X-Inertia-Partial-Data' => 'boatPicks', 'X-Inertia-Version' => Inertia\Inertia::getVersion()])
@@ -328,7 +328,7 @@ test('a boat of another departure is refused, and a set without a boat keeps the
     $code = $setup['property']->code;
     $this->actingAs($setup['owner']);
     $this->post(route('boats.sailings.store', $code), ['boat_departure_id' => $setup['departure']->id, 'date' => '2026-10-20', 'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id, 'assistant_ids' => []])->assertSessionHasNoErrors();
-    $added = TransportRun::query()->where('boat_id', $setup['spare']->id)->sole();
+    $added = TransportRun::query()->where('vehicle_id', $setup['spare']->id)->sole();
     $trip->forceFill(['transport_run_id' => $added->id, 'note' => 'Late ferry'])->save();
     $setUrl = route('reservations.units.boat-trips.set', ['property' => $code, 'reservation' => $trip->reservationUnit->reservation_id, 'unit' => $trip->reservation_unit_id, 'direction' => 'in']);
 

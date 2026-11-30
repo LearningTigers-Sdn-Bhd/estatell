@@ -85,5 +85,5 @@ function vanRunPicks(UnitTransfer $transfer): array
 {
     $run = $transfer->fresh()?->transportRun;
 
-    return [$run?->boat_id, $run?->crew->first(fn ($member): bool => (bool) $member->pivot->in_charge)?->id];
+    return [$run?->vehicle_id, $run?->crew->first(fn ($member): bool => (bool) $member->pivot->in_charge)?->id];
 }

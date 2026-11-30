@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $leaves_at Time of day, HH:MM:SS.
  * @property string|null $arrives_at Time of day, HH:MM:SS.
  * @property string|null $pickup_point
- * @property int|null $boat_id
+ * @property int|null $vehicle_id
  * @property BoatJobType|null $job_type
  * @property string|null $note
  * @property CarbonImmutable|null $cancelled_at
@@ -41,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'mode', 'date', 'kind', 'direction', 'transport_departure_id', 'leaves_at', 'arrives_at', 'pickup_point', 'boat_id', 'job_type', 'note', 'cancelled_at', 'cancelled_by', 'done_at', 'done_by'])]
+#[Fillable(['property_id', 'mode', 'date', 'kind', 'direction', 'transport_departure_id', 'leaves_at', 'arrives_at', 'pickup_point', 'vehicle_id', 'job_type', 'note', 'cancelled_at', 'cancelled_by', 'done_at', 'done_by'])]
 class TransportRun extends Model
 {
     /** @use HasFactory<TransportRunFactory> */
@@ -78,13 +78,13 @@ class TransportRun extends Model
     /** @return BelongsTo<TransportVehicle, $this> */
     public function boat(): BelongsTo
     {
-        return $this->belongsTo(TransportVehicle::class);
+        return $this->belongsTo(TransportVehicle::class, 'vehicle_id');
     }
 
     /** @return BelongsTo<TransportVehicle, $this> The same vehicle as `boat()`, named for van runs. */
     public function vehicle(): BelongsTo
     {
-        return $this->belongsTo(TransportVehicle::class, 'boat_id');
+        return $this->belongsTo(TransportVehicle::class, 'vehicle_id');
     }
 
     /** @return HasMany<UnitTransfer, $this> The transfers on this van run. */

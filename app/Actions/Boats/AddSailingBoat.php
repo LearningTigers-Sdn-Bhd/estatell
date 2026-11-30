@@ -65,7 +65,7 @@ class AddSailingBoat
                 'kind' => SailingKind::Guests,
                 'direction' => $locked->direction->value,
                 'transport_departure_id' => $locked->id,
-                'boat_id' => $data->boatId,
+                'vehicle_id' => $data->boatId,
                 'leaves_at' => $data->setsTimes && $data->leavesAt !== null ? substr($data->leavesAt, 0, 5).':00' : null,
                 'arrives_at' => $data->setsTimes && $data->arrivesAt !== null ? substr($data->arrivesAt, 0, 5).':00' : null,
             ]);

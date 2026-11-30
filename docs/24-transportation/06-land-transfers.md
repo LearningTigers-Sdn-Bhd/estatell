@@ -169,7 +169,7 @@ The run sheet for the drivers, as a file. It is **not a page**: staff export it 
 
 ## Vans board
 
-Built 2026-11-25 (Tanini 5.3 and 5.5). A **run** is one van trip: a row of `transport_runs` with mode road, holding the date, direction, pick-up time (`leaves_at`), vehicle (`boat_id`) and driver (in charge in `transport_run_crew`). Stored since 2026-11-30; before that it was worked out from each transfer's vehicle and pick-up time.
+Built 2026-11-25 (Tanini 5.3 and 5.5). A **run** is one van trip: a row of `transport_runs` with mode road, holding the date, direction, pick-up time (`leaves_at`), vehicle (`vehicle_id`) and driver (in charge in `transport_run_crew`). Stored since 2026-11-30; before that it was worked out from each transfer's vehicle and pick-up time.
 
 - **Placing.** `PlaceTransferOnRun` puts a transfer on the run of its date, direction, pick-up time, vehicle and driver, adding the run when there is none, and removes a run left with no transfer. With no vehicle and no driver the transfer is on no run. `AssignTransfer` and `AssignTransferRun` call it, `SetUnitTransfer` calls it when a transfer on a run changes route or time, `ClearUnitTransfer` removes an emptied run, and `SyncTransfersToStay` (called by `ChangeUnitDates`, `ProcessEarlyDeparture` and `CheckOutAsDayUse`) moves transfers to the run of their new date.
 

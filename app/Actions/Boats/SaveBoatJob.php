@@ -65,7 +65,7 @@ class SaveBoatJob
                 $crew->boatId,
                 $crew->inChargeId,
                 $assistants,
-                $locked?->boat_id,
+                $locked?->vehicle_id,
                 $locked === null ? [] : array_values($locked->crew->map(fn (TransportCrewMember $member): int => $member->id)->all()),
             );
 
@@ -76,7 +76,7 @@ class SaveBoatJob
             $attributes = [
                 'job_type' => $type->value,
                 'leaves_at' => substr($leavesAt, 0, 5).':00',
-                'boat_id' => $crew->boatId,
+                'vehicle_id' => $crew->boatId,
                 'note' => filled($note) ? trim((string) $note) : null,
             ];
 

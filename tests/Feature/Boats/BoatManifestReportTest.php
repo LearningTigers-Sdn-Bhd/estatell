@@ -444,7 +444,7 @@ test('a printed row names its guest, agent, pax, boat, crew and tick', function 
     [$manager, $property] = manifestSetup();
     $boat = TransportVehicle::factory()->boat()->create(['property_id' => $property->id, 'name' => 'SA10716']);
     $departure = manifestDeparture($property, TransportDirection::In, '09:00:00', '09:45:00');
-    $sailing = TransportRun::factory()->forDeparture($departure)->create(['date' => '2026-10-20', 'boat_id' => $boat->id]);
+    $sailing = TransportRun::factory()->forDeparture($departure)->create(['date' => '2026-10-20', 'vehicle_id' => $boat->id]);
     $sailing->crew()->attach(TransportCrewMember::factory()->for($property)->create(['name' => 'Awang'])->id, ['in_charge' => true]);
     $sailing->crew()->attach(TransportCrewMember::factory()->for($property)->create(['name' => 'Daus'])->id, ['in_charge' => false]);
     $trip = manifestTrip($property, manifestUnit($property), TransportDirection::In, $departure);

@@ -25,13 +25,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string|null $pickup_point
  * @property int|null $seats
  * @property int|null $charge_item_id The fare.
- * @property int|null $default_boat_id Default boat from settings.
+ * @property int|null $default_vehicle_id Default boat from settings.
  * @property bool $active
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read int $departures Set by a selectRaw alias of count(*) in BoatFareUsage.
  */
-#[Fillable(['transport_route_id', 'direction', 'leaves_at', 'arrives_at', 'pickup_point', 'seats', 'charge_item_id', 'default_boat_id', 'active'])]
+#[Fillable(['transport_route_id', 'direction', 'leaves_at', 'arrives_at', 'pickup_point', 'seats', 'charge_item_id', 'default_vehicle_id', 'active'])]
 class BoatDeparture extends Model
 {
     /** @use HasFactory<BoatDepartureFactory> */
@@ -70,7 +70,7 @@ class BoatDeparture extends Model
     /** @return BelongsTo<TransportVehicle, $this> */
     public function defaultBoat(): BelongsTo
     {
-        return $this->belongsTo(TransportVehicle::class, 'default_boat_id');
+        return $this->belongsTo(TransportVehicle::class, 'default_vehicle_id');
     }
 
     /**

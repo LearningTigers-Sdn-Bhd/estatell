@@ -70,7 +70,7 @@ test('the first change stores the main sailing with the copied boat and crew', f
     $sailing = TransportRun::query()->sole();
 
     expect($result->isRefused())->toBeFalse()
-        ->and($sailing->boat_id)->toBe($setup['spare']->id)
+        ->and($sailing->vehicle_id)->toBe($setup['spare']->id)
         ->and($sailing->transport_departure_id)->toBe($setup['departure']->id)
         ->and($sailing->date->toDateString())->toBe('2026-10-20')
         ->and($sailing->crew->pluck('name')->all())->toBe(['Din', 'Razak'])
@@ -78,7 +78,7 @@ test('the first change stores the main sailing with the copied boat and crew', f
         ->and(Activity::query()->where('event', 'boat_sailing.saved')->count())->toBe(1);
 
     // A later change of the timetable default does not touch the stored sailing.
-    $setup['departure']->update(['default_boat_id' => $setup['boat']->id]);
+    $setup['departure']->update(['default_vehicle_id' => $setup['boat']->id]);
     $setup['departure']->crew()->detach();
 
     expect(sailingMain($setup)->boat->name)->toBe('MV Sand Bay 2')
@@ -96,7 +96,7 @@ test('only the crew changes: the boat is copied, and a save that changes nothing
     app(SaveSailing::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['boat']->id, inChargeId: $setup['razak']->id));
     $sailing = TransportRun::query()->sole();
 
-    expect($sailing->boat_id)->toBe($setup['boat']->id)
+    expect($sailing->vehicle_id)->toBe($setup['boat']->id)
         ->and($sailing->crew->pluck('name')->all())->toBe(['Razak'])
         ->and(app(SaveSailing::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['boat']->id, inChargeId: $setup['razak']->id))->sailing->is($sailing))->toBeTrue()
         ->and(Activity::query()->where('event', 'boat_sailing.saved')->count())->toBe(1);
@@ -111,10 +111,10 @@ test('adding a boat stores the main sailing first and the new sailing is the sec
 
     expect($result->isRefused())->toBeFalse()
         ->and($sailings)->toHaveCount(2)
-        ->and($sailings[0]->boat_id)->toBe($setup['boat']->id)
+        ->and($sailings[0]->vehicle_id)->toBe($setup['boat']->id)
         ->and($sailings[0]->crew->pluck('name')->all())->toBe(['Din', 'Razak'])
         ->and($sailings[1]->is($result->sailing))->toBeTrue()
-        ->and($sailings[1]->boat_id)->toBe($setup['spare']->id)
+        ->and($sailings[1]->vehicle_id)->toBe($setup['spare']->id)
         ->and(array_map(fn ($view) => $view->isMain, $views))->toBe([true, false])
         ->and(Activity::query()->where('event', 'boat_sailing.boat_added')->count())->toBe(1);
 });

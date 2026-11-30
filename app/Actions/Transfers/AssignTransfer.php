@@ -23,7 +23,7 @@ class AssignTransfer
         return DB::transaction(function () use ($actor, $transfer, $vehicleId, $driverId): UnitTransferResult {
             $locked = UnitTransfer::query()->with(['reservationUnit.reservation', 'transportRun.crew'])->lockForUpdate()->findOrFail($transfer->id);
             $run = $locked->transportRun;
-            $currentVehicleId = $run?->boat_id;
+            $currentVehicleId = $run?->vehicle_id;
             $currentDriverId = $run?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id;
 
             if ($vehicleId !== null && $vehicleId !== $currentVehicleId

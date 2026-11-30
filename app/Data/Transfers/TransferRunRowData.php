@@ -56,7 +56,7 @@ class TransferRunRowData extends Data
             pax: $unit->adults + $unit->children,
             flightNumber: $transfer->flight_number,
             note: $transfer->note,
-            vehicleId: $transfer->transportRun?->boat_id,
+            vehicleId: $transfer->transportRun?->vehicle_id,
             driverId: $transfer->transportRun?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id,
         );
     }

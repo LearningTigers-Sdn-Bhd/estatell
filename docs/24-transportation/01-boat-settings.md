@@ -17,7 +17,7 @@ transport_departures  id, property_id, transport_route_id → transport_routes (
                  leaves_at time, arrives_at time,
                  pickup_point text null, seats int null,
                  charge_item_id null → charge_items (the fare, restrict),
-                 default_boat_id null → transport_vehicles (null on delete),
+                 default_vehicle_id null → transport_vehicles (null on delete),
                  active (default true), timestamps
                  UNIQUE (transport_route_id, direction, leaves_at)
                  CHECK arrives_at > leaves_at

@@ -41,7 +41,7 @@ class BoatJobData extends Data
             leavesAt: substr((string) $job->leaves_at, 0, 5),
             jobType: $job->job_type->value,
             jobLabel: $job->job_type->label(),
-            boatId: $job->boat_id,
+            boatId: $job->vehicle_id,
             boat: $job->boat?->name,
             inChargeId: $inCharge?->id,
             inCharge: $inCharge?->name,

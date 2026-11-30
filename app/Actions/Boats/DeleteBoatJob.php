@@ -52,7 +52,7 @@ class DeleteBoatJob
                     'boat_sailing_id' => $locked->id,
                     'date' => $locked->date->toDateString(),
                     'job_type' => $locked->job_type?->value,
-                    'boat_id' => $locked->boat_id,
+                    'boat_id' => $locked->vehicle_id,
                 ])
                 ->log('Boat job deleted');
 

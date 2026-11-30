@@ -34,6 +34,10 @@ class UpdateBoatDeparture
             $setsCrew = array_key_exists('in_charge_id', $attributes) || array_key_exists('assistant_ids', $attributes);
             $inChargeId = Arr::pull($attributes, 'in_charge_id');
             $assistantIds = array_map('intval', Arr::pull($attributes, 'assistant_ids') ?? []);
+
+            if (array_key_exists('default_boat_id', $attributes)) {
+                $attributes['default_vehicle_id'] = Arr::pull($attributes, 'default_boat_id');
+            }
             $oldPropertyTime = substr($boatDeparture->direction->propertyTime($boatDeparture), 0, 5);
 
             $direction = TransportDirection::tryFrom((string) ($attributes['direction'] ?? $boatDeparture->direction->value));
@@ -109,7 +113,7 @@ class UpdateBoatDeparture
             'pickup_point' => $boatDeparture->pickup_point,
             'seats' => $boatDeparture->seats,
             'charge_item_id' => $boatDeparture->charge_item_id,
-            'default_boat_id' => $boatDeparture->default_boat_id,
+            'default_boat_id' => $boatDeparture->default_vehicle_id,
             'active' => $boatDeparture->active,
         ];
     }

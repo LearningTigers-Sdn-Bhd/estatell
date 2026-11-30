@@ -40,7 +40,7 @@ class BoatSailingCrewData extends Data
         return new self(
             key: 'job-'.$job->id,
             time: substr((string) $job->leaves_at, 0, 5),
-            boatId: $job->boat_id,
+            boatId: $job->vehicle_id,
             crewIds: array_values($job->crew->map(fn (TransportCrewMember $member): int => $member->id)->all()),
         );
     }

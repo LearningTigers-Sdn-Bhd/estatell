@@ -71,7 +71,7 @@ class RemoveSailing
                     'boat_sailing_id' => $sailing->id,
                     'boat_departure_id' => $departure->id,
                     'date' => $sailing->date->toDateString(),
-                    'boat_id' => $sailing->boat_id,
+                    'boat_id' => $sailing->vehicle_id,
                 ])
                 ->log('Boat removed from a departure');
 
@@ -114,7 +114,7 @@ class RemoveSailing
                     'boat_sailing_id' => $locked->id,
                     'boat_departure_id' => null,
                     'date' => $locked->date->toDateString(),
-                    'boat_id' => $locked->boat_id,
+                    'boat_id' => $locked->vehicle_id,
                 ])
                 ->log('Extra boat trip removed');
 

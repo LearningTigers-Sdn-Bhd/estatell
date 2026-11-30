@@ -26,6 +26,10 @@ class CreateBoatDeparture
             $inChargeId = Arr::pull($attributes, 'in_charge_id');
             $assistantIds = Arr::pull($attributes, 'assistant_ids') ?? [];
 
+            if (array_key_exists('default_boat_id', $attributes)) {
+                $attributes['default_vehicle_id'] = Arr::pull($attributes, 'default_boat_id');
+            }
+
             $boatDeparture = $property->boatDepartures()->create([
                 'active' => true,
                 ...$attributes,
@@ -55,7 +59,7 @@ class CreateBoatDeparture
             'pickup_point' => $boatDeparture->pickup_point,
             'seats' => $boatDeparture->seats,
             'charge_item_id' => $boatDeparture->charge_item_id,
-            'default_boat_id' => $boatDeparture->default_boat_id,
+            'default_boat_id' => $boatDeparture->default_vehicle_id,
             'active' => $boatDeparture->active,
         ];
     }

@@ -42,7 +42,7 @@ class PlaceTransferOnRun
             ->whereDate('date', $date)
             ->where('direction', $transfer->direction->value)
             ->where('leaves_at', $transfer->pickup_time)
-            ->when($vehicleId === null, fn ($query) => $query->whereNull('boat_id'), fn ($query) => $query->where('boat_id', $vehicleId))
+            ->when($vehicleId === null, fn ($query) => $query->whereNull('vehicle_id'), fn ($query) => $query->where('vehicle_id', $vehicleId))
             ->with('crew')
             ->orderBy('id')
             ->get();
@@ -60,7 +60,7 @@ class PlaceTransferOnRun
             'kind' => SailingKind::Guests,
             'direction' => $transfer->direction->value,
             'leaves_at' => $transfer->pickup_time,
-            'boat_id' => $vehicleId,
+            'vehicle_id' => $vehicleId,
         ]);
 
         if ($driverId !== null) {

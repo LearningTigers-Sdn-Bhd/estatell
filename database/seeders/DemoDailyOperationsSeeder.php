@@ -207,7 +207,7 @@ class DemoDailyOperationsSeeder extends Seeder
             ]);
 
         foreach ($departures as $index => $departure) {
-            if ($departure->default_boat_id !== null) {
+            if ($departure->default_vehicle_id !== null) {
                 continue;
             }
 

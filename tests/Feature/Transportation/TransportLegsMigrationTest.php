@@ -142,3 +142,23 @@ test('the migration renames the departure column on legs and runs, keeping every
         ->and($trip->fresh()?->boatDeparture?->id)->toBe($setup['departure']->id)
         ->and($sailing->fresh()?->boatDeparture?->id)->toBe($setup['departure']->id);
 });
+
+test('the migration renames the vehicle columns on runs and departures, keeping every value', function () {
+    $setup = sailingSetup();
+    $setup['departure']->update(['default_vehicle_id' => $setup['boat']->id]);
+    $sailing = TransportRun::factory()->forDeparture($setup['departure'])->create(['vehicle_id' => $setup['spare']->id]);
+
+    atTransportMigration('2026_11_30_042855_rename_vehicle_columns_on_runs_and_departures', function ($migration) use ($sailing, $setup) {
+        $migration->down();
+
+        expect(DB::table('transport_runs')->where('id', $sailing->id)->value('boat_id'))->toBe($setup['spare']->id)
+            ->and(DB::table('transport_departures')->where('id', $setup['departure']->id)->value('default_boat_id'))->toBe($setup['boat']->id);
+
+        $migration->up();
+    });
+
+    expect(Schema::hasColumn('transport_runs', 'boat_id'))->toBeFalse()
+        ->and($sailing->fresh()?->boat?->id)->toBe($setup['spare']->id)
+        ->and($sailing->fresh()?->vehicle?->id)->toBe($setup['spare']->id)
+        ->and($setup['departure']->fresh()?->defaultBoat?->id)->toBe($setup['boat']->id);
+});

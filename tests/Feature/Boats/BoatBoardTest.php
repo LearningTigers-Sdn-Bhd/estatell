@@ -198,7 +198,7 @@ test('Change boat and crew saves the main sailing through SaveSailing, and a ref
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Boat and crew saved.']);
     $sailing = TransportRun::query()->where('transport_departure_id', $setup['departure']->id)->sole();
 
-    expect($sailing->boat_id)->toBe($setup['spare']->id)
+    expect($sailing->vehicle_id)->toBe($setup['spare']->id)
         ->and($sailing->crew->pluck('name')->all())->toBe(['Razak', 'Din']);
 
     $this->put(route('boats.sailings.save', $code), ['boat_departure_id' => $setup['departure']->id, 'boat_sailing_id' => $sailing->id, 'date' => '2026-10-20', 'boat_id' => $off->id, 'assistant_ids' => []])
@@ -206,7 +206,7 @@ test('Change boat and crew saves the main sailing through SaveSailing, and a ref
     $this->put(route('boats.sailings.save', $code), ['boat_departure_id' => $setup['departure']->id, 'boat_sailing_id' => $sailing->id, 'date' => '2026-10-20', 'boat_id' => $setup['boat']->id, 'in_charge_id' => '', 'assistant_ids' => [$setup['din']->id]])
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Pick who is in charge first.']);
 
-    expect($sailing->refresh()->boat_id)->toBe($setup['spare']->id);
+    expect($sailing->refresh()->vehicle_id)->toBe($setup['spare']->id);
 });
 
 test('Add boat adds a second sailing and needs a boat, Remove boat refuses guests, and Default goes back to the timetable', function () {

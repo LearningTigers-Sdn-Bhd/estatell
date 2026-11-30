@@ -31,7 +31,7 @@ class TransportRunFactory extends Factory
             'leaves_at' => null,
             'arrives_at' => null,
             'mode' => TransportMode::Boat,
-            'boat_id' => null,
+            'vehicle_id' => null,
         ];
     }
 

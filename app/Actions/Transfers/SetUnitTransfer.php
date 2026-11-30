@@ -89,7 +89,7 @@ class SetUnitTransfer
         if ($existing?->transportRun !== null) {
             ($this->placeOnRun)(
                 $transfer,
-                $existing->transportRun->boat_id,
+                $existing->transportRun->vehicle_id,
                 $existing->transportRun->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id,
             );
         }

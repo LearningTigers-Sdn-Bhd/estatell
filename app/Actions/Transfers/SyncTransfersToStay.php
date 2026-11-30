@@ -30,7 +30,7 @@ class SyncTransfersToStay
 
             ($this->placeOnRun)(
                 $transfer,
-                $run?->boat_id,
+                $run?->vehicle_id,
                 $run?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id,
             );
         }

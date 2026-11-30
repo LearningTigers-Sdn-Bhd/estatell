@@ -99,7 +99,7 @@ class SaveSailing
 
             $stored ??= ($this->storeMainSailing)($locked, $date);
 
-            $stored->boat_id = $data->boatId;
+            $stored->vehicle_id = $data->boatId;
             $stored->fill($times);
             $stored->save();
 

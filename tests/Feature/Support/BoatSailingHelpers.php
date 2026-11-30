@@ -42,7 +42,7 @@ function sailingSetup(): array
     $spare = TransportVehicle::factory()->boat()->for($property)->create(['name' => 'MV Sand Bay 2', 'seats' => 8]);
     $din = TransportCrewMember::factory()->for($property)->create(['name' => 'Din']);
     $razak = TransportCrewMember::factory()->for($property)->create(['name' => 'Razak']);
-    $departure = BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20, 'default_boat_id' => $boat->id]);
+    $departure = BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20, 'default_vehicle_id' => $boat->id]);
     $departure->crew()->attach($din->id, ['in_charge' => true]);
     $departure->crew()->attach($razak->id, ['in_charge' => false]);
     $other = BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '11:00', 'arrives_at' => '11:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20]);

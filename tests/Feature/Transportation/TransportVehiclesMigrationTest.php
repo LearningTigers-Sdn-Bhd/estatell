@@ -16,7 +16,7 @@ test('the migration copies boats and vans into one table, keeps boat ids and mov
     $property = $fixture['property'];
     $boat = TransportVehicle::factory()->boat()->for($property)->create(['name' => 'MV Kina 1', 'registration' => 'TRF 1234', 'seats' => 20]);
     $van = TransportVehicle::factory()->road()->for($property)->create(['name' => 'Van 1', 'registration' => 'SA 1234 B', 'seats' => 10]);
-    $departure = BoatDeparture::factory()->for($property)->create(['default_boat_id' => $boat->id]);
+    $departure = BoatDeparture::factory()->for($property)->create(['default_vehicle_id' => $boat->id]);
     $transfer = UnitTransfer::factory()->create([
         'property_id' => $property->id,
         'reservation_unit_id' => $fixture['unit']->id,
@@ -48,7 +48,7 @@ test('the migration copies boats and vans into one table, keeps boat ids and mov
         ->and($copiedVan->registration)->toBe('SA 1234 B')
         ->and($copiedVan->seats)->toBe(10)
         ->and(vanRunPicks(movedTransfer($transfer))[0])->toBe($copiedVan->id)
-        ->and($departure->fresh()?->default_boat_id)->toBe($boat->id);
+        ->and($departure->fresh()?->default_vehicle_id)->toBe($boat->id);
 });
 
 test('a boat and a van may share a name, but two vehicles of one mode may not', function () {

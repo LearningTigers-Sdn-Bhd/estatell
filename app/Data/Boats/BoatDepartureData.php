@@ -54,7 +54,7 @@ class BoatDepartureData extends Data
             seats: $boatDeparture->seats,
             chargeItemId: $boatDeparture->charge_item_id,
             fare: $boatDeparture->chargeItem === null ? null : BoatFareData::fromModel($boatDeparture->chargeItem),
-            defaultBoatId: $boatDeparture->default_boat_id,
+            defaultBoatId: $boatDeparture->default_vehicle_id,
             defaultBoatName: $boatDeparture->defaultBoat?->name,
             inChargeId: $boatDeparture->crew->first(fn ($member) => (bool) $member->pivot->in_charge)?->id,
             assistantIds: array_values($boatDeparture->crew->reject(fn ($member) => (bool) $member->pivot->in_charge)->map(fn ($member): int => $member->id)->all()),

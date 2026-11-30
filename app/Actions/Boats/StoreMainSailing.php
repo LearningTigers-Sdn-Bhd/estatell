@@ -26,7 +26,7 @@ class StoreMainSailing
             'kind' => SailingKind::Guests,
             'direction' => $departure->direction->value,
             'transport_departure_id' => $departure->id,
-            'boat_id' => $departure->default_boat_id,
+            'vehicle_id' => $departure->default_vehicle_id,
         ]);
 
         $crew = $departure->crew()->get();

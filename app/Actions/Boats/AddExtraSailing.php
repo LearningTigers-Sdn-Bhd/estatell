@@ -57,7 +57,7 @@ class AddExtraSailing
                 'leaves_at' => $leavesAt.':00',
                 'arrives_at' => $arrivesAt.':00',
                 'pickup_point' => filled($data->pickupPoint) ? trim((string) $data->pickupPoint) : null,
-                'boat_id' => $data->boatId,
+                'vehicle_id' => $data->boatId,
             ]);
 
             ($this->syncCrew)($sailing, $data->inChargeId, $assistants);
