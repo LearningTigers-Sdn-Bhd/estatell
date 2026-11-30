@@ -11,12 +11,24 @@ use Symfony\Component\HttpFoundation\Response;
 class LoginResponse implements LoginResponseContract
 {
     /**
+     * Flashed for one request: the intended URL sign-in sends the user to. A 403 or 404 on that URL sends the user
+     * home instead of an error page (see bootstrap/app.php and docs/01-platform/01-platform-admins.md).
+     */
+    public const string LANDING_SESSION_KEY = 'login.landing';
+
+    /**
      * Send admins to /admin, partners to /partner, company users to /portal and staff to the Fortify home, unless an intended URL was stored.
      *
      * @param  Request  $request
      */
     public function toResponse($request): Response
     {
+        $intended = $request->session()->get('url.intended');
+
+        if (is_string($intended)) {
+            $request->session()->flash(self::LANDING_SESSION_KEY, $intended);
+        }
+
         if ($request->wantsJson()) {
             return $this->jsonResponse();
         }

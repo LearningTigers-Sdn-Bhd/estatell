@@ -39,6 +39,7 @@ use App\Http\Middleware\ResolvePosActor;
 use App\Http\Middleware\TrackOnboardingActivity;
 use App\Http\Middleware\TrackSignInActivity;
 use App\Http\Responses\ApiError;
+use App\Http\Responses\LoginResponse;
 use App\Models\Property;
 use App\Services\Pos\PosTerminal;
 use Illuminate\Foundation\Application;
@@ -170,6 +171,14 @@ return Application::configure(basePath: dirname(__DIR__))
                 || ! in_array($status, [403, 404, 419, 500, 503], true)
                 || ($status === 500 && app()->environment('local'))) {
                 return null;
+            }
+
+            // A stale intended URL (an expired link, another user's page) refused right after sign-in: go home instead.
+            if (in_array($status, [403, 404], true) && $request->isMethod('GET') && $request->hasSession()
+                && $request->session()->get(LoginResponse::LANDING_SESSION_KEY) === $request->fullUrl()) {
+                Inertia::flash('toast', ['type' => 'info', 'message' => __('You cannot open that page, so we opened your home page.')]);
+
+                return redirect()->route('home.redirect');
             }
 
             $recoveryUrl = route('home.redirect', absolute: false);

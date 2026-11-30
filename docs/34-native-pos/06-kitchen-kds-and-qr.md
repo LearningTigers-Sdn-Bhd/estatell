@@ -6,8 +6,8 @@
 
 | Part                                                                        | State                                                          |
 | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `pos_kitchen_stations`, `kitchen_station_id` on categories, items and lines | Built                                                          |
-| Routing: item station, else category station; combo parents route nowhere   | Built (`KitchenDisplay::stationIdFor`)                         |
+| `pos_kitchen_stations`, `pos_kitchen_routes`, `kitchen_station_id` on lines | Built                                                          |
+| Routing per outlet: item, else category; combo parents route nowhere        | Built (`KitchenDisplay::stationIdFor`)                         |
 | Web KDS: Kitchen, Window and All day views, Bump, Recall, Served            | Built (`pos/kds`)                                              |
 | Version polling (`/kds/{station}/version`, `/ods/{outlet}/version`)         | Built, random token in the cache, not a Redis hash key by hand |
 | Void dockets on the screen (struck through, 30 minutes)                     | Built on screen. Printed void docket not built                 |
@@ -99,13 +99,24 @@ pos_qr_sessions         id, property_id,
 
 _(Phase 3 migration also adds nullable `kitchen_station_id → pos_kitchen_stations (nullOnDelete)` to `pos_categories`, `pos_items`, and `pos_order_lines`.)_
 
+```
+pos_kitchen_routes      id, property_id, pos_outlet_id → pos_outlets (restrict),
+                        pos_category_id → pos_categories (cascade, nullable),
+                        pos_item_id → pos_items (cascade, nullable),
+                        kitchen_station_id → pos_kitchen_stations (cascade), timestamps
+                        CHECK exactly one of pos_category_id, pos_item_id
+                        UNIQUE (pos_outlet_id, pos_category_id), UNIQUE (pos_outlet_id, pos_item_id)
+```
+
+The menu is shared by every outlet, so routing lives per outlet in `pos_kitchen_routes`. Its migration moved the old routing to the outlet of each station. The `kitchen_station_id` columns on `pos_categories` and `pos_items` are no longer read. Each station tab in Kitchen display shows its outlet name.
+
 ## Kitchen stations & ticket routing
 
-Saving a station routing also gives the lines that were already sent (fired, on an open check, with no station) the station of their item or category, so an order sent before the kitchen was set up still reaches its screen (`RouteFiredKitchenLines`). Sending with no station shows a warning toast instead of a plain success.
+Saving routing assigns live, unserved lines that have no station or belong to a station at another outlet (`RouteFiredKitchenLines`). The routing migration also moves active tickets that were assigned to the wrong outlet, or clears the assignment if that outlet still needs a route. The kitchen screens only show tickets from the station's own outlet. Rerouting preserves preparation status and does not deduct stock again. Sending with no station shows a warning toast.
 
 When `FireOrderLines` executes:
 
-1. Non-voided `Draft` lines (matching the fired course) group by resolved `kitchen_station_id` (`item.kitchen_station_id ?? category.kitchen_station_id`).
+1. Non-voided `Draft` lines (matching the fired course) group by the station of the order's outlet (`pos_kitchen_routes`: the item's route, else its category's).
 2. Combo child lines route to each child component's own station with header `"[COMBO: Set Lunch A]"`.
 3. Each station updates its cached Redis version hash (`pos:kds:{station_id}:version`) and (when printing is configured) produces a kitchen docket using `internal_name` when `use_internal_name = true`.
 4. **Void Dockets**: `VoidOrderLine` on any `Fired`/`Preparing`/`Ready` line bumps the station version hash, displays a destructive strikethrough on KDS, and emits a **`*** VOID ***`** docket.

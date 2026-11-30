@@ -109,7 +109,8 @@ class PosOrder extends Model
      */
     public function table(): BelongsTo
     {
-        return $this->belongsTo(PosTable::class, 'pos_table_id');
+        // A removed table stays readable on past checks and QR slips.
+        return $this->belongsTo(PosTable::class, 'pos_table_id')->withTrashed();
     }
 
     /**

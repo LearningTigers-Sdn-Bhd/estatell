@@ -245,16 +245,12 @@ export function CfdIdleView({ state }: { state: CfdState }) {
                 <section className="flex flex-col justify-between gap-10 bg-brand-forest px-8 py-10 text-primary-foreground sm:px-12 lg:px-16 lg:py-14">
                     <div className="flex items-center">
                         {state.propertyLogoUrl !== null ? (
-                            <div className="inline-flex h-16 items-center justify-center rounded-2xl bg-primary-foreground px-5 py-2.5 shadow-xs">
-                                <img
-                                    src={state.propertyLogoUrl}
-                                    alt={state.propertyName}
-                                    width={180}
-                                    height={48}
-                                    fetchPriority="high"
-                                    className="max-h-11 max-w-44 object-contain"
-                                />
-                            </div>
+                            <img
+                                src={state.propertyLogoUrl}
+                                alt={state.propertyName}
+                                fetchPriority="high"
+                                className="h-11 w-auto max-w-44 object-contain"
+                            />
                         ) : (
                             <span className="text-xs font-semibold tracking-wider text-primary-foreground/75 uppercase">
                                 Welcome

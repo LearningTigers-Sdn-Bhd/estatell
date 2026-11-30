@@ -10,6 +10,7 @@ use App\Actions\Pos\HoldOrderCourse;
 use App\Actions\Pos\MergePosOrders;
 use App\Actions\Pos\MovePosOrderItems;
 use App\Actions\Pos\PlaceOrderLine;
+use App\Actions\Pos\RemovePosTable;
 use App\Actions\Pos\SavePosFloor;
 use App\Actions\Pos\SplitOrderLineQuantity;
 use App\Actions\Pos\SplitPosOrder;
@@ -19,6 +20,7 @@ use App\Models\PosOrderDiscount;
 use App\Models\PosTable;
 use App\Models\PosTimeClock;
 use App\Services\Pos\TableFloorState;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/PosOrderSetup.php';
@@ -244,4 +246,41 @@ it('places a line at a course and seat, releases a held line moved to course 1, 
     app(FireOrderLines::class)($s['manager'], $s['property'], $order);
 
     expect($place($line, 2, null)->refusal)->toBe('line_locked')->and($place($line, null, 2)->isRefused())->toBeFalse();
+});
+
+it('removes a table from the floor plan, keeps it on past checks and frees its code', function () {
+    $s = posFloorSetup();
+    $code = $s['property']->code;
+    $order = posTableOrder($s);
+
+    expect(app(RemovePosTable::class)($s['manager'], $s['property'], $s['table'])->refusal)->toBe('table_has_open_check');
+
+    $order->forceFill(['status' => PosOrderStatus::Voided])->save();
+
+    $this->actingAs($s['manager'])->delete(route('settings.pos.tables.destroy', [$code, $s['table']->id]))->assertRedirect();
+
+    expect(PosTable::query()->find($s['table']->id))->toBeNull()
+        ->and($order->fresh()->table?->code)->toBe('A01')
+        ->and(collect(app(TableFloorState::class)->for($s['outlet'])[0]['tables'])->pluck('code'))->not->toContain('A01')
+        ->and(app(CreatePosOrder::class)($s['manager'], $s['property'], $s['shift'], $s['dineIn'], (string) Str::uuid(), 1, null, $s['table'])->refusal)->toBe('table_invalid')
+        ->and(app(RemovePosTable::class)($s['manager'], $s['property'], $s['table'])->refusal)->toBe('table_invalid')
+        ->and(app(BatchCreatePosTables::class)($s['manager'], $s['property'], $s['floor'], 'A', 1, 1, 4)->refusal)->toBeNull();
+
+    $this->actingAs($s['manager'])->delete(route('settings.pos.tables.destroy', [$code, $s['table']->id]))->assertNotFound();
+});
+
+it('keeps historical checks linked when rolling back after a removed table code was reused', function () {
+    $s = posFloorSetup();
+    $order = posTableOrder($s);
+    $order->forceFill(['status' => PosOrderStatus::Voided])->save();
+    app(RemovePosTable::class)($s['manager'], $s['property'], $s['table']);
+    app(BatchCreatePosTables::class)($s['manager'], $s['property'], $s['floor'], 'A', 1, 1, 4);
+    $replacement = PosTable::query()->where('pos_floor_id', $s['floor']->id)->where('code', 'A01')->sole();
+
+    (require database_path('migrations/2026_11_30_090000_add_deleted_at_to_pos_tables.php'))->down();
+
+    $this->assertDatabaseHas('pos_orders', ['id' => $order->id, 'pos_table_id' => $s['table']->id]);
+    $this->assertDatabaseHas('pos_tables', ['id' => $replacement->id, 'code' => 'A01', 'active' => true]);
+    $this->assertDatabaseHas('pos_tables', ['id' => $s['table']->id, 'active' => false]);
+    expect(DB::table('pos_tables')->where('id', $s['table']->id)->value('code'))->not->toBe('A01');
 });

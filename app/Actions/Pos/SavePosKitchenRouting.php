@@ -4,6 +4,7 @@ namespace App\Actions\Pos;
 
 use App\Models\PosCategory;
 use App\Models\PosItem;
+use App\Models\PosKitchenRoute;
 use App\Models\PosKitchenStation;
 use App\Models\PosOutlet;
 use App\Models\Property;
@@ -11,8 +12,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Route categories and items to kitchen stations. An item with no station uses its category's; with neither, its fired
- * lines show on no display. Each id must be of this property, and each station of this outlet (`station_invalid`). A
+ * Route categories and items to the kitchen stations of one outlet; other outlets keep their own routing. An item with no
+ * station uses its category's; with neither, its fired lines show on no display. Each id must be of this property, and each station of this outlet (`station_invalid`). A
  * refusal writes nothing. See docs/34-native-pos/06-kitchen-kds-and-qr.md#kitchen-stations--ticket-routing.
  */
 class SavePosKitchenRouting
@@ -39,15 +40,8 @@ class SavePosKitchenRouting
                 return PosActionResult::refused('station_invalid');
             }
 
-            foreach ($categoryStations as $categoryId => $stationId) {
-                PosCategory::query()->where('property_id', $property->id)->whereKey((int) $categoryId)
-                    ->update(['kitchen_station_id' => $stationId === null ? null : (int) $stationId]);
-            }
-
-            foreach ($itemStations as $itemId => $stationId) {
-                PosItem::query()->where('property_id', $property->id)->whereKey((int) $itemId)
-                    ->update(['kitchen_station_id' => $stationId === null ? null : (int) $stationId]);
-            }
+            $this->saveRoutes($property, $outlet, PosCategory::class, 'pos_category_id', $categoryStations);
+            $this->saveRoutes($property, $outlet, PosItem::class, 'pos_item_id', $itemStations);
 
             // Lines sent before this routing existed now reach the screen of their station.
             ($this->routeFiredKitchenLines)($outlet);
@@ -58,5 +52,24 @@ class SavePosKitchenRouting
 
             return PosActionResult::saved($outlet);
         });
+    }
+
+    /**
+     * @param  class-string<PosCategory|PosItem>  $target
+     * @param  array<int|string, int|null>  $stations
+     */
+    private function saveRoutes(Property $property, PosOutlet $outlet, string $target, string $column, array $stations): void
+    {
+        $owned = $target::query()->where('property_id', $property->id)->whereKey(array_keys($stations))->pluck('id');
+
+        foreach ($owned as $id) {
+            $key = ['property_id' => $property->id, 'pos_outlet_id' => $outlet->id, $column => $id];
+
+            if ($stations[$id] === null) {
+                PosKitchenRoute::query()->where($key)->delete();
+            } else {
+                PosKitchenRoute::query()->updateOrCreate($key, ['kitchen_station_id' => (int) $stations[$id]]);
+            }
+        }
     }
 }

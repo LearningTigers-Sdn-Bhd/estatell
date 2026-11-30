@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Pos;
 
+use App\Actions\Pos\RemovePosOutletPaymentMethod;
 use App\Actions\Pos\SaveOutletCfdQr;
 use App\Actions\Pos\SavePosOutletPaymentMethod;
 use App\Actions\Pos\SavePosOutletSettings;
@@ -150,6 +151,15 @@ class PosOutletSettingsController extends Controller
             (int) ($request->validated('sort_order') ?? 0),
             $row,
         )->refusal, __('Payment method saved.'));
+
+        return back();
+    }
+
+    public function destroyPaymentMethod(Request $request, Property $property, int $outlet, int $method, RemovePosOutletPaymentMethod $remove): RedirectResponse
+    {
+        $model = PosOutlet::query()->where('property_id', $property->id)->findOrFail($outlet);
+        $row = PosOutletPaymentMethod::query()->where('pos_outlet_id', $model->id)->findOrFail($method);
+        $this->toast($remove($request->user(), $property, $model, $row)->refusal, __('Payment method removed from this outlet.'));
 
         return back();
     }

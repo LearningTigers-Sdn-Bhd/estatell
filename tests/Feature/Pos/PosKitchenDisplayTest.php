@@ -14,10 +14,12 @@ use App\Enums\PosKitchenStatus;
 use App\Enums\PosStationMode;
 use App\Models\PosKitchenStation;
 use App\Models\PosOrder;
+use App\Models\PosOutlet;
 use App\Models\PosVoidReason;
 use App\Models\User;
 use App\Services\Pos\KitchenDisplay;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -285,4 +287,63 @@ it('cooks only what was not refunded, and shows a fully refunded line as void', 
     $this->travel(31)->minutes();
 
     expect($kitchen->tickets($s['hot']))->toBe([]);
+});
+
+it('routes a shared menu to the station of the order outlet, and saving one outlet leaves the other alone', function () {
+    $s = posKitchenSetup();
+    $poolside = PosOutlet::factory()->create(['property_id' => $s['property']->id, 'pos_enabled' => true]);
+    $grill = PosKitchenStation::factory()->create(['property_id' => $s['property']->id, 'pos_outlet_id' => $poolside->id, 'name' => 'Pool Grill']);
+    app(SavePosKitchenRouting::class)($s['manager'], $s['property'], $poolside, [$s['category']->id => $grill->id], []);
+
+    $order = posNewOrder($s);
+    $steak = posAddLine($s, $order, $s['steak']);
+    app(FireOrderLines::class)($s['manager'], $s['property'], $order);
+
+    $away = posNewOrder($s);
+    $awaySteak = posAddLine($s, $away, $s['steak']);
+    $away->forceFill(['pos_outlet_id' => $poolside->id])->save();
+    app(FireOrderLines::class)($s['manager'], $s['property'], $away);
+
+    expect($steak->refresh()->kitchen_station_id)->toBe($s['hot']->id)
+        ->and($awaySteak->refresh()->kitchen_station_id)->toBe($grill->id)
+        ->and(app(BumpKitchenOrder::class)($s['property'], $grill, $away)->isRefused())->toBeFalse();
+
+    $this->actingAs($s['manager'])->get(route('settings.pos.kitchen.index', [$s['property']->code, 'outlet' => $s['outlet']->id]))
+        ->assertInertia(fn (Assert $page) => $page->where('categories', fn ($rows) => collect($rows)->firstWhere('id', $s['category']->id)['stationId'] === $s['hot']->id));
+});
+
+it('hides an old ticket at the wrong outlet and repairs it after the correct outlet saves its route', function () {
+    $s = posKitchenSetup();
+    $other = PosOutlet::factory()->for($s['property'])->create();
+    $wrongStation = PosKitchenStation::factory()->create(['property_id' => $s['property']->id, 'pos_outlet_id' => $other->id]);
+    $order = posPaidKitchenOrder($s);
+    $line = $order->lines()->sole();
+    $firedAt = $line->fired_at;
+    $line->forceFill(['kitchen_station_id' => $wrongStation->id])->save();
+    $display = app(KitchenDisplay::class);
+
+    expect($display->tickets($wrongStation))->toBe([]);
+
+    app(SavePosKitchenRouting::class)($s['manager'], $s['property'], $s['outlet'], [$s['category']->id => $s['hot']->id], []);
+
+    expect($display->tickets($s['hot']))->toHaveCount(1)
+        ->and($line->refresh()->fired_at->equalTo($firedAt))->toBeTrue()
+        ->and(app(BumpKitchenOrder::class)($s['property'], $s['hot'], $order)->isRefused())->toBeFalse();
+});
+
+it('repairs a live misrouted ticket when the existing outlet route is migrated', function () {
+    $s = posKitchenSetup();
+    $other = PosOutlet::factory()->for($s['property'])->create();
+    $wrongStation = PosKitchenStation::factory()->create(['property_id' => $s['property']->id, 'pos_outlet_id' => $other->id]);
+    $order = posPaidKitchenOrder($s);
+    $line = $order->lines()->sole();
+    $line->forceFill(['kitchen_station_id' => $wrongStation->id])->save();
+    $migration = require database_path('migrations/2026_11_30_090100_create_pos_kitchen_routes_table.php');
+    $migration->down();
+    DB::table('pos_categories')->where('id', $s['category']->id)->update(['kitchen_station_id' => $s['hot']->id]);
+
+    $migration->up();
+
+    expect($line->refresh()->kitchen_station_id)->toBe($s['hot']->id)
+        ->and($line->kitchen_status)->toBe(PosKitchenStatus::Fired);
 });
