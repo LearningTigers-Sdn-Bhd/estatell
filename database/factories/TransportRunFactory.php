@@ -6,16 +6,16 @@ use App\Enums\BoatDirection;
 use App\Enums\SailingKind;
 use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
+use App\Models\TransportRun;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
  * A departure sailing on 20 Oct 2026 by default. Pass `boat_departure_id` of a departure of the same property.
  *
- * @extends Factory<BoatSailing>
+ * @extends Factory<TransportRun>
  */
-class BoatSailingFactory extends Factory
+class TransportRunFactory extends Factory
 {
     /**
      * @return array<string, mixed>

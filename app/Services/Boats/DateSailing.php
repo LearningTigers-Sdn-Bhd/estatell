@@ -4,8 +4,8 @@ namespace App\Services\Boats;
 
 use App\Enums\BoatDirection;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRun;
 use App\Models\TransportVehicle;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -26,7 +26,7 @@ final class DateSailing
         public readonly BoatDirection $direction,
         public readonly ?string $pickupPoint,
         public readonly CarbonImmutable $date,
-        public readonly ?BoatSailing $sailing,
+        public readonly ?TransportRun $sailing,
         public readonly bool $isMain,
         public readonly ?TransportVehicle $boat,
         public readonly Collection $crew,

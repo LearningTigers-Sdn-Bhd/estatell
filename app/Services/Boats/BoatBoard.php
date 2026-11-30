@@ -11,9 +11,9 @@ use App\Data\Reports\ReportFilters;
 use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRun;
 use App\Services\Reports\BoatManifestReport;
 use Carbon\CarbonImmutable;
 
@@ -109,7 +109,7 @@ class BoatBoard
         if ($others || ($direction === 'both' && ($groups !== [] || $charter !== [] || $own !== [] || $notSet !== [] || $jobs->isNotEmpty()))) {
             $groups[] = $this->plainGroup('charter', 'charter', BoatMode::Charter->label(), $charter);
             $groups[] = $this->plainGroup('own', 'own', BoatMode::Own->label(), $own);
-            $groups[] = $this->plainGroup('jobs', 'jobs', __('Boat jobs'), [], array_values($jobs->map(fn (BoatSailing $job): BoatJobData => BoatJobData::fromModel($job))->all()));
+            $groups[] = $this->plainGroup('jobs', 'jobs', __('Boat jobs'), [], array_values($jobs->map(fn (TransportRun $job): BoatJobData => BoatJobData::fromModel($job))->all()));
         }
 
         if ($notSet !== []) {
@@ -160,7 +160,7 @@ class BoatBoard
             ->merge($this->dateSailings->extras($property, $date))
             ->reject(fn (DateSailing $sailing): bool => $sailing->cancelled)
             ->map(fn (DateSailing $sailing): BoatSailingCrewData => BoatSailingCrewData::fromSailing($sailing));
-        $jobs = $this->dateSailings->jobs($property, $date)->map(fn (BoatSailing $job): BoatSailingCrewData => BoatSailingCrewData::fromJob($job));
+        $jobs = $this->dateSailings->jobs($property, $date)->map(fn (TransportRun $job): BoatSailingCrewData => BoatSailingCrewData::fromJob($job));
 
         return [...array_values($sailings->all()), ...array_values($jobs->all())];
     }

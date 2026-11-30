@@ -9,8 +9,8 @@ use App\Actions\Boats\SetBoatJobDone;
 use App\Enums\SailingKind;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\SaveBoatJobRequest;
-use App\Models\BoatSailing;
 use App\Models\Property;
+use App\Models\TransportRun;
 use App\Services\Boats\SailingRefusals;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +31,7 @@ class BoatJobController extends Controller
         );
     }
 
-    public function update(SaveBoatJobRequest $request, Property $property, BoatSailing $sailing, SaveBoatJob $saveJob, SailingRefusals $refusals): RedirectResponse
+    public function update(SaveBoatJobRequest $request, Property $property, TransportRun $sailing, SaveBoatJob $saveJob, SailingRefusals $refusals): RedirectResponse
     {
         $this->ensureJob($property, $sailing);
 
@@ -42,14 +42,14 @@ class BoatJobController extends Controller
         );
     }
 
-    public function destroy(Request $request, Property $property, BoatSailing $sailing, DeleteBoatJob $deleteJob, SailingRefusals $refusals): RedirectResponse
+    public function destroy(Request $request, Property $property, TransportRun $sailing, DeleteBoatJob $deleteJob, SailingRefusals $refusals): RedirectResponse
     {
         $this->ensureJob($property, $sailing);
 
         return $this->respond($deleteJob($request->user(), $sailing), __('Boat job deleted.'), $refusals);
     }
 
-    public function done(Request $request, Property $property, BoatSailing $sailing, SetBoatJobDone $setDone): RedirectResponse
+    public function done(Request $request, Property $property, TransportRun $sailing, SetBoatJobDone $setDone): RedirectResponse
     {
         $this->ensureJob($property, $sailing);
 
@@ -60,7 +60,7 @@ class BoatJobController extends Controller
         return back();
     }
 
-    private function ensureJob(Property $property, BoatSailing $job): void
+    private function ensureJob(Property $property, TransportRun $job): void
     {
         abort_unless($job->property_id === $property->id && $job->kind === SailingKind::Job, 404);
     }

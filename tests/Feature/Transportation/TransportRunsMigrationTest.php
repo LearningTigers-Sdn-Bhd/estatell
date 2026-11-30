@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\TransportMode;
-use App\Models\BoatSailing;
+use App\Models\TransportRun;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -10,7 +10,7 @@ require_once __DIR__.'/../Support/TransportMigrationHelpers.php';
 
 test('the migration turns boat sailings into boat runs, keeping their ids and crew', function () {
     $setup = sailingSetup();
-    $sailing = BoatSailing::factory()->forDeparture($setup['departure'])->create(['boat_id' => $setup['spare']->id]);
+    $sailing = TransportRun::factory()->forDeparture($setup['departure'])->create(['boat_id' => $setup['spare']->id]);
     $sailing->crew()->attach($setup['razak']->id, ['in_charge' => true]);
 
     atTransportMigration('2026_11_30_023100_rename_boat_sailings_to_transport_runs', function ($migration) use ($sailing) {

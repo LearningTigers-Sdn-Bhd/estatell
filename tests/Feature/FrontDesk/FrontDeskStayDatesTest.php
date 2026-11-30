@@ -17,7 +17,6 @@ use App\Enums\UnitStatus;
 use App\Events\ReservationChanged;
 use App\Events\StayDatesChanged;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
 use App\Models\FolioLine;
@@ -32,6 +31,7 @@ use App\Models\Room;
 use App\Models\RoomRevenuePolicy;
 use App\Models\RoomType;
 use App\Models\TransactionCode;
+use App\Models\TransportRun;
 use App\Models\UnitAddOn;
 use App\Models\UnitBoatTrip;
 use App\Models\User;
@@ -509,7 +509,7 @@ function datesBoatTrip(array $setup, BoatDirection $direction): UnitBoatTrip
     $departure = BoatDeparture::factory()->for($setup['property'])->create($direction === BoatDirection::In
         ? ['direction' => $direction, 'leaves_at' => '09:00', 'arrives_at' => '09:45']
         : ['direction' => $direction, 'leaves_at' => '08:00', 'arrives_at' => '08:30']);
-    $sailing = BoatSailing::factory()->forDeparture($departure)->create(['date' => $setup['unit']->{$direction->tripDateColumn()}->toDateString()]);
+    $sailing = TransportRun::factory()->forDeparture($departure)->create(['date' => $setup['unit']->{$direction->tripDateColumn()}->toDateString()]);
 
     return UnitBoatTrip::factory()->create([
         'property_id' => $setup['property']->id,
@@ -526,7 +526,7 @@ test('moving the arrival takes the Boat in trip off its sailing and gives the un
     $setup = datesSetup();
     $in = datesBoatTrip($setup, BoatDirection::In);
     $out = datesBoatTrip($setup, BoatDirection::Out);
-    BoatSailing::factory()->forDeparture($in->boatDeparture)->create(['date' => today()->addDays(2)->toDateString(), 'leaves_at' => '10:00:00', 'arrives_at' => '10:45:00']);
+    TransportRun::factory()->forDeparture($in->boatDeparture)->create(['date' => today()->addDays(2)->toDateString(), 'leaves_at' => '10:00:00', 'arrives_at' => '10:45:00']);
 
     expect(changeDates($setup, arrival: today()->addDays(2))->isRefused())->toBeFalse();
 

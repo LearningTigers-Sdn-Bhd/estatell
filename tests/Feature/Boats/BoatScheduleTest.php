@@ -13,7 +13,7 @@ use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\UnitStatus;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
+use App\Models\TransportRun;
 use App\Models\UnitAddOn;
 use App\Models\User;
 use App\Services\Boats\BoatBoard;
@@ -62,7 +62,7 @@ test('Change time moves the unit times, a checked-in guest keeps their time, and
 
     expect($waiting->reservationUnit->refresh()->arrival_time)->toBe('10:00:00')
         ->and($arrived->reservationUnit->refresh()->arrival_time)->toBe('09:45:00')
-        ->and(BoatSailing::query()->sole()->leaves_at)->toBe('09:15:00')
+        ->and(TransportRun::query()->sole()->leaves_at)->toBe('09:15:00')
         ->and(Activity::query()->where('event', 'boat_sailing.saved')->count())->toBe(1);
 
     $this->get(route('boats.index', ['property' => $code, 'date' => '2026-10-20']))
@@ -107,7 +107,7 @@ test('Cancel trip is refused while guests are booked, then cancels an empty date
 
     $this->put($url, ['date' => '2026-10-20', 'cancelled' => true])
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Move the 2 guests first.']);
-    expect(BoatSailing::query()->count())->toBe(0)
+    expect(TransportRun::query()->count())->toBe(0)
         ->and(Activity::query()->where('event', 'boat_sailing.cancelled')->count())->toBe(0);
 
     $this->get(route('boats.index', ['property' => $code, 'date' => '2026-10-20']))
@@ -117,7 +117,7 @@ test('Cancel trip is refused while guests are booked, then cancels an empty date
 
     $this->put($url, ['date' => '2026-10-20', 'cancelled' => true])
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Trip cancelled.']);
-    $sailing = BoatSailing::query()->sole();
+    $sailing = TransportRun::query()->sole();
 
     expect($sailing->cancelled_at)->not->toBeNull()
         ->and($sailing->cancelled_by)->toBe($setup['owner']->id)
@@ -202,7 +202,7 @@ test('an extra trip is added, guests Move to it keeping the fare and taking its 
         'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id, 'assistant_ids' => [],
     ])->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Extra trip added.']);
 
-    $extra = BoatSailing::query()->whereNull('boat_departure_id')->sole();
+    $extra = TransportRun::query()->whereNull('boat_departure_id')->sole();
 
     expect($extra->direction)->toBe(BoatDirection::In)
         ->and($extra->leaves_at)->toBe('13:00:00')
@@ -232,7 +232,7 @@ test('an extra trip is added, guests Move to it keeping the fare and taking its 
 
     $this->delete(route('boats.sailings.destroy', [$code, $extra->id]))
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Move the 2 guests first.']);
-    expect(BoatSailing::query()->whereKey($extra->id)->exists())->toBeTrue();
+    expect(TransportRun::query()->whereKey($extra->id)->exists())->toBeTrue();
 
     // Back to the main sailing, then the empty extra trip can go.
     app(MoveBoatTrips::class)($setup['owner'], $setup['property'], [$trip->id], null, $setup['departure']->id);
@@ -241,7 +241,7 @@ test('an extra trip is added, guests Move to it keeping the fare and taking its 
 
     $this->delete(route('boats.sailings.destroy', [$code, $extra->id]))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Extra trip deleted.']);
-    expect(BoatSailing::query()->whereKey($extra->id)->exists())->toBeFalse();
+    expect(TransportRun::query()->whereKey($extra->id)->exists())->toBeFalse();
 });
 
 test('an extra trip needs a direction and times in order, and the manifest names its group', function () {
@@ -251,7 +251,7 @@ test('an extra trip needs a direction and times in order, and the manifest names
     expect($add(new SailingData(setsTimes: true, leavesAt: '13:00', arrivesAt: '12:00', direction: BoatDirection::In))->refusal)->toBe('times_invalid')
         ->and($add(new SailingData(setsTimes: true, leavesAt: '13:00', arrivesAt: '13:45'))->refusal)->toBe('times_invalid')
         ->and($add(new SailingData(boatId: $setup['spare']->id, setsTimes: true, leavesAt: '13:00', arrivesAt: '13:45', direction: BoatDirection::In, assistantIds: [$setup['razak']->id]))->refusal)->toBe('in_charge_required')
-        ->and(BoatSailing::query()->count())->toBe(0);
+        ->and(TransportRun::query()->count())->toBe(0);
 
     $extra = $add(new SailingData(setsTimes: true, leavesAt: '13:00', arrivesAt: '13:45', direction: BoatDirection::In))->sailing;
     $view = app(DateSailings::class)->extras($setup['property'], $setup['date']);
@@ -270,7 +270,7 @@ test('past dates are closed for time, cancel and extra trips', function () {
     expect(app(SaveSailing::class)($setup['owner'], $setup['departure'], $past, scheduleTimes($setup, '09:15', '10:00'))->refusal)->toBe('date_closed')
         ->and(app(CancelDepartureDate::class)($setup['owner'], $setup['departure'], $past)->refusal)->toBe('date_closed')
         ->and(app(AddExtraSailing::class)($setup['owner'], $setup['property'], $past, new SailingData(setsTimes: true, leavesAt: '13:00', arrivesAt: '13:45', direction: BoatDirection::In))->refusal)->toBe('date_closed')
-        ->and(BoatSailing::query()->count())->toBe(0);
+        ->and(TransportRun::query()->count())->toBe(0);
 
     $this->actingAs($setup['owner'])->put(route('boats.departures.cancel', [$code, $setup['departure']->id]), ['date' => '2026-10-09', 'cancelled' => true])
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'This date is closed. Past dates are read only.']);
@@ -286,11 +286,11 @@ test('only users who manage reservations change the schedule, and another proper
     $this->post(route('boats.sailings.store', $code), ['date' => '2026-10-20', 'direction' => 'in', 'leaves_at' => '13:00', 'arrives_at' => '13:45', 'assistant_ids' => []])->assertForbidden();
 
     $this->actingAs($setup['owner'])->put(route('boats.departures.cancel', [$code, $foreign['departure']->id]), ['date' => '2026-10-20', 'cancelled' => true])->assertNotFound();
-    $extra = BoatSailing::factory()->create(['property_id' => $foreign['property']->id, 'boat_departure_id' => null, 'leaves_at' => '13:00:00', 'arrives_at' => '13:45:00']);
+    $extra = TransportRun::factory()->create(['property_id' => $foreign['property']->id, 'boat_departure_id' => null, 'leaves_at' => '13:00:00', 'arrives_at' => '13:45:00']);
     $this->delete(route('boats.sailings.destroy', [$code, $extra->id]))->assertNotFound();
 
-    expect(BoatSailing::query()->where('property_id', $setup['property']->id)->count())->toBe(0)
-        ->and(BoatSailing::query()->whereKey($extra->id)->exists())->toBeTrue()
+    expect(TransportRun::query()->where('property_id', $setup['property']->id)->count())->toBe(0)
+        ->and(TransportRun::query()->whereKey($extra->id)->exists())->toBeTrue()
         ->and(BoatDeparture::query()->count())->toBeGreaterThan(0);
 });
 
@@ -301,7 +301,7 @@ test('Change boat on the board puts the trip on the picked boat of the departure
     $code = $setup['property']->code;
     $this->actingAs($setup['owner']);
     $this->post(route('boats.sailings.store', $code), ['boat_departure_id' => $setup['departure']->id, 'date' => '2026-10-20', 'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id, 'assistant_ids' => []])->assertSessionHasNoErrors();
-    $added = BoatSailing::query()->where('boat_id', $setup['spare']->id)->sole();
+    $added = TransportRun::query()->where('boat_id', $setup['spare']->id)->sole();
     $setUrl = route('reservations.units.boat-trips.set', ['property' => $code, 'reservation' => $trip->reservationUnit->reservation_id, 'unit' => $trip->reservation_unit_id, 'direction' => 'in']);
 
     $this->get(route('boats.index', ['property' => $code, 'date' => '2026-10-20']), ['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'boats/index', 'X-Inertia-Partial-Data' => 'boatPicks', 'X-Inertia-Version' => Inertia\Inertia::getVersion()])
@@ -328,7 +328,7 @@ test('a boat of another departure is refused, and a set without a boat keeps the
     $code = $setup['property']->code;
     $this->actingAs($setup['owner']);
     $this->post(route('boats.sailings.store', $code), ['boat_departure_id' => $setup['departure']->id, 'date' => '2026-10-20', 'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id, 'assistant_ids' => []])->assertSessionHasNoErrors();
-    $added = BoatSailing::query()->where('boat_id', $setup['spare']->id)->sole();
+    $added = TransportRun::query()->where('boat_id', $setup['spare']->id)->sole();
     $trip->forceFill(['boat_sailing_id' => $added->id, 'note' => 'Late ferry'])->save();
     $setUrl = route('reservations.units.boat-trips.set', ['property' => $code, 'reservation' => $trip->reservationUnit->reservation_id, 'unit' => $trip->reservation_unit_id, 'direction' => 'in']);
 

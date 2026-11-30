@@ -6,8 +6,8 @@ use App\Data\Boats\SailingData;
 use App\Enums\SailingKind;
 use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\SailingChoices;
@@ -47,7 +47,7 @@ class AddSailingBoat
 
         return DB::transaction(function () use ($actor, $property, $departure, $date, $data, $assistants): SailingResult {
             $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
-            $exists = BoatSailing::query()
+            $exists = TransportRun::query()
                 ->where('boat_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
                 ->where('kind', SailingKind::Guests->value)
@@ -58,7 +58,7 @@ class AddSailingBoat
                 ($this->storeMainSailing)($locked, $date);
             }
 
-            $sailing = BoatSailing::query()->create([
+            $sailing = TransportRun::query()->create([
                 'mode' => TransportMode::Boat,
                 'property_id' => $property->id,
                 'date' => $date->toDateString(),

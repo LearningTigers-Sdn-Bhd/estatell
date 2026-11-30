@@ -7,7 +7,7 @@ use App\Enums\BoatJobType;
 use App\Enums\SailingKind;
 use App\Enums\TransportMode;
 use Carbon\CarbonImmutable;
-use Database\Factories\BoatSailingFactory;
+use Database\Factories\TransportRunFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -42,9 +42,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $updated_at
  */
 #[Fillable(['property_id', 'mode', 'date', 'kind', 'direction', 'boat_departure_id', 'leaves_at', 'arrives_at', 'pickup_point', 'boat_id', 'job_type', 'note', 'cancelled_at', 'cancelled_by', 'done_at', 'done_by'])]
-class BoatSailing extends Model
+class TransportRun extends Model
 {
-    /** @use HasFactory<BoatSailingFactory> */
+    /** @use HasFactory<TransportRunFactory> */
     use HasFactory;
 
     protected $table = 'transport_runs';
@@ -98,10 +98,10 @@ class BoatSailing extends Model
     /** @return HasMany<UnitBoatTrip, $this> The trips moved to this sailing. Trips with no sailing are not in it. */
     public function trips(): HasMany
     {
-        return $this->hasMany(UnitBoatTrip::class);
+        return $this->hasMany(UnitBoatTrip::class, 'boat_sailing_id');
     }
 
-    /** @param Builder<BoatSailing> $query */
+    /** @param Builder<TransportRun> $query */
     public function scopeNotCancelled(Builder $query): void
     {
         $query->whereNull('cancelled_at');

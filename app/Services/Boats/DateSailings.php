@@ -5,9 +5,9 @@ namespace App\Services\Boats;
 use App\Enums\SailingKind;
 use App\Enums\UnitStatus;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
 use App\Models\ReservationUnit;
+use App\Models\TransportRun;
 use App\Models\TransportVehicle;
 use App\Models\UnitBoatTrip;
 use Carbon\CarbonImmutable;
@@ -40,7 +40,7 @@ class DateSailings
             ->orderBy('id')
             ->get();
 
-        $stored = $departures->isEmpty() ? collect() : BoatSailing::query()
+        $stored = $departures->isEmpty() ? collect() : TransportRun::query()
             ->where('property_id', $property->id)
             ->whereDate('date', $day->toDateString())
             ->where('kind', SailingKind::Guests->value)
@@ -87,7 +87,7 @@ class DateSailings
             return [];
         }
 
-        return array_values(BoatSailing::query()
+        return array_values(TransportRun::query()
             ->whereIn('boat_departure_id', $departureIds)
             ->whereDate('date', $date->toDateString())
             ->where('kind', SailingKind::Guests->value)
@@ -145,7 +145,7 @@ class DateSailings
      */
     public function extras(Property $property, CarbonInterface $date): array
     {
-        return array_values(BoatSailing::query()
+        return array_values(TransportRun::query()
             ->where('property_id', $property->id)
             ->whereDate('date', $date->toDateString())
             ->where('kind', SailingKind::Guests->value)
@@ -154,7 +154,7 @@ class DateSailings
             ->orderBy('leaves_at')
             ->orderBy('id')
             ->get()
-            ->map(fn (BoatSailing $sailing): DateSailing => new DateSailing(
+            ->map(fn (TransportRun $sailing): DateSailing => new DateSailing(
                 departure: null,
                 direction: $sailing->direction,
                 pickupPoint: $sailing->pickup_point,
@@ -174,11 +174,11 @@ class DateSailings
     /**
      * The boat jobs of the property on the date, by time, with their boat and crew. See docs/24-transportation/04-sailings.md#jobs.
      *
-     * @return Collection<int, BoatSailing>
+     * @return Collection<int, TransportRun>
      */
     public function jobs(Property $property, CarbonInterface $date): Collection
     {
-        return BoatSailing::query()
+        return TransportRun::query()
             ->where('property_id', $property->id)
             ->whereDate('date', $date->toDateString())
             ->where('kind', SailingKind::Job->value)
@@ -235,7 +235,7 @@ class DateSailings
         );
     }
 
-    private function stored(BoatDeparture $departure, BoatSailing $sailing, bool $isMain): DateSailing
+    private function stored(BoatDeparture $departure, TransportRun $sailing, bool $isMain): DateSailing
     {
         $leavesAt = $sailing->leaves_at === null ? substr($departure->leaves_at, 0, 5) : substr($sailing->leaves_at, 0, 5);
         $arrivesAt = $sailing->arrives_at === null ? substr($departure->arrives_at, 0, 5) : substr($sailing->arrives_at, 0, 5);

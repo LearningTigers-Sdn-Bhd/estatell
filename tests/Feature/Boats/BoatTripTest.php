@@ -13,13 +13,13 @@ use App\Enums\DefaultRoleEnum;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\TransportRun;
 use App\Models\UnitAddOn;
 use App\Models\UnitBoatTrip;
 use App\Models\User;
@@ -455,7 +455,7 @@ test('a charter trip adds nothing when no charter charge is set', function () {
 
 test('a departure with a stored sailing but no trips cannot be deleted', function () {
     $fixture = boatTripFixture();
-    BoatSailing::factory()->forDeparture($fixture['out'])->create();
+    TransportRun::factory()->forDeparture($fixture['out'])->create();
 
     $this->actingAs($fixture['owner'])
         ->delete(route('settings.boats.departures.destroy', [$fixture['property']->code, $fixture['out']]))

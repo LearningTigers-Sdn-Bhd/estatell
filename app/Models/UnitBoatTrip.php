@@ -56,10 +56,10 @@ class UnitBoatTrip extends Model
         return $this->belongsTo(BoatDeparture::class);
     }
 
-    /** @return BelongsTo<BoatSailing, $this> */
+    /** @return BelongsTo<TransportRun, $this> */
     public function boatSailing(): BelongsTo
     {
-        return $this->belongsTo(BoatSailing::class);
+        return $this->belongsTo(TransportRun::class);
     }
 
     /** @return HasMany<BoatTripAddOn, $this> The fare add-on rows this trip created. */

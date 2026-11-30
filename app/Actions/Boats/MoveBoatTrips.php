@@ -8,9 +8,9 @@ use App\Enums\BoatDirection;
 use App\Enums\BoatMode;
 use App\Enums\SailingKind;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
 use App\Models\ReservationUnit;
+use App\Models\TransportRun;
 use App\Models\UnitBoatTrip;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
@@ -56,7 +56,7 @@ class MoveBoatTrips
         $targetSailing = null;
 
         if ($sailingId !== null) {
-            $targetSailing = BoatSailing::query()
+            $targetSailing = TransportRun::query()
                 ->where('property_id', $property->id)
                 ->where('kind', SailingKind::Guests->value)
                 ->whereNull('cancelled_at')
@@ -92,11 +92,11 @@ class MoveBoatTrips
             return DB::transaction(function () use ($actor, $property, $trips, $departure, $direction, $date, $targetSailing, $toExtra, &$failedUnit): SailingResult {
                 $departureIds = array_values($trips->pluck('boat_departure_id')->push($departure?->id)->filter()->map(intval(...))->unique()->sort()->all());
                 BoatDeparture::query()->where('property_id', $property->id)->whereKey($departureIds)->orderBy('id')->lockForUpdate()->get();
-                BoatSailing::query()->where('property_id', $property->id)->whereIn('boat_departure_id', $departureIds)->whereDate('date', $date->toDateString())->orderBy('id')->lockForUpdate()->get();
+                TransportRun::query()->where('property_id', $property->id)->whereIn('boat_departure_id', $departureIds)->whereDate('date', $date->toDateString())->orderBy('id')->lockForUpdate()->get();
                 $units = ReservationUnit::query()->with('reservation')->whereKey($trips->pluck('reservation_unit_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
                 if ($toExtra) {
-                    BoatSailing::query()->where('property_id', $property->id)->whereKey($targetSailing->id)->lockForUpdate()->get();
+                    TransportRun::query()->where('property_id', $property->id)->whereKey($targetSailing->id)->lockForUpdate()->get();
                 }
 
                 $views = $this->dateSailings->forDate($property, $date, $departureIds, true);

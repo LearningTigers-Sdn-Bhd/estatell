@@ -2,8 +2,8 @@
 
 namespace App\Data\Boats;
 
-use App\Models\BoatSailing;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRun;
 use Spatie\LaravelData\Data;
 
 /**
@@ -31,7 +31,7 @@ class BoatJobData extends Data
         public bool $done,
     ) {}
 
-    public static function fromModel(BoatSailing $job): self
+    public static function fromModel(TransportRun $job): self
     {
         $inCharge = $job->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge);
         $assistants = $job->crew->reject(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)->values();

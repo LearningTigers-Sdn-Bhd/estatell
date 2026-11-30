@@ -2,7 +2,7 @@
 
 namespace App\Actions\Boats;
 
-use App\Models\BoatSailing;
+use App\Models\TransportRun;
 
 /**
  * What the sailing Actions return: done, or the refusal code. A refusal writes and logs nothing. `sailing` is the stored
@@ -31,13 +31,13 @@ class SailingResult
 
     private function __construct(
         public readonly ?string $refusal = null,
-        public readonly ?BoatSailing $sailing = null,
+        public readonly ?TransportRun $sailing = null,
         public readonly int $guests = 0,
         public readonly ?string $unitLabel = null,
         public readonly bool $postedFareKept = false,
     ) {}
 
-    public static function done(?BoatSailing $sailing = null, bool $postedFareKept = false): self
+    public static function done(?TransportRun $sailing = null, bool $postedFareKept = false): self
     {
         return new self(sailing: $sailing, postedFareKept: $postedFareKept);
     }

@@ -15,8 +15,8 @@ use App\Http\Requests\Boats\BoatDepartureDateRequest;
 use App\Http\Requests\Boats\CancelBoatDepartureRequest;
 use App\Http\Requests\Boats\SaveBoatSailingRequest;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
+use App\Models\TransportRun;
 use App\Services\Boats\SailingRefusals;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,7 +36,7 @@ class BoatSailingController extends Controller
         $departure = $this->departure($property, (int) $request->validated('boat_departure_id'));
         $sailing = $request->validated('boat_sailing_id') === null
             ? null
-            : BoatSailing::query()->where('property_id', $property->id)->where('kind', SailingKind::Guests->value)->where('boat_departure_id', $departure->id)->findOrFail((int) $request->validated('boat_sailing_id'));
+            : TransportRun::query()->where('property_id', $property->id)->where('kind', SailingKind::Guests->value)->where('boat_departure_id', $departure->id)->findOrFail((int) $request->validated('boat_sailing_id'));
 
         return $this->respond($saveSailing($request->user(), $departure, $request->sailingDate(), $request->sailingData(), $sailing), $request->boolean('sets_times') ? __('Time saved.') : __('Boat and crew saved.'), $refusals);
     }
@@ -52,7 +52,7 @@ class BoatSailingController extends Controller
         return $this->respond($addSailingBoat($request->user(), $departure, $request->sailingDate(), $request->sailingData()), __('Boat added.'), $refusals);
     }
 
-    public function destroy(Request $request, Property $property, BoatSailing $sailing, RemoveSailing $removeSailing, SailingRefusals $refusals): RedirectResponse
+    public function destroy(Request $request, Property $property, TransportRun $sailing, RemoveSailing $removeSailing, SailingRefusals $refusals): RedirectResponse
     {
         abort_unless($sailing->property_id === $property->id && $sailing->kind === SailingKind::Guests, 404);
 

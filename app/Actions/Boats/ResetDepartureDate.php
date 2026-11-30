@@ -3,9 +3,9 @@
 namespace App\Actions\Boats;
 
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
 use App\Models\ReservationUnit;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\DateSailing;
@@ -37,7 +37,7 @@ class ResetDepartureDate
 
         return DB::transaction(function () use ($actor, $property, $departure, $date): SailingResult {
             $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
-            $rows = BoatSailing::query()
+            $rows = TransportRun::query()
                 ->where('property_id', $property->id)
                 ->where('boat_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
@@ -71,7 +71,7 @@ class ResetDepartureDate
                 $unitsChanged = count(($this->setUnitTimes)($units, $locked->direction, $timetable));
             }
 
-            BoatSailing::query()->whereKey($rows->modelKeys())->delete();
+            TransportRun::query()->whereKey($rows->modelKeys())->delete();
 
             activity()
                 ->performedOn($property)

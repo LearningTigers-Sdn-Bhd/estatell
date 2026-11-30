@@ -2,8 +2,8 @@
 
 namespace App\Data\Boats;
 
-use App\Models\BoatSailing;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRun;
 use App\Services\Boats\DateSailing;
 use Spatie\LaravelData\Data;
 
@@ -35,7 +35,7 @@ class BoatSailingCrewData extends Data
     }
 
     /** A boat job uses its boat and crew from its leave time, so a guest sailing leaving then cannot take them. */
-    public static function fromJob(BoatSailing $job): self
+    public static function fromJob(TransportRun $job): self
     {
         return new self(
             key: 'job-'.$job->id,

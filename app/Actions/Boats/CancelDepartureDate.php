@@ -5,8 +5,8 @@ namespace App\Actions\Boats;
 use App\Enums\SailingKind;
 use App\Enums\UnitStatus;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use Carbon\CarbonImmutable;
@@ -34,7 +34,7 @@ class CancelDepartureDate
 
         return DB::transaction(function () use ($actor, $property, $departure, $date, $cancelled): SailingResult {
             $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
-            $rows = BoatSailing::query()
+            $rows = TransportRun::query()
                 ->where('property_id', $property->id)
                 ->where('boat_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
@@ -54,16 +54,16 @@ class CancelDepartureDate
                     $rows = collect([($this->storeMainSailing)($locked, $date)]);
                 }
 
-                $changing = $rows->filter(fn (BoatSailing $sailing): bool => $sailing->cancelled_at === null);
+                $changing = $rows->filter(fn (TransportRun $sailing): bool => $sailing->cancelled_at === null);
             } else {
-                $changing = $rows->filter(fn (BoatSailing $sailing): bool => $sailing->cancelled_at !== null);
+                $changing = $rows->filter(fn (TransportRun $sailing): bool => $sailing->cancelled_at !== null);
             }
 
             if ($changing->isEmpty()) {
                 return SailingResult::done($rows->first());
             }
 
-            BoatSailing::query()->whereKey($changing->pluck('id')->all())->update($cancelled
+            TransportRun::query()->whereKey($changing->pluck('id')->all())->update($cancelled
                 ? ['cancelled_at' => now(), 'cancelled_by' => $actor->id, 'updated_at' => now()]
                 : ['cancelled_at' => null, 'cancelled_by' => null, 'updated_at' => now()]);
 

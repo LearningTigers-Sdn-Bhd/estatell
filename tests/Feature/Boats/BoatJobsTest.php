@@ -7,7 +7,7 @@ use App\Data\Boats\SailingData;
 use App\Data\Reports\ReportFilters;
 use App\Enums\BoatJobType;
 use App\Enums\SailingKind;
-use App\Models\BoatSailing;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Reports\BoatManifestReport;
 use Carbon\CarbonImmutable;
@@ -21,7 +21,7 @@ beforeEach(function () {
 });
 
 /** A Maintenance job at 16:00 on 20 Oct with MV Sand Bay 2, Razak in charge and Din. */
-function boatJob(array $setup, array $overrides = []): BoatSailing
+function boatJob(array $setup, array $overrides = []): TransportRun
 {
     $result = app(SaveBoatJob::class)(
         $setup['owner'],
@@ -71,7 +71,7 @@ test('staff add, edit and delete a job on the board, and Other needs a note', fu
 
     $this->actingAs($setup['owner'])->post(route('boats.jobs.store', $code), jobBody($setup))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Boat job added.']);
-    $job = BoatSailing::query()->sole();
+    $job = TransportRun::query()->sole();
 
     $this->post(route('boats.jobs.store', $code), jobBody($setup, ['job_type' => 'other', 'note' => '']))
         ->assertSessionHasErrors(['note' => 'Say what the job is.']);
@@ -82,7 +82,7 @@ test('staff add, edit and delete a job on the board, and Other needs a note', fu
 
     $this->delete(route('boats.jobs.destroy', [$code, $job->id]))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Boat job deleted.']);
-    expect(BoatSailing::query()->exists())->toBeFalse()
+    expect(TransportRun::query()->exists())->toBeFalse()
         ->and(Activity::query()->where('event', 'boat_job.deleted')->count())->toBe(1);
 });
 
@@ -127,7 +127,7 @@ test('a past date is read only for jobs except Done, and an unavailable boat is 
 
     $setup['spare']->update(['active' => false]);
     expect($save($setup['owner'], $setup['property'], $setup['date'], BoatJobType::Diesel, '09:00', null, $crew)->refusal)->toBe('boat_unavailable')
-        ->and(BoatSailing::query()->count())->toBe(1);
+        ->and(TransportRun::query()->count())->toBe(1);
 });
 
 test('the board shows Boat jobs after Own boat on All and Others, not on Boat in, and counts the job crew as busy', function () {
@@ -188,7 +188,7 @@ test('job routes need reservations.manage, and a job of another property or a gu
 
     $foreign = sailingSetup();
     $foreignJob = boatJob($foreign);
-    $guestSailing = BoatSailing::factory()->forDeparture($setup['departure'])->create();
+    $guestSailing = TransportRun::factory()->forDeparture($setup['departure'])->create();
 
     $this->actingAs($setup['owner'])->put(route('boats.jobs.update', [$code, $foreignJob->id]), jobBody($setup))->assertNotFound();
     $this->put(route('boats.jobs.done', [$code, $foreignJob->id]), ['done' => true])->assertNotFound();

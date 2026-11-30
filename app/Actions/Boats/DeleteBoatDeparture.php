@@ -3,8 +3,8 @@
 namespace App\Actions\Boats;
 
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\TransportRoute;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +27,7 @@ class DeleteBoatDeparture
                 return BoatDepartureResult::refused(BoatDepartureResult::REFUSAL_DEPARTURE_IN_USE);
             }
 
-            if (BoatSailing::query()->where('property_id', $boatDeparture->property_id)->where('boat_departure_id', $boatDeparture->id)->exists()) {
+            if (TransportRun::query()->where('property_id', $boatDeparture->property_id)->where('boat_departure_id', $boatDeparture->id)->exists()) {
                 return BoatDepartureResult::refused(BoatDepartureResult::REFUSAL_DEPARTURE_HAS_SAILINGS);
             }
 

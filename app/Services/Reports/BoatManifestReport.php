@@ -13,9 +13,9 @@ use App\Enums\StayType;
 use App\Enums\Tone;
 use App\Enums\UnitStatus;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
 use App\Models\ReservationUnit;
+use App\Models\TransportRun;
 use App\Models\UnitBoatTrip;
 use App\Services\Boats\DateSailing;
 use App\Services\Boats\DateSailings;
@@ -136,7 +136,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
     private function jobs(Property $property, ReportFilters $filters): Collection
     {
         return $this->dateSailings->jobs($property, CarbonImmutable::parse($filters->from))
-            ->map(fn (BoatSailing $job): BoatJobData => BoatJobData::fromModel($job))
+            ->map(fn (TransportRun $job): BoatJobData => BoatJobData::fromModel($job))
             ->values();
     }
 

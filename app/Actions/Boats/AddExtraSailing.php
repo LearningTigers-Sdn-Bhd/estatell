@@ -5,8 +5,8 @@ namespace App\Actions\Boats;
 use App\Data\Boats\SailingData;
 use App\Enums\SailingKind;
 use App\Enums\TransportMode;
-use App\Models\BoatSailing;
 use App\Models\Property;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\SailingChoices;
@@ -48,7 +48,7 @@ class AddExtraSailing
         }
 
         return DB::transaction(function () use ($actor, $property, $date, $data, $leavesAt, $arrivesAt, $assistants): SailingResult {
-            $sailing = BoatSailing::query()->create([
+            $sailing = TransportRun::query()->create([
                 'mode' => TransportMode::Boat,
                 'property_id' => $property->id,
                 'date' => $date->toDateString(),

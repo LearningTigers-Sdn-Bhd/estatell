@@ -5,7 +5,7 @@ namespace App\Services\Boats;
 use App\Enums\BoatDirection;
 use App\Enums\SailingKind;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
+use App\Models\TransportRun;
 use Carbon\CarbonInterface;
 
 /**
@@ -19,7 +19,7 @@ class SailingTimes
     public function forTrip(BoatDeparture $departure, CarbonInterface $date): string
     {
         $column = $departure->direction === BoatDirection::In ? 'arrives_at' : 'leaves_at';
-        $own = BoatSailing::query()
+        $own = TransportRun::query()
             ->where('boat_departure_id', $departure->id)
             ->whereDate('date', $date->toDateString())
             ->where('kind', SailingKind::Guests->value)

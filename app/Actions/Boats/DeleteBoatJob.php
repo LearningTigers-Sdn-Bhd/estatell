@@ -3,8 +3,8 @@
 namespace App\Actions\Boats;
 
 use App\Enums\SailingKind;
-use App\Models\BoatSailing;
 use App\Models\Property;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +18,7 @@ class DeleteBoatJob
      * a date before the business date (`date_closed`). Its crew rows go with it. Logs `boat_job.deleted`. See
      * docs/24-transportation/04-sailings.md#jobs.
      */
-    public function __invoke(User $actor, BoatSailing $job): SailingResult
+    public function __invoke(User $actor, TransportRun $job): SailingResult
     {
         $property = Property::query()->findOrFail($job->property_id);
 
@@ -27,7 +27,7 @@ class DeleteBoatJob
         }
 
         return DB::transaction(function () use ($actor, $property, $job): SailingResult {
-            $locked = BoatSailing::query()
+            $locked = TransportRun::query()
                 ->where('property_id', $property->id)
                 ->where('kind', SailingKind::Job->value)
                 ->lockForUpdate()

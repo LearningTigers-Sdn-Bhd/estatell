@@ -4,8 +4,8 @@ namespace App\Actions\Boats;
 
 use App\Enums\SailingKind;
 use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\DateSailing;
@@ -21,7 +21,7 @@ class RemoveSailing
      * date), a sailing with guests is refused (`sailing_has_guests`), and a date before the business date is read only
      * (`date_closed`). Locks the departure, then the date's sailings. Logs `boat_sailing.removed`.
      */
-    public function __invoke(User $actor, BoatSailing $sailing): SailingResult
+    public function __invoke(User $actor, TransportRun $sailing): SailingResult
     {
         $property = Property::query()->findOrFail($sailing->property_id);
 
@@ -35,7 +35,7 @@ class RemoveSailing
 
         return DB::transaction(function () use ($actor, $property, $sailing): SailingResult {
             $departure = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($sailing->boat_departure_id);
-            $rows = BoatSailing::query()
+            $rows = TransportRun::query()
                 ->where('boat_departure_id', $departure->id)
                 ->whereDate('date', $sailing->date->toDateString())
                 ->orderBy('id')
@@ -80,10 +80,10 @@ class RemoveSailing
     }
 
     /** An extra trip is deleted while it has no guests. It has no main sailing to keep. */
-    private function removeExtra(User $actor, Property $property, BoatSailing $sailing): SailingResult
+    private function removeExtra(User $actor, Property $property, TransportRun $sailing): SailingResult
     {
         return DB::transaction(function () use ($actor, $property, $sailing): SailingResult {
-            $locked = BoatSailing::query()
+            $locked = TransportRun::query()
                 ->where('property_id', $property->id)
                 ->whereNull('boat_departure_id')
                 ->where('kind', SailingKind::Guests->value)

@@ -10,8 +10,8 @@ use App\Data\Boats\SailingData;
 use App\Data\Reports\ReportFilters;
 use App\Enums\BoatDirection;
 use App\Features\Boats;
-use App\Models\BoatSailing;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRun;
 use App\Models\TransportVehicle;
 use App\Models\UnitAddOn;
 use App\Services\Boats\BoatSeats;
@@ -32,7 +32,7 @@ test('a date with no rows runs as the timetable: the in-memory main sailing has 
     $setup = sailingSetup();
     $main = sailingMain($setup);
 
-    expect(BoatSailing::query()->count())->toBe(0)
+    expect(TransportRun::query()->count())->toBe(0)
         ->and($main->sailing)->toBeNull()
         ->and($main->isMain)->toBeTrue()
         ->and($main->boat->name)->toBe('MV Sand Bay 1')
@@ -67,7 +67,7 @@ test('the first change stores the main sailing with the copied boat and crew', f
         inChargeId: $setup['din']->id,
         assistantIds: [$setup['razak']->id],
     ));
-    $sailing = BoatSailing::query()->sole();
+    $sailing = TransportRun::query()->sole();
 
     expect($result->isRefused())->toBeFalse()
         ->and($sailing->boat_id)->toBe($setup['spare']->id)
@@ -90,11 +90,11 @@ test('only the crew changes: the boat is copied, and a save that changes nothing
     $same = new SailingData(boatId: $setup['boat']->id, inChargeId: $setup['din']->id, assistantIds: [$setup['razak']->id]);
 
     expect(app(SaveSailing::class)($setup['owner'], $setup['departure'], $setup['date'], $same)->isRefused())->toBeFalse()
-        ->and(BoatSailing::query()->count())->toBe(0)
+        ->and(TransportRun::query()->count())->toBe(0)
         ->and(Activity::query()->where('event', 'boat_sailing.saved')->count())->toBe(0);
 
     app(SaveSailing::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['boat']->id, inChargeId: $setup['razak']->id));
-    $sailing = BoatSailing::query()->sole();
+    $sailing = TransportRun::query()->sole();
 
     expect($sailing->boat_id)->toBe($setup['boat']->id)
         ->and($sailing->crew->pluck('name')->all())->toBe(['Razak'])
@@ -106,7 +106,7 @@ test('adding a boat stores the main sailing first and the new sailing is the sec
     $setup = sailingSetup();
 
     $result = app(AddSailingBoat::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['spare']->id, inChargeId: $setup['razak']->id));
-    $sailings = BoatSailing::query()->orderBy('id')->get();
+    $sailings = TransportRun::query()->orderBy('id')->get();
     $views = app(DateSailings::class)->forDate($setup['property'], $setup['date'], [$setup['departure']->id])[$setup['departure']->id];
 
     expect($result->isRefused())->toBeFalse()
@@ -122,7 +122,7 @@ test('adding a boat stores the main sailing first and the new sailing is the sec
 test('an added boat is removed when it has no guests, and the main sailing is not removed', function () {
     $setup = sailingSetup();
     $added = app(AddSailingBoat::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['spare']->id))->sailing;
-    $main = BoatSailing::query()->orderBy('id')->first();
+    $main = TransportRun::query()->orderBy('id')->first();
 
     expect(app(RemoveSailing::class)($setup['owner'], $main)->refusal)->toBe('sailing_is_main');
 
@@ -133,13 +133,13 @@ test('an added boat is removed when it has no guests, and the main sailing is no
 
     expect($refused->refusal)->toBe('sailing_has_guests')
         ->and($refused->guests)->toBe(2)
-        ->and(BoatSailing::query()->count())->toBe(2)
+        ->and(TransportRun::query()->count())->toBe(2)
         ->and(Activity::query()->where('event', 'boat_sailing.removed')->count())->toBe(0);
 
     $trip->update(['boat_sailing_id' => null]);
 
     expect(app(RemoveSailing::class)($setup['owner'], $added)->isRefused())->toBeFalse()
-        ->and(BoatSailing::query()->count())->toBe(1)
+        ->and(TransportRun::query()->count())->toBe(1)
         ->and(Activity::query()->where('event', 'boat_sailing.removed')->count())->toBe(1);
 });
 
@@ -152,12 +152,12 @@ test('Default deletes the stored sailings, and is refused while an added boat ha
     $refused = app(ResetDepartureDate::class)($setup['owner'], $setup['departure'], $setup['date']);
 
     expect($refused->refusal)->toBe('sailing_has_guests')
-        ->and(BoatSailing::query()->count())->toBe(2);
+        ->and(TransportRun::query()->count())->toBe(2);
 
     $trip->update(['boat_sailing_id' => null]);
 
     expect(app(ResetDepartureDate::class)($setup['owner'], $setup['departure'], $setup['date'])->isRefused())->toBeFalse()
-        ->and(BoatSailing::query()->count())->toBe(0)
+        ->and(TransportRun::query()->count())->toBe(0)
         ->and(sailingMain($setup)->sailing)->toBeNull()
         ->and(Activity::query()->where('event', 'boat_sailing.reset')->count())->toBe(1)
         ->and(app(ResetDepartureDate::class)($setup['owner'], $setup['departure'], $setup['date'])->isRefused())->toBeFalse()
@@ -178,7 +178,7 @@ test('a date before the business date is closed, and a boat or crew that is off 
         ->and($save($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $foreign->id))->refusal)->toBe('boat_unavailable')
         ->and($save($setup['owner'], $setup['departure'], $setup['date'], new SailingData(inChargeId: $offCrew->id))->refusal)->toBe('boat_unavailable')
         ->and(app(AddSailingBoat::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData)->refusal)->toBe('boat_unavailable')
-        ->and(BoatSailing::query()->count())->toBe(0)
+        ->and(TransportRun::query()->count())->toBe(0)
         ->and(Activity::query()->count())->toBe(0);
 });
 
@@ -192,7 +192,7 @@ test('a boat turned off since the sailing was stored can stay on it, and assista
     $setup['spare']->update(['active' => false]);
 
     expect($save($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['spare']->id, inChargeId: $setup['razak']->id))->isRefused())->toBeFalse()
-        ->and(BoatSailing::query()->sole()->crew->pluck('name')->all())->toBe(['Razak']);
+        ->and(TransportRun::query()->sole()->crew->pluck('name')->all())->toBe(['Razak']);
 });
 
 test('moving guests to another boat of the same departure keeps the fare, clears the tick and follows the sailing time', function () {
@@ -311,7 +311,7 @@ test('times that are not in order are refused', function () {
 
     $result = app(SaveSailing::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['boat']->id, setsTimes: true, leavesAt: '10:00', arrivesAt: '09:30'));
 
-    expect($result->refusal)->toBe('times_invalid')->and(BoatSailing::query()->count())->toBe(0);
+    expect($result->refusal)->toBe('times_invalid')->and(TransportRun::query()->count())->toBe(0);
 });
 
 test('the seat limit of a departure is the total of its sailings, or none when any sailing has none', function () {
@@ -365,7 +365,7 @@ test('the manifest has a section per sailing, with its own seats', function () {
 
 test('the database refuses a job with a departure, a guest sailing with no direction and a second one in charge', function () {
     $setup = sailingSetup();
-    $sailing = BoatSailing::factory()->forDeparture($setup['departure'])->create();
+    $sailing = TransportRun::factory()->forDeparture($setup['departure'])->create();
 
     $insert = fn (array $row) => fn () => DB::transaction(fn () => DB::table('transport_runs')->insert([...$row, 'property_id' => $setup['property']->id, 'mode' => 'boat', 'date' => '2026-10-20', 'created_at' => now(), 'updated_at' => now()]));
 
@@ -380,7 +380,7 @@ test('the database refuses a job with a departure, a guest sailing with no direc
 
 test('a cancelled sailing is left out of the printed sheet, and an empty sailing still prints with its crew', function () {
     $setup = sailingSetup();
-    BoatSailing::factory()->forDeparture($setup['other'])->cancelled()->create(['date' => '2026-10-20']);
+    TransportRun::factory()->forDeparture($setup['other'])->cancelled()->create(['date' => '2026-10-20']);
     app(AddSailingBoat::class)($setup['owner'], $setup['departure'], $setup['date'], new SailingData(boatId: $setup['spare']->id, inChargeId: $setup['razak']->id));
     $filters = new ReportFilters(from: '2026-10-20', to: '2026-10-20', direction: BoatDirection::In);
 
