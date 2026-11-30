@@ -39,7 +39,7 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
     {
         $transfers = $this->runSheet->query($property, CarbonImmutable::parse($filters->from))
             ->when($rowKeys !== null, fn ($query) => $query->whereIn('id', array_map(intval(...), $rowKeys)))
-            ->with(['transferRoute', 'transportRun.vehicle', 'transportRun.crew', 'reservationUnit.reservation.booker', 'reservationUnit.roomType', 'reservationUnit.guests.guest'])
+            ->with(['transportRoute', 'transportRun.vehicle', 'transportRun.crew', 'reservationUnit.reservation.booker', 'reservationUnit.roomType', 'reservationUnit.guests.guest'])
             ->get();
         $unitIds = fn (TransportDirection $direction): array => array_values(array_map(intval(...), $transfers
             ->where('direction', $direction)

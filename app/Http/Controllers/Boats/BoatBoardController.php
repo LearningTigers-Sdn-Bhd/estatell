@@ -56,7 +56,7 @@ class BoatBoardController extends Controller
                 'columns' => $canManageSettings,
             ],
             'settingsUrl' => ! $hasDepartures && $canManageSettings
-                ? route('settings.boats.departures.index', ['property' => $property->code], absolute: false)
+                ? route('settings.transportation.routes.index', ['property' => $property->code], absolute: false)
                 : null,
         ]);
     }

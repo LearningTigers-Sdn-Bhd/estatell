@@ -19,7 +19,7 @@ test('the migration copies boat crew and drivers into one list, merges a driver 
     $transfer = UnitTransfer::factory()->create([
         'property_id' => $property->id,
         'reservation_unit_id' => $fixture['unit']->id,
-        'transfer_route_id' => $fixture['in']->id,
+        'transport_route_id' => $fixture['in']->id,
     ]);
     $crewBefore = TransportCrewMember::query()->count();
 

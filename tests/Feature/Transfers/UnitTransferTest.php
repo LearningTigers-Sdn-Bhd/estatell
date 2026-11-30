@@ -1,12 +1,13 @@
 <?php
 
 use App\Enums\TransferMode;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Models\FolioLine;
 use App\Models\RatePlanInclusion;
 use App\Models\ReservationUnit;
-use App\Models\TransferRoute;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
 use App\Models\UnitAddOn;
 use App\Models\UnitTransfer;
@@ -104,8 +105,8 @@ test('a route of the other direction, another property or turned off is refused 
         ->and(Activity::query()->where('event', 'reservation.transfer_set')->count())->toBe(0);
 })->with([
     'the other direction' => [fn (array $fixture) => $fixture['out']],
-    'another property' => [fn (array $fixture) => TransferRoute::factory()->create()],
-    'turned off' => [fn (array $fixture) => TransferRoute::factory()->for($fixture['property'])->create(['active' => false])],
+    'another property' => [fn (array $fixture) => TransportRoute::factory()->oneWay(TransportDirection::In)->create()],
+    'turned off' => [fn (array $fixture) => TransportRoute::factory()->for($fixture['property'])->oneWay(TransportDirection::In)->create(['active' => false])],
 ]);
 
 test('a transfer in cannot change once the room is checked in, but a transfer out can', function () {
@@ -162,7 +163,7 @@ test('the Transfers tab lists both directions of each room, with the set transfe
     putOnVanRun(UnitTransfer::factory()->create([
         'property_id' => $fixture['property']->id,
         'reservation_unit_id' => $fixture['unit']->id,
-        'transfer_route_id' => $fixture['in']->id,
+        'transport_route_id' => $fixture['in']->id,
         'flight_number' => 'AK 6231',
     ]), null, TransportCrewMember::factory()->driver()->for($fixture['property'])->create(['name' => 'Ah Seng', 'works_for' => 'Kina Tours'])->id);
 
@@ -186,11 +187,11 @@ test('the Transfers tab lists both directions of each room, with the set transfe
 
 test('the run sheet lists the transfers of a date by pick-up time, and staff assign a vehicle and a driver', function () {
     $fixture = transferFixture();
-    $in = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transfer_route_id' => $fixture['in']->id, 'pickup_time' => '14:00']);
+    $in = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transport_route_id' => $fixture['in']->id, 'pickup_time' => '14:00']);
     $earlier = transferFixture();
     $otherUnit = ReservationUnit::factory()->for($fixture['reservation'])->create(['property_id' => $fixture['property']->id, 'arrival_date' => '2026-10-18', 'departure_date' => '2026-10-20', 'adults' => 4, 'children' => 0, 'status' => UnitStatus::Confirmed]);
-    UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $otherUnit->id, 'direction' => 'out', 'charge_type' => 'private', 'transfer_route_id' => $fixture['out']->id, 'pickup_time' => '09:00']);
-    UnitTransfer::factory()->create(['property_id' => $earlier['property']->id, 'reservation_unit_id' => $earlier['unit']->id, 'transfer_route_id' => $earlier['in']->id]);
+    UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $otherUnit->id, 'direction' => 'out', 'charge_type' => 'private', 'transport_route_id' => $fixture['out']->id, 'pickup_time' => '09:00']);
+    UnitTransfer::factory()->create(['property_id' => $earlier['property']->id, 'reservation_unit_id' => $earlier['unit']->id, 'transport_route_id' => $earlier['in']->id]);
     $vehicle = TransportVehicle::factory()->road()->for($fixture['property'])->create();
     $driver = TransportCrewMember::factory()->driver()->for($fixture['property'])->create();
 
@@ -216,7 +217,7 @@ test('the run sheet lists the transfers of a date by pick-up time, and staff ass
 
 test('assigning refuses a vehicle of another property and a transfer of another property is a 404', function () {
     $fixture = transferFixture();
-    $transfer = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transfer_route_id' => $fixture['in']->id]);
+    $transfer = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transport_route_id' => $fixture['in']->id]);
 
     $this->actingAs($fixture['owner'])
         ->put(route('transfers.assign', [$fixture['property']->code, $transfer->id]), ['transfer_vehicle_id' => TransportVehicle::factory()->road()->create()->id])
@@ -225,7 +226,7 @@ test('assigning refuses a vehicle of another property and a transfer of another 
     expect(vanRunPicks($transfer))->toBe([null, null]);
 
     $other = transferFixture();
-    $otherTransfer = UnitTransfer::factory()->create(['property_id' => $other['property']->id, 'reservation_unit_id' => $other['unit']->id, 'transfer_route_id' => $other['in']->id]);
+    $otherTransfer = UnitTransfer::factory()->create(['property_id' => $other['property']->id, 'reservation_unit_id' => $other['unit']->id, 'transport_route_id' => $other['in']->id]);
     $this->put(route('transfers.assign', [$fixture['property']->code, $otherTransfer->id]), [])->assertNotFound();
 });
 

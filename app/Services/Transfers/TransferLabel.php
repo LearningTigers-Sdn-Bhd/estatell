@@ -14,7 +14,7 @@ use App\Models\UnitTransfer;
 class TransferLabel
 {
     /**
-     * Expects the unit's `transfers.transferRoute` loaded.
+     * Expects the unit's `transfers.transportRoute` loaded.
      */
     public function forUnit(ReservationUnit $unit, TransportDirection $direction): ?string
     {
@@ -26,7 +26,7 @@ class TransferLabel
 
         return implode(' · ', array_filter([
             substr($transfer->pickup_time, 0, 5),
-            $transfer->transferRoute->place,
+            $transfer->transportRoute->place,
             $transfer->flight_number,
             $transfer->charge_type->label(),
         ]));

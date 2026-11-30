@@ -276,10 +276,10 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasMany(TransportVehicle::class)->where('mode', TransportMode::Boat->value);
     }
 
-    /** @return HasMany<TransferRoute, $this> */
-    public function transferRoutes(): HasMany
+    /** @return HasMany<TransportRoute, $this> */
+    public function transportRoutes(): HasMany
     {
-        return $this->hasMany(TransferRoute::class);
+        return $this->hasMany(TransportRoute::class);
     }
 
     /** @return HasMany<TransportVehicle, $this> The vans and cars among the property's vehicles. */

@@ -30,7 +30,7 @@ transport_departure_crew  id, transport_departure_id → transport_departures (c
                      UNIQUE (transport_departure_id) WHERE in_charge
 ```
 
-- Each departure sits on a **route** (`transport_routes`, mode boat), one per pick-up point: saving a departure finds or adds the route of its pick-up point (`ResolveBoatRoute`), and a route left with no departure is removed. The Departures tab does not show routes yet; see [Transportation](07-transportation.md).
+- Each departure sits on a **route** (`transport_routes`, mode boat). Since step 9b the departures are on each route's [Schedule](07-transportation.md#schedule): a new departure goes on that route, and an empty seats, fare or default boat takes the route's.
 - One row is the **timetable**: a departure that runs every day at that time. A single date can differ (a second boat, another time, a cancelled trip, an extra trip). That lives in [sailings](04-sailings.md), changed on the [Boat Trips board](05-boats-board.md), never on the timetable. Seasonal closures (the east coast monsoon, November to February) use the property's closed dates or room blocks, not boat settings.
 - **Default boat and crew** prefill each date's first sailing. The crew is a list of [crew members](#crew-tab) with one **in charge** (the skipper). `boat_departure_crew` replaces the old free-text `default_crew` column (see [Migration](04-sailings.md#migration)).
 - `leaves_at` and `arrives_at` are times of day in the property time zone. A departure cannot cross midnight.
@@ -46,25 +46,21 @@ transport_departure_crew  id, transport_departure_id → transport_departures (c
 
 ## Where it lives
 
-- Since step 9a: Settings › **Transportation** (icon `ship`), with the Departures and Fares tabs for boats. The Boats and Crew tabs moved to the shared [Vehicles and Crew](07-transportation.md#settings) tabs. `SettingsNavigation` adds the item only when the feature has a mode and the user has `settings.manage`.
-- Each tab has its own URL. The Departures and Fares URLs below are unchanged.
+- Since step 9b: Settings › **Transportation** › Routes, each boat route with its Schedule (the old Departures tab); the Fares tab stays until 9c. The Boats and Crew tabs moved to the shared [Vehicles and Crew](07-transportation.md#settings) tabs. `SettingsNavigation` adds the item only when the feature has a mode and the user has `settings.manage`.
+- Each tab has its own URL. The departure URLs moved under the route in step 9b; the Fares URLs below are unchanged.
 
 ## Routes
 
 All need `settings.manage` and the `Boats` feature.
 
-| Route                                                    | Name                                | Purpose                                                                   |
-| -------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------- |
-| `GET /p/{code}/settings/boats`                           | `settings.boats`                    | Redirects to Departures                                                   |
-| `GET /p/{code}/settings/boats/departures`                | `settings.boats.departures.index`   | Departures tab                                                            |
-| `POST /p/{code}/settings/boats/departures`               | `settings.boats.departures.store`   | Add a departure                                                           |
-| `PUT /p/{code}/settings/boats/departures/{departure}`    | `settings.boats.departures.update`  | Edit, and the Available switch                                            |
-| `DELETE /p/{code}/settings/boats/departures/{departure}` | `settings.boats.departures.destroy` | Delete a departure never used                                             |
-| `GET /p/{code}/settings/boats/fares`                     | `settings.boats.fares.index`        | Fares tab                                                                 |
-| `POST /p/{code}/settings/boats/fares`                    | `settings.boats.fares.store`        | Add a fare                                                                |
-| `PUT /p/{code}/settings/boats/fares/{chargeItem}`        | `settings.boats.fares.update`       | Edit, and the Available switch                                            |
-| `PUT /p/{code}/settings/boats/charter`                   | `settings.boats.charter`            | Charter charge (Fares tab)                                                |
-| `GET /p/{code}/settings/boats/boats`, `…/boats/crew`     | `settings.boats.boats`, `.crew`     | Old links: redirect to [Vehicles and Crew](07-transportation.md#settings) |
+| Route                                                | Name                                  | Purpose                                                                   |
+| ---------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------- |
+| `GET /p/{code}/settings/boats`, `…/boats/departures` | `settings.boats`, `.departures.index` | Old links: redirect to [Routes](07-transportation.md#routes)              |
+| `GET /p/{code}/settings/boats/fares`                 | `settings.boats.fares.index`          | Fares tab                                                                 |
+| `POST /p/{code}/settings/boats/fares`                | `settings.boats.fares.store`          | Add a fare                                                                |
+| `PUT /p/{code}/settings/boats/fares/{chargeItem}`    | `settings.boats.fares.update`         | Edit, and the Available switch                                            |
+| `PUT /p/{code}/settings/boats/charter`               | `settings.boats.charter`              | Charter charge (Fares tab)                                                |
+| `GET /p/{code}/settings/boats/boats`, `…/boats/crew` | `settings.boats.boats`, `.crew`       | Old links: redirect to [Vehicles and Crew](07-transportation.md#settings) |
 
 `{chargeItem}` on the fare routes must be a Transport charge item of the property, or the route returns 404.
 

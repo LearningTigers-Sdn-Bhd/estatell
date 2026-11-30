@@ -9,6 +9,7 @@ use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRoute;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,7 +51,12 @@ class BoatDepartureRequest extends FormRequest
             throw new LogicException('The property route binding is missing.');
         }
 
-        $current = $this->route('boatDeparture');
+        $route = $this->route('transportRoute');
+        if (! $route instanceof TransportRoute) {
+            throw new LogicException('The route binding is missing.');
+        }
+
+        $current = $this->route('departure');
         if (! $current instanceof BoatDeparture) {
             $current = null;
         }
@@ -59,7 +65,7 @@ class BoatDepartureRequest extends FormRequest
             'direction' => ['required', Rule::enum(TransportDirection::class)],
             'leaves_at' => [
                 'bail', 'required', 'date_format:H:i',
-                function (string $attribute, mixed $value, Closure $fail) use ($property, $current): void {
+                function (string $attribute, mixed $value, Closure $fail) use ($route, $current): void {
                     $direction = TransportDirection::tryFrom((string) $this->input('direction'));
 
                     if ($direction === null) {
@@ -67,7 +73,7 @@ class BoatDepartureRequest extends FormRequest
                     }
 
                     $taken = BoatDeparture::query()
-                        ->where('property_id', $property->id)
+                        ->where('transport_route_id', $route->id)
                         ->where('direction', $direction)
                         ->where('leaves_at', $value)
                         ->when($current instanceof BoatDeparture, fn (Builder $query) => $query->whereKeyNot($current->id))

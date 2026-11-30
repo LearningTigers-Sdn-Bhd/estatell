@@ -244,7 +244,7 @@ test('the Boats settings item opens departures, and both tabs are linked', funct
 
     $this->actingAs($owner)
         ->get(route('settings.boats', $owner->property->code))
-        ->assertRedirect(route('settings.boats.departures.index', $owner->property->code));
+        ->assertRedirect(route('settings.transportation.routes.index', $owner->property->code));
 
     $this->actingAs($owner)
         ->get(route('settings.boats.fares.index', $owner->property->code))

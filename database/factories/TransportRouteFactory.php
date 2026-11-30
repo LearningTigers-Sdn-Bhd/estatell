@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\Property;
 use App\Models\TransportRoute;
@@ -29,5 +30,22 @@ class TransportRouteFactory extends Factory
             'minutes' => null,
             'active' => true,
         ];
+    }
+
+    /** A two-way road route with no prices. */
+    public function road(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'mode' => TransportMode::Road,
+            'name' => 'Route '.fake()->unique()->numberBetween(1000, 99999),
+            'place' => 'Sandakan Airport',
+            'minutes' => 40,
+        ]);
+    }
+
+    /** A road route that runs one way only, as an unmerged route does until step 11. */
+    public function oneWay(TransportDirection $direction): static
+    {
+        return $this->road()->state(fn (array $attributes) => ['direction' => $direction]);
     }
 }

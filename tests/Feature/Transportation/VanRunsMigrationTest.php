@@ -19,10 +19,10 @@ test('the migration puts transfers with the same date, direction, time, van and 
     $van = TransportVehicle::factory()->road()->for($property)->create();
     $driver = TransportCrewMember::factory()->driver()->for($property)->create();
     $otherUnit = ReservationUnit::factory()->for($fixture['reservation'])->create(['property_id' => $property->id, 'arrival_date' => '2026-10-20', 'departure_date' => '2026-10-22']);
-    $make = fn (ReservationUnit $unit, string $time): UnitTransfer => UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'transfer_route_id' => $fixture['in']->id, 'pickup_time' => $time]);
+    $make = fn (ReservationUnit $unit, string $time): UnitTransfer => UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'transport_route_id' => $fixture['in']->id, 'pickup_time' => $time]);
     $first = $make($fixture['unit'], '10:30');
     $second = $make($otherUnit, '10:30');
-    $alone = UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $otherUnit->id, 'direction' => 'out', 'transfer_route_id' => $fixture['out']->id, 'pickup_time' => '11:00']);
+    $alone = UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $otherUnit->id, 'direction' => 'out', 'transport_route_id' => $fixture['out']->id, 'pickup_time' => '11:00']);
 
     atTransportMigration('2026_11_30_025003_store_van_runs', function ($migration) use ($first, $second, $alone, $van, $driver) {
         $migration->down();
@@ -48,7 +48,7 @@ test('the migration puts transfers with the same date, direction, time, van and 
 test('a van run follows its transfers: a new date or time moves them, and a run left empty is removed', function () {
     $fixture = transferFixture();
     $van = TransportVehicle::factory()->road()->for($fixture['property'])->create();
-    $transfer = putOnVanRun(UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transfer_route_id' => $fixture['in']->id, 'pickup_time' => '10:30']), $van->id, null);
+    $transfer = putOnVanRun(UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transport_route_id' => $fixture['in']->id, 'pickup_time' => '10:30']), $van->id, null);
     $firstRun = $transfer->transport_run_id;
 
     $transfer->update(['pickup_time' => '11:00']);

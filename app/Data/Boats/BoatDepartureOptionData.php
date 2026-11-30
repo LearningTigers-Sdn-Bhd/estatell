@@ -8,7 +8,7 @@ use Spatie\LaravelData\Data;
 /**
  * An available departure to pick for a Boat in or Boat out trip on the booking form. `propertyTime` is the time the
  * unit takes when the trip is picked (`HH:MM`): the arrival at the property for Boat in, the departure for Boat out.
- * `seats` is null when the departure has no seat limit.
+ * `seats` is the departure's seats, else its route's; null when there is no seat limit.
  */
 class BoatDepartureOptionData extends Data
 {
@@ -21,7 +21,7 @@ class BoatDepartureOptionData extends Data
         public ?int $seats,
     ) {}
 
-    public static function fromModel(BoatDeparture $departure): self
+    public static function fromModel(BoatDeparture $departure, ?int $seats): self
     {
         return new self(
             id: $departure->id,
@@ -29,7 +29,7 @@ class BoatDepartureOptionData extends Data
             leavesAt: substr($departure->leaves_at, 0, 5),
             propertyTime: substr($departure->direction->propertyTime($departure), 0, 5),
             pickupPoint: $departure->pickup_point,
-            seats: $departure->seats,
+            seats: $seats,
         );
     }
 }

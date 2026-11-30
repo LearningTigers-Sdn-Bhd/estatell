@@ -2,6 +2,7 @@
 
 use App\Actions\Transfers\PlaceTransferOnRun;
 use App\Enums\ChargingUnit;
+use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Features\Transportation;
 use App\Models\BusinessDate;
@@ -10,7 +11,7 @@ use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
-use App\Models\TransferRoute;
+use App\Models\TransportRoute;
 use App\Models\UnitTransfer;
 use App\Models\User;
 use Laravel\Pennant\Feature;
@@ -20,7 +21,7 @@ use Laravel\Pennant\Feature;
  * confirmed unit of 2 adults and 1 child that arrives 20 Oct and leaves 23 Oct. Routes: the airport in, with a shared
  * price of 40.00 per guest and a private price of 150.00 per stay, and the airport out with no prices.
  *
- * @return array{owner: User, property: Property, reservation: Reservation, unit: ReservationUnit, in: TransferRoute, out: TransferRoute, shared: ChargeItem, private: ChargeItem}
+ * @return array{owner: User, property: Property, reservation: Reservation, unit: ReservationUnit, in: TransportRoute, out: TransportRoute, shared: ChargeItem, private: ChargeItem}
  */
 function transferFixture(bool $featureOn = true): array
 {
@@ -51,8 +52,8 @@ function transferFixture(bool $featureOn = true): array
         'property' => $property,
         'reservation' => $reservation,
         'unit' => $unit,
-        'in' => TransferRoute::factory()->for($property)->create(['name' => 'Airport to hotel', 'shared_charge_item_id' => $shared->id, 'private_charge_item_id' => $private->id]),
-        'out' => TransferRoute::factory()->for($property)->out()->create(['name' => 'Hotel to airport']),
+        'in' => TransportRoute::factory()->for($property)->oneWay(TransportDirection::In)->create(['name' => 'Airport to hotel', 'per_person_charge_item_id' => $shared->id, 'private_charge_item_id' => $private->id]),
+        'out' => TransportRoute::factory()->for($property)->oneWay(TransportDirection::Out)->create(['name' => 'Hotel to airport']),
         'shared' => $shared,
         'private' => $private,
     ];

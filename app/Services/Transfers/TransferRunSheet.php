@@ -23,7 +23,7 @@ class TransferRunSheet
     public function rows(Property $property, CarbonImmutable $date, bool $canViewGuest): array
     {
         return array_values($this->query($property, $date)
-            ->with(['transferRoute', 'transportRun.crew', 'reservationUnit.reservation.booker'])
+            ->with(['transportRoute', 'transportRun.crew', 'reservationUnit.reservation.booker'])
             ->get()
             ->map(fn (UnitTransfer $transfer): TransferRunRowData => TransferRunRowData::fromModel($transfer, $canViewGuest))
             ->all());

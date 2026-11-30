@@ -28,6 +28,24 @@ enum TransportMode: string
         );
     }
 
+    /** The route's per person price, as its picker names it. */
+    public function perPersonPriceLabel(): string
+    {
+        return match ($this) {
+            self::Boat => __('Scheduled boat'),
+            self::Road => __('Shared'),
+        };
+    }
+
+    /** The route's once per trip price, as its picker names it. */
+    public function privatePriceLabel(): string
+    {
+        return match ($this) {
+            self::Boat => __('Charter'),
+            self::Road => __('Private vehicle'),
+        };
+    }
+
     /**
      * The mode's name as a tick under the Transportation feature on the admin Features tab.
      */

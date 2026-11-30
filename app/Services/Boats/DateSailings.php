@@ -11,6 +11,7 @@ use App\Models\ReservationUnit;
 use App\Models\TransportRun;
 use App\Models\TransportVehicle;
 use App\Models\UnitBoatTrip;
+use App\Services\Transportation\DepartureValues;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,6 +24,8 @@ use Illuminate\Support\Collection;
  */
 class DateSailings
 {
+    public function __construct(private DepartureValues $departureValues) {}
+
     /**
      * The sailings of the departures on the date, by departure id, the main sailing first. Cancelled sailings are left
      * out unless asked for. Only guest sailings of a departure are here.
@@ -37,7 +40,7 @@ class DateSailings
         $departures = BoatDeparture::query()
             ->where('property_id', $property->id)
             ->when($departureIds !== null, fn (Builder $query) => $query->whereKey($departureIds))
-            ->with(['defaultBoat', 'crew'])
+            ->with(['defaultBoat', 'route.defaultVehicle', 'crew'])
             ->orderBy('id')
             ->get();
 
@@ -228,12 +231,12 @@ class DateSailings
             date: $date,
             sailing: null,
             isMain: true,
-            boat: $departure->defaultBoat,
+            boat: $this->departureValues->defaultVehicle($departure),
             crew: $departure->crew,
             leavesAt: substr($departure->leaves_at, 0, 5),
             arrivesAt: substr($departure->arrives_at, 0, 5),
             timeChanged: false,
-            seats: $this->limit($departure, $departure->defaultBoat, true),
+            seats: $this->limit($departure, $this->departureValues->defaultVehicle($departure), true),
         );
     }
 
@@ -266,10 +269,10 @@ class DateSailings
     private function limit(BoatDeparture $departure, ?TransportVehicle $boat, bool $isMain): ?int
     {
         if ($boat === null) {
-            return $isMain ? $departure->seats : null;
+            return $isMain ? $this->departureValues->seats($departure) : null;
         }
 
-        return $boat->seats ?? $departure->seats;
+        return $boat->seats ?? $this->departureValues->seats($departure);
     }
 
     /**

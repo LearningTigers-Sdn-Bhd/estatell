@@ -16,9 +16,9 @@ use App\Actions\Reservations\CreateMarketSegment;
 use App\Actions\Reservations\UpdateReservationMarketSegment;
 use App\Actions\Reservations\UpdateReservationSalesPerson;
 use App\Actions\Transfers\AssignTransfer;
-use App\Actions\Transfers\SaveTransferRoute;
 use App\Actions\Transfers\SetUnitTransfer;
 use App\Actions\Transportation\SaveTransportCrewMember;
+use App\Actions\Transportation\SaveTransportRoute;
 use App\Actions\Transportation\SaveTransportVehicle;
 use App\Data\Boats\BoatTripData;
 use App\Data\Facilities\FacilityBookingInputData;
@@ -54,8 +54,8 @@ use App\Models\ReservationUnit;
 use App\Models\Role;
 use App\Models\Room;
 use App\Models\RoomType;
-use App\Models\TransferRoute;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
 use App\Models\UnitTransfer;
 use App\Models\User;
@@ -256,7 +256,9 @@ class DemoOperationsSeeder extends Seeder
     /**
      * The airport routes, their prices, the vans and the drivers.
      *
-     * @return array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransportCrewMember>}
+     * One two-way airport route; 'in' and 'out' are the same route.
+     *
+     * @return array{in: TransportRoute, out: TransportRoute, vehicles: list<TransportVehicle>, drivers: list<TransportCrewMember>}
      */
     private function transferSetup(Property $property, User $owner, string $short): array
     {
@@ -267,10 +269,10 @@ class DemoOperationsSeeder extends Seeder
             ]);
         $shared = $item('Airport shuttle (shared)', 'SHUTTLE_SHARED', '35.00', ChargingUnit::PerGuest);
         $private = $item('Airport transfer (private van)', 'TRANSFER_PRIVATE', '120.00', ChargingUnit::PerStay);
-        $route = fn (TransportDirection $direction, string $name): TransferRoute => TransferRoute::query()->where('property_id', $property->id)->where('name', $name)->first()
-            ?? app(SaveTransferRoute::class)($owner, $property, [
-                'direction' => $direction, 'name' => $name, 'place' => 'Kota Kinabalu International Airport (BKI)', 'minutes' => 25,
-                'shared_charge_item_id' => $shared->id, 'private_charge_item_id' => $private->id, 'active' => true,
+        $route = TransportRoute::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('name', "Airport to {$short}")->first()
+            ?? app(SaveTransportRoute::class)($owner, $property, [
+                'mode' => TransportMode::Road->value, 'name' => "Airport to {$short}", 'place' => 'Kota Kinabalu International Airport (BKI)', 'minutes' => 25,
+                'seats' => null, 'per_person_charge_item_id' => $shared->id, 'private_charge_item_id' => $private->id, 'default_vehicle_id' => null, 'active' => true,
             ]);
         $vehicle = fn (string $name, string $plate, int $seats): TransportVehicle => TransportVehicle::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('name', $name)->first()
             ?? app(SaveTransportVehicle::class)($owner, $property, ['mode' => TransportMode::Road->value, 'name' => $name, 'registration' => $plate, 'seats' => $seats, 'active' => true]);
@@ -278,8 +280,8 @@ class DemoOperationsSeeder extends Seeder
             ?? app(SaveTransportCrewMember::class)($owner, $property, ['name' => $name, 'phone' => $phone, 'works_for' => $subcontractor, 'active' => true]);
 
         return [
-            'in' => $route(TransportDirection::In, "Airport to {$short}"),
-            'out' => $route(TransportDirection::Out, "{$short} to airport"),
+            'in' => $route,
+            'out' => $route,
             'vehicles' => [$vehicle('Van 1', 'SAA 1234 A', 10), $vehicle('Van 2', 'SAB 5678 C', 12)],
             'drivers' => [$driver('Ali Ahmad', '+60 12 830 1122', null), $driver('Ravi Kumar', '+60 13 554 2310', null), $driver('Ah Seng', '+60 16 821 7789', 'Borneo Express Transport')],
         ];
@@ -329,9 +331,15 @@ class DemoOperationsSeeder extends Seeder
     {
         $fare = ChargeItem::query()->where('property_id', $property->id)->where('name', 'Speedboat fare')->first()
             ?? app(CreateBoatFare::class)($property, $owner, ['name' => 'Speedboat fare', 'code' => 'SPEEDBOAT', 'default_amount' => '40.00', 'allow_override' => false, 'tax_ids' => []]);
+        // One boat route per jetty, as the Step 5 migration made them.
+        $route = fn (string $pickup): TransportRoute => TransportRoute::query()->ofMode(TransportMode::Boat)->where('property_id', $property->id)->where('name', $pickup)->first()
+            ?? app(SaveTransportRoute::class)($owner, $property, [
+                'mode' => TransportMode::Boat->value, 'name' => $pickup, 'place' => $pickup, 'minutes' => null, 'seats' => 20,
+                'per_person_charge_item_id' => $fare->id, 'private_charge_item_id' => null, 'default_vehicle_id' => null, 'active' => true,
+            ]);
         $departure = fn (TransportDirection $direction, string $leaves, string $arrives, string $pickup): BoatDeparture => BoatDeparture::query()
             ->where('property_id', $property->id)->where('direction', $direction->value)->where('leaves_at', $leaves.':00')->first()
-            ?? app(CreateBoatDeparture::class)($property, $owner, [
+            ?? app(CreateBoatDeparture::class)($property, $owner, $route($pickup), [
                 'direction' => $direction->value, 'leaves_at' => $leaves, 'arrives_at' => $arrives, 'pickup_point' => $pickup,
                 'seats' => 20, 'charge_item_id' => $fare->id,
             ]);
@@ -455,7 +463,7 @@ class DemoOperationsSeeder extends Seeder
      * Segment, sales person, transfers, tours, boats and extras on the coming bookings.
      *
      * @param  array<string, MarketSegment>  $segments
-     * @param  array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransportCrewMember>}  $transfer
+     * @param  array{in: TransportRoute, out: TransportRoute, vehicles: list<TransportVehicle>, drivers: list<TransportCrewMember>}  $transfer
      * @param  list<Facility>  $tours
      * @param  array{in?: list<BoatDeparture>, out?: list<BoatDeparture>}  $departures
      * @param  array<string, int>  $extras  Charge item code => share of stays (percent).
@@ -526,7 +534,7 @@ class DemoOperationsSeeder extends Seeder
      * A transfer in for about 40% of stays and out for about 35%, with a flight number; vans and drivers for the next
      * two weeks.
      *
-     * @param  array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransportCrewMember>}  $transfer
+     * @param  array{in: TransportRoute, out: TransportRoute, vehicles: list<TransportVehicle>, drivers: list<TransportCrewMember>}  $transfer
      */
     private function transfers(User $owner, ReservationUnit $unit, array $transfer, CarbonImmutable $today): void
     {

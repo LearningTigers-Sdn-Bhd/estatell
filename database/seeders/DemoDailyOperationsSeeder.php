@@ -33,8 +33,8 @@ use App\Models\Reservation;
 use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
 use App\Models\Role;
-use App\Models\TransferRoute;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
 use App\Models\UnitTransfer;
 use App\Models\User;
@@ -308,8 +308,8 @@ class DemoDailyOperationsSeeder extends Seeder
     private function newTransfers(Property $property, User $owner, CarbonImmutable $from, CarbonImmutable $to): void
     {
         $routes = [
-            'in' => TransferRoute::query()->where('property_id', $property->id)->where('direction', TransportDirection::In)->where('active', true)->orderBy('id')->first(),
-            'out' => TransferRoute::query()->where('property_id', $property->id)->where('direction', TransportDirection::Out)->where('active', true)->orderBy('id')->first(),
+            'in' => TransportRoute::query()->ofMode(TransportMode::Road)->serving(TransportDirection::In)->where('property_id', $property->id)->where('active', true)->orderBy('id')->first(),
+            'out' => TransportRoute::query()->ofMode(TransportMode::Road)->serving(TransportDirection::Out)->where('property_id', $property->id)->where('active', true)->orderBy('id')->first(),
         ];
         $units = ReservationUnit::query()
             ->where('property_id', $property->id)
@@ -461,7 +461,7 @@ class DemoDailyOperationsSeeder extends Seeder
         $result = app(SetUnitTransfer::class)($owner, $unit, new UnitTransferInputData(
             direction: $transfer->direction,
             mode: $transfer->charge_type,
-            routeId: $transfer->transfer_route_id,
+            routeId: $transfer->transport_route_id,
             pickupTime: substr($transfer->pickup_time, 0, 5),
             flightNumber: $transfer->flight_number,
             note: $transfer->note,
@@ -494,7 +494,7 @@ class DemoDailyOperationsSeeder extends Seeder
             $minutes = (int) substr($transfer->pickup_time, 0, 2) * 60 + (int) substr($transfer->pickup_time, 3, 2);
             $nearest = collect($times)->sortBy(fn (string $time): int => abs((int) substr($time, 0, 2) * 60 - $minutes))->first();
 
-            return $transfer->direction->value.'|'.$transfer->transfer_route_id.'|'.$nearest;
+            return $transfer->direction->value.'|'.$transfer->transport_route_id.'|'.$nearest;
         });
 
         foreach ($groups->values() as $index => $group) {

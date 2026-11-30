@@ -64,7 +64,7 @@ class GroupReservationPeek
                 'booker', 'company', 'bookingSource', 'remarks',
                 'units' => fn ($units) => $units->orderBy('arrival_date')->orderBy('id'),
                 'units.roomType', 'units.guests.guest',
-                ...($transfers ? ['units.transfers.transferRoute'] : []),
+                ...($transfers ? ['units.transfers.transportRoute'] : []),
             ])
             ->find($reservationId);
 

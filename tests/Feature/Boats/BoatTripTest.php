@@ -29,6 +29,8 @@ use Carbon\CarbonImmutable;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/BoatRouteHelpers.php';
+
 /**
  * An owner, a live property with the Boats feature on, a business date of 10 Oct 2026, a reservation and one
  * confirmed unit that arrives 20 Oct and leaves 23 Oct. Departures: a Boat in at 09:00 (arrives 09:45) and a Boat out
@@ -458,7 +460,7 @@ test('a departure with a stored sailing but no trips cannot be deleted', functio
     TransportRun::factory()->forDeparture($fixture['out'])->create();
 
     $this->actingAs($fixture['owner'])
-        ->delete(route('settings.boats.departures.destroy', [$fixture['property']->code, $fixture['out']]))
+        ->delete(route('settings.transportation.routes.departures.destroy', [$fixture['property']->code, $fixture['out']->transport_route_id, $fixture['out']]))
         ->assertRedirect()
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Boats or crew are set on dates for this departure. Turn it off instead.']);
 

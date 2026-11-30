@@ -7,7 +7,7 @@ use App\Actions\Reservations\RemoveUnitAddOn;
 use App\Data\Reservations\NewAddOnData;
 use App\Enums\TransferMode;
 use App\Models\ReservationUnit;
-use App\Models\TransferRoute;
+use App\Models\TransportRoute;
 use App\Models\UnitTransfer;
 use App\Models\UnitTransferAddOn;
 use App\Models\User;
@@ -23,12 +23,12 @@ class SyncTransferCharge
 
     /**
      * Replace the charge rows of one transfer. Unposted rows are removed; a posted row is kept, and the result says so.
-     * Then the route's shared item (Shared) or private item (Private) is added as an undated add-on and linked to the
+     * Then the route's per person item (Shared) or private item (Private) is added as an undated add-on and linked to the
      * transfer, unless the route has no item for that type or the unit's rate plan includes it. Included adds nothing.
      * Pass a null route to only remove (Clear). Call it inside the caller's transaction, with the unit row locked.
      * See docs/24-transportation/06-land-transfers.md#charge.
      */
-    public function __invoke(?User $actor, ReservationUnit $unit, UnitTransfer $transfer, ?TransferRoute $route, ?TransferMode $mode): UnitTransferResult
+    public function __invoke(?User $actor, ReservationUnit $unit, UnitTransfer $transfer, ?TransportRoute $route, ?TransferMode $mode): UnitTransferResult
     {
         $links = UnitTransferAddOn::query()
             ->where('unit_transport_leg_id', $transfer->id)
@@ -48,7 +48,7 @@ class SyncTransferCharge
         }
 
         $chargeItemId = match ($mode) {
-            TransferMode::Shared => $route?->shared_charge_item_id,
+            TransferMode::Shared => $route?->per_person_charge_item_id,
             TransferMode::Private => $route?->private_charge_item_id,
             TransferMode::Included, null => null,
         };

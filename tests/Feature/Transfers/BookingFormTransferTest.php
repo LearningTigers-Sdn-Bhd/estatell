@@ -13,7 +13,7 @@ use App\Models\RatePlan;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\RoomType;
-use App\Models\TransferRoute;
+use App\Models\TransportRoute;
 use App\Models\UnitAddOn;
 use App\Models\UnitTransfer;
 use App\Models\User;
@@ -52,8 +52,8 @@ function bookingTransferSetup(): array
         'property' => $property,
         'guest' => Guest::factory()->create(['property_id' => $property->id]),
         'line' => ['room_type_id' => $roomType->id, 'rate_plan_id' => $plan->id, 'adults' => 2, 'child_ages' => []],
-        'in' => TransferRoute::factory()->for($property)->create(['name' => 'Airport to lodge', 'shared_charge_item_id' => $shared->id]),
-        'out' => TransferRoute::factory()->for($property)->out()->create(['name' => 'Lodge to airport']),
+        'in' => TransportRoute::factory()->for($property)->oneWay(TransportDirection::In)->create(['name' => 'Airport to lodge', 'per_person_charge_item_id' => $shared->id]),
+        'out' => TransportRoute::factory()->for($property)->oneWay(TransportDirection::Out)->create(['name' => 'Lodge to airport']),
     ];
 }
 

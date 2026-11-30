@@ -1,0 +1,116 @@
+<?php
+
+use App\Enums\TransportMode;
+use App\Features\Transportation;
+use App\Models\ChargeItem;
+use App\Models\TransportRoute;
+use App\Models\TransportVehicle;
+use App\Models\User;
+use Laravel\Pennant\Feature;
+use Spatie\Activitylog\Models\Activity;
+
+require_once __DIR__.'/../Support/TransferHelpers.php';
+
+test('a road route is added two-way with its prices and vehicle, and the toast names it', function () {
+    $fixture = transferFixture();
+    $van = TransportVehicle::factory()->road()->for($fixture['property'])->create();
+
+    $this->actingAs($fixture['owner'])
+        ->post(route('settings.transportation.routes.store', $fixture['property']->code), [
+            'name' => 'Sandakan jetty and hotel',
+            'place' => 'Sandakan jetty',
+            'minutes' => 25,
+            'seats' => 10,
+            'per_person_charge_item_id' => $fixture['shared']->id,
+            'private_charge_item_id' => '',
+            'default_vehicle_id' => $van->id,
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Sandakan jetty and hotel added.']);
+
+    $route = TransportRoute::query()->where('name', 'Sandakan jetty and hotel')->sole();
+
+    expect($route->property_id)->toBe($fixture['property']->id)
+        ->and($route->mode)->toBe(TransportMode::Road)
+        ->and($route->direction)->toBeNull()
+        ->and($route->minutes)->toBe(25)
+        ->and($route->seats)->toBe(10)
+        ->and($route->per_person_charge_item_id)->toBe($fixture['shared']->id)
+        ->and($route->private_charge_item_id)->toBeNull()
+        ->and($route->default_vehicle_id)->toBe($van->id)
+        ->and($route->active)->toBeTrue()
+        ->and(Activity::query()->where('event', 'transport_route.created')->count())->toBe(1);
+});
+
+test('a route refuses a taken name, a price that is not an active fixed-price item and a vehicle of the other mode', function () {
+    $fixture = transferFixture();
+    Feature::for($fixture['property'])->activate(Transportation::class, ['boat', 'road']);
+    $foreign = ChargeItem::factory()->create(['default_amount' => '10.00']);
+    $boat = TransportVehicle::factory()->boat()->for($fixture['property'])->create();
+
+    $this->actingAs($fixture['owner'])
+        ->post(route('settings.transportation.routes.store', $fixture['property']->code), [
+            'mode' => 'road',
+            'name' => 'AIRPORT TO HOTEL',
+            'place' => 'Airport',
+            'per_person_charge_item_id' => $foreign->id,
+            'default_vehicle_id' => $boat->id,
+        ])
+        ->assertSessionHasErrors([
+            'name' => 'Another route already uses this name.',
+            'per_person_charge_item_id' => 'Pick an active charge item with a fixed price.',
+            'default_vehicle_id',
+        ]);
+
+    // A boat route may share a road route's name, and takes no private price until step 11.
+    $this->post(route('settings.transportation.routes.store', $fixture['property']->code), [
+        'mode' => 'boat',
+        'name' => 'Airport to hotel',
+        'place' => 'Jetty',
+        'private_charge_item_id' => $fixture['private']->id,
+    ])->assertSessionHasNoErrors();
+
+    expect(TransportRoute::query()->ofMode(TransportMode::Boat)->sole()->private_charge_item_id)->toBeNull();
+});
+
+test('the Available switch turns a route off, and an edit keeps its mode and direction', function () {
+    $fixture = transferFixture();
+    $url = route('settings.transportation.routes.update', [$fixture['property']->code, $fixture['in']->id]);
+    $row = ['mode' => 'boat', 'name' => 'Airport to hotel', 'place' => 'Sandakan Airport'];
+
+    $this->actingAs($fixture['owner'])->put($url, [...$row, 'active' => false])
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Airport to hotel is unavailable.']);
+    $this->put($url, [...$row, 'place' => 'SDK Airport'])->assertSessionHasNoErrors();
+
+    $route = $fixture['in']->refresh();
+
+    expect($route->active)->toBeFalse()
+        ->and($route->place)->toBe('SDK Airport')
+        ->and($route->mode)->toBe(TransportMode::Road)
+        ->and($route->direction?->value)->toBe('in')
+        ->and(Activity::query()->where('event', 'transport_route.updated')->count())->toBe(2);
+});
+
+test('the routes page lists the routes of the property\'s modes and needs the feature, the permission and the property', function () {
+    $fixture = transferFixture();
+    TransportRoute::factory()->for($fixture['property'])->create(['name' => 'Main jetty']);
+
+    $this->actingAs($fixture['owner'])
+        ->get(route('settings.transportation.routes.index', $fixture['property']->code))
+        ->assertInertia(fn ($page) => $page->component('settings/transportation/routes')
+            ->where('modes', ['road'])
+            ->has('routes', 2)
+            ->where('routes.0.name', 'Airport to hotel')
+            ->where('routes.0.directionLabel', 'Transfer in')
+            ->where('routes.0.perPersonAmount', $fixture['shared']->default_amount));
+
+    $other = transferFixture();
+    $this->put(route('settings.transportation.routes.update', [$fixture['property']->code, $other['in']->id]), ['name' => 'X', 'place' => 'Y'])
+        ->assertNotFound();
+
+    $staff = User::factory()->for($fixture['property'])->withPermissions(['reservations.view'])->create();
+    $this->actingAs($staff)->get(route('settings.transportation.routes.index', $fixture['property']->code))->assertForbidden();
+
+    $off = transferFixture(featureOn: false);
+    $this->actingAs($off['owner'])->get(route('settings.transportation.routes.index', $off['property']->code))->assertNotFound();
+});

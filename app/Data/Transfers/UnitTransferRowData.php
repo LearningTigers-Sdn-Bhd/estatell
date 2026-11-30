@@ -13,7 +13,7 @@ use Spatie\LaravelData\Data;
 /**
  * One row of the reservation Transfers tab: a unit and a direction, and its transfer when set (otherwise the transfer
  * fields are null). `date` is the unit's arrival date (In) or departure date (Out). Load the transfer with
- * `transferRoute`, `transportRun.vehicle` and `transportRun.crew`.
+ * `transportRoute`, `transportRun.vehicle` and `transportRun.crew`.
  */
 class UnitTransferRowData extends Data
 {
@@ -48,8 +48,8 @@ class UnitTransferRowData extends Data
             date: ($direction === TransportDirection::In ? $unit->arrival_date : $unit->departure_date)->toDateString(),
             mode: $transfer?->charge_type,
             modeLabel: $transfer?->charge_type->label(),
-            routeId: $transfer?->transfer_route_id,
-            routeName: $transfer?->transferRoute->name,
+            routeId: $transfer?->transport_route_id,
+            routeName: $transfer?->transportRoute->name,
             pickupTime: $transfer === null ? null : substr($transfer->pickup_time, 0, 5),
             flightNumber: $transfer?->flight_number,
             bags: $transfer?->bags,

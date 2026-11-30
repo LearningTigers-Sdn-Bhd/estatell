@@ -48,7 +48,10 @@ export function transferOptions(
     return [
         { value: '', label: 'No transfer' },
         ...routes
-            .filter((route) => route.direction === direction)
+            .filter(
+                (route) =>
+                    route.direction === null || route.direction === direction,
+            )
             .flatMap((route) =>
                 MODES.map((mode) => ({
                     value: `${route.id}:${mode.value}`,

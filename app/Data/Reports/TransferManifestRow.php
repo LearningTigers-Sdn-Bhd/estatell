@@ -42,7 +42,7 @@ class TransferManifestRow extends Data implements ReportRow
 
     /**
      * The row of one transfer. The lead guest is the unit's primary guest, else its first guest, else the booker (the
-     * Boat manifest rule). Load the transfer with `transferRoute`, `transportRun.vehicle` and `transportRun.crew`, and the unit
+     * Boat manifest rule). Load the transfer with `transportRoute`, `transportRun.vehicle` and `transportRun.crew`, and the unit
      * with `reservation.booker`, `roomType` and `guests.guest`.
      *
      * @param  string|null  $room  The room number or bed label of the night the direction needs, when one is assigned.
@@ -50,7 +50,7 @@ class TransferManifestRow extends Data implements ReportRow
     public static function fromModel(UnitTransfer $transfer, ReservationUnit $unit, ?string $room, bool $canViewGuest, ?string $party = null): self
     {
         $occupant = ($unit->guests->firstWhere('is_primary', true) ?? $unit->guests->first())->guest ?? $unit->reservation->booker;
-        $route = $transfer->transferRoute;
+        $route = $transfer->transportRoute;
         $vehicle = $transfer->transportRun?->vehicle;
         $driver = $transfer->transportRun?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge);
 

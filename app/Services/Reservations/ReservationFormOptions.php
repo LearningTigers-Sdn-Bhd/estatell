@@ -30,6 +30,7 @@ use App\Models\TransactionCode;
 use App\Models\User;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Payments\AvailablePaymentMethod;
+use App\Services\Transportation\DepartureValues;
 use Illuminate\Support\Collection;
 
 /**
@@ -109,8 +110,10 @@ class ReservationFormOptions
      */
     public function boatDepartures(Property $property): array
     {
-        return array_values(BoatDeparture::query()->where('property_id', $property->id)->where('active', true)->ordered()->get()
-            ->map(BoatDepartureOptionData::fromModel(...))->all());
+        $values = app(DepartureValues::class);
+
+        return array_values(BoatDeparture::query()->where('property_id', $property->id)->where('active', true)->with('route')->ordered()->get()
+            ->map(fn (BoatDeparture $departure): BoatDepartureOptionData => BoatDepartureOptionData::fromModel($departure, $values->seats($departure)))->all());
     }
 
     /**

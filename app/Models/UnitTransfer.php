@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property TransportDirection $direction
  * @property TransportMode $mode Always road: boat trips are the boat legs of the same table.
  * @property TransferMode $charge_type
- * @property int $transfer_route_id
+ * @property int $transport_route_id
  * @property string $pickup_time `H:i:s`
  * @property string|null $flight_number
  * @property int|null $bags
@@ -33,7 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'reservation_unit_id', 'direction', 'charge_type', 'transfer_route_id', 'pickup_time', 'flight_number', 'bags', 'note', 'transport_run_id'])]
+#[Fillable(['property_id', 'reservation_unit_id', 'direction', 'charge_type', 'transport_route_id', 'pickup_time', 'flight_number', 'bags', 'note', 'transport_run_id'])]
 class UnitTransfer extends Model
 {
     /** @use HasFactory<UnitTransferFactory> */
@@ -62,10 +62,10 @@ class UnitTransfer extends Model
         return $this->belongsTo(ReservationUnit::class);
     }
 
-    /** @return BelongsTo<TransferRoute, $this> */
-    public function transferRoute(): BelongsTo
+    /** @return BelongsTo<TransportRoute, $this> */
+    public function transportRoute(): BelongsTo
     {
-        return $this->belongsTo(TransferRoute::class);
+        return $this->belongsTo(TransportRoute::class);
     }
 
     /** @return BelongsTo<TransportRun, $this> The van run, which holds the vehicle and the driver (in charge). */

@@ -21,15 +21,11 @@ use Inertia\Response;
 class TransportVehicleController extends Controller
 {
     /**
-     * The first tab of Settings › Transportation: Routes for road, else Departures.
+     * The first tab of Settings › Transportation: Routes.
      */
     public function redirectToFirstTab(Property $property): RedirectResponse
     {
-        return match (true) {
-            Transportation::allows($property, TransportMode::Road) => to_route('settings.transfers.routes.index', $property),
-            Transportation::allows($property, TransportMode::Boat) => to_route('settings.boats.departures.index', $property),
-            default => to_route('settings.transportation.vehicles.index', $property),
-        };
+        return to_route('settings.transportation.routes.index', $property);
     }
 
     /** An old Boats or Transfers settings link. */

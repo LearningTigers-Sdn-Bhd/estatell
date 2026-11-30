@@ -25,7 +25,7 @@ function transferRunFixture(): array
     $fixture['transfers'] = collect(['09:40', '10:05', '10:20'])->map(function (string $time) use ($fixture, $property): UnitTransfer {
         $unit = ReservationUnit::factory()->for($fixture['reservation'])->create(['property_id' => $property->id, 'arrival_date' => '2026-10-20', 'departure_date' => '2026-10-22', 'status' => UnitStatus::Confirmed]);
 
-        return UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'transfer_route_id' => $fixture['in']->id, 'pickup_time' => $time]);
+        return UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'transport_route_id' => $fixture['in']->id, 'pickup_time' => $time]);
     })->all();
 
     return $fixture;

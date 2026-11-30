@@ -8,7 +8,7 @@ use App\Features\Transportation;
 use App\Models\ChargeItem;
 use App\Models\Reservation;
 use App\Models\TransactionCode;
-use App\Models\TransferRoute;
+use App\Models\TransportRoute;
 use App\Models\UnitAddOn;
 use App\Models\UnitTransfer;
 use Illuminate\Support\Facades\Notification;
@@ -30,8 +30,8 @@ function portalTransferSetup(): array
     Feature::for($setup['property'])->activate(Transportation::class, ['road']);
     TransactionCode::factory()->for($setup['property'])->system(SystemTransactionCode::RoomRevenue)->create();
     $setup['van'] = ChargeItem::factory()->for($setup['property'])->create(['name' => 'Private van', 'default_amount' => '120.00', 'charging_unit' => ChargingUnit::PerStay]);
-    $setup['in'] = TransferRoute::factory()->for($setup['property'])->create(['name' => 'Airport to lodge', 'private_charge_item_id' => $setup['van']->id]);
-    $setup['out'] = TransferRoute::factory()->for($setup['property'])->out()->create(['name' => 'Lodge to airport']);
+    $setup['in'] = TransportRoute::factory()->for($setup['property'])->oneWay(TransportDirection::In)->create(['name' => 'Airport to lodge', 'private_charge_item_id' => $setup['van']->id]);
+    $setup['out'] = TransportRoute::factory()->for($setup['property'])->oneWay(TransportDirection::Out)->create(['name' => 'Lodge to airport']);
 
     return $setup;
 }

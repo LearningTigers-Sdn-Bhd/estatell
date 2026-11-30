@@ -124,13 +124,15 @@ test('Transportation opens on its first tab, and the old boat and transfer setti
     ['owner' => $owner, 'property' => $property] = transportSettingsSetup();
     $code = $property->code;
 
-    $this->actingAs($owner)->get(route('settings.transportation', $code))->assertRedirect(route('settings.transfers.routes.index', $code));
+    $this->actingAs($owner)->get(route('settings.transportation', $code))->assertRedirect(route('settings.transportation.routes.index', $code));
+    $this->get("/p/{$code}/settings/transfers/routes")->assertRedirect(route('settings.transportation.routes.index', $code));
+    $this->get("/p/{$code}/settings/boats/departures")->assertRedirect(route('settings.transportation.routes.index', $code));
     $this->get("/p/{$code}/settings/boats/boats")->assertRedirect(route('settings.transportation.vehicles.index', $code));
     $this->get("/p/{$code}/settings/transfers/vehicles")->assertRedirect(route('settings.transportation.vehicles.index', $code));
     $this->get("/p/{$code}/settings/boats/crew")->assertRedirect(route('settings.transportation.crew.index', $code));
     $this->get("/p/{$code}/settings/transfers/drivers")->assertRedirect(route('settings.transportation.crew.index', $code));
 
     Feature::for($property)->activate(Transportation::class, ['boat']);
-    $this->get(route('settings.transportation', $code))->assertRedirect(route('settings.boats.departures.index', $code));
+    $this->get(route('settings.transportation', $code))->assertRedirect(route('settings.transportation.routes.index', $code));
     $this->get(route('settings.boats.fares.index', $code))->assertInertia(fn (Assert $page) => $page->where('modes', ['boat']));
 });

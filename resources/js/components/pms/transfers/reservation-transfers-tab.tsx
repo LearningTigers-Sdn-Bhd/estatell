@@ -62,7 +62,8 @@ function TransferForm({
     currency: App.Data.Property.CurrencyData | null;
 }) {
     const directionRoutes = routes.filter(
-        (route) => route.direction === row.direction,
+        (route) =>
+            route.direction === null || route.direction === row.direction,
     );
     const form = useForm({
         mode: (row.mode ?? NONE) as string,
@@ -164,7 +165,7 @@ function TransferForm({
                         {directionRoutes.length === 0 && (
                             <FieldDescription>
                                 No routes for this direction yet. Add one in
-                                Settings, Transfers.
+                                Settings, Transportation.
                             </FieldDescription>
                         )}
                         <FieldError>{form.errors.transfer_route_id}</FieldError>

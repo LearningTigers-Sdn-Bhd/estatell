@@ -1,4 +1,3 @@
-import { transportation } from '@/routes/settings';
 import { Form, Head, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -22,7 +21,12 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
-import { destroy, update } from '@/routes/settings/boats/departures';
+import { transportation } from '@/routes/settings';
+import { index as routesIndex } from '@/routes/settings/transportation/routes';
+import {
+    destroy,
+    update,
+} from '@/routes/settings/transportation/routes/departures';
 
 type Departure = App.Data.Boats.BoatDepartureData;
 type Fare = App.Data.Boats.BoatFareData;
@@ -57,7 +61,8 @@ function formValues(departure: Departure) {
     };
 }
 
-export default function BoatDeparturesPage({
+export default function RouteSchedulePage({
+    route,
     departures,
     mealPeriods,
     fares,
@@ -67,6 +72,7 @@ export default function BoatDeparturesPage({
     currency,
     modes,
 }: {
+    route: App.Data.Transportation.TransportRouteData;
     departures: Departure[];
     mealPeriods: App.Data.Meals.MealPeriodData[];
     fares: Fare[];
@@ -116,7 +122,10 @@ export default function BoatDeparturesPage({
                 ),
             }))
             .put(
-                update.url({ boatDeparture: departure.id }),
+                update.url({
+                    transportRoute: route.id,
+                    departure: departure.id,
+                }),
                 { ...formValues(departure), active },
                 {
                     preserveScroll: true,
@@ -146,18 +155,15 @@ export default function BoatDeparturesPage({
 
     return (
         <>
-            <Head title="Boats" />
+            <Head title={`${route.name} schedule`} />
 
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
-                    title="Transportation"
-                    description="When each boat leaves and arrives. Guests pick a departure on their booking."
+                    title={route.name}
+                    description="When each boat on this route leaves and arrives. Guests pick a departure on their booking. An empty seats, fare or boat takes the route's."
                 />
 
-                <TransportationSettingsTabs
-                    activeTab="departures"
-                    modes={modes}
-                >
+                <TransportationSettingsTabs activeTab="routes" modes={modes}>
                     <div className="flex flex-col gap-8">
                         {directions.map((direction) => {
                             const rows = departures.filter(
@@ -203,6 +209,7 @@ export default function BoatDeparturesPage({
             </div>
 
             <BoatDepartureSheet
+                route={route}
                 open={sheet.open}
                 onOpenChange={(open) =>
                     setSheet((current) => ({ ...current, open }))
@@ -228,7 +235,10 @@ export default function BoatDeparturesPage({
                 <AlertDialogContent>
                     {turningOff && (
                         <Form
-                            {...update.form({ boatDeparture: turningOff.id })}
+                            {...update.form({
+                                transportRoute: route.id,
+                                departure: turningOff.id,
+                            })}
                             options={{ preserveScroll: true }}
                             onSuccess={() => setTurningOff(null)}
                         >
@@ -299,7 +309,10 @@ export default function BoatDeparturesPage({
                 <AlertDialogContent>
                     {deleting && (
                         <Form
-                            {...destroy.form({ boatDeparture: deleting.id })}
+                            {...destroy.form({
+                                transportRoute: route.id,
+                                departure: deleting.id,
+                            })}
                             options={{ preserveScroll: true }}
                             onSuccess={() => setDeleting(null)}
                         >
@@ -344,10 +357,17 @@ export default function BoatDeparturesPage({
     );
 }
 
-BoatDeparturesPage.layout = (props: { modes: App.Enums.TransportMode[] }) => ({
-    breadcrumbs: withTabCrumb(
-        [{ title: 'Transportation', href: transportation() }],
-        transportationSettingsTabs(props.modes),
-        'departures',
-    ),
+RouteSchedulePage.layout = (props: {
+    modes: App.Enums.TransportMode[];
+    route: App.Data.Transportation.TransportRouteData;
+}) => ({
+    breadcrumbs: [
+        ...withTabCrumb(
+            [{ title: 'Transportation', href: transportation() }],
+            transportationSettingsTabs(props.modes),
+            'routes',
+        ),
+        { title: props.route.name, href: routesIndex() },
+        { title: 'Schedule' },
+    ],
 });

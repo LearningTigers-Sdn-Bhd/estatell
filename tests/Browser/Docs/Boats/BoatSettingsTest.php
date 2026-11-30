@@ -9,14 +9,14 @@ beforeEach(function () {
 });
 
 test('the departures tab', function () {
-    $page = $this->open(route('settings.boats.departures.index', $this->property), height: 1000)
+    $page = $this->open(route('settings.transportation.routes.schedule', [$this->property, $this->boats['in0900']->transport_route_id]), height: 1000)
         ->waitForText('Pick-up point');
 
     $this->shoot($page, 'boat-departures', badges: ['Leaves', 'Pick-up point', 'Fare', 'Meals']);
 });
 
 test('add a departure', function () {
-    $page = $this->open(route('settings.boats.departures.index', $this->property))
+    $page = $this->open(route('settings.transportation.routes.schedule', [$this->property, $this->boats['in0900']->transport_route_id]))
         ->waitForText('Pick-up point');
 
     $this->shoot($page, 'boat-departure-add', badges: ['Add departure']);
@@ -31,7 +31,7 @@ test('add a departure', function () {
 });
 
 test('the meal times popover', function () {
-    $page = $this->open(route('settings.boats.departures.index', $this->property))
+    $page = $this->open(route('settings.transportation.routes.schedule', [$this->property, $this->boats['in0900']->transport_route_id]))
         ->waitForText('Pick-up point')
         ->click('[aria-label="Meal times"] >> nth=0')
         ->waitForText('Edit meal periods')
@@ -44,7 +44,7 @@ test('turn off a departure that bookings use', function () {
     $unit = $this->scenario('S7')->units()->firstOrFail();
     $this->setBoatTrip($unit, TransportDirection::In, BoatMode::Scheduled, $this->boats['in0900']);
 
-    $page = $this->open(route('settings.boats.departures.index', $this->property))
+    $page = $this->open(route('settings.transportation.routes.schedule', [$this->property, $this->boats['in0900']->transport_route_id]))
         ->waitForText('Pick-up point')
         ->click('[aria-label="Make 09:00 boat in unavailable"]')
         ->waitForText('They keep it. New bookings cannot choose it.')

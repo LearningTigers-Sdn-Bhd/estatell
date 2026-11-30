@@ -7,10 +7,11 @@ use App\Data\Transfers\UnitTransferRowData;
 use App\Enums\PermissionEnum;
 use App\Enums\TransferMode;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Models\Property;
 use App\Models\ReservationUnit;
-use App\Models\TransferRoute;
+use App\Models\TransportRoute;
 use App\Models\UnitTransfer;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -37,7 +38,7 @@ class ReservationTransfers
         $transfers = UnitTransfer::query()
             ->where('property_id', $property->id)
             ->whereIn('reservation_unit_id', $unitIds)
-            ->with(['transferRoute', 'transportRun.vehicle', 'transportRun.crew'])
+            ->with(['transportRoute', 'transportRun.vehicle', 'transportRun.crew'])
             ->get()
             ->keyBy(fn (UnitTransfer $transfer): string => $transfer->reservation_unit_id.'-'.$transfer->direction->value);
 
@@ -79,13 +80,14 @@ class ReservationTransfers
      */
     public function routes(Property $property): array
     {
-        return array_values(TransferRoute::query()
+        return array_values(TransportRoute::query()
             ->where('property_id', $property->id)
+            ->ofMode(TransportMode::Road)
             ->where('active', true)
-            ->with(['sharedChargeItem', 'privateChargeItem'])
+            ->with(['perPersonChargeItem', 'privateChargeItem'])
             ->orderBy('name')
             ->get()
-            ->map(fn (TransferRoute $route): TransferRouteData => TransferRouteData::fromModel($route))
+            ->map(fn (TransportRoute $route): TransferRouteData => TransferRouteData::fromModel($route))
             ->all());
     }
 }

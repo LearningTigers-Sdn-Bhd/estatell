@@ -5,8 +5,8 @@ namespace App\Actions\Transfers;
 use App\Data\Transfers\UnitTransferInputData;
 use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
-use App\Models\TransferRoute;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRoute;
 use App\Models\UnitTransfer;
 use App\Models\User;
 use App\Services\Transfers\TransferAccess;
@@ -45,10 +45,11 @@ class SetUnitTransfer
             return UnitTransferResult::refused($refusal);
         }
 
-        $route = TransferRoute::query()
+        $route = TransportRoute::query()
             ->whereKey($data->routeId)
             ->where('property_id', $locked->property_id)
-            ->where('direction', $data->direction->value)
+            ->ofMode(TransportMode::Road)
+            ->serving($data->direction)
             ->where('active', true)
             ->first();
 
@@ -66,7 +67,7 @@ class SetUnitTransfer
             ->where('direction', $data->direction->value)
             ->first();
 
-        $chargeChanges = $existing === null || $existing->charge_type !== $data->mode || $existing->transfer_route_id !== $route->id;
+        $chargeChanges = $existing === null || $existing->charge_type !== $data->mode || $existing->transport_route_id !== $route->id;
 
         if (! $chargeChanges && substr($existing->pickup_time, 0, 5) === substr($time, 0, 5) && $existing->flight_number === $flightNumber && $existing->note === $note && $existing->bags === $data->bags) {
             return UnitTransferResult::done();
@@ -77,7 +78,7 @@ class SetUnitTransfer
             [
                 'property_id' => $locked->property_id,
                 'charge_type' => $data->mode->value,
-                'transfer_route_id' => $route->id,
+                'transport_route_id' => $route->id,
                 'pickup_time' => $time,
                 'flight_number' => $flightNumber,
                 'note' => $note,
@@ -111,7 +112,7 @@ class SetUnitTransfer
                 'reservation_unit_id' => $locked->id,
                 'direction' => $data->direction->value,
                 'mode' => $data->mode->value,
-                'transfer_route_id' => $route->id,
+                'transport_route_id' => $route->id,
                 'route' => $route->name,
                 'pickup_time' => substr($time, 0, 5),
                 'flight_number' => $flightNumber,

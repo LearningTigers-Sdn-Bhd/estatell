@@ -11,7 +11,7 @@ use Spatie\LaravelData\Data;
 
 /**
  * One transfer on the run sheet. `guest` is the booker's name, or null when the user may not see guests. Load the
- * transfer with `transferRoute` and `reservationUnit.reservation.booker`.
+ * transfer with `transportRoute` and `reservationUnit.reservation.booker`.
  */
 class TransferRunRowData extends Data
 {
@@ -38,7 +38,7 @@ class TransferRunRowData extends Data
     public static function fromModel(UnitTransfer $transfer, bool $canViewGuest): self
     {
         $unit = $transfer->reservationUnit;
-        $route = $transfer->transferRoute;
+        $route = $transfer->transportRoute;
 
         return new self(
             id: $transfer->id,

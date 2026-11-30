@@ -12,6 +12,7 @@ use App\Models\UnitAddOn;
 use App\Models\UnitBoatTrip;
 use App\Models\User;
 use App\Services\Rates\RatePlanIncludes;
+use App\Services\Transportation\DepartureValues;
 
 class SyncBoatFare
 {
@@ -19,11 +20,12 @@ class SyncBoatFare
         private AddUnitAddOn $addUnitAddOn,
         private RemoveUnitAddOn $removeUnitAddOn,
         private RatePlanIncludes $ratePlanIncludes,
+        private DepartureValues $departureValues,
     ) {}
 
     /**
      * Replace the fare rows of one trip. Unposted rows are removed with `RemoveUnitAddOn`; a posted row is kept, and the
-     * result says so. Then, when `$departure` has a fare the plan does not include, the fare is added as an undated
+     * result says so. Then, when `$departure` has a fare (its own, else its route's) the plan does not include, the fare is added as an undated
      * add-on through `AddUnitAddOn` and linked to the trip. Pass null to only remove (Clear).
      *
      * A room that already has this item as an add-on of its own, such as an automatic one, is not charged a second time.
@@ -49,17 +51,19 @@ class SyncBoatFare
             }
         }
 
-        if ($departure === null || $departure->charge_item_id === null) {
+        $chargeItemId = $departure === null ? null : $this->departureValues->chargeItemId($departure);
+
+        if ($chargeItemId === null) {
             return BoatTripResult::done($postedFareKept);
         }
 
-        if ($this->ratePlanIncludes->includesChargeItem($unit->rate_plan_id, $departure->charge_item_id)) {
+        if ($this->ratePlanIncludes->includesChargeItem($unit->rate_plan_id, $chargeItemId)) {
             return BoatTripResult::done($postedFareKept);
         }
 
         $alreadyCharged = UnitAddOn::query()
             ->where('reservation_unit_id', $unit->id)
-            ->where('charge_item_id', $departure->charge_item_id)
+            ->where('charge_item_id', $chargeItemId)
             ->whereDoesntHave('boatTripLinks')
             ->exists();
 
@@ -67,7 +71,7 @@ class SyncBoatFare
             return BoatTripResult::done($postedFareKept);
         }
 
-        $added = ($this->addUnitAddOn)($actor, $unit, new NewAddOnData(chargeItemId: $departure->charge_item_id));
+        $added = ($this->addUnitAddOn)($actor, $unit, new NewAddOnData(chargeItemId: $chargeItemId));
 
         if ($added->isRefused()) {
             return BoatTripResult::refused(BoatTripResult::REFUSAL_FARE_NOT_FOUND);

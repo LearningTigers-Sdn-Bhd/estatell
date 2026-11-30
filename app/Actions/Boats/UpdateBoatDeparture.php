@@ -5,7 +5,6 @@ namespace App\Actions\Boats;
 use App\Enums\TransportDirection;
 use App\Models\BoatDeparture;
 use App\Models\ReservationUnit;
-use App\Models\TransportRoute;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use Illuminate\Support\Arr;
@@ -13,13 +12,12 @@ use Illuminate\Support\Facades\DB;
 
 class UpdateBoatDeparture
 {
-    public function __construct(private BoatTripUsage $boatTripUsage, private SyncBoatDepartureCrew $syncCrew, private ResolveBoatRoute $resolveRoute) {}
+    public function __construct(private BoatTripUsage $boatTripUsage, private SyncBoatDepartureCrew $syncCrew) {}
 
     /**
      * Save a departure. The departure row is locked first, then the upcoming units of its trips, in id order (the same
      * order `SetBoatTrip` uses). When the property-side time changes (`arrives_at` for Boat in, `leaves_at` for Boat out),
      * every upcoming unit of a scheduled trip takes it as its `arrival_time` or `departure_time`, in the same transaction.
-     * A new pick-up point moves the departure to that point's route, and a route left with no departure is removed.
      * A direction change is refused while any trip uses the departure. A save that changes nothing is not logged. The
      * log counts the bookings whose times moved. See docs/24-transportation/01-boat-settings.md#actions.
      *
@@ -57,13 +55,7 @@ class UpdateBoatDeparture
                 return BoatDepartureResult::done();
             }
 
-            $oldRouteId = $boatDeparture->transport_route_id;
-            $boatDeparture->transport_route_id = ($this->resolveRoute)($boatDeparture->property, $boatDeparture->pickup_point)->id;
             $boatDeparture->save();
-
-            if ($boatDeparture->transport_route_id !== $oldRouteId && ! BoatDeparture::query()->where('transport_route_id', $oldRouteId)->exists()) {
-                TransportRoute::query()->whereKey($oldRouteId)->delete();
-            }
 
             if ($setsCrew && $after['crew'] !== $before['crew']) {
                 ($this->syncCrew)($boatDeparture, $after['crew']['in_charge'], $after['crew']['assistants']);

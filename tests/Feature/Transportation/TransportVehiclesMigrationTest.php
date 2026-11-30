@@ -20,7 +20,7 @@ test('the migration copies boats and vans into one table, keeps boat ids and mov
     $transfer = UnitTransfer::factory()->create([
         'property_id' => $property->id,
         'reservation_unit_id' => $fixture['unit']->id,
-        'transfer_route_id' => $fixture['in']->id,
+        'transport_route_id' => $fixture['in']->id,
     ]);
     atTransportMigration('2026_11_30_015219_create_transport_vehicles_table', function ($migration) use ($boat, $van, $transfer) {
         DB::table('unit_transfers')->where('id', $transfer->id)->update(['transfer_vehicle_id' => $van->id]);

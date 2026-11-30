@@ -14,7 +14,6 @@ const route = (
 ): App.Data.Transfers.TransferRouteData => ({
     id,
     direction,
-    directionLabel: direction === 'in' ? 'Transfer in' : 'Transfer out',
     name: direction === 'in' ? 'Airport to Kopi Lane' : 'Kopi Lane to airport',
     place: 'KK Airport',
     minutes,

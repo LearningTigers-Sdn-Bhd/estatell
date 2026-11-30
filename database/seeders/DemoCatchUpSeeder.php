@@ -11,20 +11,21 @@ use App\Actions\Guests\CreateGuest;
 use App\Actions\Guests\UpdateGuest;
 use App\Actions\NightAudit\RunNightAudit;
 use App\Actions\Reservations\AttachGuest;
-use App\Actions\Transfers\SaveTransferRoute;
 use App\Actions\Transfers\SetUnitTransfer;
+use App\Actions\Transportation\SaveTransportRoute;
 use App\Data\Reservations\CheckOutCollectData;
 use App\Data\Transfers\UnitTransferInputData;
 use App\Enums\AuditTrigger;
 use App\Enums\PaymentMethodType;
 use App\Enums\StayType;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Models\Guest;
 use App\Models\PaymentMethod;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
-use App\Models\TransferRoute;
+use App\Models\TransportRoute;
 use App\Models\UnitTransfer;
 use App\Models\User;
 use App\Services\FrontDesk\CheckOutSettlement;
@@ -135,15 +136,15 @@ class DemoCatchUpSeeder extends Seeder
     private function foldStrayRoutes(Property $property, User $owner): void
     {
         foreach (self::STRAY_ROUTES[$property->name] ?? [] as $strayName => $keepName) {
-            $stray = TransferRoute::query()->where('property_id', $property->id)->where('name', $strayName)->first();
-            $keep = TransferRoute::query()->where('property_id', $property->id)->where('name', $keepName)->where('active', true)->first();
+            $stray = TransportRoute::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('name', $strayName)->first();
+            $keep = TransportRoute::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('name', $keepName)->where('active', true)->first();
 
             if ($stray === null || $keep === null || ! $stray->active) {
                 continue;
             }
 
             $transfers = UnitTransfer::query()
-                ->where('transfer_route_id', $stray->id)
+                ->where('transport_route_id', $stray->id)
                 ->whereHas('reservationUnit', fn ($units) => $units->whereIn('status', [UnitStatus::Confirmed->value, UnitStatus::CheckedIn->value]))
                 ->with('reservationUnit')
                 ->get();
@@ -161,13 +162,14 @@ class DemoCatchUpSeeder extends Seeder
                 $this->count($result->isRefused() ? "route move refused ({$result->refusal})" : 'transfers moved to '.$keepName);
             }
 
-            app(SaveTransferRoute::class)($owner, $property, [
-                'direction' => $stray->direction->value,
+            app(SaveTransportRoute::class)($owner, $property, [
                 'name' => $stray->name,
                 'place' => $stray->place,
                 'minutes' => $stray->minutes,
-                'shared_charge_item_id' => $stray->shared_charge_item_id,
+                'seats' => $stray->seats,
+                'per_person_charge_item_id' => $stray->per_person_charge_item_id,
                 'private_charge_item_id' => $stray->private_charge_item_id,
+                'default_vehicle_id' => $stray->default_vehicle_id,
                 'active' => false,
             ], $stray);
             $this->count('stray routes turned off');

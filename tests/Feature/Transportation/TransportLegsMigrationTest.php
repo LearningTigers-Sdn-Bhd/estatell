@@ -62,7 +62,7 @@ test('a unit has one leg per mode and direction', function () {
 test('the migration moves transfers and their charge add-ons onto road legs beside the boat legs', function () {
     $fixture = transferFixture();
     $trip = UnitBoatTrip::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id]);
-    $transfer = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transfer_route_id' => $fixture['in']->id, 'charge_type' => TransferMode::Private, 'flight_number' => 'AK6231', 'bags' => 3]);
+    $transfer = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transport_route_id' => $fixture['in']->id, 'charge_type' => TransferMode::Private, 'flight_number' => 'AK6231', 'bags' => 3]);
     $addOn = UnitTransferAddOn::factory()->create(['unit_transport_leg_id' => $transfer->id]);
 
     atTransportMigration('2026_11_30_031122_move_unit_transfers_onto_unit_transport_legs', function ($migration) use ($transfer, $addOn) {
@@ -81,14 +81,16 @@ test('the migration moves transfers and their charge add-ons onto road legs besi
         ->and(Schema::hasTable('unit_transfer_add_ons'))->toBeFalse()
         ->and($road->mode)->toBe(TransportMode::Road)
         ->and($road->charge_type)->toBe(TransferMode::Private)
-        ->and($road->only(['reservation_unit_id', 'transfer_route_id', 'flight_number', 'bags']))->toBe(['reservation_unit_id' => $fixture['unit']->id, 'transfer_route_id' => $fixture['in']->id, 'flight_number' => 'AK6231', 'bags' => 3])
+        ->and($road->only(['reservation_unit_id', 'flight_number', 'bags']))->toBe(['reservation_unit_id' => $fixture['unit']->id, 'flight_number' => 'AK6231', 'bags' => 3])
+        // Routes get new ids when they move onto transport_routes (step 9b).
+        ->and($road->transportRoute->name)->toBe('Airport to hotel')
         ->and($road->addOns()->pluck('unit_add_on_id')->all())->toBe([$addOn->unit_add_on_id])
         ->and(UnitBoatTrip::query()->pluck('id')->all())->toBe([$trip->id]);
 });
 
 test('a road leg needs a route and a pick-up time, and a boat leg has no road fields', function () {
     $fixture = transferFixture();
-    $transfer = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transfer_route_id' => $fixture['in']->id]);
+    $transfer = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transport_route_id' => $fixture['in']->id]);
     $trip = UnitBoatTrip::factory()->create();
     $update = fn (int $id, array $values) => fn () => DB::transaction(fn () => DB::table('unit_transport_legs')->where('id', $id)->update($values));
 

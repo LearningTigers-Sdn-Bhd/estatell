@@ -6,7 +6,7 @@ use App\Enums\TransferMode;
 use App\Enums\TransportDirection;
 use App\Models\Property;
 use App\Models\ReservationUnit;
-use App\Models\TransferRoute;
+use App\Models\TransportRoute;
 use App\Models\UnitTransfer;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -28,7 +28,7 @@ class UnitTransferFactory extends Factory
             'reservation_unit_id' => ReservationUnit::factory(),
             'direction' => TransportDirection::In,
             'charge_type' => TransferMode::Shared,
-            'transfer_route_id' => TransferRoute::factory(),
+            'transport_route_id' => TransportRoute::factory()->road(),
             'pickup_time' => '10:30',
             'flight_number' => null,
             'note' => null,

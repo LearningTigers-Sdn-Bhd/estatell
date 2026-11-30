@@ -22,6 +22,7 @@ use App\Enums\PricingBasis;
 use App\Enums\PropertyType;
 use App\Enums\SellUnit;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Enums\WeekendNights;
 use App\Features\Transportation;
@@ -35,6 +36,7 @@ use App\Models\ReservationUnit;
 use App\Models\Role;
 use App\Models\RoomType;
 use App\Models\Tax;
+use App\Models\TransportRoute;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -414,7 +416,12 @@ abstract class BrowserTestCase extends TestCase
             'name' => 'Ferry', 'code' => 'FERRY', 'default_amount' => '25.00', 'allow_override' => false, 'tax_ids' => [], 'child_prices' => null,
         ]);
 
-        $departure = fn (TransportDirection $direction, string $leaves, string $arrives, ?int $seats, ?ChargeItem $fare): BoatDeparture => app(CreateBoatDeparture::class)($this->property, $owner, [
+        $route = fn (string $jetty): TransportRoute => TransportRoute::query()->create([
+            'property_id' => $this->property->id, 'mode' => TransportMode::Boat, 'name' => $jetty, 'place' => $jetty, 'active' => true,
+        ]);
+        $routes = ['in' => $route('Kuala Besut jetty'), 'out' => $route('Resort jetty')];
+
+        $departure = fn (TransportDirection $direction, string $leaves, string $arrives, ?int $seats, ?ChargeItem $fare): BoatDeparture => app(CreateBoatDeparture::class)($this->property, $owner, $routes[$direction->value], [
             'direction' => $direction->value, 'leaves_at' => $leaves, 'arrives_at' => $arrives,
             'pickup_point' => $direction === TransportDirection::In ? 'Kuala Besut jetty' : 'Resort jetty',
             'seats' => $seats, 'charge_item_id' => $fare?->id,

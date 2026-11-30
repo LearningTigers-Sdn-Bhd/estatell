@@ -59,13 +59,7 @@ Transfers are the road legs of `unit_transport_legs`, beside the boat trips, sin
 
 ## Settings
 
-Since step 9a, Settings › **Transportation** (`settings.manage`). The Routes tab is shown when road is on. Vehicles and Drivers moved to the shared [Vehicles and Crew](07-transportation.md#settings) tabs. Each list has an Available switch and an edit button. Nothing is deleted; it is turned off.
-
-| Tab    | Columns                                                               | Form                                                                                                        |
-| ------ | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Routes | Available, Direction, Name, Place, Drive, Shared price, Private price | Sheet: direction, name, place, minutes, two price selects (active fixed-price charge items, or "No charge") |
-
-`SaveTransferRoute` adds or changes a route and logs `transfer_route.created` or `.updated`. The Available switch sends the full row with the new `active`; a form that sends no `active` keeps the row's state.
+Since step 9b, road routes are `transport_routes` (mode Road) on the shared [Routes tab](07-transportation.md#routes-tab); since 9a, Vehicles and Drivers are the shared [Vehicles and Crew](07-transportation.md#settings) tabs. A route's shared price is its `per_person_charge_item_id`. A new route is two-way; a route that did not merge in the move keeps one direction until step 11.
 
 ## Reservation Transfers tab
 

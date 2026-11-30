@@ -34,7 +34,7 @@ class ConciergePlans
         if (Transportation::allows($property, TransportMode::Road)) {
             $transfers = UnitTransfer::query()
                 ->where('reservation_unit_id', $stay->id)
-                ->with('transferRoute')
+                ->with('transportRoute')
                 ->get();
 
             foreach ($transfers as $transfer) {
@@ -70,7 +70,7 @@ class ConciergePlans
     private function transfer(ReservationUnit $stay, UnitTransfer $transfer): ConciergePlanData
     {
         $isIn = $transfer->direction === TransportDirection::In;
-        $place = $transfer->transferRoute->place;
+        $place = $transfer->transportRoute->place;
 
         return new ConciergePlanData(
             kind: 'transfer',

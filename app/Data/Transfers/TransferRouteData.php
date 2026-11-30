@@ -3,20 +3,18 @@
 namespace App\Data\Transfers;
 
 use App\Enums\TransportDirection;
-use App\Enums\TransportMode;
-use App\Models\TransferRoute;
+use App\Models\TransportRoute;
 use Spatie\LaravelData\Data;
 
 /**
- * One route on the Routes tab and in the transfer Dialog. The prices are the charge items' fixed amounts, null for
- * "No charge". Load `sharedChargeItem` and `privateChargeItem`.
+ * One road route in the transfer pickers. The prices are the charge items' fixed amounts, null for "No charge". A null
+ * direction is a two-way route, shown in both pickers. Load `perPersonChargeItem` and `privateChargeItem`.
  */
 class TransferRouteData extends Data
 {
     public function __construct(
         public int $id,
-        public TransportDirection $direction,
-        public string $directionLabel,
+        public ?TransportDirection $direction,
         public string $name,
         public string $place,
         public ?int $minutes,
@@ -29,18 +27,17 @@ class TransferRouteData extends Data
         public bool $active,
     ) {}
 
-    public static function fromModel(TransferRoute $route): self
+    public static function fromModel(TransportRoute $route): self
     {
         return new self(
             id: $route->id,
             direction: $route->direction,
-            directionLabel: $route->direction->label(TransportMode::Road),
             name: $route->name,
             place: $route->place,
             minutes: $route->minutes,
-            sharedChargeItemId: $route->shared_charge_item_id,
-            sharedChargeItemName: $route->sharedChargeItem?->name,
-            sharedAmount: $route->sharedChargeItem?->default_amount,
+            sharedChargeItemId: $route->per_person_charge_item_id,
+            sharedChargeItemName: $route->perPersonChargeItem?->name,
+            sharedAmount: $route->perPersonChargeItem?->default_amount,
             privateChargeItemId: $route->private_charge_item_id,
             privateChargeItemName: $route->privateChargeItem?->name,
             privateAmount: $route->privateChargeItem?->default_amount,

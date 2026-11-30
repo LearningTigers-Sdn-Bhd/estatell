@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 
+require_once __DIR__.'/../Support/BoatRouteHelpers.php';
+
 /**
  * An owner of a property with the Boats feature on.
  *
@@ -45,7 +47,7 @@ test('a departure saves one in charge and several assistants', function () {
     ['owner' => $owner, 'property' => $property] = boatCrewSetup();
     [$awang, $daus, $din] = TransportCrewMember::factory()->for($property)->count(3)->sequence(['name' => 'Awang'], ['name' => 'Daus'], ['name' => 'Din'])->create();
 
-    $this->actingAs($owner)->post(route('settings.boats.departures.store', $property->code), boatCrewDeparturePayload([
+    $this->actingAs($owner)->post(route('settings.transportation.routes.departures.store', [$property->code, boatRoute($property)]), boatCrewDeparturePayload([
         'in_charge_id' => $awang->id,
         'assistant_ids' => [$daus->id, $din->id],
     ]))->assertSessionHasNoErrors();
@@ -56,7 +58,7 @@ test('a departure saves one in charge and several assistants', function () {
         ->and($departure->crew->where('pivot.in_charge', true))->toHaveCount(1);
 
     // Change who is in charge: the old skipper becomes an assistant, with one in charge row throughout.
-    $this->put(route('settings.boats.departures.update', [$property->code, $departure]), boatCrewDeparturePayload([
+    $this->put(route('settings.transportation.routes.departures.update', [$property->code, $departure->transport_route_id, $departure]), boatCrewDeparturePayload([
         'in_charge_id' => $daus->id,
         'assistant_ids' => [$awang->id],
     ]))->assertSessionHasNoErrors();
@@ -65,7 +67,7 @@ test('a departure saves one in charge and several assistants', function () {
     expect($departure->crew->pluck('name')->all())->toBe(['Daus', 'Awang'])
         ->and($departure->crew->first()->pivot->in_charge)->toBeTrue();
 
-    $this->get(route('settings.boats.departures.index', $property->code))
+    $this->get(route('settings.transportation.routes.schedule', [$property->code, boatRoute($property)]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('departures.0.inChargeId', $daus->id)
             ->where('departures.0.assistantIds', [$awang->id])
@@ -73,12 +75,12 @@ test('a departure saves one in charge and several assistants', function () {
             ->has('crew', 3));
 
     // A save without crew fields keeps the crew (the Available switch).
-    $this->put(route('settings.boats.departures.update', [$property->code, $departure]), boatCrewDeparturePayload(['active' => false]))
+    $this->put(route('settings.transportation.routes.departures.update', [$property->code, $departure->transport_route_id, $departure]), boatCrewDeparturePayload(['active' => false]))
         ->assertSessionHasNoErrors();
     expect($departure->refresh()->crew()->count())->toBe(2);
 
     // Clearing the person in charge clears the crew.
-    $this->put(route('settings.boats.departures.update', [$property->code, $departure]), boatCrewDeparturePayload(['in_charge_id' => '', 'assistant_ids' => []]))
+    $this->put(route('settings.transportation.routes.departures.update', [$property->code, $departure->transport_route_id, $departure]), boatCrewDeparturePayload(['in_charge_id' => '', 'assistant_ids' => []]))
         ->assertSessionHasNoErrors();
     expect($departure->crew()->count())->toBe(0);
 });
@@ -99,10 +101,10 @@ test('assistants need someone in charge, and the assistants cannot repeat', func
     [$awang, $daus] = TransportCrewMember::factory()->for($property)->count(2)->create();
 
     $this->actingAs($owner)
-        ->post(route('settings.boats.departures.store', $property->code), boatCrewDeparturePayload(['assistant_ids' => [$daus->id]]))
+        ->post(route('settings.transportation.routes.departures.store', [$property->code, boatRoute($property)]), boatCrewDeparturePayload(['assistant_ids' => [$daus->id]]))
         ->assertSessionHasErrors('assistant_ids');
 
-    $this->post(route('settings.boats.departures.store', $property->code), boatCrewDeparturePayload(['in_charge_id' => $awang->id, 'assistant_ids' => [$daus->id, $daus->id]]))
+    $this->post(route('settings.transportation.routes.departures.store', [$property->code, boatRoute($property)]), boatCrewDeparturePayload(['in_charge_id' => $awang->id, 'assistant_ids' => [$daus->id, $daus->id]]))
         ->assertSessionHasErrors('assistant_ids.0');
 
     expect(BoatDeparture::query()->count())->toBe(0);
@@ -115,24 +117,24 @@ test('unavailable crew and crew of another property cannot be picked, but a curr
     $stranger = TransportCrewMember::factory()->create();
 
     $this->actingAs($owner);
-    $this->post(route('settings.boats.departures.store', $property->code), boatCrewDeparturePayload(['in_charge_id' => $razak->id]))
+    $this->post(route('settings.transportation.routes.departures.store', [$property->code, boatRoute($property)]), boatCrewDeparturePayload(['in_charge_id' => $razak->id]))
         ->assertSessionHasErrors('in_charge_id');
-    $this->post(route('settings.boats.departures.store', $property->code), boatCrewDeparturePayload(['in_charge_id' => $stranger->id]))
+    $this->post(route('settings.transportation.routes.departures.store', [$property->code, boatRoute($property)]), boatCrewDeparturePayload(['in_charge_id' => $stranger->id]))
         ->assertSessionHasErrors('in_charge_id');
-    $this->post(route('settings.boats.departures.store', $property->code), boatCrewDeparturePayload(['in_charge_id' => $awang->id, 'assistant_ids' => [$stranger->id]]))
+    $this->post(route('settings.transportation.routes.departures.store', [$property->code, boatRoute($property)]), boatCrewDeparturePayload(['in_charge_id' => $awang->id, 'assistant_ids' => [$stranger->id]]))
         ->assertSessionHasErrors('assistant_ids.0');
     expect(BoatDeparture::query()->count())->toBe(0);
 
-    $this->post(route('settings.boats.departures.store', $property->code), boatCrewDeparturePayload(['in_charge_id' => $awang->id, 'assistant_ids' => [$razak->id]]))
+    $this->post(route('settings.transportation.routes.departures.store', [$property->code, boatRoute($property)]), boatCrewDeparturePayload(['in_charge_id' => $awang->id, 'assistant_ids' => [$razak->id]]))
         ->assertSessionHasErrors('assistant_ids.0');
 
     // A person turned off after being picked stays on the departure when it is saved again.
-    $this->post(route('settings.boats.departures.store', $property->code), boatCrewDeparturePayload(['in_charge_id' => $awang->id]))
+    $this->post(route('settings.transportation.routes.departures.store', [$property->code, boatRoute($property)]), boatCrewDeparturePayload(['in_charge_id' => $awang->id]))
         ->assertSessionHasNoErrors();
     $departure = BoatDeparture::query()->sole();
     $awang->update(['active' => false]);
 
-    $this->put(route('settings.boats.departures.update', [$property->code, $departure]), boatCrewDeparturePayload(['pickup_point' => 'Jetty', 'in_charge_id' => $awang->id, 'assistant_ids' => []]))
+    $this->put(route('settings.transportation.routes.departures.update', [$property->code, $departure->transport_route_id, $departure]), boatCrewDeparturePayload(['pickup_point' => 'Jetty', 'in_charge_id' => $awang->id, 'assistant_ids' => []]))
         ->assertSessionHasNoErrors();
     expect($departure->crew()->pluck('transport_crew.id')->all())->toBe([$awang->id]);
 });
