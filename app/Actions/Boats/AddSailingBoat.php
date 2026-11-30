@@ -48,7 +48,7 @@ class AddSailingBoat
         return DB::transaction(function () use ($actor, $property, $departure, $date, $data, $assistants): SailingResult {
             $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
             $exists = TransportRun::query()
-                ->where('boat_departure_id', $locked->id)
+                ->where('transport_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
                 ->where('kind', SailingKind::Guests->value)
                 ->lockForUpdate()
@@ -64,7 +64,7 @@ class AddSailingBoat
                 'date' => $date->toDateString(),
                 'kind' => SailingKind::Guests,
                 'direction' => $locked->direction->value,
-                'boat_departure_id' => $locked->id,
+                'transport_departure_id' => $locked->id,
                 'boat_id' => $data->boatId,
                 'leaves_at' => $data->setsTimes && $data->leavesAt !== null ? substr($data->leavesAt, 0, 5).':00' : null,
                 'arrives_at' => $data->setsTimes && $data->arrivesAt !== null ? substr($data->arrivesAt, 0, 5).':00' : null,

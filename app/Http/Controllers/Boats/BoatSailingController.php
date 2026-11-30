@@ -36,7 +36,7 @@ class BoatSailingController extends Controller
         $departure = $this->departure($property, (int) $request->validated('boat_departure_id'));
         $sailing = $request->validated('boat_sailing_id') === null
             ? null
-            : TransportRun::query()->where('property_id', $property->id)->where('kind', SailingKind::Guests->value)->where('boat_departure_id', $departure->id)->findOrFail((int) $request->validated('boat_sailing_id'));
+            : TransportRun::query()->where('property_id', $property->id)->where('kind', SailingKind::Guests->value)->where('transport_departure_id', $departure->id)->findOrFail((int) $request->validated('boat_sailing_id'));
 
         return $this->respond($saveSailing($request->user(), $departure, $request->sailingDate(), $request->sailingData(), $sailing), $request->boolean('sets_times') ? __('Time saved.') : __('Boat and crew saved.'), $refusals);
     }
@@ -56,7 +56,7 @@ class BoatSailingController extends Controller
     {
         abort_unless($sailing->property_id === $property->id && $sailing->kind === SailingKind::Guests, 404);
 
-        return $this->respond($removeSailing($request->user(), $sailing), $sailing->boat_departure_id === null ? __('Extra trip deleted.') : __('Boat removed.'), $refusals);
+        return $this->respond($removeSailing($request->user(), $sailing), $sailing->transport_departure_id === null ? __('Extra trip deleted.') : __('Boat removed.'), $refusals);
     }
 
     public function reset(BoatDepartureDateRequest $request, Property $property, BoatDeparture $departure, ResetDepartureDate $resetDate, SailingRefusals $refusals): RedirectResponse

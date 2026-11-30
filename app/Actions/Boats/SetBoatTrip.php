@@ -132,7 +132,7 @@ class SetBoatTrip
 
         $unchanged = $existing !== null
             && $existing->charge_type === $data->mode
-            && $existing->boat_departure_id === $boatDepartureId
+            && $existing->transport_departure_id === $boatDepartureId
             && (! $data->pickedSailing || $existing->transport_run_id === $boatSailingId)
             && $existing->note === $note
             && substr($locked->{$timeColumn}, 0, 5) === substr($time, 0, 5);
@@ -143,7 +143,7 @@ class SetBoatTrip
 
         $otherBoat = $existing !== null && (
             $existing->charge_type !== $data->mode
-            || $existing->boat_departure_id !== $boatDepartureId
+            || $existing->transport_departure_id !== $boatDepartureId
             || ($data->pickedSailing && $existing->transport_run_id !== $boatSailingId)
         );
 
@@ -152,7 +152,7 @@ class SetBoatTrip
             [
                 'property_id' => $locked->property_id,
                 'charge_type' => $data->mode->value,
-                'boat_departure_id' => $boatDepartureId,
+                'transport_departure_id' => $boatDepartureId,
                 'note' => $note,
                 ...($otherBoat ? ['ticked_at' => null, 'ticked_by' => null, 'transport_run_id' => null] : []),
                 ...($data->pickedSailing ? ['transport_run_id' => $boatSailingId] : []),

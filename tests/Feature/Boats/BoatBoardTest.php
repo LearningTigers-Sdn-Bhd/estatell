@@ -29,7 +29,7 @@ function boardOutTrip(array $setup): UnitBoatTrip
     $out = BoatDeparture::factory()->for($setup['property'])->create(['direction' => TransportDirection::Out, 'leaves_at' => '08:00', 'arrives_at' => '08:30', 'pickup_point' => 'Resort jetty', 'seats' => 10]);
     $unit = sailingUnit($setup['property'], ['arrival_date' => '2026-10-17', 'departure_date' => '2026-10-20']);
 
-    return UnitBoatTrip::factory()->out()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $unit->id, 'boat_departure_id' => $out->id]);
+    return UnitBoatTrip::factory()->out()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $unit->id, 'transport_departure_id' => $out->id]);
 }
 
 function boardViewer(array $setup, array $permissions = ['reservations.view']): User
@@ -196,7 +196,7 @@ test('Change boat and crew saves the main sailing through SaveSailing, and a ref
 
     $this->put(route('boats.sailings.save', $code), ['boat_departure_id' => $setup['departure']->id, 'boat_sailing_id' => null, 'date' => '2026-10-20', 'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id, 'assistant_ids' => [$setup['din']->id]])
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Boat and crew saved.']);
-    $sailing = TransportRun::query()->where('boat_departure_id', $setup['departure']->id)->sole();
+    $sailing = TransportRun::query()->where('transport_departure_id', $setup['departure']->id)->sole();
 
     expect($sailing->boat_id)->toBe($setup['spare']->id)
         ->and($sailing->crew->pluck('name')->all())->toBe(['Razak', 'Din']);
@@ -221,7 +221,7 @@ test('Add boat adds a second sailing and needs a boat, Remove boat refuses guest
 
     $this->post(route('boats.sailings.store', $code), [...$store, 'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id])
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Boat added.']);
-    $added = TransportRun::query()->where('boat_departure_id', $setup['departure']->id)->orderByDesc('id')->firstOrFail();
+    $added = TransportRun::query()->where('transport_departure_id', $setup['departure']->id)->orderByDesc('id')->firstOrFail();
     expect(TransportRun::query()->count())->toBe(2);
 
     $trip = sailingTrip($setup, $setup['departure']);
@@ -262,7 +262,7 @@ test('Move to moves the ticked trips to a sailing or to a departure with no stor
     $this->post(route('boats.trips.move', $code), ['trip_ids' => [$first->id], 'boat_departure_id' => $setup['other']->id, 'date' => '2026-10-20'])
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Moved 1 room.']);
 
-    expect($first->refresh()->boat_departure_id)->toBe($setup['other']->id);
+    expect($first->refresh()->transport_departure_id)->toBe($setup['other']->id);
 });
 
 test('Move to takes at most 200 trips, and one refused trip moves none', function () {
@@ -313,7 +313,7 @@ test('a past date is read only for boats and crew, but the ticks still work', fu
     $code = $setup['property']->code;
     $this->actingAs($setup['owner']);
     $past = sailingUnit($setup['property'], ['arrival_date' => '2026-10-08', 'departure_date' => '2026-10-12']);
-    $trip = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $past->id, 'boat_departure_id' => $setup['departure']->id]);
+    $trip = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $past->id, 'transport_departure_id' => $setup['departure']->id]);
 
     $this->put(route('boats.sailings.save', $code), ['boat_departure_id' => $setup['departure']->id, 'date' => '2026-10-08', 'boat_id' => $setup['spare']->id, 'assistant_ids' => []])
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'This date is closed. Past dates are read only.']);

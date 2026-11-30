@@ -11,7 +11,7 @@ use App\Models\TransportRun;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * A departure sailing on 20 Oct 2026 by default. Pass `boat_departure_id` of a departure of the same property.
+ * A departure sailing on 20 Oct 2026 by default. Pass `transport_departure_id` of a departure of the same property.
  *
  * @extends Factory<TransportRun>
  */
@@ -27,7 +27,7 @@ class TransportRunFactory extends Factory
             'date' => '2026-10-20',
             'kind' => SailingKind::Guests,
             'direction' => TransportDirection::In,
-            'boat_departure_id' => BoatDeparture::factory(),
+            'transport_departure_id' => BoatDeparture::factory(),
             'leaves_at' => null,
             'arrives_at' => null,
             'mode' => TransportMode::Boat,
@@ -39,7 +39,7 @@ class TransportRunFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'property_id' => $departure->property_id,
-            'boat_departure_id' => $departure->id,
+            'transport_departure_id' => $departure->id,
             'direction' => $departure->direction,
         ]);
     }

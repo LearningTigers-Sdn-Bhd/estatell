@@ -65,7 +65,7 @@ function boatDeskTrip(ReservationUnit $unit, TransportDirection $direction, ?str
     $factory = match ($mode) {
         'charter' => $factory->charter(),
         'own' => $factory->own(),
-        default => $factory->state(['boat_departure_id' => BoatDeparture::query()->where('property_id', $unit->property_id)->where('direction', $direction)->first()?->id ?? BoatDeparture::factory()->create(['property_id' => $unit->property_id, 'direction' => $direction])->id]),
+        default => $factory->state(['transport_departure_id' => BoatDeparture::query()->where('property_id', $unit->property_id)->where('direction', $direction)->first()?->id ?? BoatDeparture::factory()->create(['property_id' => $unit->property_id, 'direction' => $direction])->id]),
     };
 
     $factory->create();

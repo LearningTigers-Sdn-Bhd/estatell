@@ -58,7 +58,7 @@ test('a boat job is a sailing of kind Job with its type, time, boat, crew and no
 
     expect($job->kind)->toBe(SailingKind::Job)
         ->and($job->job_type)->toBe(BoatJobType::Maintenance)
-        ->and([$job->leaves_at, $job->arrives_at, $job->direction, $job->boat_departure_id])->toBe(['16:00:00', null, null, null])
+        ->and([$job->leaves_at, $job->arrives_at, $job->direction, $job->transport_departure_id])->toBe(['16:00:00', null, null, null])
         ->and($job->boat_id)->toBe($setup['spare']->id)
         ->and($job->note)->toBe('Engine service')
         ->and($job->crew->pluck('name')->all())->toBe(['Razak', 'Din'])

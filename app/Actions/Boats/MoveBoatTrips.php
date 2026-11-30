@@ -61,10 +61,10 @@ class MoveBoatTrips
                 ->where('kind', SailingKind::Guests->value)
                 ->whereNull('cancelled_at')
                 ->find($sailingId);
-            $departureId = $targetSailing?->boat_departure_id;
+            $departureId = $targetSailing?->transport_departure_id;
         }
 
-        $toExtra = $targetSailing !== null && $targetSailing->boat_departure_id === null;
+        $toExtra = $targetSailing !== null && $targetSailing->transport_departure_id === null;
         $departure = $departureId === null ? null : BoatDeparture::query()->where('property_id', $property->id)->find($departureId);
 
         if ($departure === null && ! $toExtra) {
@@ -78,7 +78,7 @@ class MoveBoatTrips
 
         if ($dates->count() !== 1 || $dates->first() !== $date->toDateString()
             || $trips->contains(fn (UnitBoatTrip $trip): bool => $trip->direction !== $direction)
-            || ($toExtra && $trips->contains(fn (UnitBoatTrip $trip): bool => $trip->boat_departure_id === null))) {
+            || ($toExtra && $trips->contains(fn (UnitBoatTrip $trip): bool => $trip->transport_departure_id === null))) {
             return SailingResult::refused(SailingResult::REFUSAL_TARGET_MISMATCH);
         }
 
@@ -90,9 +90,9 @@ class MoveBoatTrips
 
         try {
             return DB::transaction(function () use ($actor, $property, $trips, $departure, $direction, $date, $targetSailing, $toExtra, &$failedUnit): SailingResult {
-                $departureIds = array_values($trips->pluck('boat_departure_id')->push($departure?->id)->filter()->map(intval(...))->unique()->sort()->all());
+                $departureIds = array_values($trips->pluck('transport_departure_id')->push($departure?->id)->filter()->map(intval(...))->unique()->sort()->all());
                 BoatDeparture::query()->where('property_id', $property->id)->whereKey($departureIds)->orderBy('id')->lockForUpdate()->get();
-                TransportRun::query()->where('property_id', $property->id)->whereIn('boat_departure_id', $departureIds)->whereDate('date', $date->toDateString())->orderBy('id')->lockForUpdate()->get();
+                TransportRun::query()->where('property_id', $property->id)->whereIn('transport_departure_id', $departureIds)->whereDate('date', $date->toDateString())->orderBy('id')->lockForUpdate()->get();
                 $units = ReservationUnit::query()->with('reservation')->whereKey($trips->pluck('reservation_unit_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
                 if ($toExtra) {
@@ -117,13 +117,13 @@ class MoveBoatTrips
                     $unit = $units[$trip->reservation_unit_id];
                     $from = $this->dateSailings->sailingOf($trip, $views, $extras);
 
-                    if (($toExtra || $trip->boat_departure_id === $departure->id) && $from?->key() === $target->key()) {
+                    if (($toExtra || $trip->transport_departure_id === $departure->id) && $from?->key() === $target->key()) {
                         continue;
                     }
 
                     if ($toExtra) {
                         $trip->forceFill(['transport_run_id' => $target->sailing->id, 'ticked_at' => null, 'ticked_by' => null])->save();
-                    } elseif ($trip->boat_departure_id === $departure->id) {
+                    } elseif ($trip->transport_departure_id === $departure->id) {
                         $trip->forceFill(['transport_run_id' => $target->isMain ? null : $target->sailing->id, 'ticked_at' => null, 'ticked_by' => null])->save();
                     } else {
                         $set = ($this->setBoatTrip)($actor, $unit, new BoatTripData(
@@ -155,7 +155,7 @@ class MoveBoatTrips
                             'property_id' => $property->id,
                             'reservation_unit_id' => $unit->id,
                             'direction' => $trip->direction->value,
-                            'from_boat_departure_id' => $listed->boat_departure_id,
+                            'from_boat_departure_id' => $listed->transport_departure_id,
                             'to_boat_departure_id' => $departure?->id,
                             'from_boat_sailing_id' => $from?->sailing?->id,
                             'to_boat_sailing_id' => $target->sailing?->id,

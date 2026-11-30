@@ -68,7 +68,7 @@ class UnitBoatTripData extends Data
             direction: $direction,
             mode: $trip->charge_type,
             modeLabel: $trip->charge_type->label(),
-            boatDepartureId: $trip->boat_departure_id,
+            boatDepartureId: $trip->transport_departure_id,
             departureAvailable: $available,
             time: $time,
             note: $trip->note,

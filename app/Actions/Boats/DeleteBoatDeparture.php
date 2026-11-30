@@ -27,7 +27,7 @@ class DeleteBoatDeparture
                 return BoatDepartureResult::refused(BoatDepartureResult::REFUSAL_DEPARTURE_IN_USE);
             }
 
-            if (TransportRun::query()->where('property_id', $boatDeparture->property_id)->where('boat_departure_id', $boatDeparture->id)->exists()) {
+            if (TransportRun::query()->where('property_id', $boatDeparture->property_id)->where('transport_departure_id', $boatDeparture->id)->exists()) {
                 return BoatDepartureResult::refused(BoatDepartureResult::REFUSAL_DEPARTURE_HAS_SAILINGS);
             }
 

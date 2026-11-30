@@ -202,7 +202,7 @@ test('an extra trip is added, guests Move to it keeping the fare and taking its 
         'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id, 'assistant_ids' => [],
     ])->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Extra trip added.']);
 
-    $extra = TransportRun::query()->whereNull('boat_departure_id')->sole();
+    $extra = TransportRun::query()->whereNull('transport_departure_id')->sole();
 
     expect($extra->direction)->toBe(TransportDirection::In)
         ->and($extra->leaves_at)->toBe('13:00:00')
@@ -221,7 +221,7 @@ test('an extra trip is added, guests Move to it keeping the fare and taking its 
     $trip->refresh();
 
     expect($trip->transport_run_id)->toBe($extra->id)
-        ->and($trip->boat_departure_id)->toBe($setup['departure']->id)
+        ->and($trip->transport_departure_id)->toBe($setup['departure']->id)
         ->and($trip->reservationUnit->arrival_time)->toBe('13:45:00')
         ->and(UnitAddOn::query()->where('reservation_unit_id', $trip->reservation_unit_id)->pluck('id')->all())->toBe($rowsBefore);
 
@@ -286,7 +286,7 @@ test('only users who manage reservations change the schedule, and another proper
     $this->post(route('boats.sailings.store', $code), ['date' => '2026-10-20', 'direction' => 'in', 'leaves_at' => '13:00', 'arrives_at' => '13:45', 'assistant_ids' => []])->assertForbidden();
 
     $this->actingAs($setup['owner'])->put(route('boats.departures.cancel', [$code, $foreign['departure']->id]), ['date' => '2026-10-20', 'cancelled' => true])->assertNotFound();
-    $extra = TransportRun::factory()->create(['property_id' => $foreign['property']->id, 'boat_departure_id' => null, 'leaves_at' => '13:00:00', 'arrives_at' => '13:45:00']);
+    $extra = TransportRun::factory()->create(['property_id' => $foreign['property']->id, 'transport_departure_id' => null, 'leaves_at' => '13:00:00', 'arrives_at' => '13:45:00']);
     $this->delete(route('boats.sailings.destroy', [$code, $extra->id]))->assertNotFound();
 
     expect(TransportRun::query()->where('property_id', $setup['property']->id)->count())->toBe(0)
@@ -334,7 +334,7 @@ test('a boat of another departure is refused, and a set without a boat keeps the
 
     $this->put($setUrl, ['mode' => 'scheduled', 'boat_departure_id' => $setup['other']->id, 'boat_sailing_id' => $added->id])->assertSessionHasErrors('boat_departure_id');
 
-    expect($trip->refresh()->boat_departure_id)->toBe($setup['departure']->id);
+    expect($trip->refresh()->transport_departure_id)->toBe($setup['departure']->id);
 
     $this->put($setUrl, ['mode' => 'scheduled', 'boat_departure_id' => $setup['departure']->id])->assertSessionHasNoErrors();
 

@@ -29,14 +29,14 @@ class RemoveSailing
             return SailingResult::refused(SailingResult::REFUSAL_DATE_CLOSED);
         }
 
-        if ($sailing->boat_departure_id === null) {
+        if ($sailing->transport_departure_id === null) {
             return $this->removeExtra($actor, $property, $sailing);
         }
 
         return DB::transaction(function () use ($actor, $property, $sailing): SailingResult {
-            $departure = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($sailing->boat_departure_id);
+            $departure = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($sailing->transport_departure_id);
             $rows = TransportRun::query()
-                ->where('boat_departure_id', $departure->id)
+                ->where('transport_departure_id', $departure->id)
                 ->whereDate('date', $sailing->date->toDateString())
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -85,7 +85,7 @@ class RemoveSailing
         return DB::transaction(function () use ($actor, $property, $sailing): SailingResult {
             $locked = TransportRun::query()
                 ->where('property_id', $property->id)
-                ->whereNull('boat_departure_id')
+                ->whereNull('transport_departure_id')
                 ->where('kind', SailingKind::Guests->value)
                 ->lockForUpdate()
                 ->find($sailing->id);

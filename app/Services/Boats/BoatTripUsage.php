@@ -36,7 +36,7 @@ class BoatTripUsage
     /** Whether any trip of any status uses the departure. */
     public function isUsed(BoatDeparture $boatDeparture): bool
     {
-        return UnitBoatTrip::query()->where('boat_departure_id', $boatDeparture->id)->exists();
+        return UnitBoatTrip::query()->where('transport_departure_id', $boatDeparture->id)->exists();
     }
 
     /**
@@ -52,7 +52,7 @@ class BoatTripUsage
             ->select(['id', 'reservation_id'])
             ->whereIn('id', UnitBoatTrip::query()
                 ->select('reservation_unit_id')
-                ->where('boat_departure_id', $boatDeparture->id)
+                ->where('transport_departure_id', $boatDeparture->id)
                 ->where('direction', $boatDeparture->direction->value)
                 ->whereNotExists($this->sailingWithOwnTime($boatDeparture)))
             ->whereIn('status', array_map(fn ($status): string => $status->value, $boatDeparture->direction->unitStatuses()))
@@ -81,14 +81,14 @@ class BoatTripUsage
         return function ($query) use ($timeColumn, $dateColumn): void {
             $query->selectRaw('1')
                 ->from('transport_runs as own_time')
-                ->whereColumn('own_time.boat_departure_id', 'unit_transport_legs.boat_departure_id')
+                ->whereColumn('own_time.transport_departure_id', 'unit_transport_legs.transport_departure_id')
                 ->whereNotNull("own_time.{$timeColumn}")
                 ->whereRaw("own_time.date = (select unit_date.{$dateColumn} from reservation_units as unit_date where unit_date.id = unit_transport_legs.reservation_unit_id)")
                 ->where(function ($on) {
                     $on->whereColumn('own_time.id', 'unit_transport_legs.transport_run_id')
                         ->orWhere(function ($main) {
                             $main->whereNull('unit_transport_legs.transport_run_id')
-                                ->whereRaw('own_time.id = (select min(first_sailing.id) from transport_runs as first_sailing where first_sailing.boat_departure_id = own_time.boat_departure_id and first_sailing.date = own_time.date)');
+                                ->whereRaw('own_time.id = (select min(first_sailing.id) from transport_runs as first_sailing where first_sailing.transport_departure_id = own_time.transport_departure_id and first_sailing.date = own_time.date)');
                         });
                 });
         };
@@ -116,12 +116,12 @@ class BoatTripUsage
                 ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')
                 ->where('unit_transport_legs.property_id', $property->id)
                 ->where('unit_transport_legs.direction', $direction->value)
-                ->whereNotNull('unit_transport_legs.boat_departure_id')
+                ->whereNotNull('unit_transport_legs.transport_departure_id')
                 ->whereIn('reservation_units.status', array_map(fn (UnitStatus $status): string => $status->value, $direction->unitStatuses()))
                 ->whereDate("reservation_units.{$direction->tripDateColumn()}", '>=', $businessDate->toDateString())
-                ->groupBy('unit_transport_legs.boat_departure_id')
-                ->selectRaw('unit_transport_legs.boat_departure_id, count(distinct reservation_units.reservation_id) as bookings')
-                ->pluck('bookings', 'boat_departure_id');
+                ->groupBy('unit_transport_legs.transport_departure_id')
+                ->selectRaw('unit_transport_legs.transport_departure_id, count(distinct reservation_units.reservation_id) as bookings')
+                ->pluck('bookings', 'transport_departure_id');
 
             foreach ($rows as $departureId => $bookings) {
                 $counts[(int) $departureId] = (int) $bookings;

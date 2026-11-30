@@ -10,11 +10,11 @@ Needs the `Boats` feature (see [Boat settings](01-boat-settings.md#feature-flag)
 
 ```
 unit_transport_legs  id, property_id, reservation_unit_id, mode (TransportMode, boat),
-                   direction (TransportDirection), charge_type (BoatMode), boat_departure_id null → boat_departures (restrict),
+                   direction (TransportDirection), charge_type (BoatMode), transport_departure_id null → transport_departures (restrict),
                    transport_run_id null → transport_runs (null on delete),
                    note text null, ticked_at null, ticked_by null, timestamps
                    UNIQUE (reservation_unit_id, mode, direction)
-                   CHECK (charge_type = 'scheduled') = (boat_departure_id IS NOT NULL)
+                   CHECK (charge_type = 'scheduled') = (transport_departure_id IS NOT NULL)
 
 unit_transport_leg_add_ons  id, unit_transport_leg_id → unit_transport_legs (cascade),
                    unit_add_on_id → unit_add_ons (cascade), timestamps
@@ -28,7 +28,7 @@ Boat trips are stored in `unit_transport_legs` and `unit_transport_leg_add_ons` 
 - **No time column.** The time is the unit's `arrival_time` (In) or `departure_time` (Out) ([Expected times](../12-reservations/01-reservation-shape.md#expected-times)). One fact, one place.
 - `unit_transport_leg_add_ons` links a trip to the fare add-on rows it created. A fare with child prices writes several rows (adults, and one per charged age group), so it is a link table, not one column. Boats owns it, so `unit_add_ons` does not change. Like `unit_add_ons`, it has no `property_id`: it is always reached through its trip, which is property scoped (an exception to the models rule).
 - A unit with no trip row means "not set yet".
-- **`boat_departure_id` is what was booked; `transport_run_id` is the boat it actually goes on** (`boat_sailing_id` until 2026-11-30; requests and activity properties still call it `boat_sailing_id`). Null means the date's main sailing of that departure ([Sailings](04-sailings.md#main-sailing)). Only the [Boat Trips board](05-boats-board.md) sets it (**Move to** and **Change boat**). The fare, the activity text and the pickers read the departure; the board, the manifest, seats and the unit time read the sailing.
+- **`transport_departure_id` is what was booked; `transport_run_id` is the boat it actually goes on** (`boat_departure_id` and `boat_sailing_id` until 2026-11-30; requests and activity properties still use those names). Null means the date's main sailing of that departure ([Sailings](04-sailings.md#main-sailing)). Only the [Boat Trips board](05-boats-board.md) sets it (**Move to** and **Change boat**). The fare, the activity text and the pickers read the departure; the board, the manifest, seats and the unit time read the sailing.
 
 ## Enums
 

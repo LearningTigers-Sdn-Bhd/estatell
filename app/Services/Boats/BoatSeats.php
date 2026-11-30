@@ -65,16 +65,16 @@ class BoatSeats
 
         $rows = DB::table('unit_transport_legs')
             ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')
-            ->whereIn('unit_transport_legs.boat_departure_id', $departureIds)
+            ->whereIn('unit_transport_legs.transport_departure_id', $departureIds)
             ->where('unit_transport_legs.direction', $direction->value)
             ->where("reservation_units.{$direction->tripDateColumn()}", $date->toDateString())
             ->whereIn('reservation_units.status', array_map(fn (UnitStatus $status): string => $status->value, [UnitStatus::Confirmed, UnitStatus::CheckedIn, UnitStatus::CheckedOut]))
-            ->groupBy('unit_transport_legs.boat_departure_id')
-            ->selectRaw('unit_transport_legs.boat_departure_id, sum(reservation_units.adults + reservation_units.children) as seats')
+            ->groupBy('unit_transport_legs.transport_departure_id')
+            ->selectRaw('unit_transport_legs.transport_departure_id, sum(reservation_units.adults + reservation_units.children) as seats')
             ->get();
 
         foreach ($rows as $row) {
-            $taken[(int) $row->boat_departure_id] = (int) $row->seats;
+            $taken[(int) $row->transport_departure_id] = (int) $row->seats;
         }
 
         return collect($departureIds)

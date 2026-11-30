@@ -17,7 +17,7 @@ Staff change sailings on the [Boat Trips board](05-boats-board.md). Needs the `B
 ```
 transport_runs      id, property_id, mode (boat), date, kind (SailingKind),
                     direction (TransportDirection) null,
-                    boat_departure_id null → boat_departures (restrict),
+                    transport_departure_id null → transport_departures (restrict),
                     leaves_at time null, arrives_at time null, pickup_point text null,
                     boat_id null → transport_vehicles (restrict),
                     job_type (BoatJobType) null, note text null (≤ 500),
@@ -27,8 +27,8 @@ transport_runs      id, property_id, mode (boat), date, kind (SailingKind),
                     INDEX (property_id, date)
                     CHECK (kind = 'guests') = (direction IS NOT NULL)
                     CHECK (kind = 'job') = (job_type IS NOT NULL)
-                    CHECK kind = 'guests' OR boat_departure_id IS NULL
-                    CHECK boat_departure_id IS NOT NULL OR leaves_at IS NOT NULL
+                    CHECK kind = 'guests' OR transport_departure_id IS NULL
+                    CHECK transport_departure_id IS NOT NULL OR leaves_at IS NOT NULL
                     CHECK arrives_at IS NULL OR leaves_at IS NULL OR arrives_at > leaves_at
                     CHECK done_at IS NULL OR kind = 'job'
 
@@ -39,13 +39,13 @@ transport_run_crew  id, transport_run_id → transport_runs (cascade),
                     UNIQUE (transport_run_id) WHERE in_charge
 ```
 
-Sailings are stored in `transport_runs` and `transport_run_crew` (renamed from `boat_sailings` and `boat_sailing_crew` on 2026-11-30, ids kept), with `mode` boat. Van runs join them next. See [Transportation](07-transportation.md).
+Sailings are stored in `transport_runs` and `transport_run_crew` (renamed from `boat_sailings` and `boat_sailing_crew` on 2026-11-30, ids kept), with `mode` boat; van runs are the road rows. The departure column is `transport_departure_id` (`boat_departure_id` until 2026-11-30; requests and activity properties keep the old name). See [Transportation](07-transportation.md).
 
-| Sailing    | `kind` | `boat_departure_id` | `direction` | Times                                   |
-| ---------- | ------ | ------------------- | ----------- | --------------------------------------- |
-| Departure  | guests | set                 | set         | Null = the timetable time, else its own |
-| Extra trip | guests | null                | set         | Required                                |
-| Boat job   | job    | null                | null        | `leaves_at` required, no `arrives_at`   |
+| Sailing    | `kind` | `transport_departure_id` | `direction` | Times                                   |
+| ---------- | ------ | ------------------------ | ----------- | --------------------------------------- |
+| Departure  | guests | set                      | set         | Null = the timetable time, else its own |
+| Extra trip | guests | null                     | set         | Required                                |
+| Boat job   | job    | null                     | null        | `leaves_at` required, no `arrives_at`   |
 
 - `date` and the times are in the property time zone. A sailing cannot cross midnight, as a departure.
 - `pickup_point` is null on a departure sailing (it uses the departure's) and optional on an extra trip.

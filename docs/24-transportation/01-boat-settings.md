@@ -27,7 +27,7 @@ transport_departure_crew  id, transport_departure_id → transport_departures (c
                      transport_crew_id → transport_crew (restrict),
                      in_charge bool (default false), timestamps
                      UNIQUE (transport_departure_id, transport_crew_id)
-                     UNIQUE (boat_departure_id) WHERE in_charge
+                     UNIQUE (transport_departure_id) WHERE in_charge
 ```
 
 - Each departure sits on a **route** (`transport_routes`, mode boat), one per pick-up point: saving a departure finds or adds the route of its pick-up point (`ResolveBoatRoute`), and a route left with no departure is removed. The Departures tab does not show routes yet; see [Transportation](07-transportation.md).

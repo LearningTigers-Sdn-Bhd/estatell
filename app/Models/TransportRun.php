@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * What runs on one date: one boat, its crew and its time. A departure sailing (`boat_departure_id` set) is the departure
+ * What runs on one date: one boat, its crew and its time. A departure sailing (`transport_departure_id` set) is the departure
  * on that date; null times use the timetable. The main sailing is the departure's sailing on the date with the lowest id.
  * See docs/24-transportation/04-sailings.md.
  *
@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $date
  * @property SailingKind $kind
  * @property TransportDirection|null $direction
- * @property int|null $boat_departure_id
+ * @property int|null $transport_departure_id
  * @property string|null $leaves_at Time of day, HH:MM:SS.
  * @property string|null $arrives_at Time of day, HH:MM:SS.
  * @property string|null $pickup_point
@@ -41,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'mode', 'date', 'kind', 'direction', 'boat_departure_id', 'leaves_at', 'arrives_at', 'pickup_point', 'boat_id', 'job_type', 'note', 'cancelled_at', 'cancelled_by', 'done_at', 'done_by'])]
+#[Fillable(['property_id', 'mode', 'date', 'kind', 'direction', 'transport_departure_id', 'leaves_at', 'arrives_at', 'pickup_point', 'boat_id', 'job_type', 'note', 'cancelled_at', 'cancelled_by', 'done_at', 'done_by'])]
 class TransportRun extends Model
 {
     /** @use HasFactory<TransportRunFactory> */
@@ -72,7 +72,7 @@ class TransportRun extends Model
     /** @return BelongsTo<BoatDeparture, $this> */
     public function boatDeparture(): BelongsTo
     {
-        return $this->belongsTo(BoatDeparture::class);
+        return $this->belongsTo(BoatDeparture::class, 'transport_departure_id');
     }
 
     /** @return BelongsTo<TransportVehicle, $this> */

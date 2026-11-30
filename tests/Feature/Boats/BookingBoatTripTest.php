@@ -118,7 +118,7 @@ test('a booking with a scheduled boat in sets the trip and the arrival time on e
         ->assertRedirect();
 
     expect(ReservationUnit::query()->count())->toBe(2)
-        ->and(UnitBoatTrip::query()->where('direction', TransportDirection::In)->where('boat_departure_id', $setup['in']->id)->count())->toBe(2)
+        ->and(UnitBoatTrip::query()->where('direction', TransportDirection::In)->where('transport_departure_id', $setup['in']->id)->count())->toBe(2)
         ->and(ReservationUnit::query()->pluck('arrival_time')->unique()->all())->toBe(['09:45:00']);
 });
 
@@ -212,7 +212,7 @@ test('add unit copies the boat trips of the first unit to the new unit', functio
         ->assertSessionHasNoErrors()
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Unit added.']);
 
-    expect(UnitBoatTrip::query()->where('boat_departure_id', $setup['in']->id)->count())->toBe(2)
+    expect(UnitBoatTrip::query()->where('transport_departure_id', $setup['in']->id)->count())->toBe(2)
         ->and(ReservationUnit::query()->latest('id')->first()->arrival_time)->toBe('09:45:00');
 });
 

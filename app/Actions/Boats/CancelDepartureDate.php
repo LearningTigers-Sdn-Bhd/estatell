@@ -36,7 +36,7 @@ class CancelDepartureDate
             $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
             $rows = TransportRun::query()
                 ->where('property_id', $property->id)
-                ->where('boat_departure_id', $locked->id)
+                ->where('transport_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
                 ->where('kind', SailingKind::Guests->value)
                 ->orderBy('id')
@@ -88,7 +88,7 @@ class CancelDepartureDate
     {
         return (int) DB::table('unit_transport_legs')
             ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')
-            ->where('unit_transport_legs.boat_departure_id', $departure->id)
+            ->where('unit_transport_legs.transport_departure_id', $departure->id)
             ->where('unit_transport_legs.direction', $departure->direction->value)
             ->whereDate("reservation_units.{$departure->direction->tripDateColumn()}", $date->toDateString())
             ->whereIn('reservation_units.status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory()))

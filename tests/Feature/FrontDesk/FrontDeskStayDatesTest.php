@@ -515,7 +515,7 @@ function datesBoatTrip(array $setup, TransportDirection $direction): UnitBoatTri
         'property_id' => $setup['property']->id,
         'reservation_unit_id' => $setup['unit']->id,
         'direction' => $direction,
-        'boat_departure_id' => $departure->id,
+        'transport_departure_id' => $departure->id,
         'transport_run_id' => $sailing->id,
         'ticked_at' => now(),
         'ticked_by' => $setup['actor']->id,
@@ -560,7 +560,7 @@ test('the early departure Action moves the Boat out trip with the new date, and 
         ->and($out->refresh()->transport_run_id)->toBeNull()
         ->and($setup['unit']->refresh()->departure_time)->toBe('08:00:00');
 
-    $out->forceFill(['charge_type' => BoatMode::Charter, 'boat_departure_id' => null])->save();
+    $out->forceFill(['charge_type' => BoatMode::Charter, 'transport_departure_id' => null])->save();
     $setup['unit']->forceFill(['departure_time' => '11:30:00'])->save();
 
     app(ProcessEarlyDeparture::class)($setup['actor'], $setup['unit'], today()->addDays(2)->toImmutable(), applyPolicy: false);

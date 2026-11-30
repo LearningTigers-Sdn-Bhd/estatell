@@ -44,11 +44,11 @@ class DateSailings
             ->where('property_id', $property->id)
             ->whereDate('date', $day->toDateString())
             ->where('kind', SailingKind::Guests->value)
-            ->whereIn('boat_departure_id', $departures->modelKeys())
+            ->whereIn('transport_departure_id', $departures->modelKeys())
             ->with(['boat', 'crew'])
             ->orderBy('id')
             ->get()
-            ->groupBy('boat_departure_id');
+            ->groupBy('transport_departure_id');
 
         $sailings = [];
 
@@ -88,12 +88,12 @@ class DateSailings
         }
 
         return array_values(TransportRun::query()
-            ->whereIn('boat_departure_id', $departureIds)
+            ->whereIn('transport_departure_id', $departureIds)
             ->whereDate('date', $date->toDateString())
             ->where('kind', SailingKind::Guests->value)
             ->whereNotNull('cancelled_at')
             ->distinct()
-            ->pluck('boat_departure_id')
+            ->pluck('transport_departure_id')
             ->map(intval(...))
             ->all());
     }
@@ -122,7 +122,7 @@ class DateSailings
         return UnitBoatTrip::query()
             ->where('unit_transport_legs.property_id', $departure->property_id)
             ->where('unit_transport_legs.direction', $departure->direction->value)
-            ->where('unit_transport_legs.boat_departure_id', $departure->id)
+            ->where('unit_transport_legs.transport_departure_id', $departure->id)
             ->whereIn('unit_transport_legs.reservation_unit_id', ReservationUnit::query()
                 ->select('id')
                 ->where('property_id', $departure->property_id)
@@ -149,7 +149,7 @@ class DateSailings
             ->where('property_id', $property->id)
             ->whereDate('date', $date->toDateString())
             ->where('kind', SailingKind::Guests->value)
-            ->whereNull('boat_departure_id')
+            ->whereNull('transport_departure_id')
             ->with(['boat', 'crew'])
             ->orderBy('leaves_at')
             ->orderBy('id')
@@ -204,7 +204,7 @@ class DateSailings
             }
         }
 
-        $list = $sailingsByDeparture[$trip->boat_departure_id] ?? [];
+        $list = $sailingsByDeparture[$trip->transport_departure_id] ?? [];
 
         if ($trip->transport_run_id !== null) {
             foreach ($list as $sailing) {

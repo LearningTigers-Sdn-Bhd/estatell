@@ -51,7 +51,7 @@ class SaveSailing
             $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
             $rows = TransportRun::query()
                 ->where('property_id', $property->id)
-                ->where('boat_departure_id', $locked->id)
+                ->where('transport_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
                 ->where('kind', SailingKind::Guests->value)
                 ->orderBy('id')

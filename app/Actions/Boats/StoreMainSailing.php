@@ -25,7 +25,7 @@ class StoreMainSailing
             'date' => $date->toDateString(),
             'kind' => SailingKind::Guests,
             'direction' => $departure->direction->value,
-            'boat_departure_id' => $departure->id,
+            'transport_departure_id' => $departure->id,
             'boat_id' => $departure->default_boat_id,
         ]);
 

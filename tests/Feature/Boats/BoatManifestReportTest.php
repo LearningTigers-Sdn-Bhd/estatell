@@ -121,7 +121,7 @@ function manifestTrip(Property $property, ReservationUnit $unit, TransportDirect
         'reservation_unit_id' => $unit->id,
         'direction' => $direction,
         'charge_type' => $mode,
-        'boat_departure_id' => $mode === BoatMode::Scheduled ? $departure?->id : null,
+        'transport_departure_id' => $mode === BoatMode::Scheduled ? $departure?->id : null,
         'note' => null,
     ]);
 }

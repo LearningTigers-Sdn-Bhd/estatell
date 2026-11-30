@@ -29,7 +29,7 @@ class UnitBoatTripFactory extends Factory
             'reservation_unit_id' => ReservationUnit::factory(),
             'direction' => TransportDirection::In,
             'charge_type' => BoatMode::Scheduled,
-            'boat_departure_id' => BoatDeparture::factory(),
+            'transport_departure_id' => BoatDeparture::factory(),
             'note' => null,
         ];
     }
@@ -41,11 +41,11 @@ class UnitBoatTripFactory extends Factory
 
     public function charter(): static
     {
-        return $this->state(fn (array $attributes) => ['charge_type' => BoatMode::Charter, 'boat_departure_id' => null]);
+        return $this->state(fn (array $attributes) => ['charge_type' => BoatMode::Charter, 'transport_departure_id' => null]);
     }
 
     public function own(): static
     {
-        return $this->state(fn (array $attributes) => ['charge_type' => BoatMode::Own, 'boat_departure_id' => null]);
+        return $this->state(fn (array $attributes) => ['charge_type' => BoatMode::Own, 'transport_departure_id' => null]);
     }
 }

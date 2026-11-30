@@ -71,7 +71,7 @@ test('the first change stores the main sailing with the copied boat and crew', f
 
     expect($result->isRefused())->toBeFalse()
         ->and($sailing->boat_id)->toBe($setup['spare']->id)
-        ->and($sailing->boat_departure_id)->toBe($setup['departure']->id)
+        ->and($sailing->transport_departure_id)->toBe($setup['departure']->id)
         ->and($sailing->date->toDateString())->toBe('2026-10-20')
         ->and($sailing->crew->pluck('name')->all())->toBe(['Din', 'Razak'])
         ->and((bool) $sailing->crew->first()->pivot->in_charge)->toBeTrue()
@@ -209,7 +209,7 @@ test('moving guests to another boat of the same departure keeps the fare, clears
 
     expect($result->isRefused())->toBeFalse()
         ->and($trip->transport_run_id)->toBe($added->id)
-        ->and($trip->boat_departure_id)->toBe($setup['departure']->id)
+        ->and($trip->transport_departure_id)->toBe($setup['departure']->id)
         ->and($trip->ticked_at)->toBeNull()
         ->and($trip->reservationUnit->arrival_time)->toBe('10:15:00')
         ->and(UnitAddOn::query()->where('reservation_unit_id', $trip->reservation_unit_id)->pluck('id')->all())->toBe($rowsBefore)
@@ -237,7 +237,7 @@ test('moving guests to another departure changes the fare through SetBoatTrip an
     $rows = UnitAddOn::query()->where('reservation_unit_id', $trip->reservation_unit_id)->get();
 
     expect($result->isRefused())->toBeFalse()
-        ->and($trip->boat_departure_id)->toBe($setup['other']->id)
+        ->and($trip->transport_departure_id)->toBe($setup['other']->id)
         ->and($trip->transport_run_id)->toBeNull()
         ->and($trip->reservationUnit->arrival_time)->toBe('11:45:00')
         ->and($rows->pluck('charge_item_id')->unique()->all())->toBe([$dear->id]);
@@ -259,7 +259,7 @@ test('a move is all or nothing and names the room that is refused', function () 
 
     expect($result->refusal)->toBe('departure_not_found')
         ->and($result->unitLabel)->not->toBeNull()
-        ->and($good->refresh()->boat_departure_id)->toBe($setup['departure']->id)
+        ->and($good->refresh()->transport_departure_id)->toBe($setup['departure']->id)
         ->and(app(MoveBoatTrips::class)($setup['owner'], $setup['property'], [$good->id], $added->id + 999)->refusal)->toBe('sailing_not_found');
 });
 
@@ -369,9 +369,9 @@ test('the database refuses a job with a departure, a guest sailing with no direc
 
     $insert = fn (array $row) => fn () => DB::transaction(fn () => DB::table('transport_runs')->insert([...$row, 'property_id' => $setup['property']->id, 'mode' => 'boat', 'date' => '2026-10-20', 'created_at' => now(), 'updated_at' => now()]));
 
-    expect($insert(['kind' => 'job', 'job_type' => 'diesel', 'boat_departure_id' => $setup['departure']->id, 'leaves_at' => '08:00']))->toThrow(Exception::class)
-        ->and($insert(['kind' => 'guests', 'boat_departure_id' => $setup['departure']->id]))->toThrow(Exception::class)
-        ->and($insert(['kind' => 'guests', 'direction' => 'in', 'leaves_at' => '09:00', 'arrives_at' => '08:00', 'boat_departure_id' => $setup['departure']->id]))->toThrow(Exception::class);
+    expect($insert(['kind' => 'job', 'job_type' => 'diesel', 'transport_departure_id' => $setup['departure']->id, 'leaves_at' => '08:00']))->toThrow(Exception::class)
+        ->and($insert(['kind' => 'guests', 'transport_departure_id' => $setup['departure']->id]))->toThrow(Exception::class)
+        ->and($insert(['kind' => 'guests', 'direction' => 'in', 'leaves_at' => '09:00', 'arrives_at' => '08:00', 'transport_departure_id' => $setup['departure']->id]))->toThrow(Exception::class);
 
     $sailing->crew()->attach($setup['din']->id, ['in_charge' => true]);
 

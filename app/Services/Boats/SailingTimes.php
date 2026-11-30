@@ -20,7 +20,7 @@ class SailingTimes
     {
         $column = $departure->direction === TransportDirection::In ? 'arrives_at' : 'leaves_at';
         $own = TransportRun::query()
-            ->where('boat_departure_id', $departure->id)
+            ->where('transport_departure_id', $departure->id)
             ->whereDate('date', $date->toDateString())
             ->where('kind', SailingKind::Guests->value)
             ->orderBy('id')

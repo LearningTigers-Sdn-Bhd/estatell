@@ -108,7 +108,7 @@ test('a scheduled boat in sets the trip, the unit arrival time and logs the trip
 
     expect($result->isRefused())->toBeFalse();
     $trip = UnitBoatTrip::query()->sole();
-    expect($trip->boat_departure_id)->toBe($fixture['in']->id)
+    expect($trip->transport_departure_id)->toBe($fixture['in']->id)
         ->and($trip->charge_type)->toBe(BoatMode::Scheduled)
         ->and($fixture['unit']->refresh()->arrival_time)->toBe('09:45:00');
 
@@ -134,7 +134,7 @@ test('a charter trip takes the typed time and keeps no departure', function () {
     expect($result->isRefused())->toBeFalse();
     expect(UnitBoatTrip::query()->sole())
         ->charge_type->toBe(BoatMode::Charter)
-        ->boat_departure_id->toBeNull()
+        ->transport_departure_id->toBeNull()
         ->note->toBe('Private transfer');
     expect($fixture['unit']->refresh()->arrival_time)->toBe('10:30:00');
 });
@@ -193,7 +193,7 @@ test('replacing a trip updates its row in place, so its id stays', function () {
 
     $trip = UnitBoatTrip::query()->sole();
     expect($trip->id)->toBe($firstId)
-        ->and($trip->boat_departure_id)->toBe($other->id)
+        ->and($trip->transport_departure_id)->toBe($other->id)
         ->and($fixture['unit']->refresh()->arrival_time)->toBe('13:45:00');
 });
 
@@ -268,7 +268,7 @@ test('seats count every guest on a trip by date and direction, and skip cancelle
         UnitBoatTrip::factory()->create([
             'property_id' => $fixture['property']->id,
             'reservation_unit_id' => $unit->id,
-            'boat_departure_id' => $fixture['in']->id,
+            'transport_departure_id' => $fixture['in']->id,
             'direction' => TransportDirection::In,
         ]);
     }
@@ -288,7 +288,7 @@ test('updating a departure time moves the upcoming scheduled units only, and cou
         UnitBoatTrip::factory()->create([
             'property_id' => $fixture['property']->id,
             'reservation_unit_id' => $unit->id,
-            'boat_departure_id' => $fixture['in']->id,
+            'transport_departure_id' => $fixture['in']->id,
             'direction' => TransportDirection::In,
         ]);
     }

@@ -31,7 +31,7 @@ test('the migration turns boat trips into legs, keeping their ids and fare add-o
 
     expect(Schema::hasTable('unit_boat_trips'))->toBeFalse()
         ->and(Schema::hasTable('boat_trip_add_ons'))->toBeFalse()
-        ->and($trip->fresh()?->boat_departure_id)->toBe($trip->boat_departure_id)
+        ->and($trip->fresh()?->transport_departure_id)->toBe($trip->transport_departure_id)
         ->and($trip->addOns()->pluck('id')->all())->toBe([$addOn->id]);
 });
 
@@ -103,8 +103,8 @@ test('the migration moves a boat leg\'s sailing into its run and renames the cre
     $sailing = TransportRun::factory()->forDeparture($setup['departure'])->create();
     $sailing->crew()->attach($setup['razak']->id, ['in_charge' => true]);
     $setup['departure']->crew()->sync([$setup['razak']->id => ['in_charge' => true]]);
-    $onSailing = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'boat_departure_id' => $setup['departure']->id, 'transport_run_id' => $sailing->id]);
-    $onMain = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'boat_departure_id' => $setup['departure']->id]);
+    $onSailing = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'transport_departure_id' => $setup['departure']->id, 'transport_run_id' => $sailing->id]);
+    $onMain = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'transport_departure_id' => $setup['departure']->id]);
 
     atTransportMigration('2026_11_30_041708_merge_leg_runs_and_rename_crew_columns', function ($migration) use ($onSailing, $sailing) {
         $migration->down();
@@ -121,4 +121,24 @@ test('the migration moves a boat leg\'s sailing into its run and renames the cre
         ->and($onMain->fresh()?->transport_run_id)->toBeNull()
         ->and($sailing->crew()->pluck('transport_crew.id')->all())->toBe([$setup['razak']->id])
         ->and($setup['departure']->crew()->pluck('transport_crew.id')->all())->toBe([$setup['razak']->id]);
+});
+
+test('the migration renames the departure column on legs and runs, keeping every value', function () {
+    $setup = sailingSetup();
+    $sailing = TransportRun::factory()->forDeparture($setup['departure'])->create();
+    $trip = UnitBoatTrip::factory()->create(['property_id' => $setup['property']->id, 'transport_departure_id' => $setup['departure']->id]);
+
+    atTransportMigration('2026_11_30_042146_rename_boat_departure_id_on_legs_and_runs', function ($migration) use ($trip, $sailing, $setup) {
+        $migration->down();
+
+        expect(DB::table('unit_transport_legs')->where('id', $trip->id)->value('boat_departure_id'))->toBe($setup['departure']->id)
+            ->and(DB::table('transport_runs')->where('id', $sailing->id)->value('boat_departure_id'))->toBe($setup['departure']->id);
+
+        $migration->up();
+    });
+
+    expect(Schema::hasColumn('unit_transport_legs', 'boat_departure_id'))->toBeFalse()
+        ->and(Schema::hasColumn('transport_runs', 'boat_departure_id'))->toBeFalse()
+        ->and($trip->fresh()?->boatDeparture?->id)->toBe($setup['departure']->id)
+        ->and($sailing->fresh()?->boatDeparture?->id)->toBe($setup['departure']->id);
 });
