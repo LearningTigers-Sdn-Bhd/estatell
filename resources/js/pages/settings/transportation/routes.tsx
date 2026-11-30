@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CalendarClock, Pencil, Plus, Route as RouteIcon } from 'lucide-react';
+import { Plus, Route as RouteIcon } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
@@ -31,11 +31,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { transportation } from '@/routes/settings';
-import {
-    schedule,
-    store,
-    update,
-} from '@/routes/settings/transportation/routes';
+import { show, store, update } from '@/routes/settings/transportation/routes';
 
 type TransportRoute = App.Data.Transportation.TransportRouteData;
 type Vehicle = App.Data.Transportation.TransportVehicleData;
@@ -62,35 +58,30 @@ function routeValues(route: TransportRoute) {
     };
 }
 
-function RouteSheet({
+/** Add a route. Saving opens the new route's page, where it is edited from then on. */
+function AddRouteSheet({
     open,
     onOpenChange,
-    route,
     modeOptions,
     chargeItems,
     vehicles,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    route: TransportRoute | null;
     modeOptions: ModeOption[];
     chargeItems: Option[];
     vehicles: Vehicle[];
 }) {
-    const form = useForm(
-        route === null
-            ? {
-                  mode: modeOptions[0]?.value ?? '',
-                  name: '',
-                  place: '',
-                  minutes: '',
-                  seats: '',
-                  per_person_charge_item_id: NONE,
-                  private_charge_item_id: NONE,
-                  default_vehicle_id: NONE,
-              }
-            : routeValues(route),
-    );
+    const form = useForm({
+        mode: modeOptions[0]?.value ?? '',
+        name: '',
+        place: '',
+        minutes: '',
+        seats: '',
+        per_person_charge_item_id: NONE,
+        private_charge_item_id: NONE,
+        default_vehicle_id: NONE,
+    });
     const mode = modeOptions.find((option) => option.value === form.data.mode);
     const isBoat = form.data.mode === 'boat';
     const priceOptions = [{ value: NONE, label: 'No charge' }, ...chargeItems];
@@ -105,16 +96,7 @@ function RouteSheet({
     ];
 
     const submit = () => {
-        const options = {
-            preserveScroll: true,
-            onSuccess: () => onOpenChange(false),
-        };
-
-        if (route === null) {
-            form.post(store.url(), options);
-        } else {
-            form.put(update.url({ transportRoute: route.id }), options);
-        }
+        form.post(store.url(), { onSuccess: () => onOpenChange(false) });
     };
 
     return (
@@ -122,19 +104,15 @@ function RouteSheet({
             variant="sheet"
             open={open}
             onOpenChange={onOpenChange}
-            title={route === null ? 'Add route' : `Edit ${route.name}`}
-            description={
-                route?.directionLabel
-                    ? `Used for ${route.directionLabel.toLowerCase()} only.`
-                    : 'Used for trips in and out.'
-            }
+            title="Add route"
+            description="Used for trips in and out."
             errors={form.errors}
             dirty={form.isDirty}
             onSubmit={submit}
-            submitLabel={route === null ? 'Add route' : 'Save'}
+            submitLabel="Add route"
             processing={form.processing}
         >
-            {route === null && modeOptions.length > 1 && (
+            {modeOptions.length > 1 && (
                 <Field data-invalid={!!form.errors.mode}>
                     <FieldLabel htmlFor="route-mode">Mode</FieldLabel>
                     <EnumSelect
@@ -317,10 +295,7 @@ export default function TransportRoutesPage({
     currency: App.Data.Property.CurrencyData | null;
     modes: App.Enums.TransportMode[];
 }) {
-    const [sheet, setSheet] = useState<{
-        open: boolean;
-        route: TransportRoute | null;
-    }>({ open: false, route: null });
+    const [adding, setAdding] = useState(false);
     const { togglingIds, toggle } =
         useAvailableSwitch<TransportRoute>('routes');
     const showMode = modeOptions.length > 1;
@@ -334,7 +309,7 @@ export default function TransportRoutesPage({
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
                     title="Transportation"
-                    description="Where guests travel between, with the default price, seats and vehicle. A boat route's departures are on its schedule."
+                    description="Where guests travel between, with the default price, seats and vehicle. Open a boat route to set its departures."
                 />
 
                 <TransportationSettingsTabs activeTab="routes" modes={modes}>
@@ -343,9 +318,7 @@ export default function TransportRoutesPage({
                             <h2 className="text-base font-medium">Routes</h2>
                             <Button
                                 variant="outline"
-                                onClick={() =>
-                                    setSheet({ open: true, route: null })
-                                }
+                                onClick={() => setAdding(true)}
                             >
                                 <Plus data-icon="inline-start" />
                                 Add route
@@ -374,7 +347,7 @@ export default function TransportRoutesPage({
                                         </TableHead>
                                         <TableHead>Per person</TableHead>
                                         <TableHead>Private</TableHead>
-                                        <TableHead className="w-32">
+                                        <TableHead className="w-20">
                                             <span className="sr-only">
                                                 Actions
                                             </span>
@@ -427,7 +400,15 @@ export default function TransportRoutesPage({
                                             </TableCell>
                                             <TableCell className="font-medium">
                                                 <span className="flex flex-wrap items-center gap-2">
-                                                    {route.name}
+                                                    <Link
+                                                        href={show.url({
+                                                            transportRoute:
+                                                                route.id,
+                                                        })}
+                                                        className="hover:underline"
+                                                    >
+                                                        {route.name}
+                                                    </Link>
                                                     {route.directionLabel && (
                                                         <Badge variant="outline">
                                                             {
@@ -462,45 +443,19 @@ export default function TransportRoutesPage({
                                                     route.privateChargeItemName,
                                                 )}
                                             </TableCell>
-                                            <TableCell>
-                                                <div className="flex justify-end gap-1">
-                                                    {route.mode === 'boat' && (
-                                                        <Link
-                                                            href={schedule.url({
-                                                                transportRoute:
-                                                                    route.id,
-                                                            })}
-                                                            className={buttonVariants(
-                                                                {
-                                                                    variant:
-                                                                        'ghost',
-                                                                    size: 'sm',
-                                                                },
-                                                            )}
-                                                        >
-                                                            <CalendarClock data-icon="inline-start" />
-                                                            Schedule
-                                                            <span className="text-muted-foreground tabular-nums">
-                                                                {
-                                                                    route.departureCount
-                                                                }
-                                                            </span>
-                                                        </Link>
-                                                    )}
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        aria-label={`Edit ${route.name}`}
-                                                        onClick={() =>
-                                                            setSheet({
-                                                                open: true,
-                                                                route,
-                                                            })
-                                                        }
-                                                    >
-                                                        <Pencil />
-                                                    </Button>
-                                                </div>
+                                            <TableCell className="text-right">
+                                                <Link
+                                                    href={show.url({
+                                                        transportRoute:
+                                                            route.id,
+                                                    })}
+                                                    className={buttonVariants({
+                                                        variant: 'ghost',
+                                                        size: 'sm',
+                                                    })}
+                                                >
+                                                    Edit
+                                                </Link>
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -511,13 +466,10 @@ export default function TransportRoutesPage({
                 </TransportationSettingsTabs>
             </div>
 
-            <RouteSheet
-                key={`${sheet.route?.id ?? 'new'}-${sheet.open}`}
-                open={sheet.open}
-                onOpenChange={(open) =>
-                    setSheet((current) => ({ ...current, open }))
-                }
-                route={sheet.route}
+            <AddRouteSheet
+                key={String(adding)}
+                open={adding}
+                onOpenChange={setAdding}
                 modeOptions={modeOptions}
                 chargeItems={chargeItems}
                 vehicles={vehicles}

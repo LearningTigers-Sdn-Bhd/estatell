@@ -13,6 +13,7 @@ use App\Data\Boats\BoatFareData;
 use App\Data\Meals\MealPeriodData;
 use App\Data\Property\CurrencyData;
 use App\Data\Transportation\TransportRouteData;
+use App\Data\Transportation\TransportRouteSwitchData;
 use App\Enums\TransactionCategory;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
@@ -48,7 +49,7 @@ class BoatDepartureController extends Controller
     {
         $this->ensureBoatRoute($property, $transportRoute);
         abort_if($property->settings === null, 404);
-        $transportRoute->load(['perPersonChargeItem', 'defaultVehicle']);
+        $transportRoute->load(['perPersonChargeItem', 'privateChargeItem', 'defaultVehicle'])->loadCount('departures');
 
         $upcoming = $boatTripUsage->upcomingBookingCounts($property, $boatTripUsage->businessDate($property));
         $mealPeriods = $property->mealPeriods()
@@ -59,8 +60,8 @@ class BoatDepartureController extends Controller
             ->all();
 
         return Inertia::render('settings/transportation/schedule', [
-            'modes' => Transportation::modeValues($property),
             'route' => TransportRouteData::fromModel($transportRoute),
+            'routeSwitch' => TransportRouteSwitchData::forProperty($property),
             'departures' => $transportRoute->departures()
                 ->with(['chargeItem', 'defaultBoat', 'crew'])
                 ->ordered()

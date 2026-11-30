@@ -6773,6 +6773,11 @@ defaultVehicleName: string | null,
 departureCount: number,
 active: boolean,
 };
+export type TransportRouteSwitchData = {
+id: number,
+name: string,
+mode: App.Enums.TransportMode,
+};
 export type TransportVehicleData = {
 id: number,
 mode: App.Enums.TransportMode,

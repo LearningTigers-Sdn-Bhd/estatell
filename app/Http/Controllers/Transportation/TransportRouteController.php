@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Transportation;
 use App\Actions\Transportation\SaveTransportRoute;
 use App\Data\Property\CurrencyData;
 use App\Data\Transportation\TransportRouteData;
+use App\Data\Transportation\TransportRouteSwitchData;
 use App\Data\Transportation\TransportVehicleData;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
@@ -20,7 +21,7 @@ use Inertia\Response;
 
 /**
  * Settings › Transportation › Routes: the boat and road routes of the modes the property uses, with their default price,
- * seats and vehicle. A boat route's departures are on its Schedule. See docs/24-transportation/07-transportation.md#settings.
+ * seats and vehicle, and each route's page (Details, and Schedule for a boat route). See docs/24-transportation/07-transportation.md#settings.
  */
 class TransportRouteController extends Controller
 {
@@ -37,12 +38,7 @@ class TransportRouteController extends Controller
 
         return Inertia::render('settings/transportation/routes', [
             'modes' => Transportation::modeValues($property),
-            'modeOptions' => array_map(fn (TransportMode $mode): array => [
-                'value' => $mode->value,
-                'label' => $mode->label(),
-                'perPersonLabel' => $mode->perPersonPriceLabel(),
-                'privateLabel' => $mode->privatePriceLabel(),
-            ], $modes),
+            'modeOptions' => $this->modeOptions($modes),
             'routes' => TransportRoute::query()
                 ->where('property_id', $property->id)
                 ->whereIn('mode', $modeValues)
@@ -53,32 +49,36 @@ class TransportRouteController extends Controller
                 ->get()
                 ->map(fn (TransportRoute $route): TransportRouteData => TransportRouteData::fromModel($route))
                 ->all(),
-            'chargeItems' => ChargeItem::query()
-                ->where('property_id', $property->id)
-                ->active()
-                ->whereNotNull('default_amount')
-                ->ordered()
-                ->get()
-                ->map(fn (ChargeItem $item): array => ['value' => (string) $item->id, 'label' => $item->name])
-                ->all(),
-            'vehicles' => TransportVehicle::query()
-                ->where('property_id', $property->id)
-                ->whereIn('mode', $modeValues)
-                ->where('active', true)
-                ->orderBy('name')
-                ->get()
-                ->map(fn (TransportVehicle $vehicle): TransportVehicleData => TransportVehicleData::fromModel($vehicle))
-                ->all(),
+            'chargeItems' => $this->chargeItems($property),
+            'vehicles' => $this->vehicles($property, $modeValues),
             'currency' => CurrencyData::forProperty($property),
         ]);
     }
 
+    /**
+     * The route page's Details tab: the route's form. A route of a mode the property no longer uses is a 404.
+     */
+    public function show(Property $property, TransportRoute $transportRoute): Response
+    {
+        abort_unless(Transportation::allows($property, $transportRoute->mode), 404);
+        $transportRoute->load(['perPersonChargeItem', 'privateChargeItem', 'defaultVehicle'])->loadCount('departures');
+
+        return Inertia::render('settings/transportation/route', [
+            'route' => TransportRouteData::fromModel($transportRoute),
+            'routeSwitch' => TransportRouteSwitchData::forProperty($property),
+            'modeOption' => $this->modeOptions([$transportRoute->mode])[0],
+            'chargeItems' => $this->chargeItems($property),
+            'vehicles' => $this->vehicles($property, [$transportRoute->mode->value]),
+        ]);
+    }
+
+    /** A new route opens on its own page, where it is edited from then on. */
     public function store(TransportRouteRequest $request, Property $property, SaveTransportRoute $save): RedirectResponse
     {
         $route = $save($request->user(), $property, $request->routeAttributes());
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name added.', ['name' => $route->name])]);
 
-        return back();
+        return to_route('settings.transportation.routes.show', ['property' => $property, 'transportRoute' => $route]);
     }
 
     /**
@@ -97,5 +97,52 @@ class TransportRouteController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
         return back();
+    }
+
+    /**
+     * @param  list<TransportMode>  $modes
+     * @return list<array{value: string, label: string, perPersonLabel: string, privateLabel: string}>
+     */
+    private function modeOptions(array $modes): array
+    {
+        return array_map(fn (TransportMode $mode): array => [
+            'value' => $mode->value,
+            'label' => $mode->label(),
+            'perPersonLabel' => $mode->perPersonPriceLabel(),
+            'privateLabel' => $mode->privatePriceLabel(),
+        ], $modes);
+    }
+
+    /**
+     * The price choices: active charge items with a fixed price, until step 9c filters them by unit.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    private function chargeItems(Property $property): array
+    {
+        return array_values(ChargeItem::query()
+            ->where('property_id', $property->id)
+            ->active()
+            ->whereNotNull('default_amount')
+            ->ordered()
+            ->get()
+            ->map(fn (ChargeItem $item): array => ['value' => (string) $item->id, 'label' => $item->name])
+            ->all());
+    }
+
+    /**
+     * @param  list<string>  $modeValues
+     * @return list<TransportVehicleData>
+     */
+    private function vehicles(Property $property, array $modeValues): array
+    {
+        return array_values(TransportVehicle::query()
+            ->where('property_id', $property->id)
+            ->whereIn('mode', $modeValues)
+            ->where('active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(fn (TransportVehicle $vehicle): TransportVehicleData => TransportVehicleData::fromModel($vehicle))
+            ->all());
     }
 }

@@ -164,20 +164,30 @@ Built in step 9b.
 ```
 Routes                                                                     [+ Add route]
  Available  Name                              Mode  Pick-up and drop-off  Min  Seats  Per person  Private
- [●  ]      Sandakan Airport to Resort        Road  Sandakan Airport …    40   —      —           —         ✎
- [●  ]      KK City to Resort  [Transfer in only]  Road  Kota Kinabalu …  120  —   —     Airport transfer · RM 150  ✎
- [●  ]      Terminal Feri Menumbok            Boat  Terminal Feri …       —    8      Speedboat · RM 50  —  [Schedule 3] ✎
+ [●  ]      Sandakan Airport to Resort        Road  Sandakan Airport …    40   —      —           —         Edit
+ [●  ]      KK City to Resort  [Transfer in only]  Road  Kota Kinabalu …  120  —   —     Airport transfer · RM 150  Edit
+ [●  ]      Terminal Feri Menumbok            Boat  Terminal Feri …       —    8      Speedboat · RM 50  —  Edit
 ```
 
 - Every route of the property's modes, by mode, then name. The Mode column shows only when the property uses both modes. A route of a mode that is off is not listed and its update route is a 404.
 - A road route that kept one direction in the move shows a "Transfer in only" or "Transfer out only" badge and is offered only in that direction's picker (`TransportRoute::scopeServing()`). A new route is two-way. Step 11 makes the rest two-way.
-- **Add route** and ✎ open a Sheet: Mode (only on Add, and only when both modes are on; set once), Name, Pick-up and drop-off at, Minutes, Seats, the per person price ("Shared" for road, "Scheduled boat" for boats, from `TransportMode::perPersonPriceLabel()`), the private price (road only, "Private vehicle"), Default vehicle (active vehicles of the route's mode). A name is unique per property and mode. The price pickers list every active fixed-price charge item until step 9c.
+- The name and **Edit** open the [route page](#route-page).
+- **Add route** opens a Sheet, and saving opens the new route's page: Mode (only on Add, and only when both modes are on; set once), Name, Pick-up and drop-off at, Minutes, Seats, the per person price ("Shared" for road, "Scheduled boat" for boats, from `TransportMode::perPersonPriceLabel()`), the private price (road only, "Private vehicle"), Default vehicle (active vehicles of the route's mode). A name is unique per property and mode. The price pickers list every active fixed-price charge item until step 9c.
 - A boat route has no private price until step 11: the charter price stays on the Fares tab.
 - `SaveTransportRoute` logs `transport_route.created` or `.updated`. Older entries keep `transfer_route.*`.
 
+### Route page
+
+Like the room type page (`RouteShell`, a Detail workspace with no rail): the header is the route's name with its mode, "… only" and Unavailable badges and a back link to Routes. Its own tabs are links. The breadcrumbs are Transportation › Routes › {route} › {tab}; the route crumb switches to another route on the same tab (`TransportRouteSwitchData`).
+
+| Tab          | URL                         | Content                                                                                                                 |
+| ------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Details      | `…/routes/{route}`          | The route's form in one settings section with a save bar. It sends no `active`: the Available switch stays on the list. |
+| Schedule (n) | `…/routes/{route}/schedule` | Boat routes only (a road route's is a 404): the departures, below                                                       |
+
 ### Schedule
 
-A boat route's departures: the old Departures tab, one route at a time (`settings/transportation/schedule`). A road route has no schedule (404).
+A boat route's departures: the old Departures tab, one route at a time (`settings/transportation/schedule`). One section per direction (`PanelHeading` with Add departure); a direction with no departures says so in one line instead of an empty table. The Pick-up point column shows only when a departure boards somewhere other than the route's place.
 
 - A new departure goes on the route in the URL. Its pick-up point no longer picks the route; it is only a boarding point that is not the route's place. A route is not removed when it has no departures.
 - A departure's empty seats, fare or default boat takes the route's. The form names the route's value ("Route's (Speedboat)"). `DepartureValues` resolves the effective value for the booking form, the Boats board, the main sailing's boat and the fare sync, so no screen reads those columns by hand.
@@ -215,7 +225,7 @@ Crew                                                          [+ Add crew member
 | Route                                                                                         | Name                                          |
 | --------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `GET /p/{code}/settings/transportation`                                                       | `settings.transportation`                     |
-| `GET, POST …/settings/transportation/routes`, `PUT …/{transportRoute}`                        | `settings.transportation.routes.*`            |
+| `GET, POST …/settings/transportation/routes`, `GET, PUT …/{transportRoute}`                   | `settings.transportation.routes.*`            |
 | `GET …/routes/{transportRoute}/schedule`                                                      | `settings.transportation.routes.schedule`     |
 | `POST …/routes/{transportRoute}/departures`, `PUT, DELETE …/{departure}`                      | `settings.transportation.routes.departures.*` |
 | `GET, POST …/settings/transportation/vehicles`, `PUT …/{vehicle}`                             | `settings.transportation.vehicles.*`          |

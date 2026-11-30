@@ -114,3 +114,32 @@ test('the routes page lists the routes of the property\'s modes and needs the fe
     $off = transferFixture(featureOn: false);
     $this->actingAs($off['owner'])->get(route('settings.transportation.routes.index', $off['property']->code))->assertNotFound();
 });
+
+test('a new route opens on its page, whose Details tab has the route, the routes to switch to and its mode\'s choices', function () {
+    $fixture = transferFixture();
+    $code = $fixture['property']->code;
+
+    $response = $this->actingAs($fixture['owner'])
+        ->post(route('settings.transportation.routes.store', $code), ['name' => 'Jetty and hotel', 'place' => 'Sandakan jetty']);
+    $route = TransportRoute::query()->where('name', 'Jetty and hotel')->sole();
+    $response->assertRedirect(route('settings.transportation.routes.show', [$code, $route]));
+
+    $this->get(route('settings.transportation.routes.show', [$code, $route]))
+        ->assertInertia(fn ($page) => $page->component('settings/transportation/route')
+            ->where('route.name', 'Jetty and hotel')
+            ->where('route.directionLabel', null)
+            ->where('modeOption.perPersonLabel', 'Shared')
+            ->has('routeSwitch', 3)
+            ->has('chargeItems')
+            ->has('vehicles'));
+});
+
+test('a route page is a 404 for another property\'s route and for a mode the property does not use', function () {
+    $fixture = transferFixture();
+    $code = $fixture['property']->code;
+    $other = transferFixture();
+    $boat = TransportRoute::factory()->for($fixture['property'])->create();
+
+    $this->actingAs($fixture['owner'])->get(route('settings.transportation.routes.show', [$code, $other['in']]))->assertNotFound();
+    $this->get(route('settings.transportation.routes.show', [$code, $boat]))->assertNotFound();
+});

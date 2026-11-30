@@ -1,5 +1,4 @@
-import { Ellipsis, ExternalLink, Info, Ship } from 'lucide-react';
-import { EmptyState } from '@/components/pms/empty-state';
+import { Ellipsis, ExternalLink, Info } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -108,13 +107,13 @@ export function fareLabel(fare: Fare, money: Intl.NumberFormat): string {
 }
 
 /**
- * One boat direction's departures, sorted by the server. Unavailable rows stay in place and are muted. With no
- * departures the table keeps its header and shows the empty state in one row.
+ * One boat direction's departures on a route, sorted by the server. Unavailable rows stay in place and are muted. The
+ * Pick-up point column shows only when a departure boards somewhere other than the route's place.
  */
 export function BoatDepartureTable({
     departures,
+    routePlace,
     mealPeriods,
-    emptyTitle,
     money,
     togglingIds,
     onToggleActive,
@@ -122,23 +121,40 @@ export function BoatDepartureTable({
     onDelete,
 }: {
     departures: Departure[];
+    /** The route's place: a pick-up point that names it is not shown. */
+    routePlace: string;
     mealPeriods: MealPeriod[];
-    emptyTitle: string;
     money: Intl.NumberFormat;
     togglingIds: Set<number>;
     onToggleActive: (departure: Departure, active: boolean) => void;
     onEdit: (departure: Departure) => void;
     onDelete: (departure: Departure) => void;
 }) {
+    const ownPickup = (departure: Departure) =>
+        departure.pickupPoint !== null &&
+        departure.pickupPoint.trim().toLowerCase() !==
+            routePlace.trim().toLowerCase()
+            ? departure.pickupPoint
+            : null;
+    const showPickup = departures.some(
+        (departure) => ownPickup(departure) !== null,
+    );
+
     return (
         <div className="overflow-auto rounded-lg border">
-            <Table className="min-w-[1340px] table-fixed">
+            <Table
+                className={`${showPickup ? 'min-w-[1340px]' : 'min-w-[1150px]'} table-fixed`}
+            >
                 <TableHeader>
                     <TableRow>
                         <TableHead className="w-28">Available</TableHead>
                         <TableHead className="w-24">Leaves</TableHead>
                         <TableHead className="w-24">Arrives</TableHead>
-                        <TableHead className="w-48">Pick-up point</TableHead>
+                        {showPickup && (
+                            <TableHead className="w-48">
+                                Pick-up point
+                            </TableHead>
+                        )}
                         <TableHead className="w-20 text-right">Seats</TableHead>
                         <TableHead className="w-48">
                             Default boat & crew
@@ -153,13 +169,6 @@ export function BoatDepartureTable({
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {departures.length === 0 && (
-                        <TableRow className="hover:bg-transparent">
-                            <TableCell colSpan={9}>
-                                <EmptyState icon={Ship} title={emptyTitle} />
-                            </TableCell>
-                        </TableRow>
-                    )}
                     {departures.map((departure) => (
                         <TableRow
                             key={departure.id}
@@ -186,13 +195,15 @@ export function BoatDepartureTable({
                             <TableCell className="tabular-nums">
                                 {departure.arrivesAt}
                             </TableCell>
-                            <TableCell>
-                                {departure.pickupPoint ?? (
-                                    <span className="text-muted-foreground">
-                                        —
-                                    </span>
-                                )}
-                            </TableCell>
+                            {showPickup && (
+                                <TableCell>
+                                    {ownPickup(departure) ?? (
+                                        <span className="text-muted-foreground">
+                                            —
+                                        </span>
+                                    )}
+                                </TableCell>
+                            )}
                             <TableCell className="text-right tabular-nums">
                                 {departure.seats ?? (
                                     <span className="text-muted-foreground">

@@ -1,14 +1,13 @@
 import { Form, Head, router } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { BoatDepartureSheet } from '@/components/pms/settings/boat-departure-sheet';
 import { BoatDepartureTable } from '@/components/pms/settings/boat-departure-table';
+import { PanelHeading } from '@/components/pms/panel-heading';
 import {
-    TransportationSettingsTabs,
-    transportationSettingsTabs,
-} from '@/components/pms/settings/transportation-settings-tabs';
-import { withTabCrumb } from '@/components/pms/tab-links';
-import { PageHeader } from '@/components/pms/page-header';
+    RouteShell,
+    routeLayout,
+} from '@/components/pms/transportation/route-shell';
 import { Button } from '@/components/ui/button';
 import {
     AlertDialog,
@@ -21,8 +20,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
-import { transportation } from '@/routes/settings';
-import { index as routesIndex } from '@/routes/settings/transportation/routes';
 import {
     destroy,
     update,
@@ -70,16 +67,15 @@ export default function RouteSchedulePage({
     crew,
     directions,
     currency,
-    modes,
 }: {
     route: App.Data.Transportation.TransportRouteData;
+    routeSwitch: App.Data.Transportation.TransportRouteSwitchData[];
     departures: Departure[];
     mealPeriods: App.Data.Meals.MealPeriodData[];
     fares: Fare[];
     boats: Boat[];
     crew: CrewMember[];
     directions: Option[];
-    modes: App.Enums.TransportMode[];
     currency: App.Data.Property.CurrencyData;
 }) {
     const [sheet, setSheet] = useState<SheetState>({
@@ -157,29 +153,32 @@ export default function RouteSchedulePage({
         <>
             <Head title={`${route.name} schedule`} />
 
-            <div className="flex flex-1 flex-col gap-6 p-4">
-                <PageHeader
-                    title={route.name}
-                    description="When each boat on this route leaves and arrives. Guests pick a departure on their booking. An empty seats, fare or boat takes the route's."
-                />
+            <RouteShell route={route} activeTab="schedule">
+                <div className="flex flex-col gap-8">
+                    {directions.map((direction) => {
+                        const rows = departures.filter(
+                            (departure) =>
+                                departure.direction === direction.value,
+                        );
 
-                <TransportationSettingsTabs activeTab="routes" modes={modes}>
-                    <div className="flex flex-col gap-8">
-                        {directions.map((direction) => {
-                            const rows = departures.filter(
-                                (departure) =>
-                                    departure.direction === direction.value,
-                            );
-
-                            return (
-                                <section
-                                    key={direction.value}
-                                    className="flex flex-col gap-3"
-                                >
-                                    <div className="flex items-center justify-between gap-4">
-                                        <h2 className="text-base font-medium">
-                                            {direction.label}
-                                        </h2>
+                        return (
+                            <section
+                                key={direction.value}
+                                className="flex flex-col gap-3"
+                            >
+                                <PanelHeading
+                                    icon={
+                                        direction.value === 'in'
+                                            ? ArrowDownToLine
+                                            : ArrowUpFromLine
+                                    }
+                                    title={direction.label}
+                                    description={
+                                        rows.length === 0
+                                            ? `No ${direction.label.toLowerCase()} departures on this route.`
+                                            : 'Guests pick one of these times on their booking.'
+                                    }
+                                    actions={
                                         <Button
                                             variant="outline"
                                             onClick={() =>
@@ -189,24 +188,26 @@ export default function RouteSchedulePage({
                                             <Plus data-icon="inline-start" />
                                             Add departure
                                         </Button>
-                                    </div>
+                                    }
+                                />
 
+                                {rows.length > 0 && (
                                     <BoatDepartureTable
                                         departures={rows}
+                                        routePlace={route.place}
                                         mealPeriods={mealPeriods}
-                                        emptyTitle={`No ${direction.label.toLowerCase()} departures yet.`}
                                         money={money}
                                         togglingIds={togglingIds}
                                         onToggleActive={requestToggle}
                                         onEdit={openEdit}
                                         onDelete={setDeleting}
                                     />
-                                </section>
-                            );
-                        })}
-                    </div>
-                </TransportationSettingsTabs>
-            </div>
+                                )}
+                            </section>
+                        );
+                    })}
+                </div>
+            </RouteShell>
 
             <BoatDepartureSheet
                 route={route}
@@ -357,17 +358,5 @@ export default function RouteSchedulePage({
     );
 }
 
-RouteSchedulePage.layout = (props: {
-    modes: App.Enums.TransportMode[];
-    route: App.Data.Transportation.TransportRouteData;
-}) => ({
-    breadcrumbs: [
-        ...withTabCrumb(
-            [{ title: 'Transportation', href: transportation() }],
-            transportationSettingsTabs(props.modes),
-            'routes',
-        ),
-        { title: props.route.name, href: routesIndex() },
-        { title: 'Schedule' },
-    ],
-});
+RouteSchedulePage.layout = (props: Parameters<typeof routeLayout>[0]) =>
+    routeLayout(props, 'schedule');
