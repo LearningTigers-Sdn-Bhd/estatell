@@ -10,19 +10,20 @@ Transportation is one module on one set of `transport_*` tables. Boats and Land 
 
 ## Decisions
 
-| #   | Decision                                                                                                                                                                                              |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | One module, one set of tables. `TransportMode` (Boat, Road) says which mode a row belongs to.                                                                                                         |
-| 2   | One feature flag, `Transportation`, with child toggles Boats and Land transfers, stored as a list like [Door locks](../27-door-locks/) providers.                                                     |
-| 3   | A **route** is where guests travel between, with the default price, time and vehicle. It is two-way: it holds both In and Out.                                                                        |
-| 4   | A **departure** is a fixed time on a route (the timetable). It fills in only what differs from its route. A route with no departures runs on demand (staff type a pick-up time).                      |
-| 5   | A **run** is one real trip on one date: a vehicle, its crew and its time. Boat sailings and van runs are both runs. Van runs are stored from now on, not worked out in the browser.                   |
-| 6   | A **leg** is one room travelling one way in one mode. A room can have a road leg and a boat leg in the same direction.                                                                                |
-| 7   | Prices: **Per person** (scheduled boat, shared van), **Private** (charter, private vehicle), **Included** (in the package), **Own** (own boat, no charge).                                            |
-| 8   | One list of vehicles (boats and vans) and one list of crew (skippers, crew, drivers). A person can drive in the morning and crew a boat in the afternoon.                                             |
-| 9   | Behaviour that differs by mode lives in strategy classes (`BoatTransport`, `RoadTransport`), chosen by `TransportMode::strategy()`. For example, a boat sets the room's arrival time; a van does not. |
-| 10  | Activities keep their own guides and boats (`facility_guides`, `facility_boats`) for now. Moving them to the shared lists comes with the Facilities redesign.                                         |
-| 11  | Permissions do not change: `settings.manage` for settings, `reservations.view` and `reservations.manage` for legs, runs and boards.                                                                   |
+| #   | Decision                                                                                                                                                                                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | One module, one set of tables. `TransportMode` (Boat, Road) says which mode a row belongs to.                                                                                                                 |
+| 2   | One feature flag, `Transportation`, with child toggles Boats and Land transfers, stored as a list like [Door locks](../27-door-locks/) providers.                                                             |
+| 3   | A **route** is where guests travel between, with the default price, time and vehicle. It is two-way: it holds both In and Out.                                                                                |
+| 4   | A **departure** is a fixed time on a route (the timetable). It fills in only what differs from its route. A route with no departures runs on demand (staff type a pick-up time).                              |
+| 5   | A **run** is one real trip on one date: a vehicle, its crew and its time. Boat sailings and van runs are both runs. Van runs are stored from now on, not worked out in the browser.                           |
+| 6   | A **leg** is one room travelling one way in one mode. A room can have a road leg and a boat leg in the same direction.                                                                                        |
+| 7   | Prices: **Per person** (scheduled boat, shared van), **Private** (charter, private vehicle), **Included** (in the package), **Own** (own boat, no charge).                                                    |
+| 8   | One list of vehicles (boats and vans) and one list of crew (skippers, crew, drivers). A person can drive in the morning and crew a boat in the afternoon.                                                     |
+| 9   | Behaviour that differs by mode lives in strategy classes (`BoatTransport`, `RoadTransport`), chosen by `TransportMode::strategy()`. For example, a boat sets the room's arrival time; a van does not.         |
+| 10  | Activities keep their own guides and boats (`facility_guides`, `facility_boats`) for now. Moving them to the shared lists comes with the Facilities redesign.                                                 |
+| 11  | Permissions do not change: `settings.manage` for settings, `reservations.view` and `reservations.manage` for legs, runs and boards.                                                                           |
+| 12  | A **fare** is a Transport charge item, either per guest or once per trip. Each fare picker lists only the fares that fit it, so rate plan inclusions work the same for road as for boat. See [Fares](#fares). |
 
 ## Data model
 
@@ -69,6 +70,7 @@ unit_transport_leg_add_ons  id, unit_transport_leg_id (cascade), unit_add_on_id 
                             UNIQUE (unit_add_on_id)
 ```
 
+- A route's `per_person_charge_item_id` and a departure's `charge_item_id` must be a per guest fare; a route's `private_charge_item_id` must be a once per trip fare ([Fares](#fares)).
 - A departure's null `seats`, `charge_item_id` and `vehicle_id` mean "the route's". One service resolves the effective value, so no screen reads the columns by hand.
 - `pickup_point` on a departure is only for a boarding point that is not the route's place, such as "Resort jetty" on a Boat out.
 - Leg checks by mode: a Road leg needs a route and a pick-up time and is Per person, Private or Included. A Boat leg is Per person, Private or Own; Per person needs a departure.
@@ -84,21 +86,39 @@ unit_transport_leg_add_ons  id, unit_transport_leg_id (cascade), unit_add_on_id 
 | `RunKind`             | Guests, Job                                        | Replaces `SailingKind`                                                                                                                                                                                         |
 | `RunJobType`          | Diesel, Linen, Supplies, Staff, Maintenance, Other | Replaces `BoatJobType`                                                                                                                                                                                         |
 
+## Fares
+
+Step 9. Boats already work this way (fares on Settings › Boats › Fares, the departure picker lists Transport items only). Road and charter did not: their pickers listed every priced charge item, of any category or charging unit.
+
+- A fare is a charge item in the Transport category, never added to bookings automatically. It is **per guest** (`PerGuest`) or **once per trip** (`PerItem`, quantity 1).
+- Settings › Transportation › Fares lists every active Transport charge item with one of those two units, for both modes. **Add fare** fixes the category, the auto-add flag and offers only the two units, like `CreateBoatFare` today.
+- The pickers filter by unit. The labels follow the mode:
+
+| Picker            | Boat label     | Road label      | Lists                         |
+| ----------------- | -------------- | --------------- | ----------------------------- |
+| Route, Per person | Scheduled boat | Shared          | Per guest fares               |
+| Route, Private    | Charter        | Private vehicle | Once per trip fares           |
+| Departure fare    | Fare           | (no departures) | Per guest fares, or "Route's" |
+
+- A picker still shows the item a route already has when it does not fit, marked "Not a fare", until staff change it. Nothing is cleared silently.
+- One charge sync for every leg (replaces `SyncBoatFare` and `SyncTransferCharge`). It skips the fare when the rate plan includes it (`RatePlanIncludes::includesChargeItem`) and when the room already has that item as its own add-on. Road gains that second check; today only boat has it.
+- **Included** and **Own** add nothing, as today.
+
 ## Data migration
 
 Each step's migration copies the old rows into the new table, checks the counts match, and only then drops the old table. A count mismatch throws and the transaction rolls back.
 
-| Old                                          | New                                                                                                                                                                                              |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `boats`, `transfer_vehicles`                 | `transport_vehicles` (mode Boat, Road). `plate` becomes `registration`                                                                                                                           |
-| `boat_crew_members`, `transfer_drivers`      | `transport_crew`. A boat crew member and a driver with the same name at one property become one row                                                                                              |
-| `transfer_routes`                            | `transport_routes` (mode Road), in step 9. An In and an Out route with the same place, time and prices merge into one                                                                            |
-| `boat_departures`                            | Renamed `transport_departures` (step 5), each on one Boat route per property per pick-up point, whatever the direction. No pick-up point: "Main jetty"                                           |
-| `property_settings.charter_charge_item_id`   | The private price of each of the property's Boat routes, in step 9                                                                                                                               |
-| `boat_sailings`, `boat_sailing_crew`         | Renamed `transport_runs` (mode Boat), `transport_run_crew` (step 6)                                                                                                                              |
-| Van runs (vehicle and driver per transfer)   | `transport_runs` (mode Road, step 6b): one run per date, direction, pick-up time, vehicle and driver; the driver is in charge. The route stays on the transfer                                   |
-| `unit_boat_trips`, `unit_transfers`          | `unit_transport_legs` (boat trips renamed in step 7a, transfers copied in 7c). Scheduled → Per person, Charter → Private, Own → Own; Shared → Per person, Private → Private, Included → Included |
-| `boat_trip_add_ons`, `unit_transfer_add_ons` | `unit_transport_leg_add_ons`                                                                                                                                                                     |
+| Old                                          | New                                                                                                                                                                                                              |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `boats`, `transfer_vehicles`                 | `transport_vehicles` (mode Boat, Road). `plate` becomes `registration`                                                                                                                                           |
+| `boat_crew_members`, `transfer_drivers`      | `transport_crew`. A boat crew member and a driver with the same name at one property become one row                                                                                                              |
+| `transfer_routes`                            | `transport_routes` (mode Road), in step 9. An In and an Out route with the same place, time and prices merge into one. `shared_charge_item_id` becomes `per_person_charge_item_id`; charge items are not changed |
+| `boat_departures`                            | Renamed `transport_departures` (step 5), each on one Boat route per property per pick-up point, whatever the direction. No pick-up point: "Main jetty"                                                           |
+| `property_settings.charter_charge_item_id`   | The private price of each of the property's Boat routes, in step 9. The column is then dropped                                                                                                                   |
+| `boat_sailings`, `boat_sailing_crew`         | Renamed `transport_runs` (mode Boat), `transport_run_crew` (step 6)                                                                                                                                              |
+| Van runs (vehicle and driver per transfer)   | `transport_runs` (mode Road, step 6b): one run per date, direction, pick-up time, vehicle and driver; the driver is in charge. The route stays on the transfer                                                   |
+| `unit_boat_trips`, `unit_transfers`          | `unit_transport_legs` (boat trips renamed in step 7a, transfers copied in 7c). Scheduled → Per person, Charter → Private, Own → Own; Shared → Per person, Private → Private, Included → Included                 |
+| `boat_trip_add_ons`, `unit_transfer_add_ons` | `unit_transport_leg_add_ons`                                                                                                                                                                                     |
 
 **Checked on Sand Bay** (local copy, 2026-11-30). Boat in leaves from Terminal Feri Menumbok and Boat out uses Terminal Labuan, so a route per pick-up point fits and a route per property does not. Sand Bay gets two routes. All six departures share 8 seats and the Speedboat fare, which move up to the route in step 9.
 
@@ -108,37 +128,37 @@ Activity log entries keep their old event names (`reservation.boat_trip_set`, `r
 
 The screens change after the tables, from step 8.
 
-| Today                                                            | Transportation                                                                               |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Settings › Boats (4 tabs), Settings › Transfers (3 tabs)         | Settings › Transportation: Routes (each route has Details and Schedule tabs), Vehicles, Crew |
-| Front desk › Boat Trips, Front desk › Transfers                  | Front desk › Transportation: Today (every leg by time) and Runs (one card per vehicle)       |
-| Reservation Boats row and Transfers tab                          | One Transport tab, legs in travel order                                                      |
-| Boat in, Boat out, Transfer in, Transfer out on the booking form | In and Out, each with one or more legs                                                       |
-| Admin Features: Boats, Land transfers                            | Transportation, with Boats and Land transfers ticks                                          |
+| Today                                                            | Transportation                                                                                      |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Settings › Boats (4 tabs), Settings › Transfers (3 tabs)         | Settings › Transportation: Routes (each route has Details and Schedule tabs), Vehicles, Crew, Fares |
+| Front desk › Boat Trips, Front desk › Transfers                  | Front desk › Transportation: Today (every leg by time) and Runs (one card per vehicle)              |
+| Reservation Boats row and Transfers tab                          | One Transport tab, legs in travel order                                                             |
+| Boat in, Boat out, Transfer in, Transfer out on the booking form | In and Out, each with one or more legs                                                              |
+| Admin Features: Boats, Land transfers                            | Transportation, with Boats and Land transfers ticks                                                 |
 
 ## Build order
 
 One commit each, on `refactor/transportation`. Steps 3–7g change the data layer only: the screens look the same and the affected tests pass after each one.
 
-| #   | Commit                                                                           | Replaces                                                                                                                                |
-| --- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `docs(transportation): move the boat and transfer docs into one folder`          | Done                                                                                                                                    |
-| 2   | `docs(transportation): plan the Transportation module`                           | This doc                                                                                                                                |
-| 3   | `refactor(transportation): share one vehicles table`                             | `boats`, `transfer_vehicles`. Done                                                                                                      |
-| 4   | `refactor(transportation): share one crew table`                                 | `boat_crew_members`, `transfer_drivers`. Done                                                                                           |
-| 5   | `refactor(transportation): add routes and put boat departures on them`           | `boat_departures` (renamed), `boat_departure_crew` (renamed). Done                                                                      |
-| 6   | `refactor(transportation): turn boat sailings into runs`                         | `boat_sailings`, `boat_sailing_crew` (renamed). Done                                                                                    |
-| 6b  | `refactor(transportation): store van runs`                                       | Van and driver on each transfer. Done                                                                                                   |
-| 7a  | `refactor(transportation): rename boat trips to legs`                            | `unit_boat_trips`, `boat_trip_add_ons` (renamed). Done                                                                                  |
-| 7b  | `refactor(transportation): give legs a mode and a charge type`                   | `unit_transport_legs.mode` (BoatMode) renamed `charge_type`; `mode` boat on every row. Done                                             |
-| 7c  | `refactor(transportation): move transfers onto legs`                             | `unit_transfers`, `unit_transfer_add_ons` (copied, new ids); the add-on link column becomes `unit_transport_leg_id`. Done               |
-| 7d  | `refactor(transportation): one direction enum`                                   | `BoatDirection`, `TransferDirection`. Done                                                                                              |
-| 7e  | `refactor(transportation): one run column on legs and the crew columns`          | Legs' `boat_sailing_id` (into `transport_run_id`); the crew tables' `boat_sailing_id`, `boat_departure_id`, `boat_crew_member_id`. Done |
-| 7f  | `refactor(transportation): rename the departure columns`                         | `boat_departure_id` on legs and runs. Done                                                                                              |
-| 7g  | `refactor(transportation): rename the vehicle columns`                           | `boat_id` on runs, `default_boat_id` on departures. Done                                                                                |
-| 8   | `feat(transportation): one feature with Boats and Land transfers`                | The `Boats` and `Transfers` features                                                                                                    |
-| 9   | `feat(transportation): Settings › Transportation`                                | Settings › Boats and › Transfers; road routes, route prices, seats and default vehicle, the charter setting                             |
-| 10  | `feat(transportation): the Today list and Runs board`                            | Boat Trips board, Transfers run sheet and Vans board                                                                                    |
-| 11  | `feat(transportation): the reservation Transport tab`                            | Boats row, Set boats, Transfers tab; `BoatMode` and `TransferMode` become `TransportChargeType`                                         |
-| 12  | `feat(transportation): legs on the booking form and the portal`                  | Boat and transfer fields                                                                                                                |
-| 13  | `docs(transportation): fold the old boat and transfer docs into the module docs` | Docs 01–06                                                                                                                              |
+| #   | Commit                                                                           | Replaces                                                                                                                                                    |
+| --- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `docs(transportation): move the boat and transfer docs into one folder`          | Done                                                                                                                                                        |
+| 2   | `docs(transportation): plan the Transportation module`                           | This doc                                                                                                                                                    |
+| 3   | `refactor(transportation): share one vehicles table`                             | `boats`, `transfer_vehicles`. Done                                                                                                                          |
+| 4   | `refactor(transportation): share one crew table`                                 | `boat_crew_members`, `transfer_drivers`. Done                                                                                                               |
+| 5   | `refactor(transportation): add routes and put boat departures on them`           | `boat_departures` (renamed), `boat_departure_crew` (renamed). Done                                                                                          |
+| 6   | `refactor(transportation): turn boat sailings into runs`                         | `boat_sailings`, `boat_sailing_crew` (renamed). Done                                                                                                        |
+| 6b  | `refactor(transportation): store van runs`                                       | Van and driver on each transfer. Done                                                                                                                       |
+| 7a  | `refactor(transportation): rename boat trips to legs`                            | `unit_boat_trips`, `boat_trip_add_ons` (renamed). Done                                                                                                      |
+| 7b  | `refactor(transportation): give legs a mode and a charge type`                   | `unit_transport_legs.mode` (BoatMode) renamed `charge_type`; `mode` boat on every row. Done                                                                 |
+| 7c  | `refactor(transportation): move transfers onto legs`                             | `unit_transfers`, `unit_transfer_add_ons` (copied, new ids); the add-on link column becomes `unit_transport_leg_id`. Done                                   |
+| 7d  | `refactor(transportation): one direction enum`                                   | `BoatDirection`, `TransferDirection`. Done                                                                                                                  |
+| 7e  | `refactor(transportation): one run column on legs and the crew columns`          | Legs' `boat_sailing_id` (into `transport_run_id`); the crew tables' `boat_sailing_id`, `boat_departure_id`, `boat_crew_member_id`. Done                     |
+| 7f  | `refactor(transportation): rename the departure columns`                         | `boat_departure_id` on legs and runs. Done                                                                                                                  |
+| 7g  | `refactor(transportation): rename the vehicle columns`                           | `boat_id` on runs, `default_boat_id` on departures. Done                                                                                                    |
+| 8   | `feat(transportation): one feature with Boats and Land transfers`                | The `Boats` and `Transfers` features                                                                                                                        |
+| 9   | `feat(transportation): Settings › Transportation`                                | Settings › Boats and › Transfers; road routes, route prices, seats and default vehicle, the charter setting, the shared Fares tab and filtered fare pickers |
+| 10  | `feat(transportation): the Today list and Runs board`                            | Boat Trips board, Transfers run sheet and Vans board                                                                                                        |
+| 11  | `feat(transportation): the reservation Transport tab`                            | Boats row, Set boats, Transfers tab; `BoatMode` and `TransferMode` become `TransportChargeType`                                                             |
+| 12  | `feat(transportation): legs on the booking form and the portal`                  | Boat and transfer fields                                                                                                                                    |
+| 13  | `docs(transportation): fold the old boat and transfer docs into the module docs` | Docs 01–06                                                                                                                                                  |
