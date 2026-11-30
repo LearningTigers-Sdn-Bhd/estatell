@@ -6,7 +6,6 @@ use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\TransactionCategory;
 use App\Features\Boats;
-use App\Models\Boat;
 use App\Models\BoatDeparture;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
@@ -15,6 +14,7 @@ use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\TransportVehicle;
 use App\Models\UnitBoatTrip;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -440,10 +440,10 @@ test('owners can set and update default boat and default crew on departures', fu
     $property = $owner->property;
     boatDepartureEnable($property);
 
-    $boat1 = Boat::factory()->for($property)->create(['name' => 'MV Sand Bay 1']);
-    $boat2 = Boat::factory()->for($property)->create(['name' => 'MV Sand Bay 2']);
-    $otherPropertyBoat = Boat::factory()->create(['name' => 'Other Boat']);
-    $inactiveBoat = Boat::factory()->for($property)->create(['name' => 'Inactive Boat', 'active' => false]);
+    $boat1 = TransportVehicle::factory()->boat()->for($property)->create(['name' => 'MV Sand Bay 1']);
+    $boat2 = TransportVehicle::factory()->boat()->for($property)->create(['name' => 'MV Sand Bay 2']);
+    $otherPropertyBoat = TransportVehicle::factory()->boat()->create(['name' => 'Other Boat']);
+    $inactiveBoat = TransportVehicle::factory()->boat()->for($property)->create(['name' => 'Inactive Boat', 'active' => false]);
 
     // Validation: cannot use boat from other property or inactive boat
     $this->actingAs($owner)

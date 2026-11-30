@@ -7035,6 +7035,7 @@ export type TransactionCategory = 'room' | 'food_and_beverage' | 'laundry' | 'mi
 export type TransactionKind = 'charge' | 'payment' | 'adjustment' | 'tax';
 export type TransferDirection = 'in' | 'out';
 export type TransferMode = 'shared' | 'private' | 'included';
+export type TransportMode = 'boat' | 'road';
 export type UnitAction = 'check-in' | 'check-out' | 'check-out-as-day-use' | 'late-check-out' | 'change-dates' | 'cancel' | 'no-show' | 'reinstate' | 'move-room' | 'undo-check-in' | 'undo-check-out' | 'waive-tax';
 export type UnitMovement = 'arrivals' | 'departures';
 export type UnitStatus = 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'no_show';

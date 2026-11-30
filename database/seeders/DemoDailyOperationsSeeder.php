@@ -21,8 +21,8 @@ use App\Enums\FacilityBookingStatus;
 use App\Enums\RemarkKind;
 use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Models\Boat;
 use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\Facility;
@@ -36,7 +36,7 @@ use App\Models\ReservationUnit;
 use App\Models\Role;
 use App\Models\TransferDriver;
 use App\Models\TransferRoute;
-use App\Models\TransferVehicle;
+use App\Models\TransportVehicle;
 use App\Models\UnitTransfer;
 use App\Models\User;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -200,7 +200,7 @@ class DemoDailyOperationsSeeder extends Seeder
             return;
         }
 
-        $boats = array_map(fn (array $boat): Boat => Boat::query()->where('property_id', $property->id)->where('name', $boat[0])->first()
+        $boats = array_map(fn (array $boat): TransportVehicle => TransportVehicle::query()->ofMode(TransportMode::Boat)->where('property_id', $property->id)->where('name', $boat[0])->first()
             ?? app(SaveBoat::class)($owner, $property, ['name' => $boat[0], 'registration' => $boat[1], 'seats' => 20, 'active' => true]), [['Kopi Express 1', 'SBH 2271'], ['Kopi Express 2', 'SBH 2288']]);
         $crew = array_map(fn (array $member): BoatCrewMember => BoatCrewMember::query()->where('property_id', $property->id)->where('name', $member[0])->first()
             ?? app(SaveBoatCrewMember::class)($owner, $property, ['name' => $member[0], 'phone' => $member[1], 'active' => true]), [
@@ -419,7 +419,7 @@ class DemoDailyOperationsSeeder extends Seeder
      */
     private function transfers(Property $property, User $owner, CarbonImmutable $from, CarbonImmutable $to): void
     {
-        $vehicles = TransferVehicle::query()->where('property_id', $property->id)->where('active', true)->orderBy('name')->get();
+        $vehicles = TransportVehicle::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('active', true)->orderBy('name')->get();
         $drivers = TransferDriver::query()->where('property_id', $property->id)->where('active', true)->orderBy('name')->get();
 
         if ($vehicles->count() < 2 || $drivers->isEmpty()) {
@@ -477,7 +477,7 @@ class DemoDailyOperationsSeeder extends Seeder
      * transfer of the date gets no van.
      *
      * @param  Collection<int, UnitTransfer>  $transfers
-     * @param  Collection<int, TransferVehicle>  $vehicles
+     * @param  Collection<int, TransportVehicle>  $vehicles
      * @param  Collection<int, TransferDriver>  $drivers
      */
     private function runs(User $owner, Property $property, Collection $transfers, Collection $vehicles, Collection $drivers, bool $leaveOne): void

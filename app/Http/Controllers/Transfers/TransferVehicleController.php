@@ -4,10 +4,11 @@ namespace App\Http\Controllers\Transfers;
 
 use App\Actions\Transfers\SaveTransferVehicle;
 use App\Data\Transfers\TransferVehicleData;
+use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transfers\TransferVehicleRequest;
 use App\Models\Property;
-use App\Models\TransferVehicle;
+use App\Models\TransportVehicle;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,11 +22,11 @@ class TransferVehicleController extends Controller
     public function index(Property $property): Response
     {
         return Inertia::render('settings/transfers/vehicles', [
-            'vehicles' => TransferVehicle::query()
+            'vehicles' => TransportVehicle::query()->ofMode(TransportMode::Road)
                 ->where('property_id', $property->id)
                 ->orderBy('name')
                 ->get()
-                ->map(fn (TransferVehicle $item): TransferVehicleData => TransferVehicleData::fromModel($item))
+                ->map(fn (TransportVehicle $item): TransferVehicleData => TransferVehicleData::fromModel($item))
                 ->all(),
         ]);
     }
@@ -38,7 +39,7 @@ class TransferVehicleController extends Controller
         return back();
     }
 
-    public function update(TransferVehicleRequest $request, Property $property, TransferVehicle $transferVehicle, SaveTransferVehicle $save): RedirectResponse
+    public function update(TransferVehicleRequest $request, Property $property, TransportVehicle $transferVehicle, SaveTransferVehicle $save): RedirectResponse
     {
         $wasActive = $transferVehicle->active;
         $item = $save($request->user(), $property, $request->vehicleAttributes(), $transferVehicle);

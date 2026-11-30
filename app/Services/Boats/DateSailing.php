@@ -3,10 +3,10 @@
 namespace App\Services\Boats;
 
 use App\Enums\BoatDirection;
-use App\Models\Boat;
 use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\BoatSailing;
+use App\Models\TransportVehicle;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -28,7 +28,7 @@ final class DateSailing
         public readonly CarbonImmutable $date,
         public readonly ?BoatSailing $sailing,
         public readonly bool $isMain,
-        public readonly ?Boat $boat,
+        public readonly ?TransportVehicle $boat,
         public readonly Collection $crew,
         public readonly string $leavesAt,
         public readonly string $arrivesAt,

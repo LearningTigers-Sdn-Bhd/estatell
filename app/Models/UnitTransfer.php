@@ -55,10 +55,10 @@ class UnitTransfer extends Model
         return $this->belongsTo(TransferRoute::class);
     }
 
-    /** @return BelongsTo<TransferVehicle, $this> */
+    /** @return BelongsTo<TransportVehicle, $this> */
     public function transferVehicle(): BelongsTo
     {
-        return $this->belongsTo(TransferVehicle::class);
+        return $this->belongsTo(TransportVehicle::class);
     }
 
     /** @return BelongsTo<TransferDriver, $this> */

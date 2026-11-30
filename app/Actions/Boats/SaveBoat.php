@@ -2,8 +2,9 @@
 
 namespace App\Actions\Boats;
 
-use App\Models\Boat;
+use App\Enums\TransportMode;
 use App\Models\Property;
+use App\Models\TransportVehicle;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -15,12 +16,13 @@ class SaveBoat
      *
      * @param  array{name: string, registration: ?string, seats: ?int, active: bool}  $attributes
      */
-    public function __invoke(User $actor, Property $property, array $attributes, ?Boat $boat = null): Boat
+    public function __invoke(User $actor, Property $property, array $attributes, ?TransportVehicle $boat = null): TransportVehicle
     {
-        return DB::transaction(function () use ($actor, $property, $attributes, $boat): Boat {
-            $boat ??= new Boat;
+        return DB::transaction(function () use ($actor, $property, $attributes, $boat): TransportVehicle {
+            $boat ??= new TransportVehicle;
             $boat->fill($attributes);
             $boat->property_id = $property->id;
+            $boat->mode = TransportMode::Boat;
             $event = $boat->exists ? 'boat.updated' : 'boat.created';
             $boat->save();
 

@@ -57,10 +57,10 @@ class BoatDeparture extends Model
         return $this->belongsTo(ChargeItem::class);
     }
 
-    /** @return BelongsTo<Boat, $this> */
+    /** @return BelongsTo<TransportVehicle, $this> */
     public function defaultBoat(): BelongsTo
     {
-        return $this->belongsTo(Boat::class, 'default_boat_id');
+        return $this->belongsTo(TransportVehicle::class, 'default_boat_id');
     }
 
     /**

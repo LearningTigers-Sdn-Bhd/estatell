@@ -23,8 +23,8 @@ transfer_routes    id, property_id, direction (TransferDirection), name ≤ 60, 
                    private_charge_item_id null → charge_items (restrict), active (default true), timestamps
                    UNIQUE (property_id, lower(name)); CHECK minutes IS NULL OR minutes > 0
 
-transfer_vehicles  id, property_id, name ≤ 60, plate ≤ 20 null, seats int null, active, timestamps
-                   UNIQUE (property_id, lower(name)); CHECK seats IS NULL OR seats > 0
+transport_vehicles id, property_id, mode road, name ≤ 60, registration ≤ 30 null (the form's Plate), seats int null,
+                   active, timestamps (shared with boats since 2026-11-30, see 07-transportation.md)
 
 transfer_drivers   id, property_id, name ≤ 60, phone ≤ 30 null, subcontractor ≤ 60 null, active, timestamps
                    UNIQUE (property_id, lower(name))
@@ -33,7 +33,7 @@ unit_transfers     id, property_id, reservation_unit_id → reservation_units (c
                    direction (TransferDirection), mode (TransferMode),
                    transfer_route_id → transfer_routes (restrict), pickup_time time,
                    flight_number ≤ 10 null, bags 0–99 null (added 2026-11-25), note ≤ 200 null,
-                   transfer_vehicle_id null → transfer_vehicles (restrict),
+                   transfer_vehicle_id null → transport_vehicles (restrict),
                    transfer_driver_id null → transfer_drivers (restrict), timestamps
                    UNIQUE (reservation_unit_id, direction)
 

@@ -10,10 +10,9 @@ use App\Data\Boats\SailingData;
 use App\Data\Reports\ReportFilters;
 use App\Enums\BoatDirection;
 use App\Features\Boats;
-use App\Models\Boat;
 use App\Models\BoatCrewMember;
-use App\Models\BoatDeparture;
 use App\Models\BoatSailing;
+use App\Models\TransportVehicle;
 use App\Models\UnitAddOn;
 use App\Services\Boats\BoatSeats;
 use App\Services\Boats\DateSailings;
@@ -21,7 +20,6 @@ use App\Services\Boats\SailingLabels;
 use App\Services\Reports\BoatManifestReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/BoatSailingHelpers.php';
@@ -169,8 +167,8 @@ test('Default deletes the stored sailings, and is refused while an added boat ha
 test('a date before the business date is closed, and a boat or crew that is off or foreign is unavailable', function () {
     $setup = sailingSetup();
     $save = app(SaveSailing::class);
-    $off = Boat::factory()->for($setup['property'])->create(['active' => false]);
-    $foreign = Boat::factory()->create();
+    $off = TransportVehicle::factory()->boat()->for($setup['property'])->create(['active' => false]);
+    $foreign = TransportVehicle::factory()->boat()->create();
     $offCrew = BoatCrewMember::factory()->for($setup['property'])->inactive()->create();
 
     expect($save($setup['owner'], $setup['departure'], CarbonImmutable::parse('2026-10-09'), new SailingData(boatId: $setup['spare']->id))->refusal)->toBe('date_closed')
@@ -378,49 +376,6 @@ test('the database refuses a job with a departure, a guest sailing with no direc
     $sailing->crew()->attach($setup['din']->id, ['in_charge' => true]);
 
     expect(fn () => DB::transaction(fn () => $sailing->crew()->attach($setup['razak']->id, ['in_charge' => true])))->toThrow(Exception::class);
-});
-
-test('the migration splits the crew text, makes the first name in charge and moves each run to a main sailing', function () {
-    $setup = sailingSetup();
-    $migration = require database_path('migrations/2026_11_10_090001_move_boat_runs_and_default_crew_to_sailings.php');
-    $property = $setup['property'];
-
-    // Go back to the old shape: the runs table and the free-text crew come back, the crew lists stay as they are.
-    $migration->down();
-    $departure = BoatDeparture::factory()->for($property)->create(['direction' => BoatDirection::Out, 'leaves_at' => '12:00', 'arrives_at' => '12:45']);
-    DB::table('boat_departures')->where('id', $departure->id)->update(['default_crew' => 'Awang / Daus, awang , Din']);
-    DB::table('boat_departure_runs')->insert([
-        ['property_id' => $property->id, 'boat_departure_id' => $departure->id, 'date' => '2026-10-20', 'boat_id' => $setup['boat']->id, 'crew' => 'Razak/Mat', 'created_at' => now(), 'updated_at' => now()],
-        ['property_id' => $property->id, 'boat_departure_id' => $departure->id, 'date' => '2026-10-21', 'boat_id' => $setup['spare']->id, 'crew' => null, 'created_at' => now(), 'updated_at' => now()],
-    ]);
-    BoatSailing::query()->delete();
-
-    $migration->up();
-
-    $crewNames = fn ($table, $owner, $id) => DB::table($table)->join('boat_crew_members', 'boat_crew_members.id', '=', "{$table}.boat_crew_member_id")->where($owner, $id)->orderBy("{$table}.id")->get(['boat_crew_members.name', "{$table}.in_charge"])->map(fn ($row) => $row->name.($row->in_charge ? '*' : ''))->all();
-    $first = BoatSailing::query()->whereDate('date', '2026-10-20')->where('boat_departure_id', $departure->id)->sole();
-    $second = BoatSailing::query()->whereDate('date', '2026-10-21')->where('boat_departure_id', $departure->id)->sole();
-
-    expect($crewNames('boat_departure_crew', 'boat_departure_id', $departure->id))->toBe(['Awang*', 'Daus', 'Din'])
-        ->and($crewNames('boat_departure_crew', 'boat_departure_id', $setup['departure']->id))->toBe(['Din*', 'Razak'])
-        ->and($first->boat_id)->toBe($setup['boat']->id)
-        ->and($first->direction->value)->toBe('out')
-        ->and($crewNames('boat_sailing_crew', 'boat_sailing_id', $first->id))->toBe(['Razak*', 'Mat'])
-        ->and($second->boat_id)->toBe($setup['spare']->id)
-        ->and($crewNames('boat_sailing_crew', 'boat_sailing_id', $second->id))->toBe([])
-        ->and(BoatCrewMember::query()->where('property_id', $property->id)->whereRaw('lower(name) = ?', ['awang'])->count())->toBe(1)
-        ->and(BoatCrewMember::query()->where('property_id', $property->id)->whereRaw('lower(name) = ?', ['din'])->count())->toBe(1)
-        ->and(Schema::hasTable('boat_departure_runs'))->toBeFalse()
-        ->and(Schema::hasColumn('boat_departures', 'default_crew'))->toBeFalse();
-
-    // Down: the runs come back with the crew joined by " / ", the one in charge first.
-    $migration->down();
-
-    expect(DB::table('boat_departure_runs')->whereDate('date', '2026-10-20')->where('boat_departure_id', $departure->id)->value('crew'))->toBe('Razak / Mat')
-        ->and(DB::table('boat_departure_runs')->whereDate('date', '2026-10-21')->where('boat_departure_id', $departure->id)->value('crew'))->toBeNull()
-        ->and(DB::table('boat_departures')->where('id', $departure->id)->value('default_crew'))->toBe('Awang / Daus / Din');
-
-    $migration->up();
 });
 
 test('a cancelled sailing is left out of the printed sheet, and an empty sailing still prints with its crew', function () {

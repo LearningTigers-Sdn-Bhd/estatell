@@ -2,8 +2,9 @@
 
 namespace App\Actions\Transfers;
 
+use App\Enums\TransportMode;
 use App\Models\Property;
-use App\Models\TransferVehicle;
+use App\Models\TransportVehicle;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -16,12 +17,13 @@ class SaveTransferVehicle
      *
      * @param  array<string, mixed>  $attributes
      */
-    public function __invoke(User $actor, Property $property, array $attributes, ?TransferVehicle $vehicle = null): TransferVehicle
+    public function __invoke(User $actor, Property $property, array $attributes, ?TransportVehicle $vehicle = null): TransportVehicle
     {
-        return DB::transaction(function () use ($actor, $property, $attributes, $vehicle): TransferVehicle {
-            $vehicle ??= new TransferVehicle;
+        return DB::transaction(function () use ($actor, $property, $attributes, $vehicle): TransportVehicle {
+            $vehicle ??= new TransportVehicle;
             $vehicle->fill($attributes);
             $vehicle->property_id = $property->id;
+            $vehicle->mode = TransportMode::Road;
             $event = $vehicle->exists ? 'transfer_vehicle.updated' : 'transfer_vehicle.created';
             $vehicle->save();
 

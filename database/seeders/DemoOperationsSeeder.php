@@ -38,6 +38,7 @@ use App\Enums\SellUnit;
 use App\Enums\TransactionCategory;
 use App\Enums\TransferDirection;
 use App\Enums\TransferMode;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
 use App\Features\Facilities;
@@ -57,7 +58,7 @@ use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\TransferDriver;
 use App\Models\TransferRoute;
-use App\Models\TransferVehicle;
+use App\Models\TransportVehicle;
 use App\Models\UnitTransfer;
 use App\Models\User;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -261,7 +262,7 @@ class DemoOperationsSeeder extends Seeder
     /**
      * The airport routes, their prices, the vans and the drivers.
      *
-     * @return array{in: TransferRoute, out: TransferRoute, vehicles: list<TransferVehicle>, drivers: list<TransferDriver>}
+     * @return array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransferDriver>}
      */
     private function transferSetup(Property $property, User $owner, string $short): array
     {
@@ -277,8 +278,8 @@ class DemoOperationsSeeder extends Seeder
                 'direction' => $direction, 'name' => $name, 'place' => 'Kota Kinabalu International Airport (BKI)', 'minutes' => 25,
                 'shared_charge_item_id' => $shared->id, 'private_charge_item_id' => $private->id, 'active' => true,
             ]);
-        $vehicle = fn (string $name, string $plate, int $seats): TransferVehicle => TransferVehicle::query()->where('property_id', $property->id)->where('name', $name)->first()
-            ?? app(SaveTransferVehicle::class)($owner, $property, ['name' => $name, 'plate' => $plate, 'seats' => $seats, 'active' => true]);
+        $vehicle = fn (string $name, string $plate, int $seats): TransportVehicle => TransportVehicle::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('name', $name)->first()
+            ?? app(SaveTransferVehicle::class)($owner, $property, ['name' => $name, 'registration' => $plate, 'seats' => $seats, 'active' => true]);
         $driver = fn (string $name, string $phone, ?string $subcontractor): TransferDriver => TransferDriver::query()->where('property_id', $property->id)->where('name', $name)->first()
             ?? app(SaveTransferDriver::class)($owner, $property, ['name' => $name, 'phone' => $phone, 'subcontractor' => $subcontractor, 'active' => true]);
 
@@ -460,7 +461,7 @@ class DemoOperationsSeeder extends Seeder
      * Segment, sales person, transfers, tours, boats and extras on the coming bookings.
      *
      * @param  array<string, MarketSegment>  $segments
-     * @param  array{in: TransferRoute, out: TransferRoute, vehicles: list<TransferVehicle>, drivers: list<TransferDriver>}  $transfer
+     * @param  array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransferDriver>}  $transfer
      * @param  list<Facility>  $tours
      * @param  array{in?: list<BoatDeparture>, out?: list<BoatDeparture>}  $departures
      * @param  array<string, int>  $extras  Charge item code => share of stays (percent).
@@ -531,7 +532,7 @@ class DemoOperationsSeeder extends Seeder
      * A transfer in for about 40% of stays and out for about 35%, with a flight number; vans and drivers for the next
      * two weeks.
      *
-     * @param  array{in: TransferRoute, out: TransferRoute, vehicles: list<TransferVehicle>, drivers: list<TransferDriver>}  $transfer
+     * @param  array{in: TransferRoute, out: TransferRoute, vehicles: list<TransportVehicle>, drivers: list<TransferDriver>}  $transfer
      */
     private function transfers(User $owner, ReservationUnit $unit, array $transfer, CarbonImmutable $today): void
     {

@@ -2,8 +2,9 @@
 
 namespace App\Http\Requests\Boats;
 
-use App\Models\Boat;
+use App\Enums\TransportMode;
 use App\Models\Property;
+use App\Models\TransportVehicle;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -28,7 +29,7 @@ class BoatRequest extends FormRequest
             'registration' => filled($this->input('registration')) ? trim((string) $this->input('registration')) : null,
             'seats' => filled($this->input('seats')) ? $this->input('seats') : null,
             // The Dialog has no Available switch, so an edit that sends none keeps the boat's own state.
-            'active' => $this->boolean('active', $boat instanceof Boat ? $boat->active : true),
+            'active' => $this->boolean('active', $boat instanceof TransportVehicle ? $boat->active : true),
         ]);
     }
 
@@ -40,13 +41,13 @@ class BoatRequest extends FormRequest
         /** @var Property $property */
         $property = $this->route('property');
         $boat = $this->route('boat');
-        $boatId = $boat instanceof Boat ? $boat->id : null;
+        $boatId = $boat instanceof TransportVehicle ? $boat->id : null;
 
         return [
             'name' => [
                 'required', 'string', 'max:60',
                 function (string $attribute, mixed $value, Closure $fail) use ($property, $boatId): void {
-                    $taken = Boat::query()
+                    $taken = TransportVehicle::query()->ofMode(TransportMode::Boat)
                         ->where('property_id', $property->id)
                         ->whereRaw('lower(name) = ?', [mb_strtolower((string) $value)])
                         ->when($boatId !== null, fn ($query) => $query->whereKeyNot($boatId))

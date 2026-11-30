@@ -4,11 +4,11 @@ namespace App\Services\Boats;
 
 use App\Enums\SailingKind;
 use App\Enums\UnitStatus;
-use App\Models\Boat;
 use App\Models\BoatDeparture;
 use App\Models\BoatSailing;
 use App\Models\Property;
 use App\Models\ReservationUnit;
+use App\Models\TransportVehicle;
 use App\Models\UnitBoatTrip;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -261,7 +261,7 @@ class DateSailings
      * The seat limit of one sailing: the boat's seats, else the departure's, else none. The main sailing with no boat
      * takes the departure's. Another sailing with no boat has none.
      */
-    private function limit(BoatDeparture $departure, ?Boat $boat, bool $isMain): ?int
+    private function limit(BoatDeparture $departure, ?TransportVehicle $boat, bool $isMain): ?int
     {
         if ($boat === null) {
             return $isMain ? $departure->seats : null;

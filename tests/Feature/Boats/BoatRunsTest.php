@@ -1,12 +1,13 @@
 <?php
 
 use App\Enums\BoatDirection;
+use App\Enums\TransportMode;
 use App\Features\Boats;
-use App\Models\Boat;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\PropertySetting;
+use App\Models\TransportVehicle;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
@@ -32,7 +33,7 @@ test('owners add and change boats, and a name is used once per property', functi
     $code = $setup['property']->code;
 
     $this->actingAs($setup['owner'])->post(route('settings.boats.boats.store', $code), ['name' => 'SA10716', 'registration' => ''])->assertSessionHasNoErrors();
-    $boat = Boat::query()->sole();
+    $boat = TransportVehicle::query()->ofMode(TransportMode::Boat)->sole();
     expect($boat->name)->toBe('SA10716')->and($boat->registration)->toBeNull()->and($boat->active)->toBeTrue();
 
     $this->post(route('settings.boats.boats.store', $code), ['name' => 'sa10716'])->assertSessionHasErrors('name');
@@ -46,7 +47,7 @@ test('owners add and change boats, and a name is used once per property', functi
 
 test('the boats tab needs settings.manage and another property boat is a 404', function () {
     $setup = boatRunsSetup();
-    $other = Boat::factory()->create();
+    $other = TransportVehicle::factory()->boat()->create();
     $frontDesk = User::factory()->for($setup['property'])->withPermissions(['reports.view'])->create();
 
     $this->actingAs($frontDesk)->get(route('settings.boats.boats.index', $setup['property']->code))->assertForbidden();

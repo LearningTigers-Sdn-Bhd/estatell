@@ -7,7 +7,7 @@ use App\Models\RatePlanInclusion;
 use App\Models\ReservationUnit;
 use App\Models\TransferDriver;
 use App\Models\TransferRoute;
-use App\Models\TransferVehicle;
+use App\Models\TransportVehicle;
 use App\Models\UnitAddOn;
 use App\Models\UnitTransfer;
 use App\Models\UnitTransferAddOn;
@@ -192,7 +192,7 @@ test('the run sheet lists the transfers of a date by pick-up time, and staff ass
     $otherUnit = ReservationUnit::factory()->for($fixture['reservation'])->create(['property_id' => $fixture['property']->id, 'arrival_date' => '2026-10-18', 'departure_date' => '2026-10-20', 'adults' => 4, 'children' => 0, 'status' => UnitStatus::Confirmed]);
     UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $otherUnit->id, 'direction' => 'out', 'mode' => 'private', 'transfer_route_id' => $fixture['out']->id, 'pickup_time' => '09:00']);
     UnitTransfer::factory()->create(['property_id' => $earlier['property']->id, 'reservation_unit_id' => $earlier['unit']->id, 'transfer_route_id' => $earlier['in']->id]);
-    $vehicle = TransferVehicle::factory()->for($fixture['property'])->create();
+    $vehicle = TransportVehicle::factory()->road()->for($fixture['property'])->create();
     $driver = TransferDriver::factory()->for($fixture['property'])->create();
 
     $this->actingAs($fixture['owner'])
@@ -221,7 +221,7 @@ test('assigning refuses a vehicle of another property and a transfer of another 
     $transfer = UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $fixture['unit']->id, 'transfer_route_id' => $fixture['in']->id]);
 
     $this->actingAs($fixture['owner'])
-        ->put(route('transfers.assign', [$fixture['property']->code, $transfer->id]), ['transfer_vehicle_id' => TransferVehicle::factory()->create()->id])
+        ->put(route('transfers.assign', [$fixture['property']->code, $transfer->id]), ['transfer_vehicle_id' => TransportVehicle::factory()->road()->create()->id])
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Pick an available vehicle.']);
 
     expect($transfer->refresh()->transfer_vehicle_id)->toBeNull();

@@ -124,7 +124,7 @@ One commit each, on `refactor/transportation`. Steps 3–7 change the data layer
 | --- | -------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | 1   | `docs(transportation): move the boat and transfer docs into one folder`          | Done                                                      |
 | 2   | `docs(transportation): plan the Transportation module`                           | This doc                                                  |
-| 3   | `refactor(transportation): share one vehicles table`                             | `boats`, `transfer_vehicles`                              |
+| 3   | `refactor(transportation): share one vehicles table`                             | `boats`, `transfer_vehicles`. Done                        |
 | 4   | `refactor(transportation): share one crew table`                                 | `boat_crew_members`, `transfer_drivers`                   |
 | 5   | `refactor(transportation): add routes and departures`                            | `transfer_routes`, `boat_departures`, the charter setting |
 | 6   | `refactor(transportation): store runs for boats and vans`                        | `boat_sailings`, van runs                                 |

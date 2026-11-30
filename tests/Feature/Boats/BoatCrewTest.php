@@ -1,13 +1,14 @@
 <?php
 
 use App\Enums\BoatDirection;
+use App\Enums\TransportMode;
 use App\Features\Boats;
-use App\Models\Boat;
 use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\PropertySetting;
+use App\Models\TransportVehicle;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -195,7 +196,7 @@ test('boats save seats, the dialog keeps the state, and the switch names the cha
     $code = $property->code;
 
     $this->actingAs($owner)->post(route('settings.boats.boats.store', $code), ['name' => 'MV Sand Bay 1', 'seats' => '20'])->assertSessionHasNoErrors();
-    $boat = Boat::query()->sole();
+    $boat = TransportVehicle::query()->ofMode(TransportMode::Boat)->sole();
     expect($boat->seats)->toBe(20);
 
     foreach (['0', '-3', 'abc'] as $bad) {
@@ -213,7 +214,7 @@ test('boats save seats, the dialog keeps the state, and the switch names the cha
         ->assertInertia(fn (Assert $page) => $page->where('boats.0.seats', 12));
 
     // Last, because a failed statement aborts the test transaction.
-    expect(fn () => DB::table('boats')->where('id', $boat->id)->update(['seats' => 0]))->toThrow(QueryException::class);
+    expect(fn () => DB::table('transport_vehicles')->where('id', $boat->id)->update(['seats' => 0]))->toThrow(QueryException::class);
 });
 
 test('the charter charge is on the fares tab and saves there', function () {

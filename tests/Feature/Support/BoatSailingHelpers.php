@@ -8,7 +8,6 @@ use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
-use App\Models\Boat;
 use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\BusinessDate;
@@ -17,6 +16,7 @@ use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\TransportVehicle;
 use App\Models\UnitBoatTrip;
 use App\Models\User;
 use App\Services\Boats\DateSailing;
@@ -28,7 +28,7 @@ use Laravel\Pennant\Feature;
  * An owner, a property with the Boats feature on and a business date of 10 Oct 2026, a Boat in departure at 09:00 (arrives
  * 09:45) with MV Sand Bay 1 (12 seats) and the crew Din (in charge) and Razak, and a second Boat in departure at 11:00.
  *
- * @return array{owner: User, property: Property, departure: BoatDeparture, other: BoatDeparture, boat: Boat, spare: Boat, din: BoatCrewMember, razak: BoatCrewMember, date: CarbonImmutable}
+ * @return array{owner: User, property: Property, departure: BoatDeparture, other: BoatDeparture, boat: TransportVehicle, spare: TransportVehicle, din: BoatCrewMember, razak: BoatCrewMember, date: CarbonImmutable}
  */
 function sailingSetup(): array
 {
@@ -38,8 +38,8 @@ function sailingSetup(): array
     BusinessDate::factory()->for($property)->create(['date' => '2026-10-10']);
     Feature::for($property)->activate(Boats::class);
 
-    $boat = Boat::factory()->for($property)->create(['name' => 'MV Sand Bay 1', 'seats' => 12]);
-    $spare = Boat::factory()->for($property)->create(['name' => 'MV Sand Bay 2', 'seats' => 8]);
+    $boat = TransportVehicle::factory()->boat()->for($property)->create(['name' => 'MV Sand Bay 1', 'seats' => 12]);
+    $spare = TransportVehicle::factory()->boat()->for($property)->create(['name' => 'MV Sand Bay 2', 'seats' => 8]);
     $din = BoatCrewMember::factory()->for($property)->create(['name' => 'Din']);
     $razak = BoatCrewMember::factory()->for($property)->create(['name' => 'Razak']);
     $departure = BoatDeparture::factory()->for($property)->create(['direction' => BoatDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Kuala Besut jetty', 'seats' => 20, 'default_boat_id' => $boat->id]);

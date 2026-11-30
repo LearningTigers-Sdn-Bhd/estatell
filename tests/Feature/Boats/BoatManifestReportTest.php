@@ -15,7 +15,6 @@ use App\Enums\ReportKey;
 use App\Enums\Tone;
 use App\Enums\UnitStatus;
 use App\Features\Boats;
-use App\Models\Boat;
 use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\BoatSailing;
@@ -26,6 +25,7 @@ use App\Models\ReportLayout;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Room;
+use App\Models\TransportVehicle;
 use App\Models\UnitBoatTrip;
 use App\Models\UnitGuest;
 use App\Models\UnitNight;
@@ -442,7 +442,7 @@ test('the board tabs export their own rows: scheduled boats on Boat in and Boat 
 
 test('a printed row names its guest, agent, pax, boat, crew and tick', function () {
     [$manager, $property] = manifestSetup();
-    $boat = Boat::factory()->create(['property_id' => $property->id, 'name' => 'SA10716']);
+    $boat = TransportVehicle::factory()->boat()->create(['property_id' => $property->id, 'name' => 'SA10716']);
     $departure = manifestDeparture($property, BoatDirection::In, '09:00:00', '09:45:00');
     $sailing = BoatSailing::factory()->forDeparture($departure)->create(['date' => '2026-10-20', 'boat_id' => $boat->id]);
     $sailing->crew()->attach(BoatCrewMember::factory()->for($property)->create(['name' => 'Awang'])->id, ['in_charge' => true]);

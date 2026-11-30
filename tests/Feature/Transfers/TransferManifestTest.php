@@ -9,7 +9,7 @@ use App\Enums\UnitStatus;
 use App\Models\Guest;
 use App\Models\ReservationUnit;
 use App\Models\TransferDriver;
-use App\Models\TransferVehicle;
+use App\Models\TransportVehicle;
 use App\Models\UnitGuest;
 use App\Models\UnitTransfer;
 use App\Models\User;
@@ -30,7 +30,7 @@ function transferManifestFixture(): array
     $fixture = transferFixture();
     $property = $fixture['property'];
     $fixture['reservation']->booker->update(['full_name' => 'Tan Wei Ling', 'phone' => '+60123456789']);
-    $vehicle = TransferVehicle::factory()->for($property)->create(['name' => 'Van 1', 'plate' => 'SA 1234 B']);
+    $vehicle = TransportVehicle::factory()->road()->for($property)->create(['name' => 'Van 1', 'registration' => 'SA 1234 B']);
     $driver = TransferDriver::factory()->for($property)->create(['name' => 'Ali', 'subcontractor' => null]);
     $unit = fn (array $attributes): ReservationUnit => ReservationUnit::factory()->for($fixture['reservation'])->create([
         'property_id' => $property->id,

@@ -70,10 +70,10 @@ class BoatSailing extends Model
         return $this->belongsTo(BoatDeparture::class);
     }
 
-    /** @return BelongsTo<Boat, $this> */
+    /** @return BelongsTo<TransportVehicle, $this> */
     public function boat(): BelongsTo
     {
-        return $this->belongsTo(Boat::class);
+        return $this->belongsTo(TransportVehicle::class);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
+use App\Enums\TransportMode;
 use App\Services\Platform\PlatformSettings;
 use Carbon\CarbonImmutable;
 use Database\Factories\PropertyFactory;
@@ -269,10 +270,10 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasMany(FacilityBooking::class);
     }
 
-    /** @return HasMany<Boat, $this> */
+    /** @return HasMany<TransportVehicle, $this> The boats among the property's vehicles. */
     public function boats(): HasMany
     {
-        return $this->hasMany(Boat::class);
+        return $this->hasMany(TransportVehicle::class)->where('mode', TransportMode::Boat->value);
     }
 
     /** @return HasMany<TransferRoute, $this> */
@@ -281,10 +282,10 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasMany(TransferRoute::class);
     }
 
-    /** @return HasMany<TransferVehicle, $this> */
+    /** @return HasMany<TransportVehicle, $this> The vans and cars among the property's vehicles. */
     public function transferVehicles(): HasMany
     {
-        return $this->hasMany(TransferVehicle::class);
+        return $this->hasMany(TransportVehicle::class)->where('mode', TransportMode::Road->value);
     }
 
     /** @return HasMany<TransferDriver, $this> */

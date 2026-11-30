@@ -2,8 +2,9 @@
 
 namespace App\Actions\Transfers;
 
+use App\Enums\TransportMode;
 use App\Models\TransferDriver;
-use App\Models\TransferVehicle;
+use App\Models\TransportVehicle;
 use App\Models\UnitTransfer;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ class AssignTransfer
             $locked = UnitTransfer::query()->with('reservationUnit.reservation')->lockForUpdate()->findOrFail($transfer->id);
 
             if ($vehicleId !== null && $vehicleId !== $locked->transfer_vehicle_id
-                && ! TransferVehicle::query()->where('property_id', $locked->property_id)->where('active', true)->whereKey($vehicleId)->exists()) {
+                && ! TransportVehicle::query()->ofMode(TransportMode::Road)->where('property_id', $locked->property_id)->where('active', true)->whereKey($vehicleId)->exists()) {
                 return UnitTransferResult::refused(UnitTransferResult::REFUSAL_VEHICLE_NOT_FOUND);
             }
 

@@ -4,7 +4,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\UnitStatus;
 use App\Models\ReservationUnit;
 use App\Models\TransferDriver;
-use App\Models\TransferVehicle;
+use App\Models\TransportVehicle;
 use App\Models\UnitTransfer;
 use App\Models\User;
 use Spatie\Activitylog\Models\Activity;
@@ -20,7 +20,7 @@ function transferRunFixture(): array
 {
     $fixture = transferFixture();
     $property = $fixture['property'];
-    $fixture['van'] = TransferVehicle::factory()->for($property)->create(['name' => 'Van 1', 'seats' => 10]);
+    $fixture['van'] = TransportVehicle::factory()->road()->for($property)->create(['name' => 'Van 1', 'seats' => 10]);
     $fixture['driver'] = TransferDriver::factory()->for($property)->create(['name' => 'Ali']);
     $fixture['transfers'] = collect(['09:40', '10:05', '10:20'])->map(function (string $time) use ($fixture, $property): UnitTransfer {
         $unit = ReservationUnit::factory()->for($fixture['reservation'])->create(['property_id' => $property->id, 'arrival_date' => '2026-10-20', 'departure_date' => '2026-10-22', 'status' => UnitStatus::Confirmed]);

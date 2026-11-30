@@ -9,10 +9,11 @@ use App\Data\Transfers\TransferVehicleData;
 use App\Enums\PageOrientation;
 use App\Enums\PermissionEnum;
 use App\Enums\ReportKey;
+use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
 use App\Models\TransferDriver;
-use App\Models\TransferVehicle;
+use App\Models\TransportVehicle;
 use App\Models\UnitTransfer;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
@@ -47,11 +48,11 @@ class TransferRunSheetController extends Controller
             'canEditColumns' => $user->can(PermissionEnum::SettingsManage->value),
             'layout' => $layoutResolver->resolve($property, ReportKey::TransferManifest),
             'orientationOptions' => PageOrientation::options(),
-            'vehicles' => TransferVehicle::query()
+            'vehicles' => TransportVehicle::query()->ofMode(TransportMode::Road)
                 ->where('property_id', $property->id)
                 ->orderBy('name')
                 ->get()
-                ->map(fn (TransferVehicle $vehicle): TransferVehicleData => TransferVehicleData::fromModel($vehicle))
+                ->map(fn (TransportVehicle $vehicle): TransferVehicleData => TransferVehicleData::fromModel($vehicle))
                 ->all(),
             'drivers' => TransferDriver::query()
                 ->where('property_id', $property->id)

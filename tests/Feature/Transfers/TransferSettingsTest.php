@@ -1,9 +1,10 @@
 <?php
 
+use App\Enums\TransportMode;
 use App\Models\ChargeItem;
 use App\Models\TransferDriver;
 use App\Models\TransferRoute;
-use App\Models\TransferVehicle;
+use App\Models\TransportVehicle;
 use App\Models\User;
 use Spatie\Activitylog\Models\Activity;
 
@@ -74,7 +75,7 @@ test('vehicles and drivers are added and edited, and a driver can name a subcont
     $this->post(route('settings.transfers.drivers.store', $code), ['name' => 'Ah Seng', 'phone' => '+60 12 345 6789', 'subcontractor' => 'Kina Tours'])
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Driver added.']);
 
-    $vehicle = TransferVehicle::query()->sole();
+    $vehicle = TransportVehicle::query()->ofMode(TransportMode::Road)->sole();
     $driver = TransferDriver::query()->sole();
     expect($vehicle->seats)->toBe(10)
         ->and($driver->subcontractor)->toBe('Kina Tours');

@@ -17,7 +17,7 @@ boat_departures  id, property_id, direction (BoatDirection),
                  leaves_at time, arrives_at time,
                  pickup_point text null, seats int null,
                  charge_item_id null → charge_items (the fare, restrict),
-                 default_boat_id null → boats (null on delete),
+                 default_boat_id null → transport_vehicles (null on delete),
                  active (default true), timestamps
                  UNIQUE (property_id, direction, leaves_at)
                  CHECK arrives_at > leaves_at
@@ -291,10 +291,12 @@ Boats never write `charge_items` directly. Both Actions live in `app/Actions/Boa
 
 `BoatController` (`settings.manage`): the boats the property runs, picked for each [sailing](04-sailings.md) on the Boat Trips board.
 
+Boats are the rows of `transport_vehicles` with mode `boat` (since 2026-11-30, see [Transportation](07-transportation.md#data-model)). `Property::boats()` returns them.
+
 ```
-boats    id, property_id, name (≤ 60, unique per property ignoring case), registration (nullable, ≤ 30),
-         seats int null, active (default true), timestamps
-         CHECK seats IS NULL OR seats > 0
+transport_vehicles  id, property_id, mode (boat | road), name (≤ 60, unique per property and mode ignoring case),
+                    registration (nullable, ≤ 30), seats int null, active (default true), timestamps
+                    CHECK seats IS NULL OR seats > 0
 ```
 
 ```

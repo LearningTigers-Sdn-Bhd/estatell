@@ -4,9 +4,9 @@ require_once __DIR__.'/../Support/BoatSailingHelpers.php';
 
 use App\Enums\BoatDirection;
 use App\Features\Boats;
-use App\Models\Boat;
 use App\Models\BoatDeparture;
 use App\Models\BoatSailing;
+use App\Models\TransportVehicle;
 use App\Models\UnitBoatTrip;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -191,7 +191,7 @@ test('a sailing, departure or trip of another property is a 404', function () {
 test('Change boat and crew saves the main sailing through SaveSailing, and a refusal is an error toast that saves nothing', function () {
     $setup = sailingSetup();
     $code = $setup['property']->code;
-    $off = Boat::factory()->for($setup['property'])->create(['active' => false]);
+    $off = TransportVehicle::factory()->boat()->for($setup['property'])->create(['active' => false]);
     $this->actingAs($setup['owner']);
 
     $this->put(route('boats.sailings.save', $code), ['boat_departure_id' => $setup['departure']->id, 'boat_sailing_id' => null, 'date' => '2026-10-20', 'boat_id' => $setup['spare']->id, 'in_charge_id' => $setup['razak']->id, 'assistant_ids' => [$setup['din']->id]])

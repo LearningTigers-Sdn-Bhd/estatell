@@ -4,6 +4,7 @@ namespace App\Http\Requests\Boats;
 
 use App\Enums\BoatDirection;
 use App\Enums\TransactionCategory;
+use App\Enums\TransportMode;
 use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
@@ -113,7 +114,7 @@ class BoatDepartureRequest extends FormRequest
             ],
             'default_boat_id' => [
                 'nullable', 'integer',
-                Rule::exists('boats', 'id')->where('property_id', $property->id)->where('active', true),
+                Rule::exists('transport_vehicles', 'id')->where('property_id', $property->id)->where('mode', TransportMode::Boat->value)->where('active', true),
             ],
             'in_charge_id' => ['nullable', 'integer', Rule::in($this->pickableCrewIds($property, $current))],
             'assistant_ids' => [

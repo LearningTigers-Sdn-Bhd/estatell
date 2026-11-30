@@ -14,14 +14,15 @@ use App\Data\Meals\MealPeriodData;
 use App\Data\Property\CurrencyData;
 use App\Enums\BoatDirection;
 use App\Enums\TransactionCategory;
+use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\BoatDepartureRequest;
-use App\Models\Boat;
 use App\Models\BoatCrewMember;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\MealPeriod;
 use App\Models\Property;
+use App\Models\TransportVehicle;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\DepartureMeals;
 use Illuminate\Http\RedirectResponse;
@@ -75,12 +76,12 @@ class BoatDepartureController extends Controller
                 ->get()
                 ->map(fn (ChargeItem $chargeItem): BoatFareData => BoatFareData::fromModel($chargeItem))
                 ->all(),
-            'boats' => Boat::query()
+            'boats' => TransportVehicle::query()->ofMode(TransportMode::Boat)
                 ->where('property_id', $property->id)
                 ->where('active', true)
                 ->orderBy('name')
                 ->get()
-                ->map(fn (Boat $boat): BoatData => BoatData::fromModel($boat))
+                ->map(fn (TransportVehicle $boat): BoatData => BoatData::fromModel($boat))
                 ->all(),
             'crew' => BoatCrewMember::query()
                 ->where('property_id', $property->id)

@@ -2,8 +2,9 @@
 
 namespace App\Http\Requests\Transfers;
 
+use App\Enums\TransportMode;
 use App\Models\Property;
-use App\Models\TransferVehicle;
+use App\Models\TransportVehicle;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,7 +28,7 @@ class TransferVehicleRequest extends FormRequest
             'name' => trim((string) $this->input('name')),
             'plate' => filled($this->input('plate')) ? trim((string) $this->input('plate')) : null,
             'seats' => filled($this->input('seats')) ? $this->input('seats') : null,
-            'active' => $this->boolean('active', $vehicle instanceof TransferVehicle ? $vehicle->active : true),
+            'active' => $this->boolean('active', $vehicle instanceof TransportVehicle ? $vehicle->active : true),
         ]);
     }
 
@@ -39,13 +40,13 @@ class TransferVehicleRequest extends FormRequest
         /** @var Property $property */
         $property = $this->route('property');
         $vehicle = $this->route('transferVehicle');
-        $vehicleId = $vehicle instanceof TransferVehicle ? $vehicle->id : null;
+        $vehicleId = $vehicle instanceof TransportVehicle ? $vehicle->id : null;
 
         return [
             'name' => [
                 'required', 'string', 'max:60',
                 function (string $attribute, mixed $value, Closure $fail) use ($property, $vehicleId): void {
-                    $taken = TransferVehicle::query()
+                    $taken = TransportVehicle::query()->ofMode(TransportMode::Road)
                         ->where('property_id', $property->id)
                         ->whereRaw('lower(name) = ?', [mb_strtolower((string) $value)])
                         ->when($vehicleId !== null, fn ($query) => $query->whereKeyNot($vehicleId))
@@ -63,13 +64,15 @@ class TransferVehicleRequest extends FormRequest
     }
 
     /**
-     * @return array{name: string, plate: ?string, seats: ?int, active: bool}
+     * The form's `plate` is stored as the vehicle's `registration`.
+     *
+     * @return array{name: string, registration: ?string, seats: ?int, active: bool}
      */
     public function vehicleAttributes(): array
     {
         return [
             'name' => (string) $this->validated('name'),
-            'plate' => $this->validated('plate'),
+            'registration' => $this->validated('plate'),
             'seats' => $this->validated('seats') === null ? null : (int) $this->validated('seats'),
             'active' => (bool) $this->validated('active'),
         ];
