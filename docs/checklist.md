@@ -1190,7 +1190,7 @@ Staff feedback: a 02:00 to 12:00 walk-in entered at 15:00 could not be booked, a
 - [x] `feat(portal): let company users book and manage stays` — `rate_plans.portal_access` and `PortalAccess`, the Portal tab on the rate plan editor and the Selected refusal in `SyncCompanyRatePlans`, `PortalRatePlans` (visible plans), `PortalBookingQuote` (offers on the staff quote), the book page with offers and `CreatePortalReservation` (checks, new guests, server-side auto-add items, price check), the bookings list and detail (`PortalBookings`), `UpdatePortalReservationGuests`, `CancelPortalReservation`, `RequestPortalCancellation`, and the `PortalBookingCreated`, `PortalBookingCancelled` and `PortalCancellationRequested` notifications. Docs: [Company portal](23-company-portal/01-company-portal.md#booking), [Rate plans](08-rates/01-rate-plans.md), [Notification types](04-notifications/01-notification-types.md).
 - [x] `feat(portal): show company statements and details` — read-only invoices, payments and statement PDF; the Company page with `UpdatePortalCompanyDetails` and the "Only we manage our tax and billing details" tick. Docs: [Company portal](23-company-portal/01-company-portal.md#pages), [Company details](23-company-portal/01-company-portal.md#company-details).
 
-### 24 Boats
+### 24 Transportation (Boats and Land transfers)
 
 - [x] `feat(boats): add boat departures` — the `Boats` feature and `PlatformFeature::Boats`, `boat_departures` with its CHECKs, `BoatDirection`, `TransactionCategory::Transport` (so the Fare select lists Transport items made on the Charge items page), the **Boats** settings item (Property group), the `boats` 404 middleware, the Departures page (no tabs yet) with the Available switch, the departure Sheet, `CreateBoatDeparture`, `UpdateBoatDeparture` and `DeleteBoatDeparture`. The trip-dependent parts (upcoming trip counts, the turn-off AlertDialog, moving unit times, the `departure_in_use` refusal) come with set boat trips. Needs: charge item child prices and auto-add (done). Docs: [Boat settings](24-transportation/01-boat-settings.md).
 - [x] `feat(boats): add boat fares` — the Fares tab and the Departures and Fares `TabLinks` (Children summary, Used by, the switch disabled while an available departure uses the fare), the fare Sheet, `CreateBoatFare` and `UpdateBoatFare` over the charge item Actions, the `fare_in_use` refusal in `UpdateBoatFare`, the disabled and server-refused auto-add ("Added by boat trips") on the charge item edit page for a fare any departure uses, and two departure rules: no fare with auto-add on, and no available departure with an unavailable fare. Needs: boat departures. Docs: [Boat settings](24-transportation/01-boat-settings.md#fares-tab).
@@ -1211,6 +1211,22 @@ Staff feedback: a 02:00 to 12:00 walk-in entered at 15:00 could not be booked, a
 - [x] `feat(boats): add boat jobs` — `BoatJobType` (with Maintenance), `SaveBoatJob`, `DeleteBoatJob`, `SetBoatJobDone`, the Boat jobs group on the board, the spreadsheet and the PDF. Needs: make Boat Trips the only boat page. Docs: [Sailings](24-transportation/04-sailings.md#jobs).
 - [x] `feat(company-market): offer rates by company market` — `companies.market` (`CompanyMarket`), `rate_plans.company_market` (`CompanyRateMarket`), the check in `CompanyRateAccess`, `CompanyRatePlans` and `PortalRatePlans`, the Market field on the company and the Market radio on the plan's Companies tab, and the `market` import column. Needs: company access on rate plans. Docs: [Market](08-rates/01-rate-plans.md#market).
 - [x] `feat(onboarding): import the per-room plans of a wastays hotel` — `wastays:import-setup` places the plans that are not Standard, Walk-in or Corporate on a per-room hotel (`ImportWastaysFixedRatePlans`): one plan per name with a fixed price per room type, a Day use plan when wastays sets hours. `--net-prices` keeps prices that are already before SST; a hotel with SST off is never divided. Docs: [Hotel Asia City](migration-plan/hotel-asia-city.md#rate-plans).
+
+Transportation (decided 2026-11-30): Boats and Land transfers become one module on `transport_*` tables. Docs: [Transportation](24-transportation/07-transportation.md#build-order).
+
+- [x] `docs(transportation): move the boat and transfer docs into one folder`
+- [x] `docs(transportation): plan the Transportation module`
+- [ ] `refactor(transportation): share one vehicles table`
+- [ ] `refactor(transportation): share one crew table`
+- [ ] `refactor(transportation): add routes and departures` — needs the pick-up point check on a copy of production first
+- [ ] `refactor(transportation): store runs for boats and vans`
+- [ ] `refactor(transportation): store legs for boats and vans`
+- [ ] `feat(transportation): one feature with Boats and Land transfers`
+- [ ] `feat(transportation): Settings › Transportation`
+- [ ] `feat(transportation): the Today list and Runs board`
+- [ ] `feat(transportation): the reservation Transport tab`
+- [ ] `feat(transportation): legs on the booking form and the portal`
+- [ ] `docs(transportation): fold the old boat and transfer docs into the module docs`
 
 ### 28 Booking engine
 
