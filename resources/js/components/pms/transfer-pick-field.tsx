@@ -32,7 +32,7 @@ type Props = {
  * The Transfer in or Transfer out pick of a new booking (the booking form and the company portal): route and type in
  * one select, then the pick-up time, flight and bags. It is set on every room of the booking; one room changes on the
  * reservation's Transfers tab.
- * See docs/35-transfers/01-land-transfers.md#booking-form.
+ * See docs/24-transportation/06-land-transfers.md#booking-form.
  */
 export function TransferPickField({
     id,

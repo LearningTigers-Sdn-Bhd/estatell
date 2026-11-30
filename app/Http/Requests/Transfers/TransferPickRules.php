@@ -10,7 +10,7 @@ use Illuminate\Validation\Rule;
 /**
  * The `transfer_in` and `transfer_out` picks of a booking (the booking form and the company portal): the shape the
  * reservation Transfers tab checks, and the input data for every room. `SetUnitTransfer` checks the route, its direction
- * and its price. See docs/35-transfers/01-land-transfers.md#booking-form.
+ * and its price. See docs/24-transportation/06-land-transfers.md#booking-form.
  */
 class TransferPickRules
 {

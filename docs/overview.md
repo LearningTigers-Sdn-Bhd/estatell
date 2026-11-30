@@ -236,7 +236,7 @@ The build plan, as one commit per item, is in [checklist.md](checklist.md).
 | 21  | [Channels](21-channels/)               | Channex connection, mapping, sync                                                                                                                            |
 | 22  | [Reports](22-reports/)                 | Core reports, column layouts, row export (PDF, CSV, Excel)                                                                                                   |
 | 23  | [Company portal](23-company-portal/)   | Company users book and view their own stays across linked properties                                                                                         |
-| 24  | [Boats](24-boats/)                     | Boat departures, fares, boats and crew, trips per room, sailings, the Boat Trips board and the manifest (feature flag)                                       |
+| 24  | [Transportation](24-transportation/)   | Boats and land transfers: routes, schedules, vehicles, crew, legs per room, runs, the daily board and manifests (feature flag with Boats and Land transfers) |
 | 25  | [Guest requests](25-guest-requests/)   | Housekeeping, maintenance and complaint requests, and their resolution times                                                                                 |
 | 26  | [Accounting](26-accounting/)           | Daily journal of each closed business date pushed to the accounting software (feature flag)                                                                  |
 | 27  | [Door locks](27-door-locks/)           | TTLock PINs per stay: generated or custom, issued at check-in, removed at check-out (feature flag)                                                           |
@@ -248,5 +248,4 @@ The build plan, as one commit per item, is in [checklist.md](checklist.md).
 | 33  | [Facilities](33-facilities/)           | Bookable halls, equipment and activities (booked by Item or Person), events and event folios (feature flag, planned)                                         |
 | 33  | [POS integration](33-pos/)             | External POS outlets, room-charge postings, restaurant meal check-in, inbound `/api/pos/v1` and Loyverse adapter (feature flag)                              |
 | 34  | [Native POS](34-native-pos/)           | Built-in hospitality POS: menu, floor plan, shifts, MY SST/5-sen/LHDN, live room charge & meals, KDS, QR ordering and Posport bridge (feature flag, planned) |
-| 35  | [Land transfers](35-transfers/)        | Road routes and prices, vehicles, drivers (own or subcontracted), a transfer per room and direction, and the daily run sheet (feature flag)                  |
 | 35  | [AI assistant](35-ai-assistant/)       | An AI chat on the Concierge page and through an API for n8n, with a usage log (feature flag). Booking website chat and staff helper are WIP                  |

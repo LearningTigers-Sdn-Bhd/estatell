@@ -13,7 +13,7 @@ import { run } from '@/routes/transfers';
 
 /**
  * Put on a van: the picked transfers get one vehicle and driver and, when a time is given, one pick-up time, so they
- * show as one run on the Vans board. See docs/35-transfers/01-land-transfers.md#vans-board.
+ * show as one run on the Vans board. See docs/24-transportation/06-land-transfers.md#vans-board.
  */
 export function VanRunDialog({
     open,

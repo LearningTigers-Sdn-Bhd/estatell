@@ -16,7 +16,7 @@ class DeleteBoatJob
     /**
      * Delete a boat job that is not done. Refused for a done job (`job_done`), a job that is gone (`sailing_not_found`) and
      * a date before the business date (`date_closed`). Its crew rows go with it. Logs `boat_job.deleted`. See
-     * docs/24-boats/04-sailings.md#jobs.
+     * docs/24-transportation/04-sailings.md#jobs.
      */
     public function __invoke(User $actor, BoatSailing $job): SailingResult
     {

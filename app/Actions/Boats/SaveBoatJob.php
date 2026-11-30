@@ -27,7 +27,7 @@ class SaveBoatJob
      * A job carries no guests: no direction, no arrive time, no seats and no fare. A changed job keeps its date. Refused for a
      * date before the business date (`date_closed`), a done job (`job_done`), a job that is gone (`sailing_not_found`) and
      * a boat or crew member that cannot be picked (`boat_unavailable`, `in_charge_required`). The request requires the note
-     * for Other. Logs `boat_job.saved`. See docs/24-boats/04-sailings.md#jobs.
+     * for Other. Logs `boat_job.saved`. See docs/24-transportation/04-sailings.md#jobs.
      */
     public function __invoke(User $actor, Property $property, CarbonImmutable $date, BoatJobType $type, string $leavesAt, ?string $note, SailingData $crew, ?BoatSailing $job = null): SailingResult
     {

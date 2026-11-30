@@ -14,7 +14,7 @@ use Spatie\LaravelData\Data;
  * any); `isExtra` marks an extra trip; `isMain` marks the main sailing of a departure, the only group with Cancel trip;
  * `departureBoats` counts the departure's running boats that date, so Cancel trip says "(all boats)"; `leavesAt` and `arrivesAt` fill the Change time Dialog and the header, with
  * `pickupPoint` (the jetty) and `timeChanged` (the date has its own time). `taken` counts the guests of the
- * rows. See docs/24-boats/05-boats-board.md.
+ * rows. See docs/24-transportation/05-boats-board.md.
  */
 class BoatBoardGroupData extends Data
 {

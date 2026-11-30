@@ -13,7 +13,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Settings › Boats › Crew: the people who run the boats. See docs/24-boats/01-boat-settings.md#crew-tab.
+ * Settings › Boats › Crew: the people who run the boats. See docs/24-transportation/01-boat-settings.md#crew-tab.
  */
 class BoatCrewController extends Controller
 {

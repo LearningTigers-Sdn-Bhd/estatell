@@ -37,7 +37,7 @@ class SaveSailing
      *
      * Lock order is the departure, then the date's sailings of the departure, then the units (in id order), the same as
      * `UpdateBoatDeparture` and `SetBoatTrip`. A date before the business date is read only (`date_closed`). See
-     * docs/24-boats/04-sailings.md.
+     * docs/24-transportation/04-sailings.md.
      */
     public function __invoke(User $actor, BoatDeparture $departure, CarbonImmutable $date, SailingData $data, ?BoatSailing $sailing = null): SailingResult
     {

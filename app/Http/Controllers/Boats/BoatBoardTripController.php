@@ -15,7 +15,7 @@ use Inertia\Inertia;
 
 /**
  * The ticked rows of the Boats board: Move to, and the Arrived or Left tick. A trip of another property is a 404. See
- * docs/24-boats/05-boats-board.md#bulk-bar.
+ * docs/24-transportation/05-boats-board.md#bulk-bar.
  */
 class BoatBoardTripController extends Controller
 {

@@ -19,7 +19,7 @@ class UpdateBoatDeparture
      * order `SetBoatTrip` uses). When the property-side time changes (`arrives_at` for Boat in, `leaves_at` for Boat out),
      * every upcoming unit of a scheduled trip takes it as its `arrival_time` or `departure_time`, in the same transaction.
      * A direction change is refused while any trip uses the departure. A save that changes nothing is not logged. The
-     * log counts the bookings whose times moved. See docs/24-boats/01-boat-settings.md#actions.
+     * log counts the bookings whose times moved. See docs/24-transportation/01-boat-settings.md#actions.
      *
      * @param  array<string, mixed>  $attributes  Validated departure fields, the full row. `in_charge_id` and `assistant_ids` set the
      *                                            default crew; without them the crew stays as it is.

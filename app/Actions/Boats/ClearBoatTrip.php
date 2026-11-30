@@ -22,7 +22,7 @@ class ClearBoatTrip
     /**
      * Remove one direction of a unit's boat trip ("Not set"). The unit's expected time stays as it is. A direction with
      * no trip does nothing and logs nothing. The unposted fare rows go with it, in the same transaction; a posted fare row
-     * is kept and the result says so (`postedFareKept`). Same unit checks as `SetBoatTrip`. See docs/24-boats/02-boat-trips.md.
+     * is kept and the result says so (`postedFareKept`). Same unit checks as `SetBoatTrip`. See docs/24-transportation/02-boat-trips.md.
      */
     public function __invoke(User $actor, ReservationUnit $unit, BoatDirection $direction): BoatTripResult
     {

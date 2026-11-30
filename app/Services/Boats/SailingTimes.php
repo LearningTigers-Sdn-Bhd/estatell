@@ -11,7 +11,7 @@ use Carbon\CarbonInterface;
 /**
  * The property-side time a trip takes on a date: the main sailing's own time when the date has one, else the timetable.
  * `SetBoatTrip` and `SyncBoatTripsToStay` read it, so a trip booked or moved onto a date with a changed time gets that time.
- * Reads only. See docs/24-boats/04-sailings.md#times.
+ * Reads only. See docs/24-transportation/04-sailings.md#times.
  */
 class SailingTimes
 {

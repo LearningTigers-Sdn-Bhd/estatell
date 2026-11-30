@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
  * The Transfer manifest of the run sheet as a PDF or a spreadsheet. Front desk staff do not need `reports.view`, so these
  * routes call the same services as `ReportExportController` behind `reservations.view`. The browser sends the date, never
  * row data: the server reads the rows again in pick-up order with the saved layout.
- * See docs/35-transfers/01-land-transfers.md#transfer-manifest.
+ * See docs/24-transportation/06-land-transfers.md#transfer-manifest.
  */
 class TransferExportController extends Controller
 {

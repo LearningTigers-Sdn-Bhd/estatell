@@ -4,7 +4,7 @@
 
 Resorts away from town (Sepilok, Kinabatangan, Kudat, Kundasang) pick guests up by road: from the airport, the bus terminal or a jetty, and back. Land transfers record, for each room, how its guests travel in and out by road, what it costs, and who drives. The **run sheet** lists each day's transfers for the drivers.
 
-Built like [Boats](../24-boats/01-boat-settings.md), but on its own tables, so a property can use both (Kinabatangan: road to the jetty, then a boat). Decided with Tanini on 2026-11-23:
+Built like [Boats](../24-transportation/01-boat-settings.md), but on its own tables, so a property can use both (Kinabatangan: road to the jetty, then a boat). Decided with Tanini on 2026-11-23:
 
 - Both own vans and drivers, and subcontractors. For a subcontractor, record only who drove (no payables yet).
 - Three ways to charge: **Shared** (per person, on a shared van), **Private** (per vehicle) and **Included** (in the package, no charge).
@@ -133,7 +133,7 @@ Pick-up  Direction     Route                      Guest (booking)          Pax  
 
 ## Transfer manifest
 
-The run sheet for the drivers, as a file. It is **not a page**: staff export it from the run sheet, like the [Boat manifest](../24-boats/03-boat-manifest.md) from the Boat Trips board.
+The run sheet for the drivers, as a file. It is **not a page**: staff export it from the run sheet, like the [Boat manifest](../24-transportation/03-boat-manifest.md) from the Boat Trips board.
 
 `ReportKey::TransferManifest` (`transfer-manifest`) sits in the [core reports](../22-reports/01-core-reports.md) registry with no page and no Reports menu entry, so the shared column layout (`ReportLayoutResolver`), PDF (`ReportPdf`, the shared `pdf/report.blade.php` with the letterhead) and spreadsheet (`ReportSpreadsheet`) serve it. One date, Landscape by default, needs the `Transfers` feature.
 

@@ -29,7 +29,7 @@ class SetBoatTrips
      * Lock order: every distinct departure first (shared, by id), then the units (by id). `UpdateBoatDeparture` locks a
      * departure before its units, so a batch that locked a unit before a later departure could deadlock with it. Each
      * unit then runs `SetBoatTrip` or `ClearBoatTrip` in the same transaction, in Boat in, Boat out order. The first
-     * refusal rolls back everything, so no unit is saved and nothing is logged. See docs/24-boats/02-boat-trips.md.
+     * refusal rolls back everything, so no unit is saved and nothing is logged. See docs/24-transportation/02-boat-trips.md.
      *
      * @param  array<int, array{in?: BoatTripData|null, out?: BoatTripData|null}>  $changes
      */

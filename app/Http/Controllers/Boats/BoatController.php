@@ -14,7 +14,7 @@ use Inertia\Response;
 
 /**
  * Settings › Boats › Boats: the boats picked for each departure on the manifest.
- * See docs/24-boats/01-boat-settings.md#boats.
+ * See docs/24-transportation/01-boat-settings.md#boats.
  */
 class BoatController extends Controller
 {

@@ -28,7 +28,7 @@ use Inertia\Response;
 /**
  * Front desk › Transfers: the run sheet of one date, and picking each transfer's vehicle and driver. The page also gets
  * the saved Transfer manifest layout for its Export menu and Columns Sheet.
- * See docs/35-transfers/01-land-transfers.md#run-sheet.
+ * See docs/24-transportation/06-land-transfers.md#run-sheet.
  */
 class TransferRunSheetController extends Controller
 {
@@ -63,7 +63,7 @@ class TransferRunSheetController extends Controller
     }
 
     /**
-     * Put the picked transfers on one van run (Assign van on the run sheet). See docs/35-transfers/01-land-transfers.md#vans-board.
+     * Put the picked transfers on one van run (Assign van on the run sheet). See docs/24-transportation/06-land-transfers.md#vans-board.
      */
     public function assignRun(Request $request, Property $property, AssignTransferRun $assignRun, TransferRefusals $refusals): RedirectResponse
     {

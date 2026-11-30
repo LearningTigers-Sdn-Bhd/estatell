@@ -4,7 +4,7 @@ namespace App\Enums;
 
 /**
  * What a boat job is for: a boat and crew going out without guests. A fixed list; Other with a note covers the rest.
- * See docs/24-boats/04-sailings.md#jobs.
+ * See docs/24-transportation/04-sailings.md#jobs.
  */
 enum BoatJobType: string
 {

@@ -40,7 +40,7 @@ class MoveBoatTrips
      *
      * Lock order is the departures (by id), then the units (by id), as `SetBoatTrips`. All or nothing: the first refusal
      * rolls everything back and names the room. Logs `reservation.boat_trip_moved` on each reservation. See
-     * docs/24-boats/04-sailings.md#move-guests.
+     * docs/24-transportation/04-sailings.md#move-guests.
      *
      * @param  list<int>  $tripIds
      */

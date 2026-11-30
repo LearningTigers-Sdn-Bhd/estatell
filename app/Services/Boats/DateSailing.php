@@ -14,7 +14,7 @@ use Illuminate\Support\Collection;
  * One sailing of a departure on a date, as the pages read it: stored (`$sailing` set) or the main sailing built in memory
  * from the timetable (`$sailing` null). Times are `HH:MM`, the sailing's own or else the timetable's. `$seats` is the
  * limit of this sailing, null for none. An extra trip has no departure (`$departure` null): it carries its own direction and
- * pick-up point. See docs/24-boats/04-sailings.md.
+ * pick-up point. See docs/24-transportation/04-sailings.md.
  */
 final class DateSailing
 {

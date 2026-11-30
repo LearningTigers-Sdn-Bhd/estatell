@@ -22,7 +22,7 @@ export function tickWord(direction: string | null): string {
 
 /**
  * Asks before the trip tick of one Boat Trips row changes: "Mark 102 · Hanami Saki as arrived?", or "as not arrived?"
- * for Undo. Confirming saves it with `boats.trips.set-tick`. See docs/24-boats/05-boats-board.md#layout.
+ * for Undo. Confirming saves it with `boats.trips.set-tick`. See docs/24-transportation/05-boats-board.md#layout.
  */
 export function BoatTickDialog({
     ask,

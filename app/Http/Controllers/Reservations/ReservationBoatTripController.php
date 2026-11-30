@@ -18,7 +18,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 /**
- * Set or clear one direction of a unit's boat trip from the Units tab. See docs/24-boats/02-boat-trips.md#setting-a-trip.
+ * Set or clear one direction of a unit's boat trip from the Units tab. See docs/24-transportation/02-boat-trips.md#setting-a-trip.
  */
 class ReservationBoatTripController extends Controller
 {

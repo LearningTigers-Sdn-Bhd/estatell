@@ -58,7 +58,7 @@ function pickOptions(
  * Front desk › Transfers: every road transfer of one date, by pick-up time, with the vehicle and driver of each.
  * Export Transfer Manifest prints or downloads the same transfers for the drivers, with the saved column layout. Ticked
  * transfers go on one van run with Put on a van, and the Vans view shows each van's runs. See #vans-board too.
- * See docs/35-transfers/01-land-transfers.md#run-sheet.
+ * See docs/24-transportation/06-land-transfers.md#run-sheet.
  */
 export default function TransfersIndex({
     date,

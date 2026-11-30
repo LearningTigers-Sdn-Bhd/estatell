@@ -25,7 +25,7 @@ class AddSailingBoat
     /**
      * Add another boat to a departure on a date. The date's main sailing is stored first when it has no rows, so the new
      * sailing is never the main one. The boat is required. Its crew starts empty unless the data names one. Locks the
-     * departure and its sailings of the date, and logs `boat_sailing.boat_added`. See docs/24-boats/04-sailings.md.
+     * departure and its sailings of the date, and logs `boat_sailing.boat_added`. See docs/24-transportation/04-sailings.md.
      */
     public function __invoke(User $actor, BoatDeparture $departure, CarbonImmutable $date, SailingData $data): SailingResult
     {

@@ -7,7 +7,7 @@ use Spatie\LaravelData\Data;
 /**
  * One boat of a date to pick in the Change boat Dialog on the Boat Trips board: a running sailing of a departure.
  * `key` is the board group key, `sailingId` is null for the main sailing that is not stored yet, `taken` counts the
- * guests on this boat and `seats` is its limit (null for none). See docs/24-boats/05-boats-board.md#row-menu.
+ * guests on this boat and `seats` is its limit (null for none). See docs/24-transportation/05-boats-board.md#row-menu.
  */
 class BoatPickData extends Data
 {

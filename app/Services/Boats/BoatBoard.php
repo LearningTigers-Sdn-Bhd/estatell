@@ -21,7 +21,7 @@ use Carbon\CarbonImmutable;
  * The groups of the Boats board for one date and direction: one per sailing in time order, then the charter trips, the own boat
  * trips, the boat jobs, then the units with no boat set. Charter, Own boat and Boat jobs always show, even empty, unless the date has no group at all
  * (the page then shows its empty state). Boat not set shows only with rows. It reads the same rows as the Boat manifest (`BoatManifestReport`) and the same
- * sailings (`DateSailings`). Reads only. See docs/24-boats/05-boats-board.md.
+ * sailings (`DateSailings`). Reads only. See docs/24-transportation/05-boats-board.md.
  */
 class BoatBoard
 {

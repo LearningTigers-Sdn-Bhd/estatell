@@ -28,7 +28,7 @@ class SyncBoatFare
      *
      * A room that already has this item as an add-on of its own, such as an automatic one, is not charged a second time.
      * A refusal is returned, and the caller rolls back its transaction. Call it only with the unit row already locked by
-     * the caller. See docs/24-boats/02-boat-trips.md#fare.
+     * the caller. See docs/24-transportation/02-boat-trips.md#fare.
      */
     public function __invoke(?User $actor, ReservationUnit $unit, UnitBoatTrip $trip, ?BoatDeparture $departure): BoatTripResult
     {

@@ -41,7 +41,7 @@ class SetBoatTrip
      * The fare is synced inside the same transaction (`SyncBoatFare`). A fare refusal throws `BoatTripRefused` inside, so
      * the trip, the time and the fare rows all roll back, and the Action returns the refusal. Seats never refuse. The route
      * checks `reservations.manage` and the `boats` middleware; this checks the feature for other callers (bookings, Add
-     * unit). See docs/24-boats/02-boat-trips.md.
+     * unit). See docs/24-transportation/02-boat-trips.md.
      */
     public function __invoke(?User $actor, ReservationUnit $unit, BoatTripData $data): BoatTripResult
     {

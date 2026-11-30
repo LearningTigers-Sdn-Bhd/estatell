@@ -13,7 +13,7 @@ use Laravel\Pennant\Feature;
 /**
  * The boat trips that Add unit copies from the reservation's first unit. Reads only. A scheduled trip whose departure
  * is no longer available is skipped and named for the toast, and every trip is skipped while the Boats feature is off.
- * Add unit is never refused for a trip. See docs/24-boats/02-boat-trips.md#booking-form.
+ * Add unit is never refused for a trip. See docs/24-transportation/02-boat-trips.md#booking-form.
  */
 class CopyableBoatTrips
 {

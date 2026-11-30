@@ -1,7 +1,7 @@
 /**
  * Groups the run sheet's transfers into van runs, for the Vans board. Display only: the server stores each transfer's
  * vehicle, driver and pick-up time, and a run is the transfers that share a vehicle, a pick-up time and a route.
- * See docs/35-transfers/01-land-transfers.md#vans-board.
+ * See docs/24-transportation/06-land-transfers.md#vans-board.
  */
 
 export type RunTransfer = {
