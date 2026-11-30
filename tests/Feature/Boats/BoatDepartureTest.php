@@ -84,7 +84,7 @@ test('the Boats routes return 404 and the settings item is hidden while the feat
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/boats/departures')
-            ->where('navigation.contexts.3.groups.0.items.5.title', 'Boats')
+            ->where('navigation.contexts.3.groups.0.items.5.title', 'Transportation')
             ->where('navigation.contexts.3.groups.0.items.5.active', true));
 });
 

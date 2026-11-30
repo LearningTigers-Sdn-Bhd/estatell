@@ -6745,6 +6745,24 @@ driver: string | null,
 canEdit: boolean,
 };
 }
+namespace Transportation {
+export type TransportCrewMemberData = {
+id: number,
+name: string,
+phone: string | null,
+worksFor: string | null,
+active: boolean,
+};
+export type TransportVehicleData = {
+id: number,
+mode: App.Enums.TransportMode,
+modeLabel: string,
+name: string,
+registration: string | null,
+seats: number | null,
+active: boolean,
+};
+}
 namespace Webhooks {
 export type WebhookDeliveryData = {
 row: App.Data.Webhooks.WebhookDeliveryRowData,

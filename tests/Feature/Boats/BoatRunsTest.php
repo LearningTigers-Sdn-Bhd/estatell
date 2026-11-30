@@ -1,15 +1,12 @@
 <?php
 
 use App\Enums\TransportDirection;
-use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\PropertySetting;
-use App\Models\TransportVehicle;
 use App\Models\User;
-use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 
 /**
@@ -27,32 +24,6 @@ function boatRunsSetup(): array
 
     return ['owner' => $owner, 'property' => $property, 'departure' => $departure];
 }
-
-test('owners add and change boats, and a name is used once per property', function () {
-    $setup = boatRunsSetup();
-    $code = $setup['property']->code;
-
-    $this->actingAs($setup['owner'])->post(route('settings.boats.boats.store', $code), ['name' => 'SA10716', 'registration' => ''])->assertSessionHasNoErrors();
-    $boat = TransportVehicle::query()->ofMode(TransportMode::Boat)->sole();
-    expect($boat->name)->toBe('SA10716')->and($boat->registration)->toBeNull()->and($boat->active)->toBeTrue();
-
-    $this->post(route('settings.boats.boats.store', $code), ['name' => 'sa10716'])->assertSessionHasErrors('name');
-    $this->put(route('settings.boats.boats.update', [$code, $boat]), ['name' => 'SA10716', 'registration' => 'SAB 123', 'active' => '0'])->assertSessionHasNoErrors();
-
-    expect($boat->refresh()->registration)->toBe('SAB 123')->and($boat->active)->toBeFalse();
-
-    $this->get(route('settings.boats.boats.index', $code))
-        ->assertInertia(fn (Assert $page) => $page->component('settings/boats/boats')->where('boats.0.name', 'SA10716'));
-});
-
-test('the boats tab needs settings.manage and another property boat is a 404', function () {
-    $setup = boatRunsSetup();
-    $other = TransportVehicle::factory()->boat()->create();
-    $frontDesk = User::factory()->for($setup['property'])->withPermissions(['reports.view'])->create();
-
-    $this->actingAs($frontDesk)->get(route('settings.boats.boats.index', $setup['property']->code))->assertForbidden();
-    $this->actingAs($setup['owner'])->put(route('settings.boats.boats.update', [$setup['property']->code, $other]), ['name' => 'X'])->assertNotFound();
-});
 
 test('the charter charge is an active item with a fixed price', function () {
     $setup = boatRunsSetup();

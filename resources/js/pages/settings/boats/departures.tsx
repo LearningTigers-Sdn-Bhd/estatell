@@ -1,13 +1,13 @@
-import { boats } from '@/routes/settings';
+import { transportation } from '@/routes/settings';
 import { Form, Head, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { BoatDepartureSheet } from '@/components/pms/settings/boat-departure-sheet';
 import { BoatDepartureTable } from '@/components/pms/settings/boat-departure-table';
 import {
-    BoatSettingsTabs,
-    boatSettingsTabs,
-} from '@/components/pms/settings/boat-settings-tabs';
+    TransportationSettingsTabs,
+    transportationSettingsTabs,
+} from '@/components/pms/settings/transportation-settings-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { PageHeader } from '@/components/pms/page-header';
 import { Button } from '@/components/ui/button';
@@ -65,6 +65,7 @@ export default function BoatDeparturesPage({
     crew,
     directions,
     currency,
+    modes,
 }: {
     departures: Departure[];
     mealPeriods: App.Data.Meals.MealPeriodData[];
@@ -72,6 +73,7 @@ export default function BoatDeparturesPage({
     boats: Boat[];
     crew: CrewMember[];
     directions: Option[];
+    modes: App.Enums.TransportMode[];
     currency: App.Data.Property.CurrencyData;
 }) {
     const [sheet, setSheet] = useState<SheetState>({
@@ -148,11 +150,14 @@ export default function BoatDeparturesPage({
 
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
-                    title="Boats"
+                    title="Transportation"
                     description="When each boat leaves and arrives. Guests pick a departure on their booking."
                 />
 
-                <BoatSettingsTabs activeTab="departures">
+                <TransportationSettingsTabs
+                    activeTab="departures"
+                    modes={modes}
+                >
                     <div className="flex flex-col gap-8">
                         {directions.map((direction) => {
                             const rows = departures.filter(
@@ -194,7 +199,7 @@ export default function BoatDeparturesPage({
                             );
                         })}
                     </div>
-                </BoatSettingsTabs>
+                </TransportationSettingsTabs>
             </div>
 
             <BoatDepartureSheet
@@ -339,10 +344,10 @@ export default function BoatDeparturesPage({
     );
 }
 
-BoatDeparturesPage.layout = {
+BoatDeparturesPage.layout = (props: { modes: App.Enums.TransportMode[] }) => ({
     breadcrumbs: withTabCrumb(
-        [{ title: 'Boats', href: boats() }],
-        boatSettingsTabs(),
+        [{ title: 'Transportation', href: transportation() }],
+        transportationSettingsTabs(props.modes),
         'departures',
     ),
-};
+});

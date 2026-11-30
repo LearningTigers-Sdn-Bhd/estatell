@@ -2,8 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Actions\Boats\SaveBoat;
-use App\Actions\Boats\SaveBoatCrewMember;
 use App\Actions\Boats\UpdateBoatDeparture;
 use App\Actions\Concierge\SaveGuestContacts;
 use App\Actions\Facilities\AssignFacilitySlotCrew;
@@ -14,6 +12,8 @@ use App\Actions\Reservations\SaveReservationRemarks;
 use App\Actions\Transfers\AssignTransfer;
 use App\Actions\Transfers\AssignTransferRun;
 use App\Actions\Transfers\SetUnitTransfer;
+use App\Actions\Transportation\SaveTransportCrewMember;
+use App\Actions\Transportation\SaveTransportVehicle;
 use App\Data\Facilities\FacilityBookingInputData;
 use App\Data\Transfers\UnitTransferInputData;
 use App\Enums\FacilityBookedBy;
@@ -200,9 +200,9 @@ class DemoDailyOperationsSeeder extends Seeder
         }
 
         $boats = array_map(fn (array $boat): TransportVehicle => TransportVehicle::query()->ofMode(TransportMode::Boat)->where('property_id', $property->id)->where('name', $boat[0])->first()
-            ?? app(SaveBoat::class)($owner, $property, ['name' => $boat[0], 'registration' => $boat[1], 'seats' => 20, 'active' => true]), [['Kopi Express 1', 'SBH 2271'], ['Kopi Express 2', 'SBH 2288']]);
+            ?? app(SaveTransportVehicle::class)($owner, $property, ['mode' => TransportMode::Boat->value, 'name' => $boat[0], 'registration' => $boat[1], 'seats' => 20, 'active' => true]), [['Kopi Express 1', 'SBH 2271'], ['Kopi Express 2', 'SBH 2288']]);
         $crew = array_map(fn (array $member): TransportCrewMember => TransportCrewMember::query()->where('property_id', $property->id)->where('name', $member[0])->first()
-            ?? app(SaveBoatCrewMember::class)($owner, $property, ['name' => $member[0], 'phone' => $member[1], 'active' => true]), [
+            ?? app(SaveTransportCrewMember::class)($owner, $property, ['name' => $member[0], 'phone' => $member[1], 'works_for' => null, 'active' => true]), [
                 ['Awang Jaafar', '+60 13 881 2040'], ['Daus Ismail', '+60 19 830 7712'], ['Faizal Omar', '+60 14 862 5519'], ['Hafiz Rahman', '+60 17 845 0034'],
             ]);
 

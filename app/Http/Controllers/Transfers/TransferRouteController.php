@@ -7,6 +7,7 @@ use App\Data\Property\CurrencyData;
 use App\Data\Transfers\TransferRouteData;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transfers\TransferRouteRequest;
 use App\Models\ChargeItem;
@@ -30,6 +31,7 @@ class TransferRouteController extends Controller
     public function index(Property $property): Response
     {
         return Inertia::render('settings/transfers/routes', [
+            'modes' => Transportation::modeValues($property),
             'routes' => TransferRoute::query()
                 ->where('property_id', $property->id)
                 ->with(['sharedChargeItem', 'privateChargeItem'])

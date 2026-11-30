@@ -16,10 +16,10 @@ use App\Actions\Reservations\CreateMarketSegment;
 use App\Actions\Reservations\UpdateReservationMarketSegment;
 use App\Actions\Reservations\UpdateReservationSalesPerson;
 use App\Actions\Transfers\AssignTransfer;
-use App\Actions\Transfers\SaveTransferDriver;
 use App\Actions\Transfers\SaveTransferRoute;
-use App\Actions\Transfers\SaveTransferVehicle;
 use App\Actions\Transfers\SetUnitTransfer;
+use App\Actions\Transportation\SaveTransportCrewMember;
+use App\Actions\Transportation\SaveTransportVehicle;
 use App\Data\Boats\BoatTripData;
 use App\Data\Facilities\FacilityBookingInputData;
 use App\Data\Reservations\NewAddOnData;
@@ -273,9 +273,9 @@ class DemoOperationsSeeder extends Seeder
                 'shared_charge_item_id' => $shared->id, 'private_charge_item_id' => $private->id, 'active' => true,
             ]);
         $vehicle = fn (string $name, string $plate, int $seats): TransportVehicle => TransportVehicle::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('name', $name)->first()
-            ?? app(SaveTransferVehicle::class)($owner, $property, ['name' => $name, 'registration' => $plate, 'seats' => $seats, 'active' => true]);
+            ?? app(SaveTransportVehicle::class)($owner, $property, ['mode' => TransportMode::Road->value, 'name' => $name, 'registration' => $plate, 'seats' => $seats, 'active' => true]);
         $driver = fn (string $name, string $phone, ?string $subcontractor): TransportCrewMember => TransportCrewMember::query()->where('property_id', $property->id)->where('name', $name)->first()
-            ?? app(SaveTransferDriver::class)($owner, $property, ['name' => $name, 'phone' => $phone, 'works_for' => $subcontractor, 'active' => true]);
+            ?? app(SaveTransportCrewMember::class)($owner, $property, ['name' => $name, 'phone' => $phone, 'works_for' => $subcontractor, 'active' => true]);
 
         return [
             'in' => $route(TransportDirection::In, "Airport to {$short}"),

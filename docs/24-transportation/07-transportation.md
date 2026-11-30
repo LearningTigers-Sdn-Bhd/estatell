@@ -6,7 +6,7 @@ Boats ([01](01-boat-settings.md)–[05](05-boats-board.md)) and [Land transfers]
 
 Transportation is one module on one set of `transport_*` tables. Boats and Land transfers become two **modes** of it.
 
-**Status: in progress, steps 1–8b built** (decided with the owner 2026-11-30, on `refactor/transportation`). Built one step per commit; see [Build order](#build-order). Until a step is built, the docs 01–06 describe what runs.
+**Status: in progress, steps 1–9a built** (decided with the owner 2026-11-30, on `refactor/transportation`). Built one step per commit; see [Build order](#build-order). Until a step is built, the docs 01–06 describe what runs.
 
 ## Decisions
 
@@ -136,6 +136,65 @@ Each step's migration copies the old rows into the new table, checks the counts 
 
 Activity log entries keep their old event names (`reservation.boat_trip_set`, `reservation.transfer_set`). New entries use `transport.*` and `reservation.transport_leg_*`.
 
+## Settings
+
+Built in step 9a. Settings sidebar: one **Transportation** item (icon `ship`, `settings.manage`), shown when the feature has at least one mode. It replaces the Boats and Transfers items. One tab bar (`TransportationSettingsTabs`) shows only the tabs of the property's modes:
+
+```
+Settings › Transportation
+ Routes   Departures  Fares   [ Vehicles ]  Crew
+ └ road ┘ └──── boat ────┘    └── shared ──┘
+```
+
+| Tab        | Mode   | Page until 9b/9c                                                 |
+| ---------- | ------ | ---------------------------------------------------------------- |
+| Routes     | Road   | [Land transfers › Settings](06-land-transfers.md#settings)       |
+| Departures | Boat   | [Boat settings › Departures](01-boat-settings.md#departures-tab) |
+| Fares      | Boat   | [Boat settings › Fares](01-boat-settings.md#fares-tab)           |
+| Vehicles   | Shared | below                                                            |
+| Crew       | Shared | below                                                            |
+
+`/settings/transportation` opens Routes when road is on, else Departures. Each page gets `modes` (`Transportation::modeValues()`) for its tabs and breadcrumbs.
+
+### Vehicles
+
+```
+Vehicles                                                      [+ Add vehicle]
+ Available  Name            Mode   Registration   Seats
+ [●  ]      MV Sand Bay 1   Boat   SA10716        20      ✎
+ [●  ]      Van 1           Road   SA 1234 B      10      ✎
+```
+
+- Every vehicle of the property's modes, boats first, then by name. A vehicle of a mode that is off is not listed and its update route is a 404. The Mode column shows only when the property uses both modes.
+- **Add vehicle** and ✎ open a Dialog: Mode (only on Add, and only when both modes are on), Name, Registration (optional, ≤ 30), Seats (optional). **The mode is set once:** an edit keeps it, whatever is sent. A name is unique per property and mode, so a boat and a van may share one.
+- The Available switch and toasts work as on the other settings lists ("Van 1 is unavailable.").
+- `SaveTransportVehicle` logs `transport_vehicle.created` or `.updated`. Older entries keep `boat.*` and `transfer_vehicle.*`.
+
+### Crew
+
+```
+Crew                                                          [+ Add crew member]
+ Available  Name    Phone           Works for
+ [●  ]      Din     +60132221111    Own staff     ✎
+ [●  ]      Jimmy   +60198887766    Kina Tours    ✎
+```
+
+- One list of skippers, boat crew and drivers (Decision 8). Who is in charge is set per departure and per run, not here.
+- Dialog: Name, Phone (optional, the shared phone field; stored as E.164, a number without a country code is read as one of the property's country), Works for (optional; empty is own staff).
+- `SaveTransportCrewMember` logs `transport_crew.created` or `.updated`. Older entries keep `boat_crew_member.*` and `transfer_driver.*`.
+
+### Routes
+
+| Route                                                             | Name                                 |
+| ----------------------------------------------------------------- | ------------------------------------ |
+| `GET /p/{code}/settings/transportation`                           | `settings.transportation`            |
+| `GET, POST …/settings/transportation/vehicles`, `PUT …/{vehicle}` | `settings.transportation.vehicles.*` |
+| `GET, POST …/settings/transportation/crew`, `PUT …/{crewMember}`  | `settings.transportation.crew.*`     |
+| `GET …/settings/boats/boats`, `…/transfers/vehicles` (old links)  | redirect to Vehicles                 |
+| `GET …/settings/boats/crew`, `…/transfers/drivers` (old links)    | redirect to Crew                     |
+
+All need `settings.manage` and the `transportation` middleware (404 while no mode is on). A vehicle or crew member of another property is a 404.
+
 ## Screens
 
 The screens change after the tables, from step 8.
@@ -172,7 +231,7 @@ Revised 2026-11-30: step 9 had leg work in it (the one charge sync, the charter 
 | 7g  | `refactor(transportation): rename the vehicle columns`                           | `boat_id` on runs, `default_boat_id` on departures. Done                                                                                                                                                                                                                                                  |
 | 8   | `feat(transportation): one feature with Boats and Land transfers`                | The `Boats` and `Transfers` features. Done                                                                                                                                                                                                                                                                |
 | 8b  | `fix(transportation): keep van runs off the boat board`                          | `DateSailings::extras()`, `RemoveSailing` and `MoveBoatTrips` read boat runs only (`TransportRun::ofMode()`). Done                                                                                                                                                                                        |
-| 9a  | `feat(transportation): Settings › Transportation vehicles and crew`              | Settings › Boats › Boats and Crew, Settings › Transfers › Vehicles and Drivers                                                                                                                                                                                                                            |
+| 9a  | `feat(transportation): Settings › Transportation vehicles and crew`              | Settings › Boats › Boats and Crew, Settings › Transfers › Vehicles and Drivers. Done                                                                                                                                                                                                                      |
 | 9b  | `feat(transportation): routes and their schedule`                                | Road routes into `transport_routes` ([merge rule](#data-migration)); legs' `transfer_route_id` becomes `transport_route_id` in the database only (request fields keep their names); route prices, seats and default vehicle; departures as the route's Schedule tab; one resolver for "the route's value" |
 | 9c  | `feat(transportation): the shared Fares tab`                                     | Settings › Boats › Fares; fare pickers filtered by unit, "Not a fare" kept. The charge syncs keep their code                                                                                                                                                                                              |
 | 10  | `feat(transportation): the Today list and Runs board`                            | Boat Trips board, Transfers run sheet and Vans board; `SailingKind` and `BoatJobType` become `RunKind` and `RunJobType`                                                                                                                                                                                   |

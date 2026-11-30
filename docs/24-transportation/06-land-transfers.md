@@ -59,15 +59,13 @@ Transfers are the road legs of `unit_transport_legs`, beside the boat trips, sin
 
 ## Settings
 
-Settings sidebar, **Reservations** group, after Boats: **Transfers** (icon `bus`, `settings.manage`). Three link tabs, each with its own URL: **Routes**, **Vehicles**, **Drivers**. Each is a table with an Available switch and an edit button, like the Boat list tab. Nothing is deleted; it is turned off.
+Since step 9a, Settings › **Transportation** (`settings.manage`). The Routes tab is shown when road is on. Vehicles and Drivers moved to the shared [Vehicles and Crew](07-transportation.md#settings) tabs. Each list has an Available switch and an edit button. Nothing is deleted; it is turned off.
 
-| Tab      | Columns                                                               | Form                                                                                                        |
-| -------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Routes   | Available, Direction, Name, Place, Drive, Shared price, Private price | Sheet: direction, name, place, minutes, two price selects (active fixed-price charge items, or "No charge") |
-| Vehicles | Available, Name, Plate, Seats                                         | Dialog: name, plate, seats                                                                                  |
-| Drivers  | Available, Name, Phone, Works for ("Own staff" or the subcontractor)  | Dialog: name, phone, subcontractor                                                                          |
+| Tab    | Columns                                                               | Form                                                                                                        |
+| ------ | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Routes | Available, Direction, Name, Place, Drive, Shared price, Private price | Sheet: direction, name, place, minutes, two price selects (active fixed-price charge items, or "No charge") |
 
-`SaveTransferRoute`, `SaveTransferVehicle` and `SaveTransferDriver` add or change a row and log `transfer_route.created` or `.updated` (likewise `transfer_vehicle.*` and `transfer_driver.*`). The Available switch sends the full row with the new `active`; a form that sends no `active` keeps the row's state.
+`SaveTransferRoute` adds or changes a route and logs `transfer_route.created` or `.updated`. The Available switch sends the full row with the new `active`; a form that sends no `active` keeps the row's state.
 
 ## Reservation Transfers tab
 
@@ -183,8 +181,7 @@ Built 2026-11-25 (Tanini 5.3 and 5.5). A **run** is one van trip: a row of `tran
 | ----------------------------------------------------------------------------- | -------------------------------------------- | --------------------- |
 | `GET /p/{code}/settings/transfers`                                            | `settings.transfers`                         | `settings.manage`     |
 | `GET, POST /p/{code}/settings/transfers/routes`, `PUT …/{route}`              | `settings.transfers.routes.*`                | `settings.manage`     |
-| `GET, POST …/settings/transfers/vehicles`, `PUT …/{vehicle}`                  | `settings.transfers.vehicles.*`              | `settings.manage`     |
-| `GET, POST …/settings/transfers/drivers`, `PUT …/{driver}`                    | `settings.transfers.drivers.*`               | `settings.manage`     |
+| `GET …/settings/transfers/vehicles`, `…/transfers/drivers` (old links)        | redirect to Transportation Vehicles and Crew | `settings.manage`     |
 | `GET /p/{code}/reservations/{reservation}/transfers`                          | `reservations.transfers`                     | `reservations.view`   |
 | `PUT, DELETE …/reservations/{reservation}/units/{unit}/transfers/{direction}` | `reservations.units.transfers.set`, `.clear` | `reservations.manage` |
 | `GET /p/{code}/transfers`                                                     | `transfers.index`                            | `reservations.view`   |
@@ -192,7 +189,7 @@ Built 2026-11-25 (Tanini 5.3 and 5.5). A **run** is one van trip: a row of `tran
 | `PUT /p/{code}/transfers/{transfer}/assign`                                   | `transfers.assign`                           | `reservations.manage` |
 | `POST /p/{code}/transfers/pdf`, `POST …/transfers/spreadsheet`                | `transfers.pdf`, `transfers.spreadsheet`     | `reservations.view`   |
 
-A route, vehicle, driver, unit or transfer of another property is a 404.
+A route, unit or transfer of another property is a 404.
 
 ## Not built yet
 

@@ -5,7 +5,6 @@ namespace App\Navigation;
 use App\Data\Navigation\NavGroupData;
 use App\Data\Navigation\NavItemData;
 use App\Enums\PermissionEnum;
-use App\Enums\TransportMode;
 use App\Features\AccountingIntegration;
 use App\Features\AiAssistant;
 use App\Features\BookingEngine;
@@ -93,17 +92,11 @@ class SettingsNavigation
                     icon: 'chart-pie',
                     active: request()->routeIs('settings.market-segments.*'),
                 ) : null,
-                $user->can(PermissionEnum::SettingsManage->value) && Transportation::allows($property, TransportMode::Boat) ? new NavItemData(
-                    title: __('Boats'),
-                    href: route('settings.boats', ['property' => $property->code], absolute: false),
+                $user->can(PermissionEnum::SettingsManage->value) && Transportation::modes($property) !== [] ? new NavItemData(
+                    title: __('Transportation'),
+                    href: route('settings.transportation', ['property' => $property->code], absolute: false),
                     icon: 'ship',
-                    active: request()->routeIs('settings.boats', 'settings.boats.*'),
-                ) : null,
-                $user->can(PermissionEnum::SettingsManage->value) && Transportation::allows($property, TransportMode::Road) ? new NavItemData(
-                    title: __('Transfers'),
-                    href: route('settings.transfers', ['property' => $property->code], absolute: false),
-                    icon: 'bus',
-                    active: request()->routeIs('settings.transfers', 'settings.transfers.*'),
+                    active: request()->routeIs('settings.transportation', 'settings.transportation.*', 'settings.boats', 'settings.boats.*', 'settings.transfers', 'settings.transfers.*'),
                 ) : null,
                 $user->can(PermissionEnum::SettingsManage->value) && Feature::for($property)->active(Facilities::class) ? new NavItemData(
                     title: __('Facilities'),

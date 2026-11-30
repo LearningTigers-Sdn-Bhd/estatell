@@ -1,10 +1,7 @@
 <?php
 
-use App\Enums\TransportMode;
 use App\Models\ChargeItem;
 use App\Models\TransferRoute;
-use App\Models\TransportCrewMember;
-use App\Models\TransportVehicle;
 use App\Models\User;
 use Spatie\Activitylog\Models\Activity;
 
@@ -65,37 +62,13 @@ test('the Available switch turns a route off, and an edit without it keeps it', 
         ->and($fixture['in']->place)->toBe('SDK Airport');
 });
 
-test('vehicles and drivers are added and edited, and a driver can name a subcontractor', function () {
+test('the routes page lists the modes for the tabs and needs the feature, the permission and the property', function () {
     $fixture = transferFixture();
-    $code = $fixture['property']->code;
-
-    $this->actingAs($fixture['owner'])
-        ->post(route('settings.transfers.vehicles.store', $code), ['name' => 'Van 1', 'plate' => 'SA 1234 B', 'seats' => 10])
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Vehicle added.']);
-    $this->post(route('settings.transfers.drivers.store', $code), ['name' => 'Ah Seng', 'phone' => '+60 12 345 6789', 'subcontractor' => 'Kina Tours'])
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Driver added.']);
-
-    $vehicle = TransportVehicle::query()->ofMode(TransportMode::Road)->sole();
-    $driver = TransportCrewMember::query()->sole();
-    expect($vehicle->seats)->toBe(10)
-        ->and($driver->works_for)->toBe('Kina Tours');
-
-    $this->put(route('settings.transfers.drivers.update', [$code, $driver->id]), ['name' => 'Ah Seng', 'subcontractor' => ''])
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Driver saved.']);
-
-    expect($driver->refresh()->works_for)->toBeNull()
-        ->and($driver->active)->toBeTrue();
-});
-
-test('the settings pages list the rows and need the feature, the permission and the property', function () {
-    $fixture = transferFixture();
-    TransportCrewMember::factory()->driver()->for($fixture['property'])->create(['name' => 'Ali']);
-
     $this->actingAs($fixture['owner'])
         ->get(route('settings.transfers', $fixture['property']->code))
         ->assertRedirect(route('settings.transfers.routes.index', $fixture['property']->code));
-    $this->get(route('settings.transfers.drivers.index', $fixture['property']->code))
-        ->assertInertia(fn ($page) => $page->component('settings/transfers/drivers')->where('drivers.0.label', 'Ali'));
+    $this->get(route('settings.transfers.routes.index', $fixture['property']->code))
+        ->assertInertia(fn ($page) => $page->component('settings/transfers/routes')->where('modes', ['road']));
 
     $other = transferFixture();
     $this->put(route('settings.transfers.routes.update', [$fixture['property']->code, $other['in']->id]), ['direction' => 'in', 'name' => 'X', 'place' => 'Y'])

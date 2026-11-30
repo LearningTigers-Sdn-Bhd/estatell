@@ -33,6 +33,16 @@ class Transportation
     }
 
     /**
+     * The modes as their values, for the Settings › Transportation tabs.
+     *
+     * @return list<string>
+     */
+    public static function modeValues(Property $property): array
+    {
+        return array_map(fn (TransportMode $mode): string => $mode->value, self::modes($property));
+    }
+
+    /**
      * @return list<TransportMode>
      */
     public static function fromValue(mixed $value): array

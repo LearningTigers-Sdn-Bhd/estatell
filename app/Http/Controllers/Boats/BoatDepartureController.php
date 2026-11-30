@@ -15,6 +15,7 @@ use App\Data\Property\CurrencyData;
 use App\Enums\TransactionCategory;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\BoatDepartureRequest;
 use App\Models\BoatDeparture;
@@ -58,6 +59,7 @@ class BoatDepartureController extends Controller
             ->all();
 
         return Inertia::render('settings/boats/departures', [
+            'modes' => Transportation::modeValues($property),
             'departures' => $property->boatDepartures()
                 ->with(['chargeItem', 'defaultBoat', 'crew'])
                 ->ordered()

@@ -1,13 +1,14 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Pencil, Plus, UserRound } from 'lucide-react';
+import { Pencil, Plus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { PageHeader } from '@/components/pms/page-header';
+import { PhoneInput } from '@/components/pms/phone-input';
 import {
-    TransferSettingsTabs,
-    transferSettingsTabs,
-} from '@/components/pms/settings/transfer-settings-tabs';
+    TransportationSettingsTabs,
+    transportationSettingsTabs,
+} from '@/components/pms/settings/transportation-settings-tabs';
 import { useAvailableSwitch } from '@/components/pms/settings/use-available-switch';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
@@ -27,33 +28,34 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { transfers as transfersSettings } from '@/routes/settings';
-import { store, update } from '@/routes/settings/transfers/drivers';
+import { transportation } from '@/routes/settings';
+import { store, update } from '@/routes/settings/transportation/crew';
 
-type Driver = App.Data.Transfers.TransferDriverData;
+type CrewMember = App.Data.Transportation.TransportCrewMemberData;
+type Mode = App.Enums.TransportMode;
 
 /** The full row, so the update route can save it with a new `active`. */
-function driverValues(driver: Driver) {
+function crewMemberValues(member: CrewMember) {
     return {
-        name: driver.name,
-        phone: driver.phone ?? '',
-        subcontractor: driver.subcontractor ?? '',
+        name: member.name,
+        phone: member.phone ?? '',
+        works_for: member.worksFor ?? '',
     };
 }
 
-function DriverDialog({
+function CrewMemberDialog({
     open,
     onOpenChange,
-    driver,
+    member,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    driver: Driver | null;
+    member: CrewMember | null;
 }) {
     const form = useForm(
-        driver === null
-            ? { name: '', phone: '', subcontractor: '' }
-            : driverValues(driver),
+        member === null
+            ? { name: '', phone: '', works_for: '' }
+            : crewMemberValues(member),
     );
 
     const submit = () => {
@@ -62,10 +64,10 @@ function DriverDialog({
             onSuccess: () => onOpenChange(false),
         };
 
-        if (driver === null) {
+        if (member === null) {
             form.post(store.url(), options);
         } else {
-            form.put(update.url({ transferDriver: driver.id }), options);
+            form.put(update.url({ crewMember: member.id }), options);
         }
     };
 
@@ -75,19 +77,19 @@ function DriverDialog({
             size="sm"
             open={open}
             onOpenChange={onOpenChange}
-            title={driver === null ? 'Add driver' : `Edit ${driver.name}`}
+            title={member === null ? 'Add crew member' : `Edit ${member.name}`}
             errors={form.errors}
             dirty={form.isDirty}
             onSubmit={submit}
-            submitLabel={driver === null ? 'Add driver' : 'Save'}
+            submitLabel={member === null ? 'Add crew member' : 'Save'}
             processing={form.processing}
         >
             <Field data-invalid={!!form.errors.name}>
-                <FieldLabel htmlFor="driver-name">Name</FieldLabel>
+                <FieldLabel htmlFor="crew-name">Name</FieldLabel>
                 <Input
-                    id="driver-name"
+                    id="crew-name"
                     maxLength={60}
-                    placeholder="e.g. Ali"
+                    placeholder="e.g. Din"
                     value={form.data.name}
                     onChange={(event) =>
                         form.setData('name', event.target.value)
@@ -98,77 +100,74 @@ function DriverDialog({
                 <FieldError>{form.errors.name}</FieldError>
             </Field>
             <Field data-invalid={!!form.errors.phone}>
-                <FieldLabel htmlFor="driver-phone">Phone (optional)</FieldLabel>
-                <Input
-                    id="driver-phone"
-                    type="tel"
-                    maxLength={30}
-                    placeholder="e.g. +60 12 345 6789"
+                <FieldLabel htmlFor="crew-phone">Phone (optional)</FieldLabel>
+                <PhoneInput
+                    id="crew-phone"
                     value={form.data.phone}
-                    onChange={(event) =>
-                        form.setData('phone', event.target.value)
-                    }
-                    aria-invalid={!!form.errors.phone}
+                    onChange={(value) => form.setData('phone', value)}
+                    invalid={!!form.errors.phone}
                 />
                 <FieldError>{form.errors.phone}</FieldError>
             </Field>
-            <Field data-invalid={!!form.errors.subcontractor}>
-                <FieldLabel htmlFor="driver-subcontractor">
-                    Subcontractor (optional)
+            <Field data-invalid={!!form.errors.works_for}>
+                <FieldLabel htmlFor="crew-works-for">
+                    Works for (optional)
                 </FieldLabel>
                 <Input
-                    id="driver-subcontractor"
+                    id="crew-works-for"
                     maxLength={60}
                     placeholder="e.g. Kinabatangan Tours"
-                    value={form.data.subcontractor}
+                    value={form.data.works_for}
                     onChange={(event) =>
-                        form.setData('subcontractor', event.target.value)
+                        form.setData('works_for', event.target.value)
                     }
-                    aria-invalid={!!form.errors.subcontractor}
+                    aria-invalid={!!form.errors.works_for}
                 />
                 <FieldDescription>
-                    The company this driver works for. Leave empty for your own
+                    The company this person works for. Leave empty for your own
                     staff.
                 </FieldDescription>
-                <FieldError>{form.errors.subcontractor}</FieldError>
+                <FieldError>{form.errors.works_for}</FieldError>
             </Field>
         </FormOverlay>
     );
 }
 
-export default function TransferDriversPage({
-    drivers,
+export default function TransportCrewPage({
+    modes,
+    crew,
 }: {
-    drivers: Driver[];
+    modes: Mode[];
+    crew: CrewMember[];
 }) {
     const [dialog, setDialog] = useState<{
         open: boolean;
-        driver: Driver | null;
-    }>({ open: false, driver: null });
-    const { togglingIds, toggle } = useAvailableSwitch<Driver>('drivers');
+        member: CrewMember | null;
+    }>({ open: false, member: null });
+    const { togglingIds, toggle } = useAvailableSwitch<CrewMember>('crew');
 
     return (
         <>
-            <Head title="Drivers" />
+            <Head title="Crew" />
 
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
-                    title="Transfers"
-                    description="Your own vans and cars, picked for each transfer on the run sheet. A subcontractor's driver is not listed."
+                    title="Transportation"
+                    description="One list of skippers, boat crew and drivers. A person can drive in the morning and crew a boat in the afternoon."
                 />
 
-                <TransferSettingsTabs activeTab="drivers">
+                <TransportationSettingsTabs activeTab="crew" modes={modes}>
                     <section className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-4">
-                            <h2 className="text-base font-medium">Drivers</h2>
+                            <h2 className="text-base font-medium">Crew</h2>
                             <Button
                                 variant="outline"
                                 onClick={() =>
-                                    setDialog({ open: true, driver: null })
+                                    setDialog({ open: true, member: null })
                                 }
                             >
                                 <Plus data-icon="inline-start" />
-                                Add driver
+                                Add crew member
                             </Button>
                         </div>
 
@@ -190,22 +189,22 @@ export default function TransferDriversPage({
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {drivers.length === 0 && (
+                                    {crew.length === 0 && (
                                         <TableRow className="hover:bg-transparent">
                                             <TableCell colSpan={5}>
                                                 <EmptyState
-                                                    icon={UserRound}
-                                                    title="No drivers yet."
-                                                    description="Add the drivers who pick guests up, so the run sheet can name who drove."
+                                                    icon={Users}
+                                                    title="No crew yet."
+                                                    description="Add the skippers, crew and drivers, so each run can name who is on it."
                                                 />
                                             </TableCell>
                                         </TableRow>
                                     )}
-                                    {drivers.map((driver) => (
+                                    {crew.map((member) => (
                                         <TableRow
-                                            key={driver.id}
+                                            key={member.id}
                                             className={
-                                                driver.active
+                                                member.active
                                                     ? undefined
                                                     : 'text-muted-foreground'
                                             }
@@ -213,45 +212,44 @@ export default function TransferDriversPage({
                                             <TableCell>
                                                 <Switch
                                                     size="sm"
-                                                    checked={driver.active}
+                                                    checked={member.active}
                                                     disabled={togglingIds.has(
-                                                        driver.id,
+                                                        member.id,
                                                     )}
-                                                    aria-label={`Make ${driver.name} ${driver.active ? 'unavailable' : 'available'}`}
+                                                    aria-label={`Make ${member.name} ${member.active ? 'unavailable' : 'available'}`}
                                                     onCheckedChange={(active) =>
                                                         toggle(
-                                                            driver,
+                                                            member,
                                                             active,
                                                             update.url({
-                                                                transferDriver:
-                                                                    driver.id,
+                                                                crewMember:
+                                                                    member.id,
                                                             }),
-                                                            driverValues(
-                                                                driver,
+                                                            crewMemberValues(
+                                                                member,
                                                             ),
                                                         )
                                                     }
                                                 />
                                             </TableCell>
                                             <TableCell className="font-medium">
-                                                {driver.name}
+                                                {member.name}
                                             </TableCell>
                                             <TableCell>
-                                                {driver.phone ?? '—'}
+                                                {member.phone ?? '—'}
                                             </TableCell>
                                             <TableCell>
-                                                {driver.subcontractor ??
-                                                    'Own staff'}
+                                                {member.worksFor ?? 'Own staff'}
                                             </TableCell>
                                             <TableCell>
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
-                                                    aria-label={`Edit ${driver.name}`}
+                                                    aria-label={`Edit ${member.name}`}
                                                     onClick={() =>
                                                         setDialog({
                                                             open: true,
-                                                            driver,
+                                                            member,
                                                         })
                                                     }
                                                 >
@@ -264,25 +262,25 @@ export default function TransferDriversPage({
                             </Table>
                         </div>
                     </section>
-                </TransferSettingsTabs>
+                </TransportationSettingsTabs>
             </div>
 
-            <DriverDialog
-                key={`${dialog.driver?.id ?? 'new'}-${dialog.open}`}
+            <CrewMemberDialog
+                key={`${dialog.member?.id ?? 'new'}-${dialog.open}`}
                 open={dialog.open}
                 onOpenChange={(open) =>
                     setDialog((current) => ({ ...current, open }))
                 }
-                driver={dialog.driver}
+                member={dialog.member}
             />
         </>
     );
 }
 
-TransferDriversPage.layout = {
+TransportCrewPage.layout = (props: { modes: Mode[] }) => ({
     breadcrumbs: withTabCrumb(
-        [{ title: 'Transfers', href: transfersSettings() }],
-        transferSettingsTabs(),
-        'drivers',
+        [{ title: 'Transportation', href: transportation() }],
+        transportationSettingsTabs(props.modes),
+        'crew',
     ),
-};
+});

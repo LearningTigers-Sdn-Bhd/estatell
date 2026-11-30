@@ -1,4 +1,4 @@
-import { boats } from '@/routes/settings';
+import { transportation } from '@/routes/settings';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -7,9 +7,9 @@ import { PageHeader } from '@/components/pms/page-header';
 import { BoatFareSheet } from '@/components/pms/settings/boat-fare-sheet';
 import { BoatFareTable } from '@/components/pms/settings/boat-fare-table';
 import {
-    BoatSettingsTabs,
-    boatSettingsTabs,
-} from '@/components/pms/settings/boat-settings-tabs';
+    TransportationSettingsTabs,
+    transportationSettingsTabs,
+} from '@/components/pms/settings/transportation-settings-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
 import {
@@ -115,6 +115,7 @@ export default function BoatFaresPage({
     charterChargeItemId,
     chargeItems,
     currency,
+    modes,
 }: {
     fares: Fare[];
     ageGroups: AgeGroup[];
@@ -124,6 +125,7 @@ export default function BoatFaresPage({
     charterChargeItemId: number | null;
     chargeItems: Option[];
     currency: App.Data.Property.CurrencyData;
+    modes: App.Enums.TransportMode[];
 }) {
     const [sheet, setSheet] = useState<SheetState>({ open: false, fare: null });
     const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
@@ -180,11 +182,11 @@ export default function BoatFaresPage({
 
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
-                    title="Boats"
+                    title="Transportation"
                     description="The one-way price per guest for each boat. Guests are charged a fare on their booking when they take a boat."
                 />
 
-                <BoatSettingsTabs activeTab="fares">
+                <TransportationSettingsTabs activeTab="fares" modes={modes}>
                     <div className="flex flex-col gap-8">
                         <section className="flex flex-col gap-3">
                             <div className="flex items-center justify-between gap-4">
@@ -211,7 +213,7 @@ export default function BoatFaresPage({
                             chargeItems={chargeItems}
                         />
                     </div>
-                </BoatSettingsTabs>
+                </TransportationSettingsTabs>
             </div>
 
             <BoatFareSheet
@@ -229,10 +231,10 @@ export default function BoatFaresPage({
     );
 }
 
-BoatFaresPage.layout = {
+BoatFaresPage.layout = (props: { modes: App.Enums.TransportMode[] }) => ({
     breadcrumbs: withTabCrumb(
-        [{ title: 'Boats', href: boats() }],
-        boatSettingsTabs(),
+        [{ title: 'Transportation', href: transportation() }],
+        transportationSettingsTabs(props.modes),
         'fares',
     ),
-};
+});

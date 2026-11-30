@@ -8,9 +8,9 @@ import { FormOverlay } from '@/components/pms/form-overlay';
 import { formatMoney } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
 import {
-    TransferSettingsTabs,
-    transferSettingsTabs,
-} from '@/components/pms/settings/transfer-settings-tabs';
+    TransportationSettingsTabs,
+    transportationSettingsTabs,
+} from '@/components/pms/settings/transportation-settings-tabs';
 import { useAvailableSwitch } from '@/components/pms/settings/use-available-switch';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
@@ -30,7 +30,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { transfers as transfersSettings } from '@/routes/settings';
+import { transportation } from '@/routes/settings';
 import { store, update } from '@/routes/settings/transfers/routes';
 
 type TransferRoute = App.Data.Transfers.TransferRouteData;
@@ -222,11 +222,13 @@ export default function TransferRoutesPage({
     directions,
     chargeItems,
     currency,
+    modes,
 }: {
     routes: TransferRoute[];
     directions: EnumOption[];
     chargeItems: EnumOption[];
     currency: App.Data.Property.CurrencyData | null;
+    modes: App.Enums.TransportMode[];
 }) {
     const [sheet, setSheet] = useState<{
         open: boolean;
@@ -242,11 +244,11 @@ export default function TransferRoutesPage({
 
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
-                    title="Transfers"
+                    title="Transportation"
                     description="Road routes in and out, with the prices a shared or private transfer adds to the room."
                 />
 
-                <TransferSettingsTabs activeTab="routes">
+                <TransportationSettingsTabs activeTab="routes" modes={modes}>
                     <section className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-4">
                             <h2 className="text-base font-medium">Routes</h2>
@@ -372,7 +374,7 @@ export default function TransferRoutesPage({
                             </Table>
                         </div>
                     </section>
-                </TransferSettingsTabs>
+                </TransportationSettingsTabs>
             </div>
 
             <RouteSheet
@@ -389,10 +391,10 @@ export default function TransferRoutesPage({
     );
 }
 
-TransferRoutesPage.layout = {
+TransferRoutesPage.layout = (props: { modes: App.Enums.TransportMode[] }) => ({
     breadcrumbs: withTabCrumb(
-        [{ title: 'Transfers', href: transfersSettings() }],
-        transferSettingsTabs(),
+        [{ title: 'Transportation', href: transportation() }],
+        transportationSettingsTabs(props.modes),
         'routes',
     ),
-};
+});

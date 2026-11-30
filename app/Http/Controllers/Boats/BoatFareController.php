@@ -12,6 +12,7 @@ use App\Data\Property\CurrencyData;
 use App\Enums\AgeBandPricing;
 use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
+use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\BoatFareRequest;
 use App\Models\ChargeItem;
@@ -38,6 +39,7 @@ class BoatFareController extends Controller
         $ageGroups = $property->ageGroups()->ordered()->get();
 
         return Inertia::render('settings/boats/fares', [
+            'modes' => Transportation::modeValues($property),
             'fares' => $property->chargeItems()
                 ->whereHas('transactionCode', fn ($query) => $query->where('category', TransactionCategory::Transport->value))
                 ->with(['transactionCode.applicableTaxes', 'childPrices'])

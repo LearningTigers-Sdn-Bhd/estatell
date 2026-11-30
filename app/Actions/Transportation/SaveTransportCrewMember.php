@@ -1,20 +1,20 @@
 <?php
 
-namespace App\Actions\Boats;
+namespace App\Actions\Transportation;
 
 use App\Models\Property;
 use App\Models\TransportCrewMember;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-class SaveBoatCrewMember
+class SaveTransportCrewMember
 {
     /**
-     * Add a crew member to the property, or change one (`$crewMember`): the name, phone and whether they can be picked.
-     * A crew member is never deleted, so old trips keep the name. Logs `boat_crew_member.created` or
-     * `boat_crew_member.updated`. See docs/24-transportation/01-boat-settings.md#crew-tab.
+     * Add a person to the property's crew list (skippers, boat crew and drivers), or change one (`$crewMember`). A crew
+     * member is never deleted, so the runs they worked keep their name; turning them off hides them from the pickers.
+     * Logs `transport_crew.created` or `transport_crew.updated`. See docs/24-transportation/07-transportation.md#settings.
      *
-     * @param  array{name: string, phone: ?string, active: bool}  $attributes
+     * @param  array{name: string, phone: ?string, works_for: ?string, active: bool}  $attributes
      */
     public function __invoke(User $actor, Property $property, array $attributes, ?TransportCrewMember $crewMember = null): TransportCrewMember
     {
@@ -22,7 +22,7 @@ class SaveBoatCrewMember
             $crewMember ??= new TransportCrewMember;
             $crewMember->fill($attributes);
             $crewMember->property_id = $property->id;
-            $event = $crewMember->exists ? 'boat_crew_member.updated' : 'boat_crew_member.created';
+            $event = $crewMember->exists ? 'transport_crew.updated' : 'transport_crew.created';
             $crewMember->save();
 
             activity()
@@ -30,7 +30,7 @@ class SaveBoatCrewMember
                 ->causedBy($actor)
                 ->event($event)
                 ->withProperties(['property_id' => $property->id, 'name' => $crewMember->name])
-                ->log($event === 'boat_crew_member.created' ? 'Boat crew member added' : 'Boat crew member updated');
+                ->log($event === 'transport_crew.created' ? 'Crew member added' : 'Crew member updated');
 
             return $crewMember;
         });

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Boats;
+namespace App\Http\Requests\Transportation;
 
 use App\Models\Property;
 use App\Models\TransportCrewMember;
@@ -10,8 +10,11 @@ use Illuminate\Foundation\Http\FormRequest;
 use Propaganistas\LaravelPhone\PhoneNumber;
 use Propaganistas\LaravelPhone\Rules\Phone;
 
-/** Add or change a crew member on the Crew tab. */
-class BoatCrewMemberRequest extends FormRequest
+/**
+ * Add or change a person on Settings › Transportation › Crew. An empty `works_for` means own staff. The phone is stored
+ * as E.164; a number with no country code is read as one of the property's country.
+ */
+class TransportCrewMemberRequest extends FormRequest
 {
     /**
      * The `can:settings.manage` route middleware authorizes this request.
@@ -28,7 +31,7 @@ class BoatCrewMemberRequest extends FormRequest
         $this->merge([
             'name' => trim((string) $this->input('name')),
             'phone' => filled($this->input('phone')) ? trim((string) $this->input('phone')) : null,
-            // The Dialog has no Available switch, so an edit that sends none keeps the person's own state.
+            'works_for' => filled($this->input('works_for')) ? trim((string) $this->input('works_for')) : null,
             'active' => $this->boolean('active', $crewMember instanceof TransportCrewMember ? $crewMember->active : true),
         ]);
     }
@@ -59,18 +62,20 @@ class BoatCrewMemberRequest extends FormRequest
                 },
             ],
             'phone' => ['nullable', 'string', 'max:30', (new Phone)->country($this->phoneRegion())->international()],
+            'works_for' => ['nullable', 'string', 'max:60'],
             'active' => ['boolean'],
         ];
     }
 
     /**
-     * @return array{name: string, phone: ?string, active: bool}
+     * @return array{name: string, phone: ?string, works_for: ?string, active: bool}
      */
     public function crewMemberAttributes(): array
     {
         return [
             'name' => (string) $this->validated('name'),
             'phone' => filled($this->validated('phone')) ? (new PhoneNumber((string) $this->validated('phone'), $this->phoneRegion()))->formatE164() : null,
+            'works_for' => $this->validated('works_for'),
             'active' => (bool) $this->validated('active'),
         ];
     }

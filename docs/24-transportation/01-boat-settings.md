@@ -46,32 +46,27 @@ transport_departure_crew  id, transport_departure_id → transport_departures (c
 
 ## Where it lives
 
-- Settings sidebar, **Property** group, after Printing: **Boats** (icon `ship`). `SettingsNavigation` adds it only when the feature is on and the user has `settings.manage`.
-- One page with four link tabs (`TabLinks`), each with its own URL: **Departures**, **Fares**, **Boats** and **Crew**.
+- Since step 9a: Settings › **Transportation** (icon `ship`), with the Departures and Fares tabs for boats. The Boats and Crew tabs moved to the shared [Vehicles and Crew](07-transportation.md#settings) tabs. `SettingsNavigation` adds the item only when the feature has a mode and the user has `settings.manage`.
+- Each tab has its own URL. The Departures and Fares URLs below are unchanged.
 
 ## Routes
 
 All need `settings.manage` and the `Boats` feature.
 
-| Route                                                    | Name                                | Purpose                        |
-| -------------------------------------------------------- | ----------------------------------- | ------------------------------ |
-| `GET /p/{code}/settings/boats`                           | `settings.boats`                    | Redirects to Departures        |
-| `GET /p/{code}/settings/boats/departures`                | `settings.boats.departures.index`   | Departures tab                 |
-| `POST /p/{code}/settings/boats/departures`               | `settings.boats.departures.store`   | Add a departure                |
-| `PUT /p/{code}/settings/boats/departures/{departure}`    | `settings.boats.departures.update`  | Edit, and the Available switch |
-| `DELETE /p/{code}/settings/boats/departures/{departure}` | `settings.boats.departures.destroy` | Delete a departure never used  |
-| `GET /p/{code}/settings/boats/fares`                     | `settings.boats.fares.index`        | Fares tab                      |
-| `POST /p/{code}/settings/boats/fares`                    | `settings.boats.fares.store`        | Add a fare                     |
-| `PUT /p/{code}/settings/boats/fares/{chargeItem}`        | `settings.boats.fares.update`       | Edit, and the Available switch |
-| `PUT /p/{code}/settings/boats/charter`                   | `settings.boats.charter`            | Charter charge (Fares tab)     |
-| `GET /p/{code}/settings/boats/boats`                     | `settings.boats.boats.index`        | Boat list tab                  |
-| `POST /p/{code}/settings/boats/boats`                    | `settings.boats.boats.store`        | Add a boat                     |
-| `PUT /p/{code}/settings/boats/boats/{boat}`              | `settings.boats.boats.update`       | Edit, and the Available switch |
-| `GET /p/{code}/settings/boats/crew`                      | `settings.boats.crew.index`         | Crew tab                       |
-| `POST /p/{code}/settings/boats/crew`                     | `settings.boats.crew.store`         | Add a crew member              |
-| `PUT /p/{code}/settings/boats/crew/{crewMember}`         | `settings.boats.crew.update`        | Edit, and the Available switch |
+| Route                                                    | Name                                | Purpose                                                                   |
+| -------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------- |
+| `GET /p/{code}/settings/boats`                           | `settings.boats`                    | Redirects to Departures                                                   |
+| `GET /p/{code}/settings/boats/departures`                | `settings.boats.departures.index`   | Departures tab                                                            |
+| `POST /p/{code}/settings/boats/departures`               | `settings.boats.departures.store`   | Add a departure                                                           |
+| `PUT /p/{code}/settings/boats/departures/{departure}`    | `settings.boats.departures.update`  | Edit, and the Available switch                                            |
+| `DELETE /p/{code}/settings/boats/departures/{departure}` | `settings.boats.departures.destroy` | Delete a departure never used                                             |
+| `GET /p/{code}/settings/boats/fares`                     | `settings.boats.fares.index`        | Fares tab                                                                 |
+| `POST /p/{code}/settings/boats/fares`                    | `settings.boats.fares.store`        | Add a fare                                                                |
+| `PUT /p/{code}/settings/boats/fares/{chargeItem}`        | `settings.boats.fares.update`       | Edit, and the Available switch                                            |
+| `PUT /p/{code}/settings/boats/charter`                   | `settings.boats.charter`            | Charter charge (Fares tab)                                                |
+| `GET /p/{code}/settings/boats/boats`, `…/boats/crew`     | `settings.boats.boats`, `.crew`     | Old links: redirect to [Vehicles and Crew](07-transportation.md#settings) |
 
-`{chargeItem}` on the fare routes must be a Transport charge item of the property, or the route returns 404. `{boat}` and `{crewMember}` of another property are a 404.
+`{chargeItem}` on the fare routes must be a Transport charge item of the property, or the route returns 404.
 
 ## Departures tab
 
@@ -290,63 +285,11 @@ Boats never write `charge_items` directly. Both Actions live in `app/Actions/Boa
 
 ## Boat list tab
 
-`BoatController` (`settings.manage`): the boats the property runs, picked for each [sailing](04-sailings.md) on the Boat Trips board.
-
-Boats are the rows of `transport_vehicles` with mode `boat` (since 2026-11-30, see [Transportation](07-transportation.md#data-model)). `Property::boats()` returns them.
-
-```
-transport_vehicles  id, property_id, mode (boat | road), name (≤ 60, unique per property and mode ignoring case),
-                    registration (nullable, ≤ 30), seats int null, active (default true), timestamps
-                    CHECK seats IS NULL OR seats > 0
-```
-
-```
-Settings › Boats
- Departures  Fares  [ Boat list ]  Crew
-
-Boats                                                         [+ Add boat]
- Available  Name            Registration   Seats
- [●  ]      MV Sand Bay 1   SA10716        20      ✎
- [●  ]      MV Sand Bay 2   SA10822        12      ✎
- [  ○]      MV Old Ferry    SA09001        —       ✎   (muted)
-```
-
-- A data table sorted by name. Unavailable rows stay in place and are muted.
-- The first column is the **Available** switch, as on Departures. It sends the row with the new `active` value at once. Toast: "MV Sand Bay 2 is available." or "… is unavailable." An unavailable boat leaves the pickers; sailings that already use it keep it and still show its name.
-- **Seats** is the boat's own limit. It counts on the Boat Trips board when a departure runs more than one boat ([Seats](04-sailings.md#seats)). "—" for no limit.
-- **Add boat** and ✎ open a Dialog (`FormOverlay`, `sm`): Name, Registration (optional), Seats (optional). A new boat starts available. The switch is only on the table.
-- `SaveBoat` adds or changes a boat and logs `boat.created` or `boat.updated`. A boat is never deleted; turn it off instead.
-- Empty state: "No boats yet. Add the boats you run, so the Boat Trips board can name the boat of each sailing."
+Moved to Settings › Transportation › [Vehicles](07-transportation.md#vehicles) in step 9a. Boats are the vehicles with mode Boat.
 
 ## Crew tab
 
-`BoatCrewController` (`settings.manage`): the people who run the boats. Crew members are names, not staff users: they do not sign in.
-
-Crew members are rows of `transport_crew`, one list with the drivers (since 2026-11-30, see [Transportation](07-transportation.md#data-model)). The Crew tab and the Drivers tab show the same people.
-
-```
-transport_crew   id, property_id, name (≤ 60, unique per property ignoring case),
-                 phone (nullable, ≤ 30), works_for (nullable, ≤ 60), active (default true), timestamps
-```
-
-```
-Settings › Boats
- Departures  Fares  Boats  [ Crew ]
-
-Crew                                                          [+ Add crew]
- Available  Name     Phone
- [●  ]      Awang    012-345 6789   ✎
- [●  ]      Daus     —              ✎
- [●  ]      Din      013-222 1111   ✎
- [  ○]      Razak    —              ✎   (muted)
-```
-
-- The same table, switch and Dialog as the Boat list tab: Name and Phone (optional). Toast: "Din is available." or "… is unavailable."
-- Phone uses the shared phone field with a country picker. A number without a country code is read as a number of the property's country and saved in E.164 form (`+60132221111`).
-- On both tabs, an empty list keeps the table header and shows the empty state in the table.
-- Who is **in charge** is set per departure and per sailing, not on the crew member, because the skipper of one trip can be the assistant on another.
-- `SaveBoatCrewMember` adds or changes a crew member and logs `boat_crew_member.created` or `boat_crew_member.updated`. A crew member is never deleted; turn them off instead, so old sailings keep the name.
-- Empty state: "No crew yet. Add the people who run your boats, then pick who is in charge of each trip."
+Moved to Settings › Transportation › [Crew](07-transportation.md#crew) in step 9a: one list with the drivers.
 
 ## Build order
 

@@ -4,8 +4,6 @@ use App\Enums\PermissionEnum;
 use App\Http\Controllers\Accounting\AccountingSettingsController;
 use App\Http\Controllers\AiAssistant\AiAssistantSettingsController;
 use App\Http\Controllers\ApiAccess\KioskController;
-use App\Http\Controllers\Boats\BoatController;
-use App\Http\Controllers\Boats\BoatCrewController;
 use App\Http\Controllers\Boats\BoatDepartureController;
 use App\Http\Controllers\Boats\BoatFareController;
 use App\Http\Controllers\BookingEngine\BookingApiController;
@@ -57,9 +55,9 @@ use App\Http\Controllers\Staff\StaffInvitationController;
 use App\Http\Controllers\Staff\StaffRoleController;
 use App\Http\Controllers\Staff\StaffStatusController;
 use App\Http\Controllers\Staff\StaffTemporaryPasswordController;
-use App\Http\Controllers\Transfers\TransferDriverController;
 use App\Http\Controllers\Transfers\TransferRouteController;
-use App\Http\Controllers\Transfers\TransferVehicleController;
+use App\Http\Controllers\Transportation\TransportCrewController;
+use App\Http\Controllers\Transportation\TransportVehicleController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('settings')->name('settings.')->group(function () {
@@ -189,16 +187,9 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::put('{boatDeparture}', [BoatDepartureController::class, 'update'])->name('update');
             Route::delete('{boatDeparture}', [BoatDepartureController::class, 'destroy'])->name('destroy');
         });
-        Route::prefix('boats/boats')->name('boats.boats.')->group(function () {
-            Route::get('/', [BoatController::class, 'index'])->name('index');
-            Route::post('/', [BoatController::class, 'store'])->name('store');
-            Route::put('{boat}', [BoatController::class, 'update'])->name('update');
-        });
-        Route::prefix('boats/crew')->name('boats.crew.')->group(function () {
-            Route::get('/', [BoatCrewController::class, 'index'])->name('index');
-            Route::post('/', [BoatCrewController::class, 'store'])->name('store');
-            Route::put('{crewMember}', [BoatCrewController::class, 'update'])->name('update');
-        });
+        // Old links: the boats and crew moved to Settings › Transportation in step 9a.
+        Route::get('boats/boats', [TransportVehicleController::class, 'redirectToIndex'])->name('boats.boats');
+        Route::get('boats/crew', [TransportCrewController::class, 'redirectToIndex'])->name('boats.crew');
         Route::put('boats/charter', [BoatFareController::class, 'charter'])->name('boats.charter');
         Route::prefix('boats/fares')->name('boats.fares.')->group(function () {
             Route::get('/', [BoatFareController::class, 'index'])->name('index');
@@ -227,15 +218,22 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::post('/', [TransferRouteController::class, 'store'])->name('store');
             Route::put('{transferRoute}', [TransferRouteController::class, 'update'])->name('update');
         });
-        Route::prefix('transfers/vehicles')->name('transfers.vehicles.')->group(function () {
-            Route::get('/', [TransferVehicleController::class, 'index'])->name('index');
-            Route::post('/', [TransferVehicleController::class, 'store'])->name('store');
-            Route::put('{transferVehicle}', [TransferVehicleController::class, 'update'])->name('update');
+        // Old links: the vehicles and drivers moved to Settings › Transportation in step 9a.
+        Route::get('transfers/vehicles', [TransportVehicleController::class, 'redirectToIndex'])->name('transfers.vehicles');
+        Route::get('transfers/drivers', [TransportCrewController::class, 'redirectToIndex'])->name('transfers.drivers');
+    });
+
+    Route::middleware(['transportation', 'can:'.PermissionEnum::SettingsManage->value])->prefix('transportation')->name('transportation')->scopeBindings()->group(function () {
+        Route::get('/', [TransportVehicleController::class, 'redirectToFirstTab']);
+        Route::prefix('vehicles')->name('.vehicles.')->group(function () {
+            Route::get('/', [TransportVehicleController::class, 'index'])->name('index');
+            Route::post('/', [TransportVehicleController::class, 'store'])->name('store');
+            Route::put('{vehicle}', [TransportVehicleController::class, 'update'])->name('update');
         });
-        Route::prefix('transfers/drivers')->name('transfers.drivers.')->group(function () {
-            Route::get('/', [TransferDriverController::class, 'index'])->name('index');
-            Route::post('/', [TransferDriverController::class, 'store'])->name('store');
-            Route::put('{transferDriver}', [TransferDriverController::class, 'update'])->name('update');
+        Route::prefix('crew')->name('.crew.')->group(function () {
+            Route::get('/', [TransportCrewController::class, 'index'])->name('index');
+            Route::post('/', [TransportCrewController::class, 'store'])->name('store');
+            Route::put('{crewMember}', [TransportCrewController::class, 'update'])->name('update');
         });
     });
 
