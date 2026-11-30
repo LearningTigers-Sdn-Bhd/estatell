@@ -15,7 +15,7 @@ use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionCategory;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\BoatTripAddOn;
 use App\Models\BusinessDate;
@@ -60,7 +60,7 @@ function fareTripSetup(): array
     $property = $owner->property;
     PropertySetting::factory()->for($property)->create(['currency' => 'MYR']);
     BusinessDate::factory()->for($property)->create(['date' => '2026-10-10']);
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
 
     $fare = fareMakeItem($property, 'Speedboat', '35.00');
     $child = PropertyAgeGroup::factory()->for($property)->create(['label' => 'Child', 'min_age' => 4, 'max_age' => 11]);
@@ -308,7 +308,7 @@ function fareBookingSetup(): array
     $user = User::factory()->withRole(DefaultRoleEnum::Owner)->create();
     $property = $user->property;
     PropertySetting::factory()->for($property)->create();
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
 
     $roomType = RoomType::factory()->for($property)->create();
     Room::factory()->for($property)->create(['room_type_id' => $roomType->id, 'number' => '101']);

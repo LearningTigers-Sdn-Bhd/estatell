@@ -18,7 +18,8 @@ use App\Enums\PermissionEnum;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
 use App\Enums\TransportDirection;
-use App\Features\Transfers;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Http\Requests\Concerns\ValidatesRemarks;
 use App\Http\Requests\Guests\GuestProfileRules;
 use App\Http\Requests\Transfers\TransferPickRules;
@@ -34,7 +35,6 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
-use Laravel\Pennant\Feature;
 use LogicException;
 
 class StoreBookingRequest extends FormRequest
@@ -392,7 +392,7 @@ class StoreBookingRequest extends FormRequest
      */
     private function transfers(): array
     {
-        if (! Feature::for($this->property())->active(Transfers::class)) {
+        if (! Transportation::allows($this->property(), TransportMode::Road)) {
             return [];
         }
 

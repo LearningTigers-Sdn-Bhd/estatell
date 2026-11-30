@@ -17,7 +17,8 @@ use App\Enums\FolioType;
 use App\Enums\PaymentMethodType;
 use App\Enums\PaymentPurpose;
 use App\Enums\TransportDirection;
-use App\Features\Boats;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Models\BookingSource;
 use App\Models\Folio;
 use App\Models\Guest;
@@ -28,7 +29,6 @@ use App\Models\User;
 use App\Services\NightAudit\CurrentBusinessDate;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Laravel\Pennant\Feature;
 
 /**
  * Import the planned rows of an arrival file, all or nothing. See docs/12-reservations/13-arrival-import.md.
@@ -84,7 +84,7 @@ class ImportArrivals
             return ArrivalImportResult::refused(ArrivalImportResult::REFUSAL_NO_OLD_SYSTEM_METHOD);
         }
 
-        $hasBoats = Feature::for($property)->active(Boats::class);
+        $hasBoats = Transportation::allows($property, TransportMode::Boat);
         $businessDate = $this->currentBusinessDate->date($property);
 
         try {

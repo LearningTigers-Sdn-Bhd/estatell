@@ -6,8 +6,9 @@ use App\Data\Concierge\ConciergePlanData;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\TransferMode;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Features\Facilities;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\FacilityBooking;
 use App\Models\ReservationUnit;
 use App\Models\UnitTransfer;
@@ -30,7 +31,7 @@ class ConciergePlans
         $property = $stay->property;
         $plans = [];
 
-        if (Feature::for($property)->active(Transfers::class)) {
+        if (Transportation::allows($property, TransportMode::Road)) {
             $transfers = UnitTransfer::query()
                 ->where('reservation_unit_id', $stay->id)
                 ->with('transferRoute')

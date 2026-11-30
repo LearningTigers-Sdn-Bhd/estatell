@@ -3,7 +3,7 @@
 use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\TransactionCategory;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
@@ -18,7 +18,7 @@ use Spatie\Activitylog\Models\Activity;
 function boatFareEnable(Property $property): void
 {
     PropertySetting::factory()->for($property)->create(['currency' => 'MYR']);
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
 }
 
 /** A Transport fare, priced per guest, with the given attributes. */

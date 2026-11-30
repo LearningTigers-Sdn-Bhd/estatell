@@ -3,14 +3,14 @@
 namespace App\Actions\Boats;
 
 use App\Enums\TransportDirection;
-use App\Features\Boats;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Models\UnitBoatTrip;
 use App\Models\User;
 use App\Services\Boats\BoatTripAccess;
 use Illuminate\Support\Facades\DB;
-use Laravel\Pennant\Feature;
 
 class ClearBoatTrip
 {
@@ -28,7 +28,7 @@ class ClearBoatTrip
     {
         $property = Property::query()->findOrFail($unit->property_id);
 
-        if (! Feature::for($property)->active(Boats::class)) {
+        if (! Transportation::allows($property, TransportMode::Boat)) {
             return BoatTripResult::refused(BoatTripResult::REFUSAL_BOATS_OFF);
         }
 

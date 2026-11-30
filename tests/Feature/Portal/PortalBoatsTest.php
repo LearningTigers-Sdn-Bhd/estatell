@@ -6,7 +6,7 @@ use App\Enums\CompanyStatus;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Reservation;
@@ -29,7 +29,7 @@ function portalBoatSetup(): array
 {
     Notification::fake();
     $setup = portalBookingSetup();
-    Feature::for($setup['property'])->activate(Boats::class);
+    Feature::for($setup['property'])->activate(Transportation::class, ['boat']);
     TransactionCode::factory()->for($setup['property'])->system(SystemTransactionCode::RoomRevenue)->create();
     $setup['fare'] = ChargeItem::factory()->for($setup['property'])->create(['name' => 'Jetty', 'default_amount' => '10.00', 'charging_unit' => ChargingUnit::PerGuest]);
     $setup['in'] = BoatDeparture::factory()->for($setup['property'])->create(['direction' => TransportDirection::In, 'leaves_at' => '10:00', 'arrives_at' => '10:30', 'charge_item_id' => $setup['fare']->id]);
@@ -79,7 +79,7 @@ test('charter and own boat need a time, and a booking without one says so', func
 
 test('boats are ignored at a property that does not use them', function () {
     $setup = portalBoatSetup();
-    Feature::for($setup['property'])->deactivate(Boats::class);
+    Feature::for($setup['property'])->deactivate(Transportation::class);
 
     $this->actingAs($setup['portalUser'])->get(route('portal.bookings.create', $setup['property']))
         ->assertInertia(fn (Assert $page) => $page->where('boatDepartures', []));

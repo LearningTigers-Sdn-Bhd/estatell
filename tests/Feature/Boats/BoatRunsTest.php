@@ -2,7 +2,7 @@
 
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
@@ -22,7 +22,7 @@ function boatRunsSetup(): array
     $owner = User::factory()->owner()->create();
     $property = $owner->property;
     PropertySetting::factory()->for($property)->create(['currency' => 'MYR']);
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
     $departure = BoatDeparture::factory()->for($property)->create(['direction' => TransportDirection::In, 'leaves_at' => '09:00', 'arrives_at' => '09:45', 'pickup_point' => 'Jetty Pelancongan']);
 
     return ['owner' => $owner, 'property' => $property, 'departure' => $departure];

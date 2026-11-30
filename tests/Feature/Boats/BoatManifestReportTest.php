@@ -1,5 +1,7 @@
 <?php
 
+use App\Features\Transportation;
+
 require_once __DIR__.'/../Support/ReportSetup.php';
 
 use App\Actions\Boats\SetBoatTrip;
@@ -14,7 +16,6 @@ use App\Enums\ReportKey;
 use App\Enums\Tone;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
 use App\Models\BoatDeparture;
 use App\Models\Company;
 use App\Models\Guest;
@@ -58,7 +59,7 @@ function manifestSetup(DefaultRoleEnum $role = DefaultRoleEnum::Manager, bool $f
     [$user, $property] = reportSetup($role);
 
     if ($featureOn) {
-        Feature::for($property)->activate(Boats::class);
+        Feature::for($property)->activate(Transportation::class, ['boat']);
     }
 
     return [$user, $property];
@@ -367,7 +368,7 @@ test('the board, its export and the column layout are hidden and 404 while the B
     $this->actingAs($owner)->post("/p/{$property->code}/reports/boat-manifest/pdf", ['date' => '2026-10-20'])->assertNotFound();
     $this->actingAs($owner)->put("/p/{$property->code}/reports/boat-manifest/layout", [])->assertNotFound();
 
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
     $owner = User::find($owner->id);
 
     $titles = collect(app(FrontDeskNavigation::class)->groups($property, $owner))

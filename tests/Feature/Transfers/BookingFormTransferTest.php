@@ -4,7 +4,7 @@ use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\TransferMode;
 use App\Enums\TransportDirection;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\ChargeItem;
 use App\Models\Guest;
 use App\Models\PropertySetting;
@@ -35,7 +35,7 @@ function bookingTransferSetup(): array
     $user = User::factory()->withRole(DefaultRoleEnum::Owner)->create();
     $property = $user->property;
     PropertySetting::factory()->for($property)->create();
-    Feature::for($property)->activate(Transfers::class);
+    Feature::for($property)->activate(Transportation::class, ['road']);
     $roomType = RoomType::factory()->for($property)->create();
     Room::factory()->for($property)->count(2)->create(['room_type_id' => $roomType->id]);
     $plan = RatePlan::factory()->for($property)->create();
@@ -122,7 +122,7 @@ test('the transfer fields are checked, and ignored while the Transfers feature i
     $this->get(route('reservations.new', $setup['property']->code))
         ->assertInertia(fn ($page) => $page->where('transferRoutes.0.name', 'Airport to lodge'));
 
-    Feature::for($setup['property'])->deactivate(Transfers::class);
+    Feature::for($setup['property'])->deactivate(Transportation::class);
 
     $this->post($url, bookingTransferBody($setup, [
         'transfer_in' => ['mode' => 'shared', 'transfer_route_id' => $setup['in']->id, 'pickup_time' => '14:35'],

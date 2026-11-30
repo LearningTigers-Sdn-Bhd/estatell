@@ -22,8 +22,8 @@ use App\Enums\CompanyStatus;
 use App\Enums\FolioStatus;
 use App\Enums\FolioType;
 use App\Enums\SellUnit;
-use App\Features\Boats;
-use App\Features\Transfers;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Models\BookingSource;
 use App\Models\ChargeItem;
 use App\Models\Company;
@@ -41,7 +41,6 @@ use App\Services\Rates\RestrictionCheck;
 use App\Services\Reservations\AutoAddOns;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
-use Laravel\Pennant\Feature;
 
 class CreatePortalReservation
 {
@@ -231,7 +230,7 @@ class CreatePortalReservation
     private function bookingData(Company $company, BookingSource $source, NewPortalBookingData $data, array $roomTypes): array
     {
         $addOns = $this->autoAddOns->forUnit($company->property);
-        $boatTrips = Feature::for($company->property)->active(Boats::class) ? $data->boatTrips : [];
+        $boatTrips = Transportation::allows($company->property, TransportMode::Boat) ? $data->boatTrips : [];
         $units = [];
         $lineOfUnit = [];
         $guests = [];
@@ -273,7 +272,7 @@ class CreatePortalReservation
             externalReference: filled($data->externalReference) ? trim((string) $data->externalReference) : null,
             groupName: filled($data->groupName) ? trim((string) $data->groupName) : null,
             companyId: $company->id,
-            transfers: Feature::for($company->property)->active(Transfers::class) ? $data->transfers : [],
+            transfers: Transportation::allows($company->property, TransportMode::Road) ? $data->transfers : [],
         ), $lineOfUnit];
     }
 

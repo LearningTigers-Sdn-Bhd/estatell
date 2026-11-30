@@ -10,8 +10,9 @@ use App\Enums\CompanyStatus;
 use App\Enums\PortalCancelMode;
 use App\Enums\StayType;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\Company;
 use App\Models\Property;
 use App\Models\Reservation;
@@ -23,7 +24,6 @@ use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Laravel\Pennant\Feature;
 
 /**
  * Reads the bookings of one company at one property for the portal. Every query is scoped by the property and the
@@ -124,7 +124,7 @@ class PortalBookings
      */
     public function boatDepartures(Property $property): array
     {
-        return Feature::for($property)->active(Boats::class) ? $this->formOptions->boatDepartures($property) : [];
+        return Transportation::allows($property, TransportMode::Boat) ? $this->formOptions->boatDepartures($property) : [];
     }
 
     /**
@@ -135,7 +135,7 @@ class PortalBookings
      */
     public function boatSetup(Company $company, Reservation $reservation, Property $property): array
     {
-        if (! Feature::for($property)->active(Boats::class)) {
+        if (! Transportation::allows($property, TransportMode::Boat)) {
             return [];
         }
 

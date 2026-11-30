@@ -2,7 +2,8 @@
 
 use App\Enums\TransferMode;
 use App\Enums\TransportDirection;
-use App\Features\Transfers;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Models\TransferRoute;
 use App\Models\UnitTransfer;
 use Laravel\Pennant\Feature;
@@ -470,7 +471,7 @@ test('the arrivals rows cost the same number of queries however many bookings fi
 
 test('with Transfers on, Pick-up and Drop-off show the road transfers of the room, and are hidden by default', function () {
     [, $property] = reportSetup();
-    Feature::for($property)->activate(Transfers::class);
+    Feature::for($property)->activate(Transportation::class, ['road']);
     $unit = arrivingUnit($property);
     $place = fn (string $where, bool $out = false): TransferRoute => TransferRoute::factory()->for($property)->when($out, fn ($factory) => $factory->out())->create(['place' => $where]);
     UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $unit->id, 'transfer_route_id' => $place('Sandakan Airport')->id, 'pickup_time' => '10:30', 'flight_number' => 'AK 6231', 'charge_type' => TransferMode::Shared]);
@@ -482,5 +483,5 @@ test('with Transfers on, Pick-up and Drop-off show the road transfers of the roo
 
     expect($cells[$unit->id]->cells())->toMatchArray(['pick_up' => '10:30 · Sandakan Airport · AK 6231 · Shared', 'drop_off' => '08:00 · Sepilok jetty · In package'])
         ->and(collect($rows)->reject(fn ($row) => $row->key === $unit->id)->first()->cells())->toMatchArray(['pick_up' => '', 'drop_off' => ''])
-        ->and(collect(ReportKey::Arrivals->columns())->whereIn('key', ['pick_up', 'drop_off'])->every(fn ($column) => ! $column->defaultVisible && $column->feature === Transfers::class))->toBeTrue();
+        ->and(collect(ReportKey::Arrivals->columns())->whereIn('key', ['pick_up', 'drop_off'])->every(fn ($column) => ! $column->defaultVisible && $column->transportMode === TransportMode::Road))->toBeTrue();
 });

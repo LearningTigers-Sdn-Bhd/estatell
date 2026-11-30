@@ -7,7 +7,7 @@ use App\Enums\BoatMode;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\BusinessDate;
 use App\Models\Property;
@@ -38,7 +38,7 @@ function bulkTripFixture(bool $featureOn = true): array
     BusinessDate::factory()->for($property)->create(['date' => '2026-10-10']);
 
     if ($featureOn) {
-        Feature::for($property)->activate(Boats::class);
+        Feature::for($property)->activate(Transportation::class, ['boat']);
     }
 
     $reservation = Reservation::factory()->create(['property_id' => $property->id]);
@@ -208,7 +208,7 @@ test('the set boats route checks the shape of a scheduled trip and needs the man
         ->put($url, ['units' => [['unit_id' => $fixture['first']->id, 'in' => ['mode' => 'charter', 'time' => '10:30']]]])
         ->assertForbidden();
 
-    Feature::for($fixture['property'])->deactivate(Boats::class);
+    Feature::for($fixture['property'])->deactivate(Transportation::class);
 
     $this->actingAs($fixture['owner'])
         ->put($url, ['units' => [['unit_id' => $fixture['first']->id, 'in' => ['mode' => 'charter', 'time' => '10:30']]]])

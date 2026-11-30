@@ -4,8 +4,8 @@ use App\Enums\DefaultRoleEnum;
 use App\Enums\PlatformFeature;
 use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
-use App\Features\Boats;
 use App\Features\BookingEngine;
+use App\Features\Transportation;
 use App\Models\Partner;
 use App\Models\Property;
 use App\Models\PropertyBookingSite;
@@ -283,7 +283,7 @@ test('the Overview shows the property figures, counting only what is not archive
     Reservation::factory()->for($property)->create(['created_at' => now()->subDays(5), 'created_by' => $staff->id]);
     Reservation::factory()->for($property)->create(['created_at' => now()->subDays(40), 'created_by' => $staff->id]);
     Reservation::factory()->for($other)->create(['created_at' => now()->subDay()]);
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
 
     $this->actingAs($this->admin)
         ->get(route('admin.properties.show', $property->code))

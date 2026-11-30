@@ -12,7 +12,7 @@ Built like [Boats](../24-transportation/01-boat-settings.md), but on its own tab
 
 ## Feature flag
 
-- Pennant feature `Transfers` (`App\Features\Transfers`, `#[Name('transfers')]`), off by default. A platform admin turns it on per property on the admin Features tab. `PlatformFeature::Transfers` ("Land transfers") lists it.
+- The Land transfers tick of the `Transportation` feature (mode `road`; see [Transportation](07-transportation.md#feature-flag)). It replaced the `Transfers` feature on 2026-11-30. "The Transfers feature" in these docs means that tick.
 - With the feature off, the settings item, the reservation Transfers tab and the run sheet are hidden, and their routes return 404 (`transfers` middleware, as for Boats). Turning it off keeps all data.
 
 ## Data model

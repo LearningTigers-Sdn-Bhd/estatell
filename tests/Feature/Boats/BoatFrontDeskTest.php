@@ -1,12 +1,13 @@
 <?php
 
+use App\Features\Transportation;
+
 require_once __DIR__.'/../Support/ReportSetup.php';
 
 use App\Enums\PageOrientation;
 use App\Enums\ReportKey;
 use App\Enums\StayType;
 use App\Enums\TransportDirection;
-use App\Features\Boats;
 use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\Reservation;
@@ -31,7 +32,7 @@ function boatDeskSetup(bool $featureOn = true): array
     [$user, $property] = reportSetup();
 
     if ($featureOn) {
-        Feature::for($property)->activate(Boats::class);
+        Feature::for($property)->activate(Transportation::class, ['boat']);
     }
 
     return [$user, $property];
@@ -138,7 +139,7 @@ test('Boat not set keeps the arrivals and departures with no trip in their direc
 
     $this->get("/p/{$property->code}/reports/guest-list?tab=in-house&date=2026-10-10&no_boat=1")->assertInertia(fn (Assert $page) => $page->where('boatNotSet', null));
 
-    Feature::for($property)->deactivate(Boats::class);
+    Feature::for($property)->deactivate(Transportation::class);
 
     $this->get("/p/{$property->code}/reports/guest-list?tab=arrivals&{$query}")->assertInertia(fn (Assert $page) => $page
         ->where('boatNotSet', null)
@@ -170,7 +171,7 @@ test('a saved layout drops the boat column while boats are off and gets it back 
 
     $this->actingAs($user)->put("/p/{$property->code}/reports/arrivals/layout", ['orientation' => 'portrait', 'columns' => $draft($property)])->assertSessionHasNoErrors();
 
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
 
     $keys = array_column($resolver->resolve($property, ReportKey::Arrivals)->columns, 'key');
 
@@ -222,7 +223,7 @@ test('the reservations list sends one boat text per side, Mixed for units that d
         ->and($texts[$none->reservation->reference])->toBe(['—', '—'])
         ->and($texts[$dayUse->reservation->reference])->toBe([null, null]);
 
-    Feature::for($property)->deactivate(Boats::class);
+    Feature::for($property)->deactivate(Transportation::class);
     DB::enableQueryLog();
 
     expect(boatDeskCardTexts($user, $property)[$single->reservation->reference])->toBe([null, null])

@@ -4,15 +4,15 @@ namespace App\Services\Meals;
 
 use App\Data\Meals\MealInclusionData;
 use App\Enums\StayType;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\MealPeriod;
 use App\Models\Property;
 use App\Models\RatePlanInclusion;
 use App\Models\ReservationUnit;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use Laravel\Pennant\Feature;
 
 /**
  * The meals the kitchen must prepare, calculated from the units that are in house, still to arrive or already gone
@@ -54,7 +54,7 @@ class MealCounts
             ->with(['ratePlan.inclusions' => fn ($inclusions) => $inclusions->whereNotNull('meal_period_id')->with('mealPeriod')])
             ->get();
 
-        $trimByTimes = Feature::for($property)->active(Boats::class);
+        $trimByTimes = Transportation::allows($property, TransportMode::Boat);
         $first = $from->toDateString();
         $last = $to->toDateString();
 

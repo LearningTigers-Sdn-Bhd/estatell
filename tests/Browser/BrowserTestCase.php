@@ -24,7 +24,7 @@ use App\Enums\SellUnit;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Enums\WeekendNights;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Company;
@@ -398,7 +398,7 @@ abstract class BrowserTestCase extends TestCase
     protected function enableBoats(): array
     {
         $owner = User::query()->where('email', 'owner@kinabalu-hostel.test')->firstOrFail();
-        Feature::for($this->property)->activate(Boats::class);
+        Feature::for($this->property)->activate(Transportation::class, ['boat']);
 
         $ageGroups = PropertyAgeGroup::query()->where('property_id', $this->property->id)->orderBy('min_age')->get();
         $sst = Tax::query()->where('property_id', $this->property->id)->where('name', 'like', '%SST%')->firstOrFail();

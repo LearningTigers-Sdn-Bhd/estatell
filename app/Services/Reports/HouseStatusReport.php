@@ -16,7 +16,7 @@ use App\Enums\Tone;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Models\Room;
@@ -29,7 +29,6 @@ use App\Services\Reservations\ReservationRoomBox;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Laravel\Pennant\Feature;
 
 /**
  * Every room that needs housekeeping on one date, as Sand Bay's House status sheet: rooms leaving and arriving by boat
@@ -57,7 +56,7 @@ class HouseStatusReport implements HasPrintView, HasSections, HasTotals, Report
         $date = CarbonImmutable::parse($filters->from)->startOfDay();
         $today = $date->toDateString();
         $yesterday = $date->subDay()->toDateString();
-        $boatsOn = Feature::for($property)->active(Boats::class);
+        $boatsOn = Transportation::allows($property, TransportMode::Boat);
 
         $units = ReservationUnit::query()
             ->where('property_id', $property->id)

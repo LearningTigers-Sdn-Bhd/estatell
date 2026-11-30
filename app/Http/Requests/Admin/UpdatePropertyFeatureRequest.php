@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Enums\LockProvider;
+use App\Enums\PlatformFeature;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -16,11 +16,14 @@ class UpdatePropertyFeatureRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var PlatformFeature $feature */
+        $feature = $this->route('feature');
+
         return [
             'active' => ['required', 'boolean'],
-            // Door locks only: which lock providers the property uses. Left out means both.
+            // Features with parts only: the ticked lock providers (Door locks) or modes (Transportation). Left out means every part.
             'providers' => ['nullable', 'array', 'min:1'],
-            'providers.*' => ['string', Rule::enum(LockProvider::class), 'distinct'],
+            'providers.*' => ['string', Rule::in(array_column($feature->choiceOptions() ?? [], 'value')), 'distinct'],
         ];
     }
 }

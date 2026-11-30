@@ -9,7 +9,7 @@ use App\Enums\BookingSourceType;
 use App\Enums\CompanyStatus;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\BookingSource;
 use App\Models\Company;
@@ -24,7 +24,6 @@ use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
-use Laravel\Pennant\Feature;
 use Throwable;
 
 /**
@@ -58,7 +57,7 @@ class ArrivalImportPlanner
         $planIds = $this->formOptions->enteredPlanIds($property);
         $companies = Company::query()->where('property_id', $property->id)->where('status', CompanyStatus::Active)->get()->keyBy(fn (Company $company): string => Str::lower(Str::squish($company->name)));
         $sources = BookingSource::query()->where('property_id', $property->id)->where('is_active', true)->where('type', '!=', BookingSourceType::BookingEngine)->get();
-        $departures = Feature::for($property)->active(Boats::class)
+        $departures = Transportation::allows($property, TransportMode::Boat)
             ? BoatDeparture::query()->where('property_id', $property->id)->where('active', true)->get()
             : null;
 

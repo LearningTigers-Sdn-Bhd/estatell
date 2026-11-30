@@ -10,7 +10,8 @@ use App\Enums\ReportGroup;
 use App\Enums\ReportKey;
 use App\Enums\TabbedReport;
 use App\Enums\TransportDirection;
-use App\Features\Boats;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
@@ -19,7 +20,6 @@ use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Validation\Rule;
-use Laravel\Pennant\Feature;
 use LogicException;
 
 /**
@@ -318,7 +318,7 @@ class ReportFiltersRequest extends FormRequest
 
     private function boatNotSet(): bool
     {
-        return $this->reportKey()->hasBoatNotSetFilter() && $this->boolean('no_boat') && Feature::for($this->property())->active(Boats::class);
+        return $this->reportKey()->hasBoatNotSetFilter() && $this->boolean('no_boat') && Transportation::allows($this->property(), TransportMode::Boat);
     }
 
     /**

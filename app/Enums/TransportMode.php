@@ -27,4 +27,24 @@ enum TransportMode: string
             self::cases(),
         );
     }
+
+    /**
+     * The mode's name as a tick under the Transportation feature on the admin Features tab.
+     */
+    public function featureLabel(): string
+    {
+        return match ($this) {
+            self::Boat => __('Boats'),
+            self::Road => __('Land transfers'),
+        };
+    }
+
+    /** @return list<array{value: string, label: string}> */
+    public static function featureOptions(): array
+    {
+        return array_map(
+            fn (self $mode): array => ['value' => $mode->value, 'label' => $mode->featureLabel()],
+            self::cases(),
+        );
+    }
 }

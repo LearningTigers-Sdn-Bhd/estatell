@@ -4,7 +4,7 @@ use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\TransferMode;
 use App\Features\Facilities;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\Facility;
 use App\Models\FacilityBooking;
 use App\Models\Reservation;
@@ -25,7 +25,8 @@ function conciergePlansSetup(): array
 {
     $setup = conciergeInStaySetup();
     $property = $setup['property'];
-    Feature::for($property)->activate([Transfers::class, Facilities::class]);
+    Feature::for($property)->activate(Transportation::class, ['road']);
+    Feature::for($property)->activate(Facilities::class);
     $route = TransferRoute::factory()->for($property)->out()->create(['place' => 'Sandakan Airport']);
     UnitTransfer::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $setup['unit']->id, 'direction' => 'out', 'transfer_route_id' => $route->id, 'pickup_time' => '11:00', 'flight_number' => 'AK 6232', 'charge_type' => TransferMode::Shared]);
     $safari = Facility::factory()->create(['property_id' => $property->id, 'name' => 'River Safari', 'booked_by' => FacilityBookedBy::Person]);
@@ -65,7 +66,7 @@ it('shows the guest their road transfers and today\'s activities by time, withou
 
 it('shows no plans while the features are off', function () {
     ['token' => $token, 'property' => $property] = conciergePlansSetup();
-    Feature::for($property)->deactivate([Transfers::class, Facilities::class]);
+    Feature::for($property)->deactivate([Transportation::class, Facilities::class]);
 
     $this->get("/c/{$token}")->assertInertia(fn (Assert $page) => $page->where('stay.plans', []));
 });

@@ -7,14 +7,14 @@ use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportTotals;
 use App\Enums\StayType;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Services\Boats\BoatTimeLabel;
 use App\Services\Reservations\ReservationRoomBox;
 use Illuminate\Database\Eloquent\Builder;
-use Laravel\Pennant\Feature;
 
 /**
  * The reservation units that depart in the date range, by departure date. The same units count as in Arrivals: the
@@ -50,7 +50,7 @@ class DeparturesReport implements HasTotals, Report
      */
     public function rows(Property $property, ReportFilters $filters, ?array $rowKeys = null): array
     {
-        $boats = Feature::for($property)->active(Boats::class);
+        $boats = Transportation::allows($property, TransportMode::Boat);
 
         return $this->unitRows->rows(
             $this->query($property, $filters)

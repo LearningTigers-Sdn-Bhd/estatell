@@ -5,11 +5,10 @@ namespace App\Services\Boats;
 use App\Data\Boats\BoatTripData;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\UnitBoatTrip;
-use Laravel\Pennant\Feature;
 
 /**
  * The boat trips that Add unit copies from the reservation's first unit. Reads only. A scheduled trip whose departure
@@ -25,7 +24,7 @@ class CopyableBoatTrips
     {
         $result = ['trips' => [], 'skipped' => []];
 
-        if (! Feature::for($property)->active(Boats::class)) {
+        if (! Transportation::allows($property, TransportMode::Boat)) {
             return $result;
         }
 

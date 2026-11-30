@@ -2,7 +2,7 @@
 
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Property;
@@ -26,7 +26,7 @@ function boatCrewSetup(): array
     $owner = User::factory()->owner()->create();
     $property = $owner->property;
     PropertySetting::factory()->for($property)->create(['currency' => 'MYR']);
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
 
     return ['owner' => $owner, 'property' => $property];
 }

@@ -4,7 +4,7 @@ use App\Enums\ChargingUnit;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TransferMode;
 use App\Enums\TransportDirection;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\ChargeItem;
 use App\Models\Reservation;
 use App\Models\TransactionCode;
@@ -27,7 +27,7 @@ function portalTransferSetup(): array
 {
     Notification::fake();
     $setup = portalBookingSetup();
-    Feature::for($setup['property'])->activate(Transfers::class);
+    Feature::for($setup['property'])->activate(Transportation::class, ['road']);
     TransactionCode::factory()->for($setup['property'])->system(SystemTransactionCode::RoomRevenue)->create();
     $setup['van'] = ChargeItem::factory()->for($setup['property'])->create(['name' => 'Private van', 'default_amount' => '120.00', 'charging_unit' => ChargingUnit::PerStay]);
     $setup['in'] = TransferRoute::factory()->for($setup['property'])->create(['name' => 'Airport to lodge', 'private_charge_item_id' => $setup['van']->id]);
@@ -66,7 +66,7 @@ test('a route that is turned off refuses the booking with a message for the agen
     portalBook($setup, $body)->assertSessionHasErrors(['form' => 'This transfer route is no longer offered. Pick another or leave it out.']);
     expect(Reservation::query()->exists())->toBeFalse();
 
-    Feature::for($setup['property'])->deactivate(Transfers::class);
+    Feature::for($setup['property'])->deactivate(Transportation::class);
 
     $this->actingAs($setup['portalUser'])->get(route('portal.bookings.create', $setup['property']))
         ->assertInertia(fn (Assert $page) => $page->where('transferRoutes', []));

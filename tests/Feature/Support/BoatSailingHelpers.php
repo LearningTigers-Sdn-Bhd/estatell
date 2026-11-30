@@ -7,7 +7,7 @@ use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
@@ -36,7 +36,7 @@ function sailingSetup(): array
     $property = $owner->property;
     PropertySetting::factory()->for($property)->create(['currency' => 'MYR']);
     BusinessDate::factory()->for($property)->create(['date' => '2026-10-10']);
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
 
     $boat = TransportVehicle::factory()->boat()->for($property)->create(['name' => 'MV Sand Bay 1', 'seats' => 12]);
     $spare = TransportVehicle::factory()->boat()->for($property)->create(['name' => 'MV Sand Bay 2', 'seats' => 8]);

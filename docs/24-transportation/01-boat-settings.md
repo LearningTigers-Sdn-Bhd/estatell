@@ -6,7 +6,7 @@ Island and jetty properties (Perhentian, Redang, Tioman, Semporna) bring guests 
 
 ## Feature flag
 
-- Pennant feature `Boats` (`App\Features\Boats`, `#[Name('boats')]`), off by default. A platform admin turns it on per property on the admin Features tab (see [Feature flags](../01-platform/03-feature-flags.md)). `PlatformFeature::Boats` lists it.
+- The Boats tick of the `Transportation` feature (mode `boat`; see [Transportation](07-transportation.md#feature-flag)). It replaced the `Boats` feature on 2026-11-30. "The Boats feature" in these docs means that tick.
 - With the feature off, the Boats settings item, the boat fields on bookings, the manifest and the meal time rule are hidden or off, and the boat routes return 404. A small `boats` middleware does this, not Pennant's `EnsureFeaturesAreActive`, whose inactive handler is global and is kept for the Channels upsell (see [Feature flags](../01-platform/03-feature-flags.md)).
 - Turning the feature off keeps all boat data. Turning it on again shows it as it was.
 

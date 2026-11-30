@@ -39,9 +39,8 @@ use App\Enums\TransferMode;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
 use App\Features\Facilities;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\BookingSource;
 use App\Models\ChargeItem;
@@ -186,12 +185,8 @@ class DemoOperationsSeeder extends Seeder
             $owner = $this->owner($property);
             $today = app(CurrentBusinessDate::class)->date($property) ?? CarbonImmutable::today();
 
-            Feature::for($property)->activate(Transfers::class);
+            Feature::for($property)->activate(Transportation::class, $setup['boats'] ? [TransportMode::Boat->value, TransportMode::Road->value] : [TransportMode::Road->value]);
             Feature::for($property)->activate(Facilities::class);
-
-            if ($setup['boats']) {
-                Feature::for($property)->activate(Boats::class);
-            }
 
             $segments = $this->segments($property, $owner);
             $companies = $this->companies($property, $owner);

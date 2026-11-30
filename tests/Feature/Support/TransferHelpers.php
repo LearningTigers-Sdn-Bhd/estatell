@@ -3,7 +3,7 @@
 use App\Actions\Transfers\PlaceTransferOnRun;
 use App\Enums\ChargingUnit;
 use App\Enums\UnitStatus;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
 use App\Models\Property;
@@ -30,7 +30,7 @@ function transferFixture(bool $featureOn = true): array
     BusinessDate::factory()->for($property)->create(['date' => '2026-10-10']);
 
     if ($featureOn) {
-        Feature::for($property)->activate(Transfers::class);
+        Feature::for($property)->activate(Transportation::class, ['road']);
     }
 
     $reservation = Reservation::factory()->create(['property_id' => $property->id]);

@@ -20,8 +20,8 @@ use App\Enums\PermissionEnum;
 use App\Enums\RemarkKind;
 use App\Enums\SellUnit;
 use App\Enums\TransportDirection;
-use App\Features\Boats;
-use App\Features\Transfers;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservations\BoatSeatsRequest;
 use App\Http\Requests\Reservations\DayUseOffersRequest;
@@ -63,7 +63,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use Laravel\Pennant\Feature;
 
 class ReservationBookingController extends Controller
 {
@@ -426,9 +425,9 @@ class ReservationBookingController extends Controller
             'marketSegments' => app(MarketSegments::class)->options($property),
             'remarkKinds' => RemarkKind::options(),
             'hasDayUse' => $property->roomTypes()->active()->where('sell_unit', SellUnit::Room)->exists(),
-            'hasBoats' => Feature::for($property)->active(Boats::class),
-            'boatDepartures' => Feature::for($property)->active(Boats::class) ? $options->boatDepartures($property) : [],
-            'transferRoutes' => Feature::for($property)->active(Transfers::class) ? app(ReservationTransfers::class)->routes($property) : [],
+            'hasBoats' => Transportation::allows($property, TransportMode::Boat),
+            'boatDepartures' => Transportation::allows($property, TransportMode::Boat) ? $options->boatDepartures($property) : [],
+            'transferRoutes' => Transportation::allows($property, TransportMode::Road) ? app(ReservationTransfers::class)->routes($property) : [],
             'autoAssignRooms' => (bool) $property->settings?->auto_assign_rooms,
             'currency' => CurrencyData::forProperty($property),
             'canOverrideRestrictions' => $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value),

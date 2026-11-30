@@ -7,16 +7,15 @@ use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportTotals;
 use App\Enums\StayType;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Services\Boats\BoatTimeLabel;
 use App\Services\Reservations\ReservationRoomBox;
 use App\Services\Transfers\TransferLabel;
 use Illuminate\Database\Eloquent\Builder;
-use Laravel\Pennant\Feature;
 
 /**
  * The reservation units that arrive in the date range, by arrival date. Units that hold inventory count: Confirmed
@@ -53,8 +52,8 @@ class ArrivalsReport implements HasTotals, Report
      */
     public function rows(Property $property, ReportFilters $filters, ?array $rowKeys = null): array
     {
-        $boats = Feature::for($property)->active(Boats::class);
-        $transfers = Feature::for($property)->active(Transfers::class);
+        $boats = Transportation::allows($property, TransportMode::Boat);
+        $transfers = Transportation::allows($property, TransportMode::Road);
 
         return $this->unitRows->rows(
             $this->query($property, $filters)

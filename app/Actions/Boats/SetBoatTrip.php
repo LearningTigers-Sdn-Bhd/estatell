@@ -7,7 +7,8 @@ use App\Data\Boats\BoatTripData;
 use App\Data\Reservations\NewAddOnData;
 use App\Enums\BoatMode;
 use App\Enums\TransportDirection;
-use App\Features\Boats;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\BoatTripAddOn;
 use App\Models\Property;
@@ -19,7 +20,6 @@ use App\Services\Boats\DateSailing;
 use App\Services\Boats\DateSailings;
 use App\Services\Boats\SailingTimes;
 use Illuminate\Support\Facades\DB;
-use Laravel\Pennant\Feature;
 
 class SetBoatTrip
 {
@@ -47,7 +47,7 @@ class SetBoatTrip
     {
         $property = Property::query()->findOrFail($unit->property_id);
 
-        if (! Feature::for($property)->active(Boats::class)) {
+        if (! Transportation::allows($property, TransportMode::Boat)) {
             return BoatTripResult::refused(BoatTripResult::REFUSAL_BOATS_OFF);
         }
 

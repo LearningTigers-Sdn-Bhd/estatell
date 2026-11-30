@@ -11,7 +11,7 @@ use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
@@ -44,7 +44,7 @@ function boatTripFixture(bool $featureOn = true): array
     BusinessDate::factory()->for($property)->create(['date' => '2026-10-10']);
 
     if ($featureOn) {
-        Feature::for($property)->activate(Boats::class);
+        Feature::for($property)->activate(Transportation::class, ['boat']);
     }
 
     $reservation = Reservation::factory()->create(['property_id' => $property->id]);
@@ -161,7 +161,7 @@ test('the set refusals write nothing and log nothing', function (callable $arran
         ->and($fixture['unit']->refresh()->arrival_time)->toBe('15:00:00');
 })->with([
     'the feature is off' => [function (array &$f) {
-        Feature::for($f['property'])->deactivate(Boats::class);
+        Feature::for($f['property'])->deactivate(Transportation::class);
     }, 'boats_off'],
     'boat in on a checked in unit' => [function (array &$f) {
         boatTripSetStatus($f['unit'], UnitStatus::CheckedIn);
@@ -241,7 +241,7 @@ test('clearing is refused when the feature is off or the unit is checked out', f
     boatTripSetStatus($fixture['unit'], UnitStatus::CheckedOut);
     expect(app(ClearBoatTrip::class)($fixture['owner'], $fixture['unit']->refresh(), TransportDirection::In)->refusal)->toBe('unit_not_open');
 
-    Feature::for($fixture['property'])->deactivate(Boats::class);
+    Feature::for($fixture['property'])->deactivate(Transportation::class);
     expect(app(ClearBoatTrip::class)($fixture['owner'], $fixture['unit'], TransportDirection::In)->refusal)->toBe('boats_off')
         ->and(UnitBoatTrip::query()->count())->toBe(1);
 });
@@ -374,7 +374,7 @@ test('the trip routes are 404 while the feature is off and refuse staff without 
         ->put(route('reservations.units.boat-trips.set', $params), ['mode' => 'scheduled', 'boat_departure_id' => $fixture['in']->id])
         ->assertNotFound();
 
-    Feature::for($fixture['property'])->activate(Boats::class);
+    Feature::for($fixture['property'])->activate(Transportation::class, ['boat']);
     $housekeeper = User::factory()->withRole(DefaultRoleEnum::Housekeeping)->create();
     $housekeeper->forceFill(['property_id' => $fixture['property']->id])->save();
     $housekeeper->memberships()->create(['property_id' => $fixture['property']->id]);

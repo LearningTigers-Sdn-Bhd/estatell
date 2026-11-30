@@ -17,7 +17,7 @@ Needs the `Boats` feature.
 | Boat manifest | `BoatManifest` | `BoatManifest` service over `unit_transport_legs` | One date | Landscape           | Front desk | `ship` |
 
 - There is no `reports.boat-manifest` page and no sidebar entry. `listedInReportsMenu()` stays false. Its old URL is a 404.
-- The board's export routes and the shared layout routes return 404 when the Boats feature is off (`boats` middleware, `ReportKey::feature()`, `EnsureReportIsAvailable`).
+- The board's export routes and the shared layout routes return 404 when the Boats feature is off (`boats` middleware, `ReportKey::feature()` and `transportMode()`, `EnsureReportIsAvailable`).
 - The rows are not paged and keep their order (sailing time, then sailing id; then Charter, then Own, each by unit time; then jobs by time, last). Each Charter and Own row's time is the unit's `arrival_time` (In) or `departure_time` (Out).
 - **Direction:** Boat in, Boat out, Both, from the board's toggle group. **Both** (`direction=both` or no direction, `ReportFilters::$bothDirections`) lists every sailing of the date in time order, as Sand Bay's sheet does (08:00 out, 09:00 in, 14:30 out…), and each section title starts with "Boat out · " or "Boat in · ".
 

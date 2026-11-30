@@ -8,8 +8,9 @@ use App\Data\Property\CurrencyData;
 use App\Data\Shared\BadgeData;
 use App\Enums\PermissionEnum;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationRemark;
@@ -22,7 +23,6 @@ use App\Services\Staff\GroupProperties;
 use App\Services\Transfers\TransferLabel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
-use Laravel\Pennant\Feature;
 
 /**
  * Reads one reservation of a group property for the group side panel. Only a property of the group the user may open
@@ -57,7 +57,7 @@ class GroupReservationPeek
         }
 
         $canViewGuest = in_array(PermissionEnum::GuestsView->value, $permissions, true);
-        $transfers = Feature::for($property)->active(Transfers::class);
+        $transfers = Transportation::allows($property, TransportMode::Road);
         $reservation = Reservation::query()
             ->where('property_id', $property->id)
             ->with([

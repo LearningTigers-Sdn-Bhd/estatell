@@ -1,5 +1,7 @@
 <?php
 
+use App\Features\Transportation;
+
 require_once __DIR__.'/../Support/MigratedStaySetup.php';
 
 use App\Enums\BookingSourceType;
@@ -7,7 +9,6 @@ use App\Enums\PaymentMethodType;
 use App\Enums\PermissionEnum;
 use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
 use App\Models\BoatDeparture;
 use App\Models\Company;
 use App\Models\Payment;
@@ -192,7 +193,7 @@ test('the import needs folio.manual and the property of the user', function () {
 
 test('boat times become boat trips on a boat property, and an unknown time is a problem', function () {
     $setup = arrivalImportSetup();
-    Feature::for($setup['property'])->activate(Boats::class);
+    Feature::for($setup['property'])->activate(Transportation::class, ['boat']);
     $boatIn = BoatDeparture::factory()->create(['property_id' => $setup['property']->id, 'leaves_at' => '10:30', 'arrives_at' => '11:15']);
     $file = fn (string $remarks): UploadedFile => ezeeArrivalFile([
         ['Res. No' => 'RES600', 'Guest' => 'Ms.SEA', 'Room' => ' 102 - Deluxe Room (King)', 'Rate(RM)' => '100.00', 'Arrival' => '20/10/2026', 'Departure' => '21/10/2026', 'Nights' => '1', 'Reservation Remarks' => $remarks],

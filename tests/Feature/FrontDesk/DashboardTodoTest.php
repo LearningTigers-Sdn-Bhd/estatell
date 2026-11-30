@@ -2,7 +2,7 @@
 
 use App\Enums\HousekeepingStatus;
 use App\Enums\PermissionEnum;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BusinessDate;
 use App\Models\Folio;
 use App\Models\Property;
@@ -132,7 +132,7 @@ test('no boat is feature gated and groups only confirmed arrivals today or tomor
     todoUnit(Property::factory()->live()->create());
 
     expect(collect(app(DashboardTodo::class)->forDate($property, CarbonImmutable::parse('2026-10-14'), $user)->rows)->where('kind', 'boat'))->toHaveCount(0);
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
     $rows = collect(app(DashboardTodo::class)->forDate($property, CarbonImmutable::parse('2026-10-14'), $user)->rows)->where('kind', 'boat')->values();
     expect($rows)->toHaveCount(1)->and($rows[0]->detail)->toBe('2 rooms')->and($rows[0]->when)->toBe('Tomorrow')
         ->and($rows[0]->action->label)->toBe('Set boats')->and($rows[0]->action->icon)->toBe('ship')->and($rows[0]->action->url)->toBe(route('reservations.show', [$property->code, $missing->reservation_id], false));
@@ -173,7 +173,7 @@ test('housekeeping counts active workable rooms from the board and requires its 
 test('todo limits the visible list and keeps a fixed query count as reservations grow', function () {
     [$property, $user] = todoProperty();
     $property->load('settings');
-    Feature::for($property)->deactivate(Boats::class);
+    Feature::for($property)->deactivate(Transportation::class);
     todoUnit($property);
     todoUnit($property);
     $countQueries = function () use ($property, $user): int {

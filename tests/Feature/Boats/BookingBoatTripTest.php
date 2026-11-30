@@ -3,7 +3,7 @@
 use App\Enums\BoatMode;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\TransportDirection;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\Guest;
 use App\Models\Property;
@@ -36,7 +36,7 @@ function boatBookingSetup(): array
     $user = User::factory()->withRole(DefaultRoleEnum::Owner)->create();
     $property = $user->property;
     PropertySetting::factory()->for($property)->create();
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
 
     $roomType = RoomType::factory()->for($property)->create();
     Room::factory()->for($property)->create(['room_type_id' => $roomType->id, 'number' => '101']);
@@ -155,7 +155,7 @@ test('a refused boat in rolls the whole booking back and names the Stay row', fu
 
 test('a boat in while the Boats feature is off is refused on the Stay row', function () {
     $setup = boatBookingSetup();
-    Feature::for($setup['property'])->deactivate(Boats::class);
+    Feature::for($setup['property'])->deactivate(Transportation::class);
 
     $this->actingAs($setup['user'])
         ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'scheduled', 'boat_departure_id' => $setup['in']->id]]))
@@ -265,7 +265,7 @@ test('add unit copies a charter boat out with its time and note', function () {
 test('add unit copies nothing and is not refused while the Boats feature is off', function () {
     $setup = boatBookingSetup();
     $reservation = boatBookingWithBoatIn($setup);
-    Feature::for($setup['property'])->deactivate(Boats::class);
+    Feature::for($setup['property'])->deactivate(Transportation::class);
 
     $this->actingAs($setup['user'])
         ->post(route('reservations.units.store', ['property' => $setup['property']->code, 'reservation' => $reservation->id]), [
@@ -309,7 +309,7 @@ test('the boat seats count the guests of each trip by direction and date', funct
 
 test('the boat seats route is 404 while the Boats feature is off', function () {
     $setup = boatBookingSetup();
-    Feature::for($setup['property'])->deactivate(Boats::class);
+    Feature::for($setup['property'])->deactivate(Transportation::class);
 
     $this->actingAs($setup['user'])
         ->getJson(route('reservations.boat-seats', ['property' => $setup['property']->code]).'?direction=in&date=2026-10-20')

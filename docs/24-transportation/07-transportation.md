@@ -6,7 +6,7 @@ Boats ([01](01-boat-settings.md)–[05](05-boats-board.md)) and [Land transfers]
 
 Transportation is one module on one set of `transport_*` tables. Boats and Land transfers become two **modes** of it.
 
-**Status: planned** (decided with the owner 2026-11-30, on `refactor/transportation`). Built one step per commit; see [Build order](#build-order). Until a step is built, the docs 01–06 describe what runs.
+**Status: in progress, steps 1–8 built** (decided with the owner 2026-11-30, on `refactor/transportation`). Built one step per commit; see [Build order](#build-order). Until a step is built, the docs 01–06 describe what runs.
 
 ## Decisions
 
@@ -24,6 +24,15 @@ Transportation is one module on one set of `transport_*` tables. Boats and Land 
 | 10  | Activities keep their own guides and boats (`facility_guides`, `facility_boats`) for now. Moving them to the shared lists comes with the Facilities redesign.                                                 |
 | 11  | Permissions do not change: `settings.manage` for settings, `reservations.view` and `reservations.manage` for legs, runs and boards.                                                                           |
 | 12  | A **fare** is a Transport charge item, either per guest or once per trip. Each fare picker lists only the fares that fit it, so rate plan inclusions work the same for road as for boat. See [Fares](#fares). |
+
+## Feature flag
+
+Built in step 8.
+
+- Pennant feature `Transportation` (`App\Features\Transportation`, `#[Name('transportation')]`), off by default. Its value lists the modes the property uses, like [Door locks](../27-door-locks/) providers: `["boat"]`, `["road"]` or `["boat", "road"]`.
+- On the admin Features tab it is one switch with two ticks, Boats and Land transfers (`TransportMode::featureLabel()`). Turning it on ticks both; at least one stays ticked. `PlatformFeature::choiceOptions()` gives the ticks and `SetPropertyFeature` stores them, the same path as Door locks.
+- Code asks `Transportation::allows($property, TransportMode::Boat)`. The `boats` and `transfers` middleware, the menus, reports (`ReportKey::transportMode()`, `ReportColumn::$transportMode`) and the booking form check one mode each.
+- The step's migration turns each property's `boats` and `transfers` rows into one `transportation` row and deletes them. A stored `false` does not count as on.
 
 ## Data model
 
@@ -138,7 +147,7 @@ The screens change after the tables, from step 8.
 
 ## Build order
 
-One commit each, on `refactor/transportation`. Steps 3–7g change the data layer only: the screens look the same and the affected tests pass after each one.
+One commit each, on `refactor/transportation`. Steps 3–7g change the data layer only; step 8 changes the admin Features tab only: the screens look the same and the affected tests pass after each one.
 
 | #   | Commit                                                                           | Replaces                                                                                                                                                    |
 | --- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -156,7 +165,7 @@ One commit each, on `refactor/transportation`. Steps 3–7g change the data laye
 | 7e  | `refactor(transportation): one run column on legs and the crew columns`          | Legs' `boat_sailing_id` (into `transport_run_id`); the crew tables' `boat_sailing_id`, `boat_departure_id`, `boat_crew_member_id`. Done                     |
 | 7f  | `refactor(transportation): rename the departure columns`                         | `boat_departure_id` on legs and runs. Done                                                                                                                  |
 | 7g  | `refactor(transportation): rename the vehicle columns`                           | `boat_id` on runs, `default_boat_id` on departures. Done                                                                                                    |
-| 8   | `feat(transportation): one feature with Boats and Land transfers`                | The `Boats` and `Transfers` features                                                                                                                        |
+| 8   | `feat(transportation): one feature with Boats and Land transfers`                | The `Boats` and `Transfers` features. Done                                                                                                                  |
 | 9   | `feat(transportation): Settings › Transportation`                                | Settings › Boats and › Transfers; road routes, route prices, seats and default vehicle, the charter setting, the shared Fares tab and filtered fare pickers |
 | 10  | `feat(transportation): the Today list and Runs board`                            | Boat Trips board, Transfers run sheet and Vans board                                                                                                        |
 | 11  | `feat(transportation): the reservation Transport tab`                            | Boats row, Set boats, Transfers tab; `BoatMode` and `TransferMode` become `TransportChargeType`                                                             |

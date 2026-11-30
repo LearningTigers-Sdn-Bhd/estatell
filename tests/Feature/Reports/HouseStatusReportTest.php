@@ -7,7 +7,7 @@ use App\Enums\ChargingUnit;
 use App\Enums\RoomBlockReason;
 use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\ChargeItem;
 use App\Models\Guest;
@@ -83,7 +83,7 @@ function houseStatusRows(Property $property, string $date = '2026-10-20'): array
 
 test('rooms group by boat time, then boat not set, room move, stay-over and management, with labels and pax', function () {
     [, $property] = reportSetup();
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
     $king = RoomType::factory()->for($property)->create(['name' => 'Deluxe Super King', 'print_label' => 'SKING']);
     $twin = RoomType::factory()->for($property)->create(['name' => 'Standard Twin']);
     foreach (['A05' => $king, 'B01' => $twin, 'C02' => $twin, 'D04' => $twin, 'E01' => $twin, 'E02' => $twin, 'F01' => $twin] as $number => $type) {

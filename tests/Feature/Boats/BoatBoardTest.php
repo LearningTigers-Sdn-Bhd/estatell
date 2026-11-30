@@ -1,9 +1,10 @@
 <?php
 
+use App\Features\Transportation;
+
 require_once __DIR__.'/../Support/BoatSailingHelpers.php';
 
 use App\Enums\TransportDirection;
-use App\Features\Boats;
 use App\Models\BoatDeparture;
 use App\Models\TransportRun;
 use App\Models\TransportVehicle;
@@ -164,7 +165,7 @@ test('the sidebar entry, the page and every change follow the Boats feature and 
     $this->post(route('boats.trips.move', $setup['property']->code), ['trip_ids' => [1], 'boat_sailing_id' => 1])->assertForbidden();
     $this->put(route('boats.departures.reset', [$setup['property']->code, $setup['departure']->id]), ['date' => '2026-10-20'])->assertForbidden();
 
-    Feature::for($setup['property'])->deactivate(Boats::class);
+    Feature::for($setup['property'])->deactivate(Transportation::class);
     $this->actingAs($setup['owner'])->get(boardUrl($setup))->assertNotFound();
     expect($titles($this->get(route('dashboard', $setup['property']->code))))->not->toContain('Boat Trips');
 });

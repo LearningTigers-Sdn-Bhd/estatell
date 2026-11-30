@@ -5,7 +5,7 @@ use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\TransactionCategory;
 use App\Enums\TransportDirection;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\BoatDeparture;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
@@ -27,7 +27,7 @@ use Spatie\Activitylog\Models\Activity;
 function boatDepartureEnable(Property $property): void
 {
     PropertySetting::factory()->for($property)->create(['currency' => 'MYR']);
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
 }
 
 /**

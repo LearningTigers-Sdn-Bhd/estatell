@@ -2,9 +2,11 @@
 
 use App\Enums\LockProvider;
 use App\Enums\PlatformFeature;
+use App\Enums\TransportMode;
 use App\Features\ChannelManager;
 use App\Features\DoorLocks;
 use App\Features\EInvoicing;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -202,4 +204,37 @@ test('the features list carries the chosen providers for Door locks only', funct
             ->where('features.3.active', true)
             ->where('features.3.providers', ['elock'])
             ->where('features.3.providerOptions', [['value' => 'ttlock', 'label' => 'TTLock'], ['value' => 'elock', 'label' => 'eLock']]));
+});
+
+test('admins choose which modes Transportation uses, and an empty choice means both', function () {
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    $property = Property::factory()->create();
+    $url = updateFeature($property, true, 'transportation');
+
+    $this->actingAs($admin)->put($url, ['active' => true, 'providers' => ['road']])->assertRedirect();
+    expect(Transportation::modes($property))->toBe([TransportMode::Road])
+        ->and(Transportation::allows($property, TransportMode::Boat))->toBeFalse();
+
+    $this->actingAs($admin)->put($url, ['active' => true])->assertRedirect();
+    expect(Transportation::modes($property))->toBe([TransportMode::Boat, TransportMode::Road])
+        ->and(Activity::query()->orderBy('id')->pluck('event')->all())->toBe(['feature.activated', 'feature.updated'])
+        ->and(Activity::query()->orderBy('id')->first()->properties->get('providers'))->toBe(['road']);
+
+    $this->actingAs($admin)->put($url, ['active' => true, 'providers' => ['ttlock']])->assertSessionHasErrors('providers.0');
+
+    $this->actingAs($admin)->put($url, ['active' => false])->assertRedirect();
+    expect(Transportation::modes($property))->toBe([]);
+});
+
+test('the features list carries the chosen modes for Transportation', function () {
+    $property = Property::factory()->create();
+    Feature::for($property)->activate(Transportation::class, ['boat']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.properties.features', $property->code))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('features.1.feature', 'transportation')
+            ->where('features.1.active', true)
+            ->where('features.1.providers', ['boat'])
+            ->where('features.1.providerOptions', [['value' => 'boat', 'label' => 'Boats'], ['value' => 'road', 'label' => 'Land transfers']]));
 });

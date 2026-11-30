@@ -9,7 +9,6 @@ use App\Actions\Boats\UpdateBoatDeparture;
 use App\Data\Boats\SailingData;
 use App\Data\Reports\ReportFilters;
 use App\Enums\TransportDirection;
-use App\Features\Boats;
 use App\Models\TransportCrewMember;
 use App\Models\TransportRun;
 use App\Models\TransportVehicle;
