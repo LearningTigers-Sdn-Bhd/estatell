@@ -3,6 +3,7 @@
 namespace App\Services\Boats;
 
 use App\Enums\SailingKind;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Models\BoatDeparture;
 use App\Models\Property;
@@ -146,6 +147,7 @@ class DateSailings
     public function extras(Property $property, CarbonInterface $date): array
     {
         return array_values(TransportRun::query()
+            ->ofMode(TransportMode::Boat)
             ->where('property_id', $property->id)
             ->whereDate('date', $date->toDateString())
             ->where('kind', SailingKind::Guests->value)

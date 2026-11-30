@@ -7,6 +7,7 @@ use App\Data\Reservations\ReservationUnitOptionData;
 use App\Enums\BoatMode;
 use App\Enums\SailingKind;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\ReservationUnit;
@@ -57,6 +58,7 @@ class MoveBoatTrips
 
         if ($sailingId !== null) {
             $targetSailing = TransportRun::query()
+                ->ofMode(TransportMode::Boat)
                 ->where('property_id', $property->id)
                 ->where('kind', SailingKind::Guests->value)
                 ->whereNull('cancelled_at')

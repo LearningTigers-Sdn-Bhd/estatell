@@ -3,6 +3,7 @@
 namespace App\Actions\Boats;
 
 use App\Enums\SailingKind;
+use App\Enums\TransportMode;
 use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\TransportRun;
@@ -84,6 +85,7 @@ class RemoveSailing
     {
         return DB::transaction(function () use ($actor, $property, $sailing): SailingResult {
             $locked = TransportRun::query()
+                ->ofMode(TransportMode::Boat)
                 ->where('property_id', $property->id)
                 ->whereNull('transport_departure_id')
                 ->where('kind', SailingKind::Guests->value)

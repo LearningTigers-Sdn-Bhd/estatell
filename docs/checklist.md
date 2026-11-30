@@ -1230,9 +1230,12 @@ Transportation (decided 2026-11-30): Boats and Land transfers become one module 
 - [x] `refactor(transportation): rename the departure columns` — `boat_departure_id` becomes `transport_departure_id` on `unit_transport_legs` and `transport_runs`; the `boatDeparture()` relations name the key. Request fields, refusal keys, `BoatTripData`, `BoatManifestRow` and activity properties keep `boat_departure_id`. Tests: `tests/Feature/Transportation/TransportLegsMigrationTest.php`.
 - [x] `refactor(transportation): rename the vehicle columns` — `transport_runs.boat_id` becomes `vehicle_id` and `transport_departures.default_boat_id` becomes `default_vehicle_id`; `boat()`, `vehicle()` and `defaultBoat()` name the key, and the departure Actions map the `default_boat_id` input. Request fields, Data props and activity properties keep the old names. Tests: `tests/Feature/Transportation/TransportLegsMigrationTest.php`.
 - [x] `feat(transportation): one feature with Boats and Land transfers` — `App\Features\Transportation` stores the modes (`boat`, `road`) like Door locks providers; `PlatformFeature::Transportation` replaces `Boats` and `Transfers`, with Boats and Land transfers ticks (`choiceOptions()`); `Transportation::allows()` replaces every old check; `ReportKey::transportMode()` and `ReportColumn::$transportMode`; a migration merges the stored rows. Middleware names and screens unchanged. Tests: `tests/Feature/Transportation/TransportationFeature*Test.php`, `tests/Feature/Admin/PropertyFeaturesTest.php`.
-- [ ] `feat(transportation): Settings › Transportation`
-- [ ] `feat(transportation): the Today list and Runs board`
-- [ ] `feat(transportation): the reservation Transport tab` — with `TransportChargeType` (per_person, private, included, own) replacing `BoatMode` and `TransferMode`: a data migration, the request values, the frontend and old activity log values
+- [x] `fix(transportation): keep van runs off the boat board` — `TransportRun::ofMode()`; `DateSailings::extras()`, `RemoveSailing` and `MoveBoatTrips` read boat runs only, so a van run is not an extra trip on Boat Trips or the manifest. Tests: `tests/Feature/Boats/BoatSailingsTest.php`
+- [ ] `feat(transportation): Settings › Transportation vehicles and crew`
+- [ ] `feat(transportation): routes and their schedule` — road routes merge only when place, minutes and both prices match (In route's name); others keep their direction until step 11; departure columns stay filled
+- [ ] `feat(transportation): the shared Fares tab` — filtered pickers; the charge syncs keep their code
+- [ ] `feat(transportation): the Today list and Runs board` — with `RunKind` and `RunJobType`
+- [ ] `feat(transportation): the reservation Transport tab` — with one charge sync, the charter price on routes, strategy classes and `TransportChargeType` (per_person, private, included, own) replacing `BoatMode` and `TransferMode`: a data migration, the request values, the frontend and old activity log values
 - [ ] `feat(transportation): legs on the booking form and the portal`
 - [ ] `docs(transportation): fold the old boat and transfer docs into the module docs`
 

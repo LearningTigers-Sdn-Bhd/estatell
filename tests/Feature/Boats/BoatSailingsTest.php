@@ -9,6 +9,7 @@ use App\Actions\Boats\UpdateBoatDeparture;
 use App\Data\Boats\SailingData;
 use App\Data\Reports\ReportFilters;
 use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\TransportCrewMember;
 use App\Models\TransportRun;
 use App\Models\TransportVehicle;
@@ -392,4 +393,23 @@ test('a cancelled sailing is left out of the printed sheet, and an empty sailing
         ['OWN BOAT', 'Own boat', []],
         ['BOAT JOBS', null, []],
     ]);
+});
+
+test('a van run is not a boat extra trip: the board leaves it out, and boats cannot remove it or take trips onto it', function () {
+    $setup = sailingSetup();
+    $van = TransportVehicle::factory()->for($setup['property'])->create(['mode' => TransportMode::Road, 'name' => 'Van 1']);
+    $vanRun = TransportRun::factory()->create([
+        'property_id' => $setup['property']->id,
+        'mode' => TransportMode::Road,
+        'transport_departure_id' => null,
+        'leaves_at' => '10:00:00',
+        'vehicle_id' => $van->id,
+    ]);
+    $trip = sailingTrip($setup, $setup['departure']);
+
+    expect(app(DateSailings::class)->extras($setup['property'], $setup['date']))->toBe([])
+        ->and(app(RemoveSailing::class)($setup['owner'], $vanRun)->refusal)->toBe('sailing_not_found')
+        ->and(app(MoveBoatTrips::class)($setup['owner'], $setup['property'], [$trip->id], $vanRun->id)->refusal)->toBe('sailing_not_found')
+        ->and($vanRun->fresh())->not->toBeNull()
+        ->and($trip->fresh()->transport_run_id)->toBeNull();
 });

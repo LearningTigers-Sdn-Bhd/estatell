@@ -113,6 +113,16 @@ class TransportRun extends Model
         return $this->hasMany(UnitBoatTrip::class, 'transport_run_id');
     }
 
+    /**
+     * Runs of one mode. Boat screens must use it: a van run is also a guest run with no departure, like an extra trip.
+     *
+     * @param  Builder<TransportRun>  $query
+     */
+    public function scopeOfMode(Builder $query, TransportMode $mode): void
+    {
+        $query->where('transport_runs.mode', $mode->value);
+    }
+
     /** @param Builder<TransportRun> $query */
     public function scopeNotCancelled(Builder $query): void
     {
