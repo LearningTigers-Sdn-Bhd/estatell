@@ -281,6 +281,37 @@ Built in step 11. The reservation page's **Transport** tab (`reservations.transp
 - The Units tab keeps its Boat row (Sand Bay asked for it) and shows a **Transfer** line ("In 07:30 Shared · Out Not set") with ✎ to this tab, when the room has a road leg.
 - Not built in step 11: Set boats is still boats only (the request takes road legs; the Dialog has no transfer section yet). The booking form and the portal still send their old fields with the new charge type values; step 12 rebuilds them.
 
+## Booking form
+
+Planned 2026-12-01 (step 12, not built). The staff booking form and the company portal pick the legs in two columns, **In** and **Out**, each in travel order. One component (`TransportLegsField`, `transport-legs.ts`) serves both forms and replaces `BookingBoatSelect`, `boat-trips.ts`, `TransferPickField` and `transfer-picks.ts`.
+
+```
+┌─ Stay ─────────────────────────────────────────────────────────────────────────┐
+│ Arrival [12 Oct 2026] [14:00]     3 nights     Departure [15 Oct 2026] [12:00] │
+│                                                                                │
+│ In                                     Out                                     │
+│ ────────────────────────────────────── ─────────────────────────────────────── │
+│ 🚐 Transfer                            ⛴ Boat                                  │
+│ [Airport to jetty · Shared ▾]          [Charter ▾]                             │
+│   Shared · RM 40.00 per guest          Route [Terminal Feri Menumbok ▾]        │
+│ Pick-up [07:30] Flight [AK 6231]         RM 600.00 per trip                    │
+│ Bags [2]                               Time [11:30]  Note [              ]     │
+│                                                                                │
+│ ⛴ Boat                                 🚐 Transfer                             │
+│ [Scheduled · 09:00 Menumbok → 09:45 ▾] [No transfer ▾]                         │
+│   12 of 20 seats left                                                          │
+└────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- In is road then boat; Out is boat then road (`SetTransportLegs::travelOrder()`). A mode the property does not use has no row. On a phone the columns stack, In first.
+- The pickers keep today's behavior: seats counted for the form's dates, a scheduled boat fills and locks the Stay time, Pick-up starts at the arrival time less the drive, and a Private transfer with several rooms says it is charged per room.
+- A charter shows **Route** when the property has more than one boat route (as the Transport tab's Dialog). Today the form has no route, so a charter is refused on such a property.
+- Day use hides the boat rows, and transfers stay refused on day use, so the block is hidden there. The portal has no stay times: the agent types a charter or own boat time and a pick-up time.
+- An error shows under its leg (`legs.boat.in`), not on a room line.
+- The request sends `legs.{boat|road}.{in|out}` with the Transport tab's fields (`charge_type`, `transport_route_id`, `transport_departure_id`, `time`, `flight_number`, `bags`, `note`), checked by one `TransportLegRules` that `StoreBookingRequest`, `StorePortalBookingRequest` and `TransportLegsRequest` share. `TransportLegData::fromInput()` replaces `fromBoatInput` and `fromRoadInput`. `TransportLegsRequest` gains the road `note` rule, so a batch save keeps a road leg's note.
+- One write path: `NewUnitData::$legs` holds both modes and `AddUnit` sets them in travel order; `CreateBooking`'s road loop and `NewBookingData::$transfers` go. To verify first: why road legs are set only after the rooms are assigned today.
+- **Add unit** copies the first unit's road legs too (`CopyableBoatTrips` becomes `CopyableLegs`); a leg whose route or departure is no longer available is skipped and the toast says so.
+
 ## Screens
 
 The screens change after the tables, from step 8.
@@ -297,7 +328,7 @@ The screens change after the tables, from step 8.
 
 One commit each, on `refactor/transportation`. Steps 3–7g change the data layer only, step 8 the admin Features tab only. The screens look the same after each one, except that Settings › Boats › Crew and Settings › Transfers › Drivers both list the one shared crew list (Decision 8). The affected tests pass after each step.
 
-Revised 2026-11-30: step 9 had leg work in it (the one charge sync, the charter price) that needs step 11's charge type, so it moved there. A step is not split into smaller commits unless its tests fail.
+Revised 2026-11-30: step 9 had leg work in it (the one charge sync, the charter price) that needs step 11's charge type, so it moved there. A step is not split into smaller commits unless its tests fail. Step 12 is two commits (decided 2026-12-01): one per form.
 
 | #   | Commit                                                                           | Replaces                                                                                                                                                                                                                                                                                                        |
 | --- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -323,7 +354,8 @@ Revised 2026-11-30: step 9 had leg work in it (the one charge sync, the charter 
 | 10  | `feat(transportation): run kinds and the Vans board on stored runs`              | `SailingKind` and `BoatJobType` become `RunKind` and `RunJobType`; the Vans board groups transfers by their stored run. Done                                                                                                                                                                                    |
 | 10b | `feat(transportation): redesign the Transfers page`                              | The run sheet: List and Vans board tabs, a group per van run, the road leg tick and note. Done                                                                                                                                                                                                                  |
 | 11  | `feat(transportation): the reservation Transport tab`                            | Boats row, Set boats, Transfers tab; `BoatMode` and `TransferMode` become `TransportChargeType`; one leg model; one charge sync; the charter price on routes; strategy classes; two-way routes for the unmerged ones; departure columns that equal the route's cleared. Done                                    |
-| 12  | `feat(transportation): legs on the booking form and the portal`                  | Boat and transfer fields                                                                                                                                                                                                                                                                                        |
+| 12a | `feat(transportation): legs on the booking form`                                 | The staff booking form's boat and transfer fields: `TransportLegsField`, the charter route, `legs.*` and `TransportLegRules`, one write path in `AddUnit`, the road note rule in `TransportLegsRequest`. See [Booking form](#booking-form)                                                                      |
+| 12b | `feat(transportation): legs on the portal and Add unit`                          | The portal's boat and transfer fields; the old pickers and `TransferPickRules` deleted; Add unit copies road legs (`CopyableLegs`)                                                                                                                                                                              |
 | 13  | `docs(transportation): fold the old boat and transfer docs into the module docs` | Docs 01–06                                                                                                                                                                                                                                                                                                      |
 
 Before the PR: steps 3–7g are squashed into one data layer commit. Before deploying: the migrations run once on a copy of production Sand Bay.
