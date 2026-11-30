@@ -230,7 +230,10 @@ class CreatePortalReservation
     private function bookingData(Company $company, BookingSource $source, NewPortalBookingData $data, array $roomTypes): array
     {
         $addOns = $this->autoAddOns->forUnit($company->property);
-        $boatTrips = Transportation::allows($company->property, TransportMode::Boat) ? $data->boatTrips : [];
+        $legs = [
+            ...(Transportation::allows($company->property, TransportMode::Boat) ? $data->boatTrips : []),
+            ...(Transportation::allows($company->property, TransportMode::Road) ? $data->transfers : []),
+        ];
         $units = [];
         $lineOfUnit = [];
         $guests = [];
@@ -248,7 +251,7 @@ class CreatePortalReservation
                     childAges: $isBed ? [] : $line->childAges,
                     beds: $isBed ? max(1, $line->beds) : 1,
                     addOns: $addOns,
-                    boatTrips: $boatTrips,
+                    legs: $legs,
                 );
                 $lineOfUnit[] = $index;
             }
@@ -272,7 +275,6 @@ class CreatePortalReservation
             externalReference: filled($data->externalReference) ? trim((string) $data->externalReference) : null,
             groupName: filled($data->groupName) ? trim((string) $data->groupName) : null,
             companyId: $company->id,
-            transfers: Transportation::allows($company->property, TransportMode::Road) ? $data->transfers : [],
         ), $lineOfUnit];
     }
 

@@ -15,13 +15,11 @@ use App\Enums\IdentityDocumentType;
 use App\Enums\PermissionEnum;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
-use App\Enums\TransportChargeType;
-use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Http\Requests\Concerns\ValidatesRemarks;
 use App\Http\Requests\Guests\GuestProfileRules;
-use App\Http\Requests\Transfers\TransferPickRules;
+use App\Http\Requests\Transportation\TransportLegRules;
 use App\Models\Bed;
 use App\Models\BookingSource;
 use App\Models\Guest;
@@ -85,17 +83,7 @@ class StoreBookingRequest extends FormRequest
             'start_time' => ['required_if:stay_type,day_use', 'nullable', 'date_format:H:i'],
             'arrival_time' => ['nullable', 'date_format:H:i'],
             'departure_time' => ['nullable', 'date_format:H:i'],
-            'boat_in' => ['prohibited_if:stay_type,day_use', 'nullable', 'array'],
-            'boat_in.mode' => ['required_with:boat_in', Rule::enum(TransportChargeType::class)],
-            'boat_in.boat_departure_id' => ['required_if:boat_in.mode,'.TransportChargeType::PerPerson->value, 'nullable', 'integer'],
-            'boat_in.time' => ['nullable', 'date_format:H:i'],
-            'boat_in.note' => ['nullable', 'string', 'max:255'],
-            'boat_out' => ['prohibited_if:stay_type,day_use', 'nullable', 'array'],
-            'boat_out.mode' => ['required_with:boat_out', Rule::enum(TransportChargeType::class)],
-            'boat_out.boat_departure_id' => ['required_if:boat_out.mode,'.TransportChargeType::PerPerson->value, 'nullable', 'integer'],
-            'boat_out.time' => ['nullable', 'date_format:H:i'],
-            'boat_out.note' => ['nullable', 'string', 'max:255'],
-            ...TransferPickRules::rules(),
+            ...TransportLegRules::rules(),
             'group_name' => ['nullable', 'string', 'max:150'],
             'company_id' => ['nullable', 'integer'],
             'sales_person_id' => ['nullable', 'integer'],
@@ -149,7 +137,7 @@ class StoreBookingRequest extends FormRequest
             'booking_source_id.integer' => __('This booking source is not available. Pick another.'),
             'booking_source_id.exists' => __('This booking source is not available. Pick another.'),
             'lines.*.override_total.regex' => __('Enter an amount such as 840.00.'),
-            ...TransferPickRules::messages(),
+            ...TransportLegRules::messages(),
             'lines.*.add_ons.*.unit_amount.regex' => __('Enter an amount such as 25.00.'),
             'lines.*.child_ages.*.required' => __('Enter the age of every child.'),
             'lines.*.child_ages.*.integer' => __('Enter the age of every child.'),
@@ -225,7 +213,7 @@ class StoreBookingRequest extends FormRequest
         $units = [];
         $picks = [];
         $unitIndex = 0;
-        $boatTrips = $isDayUse ? [] : $this->boatTrips();
+        $legs = $isDayUse ? [] : $this->legs();
 
         foreach ($this->validated('lines') as $line) {
             $isBed = $this->isBedLine((int) $line['room_type_id']);
@@ -261,7 +249,7 @@ class StoreBookingRequest extends FormRequest
                     serviceDate: isset($addOn['service_date']) ? CarbonImmutable::parse($addOn['service_date']) : null,
                 ), $line['add_ons'] ?? [])),
                 declinedAutoAddOns: array_values(array_map(intval(...), $line['declined_auto_add_ons'] ?? [])),
-                boatTrips: $boatTrips,
+                legs: $legs,
                 wholeRoomId: $wholeRoomId,
             );
 
@@ -291,7 +279,6 @@ class StoreBookingRequest extends FormRequest
             salesPersonId: $this->filled('sales_person_id') ? $this->integer('sales_person_id') : null,
             marketSegmentId: $this->filled('market_segment_id') ? $this->integer('market_segment_id') : null,
             remarks: $this->remarks(),
-            transfers: $isDayUse ? [] : $this->transfers(),
         );
     }
 
@@ -362,40 +349,29 @@ class StoreBookingRequest extends FormRequest
     }
 
     /**
-     * The Boat in and Boat out trips of every line. Each unit of the booking takes the same trips.
+     * The legs of the Transport block, set on every unit of the booking, in travel order. A road leg is left out while
+     * Land transfers is off; a boat leg is kept, so `SetTransportLeg` refuses it while Boats is off (as before step 12).
      *
      * @return list<TransportLegData>
      */
-    private function boatTrips(): array
+    private function legs(): array
     {
-        $trips = [];
-
-        foreach ([['boat_in', TransportDirection::In], ['boat_out', TransportDirection::Out]] as [$field, $direction]) {
-            if (is_array($this->validated($field))) {
-                $trips[] = TransportLegData::fromBoatInput([
-                    'mode' => $this->string($field.'.mode')->toString(),
-                    'boat_departure_id' => $this->input($field.'.boat_departure_id'),
-                    'time' => $this->input($field.'.time'),
-                    'note' => $this->input($field.'.note'),
-                ], $direction);
-            }
-        }
-
-        return $trips;
-    }
-
-    /**
-     * The Transfer in and Transfer out of the form, for every overnight unit. Empty while the Transfers feature is off.
-     *
-     * @return list<TransportLegData>
-     */
-    private function transfers(): array
-    {
-        if (! Transportation::allows($this->property(), TransportMode::Road)) {
+        if (! $this->takesLegs()) {
             return [];
         }
 
-        return TransferPickRules::inputs($this->validated());
+        $legs = $this->validated('legs');
+        $modes = Transportation::allows($this->property(), TransportMode::Road) ? [TransportMode::Boat, TransportMode::Road] : [TransportMode::Boat];
+
+        return TransportLegRules::inputs(is_array($legs) ? $legs : null, $modes);
+    }
+
+    /**
+     * Whether the booking takes legs. A past stay takes none: nobody travels to a stay that began before today.
+     */
+    protected function takesLegs(): bool
+    {
+        return true;
     }
 
     /**

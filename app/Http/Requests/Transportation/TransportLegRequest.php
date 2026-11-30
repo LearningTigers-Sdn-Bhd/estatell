@@ -52,22 +52,6 @@ class TransportLegRequest extends FormRequest
 
     public function toLegData(TransportMode $mode, TransportDirection $direction): TransportLegData
     {
-        $chargeType = TransportChargeType::from((string) $this->validated('charge_type'));
-        $scheduled = $mode === TransportMode::Boat && $chargeType === TransportChargeType::PerPerson;
-        $optionalInt = fn (string $key): ?int => filled($this->validated($key)) ? (int) $this->validated($key) : null;
-
-        return new TransportLegData(
-            mode: $mode,
-            direction: $direction,
-            chargeType: $chargeType,
-            routeId: $scheduled ? null : $optionalInt('transport_route_id'),
-            departureId: $scheduled ? $optionalInt('transport_departure_id') : null,
-            time: $scheduled ? null : $this->validated('time'),
-            flightNumber: $mode === TransportMode::Road ? $this->validated('flight_number') : null,
-            bags: $mode === TransportMode::Road ? $optionalInt('bags') : null,
-            note: $this->validated('note'),
-            sailingId: $scheduled ? $optionalInt('boat_sailing_id') : null,
-            pickedSailing: $scheduled && $this->has('boat_sailing_id'),
-        );
+        return TransportLegData::fromInput($this->validated(), $mode, $direction);
     }
 }

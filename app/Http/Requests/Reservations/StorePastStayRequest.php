@@ -29,6 +29,11 @@ class StorePastStayRequest extends StoreBookingRequest
         ];
     }
 
+    protected function takesLegs(): bool
+    {
+        return false;
+    }
+
     /**
      * The amount of a migrated stay may be typed as 1,080.00: the commas and spaces go before it is checked.
      */

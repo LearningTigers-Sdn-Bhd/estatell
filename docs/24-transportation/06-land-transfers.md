@@ -100,6 +100,8 @@ Changing the vehicle or driver does not touch the charge.
 
 ## Booking form
 
+> **Step 12a (2026-12-01):** the staff booking form now sends `legs.*` in one Transport block. See [Booking form](07-transportation.md#booking-form). The portal works as below until step 12b.
+
 Added 2026-11-26 (Tanini). The staff booking form (New booking and Walk-in, not past stays) and the [company portal](../23-company-portal/01-company-portal.md#booking) show **Transfer in** and **Transfer out** under the boats while the feature is on and the property has an available route (`transferRoutes` prop, `ReservationTransfers::routes()`).
 
 - One select per direction: **No transfer**, then each route with each type, "Airport to Kopi Lane · Shared", with what it adds as the second line (`transfer-picks.ts`, `transfer-pick-field.tsx` in `components/pms`, shared by both forms). A pick shows **Pick-up**, **Flight** and **Bags**.

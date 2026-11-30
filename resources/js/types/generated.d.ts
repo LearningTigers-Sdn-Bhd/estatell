@@ -5827,7 +5827,6 @@ creditOverrideReason: string | null,
 salesPersonId: number | null,
 marketSegmentId: number | null,
 remarks: Partial<Record<App.Enums.RemarkKind, string>>,
-transfers: App.Data.Transportation.TransportLegData[],
 };
 export type NewBookingGuestData = {
 guestId: number | null,
@@ -5872,7 +5871,7 @@ startTime: string | null,
 hours: number | null,
 roomId: number | null,
 declinedAutoAddOns: number[],
-boatTrips: App.Data.Transportation.TransportLegData[],
+legs: App.Data.Transportation.TransportLegData[],
 wholeRoomId: number | null,
 };
 export type NightPriceChangePreviewData = {

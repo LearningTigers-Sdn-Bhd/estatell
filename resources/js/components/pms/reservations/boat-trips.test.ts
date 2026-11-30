@@ -13,7 +13,6 @@ import {
     pickedTime,
     type TransportDeparture,
 } from './boat-trips';
-import { bookingPayload, emptyLine, type BookingForm } from './booking-lines';
 
 const inBoat: TransportDeparture = {
     id: 12,
@@ -149,79 +148,6 @@ describe('the request value of a pick', () => {
         expect(
             boatTripPayload({ value: 'own', note: '   ' }, '11:30')?.note,
         ).toBeNull();
-    });
-});
-
-describe('the booking payload', () => {
-    const base: BookingForm = {
-        stay_type: 'overnight',
-        start_time: '',
-        booking_source_id: '1',
-        external_reference: '',
-        arrival_date: '2026-10-20',
-        departure_date: '2026-10-22',
-        arrival_time: '15:00',
-        departure_time: '11:00',
-        group_name: '',
-        company_id: '',
-        credit_override_reason: '',
-        billing_mode: 'master_pays',
-        collected_taxes_payer: '',
-        notes: '',
-        guests: [],
-        lines: [emptyLine()],
-        boat_in: NOT_SET,
-        boat_out: NOT_SET,
-    };
-    const roomTypes = [
-        {
-            id: 1,
-            name: 'Deluxe',
-            isBed: false,
-            maxAdults: 2,
-            maxChildren: 2,
-            enteredPlanId: null,
-        },
-    ];
-
-    test('an overnight booking sends each trip with its own time', () => {
-        const payload = bookingPayload(
-            {
-                ...base,
-                arrival_time: '09:45',
-                boat_in: { value: '12', note: '' },
-                boat_out: { value: 'charter', note: 'Transfer' },
-                departure_time: '10:15',
-            },
-            roomTypes,
-        );
-
-        expect(payload.boat_in).toEqual({
-            mode: 'per_person',
-            boat_departure_id: 12,
-            time: null,
-            note: null,
-        });
-        expect(payload.boat_out).toEqual({
-            mode: 'private',
-            boat_departure_id: null,
-            time: '10:15',
-            note: 'Transfer',
-        });
-    });
-
-    test('a day use booking sends no trips', () => {
-        const payload = bookingPayload(
-            {
-                ...base,
-                stay_type: 'day_use',
-                boat_in: { value: '12', note: '' },
-            },
-            roomTypes,
-        );
-
-        expect(payload.boat_in).toBeNull();
-        expect(payload.boat_out).toBeNull();
     });
 });
 

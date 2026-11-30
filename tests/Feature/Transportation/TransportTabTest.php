@@ -141,3 +141,16 @@ test('one charge sync skips a fare the rate plan includes or the room already ha
         ->and(UnitAddOn::query()->where('charge_item_id', $setup['shared']->id)->count())->toBe(1)
         ->and(UnitAddOn::query()->where('charge_item_id', $charter->id)->exists())->toBeFalse();
 });
+
+test('Set transport keeps a road leg\'s note', function () {
+    $setup = tabSetup();
+
+    $this->actingAs($setup['owner'])
+        ->put(route('reservations.transport.set-many', [$setup['property']->code, $setup['unit']->reservation_id]), ['units' => [[
+            'unit_id' => $setup['unit']->id,
+            'transfer_in' => ['mode' => 'per_person', 'transfer_route_id' => $setup['road']->id, 'pickup_time' => '07:30', 'note' => 'Meet at gate 3'],
+        ]]])
+        ->assertSessionHasNoErrors();
+
+    expect(UnitTransportLeg::query()->sole()->note)->toBe('Meet at gate 3');
+});

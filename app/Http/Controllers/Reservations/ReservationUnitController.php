@@ -41,7 +41,7 @@ class ReservationUnitController extends Controller
         $autoItems = $autoAddOns->items($property, $data->stayType);
         $data->addOns = array_map(fn (ChargeItem $item): NewAddOnData => new NewAddOnData($item->id), $autoItems);
         $boatTrips = $data->stayType === StayType::Overnight ? $copyableBoatTrips->forNewUnit($reservation, $property) : ['trips' => [], 'skipped' => []];
-        $data->boatTrips = $boatTrips['trips'];
+        $data->legs = $boatTrips['trips'];
 
         $result = $addUnit($request->user(), $reservation, $data);
 

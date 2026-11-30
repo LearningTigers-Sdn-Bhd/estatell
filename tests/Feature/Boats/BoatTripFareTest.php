@@ -347,7 +347,7 @@ function fareBookingPost(array $setup): TestResponse
             'guests' => [['guest_id' => $setup['guest']->id]],
             'billing_mode' => 'master_pays',
             'lines' => [['room_type_id' => $setup['roomType']->id, 'rate_plan_id' => $setup['plan']->id, 'adults' => 2, 'child_ages' => []]],
-            'boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id],
+            'legs' => ['boat' => ['in' => ['charge_type' => 'per_person', 'transport_departure_id' => $setup['in']->id]]],
         ]);
 }
 
@@ -368,7 +368,7 @@ test('a booking whose boat in fare is refused is refused as a whole, and the Sta
     $setup = fareBookingSetup();
     $setup['fare']->update(['active' => false]);
 
-    fareBookingPost($setup)->assertSessionHasErrors(['boat_in' => "This boat's fare is not available. Turn it on or change the departure's fare."]);
+    fareBookingPost($setup)->assertSessionHasErrors(['legs.boat.in' => "This boat's fare is not available. Turn it on or change the departure's fare."]);
 
     expect(ReservationUnit::query()->count())->toBe(0)
         ->and(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(0)

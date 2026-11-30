@@ -36,6 +36,34 @@ class TransportLegData extends Data
     ) {}
 
     /**
+     * A leg as the Transport tab and the booking form send it (`charge_type`, `transport_route_id`,
+     * `transport_departure_id`, `boat_sailing_id`, `time`, `flight_number`, `bags`, `note`). A scheduled boat keeps only
+     * its departure and sailing; any other leg keeps no departure. Road fields stay on road legs only.
+     *
+     * @param  array<array-key, mixed>  $input  Validated request input.
+     */
+    public static function fromInput(array $input, TransportMode $mode, TransportDirection $direction): self
+    {
+        $chargeType = TransportChargeType::from(Arr::string($input, 'charge_type'));
+        $scheduled = $mode === TransportMode::Boat && $chargeType === TransportChargeType::PerPerson;
+        $road = $mode === TransportMode::Road;
+
+        return new self(
+            mode: $mode,
+            direction: $direction,
+            chargeType: $chargeType,
+            routeId: $scheduled ? null : self::optionalInt($input, 'transport_route_id'),
+            departureId: $scheduled ? self::optionalInt($input, 'transport_departure_id') : null,
+            time: $scheduled ? null : self::optionalString($input, 'time'),
+            flightNumber: $road ? self::optionalString($input, 'flight_number') : null,
+            bags: $road ? self::optionalInt($input, 'bags') : null,
+            note: self::optionalString($input, 'note'),
+            sailingId: $scheduled ? self::optionalInt($input, 'boat_sailing_id') : null,
+            pickedSailing: $scheduled && array_key_exists('boat_sailing_id', $input),
+        );
+    }
+
+    /**
      * A boat leg from the booking form, the portal or Set boats (`mode`, `boat_departure_id`, `boat_sailing_id`, `time`,
      * `note`, and `transport_route_id` for a charter). A per person leg keeps no time; any other keeps no departure.
      *

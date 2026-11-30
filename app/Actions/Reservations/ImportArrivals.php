@@ -169,7 +169,7 @@ class ImportArrivals
             restrictionOverrideReason: $reason,
             arrivalTime: $row->arrivalTime,
             departureTime: $row->departureTime,
-            boatTrips: $withBoats ? $this->boatTrips($property, $row) : [],
+            legs: $withBoats ? $this->boatTrips($property, $row) : [],
         );
     }
 

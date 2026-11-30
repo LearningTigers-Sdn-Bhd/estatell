@@ -75,6 +75,7 @@ class TransportLegsRequest extends FormRequest
                 "units.*.{$key}.pickup_time" => ["required_with:units.*.{$key}", 'date_format:H:i'],
                 "units.*.{$key}.flight_number" => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9 ]+$/'],
                 "units.*.{$key}.bags" => ['nullable', 'integer', 'min:0', 'max:99'],
+                "units.*.{$key}.note" => ['nullable', 'string', 'max:200'],
             ];
         }
 

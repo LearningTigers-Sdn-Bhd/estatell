@@ -30,12 +30,8 @@ class BookingErrorKeys
      */
     public function errors(BookingResult $result, array $unitsPerLine, bool $canOverrideRestrictions): array
     {
-        if ($result->boatDirection !== null) {
-            return ['boat_'.$result->boatDirection => $this->legRefusals->message((string) $result->refusal, TransportMode::Boat)];
-        }
-
-        if ($result->transferDirection !== null) {
-            return ['transfer_'.$result->transferDirection => $this->legRefusals->message((string) $result->refusal, TransportMode::Road)];
+        if ($result->leg !== null) {
+            return ['legs.'.$result->leg => $this->legRefusals->message((string) $result->refusal, TransportMode::from((string) strtok($result->leg, '.')))];
         }
 
         $errors = $this->refusals->errors((string) $result->refusal, $result->date, $canOverrideRestrictions);

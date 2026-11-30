@@ -9,13 +9,16 @@ use App\Enums\BookingSourceType;
 use App\Enums\FolioStatus;
 use App\Enums\HousekeepingStatus;
 use App\Enums\UnitStatus;
+use App\Features\Transportation;
 use App\Models\FolioLine;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\RoomStatus;
+use App\Models\UnitTransportLeg;
 use App\Services\Folio\FolioBalance;
 use Database\Factories\BookingSourceFactory;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -204,4 +207,18 @@ test('the folio tab shows no settle prompt unless a checked out past stay was ju
 
     $this->get($url);
     $this->get($url)->assertInertia(fn (Assert $page) => $page->where('settlePastStayUrl', null));
+});
+
+test('a past stay takes no legs, even when the request sends them', function () {
+    $setup = pastStaySetup();
+    Feature::for($setup['property'])->activate(Transportation::class, ['boat']);
+
+    $this->actingAs($setup['user'])
+        ->post(route('reservations.store-past', ['property' => $setup['property']->code]), pastStayBody($setup, [
+            'legs' => ['boat' => ['in' => ['charge_type' => 'own', 'time' => '15:00']]],
+        ]))
+        ->assertSessionHasNoErrors();
+
+    expect(Reservation::query()->exists())->toBeTrue()
+        ->and(UnitTransportLeg::query()->exists())->toBeFalse();
 });

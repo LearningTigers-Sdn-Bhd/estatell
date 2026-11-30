@@ -24,7 +24,7 @@ class NewUnitData extends Data
      * @param  list<int>  $childAges
      * @param  list<NewAddOnData>  $addOns
      * @param  list<int>  $declinedAutoAddOns  Auto-add charge item ids staff removed from this room on the booking form.
-     * @param  list<TransportLegData>  $boatTrips  Boat in and Boat out trips of this unit, set by `SetTransportLeg` inside the unit's transaction.
+     * @param  list<TransportLegData>  $legs  The boat and road legs of this unit, set by `SetTransportLeg` in travel order inside the unit's transaction.
      */
     public function __construct(
         public int $roomTypeId,
@@ -49,7 +49,7 @@ class NewUnitData extends Data
         public ?int $hours = null,
         public ?int $roomId = null,
         public array $declinedAutoAddOns = [],
-        public array $boatTrips = [],
+        public array $legs = [],
         public ?int $wholeRoomId = null,
     ) {}
 }

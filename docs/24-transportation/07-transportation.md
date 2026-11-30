@@ -6,7 +6,7 @@ Boats ([01](01-boat-settings.md)–[05](05-boats-board.md)) and [Land transfers]
 
 Transportation is one module on one set of `transport_*` tables. Boats and Land transfers become two **modes** of it.
 
-**Status: in progress, steps 1–11 built** (decided with the owner 2026-11-30, on `refactor/transportation`). Built one step per commit; see [Build order](#build-order). Until a step is built, the docs 01–06 describe what runs.
+**Status: in progress, steps 1–12a built** (decided with the owner 2026-11-30, on `refactor/transportation`). Built one step per commit; see [Build order](#build-order). Until a step is built, the docs 01–06 describe what runs.
 
 ## Decisions
 
@@ -283,7 +283,7 @@ Built in step 11. The reservation page's **Transport** tab (`reservations.transp
 
 ## Booking form
 
-Planned 2026-12-01 (step 12, not built). The staff booking form and the company portal pick the legs in two columns, **In** and **Out**, each in travel order. One component (`TransportLegsField`, `transport-legs.ts`) serves both forms and replaces `BookingBoatSelect`, `boat-trips.ts`, `TransferPickField` and `transfer-picks.ts`.
+Planned 2026-12-01. The staff booking form is built (step 12a); the company portal follows in step 12b. Both forms pick the legs in two columns, **In** and **Out**, each in travel order. One component (`TransportLegsField` and `transport-legs.ts`, in `components/pms/reservations/` next to the boat helpers it reads) serves both forms. It replaces `BookingBoatSelect` and `TransferPickField`; the portal keeps them until step 12b.
 
 ```
 ┌─ Stay ─────────────────────────────────────────────────────────────────────────┐
@@ -305,11 +305,13 @@ Planned 2026-12-01 (step 12, not built). The staff booking form and the company 
 
 - In is road then boat; Out is boat then road (`SetTransportLegs::travelOrder()`). A mode the property does not use has no row. On a phone the columns stack, In first.
 - The pickers keep today's behavior: seats counted for the form's dates, a scheduled boat fills and locks the Stay time, Pick-up starts at the arrival time less the drive, and a Private transfer with several rooms says it is charged per room.
-- A charter shows **Route** when the property has more than one boat route (as the Transport tab's Dialog). Today the form has no route, so a charter is refused on such a property.
+- A charter shows **Route** when the property has more than one boat route (as the Transport tab's Dialog), with the route's charter price under it. With one boat route the price shows under the Boat select. Without a picked route the server takes the one that serves the direction, else refuses with "Pick an available route."
+- On the staff form a charter or own boat takes the Stay row time (In: arrival, Out: departure), as before, so it has no Time field of its own.
 - Day use hides the boat rows, and transfers stay refused on day use, so the block is hidden there. The portal has no stay times: the agent types a charter or own boat time and a pick-up time.
-- An error shows under its leg (`legs.boat.in`), not on a room line.
-- The request sends `legs.{boat|road}.{in|out}` with the Transport tab's fields (`charge_type`, `transport_route_id`, `transport_departure_id`, `time`, `flight_number`, `bags`, `note`), checked by one `TransportLegRules` that `StoreBookingRequest`, `StorePortalBookingRequest` and `TransportLegsRequest` share. `TransportLegData::fromInput()` replaces `fromBoatInput` and `fromRoadInput`. `TransportLegsRequest` gains the road `note` rule, so a batch save keeps a road leg's note.
-- One write path: `NewUnitData::$legs` holds both modes and `AddUnit` sets them in travel order; `CreateBooking`'s road loop and `NewBookingData::$transfers` go. To verify first: why road legs are set only after the rooms are assigned today.
+- An error shows under its leg (`legs.boat.in`), not on a room line. `ReservationResult::$leg` and `BookingResult::$leg` name the leg (`boat.in`); they replace `boatDirection` and `transferDirection`.
+- The request sends `legs.{boat|road}.{in|out}` with the Transport tab's fields (`charge_type`, `transport_route_id`, `transport_departure_id`, `time`, `flight_number`, `bags`, `note`), checked by `TransportLegRules`. `StoreBookingRequest` uses it now and `StorePortalBookingRequest` in step 12b. `TransportLegsRequest` (Set transport, the portal's boats) keeps its own keys (`in`, `transfer_in`), because its Dialogs send them. `TransportLegData::fromInput()` reads the new fields (`TransportLegRequest` uses it too); `fromBoatInput` and `fromRoadInput` stay for Set transport and the portal. `TransportLegsRequest` gains the road `note` rule, so a batch save keeps a road leg's note.
+- A road leg is ignored while Land transfers is off; a boat leg sent while Boats is off is refused ("Boats is not on for this property."), as before. A past stay takes no legs (`StorePastStayRequest::takesLegs()`).
+- One write path: `NewUnitData::$legs` holds both modes and `AddUnit` sets them in travel order; `CreateBooking`'s road loop and `NewBookingData::$transfers` are gone. The portal's road legs go through `AddUnit` too. Road legs were set after the rooms only because the loop was added last (`337301a83`): no leg code reads the room.
 - **Add unit** copies the first unit's road legs too (`CopyableBoatTrips` becomes `CopyableLegs`); a leg whose route or departure is no longer available is skipped and the toast says so.
 
 ## Screens
@@ -354,7 +356,7 @@ Revised 2026-11-30: step 9 had leg work in it (the one charge sync, the charter 
 | 10  | `feat(transportation): run kinds and the Vans board on stored runs`              | `SailingKind` and `BoatJobType` become `RunKind` and `RunJobType`; the Vans board groups transfers by their stored run. Done                                                                                                                                                                                    |
 | 10b | `feat(transportation): redesign the Transfers page`                              | The run sheet: List and Vans board tabs, a group per van run, the road leg tick and note. Done                                                                                                                                                                                                                  |
 | 11  | `feat(transportation): the reservation Transport tab`                            | Boats row, Set boats, Transfers tab; `BoatMode` and `TransferMode` become `TransportChargeType`; one leg model; one charge sync; the charter price on routes; strategy classes; two-way routes for the unmerged ones; departure columns that equal the route's cleared. Done                                    |
-| 12a | `feat(transportation): legs on the booking form`                                 | The staff booking form's boat and transfer fields: `TransportLegsField`, the charter route, `legs.*` and `TransportLegRules`, one write path in `AddUnit`, the road note rule in `TransportLegsRequest`. See [Booking form](#booking-form)                                                                      |
+| 12a | `feat(transportation): legs on the booking form`                                 | The staff booking form's boat and transfer fields: `TransportLegsField`, the charter route, `legs.*` and `TransportLegRules`, one write path in `AddUnit`, the road note rule in `TransportLegsRequest`. See [Booking form](#booking-form). Done                                                                |
 | 12b | `feat(transportation): legs on the portal and Add unit`                          | The portal's boat and transfer fields; the old pickers and `TransferPickRules` deleted; Add unit copies road legs (`CopyableLegs`)                                                                                                                                                                              |
 | 13  | `docs(transportation): fold the old boat and transfer docs into the module docs` | Docs 01–06                                                                                                                                                                                                                                                                                                      |
 

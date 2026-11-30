@@ -427,7 +427,7 @@ class ReservationBookingController extends Controller
             'hasDayUse' => $property->roomTypes()->active()->where('sell_unit', SellUnit::Room)->exists(),
             'hasBoats' => Transportation::allows($property, TransportMode::Boat),
             'boatDepartures' => Transportation::allows($property, TransportMode::Boat) ? $options->boatDepartures($property) : [],
-            'transferRoutes' => Transportation::allows($property, TransportMode::Road) ? app(ReservationTransport::class)->routes($property) : [],
+            'transportRoutes' => app(ReservationTransport::class)->routes($property, array_values(array_filter(TransportMode::cases(), fn (TransportMode $mode): bool => Transportation::allows($property, $mode)))),
             'autoAssignRooms' => (bool) $property->settings?->auto_assign_rooms,
             'currency' => CurrencyData::forProperty($property),
             'canOverrideRestrictions' => $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value),

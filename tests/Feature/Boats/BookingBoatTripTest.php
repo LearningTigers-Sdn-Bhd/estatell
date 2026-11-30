@@ -15,6 +15,7 @@ use App\Models\ReservationUnit;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\TransportDeparture;
+use App\Models\TransportRoute;
 use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Database\Factories\BookingSourceFactory;
@@ -101,7 +102,7 @@ function boatBookingStoreUrl(array $setup): string
 function boatBookingWithBoatIn(array $setup): Reservation
 {
     test()->actingAs($setup['user'])
-        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id]]))
+        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['legs' => ['boat' => ['in' => ['charge_type' => 'per_person', 'transport_departure_id' => $setup['in']->id]]]]))
         ->assertSessionHasNoErrors();
 
     return Reservation::query()->sole();
@@ -113,7 +114,7 @@ test('a booking with a scheduled boat in sets the trip and the arrival time on e
     $this->actingAs($setup['user'])
         ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, [
             'lines' => [boatBookingLine($setup), boatBookingLine($setup)],
-            'boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id],
+            'legs' => ['boat' => ['in' => ['charge_type' => 'per_person', 'transport_departure_id' => $setup['in']->id]]],
         ]))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
@@ -129,7 +130,7 @@ test('a booking with a charter boat out sends the typed time and the note to eve
     $this->actingAs($setup['user'])
         ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, [
             'departure_time' => '12:30',
-            'boat_out' => ['mode' => 'private', 'time' => '12:30', 'note' => 'Private transfer'],
+            'legs' => ['boat' => ['out' => ['charge_type' => 'private', 'time' => '12:30', 'note' => 'Private transfer']]],
         ]))
         ->assertSessionHasNoErrors();
 
@@ -145,8 +146,8 @@ test('a refused boat in rolls the whole booking back and names the Stay row', fu
 
     $this->actingAs($setup['user'])
         ->from(route('reservations.new', ['property' => $setup['property']->code]))
-        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id]]))
-        ->assertSessionHasErrors(['boat_in' => 'This boat is not available for this direction. Choose another.']);
+        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['legs' => ['boat' => ['in' => ['charge_type' => 'per_person', 'transport_departure_id' => $setup['in']->id]]]]))
+        ->assertSessionHasErrors(['legs.boat.in' => 'This boat is not available for this direction. Choose another.']);
 
     expect(Reservation::query()->count())->toBe(0)
         ->and(ReservationUnit::query()->count())->toBe(0)
@@ -159,8 +160,8 @@ test('a boat in while the Boats feature is off is refused on the Stay row', func
     Feature::for($setup['property'])->deactivate(Transportation::class);
 
     $this->actingAs($setup['user'])
-        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id]]))
-        ->assertSessionHasErrors(['boat_in' => 'Boats is not on for this property.']);
+        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['legs' => ['boat' => ['in' => ['charge_type' => 'per_person', 'transport_departure_id' => $setup['in']->id]]]]))
+        ->assertSessionHasErrors(['legs.boat.in' => 'Boats is not on for this property.']);
 
     expect(Reservation::query()->count())->toBe(0);
 });
@@ -174,9 +175,9 @@ test('a day use booking takes no boat trip', function () {
             'start_time' => '10:00',
             'departure_date' => null,
             'lines' => [boatBookingLine($setup, ['hours' => 4, 'room_id' => null])],
-            'boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id],
+            'legs' => ['boat' => ['in' => ['charge_type' => 'per_person', 'transport_departure_id' => $setup['in']->id]]],
         ]))
-        ->assertSessionHasErrors('boat_in');
+        ->assertSessionHasErrors('legs');
 
     expect(Reservation::query()->count())->toBe(0);
 });
@@ -187,7 +188,7 @@ test('the booking with a boat trip runs with lazy loading prevented', function (
 
     try {
         $this->actingAs($setup['user'])
-            ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id]]))
+            ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['legs' => ['boat' => ['in' => ['charge_type' => 'per_person', 'transport_departure_id' => $setup['in']->id]]]]))
             ->assertSessionHasNoErrors()
             ->assertRedirect();
     } finally {
@@ -241,7 +242,7 @@ test('add unit skips a departure that is no longer available and names it in the
 test('add unit copies a charter boat out with its time and note', function () {
     $setup = boatBookingSetup();
     $this->actingAs($setup['user'])
-        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['departure_time' => '12:30', 'boat_out' => ['mode' => 'private', 'time' => '12:30', 'note' => 'Private transfer']]))
+        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['departure_time' => '12:30', 'legs' => ['boat' => ['out' => ['charge_type' => 'private', 'time' => '12:30', 'note' => 'Private transfer']]]]))
         ->assertSessionHasNoErrors();
     $reservation = Reservation::query()->sole();
 
@@ -291,7 +292,7 @@ test('the boat seats count the guests of each trip by direction and date', funct
     $this->actingAs($setup['user'])
         ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, [
             'lines' => [boatBookingLine($setup, ['child_ages' => [4]]), boatBookingLine($setup)],
-            'boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id],
+            'legs' => ['boat' => ['in' => ['charge_type' => 'per_person', 'transport_departure_id' => $setup['in']->id]]],
         ]))
         ->assertSessionHasNoErrors();
 
@@ -315,4 +316,25 @@ test('the boat seats route is 404 while the Boats feature is off', function () {
     $this->actingAs($setup['user'])
         ->getJson(route('reservations.boat-seats', ['property' => $setup['property']->code]).'?direction=in&date=2026-10-20')
         ->assertNotFound();
+});
+
+test('a charter on a property with two boat routes needs its route, and the booking form sends the one picked', function () {
+    $setup = boatBookingSetup();
+    $second = TransportRoute::factory()->for($setup['property'])->create(['name' => 'Second jetty']);
+    TransportDeparture::factory()->for($setup['property'])->create(['transport_route_id' => $second->id, 'leaves_at' => '13:00', 'arrives_at' => '13:45']);
+    $charter = ['charge_type' => 'private', 'time' => '10:30', 'note' => 'Late flight'];
+
+    $this->actingAs($setup['user'])
+        ->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['arrival_time' => '10:30', 'legs' => ['boat' => ['in' => $charter]]]))
+        ->assertSessionHasErrors(['legs.boat.in' => 'Pick an available route.']);
+
+    expect(Reservation::query()->exists())->toBeFalse();
+
+    $this->post(boatBookingStoreUrl($setup), boatBookingBody($setup, ['arrival_time' => '10:30', 'legs' => ['boat' => ['in' => [...$charter, 'transport_route_id' => $second->id]]]]))
+        ->assertSessionHasNoErrors();
+
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->sole())
+        ->charge_type->toBe(TransportChargeType::Private)
+        ->transport_route_id->toBe($second->id)
+        ->note->toBe('Late flight');
 });
