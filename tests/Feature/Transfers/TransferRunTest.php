@@ -85,3 +85,85 @@ test('putting transfers on a run needs reservations.manage and a list of transfe
     $this->actingAs($fixture['owner'])->put(transferRunUrl($fixture), ['transfer_ids' => []])->assertSessionHasErrors('transfer_ids');
     $this->put(transferRunUrl($fixture), ['transfer_ids' => [$fixture['transfers'][0]->id], 'pickup_time' => '25:00'])->assertSessionHasErrors('pickup_time');
 });
+
+test('emptying a run takes its transfers off the van and says so', function () {
+    $fixture = transferRunFixture();
+    [$first, $second] = $fixture['transfers'];
+    $this->actingAs($fixture['owner'])->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id, $second->id], 'transfer_vehicle_id' => $fixture['van']->id, 'transfer_driver_id' => $fixture['driver']->id]);
+
+    $this->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id, $second->id], 'transfer_vehicle_id' => null, 'transfer_driver_id' => null])
+        ->assertSessionHas('inertia.flash_data.toast.message', '2 transfers removed from the van.');
+
+    expect($first->fresh()->transport_run_id)->toBeNull()
+        ->and($second->fresh()->transport_run_id)->toBeNull();
+});
+
+test('a transfer is marked arrived once, logged once, and Undo clears who marked it', function () {
+    $fixture = transferRunFixture();
+    $transfer = $fixture['transfers'][0];
+    $url = route('transfers.set-tick', [$fixture['property']->code, $transfer->id]);
+
+    $this->actingAs($fixture['owner'])->put($url, ['ticked' => true])->assertRedirect();
+    $this->put($url, ['ticked' => true])->assertRedirect();
+
+    expect($transfer->fresh()->ticked_at)->not->toBeNull()
+        ->and($transfer->fresh()->ticked_by)->toBe($fixture['owner']->id)
+        ->and(Activity::query()->where('event', 'reservation.transfer_ticked')->count())->toBe(1);
+
+    $this->put($url, ['ticked' => false])->assertRedirect();
+
+    expect($transfer->fresh()->ticked_at)->toBeNull()
+        ->and($transfer->fresh()->ticked_by)->toBeNull()
+        ->and(Activity::query()->where('event', 'reservation.transfer_ticked')->count())->toBe(2);
+});
+
+test('Mark arrived on the bulk bar ticks every picked transfer, and ids of another property are a 404', function () {
+    $fixture = transferRunFixture();
+    [$first, $second, $third] = $fixture['transfers'];
+    $url = route('transfers.tick', $fixture['property']->code);
+
+    $this->actingAs($fixture['owner'])->put($url, ['transfer_ids' => [$first->id, $second->id], 'ticked' => true])->assertRedirect();
+
+    expect($first->fresh()->ticked_at)->not->toBeNull()
+        ->and($second->fresh()->ticked_at)->not->toBeNull()
+        ->and($third->fresh()->ticked_at)->toBeNull();
+
+    $other = transferFixture();
+    $otherTransfer = UnitTransfer::factory()->create(['property_id' => $other['property']->id, 'reservation_unit_id' => $other['unit']->id, 'transport_route_id' => $other['in']->id]);
+
+    $this->put($url, ['transfer_ids' => [$third->id, $otherTransfer->id], 'ticked' => true])->assertNotFound();
+    expect($third->fresh()->ticked_at)->toBeNull();
+});
+
+test('the note saves from the page, a blank note clears it, and an unchanged note logs nothing', function () {
+    $fixture = transferRunFixture();
+    $transfer = $fixture['transfers'][0];
+    $url = route('transfers.note', [$fixture['property']->code, $transfer->id]);
+
+    $this->actingAs($fixture['owner'])->put($url, ['note' => '  Child seat '])->assertRedirect();
+    $this->put($url, ['note' => 'Child seat'])->assertRedirect();
+
+    expect($transfer->fresh()->note)->toBe('Child seat')
+        ->and(Activity::query()->where('event', 'reservation.transfer_note_set')->count())->toBe(1);
+
+    $this->put($url, ['note' => ''])->assertRedirect();
+    $this->put($url, ['note' => str_repeat('a', 201)])->assertSessionHasErrors('note');
+
+    expect($transfer->fresh()->note)->toBeNull();
+});
+
+test('the tick and the note need reservations.manage, and a transfer of another property is a 404', function () {
+    $fixture = transferRunFixture();
+    $transfer = $fixture['transfers'][0];
+    $viewer = User::factory()->for($fixture['property'])->withPermissions([PermissionEnum::ReservationsView])->create();
+
+    $this->actingAs($viewer)->put(route('transfers.set-tick', [$fixture['property']->code, $transfer->id]), ['ticked' => true])->assertForbidden();
+    $this->put(route('transfers.note', [$fixture['property']->code, $transfer->id]), ['note' => 'Hi'])->assertForbidden();
+    $this->put(route('transfers.tick', $fixture['property']->code), ['transfer_ids' => [$transfer->id], 'ticked' => true])->assertForbidden();
+
+    $other = transferFixture();
+    $otherTransfer = UnitTransfer::factory()->create(['property_id' => $other['property']->id, 'reservation_unit_id' => $other['unit']->id, 'transport_route_id' => $other['in']->id]);
+
+    $this->actingAs($fixture['owner'])->put(route('transfers.set-tick', [$fixture['property']->code, $otherTransfer->id]), ['ticked' => true])->assertNotFound();
+    $this->put(route('transfers.note', [$fixture['property']->code, $otherTransfer->id]), ['note' => 'Hi'])->assertNotFound();
+});

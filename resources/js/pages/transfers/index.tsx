@@ -1,37 +1,78 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Bus, ChevronLeft, ChevronRight, Settings2 } from 'lucide-react';
-import { useState } from 'react';
+import {
+    Bus,
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    List,
+    Settings2,
+} from 'lucide-react';
+import { useRef, useState } from 'react';
+import { BulkActionBar } from '@/components/pms/bulk-action-bar';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EmptyState } from '@/components/pms/empty-state';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import { ReportExportMenu } from '@/components/pms/reports/report-export-menu';
 import { ReportLayoutSheet } from '@/components/pms/reports/report-layout-sheet';
+import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
+import type { TabLink } from '@/components/pms/tab-links';
+import { TransferRunGroup } from '@/components/pms/transfers/transfer-run-group';
+import type { TransferGroup } from '@/components/pms/transfers/transfer-run-group';
+import { TransferTickDialog } from '@/components/pms/transfers/transfer-tick-dialog';
 import { VanRunDialog } from '@/components/pms/transfers/van-run-dialog';
 import { VansBoard } from '@/components/pms/transfers/vans-board';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { transfers as reservationTransfers } from '@/routes/reservations';
-import { assign, index, pdf, spreadsheet } from '@/routes/transfers';
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { transferRuns } from '@/lib/transfer-runs';
+import { index as routesIndex } from '@/routes/settings/transportation/routes';
+import { index as vehiclesIndex } from '@/routes/settings/transportation/vehicles';
+import { index, pdf, run, spreadsheet, tick } from '@/routes/transfers';
 
 type Row = App.Data.Transfers.TransferRunRowData;
 type Vehicle = App.Data.Transfers.TransferVehicleData;
 type Driver = App.Data.Transfers.TransferDriverData;
 type Layout = App.Data.Reports.ReportLayoutData;
+type View = 'list' | 'vans';
 
-/** The Select value for "Not set". */
-const NOT_SET = '';
+type Props = {
+    date: string;
+    today: string;
+    view: View;
+    hasRoutes: boolean;
+    rows: Row[];
+    canAssign: boolean;
+    canEditColumns: boolean;
+    layout: Layout;
+    orientationOptions: EnumOption[];
+    vehicles: Vehicle[];
+    drivers: Driver[];
+};
+
+/** A run to change or empty from its ⋯ menu. */
+type RunAction = Extract<TransferGroup, { kind: 'run' }>;
+
+const TABS = [
+    { value: 'list', label: 'List', icon: List },
+    { value: 'vans', label: 'Vans board', icon: Bus },
+] as const;
+
+/** The List and Vans board tabs for a day, for the tab bar and the breadcrumbs. */
+function transferTabs(date: string): TabLink[] {
+    return TABS.map((tab) => ({
+        ...tab,
+        href: index.url(undefined, { query: { date, view: tab.value } }),
+    }));
+}
 
 /** A `Y-m-d` date moved by whole days, in UTC so it never shifts. */
 function shiftDay(date: string, days: number): string {
@@ -41,13 +82,21 @@ function shiftDay(date: string, days: number): string {
     return value.toISOString().slice(0, 10);
 }
 
+function dayLabel(date: string): string {
+    return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        timeZone: 'UTC',
+    });
+}
+
 /** The available items, plus the one already picked when it has since been turned off. */
 function pickOptions(
     items: { id: number; label: string; active: boolean }[],
     pickedId: number | null,
 ): EnumOption[] {
     return [
-        { value: NOT_SET, label: 'Not set' },
+        { value: '', label: 'Not set' },
         ...items
             .filter((item) => item.active || item.id === pickedId)
             .map((item) => ({ value: String(item.id), label: item.label })),
@@ -55,14 +104,16 @@ function pickOptions(
 }
 
 /**
- * Front desk › Transfers: every road transfer of one date, by pick-up time, with the vehicle and driver of each.
- * Export Transfer Manifest prints or downloads the same transfers for the drivers, with the saved column layout. Ticked
- * transfers go on one van run with Put on a van, and the Vans view shows each van's runs. See #vans-board too.
- * See docs/24-transportation/06-land-transfers.md#run-sheet.
+ * Front desk › Transfers: every road transfer of one date. The List tab groups them by stored van run, like the
+ * sailings on Boat Trips, with No van yet last; the Vans board tab shows one card per van. Ticked rows go on one van
+ * with Put on a van, or are marked arrived or left. Export Transfer Manifest prints the same transfers for the
+ * drivers. See docs/24-transportation/06-land-transfers.md#run-sheet.
  */
 export default function TransfersIndex({
     date,
     today,
+    view,
+    hasRoutes,
     rows,
     canAssign,
     canEditColumns,
@@ -70,23 +121,36 @@ export default function TransfersIndex({
     orientationOptions,
     vehicles,
     drivers,
-}: {
-    date: string;
-    today: string;
-    rows: Row[];
-    canAssign: boolean;
-    canEditColumns: boolean;
-    layout: Layout;
-    orientationOptions: EnumOption[];
-    vehicles: Vehicle[];
-    drivers: Driver[];
-}) {
+}: Props) {
+    const [layoutDraft, setLayoutDraft] = useState<Layout | null>(null);
+    const [selected, setSelected] = useState<Set<number>>(new Set());
+    const [putOnVan, setPutOnVan] = useState<Row[] | null>(null);
+    const [changeRun, setChangeRun] = useState<RunAction | null>(null);
+    const [removeRun, setRemoveRun] = useState<RunAction | null>(null);
+    const [removing, setRemoving] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [tickAsk, setTickAsk] = useState<{
+        row: Row;
+        ticked: boolean;
+    } | null>(null);
+    const lastView = useRef(`${date}|${view}`);
+
+    // A new date or tab is a new list: drop the old ticks.
+    if (lastView.current !== `${date}|${view}`) {
+        lastView.current = `${date}|${view}`;
+
+        if (selected.size > 0) {
+            setSelected(new Set());
+        }
+    }
+
     const visit = (next: string) =>
         router.get(
-            index.url(undefined, { query: { date: next } }),
+            index.url(undefined, { query: { date: next, view } }),
             {},
-            { preserveScroll: true },
+            { preserveScroll: true, preserveState: true },
         );
+
     const vehicleItems = vehicles.map((vehicle) => ({
         id: vehicle.id,
         label: vehicle.plate
@@ -99,56 +163,112 @@ export default function TransfersIndex({
         label: driver.label,
         active: driver.active,
     }));
-    const nameOf = (
-        items: { id: number; label: string }[],
-        id: number | null,
-    ) => items.find((item) => item.id === id)?.label ?? '—';
 
-    const save = (
-        row: Row,
-        vehicleId: number | null,
-        driverId: number | null,
-    ) =>
-        router
-            .optimistic<{ rows: Row[] }>((props) => ({
-                rows: props.rows.map((item) =>
-                    item.id === row.id
-                        ? { ...item, vehicleId, driverId }
-                        : item,
-                ),
-            }))
-            .put(
-                assign.url({ transfer: row.id }),
-                {
-                    transfer_vehicle_id: vehicleId,
-                    transfer_driver_id: driverId,
-                },
-                { preserveScroll: true },
+    const groups = ((): TransferGroup[] => {
+        const runs = [...transferRuns(rows, vehicles).values()]
+            .flat()
+            .sort(
+                (a, b) =>
+                    a.pickupTime.localeCompare(b.pickupTime) ||
+                    Number(a.key) - Number(b.key),
             );
+        const onRun = new Set(
+            runs.flatMap((item) => item.transfers.map((row) => row.id)),
+        );
+        const noVan = rows.filter((row) => !onRun.has(row.id));
+        const vehicleLabel = (id: number) =>
+            vehicleItems.find((item) => item.id === id)?.label ?? '—';
+        const driverLabel = (id: number | undefined) =>
+            driverItems.find((item) => item.id === id)?.label ?? null;
 
-    const pax = rows.reduce((sum, row) => sum + row.pax, 0);
-    const [layoutDraft, setLayoutDraft] = useState<Layout | null>(null);
-    const [view, setView] = useState<'list' | 'vans'>('list');
-    const [selected, setSelected] = useState<Set<number>>(new Set());
-    const [runOpen, setRunOpen] = useState(false);
+        return [
+            ...runs.map((item): TransferGroup => ({
+                kind: 'run',
+                key: item.key,
+                rows: item.transfers,
+                run: item,
+                vehicleLabel: vehicleLabel(item.vehicleId),
+                driverLabel: driverLabel(item.driverIds[0]),
+            })),
+            ...(noVan.length > 0
+                ? [
+                      {
+                          kind: 'no_van',
+                          key: 'no_van',
+                          rows: noVan,
+                      } as TransferGroup,
+                  ]
+                : []),
+        ];
+    })();
+
     const picked = rows.filter((row) => selected.has(row.id));
-    const toggleRow = (id: number, on: boolean) =>
+    const pickedPax = picked.reduce((sum, row) => sum + row.pax, 0);
+    const allLeaving =
+        picked.length > 0 && picked.every((row) => row.direction === 'out');
+    const pax = rows.reduce((sum, row) => sum + row.pax, 0);
+    const tabs = transferTabs(date);
+    const seatsOf = (id: number) =>
+        vehicles.find((vehicle) => vehicle.id === id)?.seats ?? null;
+
+    const toggle = (ids: number[], on: boolean) =>
         setSelected((current) => {
             const next = new Set(current);
 
-            if (on) {
-                next.add(id);
-            } else {
-                next.delete(id);
+            for (const id of ids) {
+                if (on) {
+                    next.add(id);
+                } else {
+                    next.delete(id);
+                }
             }
 
             return next;
         });
 
+    const clear = () => setSelected(new Set());
+
+    const markPicked = () =>
+        router.put(
+            tick.url(),
+            { transfer_ids: picked.map((row) => row.id), ticked: true },
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                onSuccess: clear,
+            },
+        );
+
+    const emptyRun = () => {
+        if (removeRun === null) {
+            return;
+        }
+
+        router.put(
+            run.url(),
+            {
+                transfer_ids: removeRun.rows.map((row) => row.id),
+                transfer_vehicle_id: null,
+                transfer_driver_id: null,
+                pickup_time: null,
+            },
+            {
+                preserveScroll: true,
+                onStart: () => setRemoving(true),
+                onFinish: () => {
+                    setRemoving(false);
+                    setRemoveRun(null);
+                },
+            },
+        );
+    };
+
+    const showListActions = view === 'list' && rows.length > 0;
+
     return (
         <>
             <Head title="Transfers" />
-
             <div className="flex flex-1 flex-col gap-4 p-4">
                 <PageHeader
                     title="Transfers"
@@ -158,50 +278,18 @@ export default function TransfersIndex({
                             : `${rows.length} ${rows.length === 1 ? 'transfer' : 'transfers'} · ${pax} ${pax === 1 ? 'guest' : 'guests'}`
                     }
                     actions={
-                        <div className="flex items-center gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                aria-label="Previous day"
-                                onClick={() => visit(shiftDay(date, -1))}
-                            >
-                                <ChevronLeft />
-                            </Button>
-                            <DatePicker
-                                value={date}
-                                onChange={(next) => next && visit(next)}
-                                className="w-auto"
-                            />
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                aria-label="Next day"
-                                onClick={() => visit(shiftDay(date, 1))}
-                            >
-                                <ChevronRight />
-                            </Button>
-                            {date !== today && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    onClick={() => visit(today)}
-                                >
-                                    Today
-                                </Button>
-                            )}
-                            {canEditColumns && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setLayoutDraft(layout)}
-                                >
-                                    <Settings2 data-icon="inline-start" />
-                                    Columns
-                                </Button>
-                            )}
-                            {rows.length > 0 && (
+                        showListActions ? (
+                            <>
+                                {canEditColumns && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setLayoutDraft(layout)}
+                                    >
+                                        <Settings2 data-icon="inline-start" />
+                                        Columns
+                                    </Button>
+                                )}
                                 <ReportExportMenu
                                     report="transfer-manifest"
                                     label="Export Transfer Manifest"
@@ -211,270 +299,248 @@ export default function TransfersIndex({
                                     pdfUrl={pdf.url()}
                                     spreadsheetUrl={spreadsheet.url()}
                                 />
-                            )}
-                        </div>
+                            </>
+                        ) : undefined
                     }
                 />
 
-                {rows.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        <ToggleGroup
-                            variant="outline"
-                            spacing={0}
-                            aria-label="View"
-                            value={[view]}
-                            onValueChange={(values) => {
-                                if (values[0]) {
-                                    setView(values[0] as 'list' | 'vans');
-                                }
-                            }}
-                        >
-                            <ToggleGroupItem value="list">List</ToggleGroupItem>
-                            <ToggleGroupItem value="vans">Vans</ToggleGroupItem>
-                        </ToggleGroup>
-                        {view === 'list' && canAssign && picked.length > 0 && (
-                            <>
-                                <span className="text-sm text-muted-foreground">
-                                    {picked.length} selected ·{' '}
-                                    {picked.reduce(
-                                        (sum, row) => sum + row.pax,
-                                        0,
-                                    )}{' '}
-                                    pax
-                                </span>
-                                <Button
-                                    type="button"
-                                    onClick={() => setRunOpen(true)}
-                                >
-                                    <Bus data-icon="inline-start" />
-                                    Put on a van
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    onClick={() => setSelected(new Set())}
-                                >
-                                    Clear
-                                </Button>
-                            </>
-                        )}
-                    </div>
-                )}
-
-                {rows.length > 0 && view === 'vans' ? (
-                    <VansBoard
-                        rows={rows}
-                        vehicles={vehicles}
-                        drivers={drivers}
-                    />
-                ) : rows.length === 0 ? (
+                {!hasRoutes ? (
                     <EmptyState
                         icon={Bus}
-                        title="No transfers on this day."
-                        description="Set a room's transfers on the Transfers tab of its booking."
+                        title="No routes yet"
+                        description="Add routes in Settings, Transportation."
+                        action={
+                            canEditColumns ? (
+                                <Link
+                                    href={routesIndex.url()}
+                                    className={buttonVariants({
+                                        variant: 'outline',
+                                    })}
+                                >
+                                    <Settings2 data-icon="inline-start" />
+                                    Open Transportation settings
+                                </Link>
+                            ) : undefined
+                        }
                     />
                 ) : (
-                    <div className="overflow-auto rounded-lg border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    {canAssign && (
-                                        <TableHead className="w-10">
-                                            <Checkbox
-                                                aria-label="Select every transfer"
-                                                checked={
-                                                    picked.length ===
-                                                    rows.length
-                                                }
-                                                indeterminate={
-                                                    picked.length > 0 &&
-                                                    picked.length < rows.length
-                                                }
-                                                onCheckedChange={(on) =>
-                                                    setSelected(
-                                                        on
-                                                            ? new Set(
-                                                                  rows.map(
-                                                                      (row) =>
-                                                                          row.id,
-                                                                  ),
-                                                              )
-                                                            : new Set(),
-                                                    )
-                                                }
-                                            />
-                                        </TableHead>
-                                    )}
-                                    <TableHead>Pick-up</TableHead>
-                                    <TableHead>Direction</TableHead>
-                                    <TableHead>Route</TableHead>
-                                    <TableHead>Guest</TableHead>
-                                    <TableHead className="text-right">
-                                        Pax
-                                    </TableHead>
-                                    <TableHead>Flight</TableHead>
-                                    <TableHead>Type</TableHead>
-                                    <TableHead>Vehicle</TableHead>
-                                    <TableHead>Driver</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {rows.map((row) => (
-                                    <TableRow key={row.id}>
-                                        {canAssign && (
-                                            <TableCell>
-                                                <Checkbox
-                                                    aria-label={`Select ${row.reference}`}
-                                                    checked={selected.has(
-                                                        row.id,
-                                                    )}
-                                                    onCheckedChange={(on) =>
-                                                        toggleRow(row.id, on)
-                                                    }
-                                                />
-                                            </TableCell>
-                                        )}
-                                        <TableCell className="font-medium tabular-nums">
-                                            {row.pickupTime}
-                                        </TableCell>
-                                        <TableCell>
-                                            {row.directionLabel}
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex flex-col">
-                                                <span>{row.routeName}</span>
-                                                <span className="text-xs text-muted-foreground">
-                                                    {row.place}
-                                                    {row.minutes !== null &&
-                                                        ` · ${row.minutes} min`}
-                                                </span>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex flex-col">
-                                                <Link
-                                                    href={reservationTransfers.url(
-                                                        {
-                                                            reservation:
-                                                                row.reservationId,
-                                                        },
-                                                    )}
-                                                    className="font-medium underline-offset-4 hover:underline"
-                                                >
-                                                    {row.guest ?? row.reference}
-                                                </Link>
-                                                {row.guest !== null && (
-                                                    <span className="text-xs text-muted-foreground">
-                                                        {row.reference}
-                                                    </span>
-                                                )}
-                                                {row.note && (
-                                                    <span className="text-xs text-muted-foreground">
-                                                        {row.note}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {row.pax}
-                                        </TableCell>
-                                        <TableCell>
-                                            {row.flightNumber ?? '—'}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant="outline">
-                                                {row.modeLabel}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell>
-                                            {canAssign ? (
-                                                <EnumSelect
-                                                    aria-label={`Vehicle for ${row.reference}`}
-                                                    className="w-40"
-                                                    options={pickOptions(
-                                                        vehicleItems,
-                                                        row.vehicleId,
-                                                    )}
-                                                    value={
-                                                        row.vehicleId === null
-                                                            ? NOT_SET
-                                                            : String(
-                                                                  row.vehicleId,
-                                                              )
-                                                    }
-                                                    onValueChange={(value) =>
-                                                        save(
-                                                            row,
-                                                            value === NOT_SET
-                                                                ? null
-                                                                : Number(value),
-                                                            row.driverId,
-                                                        )
-                                                    }
-                                                />
-                                            ) : (
-                                                nameOf(
-                                                    vehicleItems,
-                                                    row.vehicleId,
-                                                )
-                                            )}
-                                        </TableCell>
-                                        <TableCell>
-                                            {canAssign ? (
-                                                <EnumSelect
-                                                    aria-label={`Driver for ${row.reference}`}
-                                                    className="w-48"
-                                                    options={pickOptions(
-                                                        driverItems,
-                                                        row.driverId,
-                                                    )}
-                                                    value={
-                                                        row.driverId === null
-                                                            ? NOT_SET
-                                                            : String(
-                                                                  row.driverId,
-                                                              )
-                                                    }
-                                                    onValueChange={(value) =>
-                                                        save(
-                                                            row,
-                                                            row.vehicleId,
-                                                            value === NOT_SET
-                                                                ? null
-                                                                : Number(value),
-                                                        )
-                                                    }
-                                                />
-                                            ) : (
-                                                nameOf(
-                                                    driverItems,
-                                                    row.driverId,
-                                                )
-                                            )}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
+                    <>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex items-center gap-1">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    aria-label="Previous day"
+                                    onClick={() => visit(shiftDay(date, -1))}
+                                >
+                                    <ChevronLeft />
+                                </Button>
+                                <DatePicker
+                                    value={date}
+                                    onChange={(next) => next && visit(next)}
+                                    className="w-auto"
+                                />
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    aria-label="Next day"
+                                    onClick={() => visit(shiftDay(date, 1))}
+                                >
+                                    <ChevronRight />
+                                </Button>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => visit(today)}
+                            >
+                                Today
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => visit(shiftDay(today, 1))}
+                            >
+                                Tomorrow
+                            </Button>
+                        </div>
+
+                        <TabLinks
+                            tabs={tabs}
+                            activeTab={view}
+                            className="flex flex-col gap-4"
+                            panelWidth="full"
+                            panelClassName="flex flex-col gap-4"
+                        >
+                            {view === 'vans' ? (
+                                <VansBoard
+                                    rows={rows}
+                                    vehicles={vehicles}
+                                    drivers={drivers}
+                                    settingsUrl={
+                                        canEditColumns
+                                            ? vehiclesIndex.url()
+                                            : null
+                                    }
+                                />
+                            ) : rows.length === 0 ? (
+                                <EmptyState
+                                    icon={Bus}
+                                    title={`No transfers on ${dayLabel(date)}.`}
+                                    description="Set a room's transfers on the Transfers tab of its booking."
+                                />
+                            ) : (
+                                <div className="flex flex-col gap-6">
+                                    {groups.map((group) => (
+                                        <TransferRunGroup
+                                            key={group.key}
+                                            group={group}
+                                            selected={selected}
+                                            onSelect={toggle}
+                                            canManage={canAssign}
+                                            onTick={(row, ticked) =>
+                                                setTickAsk({ row, ticked })
+                                            }
+                                            onChangeRun={() =>
+                                                group.kind === 'run' &&
+                                                setChangeRun(group)
+                                            }
+                                            onRemoveRun={() =>
+                                                group.kind === 'run' &&
+                                                setRemoveRun(group)
+                                            }
+                                            onPutOnVan={(row) =>
+                                                setPutOnVan([row])
+                                            }
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </TabLinks>
+                    </>
+                )}
+
+                {view === 'list' && canAssign && (
+                    <BulkActionBar
+                        count={picked.length}
+                        onClear={clear}
+                        disabled={busy}
+                        stackOnMobile
+                    >
+                        <span className="text-sm text-muted-foreground">
+                            {pickedPax} pax
+                        </span>
+                        <Button
+                            type="button"
+                            disabled={busy}
+                            focusableWhenDisabled
+                            onClick={() => setPutOnVan(picked)}
+                        >
+                            <Bus data-icon="inline-start" />
+                            Put on a van
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy}
+                            focusableWhenDisabled
+                            onClick={markPicked}
+                        >
+                            <Check data-icon="inline-start" />
+                            {allLeaving ? 'Mark left' : 'Mark arrived'}
+                        </Button>
+                        <ReportExportMenu
+                            report="transfer-manifest"
+                            dates={{ date }}
+                            sort="pickup"
+                            rowKeys={picked.map((row) => String(row.id))}
+                            pdfUrl={pdf.url()}
+                            spreadsheetUrl={spreadsheet.url()}
+                            side="top"
+                        />
+                    </BulkActionBar>
                 )}
             </div>
 
-            {canAssign && runOpen && (
+            {canAssign && putOnVan !== null && (
                 <VanRunDialog
                     open
-                    onOpenChange={setRunOpen}
-                    transferIds={picked.map((row) => row.id)}
-                    pax={picked.reduce((sum, row) => sum + row.pax, 0)}
-                    seatsOf={(id) =>
-                        vehicles.find((vehicle) => vehicle.id === id)?.seats ??
-                        null
-                    }
+                    onOpenChange={(open) => !open && setPutOnVan(null)}
+                    transferIds={putOnVan.map((row) => row.id)}
+                    pax={putOnVan.reduce((sum, row) => sum + row.pax, 0)}
+                    seatsOf={seatsOf}
                     vehicleOptions={pickOptions(vehicleItems, null)}
                     driverOptions={pickOptions(driverItems, null)}
-                    onDone={() => setSelected(new Set())}
+                    onDone={clear}
                 />
             )}
+
+            {canAssign && changeRun !== null && (
+                <VanRunDialog
+                    open
+                    onOpenChange={(open) => !open && setChangeRun(null)}
+                    title="Change van run"
+                    submitLabel="Save run"
+                    transferIds={changeRun.rows.map((row) => row.id)}
+                    pax={changeRun.run.pax}
+                    seatsOf={seatsOf}
+                    vehicleOptions={pickOptions(
+                        vehicleItems,
+                        changeRun.run.vehicleId,
+                    )}
+                    driverOptions={pickOptions(
+                        driverItems,
+                        changeRun.run.driverIds[0] ?? null,
+                    )}
+                    initial={{
+                        vehicleId: changeRun.run.vehicleId,
+                        driverId: changeRun.run.driverIds[0] ?? null,
+                        pickupTime: changeRun.run.pickupTime,
+                    }}
+                    onDone={clear}
+                />
+            )}
+
+            <AlertDialog
+                open={removeRun !== null}
+                onOpenChange={(open) => !open && setRemoveRun(null)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Remove {removeRun?.rows.length}{' '}
+                            {removeRun?.rows.length === 1
+                                ? 'transfer'
+                                : 'transfers'}{' '}
+                            from {removeRun?.vehicleLabel}?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            They move to No van yet. Their times and charges
+                            stay the same.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Keep on van</AlertDialogCancel>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={removing}
+                            focusableWhenDisabled
+                            onClick={emptyRun}
+                        >
+                            {removing && <Spinner data-icon="inline-start" />}
+                            Remove from van
+                        </Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <TransferTickDialog
+                ask={tickAsk}
+                onClose={() => setTickAsk(null)}
+            />
 
             {canEditColumns && layoutDraft && (
                 <ReportLayoutSheet
@@ -492,13 +558,17 @@ export default function TransfersIndex({
                     orientations={orientationOptions}
                     dates={{ date }}
                     onDone={() => setLayoutDraft(null)}
-                    description="Choose the columns of the Transfer manifest, in the order they show, and how each aligns. Columns change the PDF, Excel and CSV. The run sheet on screen stays the same."
+                    description="Choose the columns of the Transfer manifest, in the order they show, and how each aligns. Columns change the PDF, Excel and CSV. The page on screen stays the same."
                 />
             )}
         </>
     );
 }
 
-TransfersIndex.layout = {
-    breadcrumbs: [{ title: 'Transfers', href: index() }],
-};
+TransfersIndex.layout = (props: Pick<Props, 'date' | 'view'>) => ({
+    breadcrumbs: withTabCrumb(
+        [{ title: 'Transfers', href: index() }],
+        transferTabs(props.date),
+        props.view,
+    ),
+});

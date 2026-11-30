@@ -1,6 +1,8 @@
-import { Bus, TriangleAlert } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { Bus, Settings2, TriangleAlert } from 'lucide-react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { transferRuns } from '@/lib/transfer-runs';
 
@@ -17,10 +19,13 @@ export function VansBoard({
     rows,
     vehicles,
     drivers,
+    settingsUrl,
 }: {
     rows: Row[];
     vehicles: Vehicle[];
     drivers: Driver[];
+    /** Settings › Transportation › Vehicles, for staff who may manage settings. */
+    settingsUrl: string | null;
 }) {
     const runs = transferRuns(rows, vehicles);
     const unassigned = rows.filter((row) => row.vehicleId === null);
@@ -34,8 +39,19 @@ export function VansBoard({
         return (
             <EmptyState
                 icon={Bus}
-                title="No vehicles yet."
-                description="Add your vans in Settings › Transfers › Vehicles."
+                title="No vans yet"
+                description="Add your vans in Settings, Transportation, Vehicles."
+                action={
+                    settingsUrl ? (
+                        <Link
+                            href={settingsUrl}
+                            className={buttonVariants({ variant: 'outline' })}
+                        >
+                            <Settings2 data-icon="inline-start" />
+                            Open Vehicles settings
+                        </Link>
+                    ) : undefined
+                }
             />
         );
     }

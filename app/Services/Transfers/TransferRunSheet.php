@@ -7,6 +7,7 @@ use App\Enums\TransportDirection;
 use App\Enums\UnitStatus;
 use App\Models\Property;
 use App\Models\UnitTransfer;
+use App\Services\Reservations\ReservationRoomBox;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -17,15 +18,32 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class TransferRunSheet
 {
+    public function __construct(private ReservationRoomBox $roomBox) {}
+
     /**
      * @return list<TransferRunRowData>
      */
     public function rows(Property $property, CarbonImmutable $date, bool $canViewGuest): array
     {
-        return array_values($this->query($property, $date)
-            ->with(['transportRoute', 'transportRun.crew', 'reservationUnit.reservation.booker'])
-            ->get()
-            ->map(fn (UnitTransfer $transfer): TransferRunRowData => TransferRunRowData::fromModel($transfer, $canViewGuest))
+        $transfers = $this->query($property, $date)
+            ->with(['transportRoute', 'transportRun.crew', 'reservationUnit.reservation.booker', 'reservationUnit.roomType', 'reservationUnit.guests.guest'])
+            ->get();
+        $unitIds = fn (TransportDirection $direction): array => array_values(array_map(intval(...), $transfers
+            ->where('direction', $direction)
+            ->pluck('reservation_unit_id')
+            ->unique()
+            ->all()));
+        $rooms = [
+            TransportDirection::In->value => $this->roomBox->assignmentsForUnits($unitIds(TransportDirection::In)),
+            TransportDirection::Out->value => $this->roomBox->lastNightAssignmentsForUnits($unitIds(TransportDirection::Out)),
+        ];
+
+        return array_values($transfers
+            ->map(fn (UnitTransfer $transfer): TransferRunRowData => TransferRunRowData::fromModel(
+                $transfer,
+                $rooms[$transfer->direction->value][$transfer->reservation_unit_id] ?? null,
+                $canViewGuest,
+            ))
             ->all());
     }
 

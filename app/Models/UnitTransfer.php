@@ -30,6 +30,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $bags
  * @property string|null $note
  * @property int|null $transport_run_id The van run: its vehicle and driver. Null when neither is set.
+ * @property CarbonImmutable|null $ticked_at When someone ticked on the Transfers page that the guests arrived or left.
+ * @property int|null $ticked_by
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -53,7 +55,7 @@ class UnitTransfer extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['direction' => TransportDirection::class, 'mode' => TransportMode::class, 'charge_type' => TransferMode::class];
+        return ['direction' => TransportDirection::class, 'mode' => TransportMode::class, 'charge_type' => TransferMode::class, 'ticked_at' => 'datetime'];
     }
 
     /** @return BelongsTo<ReservationUnit, $this> */

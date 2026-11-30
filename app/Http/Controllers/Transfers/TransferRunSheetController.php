@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Transfers;
 
 use App\Actions\Transfers\AssignTransfer;
 use App\Actions\Transfers\AssignTransferRun;
+use App\Actions\Transfers\SetTransferNote;
+use App\Actions\Transfers\SetTransferTick;
 use App\Data\Transfers\TransferDriverData;
 use App\Data\Transfers\TransferVehicleData;
 use App\Enums\PageOrientation;
@@ -13,6 +15,7 @@ use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
 use App\Models\UnitTransfer;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -27,15 +30,18 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Front desk › Transfers: the run sheet of one date, and picking each transfer's vehicle and driver. The page also gets
- * the saved Transfer manifest layout for its Export menu and Columns Sheet.
+ * Front desk › Transfers: the run sheet of one date (List and Vans board tabs), van runs, and each transfer's Arrived or
+ * Left tick and note. The page also gets the saved Transfer manifest layout for its Export menu and Columns Sheet.
  * See docs/24-transportation/06-land-transfers.md#run-sheet.
  */
 class TransferRunSheetController extends Controller
 {
     public function index(Request $request, Property $property, TransferRunSheet $runSheet, CurrentBusinessDate $businessDate, PropertyToday $today, ReportLayoutResolver $layoutResolver): Response
     {
-        $validated = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
+        $validated = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'view' => ['nullable', 'in:list,vans'],
+        ]);
         $businessDay = $businessDate->date($property) ?? $today->date($property);
         $date = isset($validated['date']) ? CarbonImmutable::createFromFormat('Y-m-d', $validated['date'])->startOfDay() : $businessDay;
         $user = $request->user();
@@ -43,6 +49,8 @@ class TransferRunSheetController extends Controller
         return Inertia::render('transfers/index', [
             'date' => $date->toDateString(),
             'today' => $businessDay->toDateString(),
+            'view' => $validated['view'] ?? 'list',
+            'hasRoutes' => TransportRoute::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->exists(),
             'rows' => $runSheet->rows($property, $date, $user->can(PermissionEnum::GuestsView->value)),
             'canAssign' => $user->can(PermissionEnum::ReservationsManage->value),
             'canEditColumns' => $user->can(PermissionEnum::SettingsManage->value),
@@ -85,9 +93,13 @@ class TransferRunSheetController extends Controller
             $validated['pickup_time'] ?? null,
         );
 
+        $removed = ! isset($validated['transfer_vehicle_id']) && ! isset($validated['transfer_driver_id']);
+
         Inertia::flash('toast', $result->isRefused()
             ? ['type' => 'error', 'message' => (string) current($refusals->errors((string) $result->refusal))]
-            : ['type' => 'success', 'message' => trans_choice(':count transfer put on the run.|:count transfers put on the run.', count($validated['transfer_ids']))]);
+            : ['type' => 'success', 'message' => $removed
+                ? trans_choice(':count transfer removed from the van.|:count transfers removed from the van.', count($validated['transfer_ids']))
+                : trans_choice(':count transfer put on the run.|:count transfers put on the run.', count($validated['transfer_ids']))]);
 
         return back();
     }
@@ -111,6 +123,52 @@ class TransferRunSheetController extends Controller
         if ($result->isRefused()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => (string) current($refusals->errors((string) $result->refusal))]);
         }
+
+        return back();
+    }
+
+    /**
+     * Ticks the picked transfers (or un-ticks them with `ticked` false). A transfer already in the wanted state is
+     * skipped. An id of another property is a 404.
+     */
+    public function tick(Request $request, Property $property, SetTransferTick $setTick): RedirectResponse
+    {
+        $validated = $request->validate([
+            'transfer_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'transfer_ids.*' => ['integer', 'distinct'],
+            'ticked' => ['required', 'boolean'],
+        ]);
+        $transfers = UnitTransfer::query()->where('property_id', $property->id)->whereKey($validated['transfer_ids'])->get();
+
+        abort_unless($transfers->count() === count($validated['transfer_ids']), 404);
+
+        foreach ($transfers as $transfer) {
+            $setTick($request->user(), $transfer, (bool) $validated['ticked']);
+        }
+
+        return back();
+    }
+
+    /** The single Arrived or Left tick of a transfer row. A transfer of another property is a 404. */
+    public function setTick(Request $request, Property $property, UnitTransfer $transfer, SetTransferTick $setTick): RedirectResponse
+    {
+        abort_unless($transfer->property_id === $property->id, 404);
+
+        $validated = $request->validate(['ticked' => ['required', 'boolean']]);
+
+        $setTick($request->user(), $transfer, (bool) $validated['ticked']);
+
+        return back();
+    }
+
+    /** The Note field of a transfer row. A transfer of another property is a 404. */
+    public function note(Request $request, Property $property, UnitTransfer $transfer, SetTransferNote $setNote): RedirectResponse
+    {
+        abort_unless($transfer->property_id === $property->id, 404);
+
+        $validated = $request->validate(['note' => ['nullable', 'string', 'max:200']]);
+
+        $setNote($request->user(), $transfer, $validated['note'] ?? null);
 
         return back();
     }

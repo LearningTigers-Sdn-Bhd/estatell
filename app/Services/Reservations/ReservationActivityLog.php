@@ -136,6 +136,9 @@ class ReservationActivityLog
             'reservation.boat_trip_ticked' => $properties->get('ticked')
                 ? __(':direction: ticked on the manifest.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat)])
                 : __(':direction: tick removed on the manifest.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat)]),
+            'reservation.transfer_ticked' => $properties->get('ticked')
+                ? __(':direction: ticked on the Transfers page.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Road)])
+                : __(':direction: tick removed on the Transfers page.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Road)]),
             'reservation.boat_trip_moved' => $properties->get('boat') === null
                 ? __(':direction: moved to the :time boat.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat), 'time' => $properties->get('boat_time')])
                 : __(':direction: moved to :boat (:time).', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat), 'boat' => $properties->get('boat'), 'time' => $properties->get('boat_time')]),

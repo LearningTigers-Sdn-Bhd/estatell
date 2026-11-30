@@ -206,6 +206,13 @@ test('the run sheet lists the transfers of a date by pick-up time, and staff ass
             ->where('rows.0.pax', 4)
             ->where('rows.1.id', $in->id)
             ->where('rows.1.pax', 3)
+            ->where('rows.1.adults', 2)
+            ->where('rows.1.children', 1)
+            ->where('rows.1.unit', $fixture['unit']->roomType->name)
+            ->where('rows.1.ticked', false)
+            ->where('rows.1.runId', null)
+            ->where('view', 'list')
+            ->where('hasRoutes', true)
             ->where('canAssign', true));
 
     $this->put(route('transfers.assign', [$fixture['property']->code, $in->id]), ['transfer_vehicle_id' => $vehicle->id, 'transfer_driver_id' => $driver->id])

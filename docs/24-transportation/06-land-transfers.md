@@ -110,19 +110,44 @@ Added 2026-11-26 (Tanini). The staff booking form (New booking and Walk-in, not 
 
 ## Run sheet
 
-**Front desk › Transfers** (`transfers.index`, `reservations.view`, icon `bus`): one date (`?date=`, default the business date) with every transfer of open units on it, sorted by pick-up time.
+**Front desk › Transfers** (`transfers.index`, `reservations.view`, icon `bus`): one date (`?date=`, default the business date) with every transfer of open units on it. It is a Board like [Boat Trips](05-boats-board.md); Boat Trips and Transfers stay two pages (decided 2026-11-30). Redesigned 2026-11-30.
 
 ```
-Transfers   [‹] 24 Nov 2026 [›]
-Pick-up  Direction     Route                      Guest (booking)          Pax  Flight   Type     Vehicle      Driver
-10:30    Transfer in   Sandakan Airport → Hotel   Tan Wei Ling (TAN-0042)  2    AK 6231  Shared   [Van 1 ▾]    [Ali ▾]
-12:00    Transfer out  Hotel → Sandakan Airport   Jones (TAN-0039)         4             Private  [Not set ▾]  [Ah Seng (Kinabatangan Tours) ▾]
+Transfers                                    [Columns]  [Export Transfer Manifest ▾]
+[◀] Mon 24 Nov [▶]  [Today] [Tomorrow]
+ ☰ List   🚐 Vans board
+ ──────
+
+[ ] Transfer in · 09:40 → 11:10   KK Airport → Resort                  7 / 10 seats  ⋯
+    Van 1 · SA 1234 B · Driver: Razak
+     Room  Lead guest     Booking   Pax     Flight   Bags  Type     Note         Arrived
+ [ ] 102   Tan Wei Ling   TAN-0042  2A 1C   AK 6231  3     Shared   [        ]   [Mark arrived]
+ [ ] 104   Ahmad Faiz     TAN-0040  2A 0C   AK 6231  2     Shared   [        ]   ✓ Arrived [Undo]
+
+[ ] ⚠ No van yet: follow up                                       1 transfer · 4 pax
+     Room  Lead guest     Booking   Trip          Pax    Flight  Bags  Type     Note
+ [ ] 305   Lee Family     TAN-0044  Transfer in   2A 2C  MH 2041 —     Shared   [    ]   [Put on a van]
+
+            ┌ 2 selected  5 pax   [Put on a van]  [Mark arrived]  [Export ▾]  ✕ ┐
 ```
 
-- Rows are units arriving (In) or departing (Out) that day with status Confirmed, CheckedIn or CheckedOut. Cancelled and no-show units are left out.
-- Pax is adults plus children.
-- With `reservations.manage`, the Vehicle and Driver selects save at once (`AssignTransfer`, `PUT /transfers/{transfer}/assign`, logs `reservation.transfer_assigned`). They list available vehicles and drivers. Without it, they are text.
+- **Tabs:** **List** and **Vans board** (`TabLinks`, `?view=list` or `?view=vans`), so a refresh keeps the tab. Columns, Export and the bulk bar show on List only.
+- **Rows** are units arriving (In) or departing (Out) that day with status Confirmed, CheckedIn or CheckedOut. Cancelled and no-show units are left out.
+- **Groups.** One group per stored van run (`runId`), in pick-up order, then **No van yet** (transfers on no run, or on a run with a driver but no vehicle). The run header: the direction, the pick-up and end time (pick-up plus the longest route time), the route; then the van, "Driver: …" or "No driver set", and "Overlaps another run of this van" in the warning tone. The seats badge reads "7 / 10 seats" (only pax when the van has no seats), in the warning tone over the seats. No van yet has a **Trip** column on two lines (the direction, then the pick-up time) and shows only when it has rows.
+- **Columns:** Room (number or bed of the night the direction needs, else the room type), Lead guest (primary guest, else first guest, else booker; empty without `guests.view`), Booking (links to the reservation's Transfers tab), Pax as adult and child icons, Flight, Bags, Type, Note, and the tick.
+- **Run ⋯ menu** (`reservations.manage`): **Change van and driver** and **Change time** open the van run Dialog filled with the run; **Remove from van** asks first ("Remove 2 transfers from Van 1?") and sends the run's transfers to `transfers.run` with no vehicle and driver ("2 transfers removed from the van.").
+- **Arrived / Left tick** (run groups): **Mark arrived** (In) or **Mark left** (Out) opens an AlertDialog, then saves through `SetTransferTick` (`transfers.set-tick`), which records who and when, logs `reservation.transfer_ticked` once, and does not check anyone in or out. A ticked row shows "✓ Arrived" with **Undo**. Text only without `reservations.manage`.
+- **Note:** a text field in every row (at most 200 characters), the same note as on the reservation's Transfers tab. It saves on blur or Enter; Escape puts the old text back. `SetTransferNote` (`transfers.note`) logs `reservation.transfer_note_set`; an unchanged note logs nothing.
+- **Bulk bar** (`reservations.manage`): the count and pax, **Put on a van**, **Mark arrived** (Mark left when every picked row is Out; `transfers.tick`), and **Export** of the picked rows.
+- At phone width each group becomes a card list.
 - **Export Transfer Manifest ▾** (PDF, CSV, Excel) shows when the date has transfers. **Columns** opens the shared Columns Sheet with `settings.manage`. See [Transfer manifest](#transfer-manifest).
+
+| Case                            | Shows                                                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| No road route set up            | "No routes yet" · **Open Transportation settings** (`settings.manage`)                                     |
+| Nothing on the date (List)      | "No transfers on 24 Nov." · "Set a room's transfers on the Transfers tab of its booking." No table header. |
+| No vans set up (Vans board)     | "No vans yet" · **Open Vehicles settings** (`settings.manage`)                                             |
+| A van with no runs (Vans board) | "Free all day"                                                                                             |
 
 ## Transfer manifest
 
@@ -165,8 +190,8 @@ Built 2026-11-25 (Tanini 5.3 and 5.5). A **run** is one van trip: a row of `tran
 
 - **Placing.** `PlaceTransferOnRun` puts a transfer on the run of its date, direction, pick-up time, vehicle and driver, adding the run when there is none, and removes a run left with no transfer. With no vehicle and no driver the transfer is on no run. `AssignTransfer` and `AssignTransferRun` call it, `SetUnitTransfer` calls it when a transfer on a run changes route or time, `ClearUnitTransfer` removes an emptied run, and `SyncTransfersToStay` (called by `ChangeUnitDates`, `ProcessEarlyDeparture` and `CheckOutAsDayUse`) moves transfers to the run of their new date.
 
-- **Put on a van.** On the run sheet (List view), staff with `reservations.manage` tick transfers and press **Put on a van**. The Dialog sets one **Vehicle**, one **Driver** and, optionally, one **Pick-up time** for all of them, and warns "11 pax on 10 seats" before saving. `AssignTransferRun` runs `AssignTransfer` on each, so the same availability checks apply; a new time keeps the charge and logs `reservation.transfer_time_changed` ("Transfer in pick-up time 09:40 → 10:00."). One refusal rolls every change back. An id of another property is refused as `transfer_not_found`.
-- **Vans view.** A List / Vans toggle on the run sheet. Vans shows one card per available vehicle (and any turned-off vehicle with a run): its runs by time with the end time (pick-up plus the longest route time), the route, pax against seats, the driver and the guests. A run over the seats shows its pax in `warning`. Two runs of one van that overlap in time each show "Overlaps another run of this van"; a run with no route time overlaps only a run at the same minute. A **No van yet** card lists the transfers without a vehicle. A van with no run reads "Free all day".
+- **Put on a van.** On the List tab, staff with `reservations.manage` tick transfers and press **Put on a van** (or the button on a No van yet row). The Dialog sets one **Vehicle**, one **Driver** and, optionally, one **Pick-up time** for all of them, and warns "11 pax on 10 seats" before saving. `AssignTransferRun` runs `AssignTransfer` on each, so the same availability checks apply; a new time keeps the charge and logs `reservation.transfer_time_changed` ("Transfer in pick-up time 09:40 → 10:00."). One refusal rolls every change back. An id of another property is refused as `transfer_not_found`.
+- **Vans board tab.** It shows one card per available vehicle (and any turned-off vehicle with a run): its runs by time with the end time (pick-up plus the longest route time), the route, pax against seats, the driver and the guests. A run over the seats shows its pax in `warning`. Two runs of one van that overlap in time each show "Overlaps another run of this van"; a run with no route time overlaps only a run at the same minute. A **No van yet** card lists the transfers without a vehicle. A van with no run reads "Free all day".
 - The Vans board groups the transfers by their stored run (`runId` on each row; `resources/js/lib/transfer-runs.ts`, with unit tests), which adds the end time, pax against seats and overlaps. A run with a driver but no vehicle shows under **No van yet**. The Transfer manifest prints one section per vehicle and driver.
 
 ## Routes
@@ -180,6 +205,8 @@ Built 2026-11-25 (Tanini 5.3 and 5.5). A **run** is one van trip: a row of `tran
 | `PUT, DELETE …/reservations/{reservation}/units/{unit}/transfers/{direction}` | `reservations.units.transfers.set`, `.clear` | `reservations.manage` |
 | `GET /p/{code}/transfers`                                                     | `transfers.index`                            | `reservations.view`   |
 | `PUT /p/{code}/transfers/run`                                                 | `transfers.run`                              | `reservations.manage` |
+| `PUT /p/{code}/transfers/tick`                                                | `transfers.tick`                             | `reservations.manage` |
+| `PUT /p/{code}/transfers/{transfer}/tick`, `PUT …/{transfer}/note`            | `transfers.set-tick`, `transfers.note`       | `reservations.manage` |
 | `PUT /p/{code}/transfers/{transfer}/assign`                                   | `transfers.assign`                           | `reservations.manage` |
 | `POST /p/{code}/transfers/pdf`, `POST …/transfers/spreadsheet`                | `transfers.pdf`, `transfers.spreadsheet`     | `reservations.view`   |
 
