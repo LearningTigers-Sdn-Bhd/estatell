@@ -1,9 +1,11 @@
 import { useForm } from '@inertiajs/react';
 import type { Page } from '@inertiajs/core';
+import { CarFront, Users } from 'lucide-react';
 import { useState } from 'react';
 import { ChargeItemChildrenField } from '@/components/pms/charge-item-children-field';
 import { ChargeItemTaxesField } from '@/components/pms/charge-item-taxes-field';
-import { EnumSelect } from '@/components/pms/enum-select';
+import { ChoiceCards } from '@/components/pms/choice-cards';
+import type { Choice } from '@/components/pms/choice-cards';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
@@ -28,6 +30,20 @@ type Fare = App.Data.Transportation.TransportFareRowData;
 type AgeGroup = App.Data.Transportation.TransportFareAgeGroupData;
 type Tax = App.Data.Catalogues.ChargeItemTaxData;
 type Option = { value: string; label: string };
+
+/** The icon and line of each unit's card. */
+const UNIT_CHOICES: Record<string, Pick<Choice, 'icon' | 'description'>> = {
+    per_guest: {
+        icon: Users,
+        description:
+            'Each guest pays. For a shared van or a scheduled boat. Children can pay less.',
+    },
+    per_item: {
+        icon: CarFront,
+        description:
+            'One price for the whole trip. For a private vehicle or a charter.',
+    },
+};
 
 type Props = {
     open: boolean;
@@ -195,7 +211,11 @@ function TransportFareForm({
                       : 'Add fare'
             }
             description={
-                from?.title ?? 'The one-way price of a trip in or out.'
+                fare
+                    ? 'A new price is used for new trips. Bookings already made keep their price.'
+                    : from
+                      ? `${from.title}.`
+                      : 'The price of a trip in or out.'
             }
             errors={form.errors}
             dirty={form.isDirty}
@@ -205,84 +225,69 @@ function TransportFareForm({
             processing={form.processing}
         >
             <FieldGroup>
-                <Section title="Details">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <Field data-invalid={!!errors.name}>
-                            <FieldLabel htmlFor="transport-fare-name">
-                                Name
-                            </FieldLabel>
-                            <Input
-                                id="transport-fare-name"
-                                maxLength={100}
-                                value={form.data.name}
-                                onChange={(event) =>
-                                    setName(event.target.value)
-                                }
-                                aria-invalid={!!errors.name}
-                            />
-                            <FieldError>{errors.name}</FieldError>
-                        </Field>
-                        <Field data-invalid={!!errors.code}>
-                            <FieldLabel htmlFor="transport-fare-code">
-                                Code
-                            </FieldLabel>
-                            <Input
-                                id="transport-fare-code"
-                                maxLength={20}
-                                value={form.data.code}
-                                onChange={(event) => {
-                                    setCodeEdited(true);
-                                    form.setData(
-                                        'code',
-                                        event.target.value.toUpperCase(),
-                                    );
-                                }}
-                                disabled={!isNew}
-                                aria-invalid={!!errors.code}
-                            />
-                            <FieldDescription>
-                                {isNew
-                                    ? 'Used in reports and accounting exports.'
-                                    : 'Set when the fare is added. Change it on the charge item page.'}
-                            </FieldDescription>
-                            <FieldError>{errors.code}</FieldError>
-                        </Field>
-                    </div>
-                </Section>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Field data-invalid={!!errors.name}>
+                        <FieldLabel htmlFor="transport-fare-name">
+                            Name
+                        </FieldLabel>
+                        <Input
+                            id="transport-fare-name"
+                            maxLength={100}
+                            placeholder="e.g. Speedboat or Airport van"
+                            value={form.data.name}
+                            onChange={(event) => setName(event.target.value)}
+                            aria-invalid={!!errors.name}
+                        />
+                        <FieldError>{errors.name}</FieldError>
+                    </Field>
+                    <Field data-invalid={!!errors.code}>
+                        <FieldLabel htmlFor="transport-fare-code">
+                            Code
+                        </FieldLabel>
+                        <Input
+                            id="transport-fare-code"
+                            maxLength={20}
+                            placeholder="e.g. SPEEDBOAT"
+                            value={form.data.code}
+                            onChange={(event) => {
+                                setCodeEdited(true);
+                                form.setData(
+                                    'code',
+                                    event.target.value.toUpperCase(),
+                                );
+                            }}
+                            disabled={!isNew}
+                            aria-invalid={!!errors.code}
+                        />
+                        <FieldDescription>
+                            {isNew
+                                ? 'Used in reports and accounting exports.'
+                                : 'Set when the fare is added. Change it on the charge item page.'}
+                        </FieldDescription>
+                        <FieldError>{errors.code}</FieldError>
+                    </Field>
+                </div>
 
-                <Section
-                    title={
-                        from
-                            ? `Price · ${perGuest ? 'one way, per guest' : 'once per trip'}`
-                            : 'Price · one way'
-                    }
-                >
-                    {!from && (
-                        <Field data-invalid={!!errors.charging_unit}>
-                            <FieldLabel htmlFor="transport-fare-unit">
-                                Charged
-                            </FieldLabel>
-                            <EnumSelect
-                                id="transport-fare-unit"
-                                className="sm:max-w-60"
-                                options={units}
-                                value={form.data.charging_unit}
-                                onValueChange={(value) =>
-                                    form.setData('charging_unit', value)
-                                }
-                                aria-invalid={!!errors.charging_unit}
-                            />
-                            <FieldDescription>
-                                Per guest for a shared van or a scheduled boat.
-                                Once per trip for a private vehicle or a
-                                charter.
-                            </FieldDescription>
-                            <FieldError>{errors.charging_unit}</FieldError>
-                        </Field>
-                    )}
+                <div className="flex flex-col gap-4">
+                    <ChoiceCards
+                        id="transport-fare-unit"
+                        legend="How it's charged"
+                        choices={units.map((unit) => ({
+                            ...UNIT_CHOICES[unit.value],
+                            value: unit.value,
+                            label: unit.label,
+                            // A route's price field takes one unit only.
+                            disabled: !!from && unit.value !== from.unit,
+                        }))}
+                        value={form.data.charging_unit}
+                        onValueChange={(value) =>
+                            form.setData('charging_unit', value)
+                        }
+                        error={errors.charging_unit}
+                    />
                     <Field data-invalid={!!errors.default_amount}>
                         <FieldLabel htmlFor="transport-fare-amount">
-                            {perGuest ? 'Adult' : 'Price'}
+                            {perGuest ? 'Adult price' : 'Price'}
                         </FieldLabel>
                         <InputGroup className="sm:max-w-60">
                             <InputGroupAddon>{currency.code}</InputGroupAddon>
@@ -320,10 +325,10 @@ function TransportFareForm({
                             </FieldLabel>
                         </FieldContent>
                     </Field>
-                </Section>
+                </div>
 
                 {perGuest && (
-                    <Section title="Children">
+                    <Section title="Children price">
                         <ChargeItemChildrenField
                             groups={groups}
                             rows={form.data.child_prices}
@@ -336,22 +341,13 @@ function TransportFareForm({
                     </Section>
                 )}
 
-                <Section title="Taxes">
-                    <ChargeItemTaxesField
-                        taxes={taxes}
-                        currency={currency}
-                        value={form.data.tax_ids}
-                        onValueChange={(value) =>
-                            form.setData('tax_ids', value)
-                        }
-                        error={errors.tax_ids}
-                    />
-                </Section>
-
-                <FieldDescription>
-                    New prices apply to new trips. Booked trips keep their
-                    price.
-                </FieldDescription>
+                <ChargeItemTaxesField
+                    taxes={taxes}
+                    currency={currency}
+                    value={form.data.tax_ids}
+                    onValueChange={(value) => form.setData('tax_ids', value)}
+                    error={errors.tax_ids}
+                />
             </FieldGroup>
         </FormOverlay>
     );

@@ -102,7 +102,7 @@ unit_transport_leg_add_ons  id, unit_transport_leg_id (cascade), unit_add_on_id 
 Fares tab and pickers: built in step 9c. The one charge sync: step 11. Before 9c only the boat departure picker listed Transport items; road and charter pickers listed every priced charge item, of any category or charging unit.
 
 - A fare is a charge item in the Transport category, never added to bookings automatically. It is **per guest** (`PerGuest`) or **once per trip** (`PerItem`, quantity 1).
-- Settings › Transportation › Fares (`TransportFareController`) shows for both modes. It lists every Transport charge item with one of those two units, available or not (`TransportFares::query()`). A Transport item of another unit is not listed; it stays on Charge items. **Add fare** (`CreateTransportFare`) fixes the category and the auto-add flag, and offers only the two units ("Per guest", "Once per trip"). `UpdateTransportFare` saves the same; the Available switch sends no unit, so the fare keeps its own.
+- Settings › Transportation › Fares (`TransportFareController`) shows for both modes. It lists every Transport charge item with one of those two units, available or not (`TransportFares::query()`). A Transport item of another unit is not listed; it stays on Charge items. **Add fare** (`CreateTransportFare`) fixes the category and the auto-add flag, and offers only the two units as two choice cards, "Per guest" and "Once per trip", each with an icon and a line on when to use it. `UpdateTransportFare` saves the same; the Available switch sends no unit, so the fare keeps its own.
 - A once per trip fare has no Children section and shows "—" in the Children column. The price column is "Price", with the unit under the name.
 - **Used by** counts available routes and available departures ("1 route, 2 departures"). A fare that either uses cannot be turned off: the switch is disabled with the reason, and `UpdateTransportFare` and the charge item page refuse it ("This fare is used by an available route or departure. Change their fare first."). A fare any route or departure uses cannot be added to every new booking.
 - The Charter section shows only when the property uses boats. It lists once per trip fares (`SetCharterChargeItem`, `settings.transportation.charter`; the PUT is a 404 without boats).
@@ -205,7 +205,7 @@ Staff set a route's prices on its page. The Details card ends with a **Prices** 
 ```
 
 - Each field (`RoutePriceField`) lists No charge, the fares of its unit with their amounts, then **New fare**.
-- **New fare** opens the fare Sheet over the page with the field's unit fixed (no unit picker; no Children for once per trip), titled "{field} for {route}", and the name "{route} · {field}" to start from. The fare saves at once (`settings.transportation.fares.store` returns to the page it came from and flashes `fareAdded`); the field then picks it. The route itself changes only on **Save details**, and the page keeps its unsaved fields meanwhile.
+- **New fare** opens the fare Sheet over the page with the field's unit picked and the other unit's card disabled (no Children for once per trip), titled "{field} for {route}", and the name "{route} · {field}" to start from. The fare saves at once (`settings.transportation.fares.store` returns to the page it came from and flashes `fareAdded`); the field then picks it. The route itself changes only on **Save details**, and the page keeps its unsaved fields meanwhile.
 - One card and one save: two saves on a short page would leave staff unsure which to press.
 
 ### Schedule
