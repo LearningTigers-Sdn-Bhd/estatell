@@ -41,7 +41,7 @@ class ReservationData extends Data
         public ?string $notes,
         public ?int $companyId,
         public ?string $companyName,
-        public string $createdOn,
+        public string $bookedOn,
         public ?string $createdBy,
         public ?int $salesPersonId,
         public ?string $salesPersonName,
@@ -64,6 +64,7 @@ class ReservationData extends Data
         string $stayTotal,
         ?string $balance,
         bool $canViewGuest,
+        string $timeZone,
         ?CollectedTaxesData $collectedTaxes = null,
     ): self {
         return new self(
@@ -91,7 +92,7 @@ class ReservationData extends Data
             notes: $reservation->notes,
             companyId: $reservation->company_id,
             companyName: $reservation->company?->name,
-            createdOn: $reservation->created_at->toDateString(),
+            bookedOn: $reservation->created_at->setTimezone($timeZone)->toDateString(),
             createdBy: $reservation->creator?->name,
             salesPersonId: $reservation->sales_person_id,
             salesPersonName: $reservation->salesPerson?->name,

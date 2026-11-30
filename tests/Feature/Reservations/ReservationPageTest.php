@@ -115,7 +115,7 @@ test('another property\'s reservation or code returns 404', function () {
 test('the header and summary carry the reservation figures from units that hold inventory', function () {
     [$user, $property] = pageOwner();
     $booker = Guest::factory()->vip()->create(['property_id' => $property->id, 'full_name' => 'Tan Wei Ming', 'phone' => '+60123456789', 'email' => 'tan@example.com']);
-    $reservation = pageReservation($property, ['group_name' => 'Tan trip', 'booker_guest_id' => $booker->id, 'billing_mode' => BillingMode::EachPays, 'external_reference' => 'OTA-1']);
+    $reservation = pageReservation($property, ['group_name' => 'Tan trip', 'booker_guest_id' => $booker->id, 'billing_mode' => BillingMode::EachPays, 'external_reference' => 'OTA-1', 'created_at' => '2026-10-01 17:30:00']);
     pageUnit($reservation);
     pageUnit($reservation, ['arrival_date' => '2026-10-13', 'departure_date' => '2026-10-17']);
     pageUnit($reservation, ['status' => 'cancelled', 'arrival_date' => '2026-10-01', 'departure_date' => '2026-10-02']);
@@ -137,6 +137,7 @@ test('the header and summary carry the reservation figures from units that hold 
         ->where('reservation.externalReference', 'OTA-1')
         ->where('reservation.shortCode', $reservation->short_code)
         ->where('reservation.createdBy', $reservation->creator->name)
+        ->where('reservation.bookedOn', '2026-10-02')
         ->where('reservation.booker.name', 'Tan Wei Ming')
         ->where('reservation.booker.isVip', true)
         ->where('reservation.booker.id', $booker->id)

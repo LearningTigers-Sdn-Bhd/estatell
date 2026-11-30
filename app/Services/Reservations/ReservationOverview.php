@@ -53,6 +53,7 @@ class ReservationOverview
                 stayTotal: $total->toScale(2)->__toString(),
                 balance: $this->balance($reservation),
                 canViewGuest: $canViewGuest,
+                timeZone: $reservation->property->settings->time_zone ?? config('app.timezone'),
                 collectedTaxes: $this->collectedTaxes($reservation),
             ),
             'units' => array_values($units->map(fn (ReservationUnit $unit): ReservationUnitOptionData => ReservationUnitOptionData::fromModel($unit, $assigned[$unit->id] ?? null, $primaryGuests[$unit->id] ?? null))->all()),

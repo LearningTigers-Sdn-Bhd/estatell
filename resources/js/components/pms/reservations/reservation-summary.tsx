@@ -317,8 +317,8 @@ export function ReservationSummary({
                         {reservation.marketSegmentName}
                     </Row>
                 )}
-                <Row icon={CalendarPlus} label="Created at">
-                    <DateText date={reservation.createdOn} />
+                <Row icon={CalendarPlus} label="Booked on">
+                    <DateText date={reservation.bookedOn} />
                 </Row>
                 <Row icon={UserRound} label="Created by">
                     {reservation.createdBy ?? 'System'}

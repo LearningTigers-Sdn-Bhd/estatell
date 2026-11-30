@@ -122,9 +122,14 @@ function Details({
     return (
         <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
             {fields.map((field) => (
-                <div key={field.label} className="flex flex-col gap-0.5">
+                <div
+                    key={field.label}
+                    className="flex min-w-0 flex-col gap-0.5"
+                >
                     <dt className="text-muted-foreground">{field.label}</dt>
-                    <dd className="font-medium tabular-nums">{field.value}</dd>
+                    <dd className="font-medium break-words tabular-nums">
+                        {field.value}
+                    </dd>
                 </div>
             ))}
         </dl>

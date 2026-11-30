@@ -98,7 +98,7 @@ class StayViewQuery
             ->whereDate('departure_date', '>', $from)
             ->with([
                 'reservation' => fn ($query) => $query
-                    ->select('id', 'reference', 'group_name', 'booking_source_id')
+                    ->select('id', 'reference', 'group_name', 'booking_source_id', 'created_at')
                     ->withCount(['units as live_units_count' => fn ($units) => $units->whereIn('status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory()))]),
                 'reservation.bookingSource:id,name,type,badge_icon,badge_letters,badge_color',
                 'nights' => fn ($query) => $query->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->orderBy('date'),
@@ -109,12 +109,14 @@ class StayViewQuery
             ->get();
 
         $balances = $this->folioBalance->forReservations(array_values($units->pluck('reservation_id')->unique()->all()));
+        $timeZone = $property->settings->time_zone ?? config('app.timezone');
 
         return array_values($units
             ->map(fn (ReservationUnit $unit): StayData => StayData::fromUnit(
                 $unit,
                 $this->segments($unit->nights, $unit->room_type_id),
                 BigDecimal::of($balances[$unit->reservation_id] ?? '0.00')->isGreaterThan(0),
+                $timeZone,
             ))
             ->all());
     }

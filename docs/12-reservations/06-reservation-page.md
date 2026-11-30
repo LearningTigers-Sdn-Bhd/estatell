@@ -215,7 +215,7 @@ The Units list is hidden for one unit, and the Folio rail for one folio, so thos
 │ │   — · Cancelled    ││ Night      Room  Rate     Amount │ │ Room nights 15              │
 │ │   Family Suite     ││ Mon 12 Oct 101   BAR RO   280.00 │ │ Billing   Master pays rooms │
 │ │   auto · Confirmed ││ Tue 13 Oct 101   BAR RO   280.00 │ │ Company   None              │
-│ │                    ││ Wed 14 Oct 101   BAR RO   280.00 │ │ Created at 02 Oct 2026      │
+│ │                    ││ Wed 14 Oct 101   BAR RO   280.00 │ │ Booked on 02 Oct 2026       │
 │ │                    ││                  Total    840.00 │ │ Created by Aina             │
 │ │                    ││                                  │ │                             │
 │ │                    ││                                  │ │                             │
@@ -442,7 +442,7 @@ A title row (Requests, with **+ New request** on the right for `guest-requests.m
 
 ### Summary card
 
-Booker (name, VIP, phone, email; the name is an underlined link to the guest that opens in a new tab), the money figures (below, with Still to pay in bold), units, room nights, billing mode (2 or more units, with the `BillingMode` label), Taxes at check-in (a booking with a company, see [Taxes at check-in](02-group-bookings.md#taxes-at-check-in)), company (the name, a link to the [company page](../15-city-ledger/01-companies.md#pages) for staff with `company.view`, or "None"), Created at (the date) and Created by (the user, or "System" when there is none) as two rows. The stay dates, Ref, source and Ext. ref are in the [header](#header) only, so the card does not repeat them. The card fills its panel and shrinks when a scrollbar takes width, so it never scrolls sideways; long values wrap. Every row has an icon before its label, and only the top row (the Booker block) has `ps-3 pt-2`, like the title rows of the tab panels. Notes, when the booking has them, show in a rounded, bordered box of fixed height (`h-32`, the text scrolls inside) under the summary figures (added with the booking form).
+Booker (name, VIP, phone, email; the name is an underlined link to the guest that opens in a new tab), the money figures (below, with Still to pay in bold), units, room nights, billing mode (2 or more units, with the `BillingMode` label), Taxes at check-in (a booking with a company, see [Taxes at check-in](02-group-bookings.md#taxes-at-check-in)), company (the name, a link to the [company page](../15-city-ledger/01-companies.md#pages) for staff with `company.view`, or "None"), Booked on (the date the reservation was made, in the property time zone) and Created by (the user, or "System" when there is none) as two rows. The stay dates, Ref, source and Ext. ref are in the [header](#header) only, so the card does not repeat them. The card fills its panel and shrinks when a scrollbar takes width, so it never scrolls sideways; long values wrap. Every row has an icon before its label, and only the top row (the Booker block) has `ps-3 pt-2`, like the title rows of the tab panels. Notes, when the booking has them, show in a rounded, bordered box of fixed height (`h-32`, the text scrolls inside) under the summary figures (added with the booking form).
 
 **Money figures.** The summary card shows the full figures of the reservation, from `BookingSummary` (the same service and numbers as the [booking summary](08-booking-summary.md) PDF):
 

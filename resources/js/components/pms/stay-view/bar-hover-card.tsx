@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { Clock, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
+import { DateText } from '@/components/pms/date-text';
 import { HoverCardContent } from '@/components/ui/hover-card';
 import { cn } from '@/lib/utils';
 import { show } from '@/routes/reservations';
@@ -50,7 +51,7 @@ function Heading({
 }
 
 /**
- * What a stay bar hides: the guest, the booking and its source, the status, the stay, the room, how many guests and
+ * What a stay bar hides: the guest, the booking and its source, the status, the day it was booked, the stay, the room, how many guests and
  * whether money is due. It reads the loaded stay, so it opens at once. The folio stays in the peek sheet.
  */
 export function StayHoverCard({
@@ -87,6 +88,9 @@ export function StayHoverCard({
             />
             <dl className="flex flex-col gap-1 rounded-lg bg-muted p-2 text-sm">
                 <Detail label="Status">{stay.status.label}</Detail>
+                <Detail label="Booked on">
+                    <DateText date={stay.bookedOn} />
+                </Detail>
                 <Detail label="Stay">
                     <span className="tabular-nums">
                         {dayLabel(stay.arrivalDate)} –{' '}

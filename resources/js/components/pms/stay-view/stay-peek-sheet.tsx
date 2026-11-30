@@ -206,6 +206,12 @@ export function StayPeekSheet({
                             <Section title="Stay">
                                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                                     <dt className="text-muted-foreground">
+                                        Booked on
+                                    </dt>
+                                    <dd>
+                                        <DateText date={stay.bookedOn} />
+                                    </dd>
+                                    <dt className="text-muted-foreground">
                                         Arrives
                                     </dt>
                                     <dd>
