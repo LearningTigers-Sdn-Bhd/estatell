@@ -18,8 +18,8 @@ An activity session (River Safari 06:00, Night Walk 20:00) needs a guide and, on
 ## Data model
 
 ```
-facility_guides      id, property_id, name (unique per property, case-insensitive), phone nullable, active
-facility_boats       id, property_id, name (unique per property, case-insensitive), seats nullable (> 0), active
+facility_guides      id, property_id, name (unique per property among rows not deleted, case-insensitive), phone nullable, active, deleted_at
+facility_boats       id, property_id, name (unique per property among rows not deleted, case-insensitive), seats nullable (> 0), active, deleted_at
 facility_slot_crews  id, property_id, facility_id → facilities (cascade), slot_date, starts_at, ends_at,
                      facility_guide_id → facility_guides (restrict) nullable,
                      facility_boat_id → facility_boats (restrict) nullable,
@@ -27,12 +27,13 @@ facility_slot_crews  id, property_id, facility_id → facilities (cascade), slot
                      CHECK (facility_guide_id IS NOT NULL OR facility_boat_id IS NOT NULL)
 ```
 
-- Guides and boats are never deleted; the **Available** switch hides them from the pickers. A slot keeps a guide or boat that was turned off after it was picked.
+- The **Available** switch hides a guide or boat from the pickers. A slot keeps a guide or boat that was turned off after it was picked.
+- **Delete** ([Soft delete](../soft-delete.md)) turns the row off and soft deletes it (`DeleteFacilityGuide`, `DeleteFacilityBoat`, logging `facility_guide.deleted` and `facility_boat.deleted`). It is off while a session from the business date on has the guide or boat (`FacilityCrewUsage`). Past sessions keep the name: `FacilitySlotCrew::guide()` and `boat()` include deleted rows, and the Activities run sheet lists them as off.
 - A `facility_slot_crews` row exists only while a guide or a boat is set. Picking **Not set** for both deletes it.
 
 ## Settings
 
-Settings › Activities has link tabs: **Activities**, **Guides** and **Boats**, each with its own URL (they were on Settings › Facilities until 2026-12-01). Guides: Available, Name, Phone. Boats: Available, Name, Seats ("Guest seats, not the boatman or guide."). A Dialog adds and edits one; another guide or boat of the property with the same name is refused. `SaveFacilityGuide` and `SaveFacilityBoat` log `facility_guide.*` and `facility_boat.*`.
+Settings › Activities has link tabs: **Activities**, **Guides** and **Boats**, each with its own URL (they were on Settings › Facilities until 2026-12-01). Guides: Available, Name, Phone. Boats: Available, Name, Seats ("Guest seats, not the boatman or guide."). A Dialog adds and edits one; another guide or boat of the property with the same name is refused. Each row has a ⋯ menu (`RowActionsMenu`) with **Edit** and **Delete**; Delete confirms in an AlertDialog (`DeleteConfirmDialog`), and a disabled Delete shows the reason under it. `SaveFacilityGuide` and `SaveFacilityBoat` log `facility_guide.*` and `facility_boat.*`.
 
 ## Activities run sheet
 

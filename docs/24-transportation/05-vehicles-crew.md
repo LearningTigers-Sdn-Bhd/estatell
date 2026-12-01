@@ -23,10 +23,11 @@ Vehicles                                                      [+ Add vehicle]
 ```
 Crew                                                          [+ Add crew member]
  Available  Name    Phone           Works for
- [●  ]      Din     +60132221111    Own staff     ✎
- [●  ]      Jimmy   +60198887766    Kina Tours    ✎
+ [●  ]      Din     +60132221111    Own staff     ⋯
+ [●  ]      Jimmy   +60198887766    Kina Tours    ⋯
 ```
 
+- The ⋯ menu has **Edit** and **Delete** ([Soft delete](../soft-delete.md)). `DeleteTransportCrewMember` takes the person off every departure's default crew, turns them off and soft deletes them (`transport_crew.deleted`). It is off while a trip from the business date on that is not cancelled has them (`TransportCrewUsage`). Past trips keep the name (`TransportRun::crew()` includes deleted rows), and the Boat Trips board and the Transfers run sheet list deleted people as off.
 - One list of skippers, boat crew and drivers. Who is in charge is set per departure and per run, not here. The list is not filtered by mode.
 - Dialog: Name, Phone (optional, the shared phone field; stored as E.164, a number without a country code is read as one of the property's country), Works for (optional; empty is own staff, a name is a subcontractor).
 - The crew pickers on the Schedule and the Boat Trips board show each person's phone as a muted second line under the name.

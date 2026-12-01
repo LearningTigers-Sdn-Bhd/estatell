@@ -1,6 +1,6 @@
 # Soft delete
 
-Planned on 2026-12-01. Built for booking sources, market segments and bank accounts; guides, boats, transport crew and routes are open. Branch `feat/delete-and-code-rename`. Items: [checklist](checklist.md#delete-and-code-rename).
+Planned on 2026-12-01. Built for booking sources, market segments, bank accounts, activity guides and boats, and transport crew; transport routes are open. Branch `feat/delete-and-code-rename`. Items: [checklist](checklist.md#delete-and-code-rename).
 
 Settings items that old records point at are never removed from the database. Today staff can only turn them off, so the list fills up with items they no longer want. Soft delete lets staff delete an item: it leaves the list and the pickers, and old records keep their link. This page is the shared pattern; each module doc says which of its items can be deleted.
 
@@ -38,7 +38,9 @@ Off stays as a pause. Delete is for items staff never want again.
 - A list filter that offers off items for past records (for example the booking source filter) also offers deleted items that past records use.
 - Delete is refused while an open item uses it: for reservations a Confirmed or In house booking (`ReservationStatus::openCases()`), for trips and sessions one from the business date on. The toast says "{name} is used by open bookings. Turn it off with Available instead." Past use does not block it.
 - Delete sits in the row's ⋯ menu (**Edit**, **Delete**) and opens an AlertDialog. While open items use the row it is off, with the reason under it. The edit Dialog has no Delete.
-- Bank accounts count a Submitted payment proof as the open item.
+- Bank accounts count a Submitted payment proof as the open item. Guides and boats count a session from the business date on, crew a trip from the business date on that is not cancelled.
+- Rows that pick lists show while picked (guides, boats, crew) are also turned off when deleted, and the lists that name past picks read deleted rows too, so a deleted person shows on old trips but is never offered again.
+- New lists use `RowActionsMenu` and `DeleteConfirmDialog` (`components/pms/settings/`).
 - Report labels and activity-log names read deleted rows too (`withoutGlobalScope(SoftDeletingScope::class)`).
 
 ## Tests
@@ -58,5 +60,5 @@ For each table:
 | [Booking sources](12-reservations/11-booking-sources.md) | A used source is never deleted (done) |
 | [Market segments](12-reservations/15-market-segments.md) | Never deleted (done)                  |
 | [Bank accounts](06-catalogues/07-bank-accounts.md)       | Accounts are never deleted (done)     |
-| [Guides and boats](33-facilities/06-guides-and-boats.md) | Never deleted                         |
-| Transport crew and routes docs                           | Add Delete beside Off                 |
+| [Guides and boats](33-facilities/06-guides-and-boats.md) | Never deleted (done)                  |
+| Transport crew doc (done), routes doc                    | Add Delete beside Off                 |

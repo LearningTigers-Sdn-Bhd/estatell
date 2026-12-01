@@ -237,6 +237,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('/', [TransportCrewController::class, 'index'])->name('index');
             Route::post('/', [TransportCrewController::class, 'store'])->name('store');
             Route::put('{crewMember}', [TransportCrewController::class, 'update'])->name('update');
+            Route::delete('{crewMember}', [TransportCrewController::class, 'destroy'])->name('destroy');
         });
     });
 
@@ -269,11 +270,13 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('/', [FacilityGuideController::class, 'index'])->name('index');
             Route::post('/', [FacilityGuideController::class, 'store'])->name('store');
             Route::put('{facilityGuide}', [FacilityGuideController::class, 'update'])->name('update');
+            Route::delete('{facilityGuide}', [FacilityGuideController::class, 'destroy'])->name('destroy');
         });
         Route::prefix('boats')->name('boats.')->group(function () {
             Route::get('/', [FacilityBoatController::class, 'index'])->name('index');
             Route::post('/', [FacilityBoatController::class, 'store'])->name('store');
             Route::put('{facilityBoat}', [FacilityBoatController::class, 'update'])->name('update');
+            Route::delete('{facilityBoat}', [FacilityBoatController::class, 'destroy'])->name('destroy');
         });
     });
 

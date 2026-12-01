@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Pencil, Plus, Sailboat } from 'lucide-react';
+import { Plus, Sailboat } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -9,6 +9,8 @@ import {
     activitySettingsTabs,
 } from '@/components/pms/settings/activity-settings-tabs';
 import { useAvailableSwitch } from '@/components/pms/settings/use-available-switch';
+import { DeleteConfirmDialog } from '@/components/pms/settings/delete-confirm-dialog';
+import { RowActionsMenu } from '@/components/pms/settings/row-actions-menu';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,7 +30,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { index as activitiesIndex } from '@/routes/settings/activities';
-import { store, update } from '@/routes/settings/activities/boats';
+import { destroy, store, update } from '@/routes/settings/activities/boats';
 
 type Boat = App.Data.Facilities.FacilityBoatData;
 
@@ -119,6 +121,7 @@ function BoatDialog({
 }
 
 export default function FacilityBoatsPage({ boats }: { boats: Boat[] }) {
+    const [deleting, setDeleting] = useState<Boat | null>(null);
     const [dialog, setDialog] = useState<{
         open: boolean;
         boat: Boat | null;
@@ -163,7 +166,7 @@ export default function FacilityBoatsPage({ boats }: { boats: Boat[] }) {
                                         </TableHead>
                                         <TableHead className="w-12">
                                             <span className="sr-only">
-                                                Edit
+                                                Actions
                                             </span>
                                         </TableHead>
                                     </TableRow>
@@ -217,19 +220,27 @@ export default function FacilityBoatsPage({ boats }: { boats: Boat[] }) {
                                                 {boat.seats ?? '—'}
                                             </TableCell>
                                             <TableCell>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    aria-label={`Edit ${boat.name}`}
-                                                    onClick={() =>
+                                                <RowActionsMenu
+                                                    name={boat.name}
+                                                    onEdit={() =>
                                                         setDialog({
                                                             open: true,
                                                             boat,
                                                         })
                                                     }
-                                                >
-                                                    <Pencil />
-                                                </Button>
+                                                    onDelete={() =>
+                                                        setDeleting(boat)
+                                                    }
+                                                    deleteBlockedReason={
+                                                        boat.upcomingSessions >
+                                                        0
+                                                            ? ((n: number) =>
+                                                                  `Picked for ${n} upcoming ${n === 1 ? 'session' : 'sessions'}. Pick another boat first, or turn it off.`)(
+                                                                  boat.upcomingSessions,
+                                                              )
+                                                            : null
+                                                    }
+                                                />
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -247,6 +258,18 @@ export default function FacilityBoatsPage({ boats }: { boats: Boat[] }) {
                     setDialog((current) => ({ ...current, open }))
                 }
                 boat={dialog.boat}
+            />
+
+            <DeleteConfirmDialog
+                form={
+                    deleting
+                        ? destroy.form({ facilityBoat: deleting.id })
+                        : null
+                }
+                onClose={() => setDeleting(null)}
+                title={`Delete ${deleting?.name ?? ''}?`}
+                description="It leaves this list and the pick lists. Past sessions keep the name."
+                submitLabel="Delete boat"
             />
         </>
     );

@@ -100,7 +100,9 @@ class TransportRun extends Model
      */
     public function crew(): BelongsToMany
     {
+        // Deleted crew stay on the trips they worked.
         return $this->belongsToMany(TransportCrewMember::class, 'transport_run_crew', 'transport_run_id', 'transport_crew_id')
+            ->withTrashed()
             ->withPivot('in_charge')
             ->withTimestamps()
             ->orderByDesc('transport_run_crew.in_charge')

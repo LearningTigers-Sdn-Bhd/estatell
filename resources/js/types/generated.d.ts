@@ -1800,6 +1800,7 @@ id: number,
 name: string,
 seats: number | null,
 active: boolean,
+upcomingSessions: number,
 };
 export type FacilityBookingInputData = {
 facilityId: number,
@@ -1900,6 +1901,7 @@ id: number,
 name: string,
 phone: string | null,
 active: boolean,
+upcomingSessions: number,
 };
 export type FacilityOptionData = {
 id: number,
@@ -6793,6 +6795,7 @@ name: string,
 phone: string | null,
 worksFor: string | null,
 active: boolean,
+upcomingTrips: number,
 };
 export type TransportFareAgeGroupData = {
 ageGroupId: number,
