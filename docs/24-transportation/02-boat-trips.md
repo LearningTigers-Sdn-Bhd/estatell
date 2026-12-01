@@ -95,7 +95,7 @@ When the trip is Scheduled and its departure has a fare, the trip adds the fare 
 
 ## Booking form
 
-> **Step 12a (2026-12-01):** the staff booking form now sends `legs.*` in one Transport block. See [Booking form](07-transportation.md#booking-form). The portal works as below until step 12b.
+> **Step 12 (2026-12-01):** the staff booking form and the portal now send `legs.*` in one Transport block, and Add unit copies road legs too. See [Booking form](07-transportation.md#booking-form). This section is history until step 13 folds it in.
 
 With the feature on, the booking form Stay row gets **Boat in** and **Boat out** after the times. Like the times, they apply to every line.
 

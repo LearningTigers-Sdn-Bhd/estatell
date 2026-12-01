@@ -50,17 +50,29 @@ type Props = {
     /** The active routes of every mode the property uses. Road routes show the transfer rows; boat routes are a charter's. */
     routes: Route[];
     currency: App.Data.Property.CurrencyData | null;
-    /** The arrival (in) and departure (out) times of the Stay row. */
-    stayTimes: Record<LegDirection, string>;
-    seats: Record<LegDirection, LegSeats>;
+    /**
+     * The arrival (in) and departure (out) times of the Stay row. Null on the portal, which has none: a charter or own
+     * boat then asks for its Boat time, and Pick-up starts empty.
+     */
+    stayTimes: Record<LegDirection, string> | null;
+    /** The seats taken on each departure. Left out on the portal: the agent does not see them. */
+    seats?: Record<LegDirection, LegSeats>;
     /** This booking's guests, for the over-seats warning only. */
-    bookingSeats: number;
-    /** How many rooms the booking has: each takes the legs, and a private vehicle is charged for each. */
-    rooms: number;
+    bookingSeats?: number;
+    /**
+     * How many rooms the booking has: each takes the legs, and a private vehicle is charged for each. Leave out to say
+     * nothing (the portal says it under the block).
+     */
+    rooms?: number;
     errors: Record<string, string | undefined>;
 };
 
 const DIRECTION_LABEL: Record<LegDirection, string> = { in: 'In', out: 'Out' };
+
+const NO_SEATS: Record<LegDirection, LegSeats> = {
+    in: { seats: {}, cancelled: [], loaded: false },
+    out: { seats: {}, cancelled: [], loaded: false },
+};
 
 /**
  * The Transport block of a new booking: the legs In and Out in two columns, each in travel order (In: road then boat;
@@ -76,9 +88,9 @@ export function TransportLegsField({
     routes,
     currency,
     stayTimes,
-    seats,
-    bookingSeats,
-    rooms,
+    seats = NO_SEATS,
+    bookingSeats = 0,
+    rooms = 0,
     errors,
 }: Props) {
     const roadRoutes = routes.filter((route) => route.mode === 'road');
@@ -127,11 +139,15 @@ export function TransportLegsField({
                                     currency={currency}
                                     seats={seats[direction]}
                                     bookingSeats={bookingSeats}
+                                    asksTime={stayTimes === null}
                                     error={legError(errors, 'boat', direction)}
                                     routeError={
                                         errors[
                                             `legs.boat.${direction}.transport_route_id`
                                         ]
+                                    }
+                                    timeError={
+                                        errors[`legs.boat.${direction}.time`]
                                     }
                                 />
                             ) : (
@@ -151,7 +167,7 @@ export function TransportLegsField({
                                     }
                                     routes={roadRoutes}
                                     currency={currency}
-                                    stayTime={stayTimes[direction]}
+                                    stayTime={stayTimes?.[direction] ?? ''}
                                     rooms={rooms}
                                     errors={errors}
                                 />
@@ -196,6 +212,8 @@ function BoatLeg({
     bookingSeats,
     error,
     routeError,
+    timeError,
+    asksTime,
 }: {
     id: string;
     value: BoatLegChoice;
@@ -207,6 +225,9 @@ function BoatLeg({
     bookingSeats: number;
     error?: string;
     routeError?: string;
+    timeError?: string;
+    /** No Stay row: a charter or own boat asks for its own time. */
+    asksTime: boolean;
 }) {
     const running = departures.filter(
         (departure) => !seats.cancelled.includes(departure.id),
@@ -242,6 +263,7 @@ function BoatLeg({
                         onChange({
                             ...choiceOf(next, value.note),
                             route: next === 'charter' ? value.route : '',
+                            time: value.time,
                         })
                     }
                     aria-invalid={!!error}
@@ -280,6 +302,21 @@ function BoatLeg({
                         </FieldDescription>
                     )}
                     <FieldError>{routeError}</FieldError>
+                </Field>
+            )}
+            {isTimed(value) && asksTime && (
+                <Field data-invalid={!!timeError}>
+                    <FieldLabel htmlFor={`${id}-time`}>Boat time</FieldLabel>
+                    <Input
+                        id={`${id}-time`}
+                        type="time"
+                        value={value.time}
+                        onChange={(event) =>
+                            onChange({ ...value, time: event.target.value })
+                        }
+                        aria-invalid={!!timeError}
+                    />
+                    <FieldError>{timeError}</FieldError>
                 </Field>
             )}
             {isTimed(value) && (

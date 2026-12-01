@@ -14,14 +14,6 @@ export type TransferChoice = {
     bags: string;
 };
 
-export type TransferPayload = {
-    mode: string;
-    transfer_route_id: number;
-    pickup_time: string;
-    flight_number: string | null;
-    bags: number | null;
-};
-
 export const NO_TRANSFER: TransferChoice = {
     value: '',
     pickup_time: '',
@@ -87,24 +79,4 @@ export function defaultPickupTime(
     const total = (((hours * 60 + mins - minutes) % 1440) + 1440) % 1440;
 
     return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-}
-
-/** The `transfer_in` or `transfer_out` of the booking request; null for no transfer. */
-export function transferPayload(
-    choice: TransferChoice,
-): TransferPayload | null {
-    if (choice.value === '') {
-        return null;
-    }
-
-    const [routeId, mode] = choice.value.split(':');
-    const flight = choice.flight_number.trim();
-
-    return {
-        mode,
-        transfer_route_id: Number(routeId),
-        pickup_time: choice.pickup_time,
-        flight_number: flight === '' ? null : flight,
-        bags: choice.bags === '' ? null : Number(choice.bags),
-    };
 }

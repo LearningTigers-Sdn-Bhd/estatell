@@ -16,13 +16,13 @@ use App\Data\Portal\NewPortalLineData;
 use App\Data\Reservations\NewBookingData;
 use App\Data\Reservations\NewBookingGuestData;
 use App\Data\Reservations\NewUnitData;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\BillingMode;
 use App\Enums\BookingSourceType;
 use App\Enums\CompanyStatus;
 use App\Enums\FolioStatus;
 use App\Enums\FolioType;
 use App\Enums\SellUnit;
-use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Models\BookingSource;
 use App\Models\ChargeItem;
@@ -230,10 +230,7 @@ class CreatePortalReservation
     private function bookingData(Company $company, BookingSource $source, NewPortalBookingData $data, array $roomTypes): array
     {
         $addOns = $this->autoAddOns->forUnit($company->property);
-        $legs = [
-            ...(Transportation::allows($company->property, TransportMode::Boat) ? $data->boatTrips : []),
-            ...(Transportation::allows($company->property, TransportMode::Road) ? $data->transfers : []),
-        ];
+        $legs = array_values(array_filter($data->legs, fn (TransportLegData $leg): bool => Transportation::allows($company->property, $leg->mode)));
         $units = [];
         $lineOfUnit = [];
         $guests = [];
@@ -317,6 +314,6 @@ class CreatePortalReservation
             $violations = $this->restrictionCheck->violations((int) $item->ratePlanId, (int) $item->roomTypeId, $data->arrivalDate, $data->departureDate);
         }
 
-        return PortalBookingResult::refused((string) $result->refusal, $line, $result->date, $violations, $result->guestIndex);
+        return PortalBookingResult::refused((string) $result->refusal, $line, $result->date, $violations, $result->guestIndex, leg: $result->leg);
     }
 }

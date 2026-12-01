@@ -64,7 +64,7 @@ class PortalBookController extends Controller
             'genders' => Gender::options(),
             'locales' => Locale::options(),
             'boatDepartures' => $suspended ? [] : $bookings->boatDepartures($property),
-            'transferRoutes' => $suspended || ! Transportation::allows($property, TransportMode::Road) ? [] : app(ReservationTransport::class)->routes($property),
+            'transportRoutes' => $suspended ? [] : app(ReservationTransport::class)->routes($property, array_values(array_filter(TransportMode::cases(), fn (TransportMode $mode): bool => Transportation::allows($property, $mode)))),
             'autoAddOns' => array_map(fn (ChargeItem $item): string => $item->name, $autoAddOns->items($property)),
             'currency' => CurrencyData::forProperty($property),
         ]);

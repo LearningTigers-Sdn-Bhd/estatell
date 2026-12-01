@@ -3627,8 +3627,7 @@ guests: App.Data.Portal.NewPortalGuestData[],
 groupName: string | null,
 externalReference: string | null,
 expectedTotal: string,
-boatTrips: App.Data.Transportation.TransportLegData[],
-transfers: App.Data.Transportation.TransportLegData[],
+legs: App.Data.Transportation.TransportLegData[],
 };
 export type NewPortalGuestData = {
 fullName: string | null,

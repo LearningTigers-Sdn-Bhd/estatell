@@ -1,8 +1,9 @@
-import { PortalBoatField } from '@/components/pms/portal/portal-boat-fields';
+import { TransportLegsField } from '@/components/pms/reservations/transport-legs-field';
 import {
-    boatTripPayload,
-    NOT_SET,
-} from '@/components/pms/reservations/boat-trips';
+    legsPayload,
+    NO_LEGS,
+    type LegChoices,
+} from '@/components/pms/reservations/transport-legs';
 import { useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -28,8 +29,6 @@ import {
 import type { BookGuest, BookLine } from '@/components/pms/portal/book-lines';
 import { BookSummary } from '@/components/pms/portal/book-summary';
 import { usePortalOffers } from '@/components/pms/portal/use-portal-offers';
-import { TransferPickField } from '@/components/pms/transfer-pick-field';
-import { NO_TRANSFER, transferPayload } from '@/components/pms/transfer-picks';
 import {
     planFitsRooms,
     switchGroupRates,
@@ -92,7 +91,7 @@ export function BookForm({
     cancelCutoffDays,
     autoAddOns,
     boatDepartures,
-    transferRoutes,
+    transportRoutes,
     companyName,
     currency,
 }: {
@@ -107,8 +106,8 @@ export function BookForm({
     cancelCutoffDays: number | null;
     autoAddOns: string[];
     boatDepartures: App.Data.Boats.BoatDepartureOptionData[];
-    /** The property's road transfer routes; empty when it does not offer transfers. */
-    transferRoutes: App.Data.Transfers.TransferRouteData[];
+    /** The active routes of every mode the property uses: road routes show the transfer legs, boat routes a charter's. */
+    transportRoutes: App.Data.Transfers.TransferRouteData[];
     companyName: string;
     currency: App.Data.Property.CurrencyData | null;
 }) {
@@ -120,12 +119,7 @@ export function BookForm({
         guests: {} as Record<string, BookGuest>,
         group_name: '',
         external_reference: '',
-        boat_in: NOT_SET,
-        boat_in_time: '',
-        boat_out: NOT_SET,
-        boat_out_time: '',
-        transfer_in: NO_TRANSFER,
-        transfer_out: NO_TRANSFER,
+        legs: NO_LEGS as LegChoices,
     }));
     const form = useForm(initial);
     const [refresh, setRefresh] = useState(0);
@@ -251,10 +245,7 @@ export function BookForm({
                     id_number: id_number === '' ? null : id_number,
                 };
             }),
-            boat_in: boatTripPayload(current.boat_in, current.boat_in_time),
-            boat_out: boatTripPayload(current.boat_out, current.boat_out_time),
-            transfer_in: transferPayload(current.transfer_in),
-            transfer_out: transferPayload(current.transfer_out),
+            legs: legsPayload(current.legs, null),
         }));
         form.post(store.url({ property: propertyCode }), {
             preserveScroll: true,
@@ -337,76 +328,30 @@ export function BookForm({
                                 <FieldError>{errors.departure_date}</FieldError>
                             </Field>
                         </div>
-                        {boatDepartures.length > 0 && (
-                            <div className="grid items-start gap-4 sm:grid-cols-2">
-                                <PortalBoatField
-                                    id="book-boat-in"
-                                    direction="in"
+                        {(boatDepartures.length > 0 ||
+                            transportRoutes.some(
+                                (route) => route.mode === 'road',
+                            )) && (
+                            <div className="flex flex-col gap-3">
+                                <TransportLegsField
+                                    id="book-legs"
+                                    legs={data.legs}
+                                    onChange={(legs) =>
+                                        form.setData('legs', legs)
+                                    }
+                                    hasBoats={boatDepartures.length > 0}
                                     departures={boatDepartures}
-                                    choice={data.boat_in}
-                                    time={data.boat_in_time}
-                                    error={errors.boat_in}
-                                    onChange={(choice, time) =>
-                                        form.setData({
-                                            ...data,
-                                            boat_in: choice,
-                                            boat_in_time: time,
-                                        })
-                                    }
-                                />
-                                <PortalBoatField
-                                    id="book-boat-out"
-                                    direction="out"
-                                    departures={boatDepartures}
-                                    choice={data.boat_out}
-                                    time={data.boat_out_time}
-                                    error={errors.boat_out}
-                                    onChange={(choice, time) =>
-                                        form.setData({
-                                            ...data,
-                                            boat_out: choice,
-                                            boat_out_time: time,
-                                        })
-                                    }
-                                />
-                                <p className="text-sm text-muted-foreground sm:col-span-2">
-                                    The boats apply to every room, and each room
-                                    can change later. A fare or charter charge
-                                    shows on the booking after you confirm.
-                                </p>
-                            </div>
-                        )}
-                        {transferRoutes.length > 0 && (
-                            <div className="grid items-start gap-4 sm:grid-cols-2">
-                                <TransferPickField
-                                    id="book-transfer-in"
-                                    direction="in"
-                                    value={data.transfer_in}
-                                    onChange={(choice) =>
-                                        form.setData('transfer_in', choice)
-                                    }
-                                    routes={transferRoutes}
+                                    routes={transportRoutes}
                                     currency={currency}
-                                    stayTime=""
+                                    stayTimes={null}
                                     errors={errors}
                                 />
-                                <TransferPickField
-                                    id="book-transfer-out"
-                                    direction="out"
-                                    value={data.transfer_out}
-                                    onChange={(choice) =>
-                                        form.setData('transfer_out', choice)
-                                    }
-                                    routes={transferRoutes}
-                                    currency={currency}
-                                    stayTime=""
-                                    errors={errors}
-                                />
-                                <p className="text-sm text-muted-foreground sm:col-span-2">
-                                    Road transfers apply to every room. A
-                                    private vehicle is charged for each room.
-                                    The charge shows on the booking after you
-                                    confirm.
+                                <p className="text-sm text-muted-foreground">
+                                    The boats and transfers apply to every room,
+                                    and a private vehicle is charged for each
+                                    room. You can change the boats later on the
+                                    booking. Any charge shows on the booking
+                                    after you confirm.
                                 </p>
                             </div>
                         )}

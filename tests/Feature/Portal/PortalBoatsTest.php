@@ -13,6 +13,7 @@ use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\TransactionCode;
 use App\Models\TransportDeparture;
+use App\Models\TransportRoute;
 use App\Models\UnitAddOn;
 use App\Models\UnitTransportLeg;
 use Illuminate\Support\Facades\Notification;
@@ -47,8 +48,7 @@ test('the agent sets the boats when booking, for every room, and the fare shows 
 
     portalBook($setup, portalBookingBody($setup, [portalRoomLine($setup, ['rooms' => 2])], [
         'expected_total' => '400.00',
-        'boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id],
-        'boat_out' => ['mode' => 'per_person', 'boat_departure_id' => $setup['out']->id],
+        'legs' => ['boat' => ['in' => ['charge_type' => 'per_person', 'transport_departure_id' => $setup['in']->id], 'out' => ['charge_type' => 'per_person', 'transport_departure_id' => $setup['out']->id]]],
     ]))->assertSessionHasNoErrors();
 
     $units = Reservation::query()->sole()->units()->get();
@@ -62,13 +62,12 @@ test('the agent sets the boats when booking, for every room, and the fare shows 
 test('charter and own boat need a time, and a booking without one says so', function () {
     $setup = portalBoatSetup();
 
-    portalBook($setup, portalBookingBody($setup, [portalRoomLine($setup)], ['boat_in' => ['mode' => 'private']]))
-        ->assertSessionHasErrors();
+    portalBook($setup, portalBookingBody($setup, [portalRoomLine($setup)], ['legs' => ['boat' => ['in' => ['charge_type' => 'private']]]]))
+        ->assertSessionHasErrors(['legs.boat.in' => 'Enter the boat time for a charter or own boat.']);
     expect(Reservation::query()->count())->toBe(0);
 
     portalBook($setup, portalBookingBody($setup, [portalRoomLine($setup)], [
-        'boat_in' => ['mode' => 'own', 'time' => '09:15', 'note' => 'Guest speedboat'],
-        'boat_out' => ['mode' => 'private', 'time' => '14:00'],
+        'legs' => ['boat' => ['in' => ['charge_type' => 'own', 'time' => '09:15', 'note' => 'Guest speedboat'], 'out' => ['charge_type' => 'private', 'time' => '14:00']]],
     ]))->assertSessionHasNoErrors();
 
     $unit = Reservation::query()->sole()->units()->sole();
@@ -85,7 +84,7 @@ test('boats are ignored at a property that does not use them', function () {
     $this->actingAs($setup['portalUser'])->get(route('portal.bookings.create', $setup['property']))
         ->assertInertia(fn (Assert $page) => $page->where('boatDepartures', []));
 
-    portalBook($setup, portalBookingBody($setup, [portalRoomLine($setup)], ['boat_in' => ['mode' => 'per_person', 'boat_departure_id' => $setup['in']->id]]))
+    portalBook($setup, portalBookingBody($setup, [portalRoomLine($setup)], ['legs' => ['boat' => ['in' => ['charge_type' => 'per_person', 'transport_departure_id' => $setup['in']->id]]]]))
         ->assertSessionHasNoErrors();
 
     expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(0);
@@ -142,4 +141,23 @@ test('another company gets a 404 and a suspended company is refused', function (
     $this->actingAs($setup['portalUser'])->put($url, $body)->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Your company is suspended. Contact the property.']);
 
     expect(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->count())->toBe(0);
+});
+
+test('the agent books a road leg and a charter together: both on every room, the charter on the route picked', function () {
+    $setup = portalBoatSetup();
+    Feature::for($setup['property'])->activate(Transportation::class, ['boat', 'road']);
+    $road = TransportRoute::factory()->for($setup['property'])->road()->create(['name' => 'Airport to jetty']);
+    $second = TransportRoute::factory()->for($setup['property'])->create(['name' => 'Second jetty']);
+    TransportDeparture::factory()->for($setup['property'])->create(['transport_route_id' => $second->id, 'direction' => TransportDirection::In, 'leaves_at' => '13:00', 'arrives_at' => '13:45']);
+
+    $this->actingAs($setup['portalUser'])->get(route('portal.bookings.create', $setup['property']))
+        ->assertInertia(fn (Assert $page) => $page->has('transportRoutes', 3));
+
+    portalBook($setup, portalBookingBody($setup, [portalRoomLine($setup, ['rooms' => 2])], ['expected_total' => '400.00', 'legs' => [
+        'road' => ['in' => ['charge_type' => 'included', 'transport_route_id' => $road->id, 'time' => '07:30']],
+        'boat' => ['in' => ['charge_type' => 'private', 'transport_route_id' => $second->id, 'time' => '09:00']],
+    ]]))->assertSessionHasNoErrors();
+
+    expect(UnitTransportLeg::query()->ofMode(TransportMode::Road)->count())->toBe(2)
+        ->and(UnitTransportLeg::query()->ofMode(TransportMode::Boat)->pluck('transport_route_id')->unique()->all())->toBe([$second->id]);
 });

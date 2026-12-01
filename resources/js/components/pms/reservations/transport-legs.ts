@@ -11,8 +11,11 @@ import {
 export type LegMode = App.Enums.TransportMode;
 export type LegDirection = App.Enums.TransportDirection;
 
-/** A boat pick of the Transport block: the Boat select and note, plus the route a charter takes ('' = the server picks). */
-export type BoatLegChoice = BoatChoice & { route: string };
+/**
+ * A boat pick of the Transport block: the Boat select and note, the route a charter takes ('' = the server picks), and
+ * the time of a charter or own boat on a form with no Stay row (the portal).
+ */
+export type BoatLegChoice = BoatChoice & { route: string; time: string };
 
 /** The four legs of a new booking, set on every room. A mode the property does not use stays at its empty choice. */
 export type LegChoices = {
@@ -21,7 +24,10 @@ export type LegChoices = {
 };
 
 export const NO_LEGS: LegChoices = {
-    boat: { in: { ...NOT_SET, route: '' }, out: { ...NOT_SET, route: '' } },
+    boat: {
+        in: { ...NOT_SET, route: '', time: '' },
+        out: { ...NOT_SET, route: '', time: '' },
+    },
     road: { in: NO_TRANSFER, out: NO_TRANSFER },
 };
 
@@ -49,11 +55,12 @@ export type LegsPayload = {
 
 /**
  * A boat leg of the request. A scheduled departure sends no time: the server takes it from the departure. A charter or
- * own boat sends the Stay row time, and a charter its route when staff picked one.
+ * own boat sends the Stay row time (null on the portal, which sends the typed boat time), and a charter its route when
+ * one was picked.
  */
 export function boatLegPayload(
     choice: BoatLegChoice,
-    stayTime: string,
+    stayTime: string | null,
 ): LegPayload | null {
     if (choice.value === '') {
         return null;
@@ -77,7 +84,7 @@ export function boatLegPayload(
         transport_route_id:
             charter && choice.route !== '' ? Number(choice.route) : null,
         transport_departure_id: null,
-        time: stayTime,
+        time: stayTime ?? (choice.time === '' ? null : choice.time),
         note: note === '' ? null : note,
     };
 }
@@ -102,15 +109,18 @@ export function roadLegPayload(choice: TransferChoice): LegPayload | null {
     };
 }
 
-/** The `legs` of the booking request. The Stay row times are the arrival (In) and departure (Out) times. */
+/**
+ * The `legs` of the booking request. The Stay row times are the arrival (In) and departure (Out) times; the portal has
+ * none and passes null.
+ */
 export function legsPayload(
     legs: LegChoices,
-    stayTimes: Record<LegDirection, string>,
+    stayTimes: Record<LegDirection, string> | null,
 ): LegsPayload {
     return {
         boat: {
-            in: boatLegPayload(legs.boat.in, stayTimes.in),
-            out: boatLegPayload(legs.boat.out, stayTimes.out),
+            in: boatLegPayload(legs.boat.in, stayTimes?.in ?? null),
+            out: boatLegPayload(legs.boat.out, stayTimes?.out ?? null),
         },
         road: {
             in: roadLegPayload(legs.road.in),

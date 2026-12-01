@@ -1,11 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test';
-import {
-    defaultPickupTime,
-    NO_TRANSFER,
-    routeOf,
-    transferOptions,
-    transferPayload,
-} from './transfer-picks';
+import { defaultPickupTime, transferOptions } from './transfer-picks';
 
 const route = (
     id: number,
@@ -57,45 +51,5 @@ describe('defaultPickupTime', () => {
     test('a transfer out, or a route without a drive time, takes the stay time', () => {
         expect(defaultPickupTime('out', '11:00', 25)).toBe('11:00');
         expect(defaultPickupTime('in', '15:00', null)).toBe('15:00');
-    });
-});
-
-describe('transferPayload', () => {
-    test('no transfer sends null', () => {
-        expect(transferPayload(NO_TRANSFER)).toBeNull();
-    });
-
-    test('a pick sends its route, type, time, flight and bags', () => {
-        expect(
-            transferPayload({
-                value: '4:per_person',
-                pickup_time: '14:35',
-                flight_number: ' ak 6231 ',
-                bags: '2',
-            }),
-        ).toEqual({
-            mode: 'per_person',
-            transfer_route_id: 4,
-            pickup_time: '14:35',
-            flight_number: 'ak 6231',
-            bags: 2,
-        });
-        expect(
-            transferPayload({
-                value: '4:included',
-                pickup_time: '10:00',
-                flight_number: '',
-                bags: '',
-            }),
-        ).toMatchObject({ flight_number: null, bags: null });
-    });
-
-    test('routeOf finds the picked route', () => {
-        expect(
-            routeOf({ ...NO_TRANSFER, value: '5:private' }, [
-                route(4, 'Airport to Kopi Lane'),
-                route(5, 'KK City'),
-            ])?.id,
-        ).toBe(5);
     });
 });

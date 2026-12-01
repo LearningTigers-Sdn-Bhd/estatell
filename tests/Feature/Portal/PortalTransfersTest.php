@@ -41,12 +41,11 @@ test('the agent sets the road transfers when booking, for every room, and the pr
     $setup = portalTransferSetup();
 
     $this->actingAs($setup['portalUser'])->get(route('portal.bookings.create', $setup['property']))
-        ->assertInertia(fn (Assert $page) => $page->has('transferRoutes', 2));
+        ->assertInertia(fn (Assert $page) => $page->has('transportRoutes', 2));
 
     portalBook($setup, portalBookingBody($setup, [portalRoomLine($setup, ['rooms' => 2])], [
         'expected_total' => '400.00',
-        'transfer_in' => ['mode' => 'private', 'transfer_route_id' => $setup['in']->id, 'pickup_time' => '09:30', 'flight_number' => 'MH 2610'],
-        'transfer_out' => ['mode' => 'included', 'transfer_route_id' => $setup['out']->id, 'pickup_time' => '12:00'],
+        'legs' => ['road' => ['in' => ['charge_type' => 'private', 'transport_route_id' => $setup['in']->id, 'time' => '09:30', 'flight_number' => 'MH 2610'], 'out' => ['charge_type' => 'included', 'transport_route_id' => $setup['out']->id, 'time' => '12:00']]],
     ]))->assertSessionHasNoErrors();
 
     $units = Reservation::query()->sole()->units()->get();
@@ -61,16 +60,16 @@ test('a route that is turned off refuses the booking with a message for the agen
     $setup = portalTransferSetup();
     $setup['in']->update(['active' => false]);
     $body = portalBookingBody($setup, [portalRoomLine($setup)], [
-        'transfer_in' => ['mode' => 'private', 'transfer_route_id' => $setup['in']->id, 'pickup_time' => '09:30'],
+        'legs' => ['road' => ['in' => ['charge_type' => 'private', 'transport_route_id' => $setup['in']->id, 'time' => '09:30']]],
     ]);
 
-    portalBook($setup, $body)->assertSessionHasErrors(['form' => 'This transfer route is no longer offered. Pick another or leave it out.']);
+    portalBook($setup, $body)->assertSessionHasErrors(['legs.road.in' => 'This transfer route is no longer offered. Pick another or leave it out.']);
     expect(Reservation::query()->exists())->toBeFalse();
 
     Feature::for($setup['property'])->deactivate(Transportation::class);
 
     $this->actingAs($setup['portalUser'])->get(route('portal.bookings.create', $setup['property']))
-        ->assertInertia(fn (Assert $page) => $page->where('transferRoutes', []));
+        ->assertInertia(fn (Assert $page) => $page->where('transportRoutes', []));
     portalBook($setup, $body)->assertSessionHasNoErrors();
 
     expect(UnitTransportLeg::query()->ofMode(TransportMode::Road)->exists())->toBeFalse();

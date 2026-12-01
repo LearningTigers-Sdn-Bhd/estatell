@@ -134,3 +134,34 @@ test('the transfer fields are checked, and ignored while the Transfers feature i
     $this->get(route('reservations.new', $setup['property']->code))
         ->assertInertia(fn ($page) => $page->where('transportRoutes', []));
 });
+
+test('add unit copies the first room\'s road legs, and skips one whose route is turned off', function () {
+    $setup = bookingTransferSetup();
+
+    $this->actingAs($setup['user'])->post(route('reservations.store', $setup['property']->code), bookingTransferBody($setup, [
+        'lines' => [$setup['line']],
+        'legs' => ['road' => [
+            'in' => ['charge_type' => 'per_person', 'transport_route_id' => $setup['in']->id, 'time' => '14:35', 'flight_number' => 'AK 6231', 'bags' => 2],
+            'out' => ['charge_type' => 'included', 'transport_route_id' => $setup['out']->id, 'time' => '11:00'],
+        ]],
+    ]))->assertSessionHasNoErrors();
+
+    $reservation = Reservation::query()->sole();
+    $setup['out']->update(['active' => false]);
+
+    $this->post(route('reservations.units.store', ['property' => $setup['property']->code, 'reservation' => $reservation->id]), [
+        ...$setup['line'],
+        'arrival_date' => '2026-10-20',
+        'departure_date' => '2026-10-22',
+    ])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Unit added. Transfer out was skipped. It is no longer available.']);
+
+    $copy = $reservation->units()->latest('id')->first()->transfers()->sole();
+
+    expect($copy->direction)->toBe(TransportDirection::In)
+        ->and($copy->transport_route_id)->toBe($setup['in']->id)
+        ->and($copy->pickup_time)->toStartWith('14:35')
+        ->and($copy->flight_number)->toBe('AK 6231')
+        ->and($copy->bags)->toBe(2);
+});

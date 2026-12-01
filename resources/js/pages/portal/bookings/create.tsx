@@ -20,7 +20,7 @@ export default function PortalBookingCreate({
     locales,
     autoAddOns,
     boatDepartures,
-    transferRoutes,
+    transportRoutes,
     currency,
 }: {
     propertyName: string;
@@ -37,7 +37,7 @@ export default function PortalBookingCreate({
     locales: EnumOption[];
     autoAddOns: string[];
     boatDepartures: App.Data.Boats.BoatDepartureOptionData[];
-    transferRoutes: App.Data.Transfers.TransferRouteData[];
+    transportRoutes: App.Data.Transfers.TransferRouteData[];
     currency: App.Data.Property.CurrencyData | null;
 }) {
     return (
@@ -81,7 +81,7 @@ export default function PortalBookingCreate({
                         cancelCutoffDays={cancelCutoffDays}
                         autoAddOns={autoAddOns}
                         boatDepartures={boatDepartures}
-                        transferRoutes={transferRoutes}
+                        transportRoutes={transportRoutes}
                         companyName={companyName}
                         currency={currency}
                     />

@@ -4,12 +4,10 @@ namespace App\Http\Requests\Portal;
 
 use App\Data\Portal\NewPortalBookingData;
 use App\Data\Portal\NewPortalGuestData;
-use App\Data\Transportation\TransportLegData;
 use App\Enums\IdentityDocumentType;
-use App\Enums\TransportChargeType;
-use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Http\Requests\Guests\GuestProfileRules;
-use App\Http\Requests\Transfers\TransferPickRules;
+use App\Http\Requests\Transportation\TransportLegRules;
 use App\Models\Property;
 use App\Services\Guests\IdentityNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -21,7 +19,7 @@ use Propaganistas\LaravelPhone\PhoneNumber;
 /**
  * The booking of the portal book page: the lines with their plan and room type, one lead guest for each unit (each
  * room, then each bed, in line order) with an optional ID, the optional group name and company reference, and the
- * total the page showed. A missing guest name is left to `CreatePortalReservation`, which words it for the guest.
+ * total the page showed, and the legs set on every room (`legs.{boat|road}.{in|out}`). A missing guest name is left to `CreatePortalReservation`, which words it for the guest.
  */
 class StorePortalBookingRequest extends PortalOffersRequest
 {
@@ -58,17 +56,7 @@ class StorePortalBookingRequest extends PortalOffersRequest
             'group_name' => ['nullable', 'string', 'max:150'],
             'external_reference' => ['nullable', 'string', 'max:100'],
             'expected_total' => ['required', 'string', 'regex:/^\d+(\.\d{1,2})?$/'],
-            'boat_in' => ['nullable', 'array'],
-            'boat_in.mode' => ['required_with:boat_in', Rule::enum(TransportChargeType::class)],
-            'boat_in.boat_departure_id' => ['required_if:boat_in.mode,'.TransportChargeType::PerPerson->value, 'nullable', 'integer'],
-            'boat_in.time' => ['nullable', 'date_format:H:i'],
-            'boat_in.note' => ['nullable', 'string', 'max:255'],
-            'boat_out' => ['nullable', 'array'],
-            'boat_out.mode' => ['required_with:boat_out', Rule::enum(TransportChargeType::class)],
-            'boat_out.boat_departure_id' => ['required_if:boat_out.mode,'.TransportChargeType::PerPerson->value, 'nullable', 'integer'],
-            'boat_out.time' => ['nullable', 'date_format:H:i'],
-            'boat_out.note' => ['nullable', 'string', 'max:255'],
-            ...TransferPickRules::rules(),
+            ...TransportLegRules::rules(),
         ];
     }
 
@@ -79,7 +67,7 @@ class StorePortalBookingRequest extends PortalOffersRequest
     {
         return [
             ...parent::messages(),
-            ...TransferPickRules::messages(),
+            ...TransportLegRules::messages(),
             'lines.*.rate_plan_id.required' => __('Choose a rate for every line.'),
             'lines.*.room_type_id.required' => __('Choose a room type for every line.'),
             'guests.max' => __('A booking can have up to 99 rooms and beds.'),
@@ -122,32 +110,8 @@ class StorePortalBookingRequest extends PortalOffersRequest
             groupName: $this->validated('group_name'),
             externalReference: $this->validated('external_reference'),
             expectedTotal: $this->validated('expected_total'),
-            boatTrips: $this->boatTrips(),
-            transfers: TransferPickRules::inputs($this->validated()),
+            legs: TransportLegRules::inputs(is_array($this->validated('legs')) ? $this->validated('legs') : null, TransportMode::cases()),
         );
-    }
-
-    /**
-     * @return list<TransportLegData>
-     */
-    private function boatTrips(): array
-    {
-        $trips = [];
-
-        foreach ([['boat_in', TransportDirection::In], ['boat_out', TransportDirection::Out]] as [$field, $direction]) {
-            $trip = $this->validated($field);
-
-            if (is_array($trip)) {
-                $trips[] = TransportLegData::fromBoatInput([
-                    'mode' => Arr::string($trip, 'mode'),
-                    'boat_departure_id' => $trip['boat_departure_id'] ?? null,
-                    'time' => $trip['time'] ?? null,
-                    'note' => $trip['note'] ?? null,
-                ], $direction);
-            }
-        }
-
-        return $trips;
     }
 
     private function phoneRegion(): string

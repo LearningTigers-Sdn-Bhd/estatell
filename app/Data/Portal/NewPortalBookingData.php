@@ -17,9 +17,8 @@ class NewPortalBookingData extends Data
 {
     /**
      * @param  list<NewPortalLineData>  $lines
-     * @param  list<TransportLegData>  $boatTrips  The trips of every room of the booking.
      * @param  list<NewPortalGuestData>  $guests
-     * @param  list<TransportLegData>  $transfers  The road transfers of every room of the booking.
+     * @param  list<TransportLegData>  $legs  The boat and road legs of every room of the booking.
      */
     public function __construct(
         #[WithCast(DateTimeInterfaceCast::class, format: 'Y-m-d')]
@@ -31,7 +30,6 @@ class NewPortalBookingData extends Data
         public ?string $groupName,
         public ?string $externalReference,
         public string $expectedTotal,
-        public array $boatTrips = [],
-        public array $transfers = [],
+        public array $legs = [],
     ) {}
 }

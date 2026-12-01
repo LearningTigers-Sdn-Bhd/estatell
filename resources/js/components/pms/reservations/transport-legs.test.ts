@@ -11,7 +11,7 @@ describe('the legs of a new booking', () => {
                 ...NO_LEGS,
                 boat: {
                     ...NO_LEGS.boat,
-                    in: { value: '12', note: 'x', route: '3' },
+                    in: { value: '12', note: 'x', route: '3', time: '' },
                 },
             },
             stayTimes,
@@ -34,7 +34,12 @@ describe('the legs of a new booking', () => {
                 ...NO_LEGS,
                 boat: {
                     ...NO_LEGS.boat,
-                    out: { value: 'charter', note: ' Late ', route: '3' },
+                    out: {
+                        value: 'charter',
+                        note: ' Late ',
+                        route: '3',
+                        time: '',
+                    },
                 },
             },
             stayTimes,
@@ -54,8 +59,8 @@ describe('the legs of a new booking', () => {
             {
                 ...NO_LEGS,
                 boat: {
-                    in: { value: 'charter', note: '', route: '' },
-                    out: { value: 'own', note: '   ', route: '' },
+                    in: { value: 'charter', note: '', route: '', time: '' },
+                    out: { value: 'own', note: '   ', route: '', time: '' },
                 },
             },
             stayTimes,
@@ -114,6 +119,22 @@ describe('the legs of a new booking', () => {
     });
 });
 
+test('the portal has no Stay row: a charter or own boat sends its typed time', () => {
+    const payload = legsPayload(
+        {
+            ...NO_LEGS,
+            boat: {
+                in: { value: 'own', note: '', route: '', time: '08:15' },
+                out: { value: 'charter', note: '', route: '', time: '' },
+            },
+        },
+        null,
+    );
+
+    expect(payload.boat.in?.time).toBe('08:15');
+    expect(payload.boat.out?.time).toBeNull();
+});
+
 describe('the booking payload', () => {
     const base: BookingForm = {
         stay_type: 'overnight',
@@ -146,7 +167,10 @@ describe('the booking payload', () => {
     ];
     const legs = {
         ...NO_LEGS,
-        boat: { ...NO_LEGS.boat, out: { value: 'own', note: '', route: '' } },
+        boat: {
+            ...NO_LEGS.boat,
+            out: { value: 'own', note: '', route: '', time: '' },
+        },
     };
 
     test('an overnight booking sends its legs with the Stay row times', () => {
