@@ -5,6 +5,7 @@ namespace App\Actions\Facilities;
 use App\Actions\Folio\CreateFolio;
 use App\Data\Facilities\FacilityBookingInputData;
 use App\Enums\EventStatus;
+use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\FolioStatus;
 use App\Enums\FolioType;
@@ -110,7 +111,7 @@ class BookFacility
     }
 
     /**
-     * Save the booking with its price and log it on its owner. The list price is copied unless staff changed it (null
+     * Save the booking with its price and log it on its owner. `children` is kept only on a Person facility. The list price is copied unless staff changed it (null
      * for "Charge by hand"). A private booking's list price is the facility's private price.
      */
     private function save(User $actor, Event|Reservation $owner, Facility $facility, Folio $folio, FacilityBookingInputData $data, FacilityBookingStatus $status): FacilityBooking
@@ -127,6 +128,7 @@ class BookFacility
             'starts_at' => $data->startsAt,
             'ends_at' => $data->endsAt,
             'quantity' => $data->quantity,
+            'children' => $facility->booked_by === FacilityBookedBy::Person ? $data->children : 0,
             'private' => $data->private,
             'unit_amount' => $unitAmount,
             'status' => $status,
@@ -148,6 +150,7 @@ class BookFacility
                 'starts_at' => $data->startsAt,
                 'ends_at' => $data->endsAt,
                 'quantity' => $data->quantity,
+                'children' => $booking->children,
                 'private' => $data->private,
             ])
             ->log('Facility booked');

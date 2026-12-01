@@ -80,6 +80,34 @@ test('a facility booked by person takes bookings while the quantity at every mom
         ->and($book('10:00', '10:30', 8)->isRefused())->toBeFalse();
 });
 
+test('a booking by person keeps how many are children, and a booking by item keeps none', function () {
+    ['property' => $property, 'owner' => $owner] = eventSetup();
+    $hall = hallFor($property);
+    $kayaks = Facility::factory()->byPerson()->create(['property_id' => $property->id, 'capacity' => 20]);
+    [$event] = makeEvent($property, $owner);
+
+    $family = app(BookFacility::class)->forEvent($owner, $event, bookingInput($kayaks, ['quantity' => 3, 'children' => 1]))->booking;
+    $room = app(BookFacility::class)->forEvent($owner, $event, bookingInput($hall, ['children' => 1]))->booking;
+    app(UpdateFacilityBooking::class)($owner, $family, bookingInput($kayaks, ['quantity' => 4, 'children' => 2]));
+
+    expect($family->refresh()->quantity)->toBe(4)
+        ->and($family->children)->toBe(2)
+        ->and($room->refresh()->children)->toBe(0);
+});
+
+test('the Sheet refuses more children than people booked', function () {
+    ['property' => $property, 'owner' => $owner] = eventSetup();
+    $kayaks = Facility::factory()->byPerson()->create(['property_id' => $property->id, 'capacity' => 20]);
+    [$event] = makeEvent($property, $owner);
+
+    $this->actingAs($owner)->post(route('facility-bookings.store', $property->code), [
+        'event_id' => $event->id, 'facility_id' => $kayaks->id, 'booking_date' => '2026-10-20', 'starts_at' => '18:00',
+        'ends_at' => '23:00', 'quantity' => 2, 'children' => 3,
+    ])->assertSessionHasErrors(['children' => 'Children cannot be more than the people booked.']);
+
+    expect(FacilityBooking::query()->count())->toBe(0);
+});
+
 test('Tentative bookings never block, and confirming their event runs the clash check', function () {
     ['property' => $property, 'owner' => $owner] = eventSetup();
     $hall = hallFor($property);

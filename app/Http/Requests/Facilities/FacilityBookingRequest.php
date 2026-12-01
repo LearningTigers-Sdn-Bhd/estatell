@@ -37,6 +37,7 @@ class FacilityBookingRequest extends FormRequest
             'starts_at' => ['required', 'date_format:H:i'],
             'ends_at' => ['required', 'date_format:H:i', 'after:starts_at'],
             'quantity' => ['required', 'integer', 'min:1', 'max:9999'],
+            'children' => ['nullable', 'integer', 'min:0', 'lte:quantity'],
             'private' => ['nullable', 'boolean'],
             'unit_amount' => ['nullable', 'decimal:0,2', 'min:0', 'max:9999999999'],
             'notes' => ['nullable', 'string', 'max:2000'],
@@ -54,6 +55,7 @@ class FacilityBookingRequest extends FormRequest
             'starts_at.required' => __('Enter the start time, or choose a session.'),
             'ends_at.after' => __('The end time must be after the start time. A booking cannot cross midnight.'),
             'charge_to.required' => __('Choose the folio to charge.'),
+            'children.lte' => __('Children cannot be more than the people booked.'),
         ];
     }
 
@@ -69,6 +71,7 @@ class FacilityBookingRequest extends FormRequest
             notes: $this->filled('notes') ? $this->string('notes')->toString() : null,
             chargeTo: $this->filled('charge_to') ? $this->string('charge_to')->toString() : null,
             private: $this->boolean('private'),
+            children: $this->integer('children'),
         );
     }
 }

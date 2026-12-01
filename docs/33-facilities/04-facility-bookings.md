@@ -14,13 +14,15 @@ facility_bookings  id, property_id, facility_id → facilities (restrict),
                    reservation_id null → reservations (cascade),
                    folio_id → folios (restrict),
                    booking_date date, starts_at time, ends_at time,
-                   quantity int, unit_amount decimal(12,2) null,
+                   quantity int, children int default 0,
+                   unit_amount decimal(12,2) null,
                    status (FacilityBookingStatus),
                    notes text null, created_by, cancelled_at null, cancelled_by null,
                    timestamps
                    CHECK exactly one of event_id, reservation_id
                    CHECK ends_at > starts_at
                    CHECK quantity > 0
+                   CHECK 0 <= children <= quantity
                    CHECK unit_amount >= 0
                    INDEX (facility_id, booking_date)
 ```
@@ -30,6 +32,15 @@ facility_bookings  id, property_id, facility_id → facilities (restrict),
 - `unit_amount` is the price of one unit of the rate basis (one day, one session, one hour, one item or person). See [Price](#price).
 - An event's booking has a date inside the event's dates (`booking_outside_event`).
 - A booking of a facility with sessions uses one session's times (`facility_session_not_found`). It copies the times and keeps no link to the session.
+
+### Adults and children
+
+> **Built** 2026-12-01. Decided by the owner on 2026-12-01, for the [Session Sheet](07-activities.md#session-sheet).
+
+- `children` is how many of a Person booking's `quantity` are children. Adults are `quantity - children`, so the head count stays one fact.
+- An Item booking always saves 0. Bookings made before this have 0, so they count as all adults.
+- The clash check and the price still use `quantity` only. One Per person price covers adults and children.
+- A posted booking can still change `children` (and notes), since it does not change the charge.
 
 ## Enums
 
@@ -89,7 +100,7 @@ The **Charge to** select lists the Open folios of the owner.
 - A posted booking shows **Posted** under its amount.
 - Until it posts, the folio shows the booking as a **Scheduled** row (`ScheduledFolioRows` adds `facility:{id}` rows), like nights and add-ons. The row moves to Posted when the line exists.
 - No amount on the charge item ("Charge by hand"): nothing posts and no Scheduled row shows. Staff post the charge themselves.
-- **Change after posting:** "posted" means a line with the key `facility:{id}` exists (no column on the booking). Date, time, quantity, price and Charge to are locked: `UpdateFacilityBooking` refuses `facility_booking_posted`, and Edit leaves the row menu. Notes can still change. Cancel reverses the line and its tax children through `ReverseLine` (key `reverse:{line_id}`, as every reversal), then staff book again. A cancel with no actor (a guest cancelling online, the audit's no-show) writes the reversal as the system.
+- **Change after posting:** "posted" means a line with the key `facility:{id}` exists (no column on the booking). Date, time, quantity, price and Charge to are locked: `UpdateFacilityBooking` refuses `facility_booking_posted`, and Edit leaves the row menu. Notes and the children count can still change. Cancel reverses the line and its tax children through `ReverseLine` (key `reverse:{line_id}`, as every reversal), then staff book again. A cancel with no actor (a guest cancelling online, the audit's no-show) writes the reversal as the system.
 - **Cancel on a closed folio:** cancelling one booking is refused (`folio_not_open`); reopen the folio first. Cancelling an event or a reservation's last unit still cancels its bookings, and a charge on a closed folio stays for staff to correct, so those changes are never blocked.
 
 ## No-shows
@@ -133,8 +144,9 @@ A facility with sessions shows **Session** in place of From and To:
 ```
 │ Session                                  │
 │ [ 20:00–22:00 · 8 of 20 left         ▾ ] │
-│ Quantity                                 │
-│ [ 3 ]  people                            │
+│ Adults            Children               │
+│ [ 2 ]             [ 1 ]                  │
+│ 3 people.                                │
 │ Price (MYR)              Per person      │
 │ [ 80.00 ]                                │
 │ 240.00 + SST 19.20                       │
@@ -142,6 +154,7 @@ A facility with sessions shows **Session** in place of From and To:
 
 - **Notes** (optional) sits under Charge to, e.g. Round tables, stage on the left.
 - **Private booking** (a switch, above Price) shows only for a facility with a private price: "Takes the whole River Safari at this time, at one price for the group. Nobody else can join." Turning it on puts the private price in Price, which then reads "Per booking". The rows and the Facility bookings report mark the booking **Private**.
+- A Person facility asks **Adults** and **Children** in place of Quantity, and sends their sum as `quantity` with `children`. "Children cannot be more than the people booked." Book is disabled until the sum is at least 1.
 - Edit booking is the same Sheet with the facility locked.
 - Facility, date and time (or session) prefill from the Timeline cell that opened it.
 - **Price** prefills with the list price. "List price …" shows beside it only when staff change it. Hidden for "Charge by hand".
@@ -178,7 +191,7 @@ The same table on the event page, without the Charge to column (always the event
 | Action                   | Does                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BookFacility`           | Locks the event or reservation and the facility, runs the clash check, creates the booking with its price. Refuses `event_not_open` (a Completed or Cancelled event), `facility_inactive`, `booking_outside_event`, `facility_session_not_found`, `folio_not_open`, `facility_full`. Reservations add `reservation_not_live` and `folio_not_of_owner` |
-| `UpdateFacilityBooking`  | Date, time, quantity, price, Charge to, notes. The facility stays. Runs the same checks, leaving this booking out. Refuses `facility_booking_cancelled`, and `facility_booking_posted` for any change but notes once posted                                                                                                                           |
+| `UpdateFacilityBooking`  | Date, time, quantity, children, price, Charge to, notes. The facility stays. Runs the same checks, leaving this booking out. Refuses `facility_booking_cancelled`, and `facility_booking_posted` for any change but notes and children once posted                                                                                                    |
 | `CancelFacilityBooking`  | → Cancelled. Reverses a posted line first; refuses `folio_not_open` when that folio is closed                                                                                                                                                                                                                                                         |
 | `CancelFacilityBookings` | Cancels all bookings of an event (`CancelEvent`) or of a reservation with no live unit left (`CancelUnit` and `MarkNoShow`)                                                                                                                                                                                                                           |
 | `PostFacilityBooking`    | Posts one booking (Post now and the night audit). Idempotent by key. Refuses `facility_booking_cancelled`, `facility_booking_tentative`, `facility_charged_by_hand`, a folio that takes no charges and a tax it cannot work out. Resolves the booking's open `Facility` audit exceptions once it is posted                                            |

@@ -1795,6 +1795,7 @@ unitAmount: string | null,
 notes: string | null,
 chargeTo: string | null,
 private: boolean,
+children: number,
 };
 export type FacilityBookingQuoteData = {
 amount: string | null,
@@ -1826,6 +1827,7 @@ canPostNow: boolean,
 chargeTo: string | null,
 chargeToLabel: string | null,
 private: boolean,
+children: number,
 };
 export type FacilityData = {
 id: number,

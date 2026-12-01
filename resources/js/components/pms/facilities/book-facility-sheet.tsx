@@ -87,7 +87,9 @@ type FormData = {
     booking_date: string;
     starts_at: string;
     ends_at: string;
+    /** On a Person facility, the adults; the head count is adults plus `children`. */
     quantity: string;
+    children: string;
     unit_amount: string;
     notes: string;
     charge_to: string;
@@ -134,7 +136,8 @@ function BookFacilityForm({
         ends_at:
             booking?.endsAt ??
             (startFacility ? (initialSession?.endsAt ?? '') : ''),
-        quantity: booking ? String(booking.quantity) : '1',
+        quantity: booking ? String(booking.quantity - booking.children) : '1',
+        children: booking ? String(booking.children) : '0',
         unit_amount: booking?.unitAmount ?? startFacility?.listPrice ?? '',
         notes: booking?.notes ?? '',
         private: booking?.private ?? false,
@@ -154,6 +157,10 @@ function BookFacilityForm({
         (one) => String(one.id) === data.facility_id,
     );
     const hasSessions = (facility?.sessions.length ?? 0) > 0;
+    const byPerson = facility?.bookedBy === 'person';
+    const children = byPerson ? Number(data.children || 0) : 0;
+    /** What the server counts: the adults plus the children on a Person facility. */
+    const headCount = Number(data.quantity || 0) + children;
     const listPrice = data.private
         ? (facility?.privatePrice ?? null)
         : (facility?.listPrice ?? null);
@@ -184,7 +191,7 @@ function BookFacilityForm({
                 booking_date: data.booking_date,
                 starts_at: data.starts_at,
                 ends_at: data.ends_at,
-                quantity: data.quantity === '' ? 1 : data.quantity,
+                quantity: data.quantity === '' ? 1 : headCount,
                 unit_amount: chargedByHand ? null : data.unit_amount,
                 private: data.private ? 1 : 0,
             }));
@@ -206,6 +213,7 @@ function BookFacilityForm({
         data.starts_at,
         data.ends_at,
         data.quantity,
+        data.children,
         data.unit_amount,
         data.charge_to,
         data.private,
@@ -368,7 +376,8 @@ function BookFacilityForm({
             booking_date: values.booking_date,
             starts_at: values.starts_at,
             ends_at: values.ends_at,
-            quantity: values.quantity,
+            quantity: Number(values.quantity || 0) + children,
+            children,
             unit_amount: chargedByHand ? null : values.unit_amount || null,
             notes: values.notes,
             private: values.private,
@@ -512,6 +521,7 @@ function BookFacilityForm({
                 data.starts_at === '' ||
                 data.ends_at === '' ||
                 data.quantity === '' ||
+                headCount < 1 ||
                 (isReservation && data.charge_to === '') ||
                 (quote?.refusal ?? null) !== null
             }
@@ -619,30 +629,78 @@ function BookFacilityForm({
                     </div>
                 )}
 
-                <Field data-invalid={!!errors.quantity}>
-                    <FieldLabel htmlFor="booking-quantity">Quantity</FieldLabel>
-                    <div className="flex items-center gap-2">
-                        <Input
-                            id="booking-quantity"
-                            type="number"
-                            inputMode="numeric"
-                            min={1}
-                            className="w-28"
-                            placeholder="e.g. 20"
-                            value={data.quantity}
-                            onChange={(change) =>
-                                setData('quantity', change.target.value)
-                            }
-                            aria-invalid={!!errors.quantity}
-                        />
-                        {facility && (
-                            <span className="text-sm text-muted-foreground">
-                                {facility.capacityUnitLabel}
-                            </span>
-                        )}
+                {byPerson ? (
+                    <div className="grid grid-cols-2 gap-4">
+                        <Field data-invalid={!!errors.quantity}>
+                            <FieldLabel htmlFor="booking-adults">
+                                Adults
+                            </FieldLabel>
+                            <Input
+                                id="booking-adults"
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                placeholder="e.g. 2"
+                                value={data.quantity}
+                                onChange={(change) =>
+                                    setData('quantity', change.target.value)
+                                }
+                                aria-invalid={!!errors.quantity}
+                            />
+                            <FieldError>{errors.quantity}</FieldError>
+                        </Field>
+                        <Field data-invalid={!!errors.children}>
+                            <FieldLabel htmlFor="booking-children">
+                                Children
+                            </FieldLabel>
+                            <Input
+                                id="booking-children"
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                placeholder="0"
+                                value={data.children}
+                                onChange={(change) =>
+                                    setData('children', change.target.value)
+                                }
+                                aria-invalid={!!errors.children}
+                            />
+                            <FieldError>{errors.children}</FieldError>
+                        </Field>
+                        <FieldDescription className="col-span-2">
+                            {headCount === 1
+                                ? '1 person.'
+                                : `${headCount} people.`}
+                        </FieldDescription>
                     </div>
-                    <FieldError>{errors.quantity}</FieldError>
-                </Field>
+                ) : (
+                    <Field data-invalid={!!errors.quantity}>
+                        <FieldLabel htmlFor="booking-quantity">
+                            Quantity
+                        </FieldLabel>
+                        <div className="flex items-center gap-2">
+                            <Input
+                                id="booking-quantity"
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                className="w-28"
+                                placeholder="e.g. 20"
+                                value={data.quantity}
+                                onChange={(change) =>
+                                    setData('quantity', change.target.value)
+                                }
+                                aria-invalid={!!errors.quantity}
+                            />
+                            {facility && (
+                                <span className="text-sm text-muted-foreground">
+                                    {facility.capacityUnitLabel}
+                                </span>
+                            )}
+                        </div>
+                        <FieldError>{errors.quantity}</FieldError>
+                    </Field>
+                )}
 
                 {facility?.privatePrice != null && (
                     <Field

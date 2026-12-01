@@ -82,5 +82,5 @@ The client is a prospect, not a signed customer, so we decided these ourselves o
 - Linking a facility to an amenity.
 - Automatic cancellation fees for events. Staff refund or keep a deposit by hand.
 - Auto-expiry of Tentative holds.
-- Adult and child prices on one booking. A Per person rate counts heads at one price. For a mix, staff change the booking's price.
+- Adult and child prices on one booking. A Per person rate counts heads at one price. For a mix, staff change the booking's price. A booking records how many are children ([Adults and children](04-facility-bookings.md#adults-and-children)), but the price does not use it.
 - Selling facilities on the booking engine or channels.
