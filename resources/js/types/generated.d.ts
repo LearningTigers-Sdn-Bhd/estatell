@@ -535,6 +535,7 @@ housekeepingItem: boolean,
 needsChildPriceReview: boolean,
 active: boolean,
 taxIds: number[],
+codeHistory: App.Data.Catalogues.TransactionCodeVersionData[],
 };
 export type ChargeItemTaxData = {
 id: number,
@@ -562,6 +563,7 @@ allowOverride: boolean,
 scope: App.Enums.DiscountScope,
 active: boolean,
 transactionCodeIds: number[],
+codeHistory: App.Data.Catalogues.TransactionCodeVersionData[],
 };
 export type PaymentMethodData = {
 id: number,
@@ -577,6 +579,7 @@ surchargeChargeItemId: number | null,
 surchargeChargeItem: string | null,
 requiresReference: boolean,
 active: boolean,
+codeHistory: App.Data.Catalogues.TransactionCodeVersionData[],
 };
 export type RoomRevenuePolicyData = {
 chargeMode: App.Enums.PolicyChargeMode,
@@ -658,6 +661,12 @@ canBeWaived: boolean,
 registrationNumber: string | null,
 enabled: boolean,
 lhdnTaxType: string | null,
+};
+export type TransactionCodeVersionData = {
+effectiveFrom: string,
+code: string,
+name: string,
+changedBy: string | null,
 };
 }
 namespace Channels {
@@ -1856,6 +1865,7 @@ unitLabel: string,
 rateBasisLabel: string,
 privateAmount: string | null,
 sessionTimes: string[],
+codeHistory: App.Data.Catalogues.TransactionCodeVersionData[],
 };
 export type FacilityDayCellData = {
 facilityId: number,
@@ -6800,6 +6810,7 @@ usedByRoutes: number,
 childrenSummary: string,
 taxes: App.Data.Catalogues.ChargeItemTaxData[],
 childPrices: App.Data.Catalogues.ChargeItemChildPriceData[],
+codeHistory: App.Data.Catalogues.TransactionCodeVersionData[],
 };
 export type TransportLegData = {
 mode: App.Enums.TransportMode,

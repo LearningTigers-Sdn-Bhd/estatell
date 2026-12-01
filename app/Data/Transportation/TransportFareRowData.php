@@ -4,6 +4,7 @@ namespace App\Data\Transportation;
 
 use App\Data\Catalogues\ChargeItemChildPriceData;
 use App\Data\Catalogues\ChargeItemTaxData;
+use App\Data\Catalogues\TransactionCodeVersionData;
 use App\Enums\AgeBandPricing;
 use App\Enums\ChargingUnit;
 use App\Models\ChargeItem;
@@ -38,6 +39,8 @@ class TransportFareRowData extends Data
         public array $taxes,
         #[DataCollectionOf(ChargeItemChildPriceData::class)]
         public array $childPrices,
+        /** @var list<TransactionCodeVersionData> */
+        public array $codeHistory = [],
     ) {}
 
     /**
@@ -71,6 +74,7 @@ class TransportFareRowData extends Data
                 ->values()
                 ->all()),
             childPrices: $childPrices,
+            codeHistory: TransactionCodeVersionData::historyOf($chargeItem->transactionCode),
         );
     }
 

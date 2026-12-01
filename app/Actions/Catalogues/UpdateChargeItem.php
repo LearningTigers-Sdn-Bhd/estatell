@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class UpdateChargeItem
 {
-    public function __construct(private SyncChargeItemChildPrices $syncChildPrices) {}
+    public function __construct(private SyncChargeItemChildPrices $syncChildPrices, private RecordTransactionCodeVersion $recordVersion) {}
 
     /**
      * Save a charge item and its own charge code. Reactivated items return at the end of the active list.
@@ -81,6 +81,7 @@ class UpdateChargeItem
                 return true;
             }
 
+            ($this->recordVersion)($actor, $transactionCode);
             $transactionCode->save();
             $chargeItem->save();
             $transactionCode->applicableTaxes()->sync($taxIds);

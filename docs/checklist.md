@@ -37,6 +37,7 @@ Planned on 2026-12-01. Branch `feat/delete-and-code-rename`, one branch for all 
 
 - [x] `docs(catalogues): plan delete and code rename` — the spec and these items.
 - [x] `feat(catalogues): let staff change built-in, facility and fare codes` — starter charge items, the starter discount, seeded payment methods, facilities and activities, and boat fares; the "Past reports will show the new code" note; the category of a starter item stays read only. Docs: [Code rename](06-catalogues/08-code-rename.md).
+- [x] `feat(catalogues): keep a history of code changes` — `transaction_code_versions`, `RecordTransactionCodeVersion` in the four update Actions, `TransactionCodeVersionData` and the **Code history** list under the Code field. Reports keep the current code. Docs: [Code history](06-catalogues/08-code-rename.md#code-history).
 - [ ] `feat(reservations): delete booking sources and market segments` — `deleted_at`, partial unique indexes, `SoftDeletes`, `withTrashed()` on the reservation relations, the Delete actions and confirm popovers, deleted items in the list filters. Docs: [Soft delete](soft-delete.md).
 - [ ] `feat(property): delete amenities, bank accounts and guest content` — amenities, bank accounts, FAQs, info topics, nearby places and wifi networks, the same way. Docs: [Soft delete](soft-delete.md).
 - [ ] `feat(facilities): delete guides, boats, transport crew and routes` — the same way; an upcoming session, departure or leg refuses the delete. Docs: [Soft delete](soft-delete.md).

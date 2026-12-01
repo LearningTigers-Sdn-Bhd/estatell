@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 class UpdateDiscount
 {
+    public function __construct(private RecordTransactionCodeVersion $recordVersion) {}
+
     /**
      * Save a discount and its own discount code. Reactivated discounts return at the end of the active list.
      * The starter discount can change its code too; history links by id. Without `code` it keeps its code.
@@ -68,6 +70,7 @@ class UpdateDiscount
                 return true;
             }
 
+            ($this->recordVersion)($actor, $transactionCode);
             $transactionCode->save();
             $discount->save();
             $discount->selectedTransactionCodes()->sync($selectedCodeIds);

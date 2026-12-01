@@ -1,3 +1,4 @@
+import { CodeHistory } from '@/components/pms/code-history';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { ChargeItemChildrenField } from '@/components/pms/charge-item-children-field';
@@ -262,6 +263,9 @@ export default function ChargeItemEdit({
                                         <FieldError>
                                             {form.errors.code}
                                         </FieldError>
+                                        <CodeHistory
+                                            history={chargeItem.codeHistory}
+                                        />
                                     </Field>
                                     <Field
                                         data-invalid={!!form.errors.category}

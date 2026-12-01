@@ -36,7 +36,7 @@ class FacilitySessionController extends Controller
         abort_if($facility->kind !== $kind, 404);
 
         return Inertia::render('settings/facilities/sessions', [
-            'facility' => FacilityData::fromModel($facility->load(['chargeItem.transactionCode.applicableTaxes', 'sessions' => fn ($query) => $query->ordered()])->loadCount('sessions')),
+            'facility' => FacilityData::fromModel($facility->load(['chargeItem.transactionCode.applicableTaxes', 'chargeItem.transactionCode.versions.changedBy', 'sessions' => fn ($query) => $query->ordered()])->loadCount('sessions')),
             'sessions' => $facility->sessions()
                 ->ordered()
                 ->get()

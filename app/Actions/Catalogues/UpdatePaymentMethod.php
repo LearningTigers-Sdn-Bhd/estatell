@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 class UpdatePaymentMethod
 {
+    public function __construct(private RecordTransactionCodeVersion $recordVersion) {}
+
     /**
      * Save property-owned payment method settings and keep its payment code in step.
      * The type never changes. Every method, seeded ones too, can change its code; without `code` it keeps its code.
@@ -62,6 +64,7 @@ class UpdatePaymentMethod
                 return true;
             }
 
+            ($this->recordVersion)($actor, $transactionCode);
             $paymentMethod->save();
             $transactionCode->save();
 

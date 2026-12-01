@@ -8,6 +8,7 @@ import {
 } from '@/components/pms/multi-combobox';
 import { PageHeader } from '@/components/pms/page-header';
 import { Badge } from '@/components/ui/badge';
+import { CodeHistory } from '@/components/pms/code-history';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -170,6 +171,7 @@ function DiscountForm({
                                 : 'Used in reports and accounting exports.'}
                         </FieldDescription>
                         <FieldError>{form.errors.code}</FieldError>
+                        <CodeHistory history={discount?.codeHistory ?? []} />
                     </Field>
                 </div>
                 <FieldSet>

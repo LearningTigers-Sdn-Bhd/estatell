@@ -1,3 +1,4 @@
+import { CodeHistory } from '@/components/pms/code-history';
 import { useForm } from '@inertiajs/react';
 import type { Page } from '@inertiajs/core';
 import { CarFront, Users } from 'lucide-react';
@@ -264,6 +265,7 @@ function TransportFareForm({
                                 : 'Used in reports and accounting exports. Past reports will show the new code.'}
                         </FieldDescription>
                         <FieldError>{errors.code}</FieldError>
+                        <CodeHistory history={fare?.codeHistory ?? []} />
                     </Field>
                 </div>
 

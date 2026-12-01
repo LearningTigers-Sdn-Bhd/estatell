@@ -8,6 +8,7 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { MoneyInput } from '@/components/pms/money-input';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
+import { CodeHistory } from '@/components/pms/code-history';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -262,6 +263,7 @@ export function FacilityDetailsForm({
                             will show the new code.
                         </FieldDescription>
                         <FieldError>{errors.code}</FieldError>
+                        <CodeHistory history={facility.codeHistory} />
                     </Field>
 
                     <div className="flex flex-col gap-5 md:col-span-2">

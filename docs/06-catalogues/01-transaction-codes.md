@@ -63,6 +63,6 @@ transaction_codes    id, property_id, system_key (nullable), code, name,
 
 - System codes are seeded active with no GL account code. An active tax code does not enable the tax; the taxes catalogue controls application.
 - System codes have a stable `system_key`. Custom codes do not.
-- System codes have no deletion path. Owning catalogues rename and recode them (see [Code rename](08-code-rename.md)), and may later assign a GL account or control whether they are available.
+- System codes have no deletion path. Owning catalogues rename and recode them, and each change is kept in `transaction_code_versions` (see [Code history](08-code-rename.md#code-history)), and may later assign a GL account or control whether they are available.
 - Owners rarely see codes. Onboarding never shows them.
 - Folio lines keep the transaction-code reference and copy their posting description and kind. Renaming a code does not rewrite those snapshots.
