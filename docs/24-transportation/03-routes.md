@@ -1,14 +1,14 @@
 # Routes and schedule
 
-Settings › **Transportation** holds the routes, a boat route's departures (its Schedule), the [fares](04-fares.md), the [vehicles and crew](05-vehicles-crew.md). Staff then pick legs for each room ([Legs](06-legs.md)) and run each date on the [Boat Trips board](08-boat-trips-board.md) and the [Transfers page](09-transfers-page.md).
+Settings › **Transportation** holds the routes, a boat route's departures (its Schedule), every boat route's departures on one page ([Boat schedules](#boat-schedules-tab)), the [fares](04-fares.md), the [vehicles and crew](05-vehicles-crew.md). Staff then pick legs for each room ([Legs](06-legs.md)) and run each date on the [Boat Trips board](08-boat-trips-board.md) and the [Transfers page](09-transfers-page.md).
 
 ## Settings item
 
-Settings sidebar: one **Transportation** item (icon `ship`, `settings.manage`), shown when the feature has at least one mode (`SettingsNavigation`). One tab bar (`TransportationSettingsTabs`) shows the same tabs for both modes:
+Settings sidebar: one **Transportation** item (icon `ship`, `settings.manage`), shown when the feature has at least one mode (`SettingsNavigation`). One tab bar (`TransportationSettingsTabs`) shows the same tabs for both modes, plus **Boat schedules** while the property uses boats. The `transportation` middleware shares the modes as `transportModes` for this.
 
 ```
 Settings › Transportation
- [ Routes ]  Fares  Vehicles  Crew
+ [ Routes ]  Boat schedules  Fares  Vehicles  Crew
 ```
 
 `/settings/transportation` opens Routes. Each tab has its own URL ([URLs](#urls)).
@@ -76,7 +76,9 @@ Boat in                                                                         
  [  ○]      16:00   16:45    —      —                                No fare              Dinner                      ⋯  (muted)
 
 Boat out                                                                                        [+ Add departure]
- No boat out departures on this route.
+ Available  Leaves  Arrives  Seats  Default boat & crew  Fare  Meals ⓘ
+                     ⛴ No boat out departures yet.
+         Add a departure so guests can pick a time on their booking.
 ```
 
 - **Default boat & crew** shows the boat on the first line and, under it in muted text, the crew member in charge with "(in charge)", then the assistants. "—" when none is set. The default boat and crew prefill each date's first sailing ([Main sailing](07-runs.md#main-sailing)).
@@ -84,8 +86,32 @@ Boat out                                                                        
 - The Pick-up point column shows only when a departure boards somewhere other than the route's place.
 - Unavailable rows stay in place and are muted. Seats shows "—" for no limit.
 - The **⋯** menu has **Edit** and **Delete**. Delete shows only for a departure that no leg has ever used.
-- A direction with no departures says so in one line instead of an empty table.
+- A direction with no departures keeps the table header, with an empty state in the body.
 - One row is the timetable: a departure that runs every day at that time. A single date that differs (a second boat, another time, a cancelled trip, an extra trip) is a [run](07-runs.md), changed on the Boat Trips board, never here. Seasonal closures use the property's closed dates or room blocks.
+
+## Boat schedules tab
+
+Every boat route's departures on one page, the old Settings › Boats › Departures page. It is a tab, not a route page, so staff see all the times without opening each route. The page is a 404 while the property does not use boats.
+
+```
+Boat schedules
+Every boat route's times. Open a route to add a departure.
+[Search routes or times]  [All] [↓ Boat in] [↑ Boat out]
+
+Boat in
+ Available  Route                    Leaves  Arrives  Seats  Default boat & crew  Fare        Meals ⓘ
+ [●  ]      Terminal Feri Menumbok   06:00   07:00    —      —                    No fare     Breakfast · Lunch · Dinner  ⋯
+ [●  ]      Terminal Labuan          08:00   09:30    —      —                    No fare     Lunch · Dinner              ⋯
+
+Boat out
+ (table header, then "No boat out departures yet. Open a boat route on the Routes tab to add a departure.")
+```
+
+- One section per direction, with a plain heading (no icon box), each sorted by **Leaves** across routes. The table is the Schedule's (`BoatDepartureTable` with `showRoute`), with a **Route** column first. The route name opens that route's Schedule.
+- The toolbar has the search and **All**, **Boat in** and **Boat out** toggles, each with its icon (as the Routes tab's mode toggles). A direction toggle hides the other section. The search matches the route name and the times. Both filter in the browser. A search that hides every row says so in the empty state.
+- The Available switch, **Edit** and **Delete** work as on the Schedule (`useBoatDepartureActions`, `BoatDepartureDialogs`). Each row uses its own route's URLs, and the update and delete routes go back to the page that sent them, so staff stay on Boat schedules.
+- There is no **Add departure** here. The form's defaults ("Route's (Speedboat)", "Leave empty to use the route's: 8.") belong to one route, so a departure is added on its route's Schedule.
+- The old `…/settings/boats/departures` link opens this tab.
 
 ### Meals column
 
@@ -163,18 +189,20 @@ Assistants     [Daus ×]                    ▾
 
 ## URLs
 
-| Route                                                                                         | Name                                          |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `GET /p/{code}/settings/transportation`                                                       | `settings.transportation` (opens Routes)      |
-| `GET, POST …/settings/transportation/routes`, `GET, PUT …/{transportRoute}`                   | `settings.transportation.routes.*`            |
-| `GET …/routes/{transportRoute}/schedule`                                                      | `settings.transportation.routes.schedule`     |
-| `POST …/routes/{transportRoute}/departures`, `PUT, DELETE …/{departure}`                      | `settings.transportation.routes.departures.*` |
-| `GET, POST …/settings/transportation/fares`, `PUT …/{chargeItem}`                             | `settings.transportation.fares.*`             |
-| `GET, POST …/settings/transportation/vehicles`, `PUT …/{vehicle}`                             | `settings.transportation.vehicles.*`          |
-| `GET, POST …/settings/transportation/crew`, `PUT …/{crewMember}`                              | `settings.transportation.crew.*`              |
-| `GET …/settings/boats`, `…/boats/departures`, `…/transfers`, `…/transfers/routes` (old links) | redirect to Routes                            |
-| `GET …/settings/boats/fares` (old link)                                                       | redirect to Fares                             |
-| `GET …/settings/boats/boats`, `…/transfers/vehicles` (old links)                              | redirect to Vehicles                          |
-| `GET …/settings/boats/crew`, `…/transfers/drivers` (old links)                                | redirect to Crew                              |
+| Route                                                                       | Name                                                               |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `GET /p/{code}/settings/transportation`                                     | `settings.transportation` (opens Routes)                           |
+| `GET, POST …/settings/transportation/routes`, `GET, PUT …/{transportRoute}` | `settings.transportation.routes.*`                                 |
+| `GET …/routes/{transportRoute}/schedule`                                    | `settings.transportation.routes.schedule`                          |
+| `GET …/settings/transportation/boat-schedules`                              | `settings.transportation.boat-schedules.index` (404 without boats) |
+| `POST …/routes/{transportRoute}/departures`, `PUT, DELETE …/{departure}`    | `settings.transportation.routes.departures.*`                      |
+| `GET, POST …/settings/transportation/fares`, `PUT …/{chargeItem}`           | `settings.transportation.fares.*`                                  |
+| `GET, POST …/settings/transportation/vehicles`, `PUT …/{vehicle}`           | `settings.transportation.vehicles.*`                               |
+| `GET, POST …/settings/transportation/crew`, `PUT …/{crewMember}`            | `settings.transportation.crew.*`                                   |
+| `GET …/settings/boats`, `…/transfers`, `…/transfers/routes` (old links)     | redirect to Routes                                                 |
+| `GET …/settings/boats/departures` (old link)                                | redirect to Boat schedules                                         |
+| `GET …/settings/boats/fares` (old link)                                     | redirect to Fares                                                  |
+| `GET …/settings/boats/boats`, `…/transfers/vehicles` (old links)            | redirect to Vehicles                                               |
+| `GET …/settings/boats/crew`, `…/transfers/drivers` (old links)              | redirect to Crew                                                   |
 
 All need `settings.manage` and the `transportation` middleware (404 while no mode is on). A vehicle, crew member or route of another property is a 404, and so is a departure of another route. `{chargeItem}` must be a Transport fare of the property.

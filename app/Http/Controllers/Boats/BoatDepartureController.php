@@ -30,6 +30,7 @@ use App\Models\TransportVehicle;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\DepartureMeals;
 use App\Services\Transportation\TransportFares;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -37,7 +38,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * A boat route's Schedule on Settings › Transportation › Routes. See docs/24-transportation/03-routes.md#schedule.
+ * A boat route's Schedule on Settings › Transportation › Routes, and Boat schedules, which lists every boat route's
+ * departures. See docs/24-transportation/03-routes.md#schedule.
  */
 class BoatDepartureController extends Controller
 {
@@ -51,53 +53,53 @@ class BoatDepartureController extends Controller
         $this->ensureBoatRoute($property, $transportRoute);
         abort_if($property->settings === null, 404);
         $transportRoute->load(['perPersonChargeItem.transactionCode', 'privateChargeItem.transactionCode', 'defaultVehicle'])->loadCount('departures');
-
-        $upcoming = $boatTripUsage->upcomingBookingCounts($property, $boatTripUsage->businessDate($property));
-        $mealPeriods = $property->mealPeriods()
-            ->active()
-            ->ordered()
-            ->get()
-            ->map(fn (MealPeriod $mealPeriod): MealPeriodData => MealPeriodData::fromModel($mealPeriod))
-            ->all();
+        $mealPeriods = $this->mealPeriods($property);
 
         return Inertia::render('settings/transportation/schedule', [
             'route' => TransportRouteData::fromModel($transportRoute),
             'routeSwitch' => TransportRouteSwitchData::forProperty($property),
-            'departures' => $transportRoute->departures()
-                ->with(['chargeItem', 'defaultBoat', 'crew'])
-                ->ordered()
-                ->get()
-                ->map(fn (TransportDeparture $boatDeparture): BoatDepartureData => BoatDepartureData::fromModel(
-                    $boatDeparture,
-                    $upcoming[$boatDeparture->id] ?? 0,
-                    $departureMeals->forDeparture($boatDeparture, $mealPeriods),
-                ))
-                ->all(),
-            'mealPeriods' => $mealPeriods,
-            'fares' => $fares->query($property)
-                ->where('charging_unit', ChargingUnit::PerGuest->value)
-                ->orderByDesc('active')
-                ->ordered()
-                ->get()
-                ->map(fn (ChargeItem $chargeItem): BoatFareData => BoatFareData::fromModel($chargeItem))
-                ->all(),
-            'boats' => TransportVehicle::query()->ofMode(TransportMode::Boat)
-                ->where('property_id', $property->id)
-                ->where('active', true)
-                ->orderBy('name')
-                ->get()
-                ->map(fn (TransportVehicle $boat): BoatData => BoatData::fromModel($boat))
-                ->all(),
-            'crew' => TransportCrewMember::query()
-                ->where('property_id', $property->id)
-                ->orderByDesc('active')
-                ->orderBy('name')
-                ->get()
-                ->map(fn (TransportCrewMember $crewMember): BoatCrewMemberData => BoatCrewMemberData::fromModel($crewMember))
-                ->all(),
-            'directions' => TransportDirection::options(TransportMode::Boat),
-            'currency' => CurrencyData::forProperty($property),
+            'departures' => $this->departures($property, $transportRoute->departures()->getQuery(), $mealPeriods, $boatTripUsage, $departureMeals),
+            ...$this->formProps($property, $mealPeriods, $fares),
         ]);
+    }
+
+    /**
+     * Settings › Transportation › Boat schedules: every boat route's departures on one page, in leave-time order, with the
+     * boat routes for the Route column and the edit form. Departures are added on a route's Schedule.
+     */
+    public function boatSchedules(Property $property, BoatTripUsage $boatTripUsage, DepartureMeals $departureMeals, TransportFares $fares): Response
+    {
+        abort_unless(Transportation::allows($property, TransportMode::Boat), 404);
+        abort_if($property->settings === null, 404);
+        $mealPeriods = $this->mealPeriods($property);
+
+        return Inertia::render('settings/transportation/boat-schedules', [
+            'routes' => TransportRoute::query()
+                ->where('property_id', $property->id)
+                ->where('mode', TransportMode::Boat->value)
+                ->with(['perPersonChargeItem.transactionCode', 'privateChargeItem.transactionCode', 'defaultVehicle'])
+                ->withCount('departures')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (TransportRoute $route): TransportRouteData => TransportRouteData::fromModel($route))
+                ->all(),
+            'departures' => $this->departures(
+                $property,
+                TransportDeparture::query()
+                    ->where('property_id', $property->id)
+                    ->whereRelation('route', 'mode', TransportMode::Boat->value),
+                $mealPeriods,
+                $boatTripUsage,
+                $departureMeals,
+            ),
+            ...$this->formProps($property, $mealPeriods, $fares),
+        ]);
+    }
+
+    /** The old Settings › Boats › Departures link. */
+    public function redirectToBoatSchedules(Property $property): RedirectResponse
+    {
+        return to_route('settings.transportation.boat-schedules.index', $property);
     }
 
     public function store(BoatDepartureRequest $request, Property $property, TransportRoute $transportRoute, CreateBoatDeparture $createBoatDeparture): RedirectResponse
@@ -124,7 +126,7 @@ class BoatDepartureController extends Controller
         if ($result->isRefused()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('Boat trips use this departure, so its direction cannot change.')]);
 
-            return $this->toSchedule($property, $transportRoute);
+            return $this->back($property, $transportRoute);
         }
 
         $boatDeparture->refresh();
@@ -142,7 +144,7 @@ class BoatDepartureController extends Controller
             Inertia::flash('toast', ['type' => 'success', 'message' => __('Boat departure saved.')]);
         }
 
-        return $this->toSchedule($property, $transportRoute);
+        return $this->back($property, $transportRoute);
     }
 
     public function destroy(Request $request, Property $property, TransportRoute $transportRoute, TransportDeparture $departure, DeleteBoatDeparture $deleteBoatDeparture): RedirectResponse
@@ -157,12 +159,12 @@ class BoatDepartureController extends Controller
                 : __('Boat trips use this departure. Turn it off instead.');
             Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
 
-            return $this->toSchedule($property, $transportRoute);
+            return $this->back($property, $transportRoute);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Boat departure deleted.')]);
 
-        return $this->toSchedule($property, $transportRoute);
+        return $this->back($property, $transportRoute);
     }
 
     /** A schedule is a boat route's, while the property uses boats. */
@@ -174,5 +176,80 @@ class BoatDepartureController extends Controller
     private function toSchedule(Property $property, TransportRoute $transportRoute): RedirectResponse
     {
         return to_route('settings.transportation.routes.schedule', ['property' => $property, 'transportRoute' => $transportRoute]);
+    }
+
+    /** Edits come from the route's Schedule or from Boat schedules, so they go back to the page that sent them. */
+    private function back(Property $property, TransportRoute $transportRoute): RedirectResponse
+    {
+        return back(fallback: route('settings.transportation.routes.schedule', ['property' => $property, 'transportRoute' => $transportRoute]));
+    }
+
+    /** @return list<MealPeriodData> */
+    private function mealPeriods(Property $property): array
+    {
+        return $property->mealPeriods()
+            ->active()
+            ->ordered()
+            ->get()
+            ->map(fn (MealPeriod $mealPeriod): MealPeriodData => MealPeriodData::fromModel($mealPeriod))
+            ->all();
+    }
+
+    /**
+     * @param  Builder<TransportDeparture>  $query
+     * @param  list<MealPeriodData>  $mealPeriods
+     * @return list<BoatDepartureData>
+     */
+    private function departures(Property $property, Builder $query, array $mealPeriods, BoatTripUsage $boatTripUsage, DepartureMeals $departureMeals): array
+    {
+        $upcoming = $boatTripUsage->upcomingBookingCounts($property, $boatTripUsage->businessDate($property));
+
+        return $query
+            ->with(['chargeItem', 'defaultBoat', 'crew', 'route'])
+            ->ordered()
+            ->get()
+            ->map(fn (TransportDeparture $boatDeparture): BoatDepartureData => BoatDepartureData::fromModel(
+                $boatDeparture,
+                $upcoming[$boatDeparture->id] ?? 0,
+                $departureMeals->forDeparture($boatDeparture, $mealPeriods),
+            ))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The choices of the departure form and the Meals header, shared by a route's Schedule and Boat schedules.
+     *
+     * @param  list<MealPeriodData>  $mealPeriods
+     * @return array<string, mixed>
+     */
+    private function formProps(Property $property, array $mealPeriods, TransportFares $fares): array
+    {
+        return [
+            'mealPeriods' => $mealPeriods,
+            'fares' => $fares->query($property)
+                ->where('charging_unit', ChargingUnit::PerGuest->value)
+                ->orderByDesc('active')
+                ->ordered()
+                ->get()
+                ->map(fn (ChargeItem $chargeItem): BoatFareData => BoatFareData::fromModel($chargeItem))
+                ->all(),
+            'boats' => TransportVehicle::query()->ofMode(TransportMode::Boat)
+                ->where('property_id', $property->id)
+                ->where('active', true)
+                ->orderBy('name')
+                ->get()
+                ->map(fn (TransportVehicle $boat): BoatData => BoatData::fromModel($boat))
+                ->all(),
+            'crew' => TransportCrewMember::query()
+                ->where('property_id', $property->id)
+                ->orderByDesc('active')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (TransportCrewMember $crewMember): BoatCrewMemberData => BoatCrewMemberData::fromModel($crewMember))
+                ->all(),
+            'directions' => TransportDirection::options(TransportMode::Boat),
+            'currency' => CurrencyData::forProperty($property),
+        ];
     }
 }

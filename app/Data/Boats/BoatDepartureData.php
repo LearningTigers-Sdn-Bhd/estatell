@@ -9,7 +9,7 @@ use Spatie\LaravelData\Data;
 /**
  * One row of the boat departures tables and the departure form. Times are `HH:MM`. `upcomingBookings` counts the bookings
  * whose upcoming trips use the departure, for the turn-off warning and the edit note. `meals` names the meal periods a
- * guest on it can get, for the Meals column.
+ * guest on it can get, for the Meals column. `routeId` builds the row's edit URLs.
  */
 class BoatDepartureData extends Data
 {
@@ -18,6 +18,7 @@ class BoatDepartureData extends Data
      */
     public function __construct(
         public int $id,
+        public int $routeId,
         public TransportDirection $direction,
         public string $leavesAt,
         public string $arrivesAt,
@@ -35,6 +36,8 @@ class BoatDepartureData extends Data
         public bool $active = true,
         public int $upcomingBookings = 0,
         public array $meals = [],
+        /** The route's name, for the Route column of Boat schedules. Null when the route is not loaded. */
+        public ?string $routeName = null,
     ) {}
 
     /**
@@ -47,6 +50,7 @@ class BoatDepartureData extends Data
     {
         return new self(
             id: $boatDeparture->id,
+            routeId: $boatDeparture->transport_route_id,
             direction: $boatDeparture->direction,
             leavesAt: substr($boatDeparture->leaves_at, 0, 5),
             arrivesAt: substr($boatDeparture->arrives_at, 0, 5),
@@ -62,6 +66,7 @@ class BoatDepartureData extends Data
             active: $boatDeparture->active,
             upcomingBookings: $upcomingBookings,
             meals: $meals,
+            routeName: $boatDeparture->relationLoaded('route') ? $boatDeparture->route?->name : null,
         );
     }
 }

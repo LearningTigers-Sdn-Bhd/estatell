@@ -91,13 +91,12 @@ test('the Boats routes return 404 and the settings item is hidden while the feat
             ->where('navigation.contexts.3.groups.0.items.5.active', true));
 });
 
-test('the old Boats settings links open Settings › Transportation › Routes', function () {
+test('the old Boats settings links open Routes, and the old Departures link opens Boat schedules', function () {
     $owner = User::factory()->owner()->create();
     boatDepartureEnable($owner->property);
-    $routes = route('settings.transportation.routes.index', $owner->property->code);
 
-    $this->actingAs($owner)->get(route('settings.boats', $owner->property->code))->assertRedirect($routes);
-    $this->get(route('settings.boats.departures.index', $owner->property->code))->assertRedirect($routes);
+    $this->actingAs($owner)->get(route('settings.boats', $owner->property->code))->assertRedirect(route('settings.transportation.routes.index', $owner->property->code));
+    $this->get(route('settings.boats.departures.index', $owner->property->code))->assertRedirect(route('settings.transportation.boat-schedules.index', $owner->property->code));
 });
 
 test('a road route has no schedule', function () {

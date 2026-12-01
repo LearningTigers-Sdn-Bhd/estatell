@@ -242,6 +242,7 @@ active: boolean,
 };
 export type BoatDepartureData = {
 id: number,
+routeId: number,
 direction: App.Enums.TransportDirection,
 leavesAt: string,
 arrivesAt: string,
@@ -257,6 +258,7 @@ crewNames: string[],
 active: boolean,
 upcomingBookings: number,
 meals: string[],
+routeName: string | null,
 };
 export type BoatDepartureOptionData = {
 id: number,

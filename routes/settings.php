@@ -182,7 +182,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
     Route::middleware(['boats', 'can:'.PermissionEnum::SettingsManage->value])->scopeBindings()->group(function () {
         // Old links: departures moved to each route's Schedule in step 9b, the boats and crew to Settings › Transportation in 9a, the fares in 9c.
         Route::get('boats', [TransportRouteController::class, 'redirectToIndex'])->name('boats');
-        Route::get('boats/departures', [TransportRouteController::class, 'redirectToIndex'])->name('boats.departures.index');
+        Route::get('boats/departures', [BoatDepartureController::class, 'redirectToBoatSchedules'])->name('boats.departures.index');
         Route::get('boats/boats', [TransportVehicleController::class, 'redirectToIndex'])->name('boats.boats');
         Route::get('boats/crew', [TransportCrewController::class, 'redirectToIndex'])->name('boats.crew');
         Route::get('boats/fares', [TransportFareController::class, 'redirectToIndex'])->name('boats.fares.index');
@@ -221,6 +221,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::put('{transportRoute}/departures/{departure}', [BoatDepartureController::class, 'update'])->name('departures.update');
             Route::delete('{transportRoute}/departures/{departure}', [BoatDepartureController::class, 'destroy'])->name('departures.destroy');
         });
+        Route::get('boat-schedules', [BoatDepartureController::class, 'boatSchedules'])->name('.boat-schedules.index');
         Route::prefix('vehicles')->name('.vehicles.')->group(function () {
             Route::get('/', [TransportVehicleController::class, 'index'])->name('index');
             Route::post('/', [TransportVehicleController::class, 'store'])->name('store');

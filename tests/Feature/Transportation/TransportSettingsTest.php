@@ -126,7 +126,7 @@ test('Transportation opens on its first tab, and the old boat and transfer setti
 
     $this->actingAs($owner)->get(route('settings.transportation', $code))->assertRedirect(route('settings.transportation.routes.index', $code));
     $this->get("/p/{$code}/settings/transfers/routes")->assertRedirect(route('settings.transportation.routes.index', $code));
-    $this->get("/p/{$code}/settings/boats/departures")->assertRedirect(route('settings.transportation.routes.index', $code));
+    $this->get("/p/{$code}/settings/boats/departures")->assertRedirect(route('settings.transportation.boat-schedules.index', $code));
     $this->get("/p/{$code}/settings/boats/boats")->assertRedirect(route('settings.transportation.vehicles.index', $code));
     $this->get("/p/{$code}/settings/transfers/vehicles")->assertRedirect(route('settings.transportation.vehicles.index', $code));
     $this->get("/p/{$code}/settings/boats/crew")->assertRedirect(route('settings.transportation.crew.index', $code));
