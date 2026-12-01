@@ -108,8 +108,8 @@ Front desk › Overview › **Activity Calendar** (`activities.index`, icon `cal
 - **One week of data.** The server always sends the Monday-to-Sunday week that holds `?date=` (props `from`, `to`, `slots`), whatever the view. Switching Day and Week, or moving to a day inside the week, is a client-side visit (`router.replace`) with no request; moving to another week asks the server.
 - **Archetype**: a Board (a `PageHeader`, a toolbar and a grid of cards), not the Grid calendar's `pms/grid` engine, whose rows all have one fixed height. Stacked cards need rows that grow.
 - The week starts on Monday. The property has no week-start setting.
-- **Fixed height** (since 2026-12-01): the page uses the `fixed` layout variant, as the Timeline View does. The header, the week controls and the activity filter stay put; only the calendar box (Week grid, Day table or the mobile day list) scrolls, so the day header and the time column stay in view.
-- **Colours**: the Week grid and the Day table use the Timeline and Rate Calendar `grid-*` tokens: `grid-header` for the header row and time column, `grid-surface` cells, `grid-line` lines, `grid-today` on today's header and `grid-today-soft` on its cells, and `grid-weekend` on the weekend nights of the property's setting (`weekendDays`, ISO weekdays, as on the Rate Calendar). Cards stay `card` white.
+- **Fixed height** (since 2026-12-01): the page uses the `fixed` layout variant, as the Timeline View does. The header, the week controls and the activity filter stay put; only the calendar box scrolls. In the Week grid (and its mobile day list) the day header and the time column stay in view; the Day table keeps its own look and scrolls in a plain box.
+- **Colours**: the Week grid uses the Timeline and Rate Calendar `grid-*` tokens: `grid-header` for the header row and time column, `grid-surface` cells, `grid-line` lines, `grid-today` on today's header and `grid-today-soft` on its cells, and `grid-weekend` on the weekend nights of the property's setting (`weekendDays`, ISO weekdays, as on the Rate Calendar). Cards stay `card` white.
 
 ### Activity filter
 
@@ -210,7 +210,6 @@ Activity Calendar                         [Day | Week]   [‹] [01 Dec 2026] [�
 - ☰ opens the [Session Sheet](#session-sheet) in place of the Facility bookings report, on every row, an empty session too.
 - Empty state: "No activity sessions on this day. Add sessions in Settings › Activities, or book one for a guest."
 - `?view=day` picks Day; no value (or `week`) is Week. Switching keeps the date.
-- The table scrolls inside the calendar box with its header kept in view. It is a plain `<table>`, because `Table` wraps itself in its own overflow box, which would stop the header sticking.
 
 ### Session Sheet
 

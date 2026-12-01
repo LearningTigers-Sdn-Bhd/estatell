@@ -320,14 +320,17 @@ export default function ActivityCalendar({
                         description="Add sessions in Settings › Activities, or book one for a guest."
                     />
                 ) : isDay ? (
-                    <ActivityDayTable
-                        slots={daySlots}
-                        guides={guideItems}
-                        boats={boatItems}
-                        canAssign={canAssign}
-                        onPick={save}
-                        onOpen={(slot) => showSession(sessionKeyOf(slot))}
-                    />
+                    // The page has a fixed height: the Day view scrolls in this box, with its own default table look.
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                        <ActivityDayTable
+                            slots={daySlots}
+                            guides={guideItems}
+                            boats={boatItems}
+                            canAssign={canAssign}
+                            onPick={save}
+                            onOpen={(slot) => showSession(sessionKeyOf(slot))}
+                        />
+                    </div>
                 ) : (
                     <ActivityWeekGrid
                         from={from}
