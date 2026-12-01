@@ -104,7 +104,6 @@ function DiscountForm({
     onDone: () => void;
 }) {
     const form = useForm<FormData>(formValues(discount));
-    const isStarter = discount?.isStarter ?? false;
     const chargeItems: MultiComboboxOption[] = charges.map((charge) => ({
         value: String(charge.id),
         label: `${charge.name} · ${charge.code}${charge.active ? '' : ' (inactive)'}`,
@@ -163,12 +162,11 @@ function DiscountForm({
                                     event.target.value.toUpperCase(),
                                 )
                             }
-                            disabled={isStarter}
                             aria-invalid={!!form.errors.code}
                         />
                         <FieldDescription>
-                            {isStarter
-                                ? 'The starter discount keeps its code.'
+                            {discount
+                                ? 'Used in reports and accounting exports. Past reports will show the new code.'
                                 : 'Used in reports and accounting exports.'}
                         </FieldDescription>
                         <FieldError>{form.errors.code}</FieldError>

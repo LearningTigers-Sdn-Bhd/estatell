@@ -186,6 +186,7 @@ export function FacilityDetailsForm({
 }) {
     const form = useForm({
         name: facility.name,
+        code: facility.code,
         booked_by: facility.bookedBy as string,
         capacity: String(facility.capacity),
         charge_by_hand: facility.amount === null,
@@ -240,6 +241,27 @@ export function FacilityDetailsForm({
                             aria-invalid={!!errors.name}
                         />
                         <FieldError>{errors.name}</FieldError>
+                    </Field>
+
+                    <Field data-invalid={!!errors.code}>
+                        <FieldLabel htmlFor="facility-code">Code</FieldLabel>
+                        <Input
+                            id="facility-code"
+                            maxLength={20}
+                            value={data.code}
+                            onChange={(event) =>
+                                setData(
+                                    'code',
+                                    event.target.value.toUpperCase(),
+                                )
+                            }
+                            aria-invalid={!!errors.code}
+                        />
+                        <FieldDescription>
+                            Used in reports and accounting exports. Past reports
+                            will show the new code.
+                        </FieldDescription>
+                        <FieldError>{errors.code}</FieldError>
                     </Field>
 
                     <div className="flex flex-col gap-5 md:col-span-2">

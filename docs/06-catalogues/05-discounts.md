@@ -25,7 +25,7 @@ Each discount **owns one discount transaction code** (kind Adjustment, category 
 `SeedDiscounts` runs inside `SeedPropertyDefaults`. Every Malaysian property receives one active **Discount**: Open, AllCharges, owning the existing `DISCOUNT` system code.
 
 - Seeding again restores it when missing and keeps property changes.
-- Staff can rename, reprice, reorder and deactivate it. Its code does not change.
+- Staff can rename, recode, reprice, reorder and deactivate it. Its `system_key` stays ([Code rename](08-code-rename.md)).
 - The table migration backfills existing Malaysian properties.
 
 ## Lifecycle

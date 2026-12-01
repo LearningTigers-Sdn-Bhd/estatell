@@ -13,7 +13,8 @@ class UpdateChargeItem
 
     /**
      * Save a charge item and its own charge code. Reactivated items return at the end of the active list.
-     * Starter items keep the code and category of their system transaction code.
+     * Every item can change its code; history links by id. Starter items keep the category of their system code.
+     * Without `code` the item keeps its code.
      *
      * With `child_prices` it also saves the child prices and clears "Check child prices". Without it, they are
      * left as they are, apart from the rows a change of charging unit adds or removes.
@@ -50,9 +51,9 @@ class UpdateChargeItem
 
             $transactionCode->name = $attributes['name'];
             $transactionCode->active = $attributes['active'];
+            $transactionCode->code = $attributes['code'] ?? $transactionCode->code;
 
             if ($transactionCode->system_key === null) {
-                $transactionCode->code = $attributes['code'];
                 $transactionCode->category = $attributes['category'];
             }
 

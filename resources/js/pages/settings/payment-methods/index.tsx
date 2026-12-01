@@ -117,7 +117,6 @@ function PaymentMethodForm({
     onDone: () => void;
 }) {
     const form = useForm<FormData>(formValues(paymentMethod, types));
-    const isSystem = paymentMethod?.isSystem ?? false;
     const availableChargeItems = chargeItems.filter(
         (chargeItem) =>
             chargeItem.active ||
@@ -225,12 +224,11 @@ function PaymentMethodForm({
                                     event.target.value.toUpperCase(),
                                 )
                             }
-                            readOnly={isSystem}
                             aria-invalid={!!form.errors.code}
                         />
                         <FieldDescription>
-                            {isSystem
-                                ? 'Preset methods keep their code.'
+                            {paymentMethod
+                                ? 'Used in reports and accounting exports. Past reports will show the new code.'
                                 : 'Used in reports and accounting exports.'}
                         </FieldDescription>
                         <FieldError>{form.errors.code}</FieldError>

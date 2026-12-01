@@ -9,6 +9,7 @@ use App\Models\Property;
 use App\Models\PropertyAgeGroup;
 use App\Models\PropertySetting;
 use App\Models\Tax;
+use App\Models\TransactionCode;
 use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use App\Models\User;
@@ -114,12 +115,11 @@ test('a fare needs an adult price, and its name and code are unique in the prope
     expect(ChargeItem::query()->where('property_id', $property->id)->count())->toBe(1);
 });
 
-test('editing a fare keeps its code and description, and leaves the child prices alone when none are sent', function () {
+test('editing a fare changes its code, keeps its description, and leaves the child prices alone when none are sent', function () {
     $owner = User::factory()->owner()->create();
     $property = $owner->property;
     boatFareEnable($property);
     $fare = boatFareMake($property, ['description' => 'One way from the jetty']);
-    $originalCode = $fare->transactionCode->code;
     [$infant, $child] = boatFareAgeGroups($property);
     $fare->childPrices()->create(['property_age_group_id' => $child->id, 'pricing' => 'percent', 'value' => '50.00']);
     $url = route('settings.transportation.fares.update', ['property' => $property->code, 'chargeItem' => $fare->id]);
@@ -134,8 +134,29 @@ test('editing a fare keeps its code and description, and leaves the child prices
         ->and($fare->default_amount)->toBe('40.00')
         ->and($fare->allow_override)->toBeFalse()
         ->and($fare->description)->toBe('One way from the jetty')
-        ->and($fare->transactionCode->code)->toBe($originalCode)
+        ->and($fare->transactionCode->code)->toBe('NEWCODE')
         ->and($fare->childPrices()->where('property_age_group_id', $child->id)->value('value'))->toBe('50.00');
+});
+
+test('a fare keeps its code when the Available switch sends none, and refuses a code that is taken', function () {
+    $owner = User::factory()->owner()->create();
+    $property = $owner->property;
+    boatFareEnable($property);
+    $fare = boatFareMake($property);
+    $code = $fare->transactionCode->code;
+    TransactionCode::factory()->for($property)->create(['code' => 'TAKEN']);
+    $url = route('settings.transportation.fares.update', ['property' => $property->code, 'chargeItem' => $fare->id]);
+    $switch = boatFarePayload(['active' => false]);
+    unset($switch['code']);
+
+    $this->actingAs($owner)->put($url, $switch)->assertSessionHasNoErrors();
+
+    expect($fare->refresh()->active)->toBeFalse()
+        ->and($fare->transactionCode->code)->toBe($code);
+
+    $this->put($url, boatFarePayload(['code' => 'taken']))->assertSessionHasErrors('code');
+
+    expect($fare->transactionCode->refresh()->code)->toBe($code);
 });
 
 test('a fare cannot be turned off while an available departure uses it, and nothing is saved or logged', function () {

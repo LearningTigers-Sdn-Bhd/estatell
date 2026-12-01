@@ -57,9 +57,6 @@ class PaymentMethodRequest extends FormRequest
             $paymentMethod = null;
         }
 
-        $isSystem = $paymentMethod instanceof PaymentMethod
-            && $paymentMethod->transactionCode()->whereNotNull('system_key')->exists();
-
         return [
             'name' => [
                 'required', 'string', 'max:100',
@@ -78,7 +75,7 @@ class PaymentMethodRequest extends FormRequest
             'type' => $paymentMethod instanceof PaymentMethod
                 ? ['exclude']
                 : ['required', Rule::enum(PaymentMethodType::class)->only(PaymentMethodType::addableCases())],
-            'code' => $isSystem ? ['exclude'] : [
+            'code' => [
                 'required', 'string', 'max:20', 'regex:/^[A-Z0-9]+(?:_[A-Z0-9]+)*$/',
                 function (string $attribute, mixed $value, Closure $fail) use ($property, $paymentMethod): void {
                     $taken = TransactionCode::query()

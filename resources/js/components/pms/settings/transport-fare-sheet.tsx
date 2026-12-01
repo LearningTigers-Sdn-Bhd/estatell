@@ -256,13 +256,12 @@ function TransportFareForm({
                                     event.target.value.toUpperCase(),
                                 );
                             }}
-                            disabled={!isNew}
                             aria-invalid={!!errors.code}
                         />
                         <FieldDescription>
                             {isNew
                                 ? 'Used in reports and accounting exports.'
-                                : 'Set when the fare is added. Change it on the charge item page.'}
+                                : 'Used in reports and accounting exports. Past reports will show the new code.'}
                         </FieldDescription>
                         <FieldError>{errors.code}</FieldError>
                     </Field>

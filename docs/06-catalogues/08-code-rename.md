@@ -1,6 +1,6 @@
 # Code rename
 
-Planned on 2026-12-01. Not built yet. Branch `feat/delete-and-code-rename`. Items: [checklist](../checklist.md#delete-and-code-rename). Delete is planned beside it in [Soft delete](../soft-delete.md).
+Planned and built on 2026-12-01. Branch `feat/delete-and-code-rename`. Items: [checklist](../checklist.md#delete-and-code-rename). Delete is planned beside it in [Soft delete](../soft-delete.md).
 
 ## Purpose
 
@@ -31,7 +31,7 @@ The category of a starter item stays read only. Only the code opens.
 - The same code rules as today: upper case, `A–Z`, `0–9` and `_`, at most 20 characters, unique among the property's transaction codes.
 - The code field shows a note: "Past reports will show the new code."
 - Reports and exports show the current code for every date, open or closed.
-- Issued-document snapshots (invoices, e-invoices) keep the code they were issued with.
+- Issued-document snapshots (invoices, e-invoices) are frozen at issue, so a rename does not rewrite them.
 
 ## Tests
 
@@ -39,7 +39,7 @@ The category of a starter item stays read only. Only the code opens.
 - A taken code is refused.
 - An old folio line shows the new code.
 
-## Docs to update when built
+## Docs updated
 
 | Doc                                                           | Line that changes                   |
 | ------------------------------------------------------------- | ----------------------------------- |
@@ -48,4 +48,5 @@ The category of a starter item stays read only. Only the code opens.
 | [Payment methods](04-payment-methods.md)                      | Seeded methods keep their code      |
 | [Facility settings](../33-facilities/02-facility-settings.md) | The code does not change            |
 | [Fares](../24-transportation/04-fares.md)                     | The code stays as it is             |
-| [Onboarding steps](../17-onboarding/02-wizard-steps.md)       | Starter items show "fixed"          |
+
+The onboarding wizard is unchanged: it still makes codes from names and shows starter codes as fixed. Staff change codes in Settings.

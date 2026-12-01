@@ -14,7 +14,7 @@ class UpdatePaymentMethod
 {
     /**
      * Save property-owned payment method settings and keep its payment code in step.
-     * The type never changes. Seeded methods also keep their system code.
+     * The type never changes. Every method, seeded ones too, can change its code; without `code` it keeps its code.
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -54,10 +54,7 @@ class UpdatePaymentMethod
             $changes = $paymentMethod->getDirty();
             $transactionCode->name = $paymentMethod->name;
             $transactionCode->active = $paymentMethod->active;
-
-            if ($transactionCode->system_key === null) {
-                $transactionCode->code = $attributes['code'];
-            }
+            $transactionCode->code = $attributes['code'] ?? $transactionCode->code;
 
             $transactionCodeChanges = $transactionCode->getDirty();
 

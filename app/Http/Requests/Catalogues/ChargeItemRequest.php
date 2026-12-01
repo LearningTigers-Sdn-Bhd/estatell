@@ -29,13 +29,48 @@ class ChargeItemRequest extends FormRequest
         return true;
     }
 
+    /**
+     * Upper case, with every run of other characters turned into one `_`.
+     */
+    public static function normalizeCode(mixed $code): string
+    {
+        return Str::of((string) $code)->trim()->upper()->replaceMatches('/[^A-Z0-9]+/', '_')->trim('_')->toString();
+    }
+
+    /**
+     * A charge code: at most 20 characters of `A–Z`, `0–9` and `_`, free among the property's transaction codes apart
+     * from the item's own.
+     *
+     * @return list<mixed>
+     */
+    public static function codeRules(Property $property, ?int $ownTransactionCodeId): array
+    {
+        return [
+            'required', 'string', 'max:20', 'regex:/^[A-Z0-9]+(?:_[A-Z0-9]+)*$/',
+            function (string $attribute, mixed $value, Closure $fail) use ($property, $ownTransactionCodeId): void {
+                $taken = TransactionCode::query()
+                    ->where('property_id', $property->id)
+                    ->whereRaw('lower(code) = ?', [mb_strtolower((string) $value)])
+                    ->when($ownTransactionCodeId !== null, fn (Builder $query) => $query->whereKeyNot($ownTransactionCodeId))
+                    ->exists();
+
+                if ($taken) {
+                    $fail(__('The code :code is already in use.', ['code' => $value]));
+                }
+            },
+        ];
+    }
+
     protected function prepareForValidation(): void
     {
         $taxIds = $this->input('tax_ids', []);
 
+        if ($this->has('code')) {
+            $this->merge(['code' => self::normalizeCode($this->input('code'))]);
+        }
+
         $this->merge([
             'name' => trim((string) $this->input('name')),
-            'code' => Str::of((string) $this->input('code'))->trim()->upper()->replaceMatches('/[^A-Z0-9]+/', '_')->trim('_')->toString(),
             'description' => filled($this->input('description')) ? trim((string) $this->input('description')) : null,
             'default_amount' => filled($this->input('default_amount')) ? $this->input('default_amount') : null,
             'tax_ids' => is_array($taxIds)
@@ -86,20 +121,7 @@ class ChargeItemRequest extends FormRequest
                     }
                 },
             ],
-            'code' => [
-                'required', 'string', 'max:20', 'regex:/^[A-Z0-9]+(?:_[A-Z0-9]+)*$/',
-                function (string $attribute, mixed $value, Closure $fail) use ($property, $current): void {
-                    $taken = TransactionCode::query()
-                        ->where('property_id', $property->id)
-                        ->whereRaw('lower(code) = ?', [mb_strtolower((string) $value)])
-                        ->when($current instanceof ChargeItem, fn (Builder $query) => $query->whereKeyNot($current->transaction_code_id))
-                        ->exists();
-
-                    if ($taken) {
-                        $fail(__('The code :code is already in use.', ['code' => $value]));
-                    }
-                },
-            ],
+            'code' => self::codeRules($property, $current?->transaction_code_id),
             'category' => ['required', Rule::enum(TransactionCategory::class)->only(TransactionCategory::pickableChargeItemCases())],
             'description' => ['nullable', 'string', 'max:2000'],
             'default_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],

@@ -252,13 +252,12 @@ export default function ChargeItemEdit({
                                                     event.target.value.toUpperCase(),
                                                 )
                                             }
-                                            disabled={isStarter}
                                             aria-invalid={!!form.errors.code}
                                         />
                                         <FieldDescription>
-                                            {isStarter
-                                                ? 'Starter items keep their code.'
-                                                : 'Used in reports and accounting exports.'}
+                                            Used in reports and accounting
+                                            exports. Past reports will show the
+                                            new code.
                                         </FieldDescription>
                                         <FieldError>
                                             {form.errors.code}

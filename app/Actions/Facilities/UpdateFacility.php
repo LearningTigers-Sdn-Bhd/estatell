@@ -21,8 +21,8 @@ class UpdateFacility
 
     /**
      * Save a facility and its charge item in one transaction. The charge item follows the name, the price (null is
-     * "Charge by hand"), the taxes and whether the facility is on. Its code and description stay as they are. Without
-     * `tax_ids` (the Available switch) the taxes stay too. Logs `facility.updated` with the changed fields, or nothing
+     * "Charge by hand"), the taxes and whether the facility is on, and the code when `code` is sent (the Details tab). The description
+     * stays as it is. Without `tax_ids` and `code` (the Available switch) the taxes and the code stay too. Logs `facility.updated` with the changed fields, or nothing
      * when nothing changed. `needs_guide` and `needs_boat` change only on an activity and only when sent; a facility
      * keeps the values it had as an activity. See docs/33-facilities/02-facility-settings.md and
      * docs/33-facilities/07-activities.md.
@@ -30,7 +30,7 @@ class UpdateFacility
      * Returns null, and saves nothing, when `booked_by` changes while the facility has a booking from the business
      * date on that is not Cancelled (`booked_by_locked`): its quantity would then count something else.
      *
-     * @param  array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids?: ?list<int>, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool}  $attributes
+     * @param  array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, code?: string, tax_ids?: ?list<int>, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool}  $attributes
      */
     public function __invoke(User $actor, Facility $facility, array $attributes): ?Facility
     {
@@ -43,6 +43,7 @@ class UpdateFacility
 
             $chargeItem = ChargeItem::query()->with('transactionCode.applicableTaxes')->findOrFail($facility->charge_item_id);
             $amountBefore = $chargeItem->default_amount;
+            $codeBefore = $chargeItem->transactionCode->code;
             $taxIdsBefore = collect($chargeItem->transactionCode->applicableTaxes->modelKeys())->map(fn (mixed $id): int => (int) $id)->sort()->values()->all();
             $taxIds = isset($attributes['tax_ids']) ? collect($attributes['tax_ids'])->sort()->values()->all() : $taxIdsBefore;
 
@@ -66,7 +67,7 @@ class UpdateFacility
 
             ($this->updateChargeItem)($actor, $chargeItem, [
                 'name' => $attributes['name'],
-                'code' => $chargeItem->transactionCode->code,
+                'code' => $attributes['code'] ?? $chargeItem->transactionCode->code,
                 'category' => TransactionCategory::Facility,
                 'description' => $chargeItem->description,
                 'default_amount' => $attributes['default_amount'],
@@ -83,6 +84,10 @@ class UpdateFacility
 
             if ($taxIds !== $taxIdsBefore) {
                 $changes[] = 'tax_ids';
+            }
+
+            if ($chargeItem->transactionCode->code !== $codeBefore) {
+                $changes[] = 'code';
             }
 
             $facility->save();

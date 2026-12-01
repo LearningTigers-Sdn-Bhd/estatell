@@ -63,7 +63,7 @@ Children price                        (per guest only)
 ```
 
 - An edit is titled "Edit fare · Speedboat" and says: "A new price is used for new trips. Bookings already made keep their price." An add-on copies `unit_amount` when it is added ([Add-ons](../12-reservations/04-add-ons.md#price)).
-- **Code** is typed on create only, suggested from the name. After that it is read only. The code can change on the charge item page (**More settings**).
+- **Code** is suggested from the name on create and editable after that ("Past reports will show the new code."). The Available switch sends no code, so the fare keeps it. See [Code rename](../06-catalogues/08-code-rename.md).
 - **Price** is required and above 0. A fare always has a fixed price.
 - **Children price** reuses the charge item Children control (Free, Percent, Fixed per age group). A once per trip fare has none.
 - Fixed and not shown: category Transport, Add to every new booking off.
