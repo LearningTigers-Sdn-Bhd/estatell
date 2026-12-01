@@ -261,6 +261,10 @@ Route::prefix('settings')->name('settings.')->group(function () {
 
     Route::middleware(['facilities', 'can:'.PermissionEnum::SettingsManage->value])->prefix('facilities')->name('facilities.')->scopeBindings()->group(function () use ($facilityKindRoutes): void {
         $facilityKindRoutes(FacilityKind::Facility);
+    });
+
+    Route::middleware(['facilities', 'can:'.PermissionEnum::SettingsManage->value])->prefix('activities')->name('activities.')->scopeBindings()->group(function () use ($facilityKindRoutes): void {
+        $facilityKindRoutes(FacilityKind::Activity);
         Route::prefix('guides')->name('guides.')->group(function () {
             Route::get('/', [FacilityGuideController::class, 'index'])->name('index');
             Route::post('/', [FacilityGuideController::class, 'store'])->name('store');
@@ -271,10 +275,6 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::post('/', [FacilityBoatController::class, 'store'])->name('store');
             Route::put('{facilityBoat}', [FacilityBoatController::class, 'update'])->name('update');
         });
-    });
-
-    Route::middleware(['facilities', 'can:'.PermissionEnum::SettingsManage->value])->prefix('activities')->name('activities.')->scopeBindings()->group(function () use ($facilityKindRoutes): void {
-        $facilityKindRoutes(FacilityKind::Activity);
     });
 
     Route::middleware('can:'.PermissionEnum::SettingsManage->value)->group(function () {

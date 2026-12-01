@@ -1,22 +1,17 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Pencil, Plus, Sailboat } from 'lucide-react';
+import { Pencil, Plus, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { PageHeader } from '@/components/pms/page-header';
 import {
-    FacilitySettingsTabs,
-    facilitySettingsTabs,
-} from '@/components/pms/settings/facility-settings-tabs';
+    ActivitySettingsTabs,
+    activitySettingsTabs,
+} from '@/components/pms/settings/activity-settings-tabs';
 import { useAvailableSwitch } from '@/components/pms/settings/use-available-switch';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
-import {
-    Field,
-    FieldDescription,
-    FieldError,
-    FieldLabel,
-} from '@/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -27,30 +22,30 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { index as facilitiesIndex } from '@/routes/settings/facilities';
-import { store, update } from '@/routes/settings/facilities/boats';
+import { index as activitiesIndex } from '@/routes/settings/activities';
+import { store, update } from '@/routes/settings/activities/guides';
 
-type Boat = App.Data.Facilities.FacilityBoatData;
+type Guide = App.Data.Facilities.FacilityGuideData;
 
 /** The full row, so the update route can save it with a new `active`. */
-function boatValues(boat: Boat) {
+function guideValues(guide: Guide) {
     return {
-        name: boat.name,
-        seats: boat.seats === null ? '' : String(boat.seats),
+        name: guide.name,
+        phone: guide.phone ?? '',
     };
 }
 
-function BoatDialog({
+function GuideDialog({
     open,
     onOpenChange,
-    boat,
+    guide,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    boat: Boat | null;
+    guide: Guide | null;
 }) {
     const form = useForm(
-        boat === null ? { name: '', seats: '' } : boatValues(boat),
+        guide === null ? { name: '', phone: '' } : guideValues(guide),
     );
 
     const submit = () => {
@@ -59,10 +54,10 @@ function BoatDialog({
             onSuccess: () => onOpenChange(false),
         };
 
-        if (boat === null) {
+        if (guide === null) {
             form.post(store.url(), options);
         } else {
-            form.put(update.url({ facilityBoat: boat.id }), options);
+            form.put(update.url({ facilityGuide: guide.id }), options);
         }
     };
 
@@ -72,19 +67,19 @@ function BoatDialog({
             size="sm"
             open={open}
             onOpenChange={onOpenChange}
-            title={boat === null ? 'Add boat' : `Edit ${boat.name}`}
+            title={guide === null ? 'Add guide' : `Edit ${guide.name}`}
             errors={form.errors}
             dirty={form.isDirty}
             onSubmit={submit}
-            submitLabel={boat === null ? 'Add boat' : 'Save'}
+            submitLabel={guide === null ? 'Add guide' : 'Save'}
             processing={form.processing}
         >
             <Field data-invalid={!!form.errors.name}>
-                <FieldLabel htmlFor="boat-name">Name</FieldLabel>
+                <FieldLabel htmlFor="guide-name">Name</FieldLabel>
                 <Input
-                    id="boat-name"
+                    id="guide-name"
                     maxLength={60}
-                    placeholder="e.g. Kingfisher"
+                    placeholder="e.g. Jamil"
                     value={form.data.name}
                     onChange={(event) =>
                         form.setData('name', event.target.value)
@@ -94,59 +89,54 @@ function BoatDialog({
                 />
                 <FieldError>{form.errors.name}</FieldError>
             </Field>
-            <Field data-invalid={!!form.errors.seats}>
-                <FieldLabel htmlFor="boat-seats">Seats (optional)</FieldLabel>
+            <Field data-invalid={!!form.errors.phone}>
+                <FieldLabel htmlFor="guide-phone">Phone (optional)</FieldLabel>
                 <Input
-                    id="boat-seats"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    placeholder="e.g. 10"
-                    value={form.data.seats}
+                    id="guide-phone"
+                    type="tel"
+                    maxLength={30}
+                    placeholder="e.g. +60 12 345 6789"
+                    value={form.data.phone}
                     onChange={(event) =>
-                        form.setData('seats', event.target.value)
+                        form.setData('phone', event.target.value)
                     }
-                    aria-invalid={!!form.errors.seats}
+                    aria-invalid={!!form.errors.phone}
                 />
-                <FieldDescription>
-                    Guest seats, not the boatman or guide. The run sheet warns
-                    when more people are booked.
-                </FieldDescription>
-                <FieldError>{form.errors.seats}</FieldError>
+                <FieldError>{form.errors.phone}</FieldError>
             </Field>
         </FormOverlay>
     );
 }
 
-export default function FacilityBoatsPage({ boats }: { boats: Boat[] }) {
+export default function FacilityGuidesPage({ guides }: { guides: Guide[] }) {
     const [dialog, setDialog] = useState<{
         open: boolean;
-        boat: Boat | null;
-    }>({ open: false, boat: null });
-    const { togglingIds, toggle } = useAvailableSwitch<Boat>('boats');
+        guide: Guide | null;
+    }>({ open: false, guide: null });
+    const { togglingIds, toggle } = useAvailableSwitch<Guide>('guides');
 
     return (
         <>
-            <Head title="Boats" />
+            <Head title="Guides" />
 
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
-                    title="Facilities"
-                    description="Halls, equipment and activities guests can book, and the guides and boats of the activities."
+                    title="Activities"
+                    description="Tours and trips guests join, with their guides and boats."
                 />
 
-                <FacilitySettingsTabs activeTab="boats">
+                <ActivitySettingsTabs activeTab="guides">
                     <section className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-4">
-                            <h2 className="text-base font-medium">Boats</h2>
+                            <h2 className="text-base font-medium">Guides</h2>
                             <Button
                                 variant="outline"
                                 onClick={() =>
-                                    setDialog({ open: true, boat: null })
+                                    setDialog({ open: true, guide: null })
                                 }
                             >
                                 <Plus data-icon="inline-start" />
-                                Add boat
+                                Add guide
                             </Button>
                         </div>
 
@@ -158,9 +148,7 @@ export default function FacilityBoatsPage({ boats }: { boats: Boat[] }) {
                                             Available
                                         </TableHead>
                                         <TableHead>Name</TableHead>
-                                        <TableHead className="text-right">
-                                            Seats
-                                        </TableHead>
+                                        <TableHead>Phone</TableHead>
                                         <TableHead className="w-12">
                                             <span className="sr-only">
                                                 Edit
@@ -169,22 +157,22 @@ export default function FacilityBoatsPage({ boats }: { boats: Boat[] }) {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {boats.length === 0 && (
+                                    {guides.length === 0 && (
                                         <TableRow className="hover:bg-transparent">
                                             <TableCell colSpan={4}>
                                                 <EmptyState
-                                                    icon={Sailboat}
-                                                    title="No boats yet."
-                                                    description="Add the boats that take guests on river safaris and other activities, so the Activities run sheet can name the boat of each session."
+                                                    icon={UserRound}
+                                                    title="No guides yet."
+                                                    description="Add the guides who lead the activities, so the Activities run sheet can name who leads each session."
                                                 />
                                             </TableCell>
                                         </TableRow>
                                     )}
-                                    {boats.map((boat) => (
+                                    {guides.map((guide) => (
                                         <TableRow
-                                            key={boat.id}
+                                            key={guide.id}
                                             className={
-                                                boat.active
+                                                guide.active
                                                     ? undefined
                                                     : 'text-muted-foreground'
                                             }
@@ -192,39 +180,39 @@ export default function FacilityBoatsPage({ boats }: { boats: Boat[] }) {
                                             <TableCell>
                                                 <Switch
                                                     size="sm"
-                                                    checked={boat.active}
+                                                    checked={guide.active}
                                                     disabled={togglingIds.has(
-                                                        boat.id,
+                                                        guide.id,
                                                     )}
-                                                    aria-label={`Make ${boat.name} ${boat.active ? 'unavailable' : 'available'}`}
+                                                    aria-label={`Make ${guide.name} ${guide.active ? 'unavailable' : 'available'}`}
                                                     onCheckedChange={(active) =>
                                                         toggle(
-                                                            boat,
+                                                            guide,
                                                             active,
                                                             update.url({
-                                                                facilityBoat:
-                                                                    boat.id,
+                                                                facilityGuide:
+                                                                    guide.id,
                                                             }),
-                                                            boatValues(boat),
+                                                            guideValues(guide),
                                                         )
                                                     }
                                                 />
                                             </TableCell>
                                             <TableCell className="font-medium">
-                                                {boat.name}
+                                                {guide.name}
                                             </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {boat.seats ?? '—'}
+                                            <TableCell>
+                                                {guide.phone ?? '—'}
                                             </TableCell>
                                             <TableCell>
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
-                                                    aria-label={`Edit ${boat.name}`}
+                                                    aria-label={`Edit ${guide.name}`}
                                                     onClick={() =>
                                                         setDialog({
                                                             open: true,
-                                                            boat,
+                                                            guide,
                                                         })
                                                     }
                                                 >
@@ -237,25 +225,25 @@ export default function FacilityBoatsPage({ boats }: { boats: Boat[] }) {
                             </Table>
                         </div>
                     </section>
-                </FacilitySettingsTabs>
+                </ActivitySettingsTabs>
             </div>
 
-            <BoatDialog
-                key={`${dialog.boat?.id ?? 'new'}-${dialog.open}`}
+            <GuideDialog
+                key={`${dialog.guide?.id ?? 'new'}-${dialog.open}`}
                 open={dialog.open}
                 onOpenChange={(open) =>
                     setDialog((current) => ({ ...current, open }))
                 }
-                boat={dialog.boat}
+                guide={dialog.guide}
             />
         </>
     );
 }
 
-FacilityBoatsPage.layout = {
+FacilityGuidesPage.layout = {
     breadcrumbs: withTabCrumb(
-        [{ title: 'Facilities', href: facilitiesIndex() }],
-        facilitySettingsTabs(),
-        'boats',
+        [{ title: 'Activities', href: activitiesIndex() }],
+        activitySettingsTabs(),
+        'guides',
     ),
 };

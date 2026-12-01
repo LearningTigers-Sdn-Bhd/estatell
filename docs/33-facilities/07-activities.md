@@ -163,16 +163,16 @@ A **Kind** filter (Activities, Facilities) joins the Facilities and Statuses fil
 
 ## Routes
 
-| Route                                               | Name                                   |
-| --------------------------------------------------- | -------------------------------------- |
-| `GET/POST /p/{code}/settings/activities`            | `settings.activities.index/store`      |
-| `GET/PUT /p/{code}/settings/activities/{facility}`  | `settings.activities.show/update`      |
-| `PUT /p/{code}/settings/activities/order`           | `settings.activities.reorder`          |
-| `…/settings/activities/{facility}/sessions…`        | `settings.activities.sessions.*`       |
-| `PUT /p/{code}/settings/activities/{facility}/kind` | `settings.activities.kind`             |
-| `PUT /p/{code}/settings/facilities/{facility}/kind` | `settings.facilities.kind`             |
-| `…/settings/activities/guides…`                     | `settings.activities.guides.*` (moved) |
-| `…/settings/activities/boats…`                      | `settings.activities.boats.*` (moved)  |
+| Route                                               | Name                              |
+| --------------------------------------------------- | --------------------------------- |
+| `GET/POST /p/{code}/settings/activities`            | `settings.activities.index/store` |
+| `GET/PUT /p/{code}/settings/activities/{facility}`  | `settings.activities.show/update` |
+| `PUT /p/{code}/settings/activities/order`           | `settings.activities.reorder`     |
+| `…/settings/activities/{facility}/sessions…`        | `settings.activities.sessions.*`  |
+| `PUT /p/{code}/settings/activities/{facility}/kind` | `settings.activities.kind`        |
+| `PUT /p/{code}/settings/facilities/{facility}/kind` | `settings.facilities.kind`        |
+| `…/settings/activities/guides…`                     | `settings.activities.guides.*`    |
+| `…/settings/activities/boats…`                      | `settings.activities.boats.*`     |
 
 - `settings.facilities.*` routes 404 for an activity, and `settings.activities.*` routes 404 for a facility, so each page edits only its own kind.
 - The old `settings.facilities.guides.*` and `settings.facilities.boats.*` routes go. They are settings pages, so no redirect.

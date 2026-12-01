@@ -17,6 +17,7 @@ use App\Models\Property;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
@@ -72,17 +73,17 @@ test('guides and boats are added and edited on the Facilities settings tabs, wit
     $code = $setup['property']->code;
     $this->actingAs($setup['owner']);
 
-    $this->get(route('settings.facilities.guides.index', $code))->assertInertia(fn (Assert $page) => $page
-        ->component('settings/facilities/guides')
+    $this->get(route('settings.activities.guides.index', $code))->assertInertia(fn (Assert $page) => $page
+        ->component('settings/activities/guides')
         ->has('guides', 1)
         ->where('guides.0', ['id' => $setup['guide']->id, 'name' => 'Jamil', 'phone' => '+60111222333', 'active' => true]));
 
-    $this->post(route('settings.facilities.guides.store', $code), ['name' => ' Rosli ', 'phone' => ''])->assertSessionHasNoErrors();
-    $this->post(route('settings.facilities.guides.store', $code), ['name' => 'jamil'])->assertSessionHasErrors('name');
-    $this->post(route('settings.facilities.boats.store', $code), ['name' => 'Hornbill', 'seats' => '8'])->assertSessionHasNoErrors();
-    $this->post(route('settings.facilities.boats.store', $code), ['name' => 'Otter', 'seats' => '0'])->assertSessionHasErrors('seats');
-    $this->put(route('settings.facilities.boats.update', [$code, $setup['boat']->id]), ['name' => 'Kingfisher', 'seats' => '10', 'active' => false])->assertSessionHasNoErrors();
-    $this->put(route('settings.facilities.guides.update', [$code, $other['guide']->id]), ['name' => 'Stolen'])->assertNotFound();
+    $this->post(route('settings.activities.guides.store', $code), ['name' => ' Rosli ', 'phone' => ''])->assertSessionHasNoErrors();
+    $this->post(route('settings.activities.guides.store', $code), ['name' => 'jamil'])->assertSessionHasErrors('name');
+    $this->post(route('settings.activities.boats.store', $code), ['name' => 'Hornbill', 'seats' => '8'])->assertSessionHasNoErrors();
+    $this->post(route('settings.activities.boats.store', $code), ['name' => 'Otter', 'seats' => '0'])->assertSessionHasErrors('seats');
+    $this->put(route('settings.activities.boats.update', [$code, $setup['boat']->id]), ['name' => 'Kingfisher', 'seats' => '10', 'active' => false])->assertSessionHasNoErrors();
+    $this->put(route('settings.activities.guides.update', [$code, $other['guide']->id]), ['name' => 'Stolen'])->assertNotFound();
 
     expect(FacilityGuide::query()->where('property_id', $setup['property']->id)->pluck('name')->sort()->values()->all())->toBe(['Jamil', 'Rosli'])
         ->and(FacilityBoat::query()->where('property_id', $setup['property']->id)->where('name', 'Hornbill')->value('seats'))->toBe(8)
@@ -90,7 +91,7 @@ test('guides and boats are added and edited on the Facilities settings tabs, wit
         ->and(Activity::query()->where('event', 'facility_guide.created')->count())->toBe(1);
 
     $frontDesk = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::FrontDeskView])->create();
-    $this->actingAs($frontDesk)->get(route('settings.facilities.boats.index', $code))->assertForbidden();
+    $this->actingAs($frontDesk)->get(route('settings.activities.boats.index', $code))->assertForbidden();
 });
 
 test('the run sheet lists every session of the activities and the other booked times, with the places booked', function () {
@@ -172,7 +173,7 @@ test('the run sheet needs front-desk.view, the pick needs facilities.book, and b
 
     Feature::for($setup['property'])->deactivate(Facilities::class);
     $this->actingAs($setup['owner'])->get(route('activities.index', $code))->assertNotFound();
-    $this->actingAs($setup['owner'])->get(route('settings.facilities.guides.index', $code))->assertNotFound();
+    $this->actingAs($setup['owner'])->get(route('settings.activities.guides.index', $code))->assertNotFound();
 });
 
 test('the run sheet costs the same number of queries however many activities and sessions it lists', function () {
@@ -200,4 +201,11 @@ test('the run sheet costs the same number of queries however many activities and
     }
 
     expect($count())->toBe($few);
+});
+
+test('the Guides and Boats settings moved from Facilities to Activities', function () {
+    expect(Route::has('settings.activities.guides.index'))->toBeTrue()
+        ->and(Route::has('settings.activities.boats.index'))->toBeTrue()
+        ->and(Route::has('settings.facilities.guides.index'))->toBeFalse()
+        ->and(Route::has('settings.facilities.boats.index'))->toBeFalse();
 });

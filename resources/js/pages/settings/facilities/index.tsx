@@ -3,9 +3,9 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/pms/page-header';
 import {
-    FacilitySettingsTabs,
-    facilitySettingsTabs,
-} from '@/components/pms/settings/facility-settings-tabs';
+    ActivitySettingsTabs,
+    activitySettingsTabs,
+} from '@/components/pms/settings/activity-settings-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import {
     facilityKindCopy,
@@ -27,7 +27,7 @@ import { toast } from '@/components/ui/toast';
 type Facility = App.Data.Facilities.FacilityData;
 
 /**
- * Settings › Activities or Settings › Facilities, by `kind`. Only Facilities has the Guides and Boats tabs for now.
+ * Settings › Activities or Settings › Facilities, by `kind`. Activities has the Guides and Boats tabs.
  */
 export default function FacilitiesIndex({
     kind,
@@ -133,10 +133,10 @@ export default function FacilitiesIndex({
                     }
                 />
 
-                {kind === 'facility' ? (
-                    <FacilitySettingsTabs activeTab="facilities">
+                {kind === 'activity' ? (
+                    <ActivitySettingsTabs activeTab="activities">
                         {table}
-                    </FacilitySettingsTabs>
+                    </ActivitySettingsTabs>
                 ) : (
                     table
                 )}
@@ -164,8 +164,8 @@ FacilitiesIndex.layout = (props: { kind: FacilityKind }) => {
 
     return {
         breadcrumbs:
-            props.kind === 'facility'
-                ? withTabCrumb(crumbs, facilitySettingsTabs(), 'facilities')
+            props.kind === 'activity'
+                ? withTabCrumb(crumbs, activitySettingsTabs(), 'activities')
                 : crumbs,
     };
 };

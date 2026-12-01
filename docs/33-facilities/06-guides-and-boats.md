@@ -32,7 +32,7 @@ facility_slot_crews  id, property_id, facility_id → facilities (cascade), slot
 
 ## Settings
 
-Settings › Facilities gets link tabs: **Facilities**, **Guides** and **Boats**, each with its own URL. Guides: Available, Name, Phone. Boats: Available, Name, Seats ("Guest seats, not the boatman or guide."). A Dialog adds and edits one; another guide or boat of the property with the same name is refused. `SaveFacilityGuide` and `SaveFacilityBoat` log `facility_guide.*` and `facility_boat.*`.
+Settings › Activities has link tabs: **Activities**, **Guides** and **Boats**, each with its own URL (they were on Settings › Facilities until 2026-12-01). Guides: Available, Name, Phone. Boats: Available, Name, Seats ("Guest seats, not the boatman or guide."). A Dialog adds and edits one; another guide or boat of the property with the same name is refused. `SaveFacilityGuide` and `SaveFacilityBoat` log `facility_guide.*` and `facility_boat.*`.
 
 ## Activities run sheet
 
@@ -67,10 +67,10 @@ A pick that changes nothing writes and logs nothing. A change logs `facility.slo
 | -------------------------------------------------- | ---------------------------------------- | ------------------------------------- |
 | `GET /p/{code}/activities?date=`                   | `activities.index`                       | `front-desk.view`, Facilities feature |
 | `PUT /p/{code}/activities/{facility}/crew`         | `activities.assign`                      | `facilities.book`, Facilities feature |
-| `GET/POST /p/{code}/settings/facilities/guides`    | `settings.facilities.guides.index/store` | `settings.manage`, Facilities feature |
-| `PUT /p/{code}/settings/facilities/guides/{guide}` | `settings.facilities.guides.update`      | `settings.manage`, Facilities feature |
-| `GET/POST /p/{code}/settings/facilities/boats`     | `settings.facilities.boats.index/store`  | `settings.manage`, Facilities feature |
-| `PUT /p/{code}/settings/facilities/boats/{boat}`   | `settings.facilities.boats.update`       | `settings.manage`, Facilities feature |
+| `GET/POST /p/{code}/settings/activities/guides`    | `settings.activities.guides.index/store` | `settings.manage`, Facilities feature |
+| `PUT /p/{code}/settings/activities/guides/{guide}` | `settings.activities.guides.update`      | `settings.manage`, Facilities feature |
+| `GET/POST /p/{code}/settings/activities/boats`     | `settings.activities.boats.index/store`  | `settings.manage`, Facilities feature |
+| `PUT /p/{code}/settings/activities/boats/{boat}`   | `settings.activities.boats.update`       | `settings.manage`, Facilities feature |
 
 Another property's facility, guide or boat in the URL is a 404 (scoped bindings).
 
