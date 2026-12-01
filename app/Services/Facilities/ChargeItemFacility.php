@@ -15,16 +15,15 @@ use Laravel\Pennant\Feature;
 class ChargeItemFacility
 {
     /**
-     * The id of the facility priced by this charge item, or null when none owns it or the Facilities feature is off.
+     * The facility priced by this charge item, or null when none owns it or the Facilities feature is off. Its kind says
+     * whether its page is under Activities or Facilities.
      */
-    public function facilityIdFor(Property $property, ChargeItem $chargeItem): ?int
+    public function facilityFor(Property $property, ChargeItem $chargeItem): ?Facility
     {
         if (! Feature::for($property)->active(Facilities::class)) {
             return null;
         }
 
-        $id = Facility::query()->where('charge_item_id', $chargeItem->id)->value('id');
-
-        return $id === null ? null : (int) $id;
+        return Facility::query()->where('property_id', $property->id)->where('charge_item_id', $chargeItem->id)->first(['id', 'kind']);
     }
 }

@@ -1807,6 +1807,7 @@ export type FacilityData = {
 id: number,
 name: string,
 bookedBy: App.Enums.FacilityBookedBy,
+kind: App.Enums.FacilityKind,
 capacity: number,
 chargeItemId: number,
 amount: string | null,
@@ -1820,6 +1821,7 @@ bookedByLabel: string,
 unitLabel: string,
 rateBasisLabel: string,
 privateAmount: string | null,
+sessionTimes: string[],
 };
 export type FacilityDayCellData = {
 facilityId: number,

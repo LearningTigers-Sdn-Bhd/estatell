@@ -2,6 +2,7 @@
 
 use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityBookingStatus;
+use App\Enums\FacilityKind;
 use App\Enums\PermissionEnum;
 use App\Enums\TransactionCategory;
 use App\Features\Facilities;
@@ -14,6 +15,7 @@ use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Tax;
 use App\Models\User;
+use App\Navigation\SettingsNavigation;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
@@ -122,7 +124,7 @@ test('a facility needs a free name and a rate unless it is charged by hand', fun
     $this->actingAs($owner);
 
     $this->post(route('settings.facilities.store', $property->code), facilityPayload(['name' => 'bbq PIT']))
-        ->assertSessionHasErrors(['name' => 'Another facility already uses this name.']);
+        ->assertSessionHasErrors(['name' => 'Another activity or facility already uses this name.']);
     $this->post(route('settings.facilities.store', $property->code), facilityPayload(['name' => 'kayak']))
         ->assertSessionHasErrors(['name' => 'A charge item already uses this name. Choose another name.']);
     $this->post(route('settings.facilities.store', $property->code), facilityPayload(['default_amount' => '']))
@@ -158,27 +160,27 @@ test('owners add, change and delete sessions of a facility', function () {
     $walk = Facility::factory()->for($property)->byPerson()->create(['name' => 'Night Walk']);
     $this->actingAs($owner);
 
-    $this->post(route('settings.facilities.sessions.store', [$property->code, $walk]), ['starts_at' => '20:00', 'ends_at' => '22:00'])
+    $this->post(route('settings.activities.sessions.store', [$property->code, $walk]), ['starts_at' => '20:00', 'ends_at' => '22:00'])
         ->assertSessionHasNoErrors();
     $session = FacilitySession::query()->sole();
     expect($session->property_id)->toBe($property->id);
 
-    $this->post(route('settings.facilities.sessions.store', [$property->code, $walk]), ['starts_at' => '20:00', 'ends_at' => '22:00'])
+    $this->post(route('settings.activities.sessions.store', [$property->code, $walk]), ['starts_at' => '20:00', 'ends_at' => '22:00'])
         ->assertSessionHasErrors(['ends_at' => 'This facility already has a session at these times.']);
-    $this->post(route('settings.facilities.sessions.store', [$property->code, $walk]), ['starts_at' => '08:30', 'ends_at' => '06:30'])
+    $this->post(route('settings.activities.sessions.store', [$property->code, $walk]), ['starts_at' => '08:30', 'ends_at' => '06:30'])
         ->assertSessionHasErrors(['ends_at' => 'The session must end after it starts.']);
 
-    $this->put(route('settings.facilities.sessions.update', [$property->code, $walk, $session]), ['starts_at' => '06:30', 'ends_at' => '08:30'])
+    $this->put(route('settings.activities.sessions.update', [$property->code, $walk, $session]), ['starts_at' => '06:30', 'ends_at' => '08:30'])
         ->assertSessionHasNoErrors();
     expect(substr($session->refresh()->starts_at, 0, 5))->toBe('06:30');
 
-    $this->get(route('settings.facilities.sessions.index', [$property->code, $walk]))
+    $this->get(route('settings.activities.sessions.index', [$property->code, $walk]))
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/facilities/sessions')
             ->where('facility.name', 'Night Walk')
             ->where('sessions.0.startsAt', '06:30'));
 
-    $this->delete(route('settings.facilities.sessions.destroy', [$property->code, $walk, $session]))->assertSessionHasNoErrors();
+    $this->delete(route('settings.activities.sessions.destroy', [$property->code, $walk, $session]))->assertSessionHasNoErrors();
     expect(FacilitySession::query()->count())->toBe(0);
     expect(Activity::query()->whereIn('event', ['facility_session.created', 'facility_session.updated', 'facility_session.deleted'])->count())->toBe(3);
 });
@@ -231,14 +233,14 @@ test('Booked by cannot change while the facility has an upcoming booking', funct
     $booking = FacilityBooking::factory()->create(['event_id' => $event->id, 'facility_id' => $walk->id, 'quantity' => 4]);
     $this->actingAs($owner);
 
-    $this->put(route('settings.facilities.update', [$property->code, $walk]), facilityPayload(['name' => 'Night Walk', 'booked_by' => 'item', 'rate_basis' => 'each']))
+    $this->put(route('settings.activities.update', [$property->code, $walk]), facilityPayload(['name' => 'Night Walk', 'booked_by' => 'item', 'rate_basis' => 'each']))
         ->assertInertiaFlash('toast.type', 'error');
     expect($walk->refresh()->booked_by)->toBe(FacilityBookedBy::Person)
         ->and(Activity::query()->where('event', 'facility.updated')->exists())->toBeFalse();
 
     $booking->update(['status' => FacilityBookingStatus::Cancelled]);
 
-    $this->put(route('settings.facilities.update', [$property->code, $walk]), facilityPayload(['name' => 'Night Walk', 'booked_by' => 'item', 'rate_basis' => 'each']))
+    $this->put(route('settings.activities.update', [$property->code, $walk]), facilityPayload(['name' => 'Night Walk', 'booked_by' => 'item', 'rate_basis' => 'each']))
         ->assertSessionHasNoErrors();
     expect($walk->refresh()->booked_by)->toBe(FacilityBookedBy::Item);
 });
@@ -322,4 +324,106 @@ test('Settings › Charge items leaves out facility charge items, and staff cann
         ->assertSessionHasErrors('category');
     expect(ChargeItem::query()->where('name', 'Spa')->exists())->toBeFalse()
         ->and($hall->chargeItem->refresh()->active)->toBeTrue();
+});
+
+test('Settings › Activities lists only activities with their session times, and Settings › Facilities only facilities', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    $safari = Facility::factory()->for($property)->byPerson()->create(['name' => 'River Safari']);
+    FacilitySession::factory()->for($safari)->create(['property_id' => $property->id, 'starts_at' => '16:00', 'ends_at' => '18:00']);
+    FacilitySession::factory()->for($safari)->create(['property_id' => $property->id, 'starts_at' => '06:00', 'ends_at' => '08:00']);
+    $onsen = Facility::factory()->for($property)->byPerson()->facility()->create(['name' => 'Public onsen']);
+    $this->actingAs($owner);
+
+    $this->get(route('settings.activities.index', $property->code))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/facilities/index')
+            ->where('kind', 'activity')
+            ->has('facilities', 1)
+            ->where('facilities.0.name', 'River Safari')
+            ->where('facilities.0.sessionTimes', ['06:00', '16:00']));
+
+    $this->get(route('settings.facilities.index', $property->code))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('kind', 'facility')
+            ->has('facilities', 1)
+            ->where('facilities.0.name', 'Public onsen'));
+
+    $titles = collect(app(SettingsNavigation::class)->groups($property, $owner))->flatMap->items->pluck('title')->all();
+    expect($titles)->toContain('Activities', 'Facilities');
+});
+
+test('Add activity saves an activity and opens its page under Activities', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    $this->actingAs($owner);
+
+    $response = $this->post(route('settings.activities.store', $property->code), facilityPayload(['name' => 'River Safari', 'booked_by' => 'item', 'rate_basis' => 'day']))
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.message', 'Activity added.');
+
+    $safari = Facility::query()->where('name', 'River Safari')->sole();
+    expect($safari->kind)->toBe(FacilityKind::Activity);
+    $response->assertRedirect(route('settings.activities.show', [$property->code, $safari]));
+
+    $this->post(route('settings.facilities.store', $property->code), facilityPayload(['name' => 'Night Walk', 'booked_by' => 'person', 'rate_basis' => 'each']))
+        ->assertSessionHasNoErrors();
+    expect(Facility::query()->where('name', 'Night Walk')->sole()->kind)->toBe(FacilityKind::Facility);
+});
+
+test('each settings page is a 404 for the other kind', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    $safari = Facility::factory()->for($property)->activity()->create(['name' => 'River Safari']);
+    $hall = Facility::factory()->for($property)->facility()->create(['name' => 'Riverside Hall']);
+    $session = FacilitySession::factory()->for($safari)->create(['property_id' => $property->id, 'starts_at' => '06:00', 'ends_at' => '08:00']);
+    $this->actingAs($owner);
+
+    $this->get(route('settings.facilities.show', [$property->code, $safari]))->assertNotFound();
+    $this->put(route('settings.facilities.update', [$property->code, $safari]), facilityPayload(['name' => 'River Safari']))->assertNotFound();
+    $this->get(route('settings.facilities.sessions.index', [$property->code, $safari]))->assertNotFound();
+    $this->post(route('settings.facilities.sessions.store', [$property->code, $safari]), ['starts_at' => '09:00', 'ends_at' => '10:00'])->assertNotFound();
+    $this->put(route('settings.facilities.sessions.update', [$property->code, $safari, $session]), ['starts_at' => '09:00', 'ends_at' => '10:00'])->assertNotFound();
+    $this->delete(route('settings.facilities.sessions.destroy', [$property->code, $safari, $session]))->assertNotFound();
+    $this->get(route('settings.activities.show', [$property->code, $hall]))->assertNotFound();
+
+    $this->get(route('settings.activities.show', [$property->code, $safari]))->assertOk();
+    $this->get(route('settings.activities.show', [$property->code, Facility::factory()->activity()->create()]))->assertNotFound();
+    expect($session->refresh()->exists)->toBeTrue()
+        ->and(Activity::query()->whereIn('event', ['facility.updated', 'facility_session.created', 'facility_session.updated', 'facility_session.deleted'])->exists())->toBeFalse();
+});
+
+test('reordering activities keeps the order of the facilities between them', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    [$safari, $hall, $walk, $bbq] = [
+        Facility::factory()->for($property)->activity()->create(['position' => 1]),
+        Facility::factory()->for($property)->facility()->create(['position' => 2]),
+        Facility::factory()->for($property)->activity()->create(['position' => 3]),
+        Facility::factory()->for($property)->facility()->create(['position' => 4]),
+    ];
+    $this->actingAs($owner);
+
+    $this->put(route('settings.activities.reorder', $property->code), ['order' => [$walk->id, $safari->id]])
+        ->assertSessionHasNoErrors();
+    expect(Facility::query()->ordered()->pluck('id')->all())->toBe([$walk->id, $hall->id, $safari->id, $bbq->id]);
+
+    $this->put(route('settings.activities.reorder', $property->code), ['order' => [$walk->id, $hall->id, $safari->id]])
+        ->assertInertiaFlash('toast.message', 'The activities changed. Reload the page and try again.');
+    expect(Facility::query()->ordered()->pluck('id')->all())->toBe([$walk->id, $hall->id, $safari->id, $bbq->id]);
+});
+
+test('the charge item page sends an activity charge item to its activity page', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    $safari = Facility::factory()->for($property)->activity()->create();
+    $this->actingAs($owner);
+
+    $this->get(route('settings.charge-items.edit', [$property->code, $safari->charge_item_id]))
+        ->assertRedirect(route('settings.activities.show', [$property->code, $safari]));
+});
+
+test('Settings › Activities needs the feature and settings.manage', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+
+    $clerk = User::factory()->for($property)->withPermissions([PermissionEnum::ReservationsView])->create();
+    $this->actingAs($clerk)->get(route('settings.activities.index', $property->code))->assertForbidden();
+
+    Feature::for($property)->deactivate(Facilities::class);
+    $this->actingAs($owner)->get(route('settings.activities.index', $property->code))->assertNotFound();
 });

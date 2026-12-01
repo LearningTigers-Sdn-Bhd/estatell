@@ -3,6 +3,10 @@ import { Clock, FileText } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/pms/page-header';
+import {
+    facilityKindCopy,
+    facilityKindRoutes,
+} from '@/components/pms/settings/facility-kind';
 import { facilityValues } from '@/components/pms/settings/facility-sheet';
 import { FacilitySummary } from '@/components/pms/settings/facility-summary';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
@@ -12,8 +16,6 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
-import { index, show, update } from '@/routes/settings/facilities';
-import { index as sessionsIndex } from '@/routes/settings/facilities/sessions';
 
 type Facility = App.Data.Facilities.FacilityData;
 
@@ -24,6 +26,7 @@ export type FacilityTab = 'details' | 'sessions';
  */
 export function facilityTabs(facility: Facility): TabLink[] {
     const key = { facility: facility.id };
+    const { show, sessions } = facilityKindRoutes(facility.kind);
     const tabs: TabLink[] = [
         {
             value: 'details',
@@ -41,20 +44,25 @@ export function facilityTabs(facility: Facility): TabLink[] {
                 : 'Sessions',
         title: 'Sessions',
         icon: Clock,
-        href: sessionsIndex.url(key),
+        href: sessions.index.url(key),
     });
 
     return tabs;
 }
 
-/** Facilities › {facility} › {tab}. */
+/** Activities or Facilities › {facility} › {tab}. */
 export function facilityBreadcrumbs(
     props: { facility: Facility },
     activeTab: FacilityTab,
 ) {
+    const { index, show } = facilityKindRoutes(props.facility.kind);
+
     return withTabCrumb(
         [
-            { title: 'Facilities', href: index() },
+            {
+                title: facilityKindCopy[props.facility.kind].title,
+                href: index(),
+            },
             {
                 title: props.facility.name,
                 href: show({ facility: props.facility.id }),
@@ -81,6 +89,8 @@ export function FacilityShell({
     children: ReactNode;
 }) {
     const [saving, setSaving] = useState(false);
+    const copy = facilityKindCopy[facility.kind];
+    const { index, update } = facilityKindRoutes(facility.kind);
 
     const toggleActive = (active: boolean) => {
         router
@@ -109,7 +119,7 @@ export function FacilityShell({
         <div className="flex flex-1 flex-col gap-6 p-4">
             <PageHeader
                 title={facility.name}
-                back={{ href: index.url(), label: 'Facilities' }}
+                back={{ href: index.url(), label: copy.title }}
                 badge={
                     facility.active ? undefined : (
                         <Badge variant="secondary">Unavailable</Badge>
@@ -136,7 +146,7 @@ export function FacilityShell({
             >
                 <Workspace
                     scroll="page"
-                    asideLabel="Facility summary"
+                    asideLabel={copy.summaryLabel}
                     aside={
                         <FacilitySummary
                             facility={facility}

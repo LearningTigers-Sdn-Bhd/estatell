@@ -78,6 +78,9 @@ Tours and trips guests join, with their guides and boats.
 - **Add activity** is the Add facility Sheet with the title, button and placeholder changed (e.g. River Safari), Booked by set to Person, and `kind = activity`.
 - The activity page is the facility page under `settings/activities/{facility}`, with Details and Sessions tabs. The Private price works as today.
 - ↑ ↓ orders activities among themselves. `position` stays one sequence per property, so `ReorderFacilities` takes the ids of one kind and keeps the other kind's order.
+- Both pages share `FacilityController` and `FacilitySessionController` and the `settings/facilities/*` pages. Each route carries the page's kind as the `kind` route default; the pages pick their words and routes from `kind` (`facility-kind.ts`).
+- A name must be free across both kinds, so the error reads "Another activity or facility already uses this name."
+- The charge item page sends an activity's charge item to its activity page.
 - The Guides and Boats tabs are the ones in [Guides and boats](06-guides-and-boats.md#settings), moved here unchanged.
 
 ## Move between pages

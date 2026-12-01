@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\FacilityKind;
 use App\Enums\PermissionEnum;
 use App\Http\Controllers\Accounting\AccountingSettingsController;
 use App\Http\Controllers\AiAssistant\AiAssistantSettingsController;
@@ -239,10 +240,26 @@ Route::prefix('settings')->name('settings.')->group(function () {
         });
     });
 
-    Route::middleware(['facilities', 'can:'.PermissionEnum::SettingsManage->value])->prefix('facilities')->name('facilities.')->scopeBindings()->group(function () {
-        Route::get('/', [FacilityController::class, 'index'])->name('index');
-        Route::post('/', [FacilityController::class, 'store'])->name('store');
-        Route::put('order', [FacilityController::class, 'reorder'])->name('reorder');
+    /**
+     * Settings › Facilities and Settings › Activities share their controllers. Each route carries the page's kind as the
+     * `kind` default. See docs/33-facilities/07-activities.md#settings--activities.
+     */
+    $facilityKindRoutes = function (FacilityKind $kind): void {
+        Route::get('/', [FacilityController::class, 'index'])->defaults('kind', $kind->value)->name('index');
+        Route::post('/', [FacilityController::class, 'store'])->defaults('kind', $kind->value)->name('store');
+        Route::put('order', [FacilityController::class, 'reorder'])->defaults('kind', $kind->value)->name('reorder');
+        Route::get('{facility}', [FacilityController::class, 'show'])->whereNumber('facility')->defaults('kind', $kind->value)->name('show');
+        Route::put('{facility}', [FacilityController::class, 'update'])->whereNumber('facility')->defaults('kind', $kind->value)->name('update');
+        Route::prefix('{facility}/sessions')->whereNumber('facility')->name('sessions.')->group(function () use ($kind): void {
+            Route::get('/', [FacilitySessionController::class, 'index'])->defaults('kind', $kind->value)->name('index');
+            Route::post('/', [FacilitySessionController::class, 'store'])->defaults('kind', $kind->value)->name('store');
+            Route::put('{session}', [FacilitySessionController::class, 'update'])->whereNumber('session')->defaults('kind', $kind->value)->name('update');
+            Route::delete('{session}', [FacilitySessionController::class, 'destroy'])->whereNumber('session')->defaults('kind', $kind->value)->name('destroy');
+        });
+    };
+
+    Route::middleware(['facilities', 'can:'.PermissionEnum::SettingsManage->value])->prefix('facilities')->name('facilities.')->scopeBindings()->group(function () use ($facilityKindRoutes): void {
+        $facilityKindRoutes(FacilityKind::Facility);
         Route::prefix('guides')->name('guides.')->group(function () {
             Route::get('/', [FacilityGuideController::class, 'index'])->name('index');
             Route::post('/', [FacilityGuideController::class, 'store'])->name('store');
@@ -253,14 +270,10 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::post('/', [FacilityBoatController::class, 'store'])->name('store');
             Route::put('{facilityBoat}', [FacilityBoatController::class, 'update'])->name('update');
         });
-        Route::get('{facility}', [FacilityController::class, 'show'])->whereNumber('facility')->name('show');
-        Route::put('{facility}', [FacilityController::class, 'update'])->whereNumber('facility')->name('update');
-        Route::prefix('{facility}/sessions')->whereNumber('facility')->name('sessions.')->group(function () {
-            Route::get('/', [FacilitySessionController::class, 'index'])->name('index');
-            Route::post('/', [FacilitySessionController::class, 'store'])->name('store');
-            Route::put('{session}', [FacilitySessionController::class, 'update'])->whereNumber('session')->name('update');
-            Route::delete('{session}', [FacilitySessionController::class, 'destroy'])->whereNumber('session')->name('destroy');
-        });
+    });
+
+    Route::middleware(['facilities', 'can:'.PermissionEnum::SettingsManage->value])->prefix('activities')->name('activities.')->scopeBindings()->group(function () use ($facilityKindRoutes): void {
+        $facilityKindRoutes(FacilityKind::Activity);
     });
 
     Route::middleware('can:'.PermissionEnum::SettingsManage->value)->group(function () {

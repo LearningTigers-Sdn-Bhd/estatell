@@ -19,6 +19,15 @@ enum FacilityKind: string
         };
     }
 
+    /** The name prefix of the settings routes that list this kind, for example `settings.activities`. */
+    public function settingsRouteName(): string
+    {
+        return match ($this) {
+            self::Activity => 'settings.activities',
+            self::Facility => 'settings.facilities',
+        };
+    }
+
     /**
      * The kind a facility gets when none is given, the same rule the backfill used: by person is an activity, by
      * item is a facility. Staff can move it afterwards.

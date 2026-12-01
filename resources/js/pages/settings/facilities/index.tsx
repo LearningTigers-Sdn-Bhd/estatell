@@ -8,6 +8,11 @@ import {
 } from '@/components/pms/settings/facility-settings-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import {
+    facilityKindCopy,
+    facilityKindRoutes,
+    type FacilityKind,
+} from '@/components/pms/settings/facility-kind';
+import {
     FacilitySheet,
     facilityValues,
 } from '@/components/pms/settings/facility-sheet';
@@ -18,22 +23,28 @@ import type {
 import { FacilityTable } from '@/components/pms/settings/facility-table';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
-import { index, reorder, update } from '@/routes/settings/facilities';
 
 type Facility = App.Data.Facilities.FacilityData;
 
+/**
+ * Settings › Activities or Settings › Facilities, by `kind`. Only Facilities has the Guides and Boats tabs for now.
+ */
 export default function FacilitiesIndex({
+    kind,
     facilities,
     bookedByOptions,
     rateBases,
     currency,
 }: {
+    kind: FacilityKind;
     facilities: Facility[];
     bookedByOptions: BookedByOption[];
     rateBases: RateBasesByBookedBy;
     currency: App.Data.Property.CurrencyData | null;
 }) {
     const [adding, setAdding] = useState(false);
+    const copy = facilityKindCopy[kind];
+    const { reorder, update } = facilityKindRoutes(kind);
     const [busyIds, setBusyIds] = useState<Set<number>>(new Set());
 
     const setBusy = (id: number, busy: boolean) =>
@@ -49,7 +60,7 @@ export default function FacilitiesIndex({
             return next;
         });
 
-    /** Moves among the available facilities only; unavailable ones stay after them, as on Charge items. */
+    /** Moves among the available rows of this kind only; unavailable ones stay after them, as on Charge items. */
     const move = (from: number, to: number) => {
         const order = facilities
             .filter((facility) => facility.active)
@@ -95,34 +106,44 @@ export default function FacilitiesIndex({
             );
     };
 
+    const table = (
+        <FacilityTable
+            kind={kind}
+            facilities={facilities}
+            currency={currency}
+            busyIds={busyIds}
+            onMove={move}
+            onToggleActive={toggleActive}
+        />
+    );
+
     return (
         <>
-            <Head title="Facilities" />
+            <Head title={copy.title} />
 
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
-                    title="Facilities"
-                    description="Halls, equipment and activities guests can book, and the guides and boats of the activities."
+                    title={copy.title}
+                    description={copy.description}
                     actions={
                         <Button onClick={() => setAdding(true)}>
                             <Plus data-icon="inline-start" />
-                            Add facility
+                            {copy.addLabel}
                         </Button>
                     }
                 />
 
-                <FacilitySettingsTabs activeTab="facilities">
-                    <FacilityTable
-                        facilities={facilities}
-                        currency={currency}
-                        busyIds={busyIds}
-                        onMove={move}
-                        onToggleActive={toggleActive}
-                    />
-                </FacilitySettingsTabs>
+                {kind === 'facility' ? (
+                    <FacilitySettingsTabs activeTab="facilities">
+                        {table}
+                    </FacilitySettingsTabs>
+                ) : (
+                    table
+                )}
             </div>
 
             <FacilitySheet
+                kind={kind}
                 open={adding}
                 onOpenChange={setAdding}
                 bookedByOptions={bookedByOptions}
@@ -133,10 +154,18 @@ export default function FacilitiesIndex({
     );
 }
 
-FacilitiesIndex.layout = {
-    breadcrumbs: withTabCrumb(
-        [{ title: 'Facilities', href: index() }],
-        facilitySettingsTabs(),
-        'facilities',
-    ),
+FacilitiesIndex.layout = (props: { kind: FacilityKind }) => {
+    const crumbs = [
+        {
+            title: facilityKindCopy[props.kind].title,
+            href: facilityKindRoutes(props.kind).index(),
+        },
+    ];
+
+    return {
+        breadcrumbs:
+            props.kind === 'facility'
+                ? withTabCrumb(crumbs, facilitySettingsTabs(), 'facilities')
+                : crumbs,
+    };
 };

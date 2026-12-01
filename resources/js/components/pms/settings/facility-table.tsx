@@ -1,7 +1,12 @@
 import { Link } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Tent } from 'lucide-react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { MoneyText } from '@/components/pms/money-text';
+import {
+    facilityKindCopy,
+    facilityKindRoutes,
+    type FacilityKind,
+} from '@/components/pms/settings/facility-kind';
 import { Switch } from '@/components/ui/switch';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -12,20 +17,22 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { show } from '@/routes/settings/facilities';
 
 type Facility = App.Data.Facilities.FacilityData;
 /**
- * The Facilities settings list in its saved order. Each row has Move up, Move down and Edit, like Charge items. Facilities that are off stay in place and are muted. With no
- * facilities the table keeps its header and shows the empty state in one row.
+ * The Activities or Facilities settings list in its saved order. Each row has Move up, Move down and Edit, like Charge
+ * items. Rows that are off stay in place and are muted. Activities add a Sessions column with the start times. With no
+ * rows the table keeps its header and shows the empty state in one row.
  */
 export function FacilityTable({
+    kind,
     facilities,
     currency,
     busyIds,
     onMove,
     onToggleActive,
 }: {
+    kind: FacilityKind;
     facilities: Facility[];
     currency: App.Data.Property.CurrencyData | null;
     busyIds: Set<number>;
@@ -33,6 +40,9 @@ export function FacilityTable({
     onToggleActive: (facility: Facility, active: boolean) => void;
 }) {
     const activeFacilities = facilities.filter((facility) => facility.active);
+    const copy = facilityKindCopy[kind];
+    const { show } = facilityKindRoutes(kind);
+    const showSessions = kind === 'activity';
 
     return (
         <div className="overflow-auto rounded-lg border">
@@ -46,6 +56,7 @@ export function FacilityTable({
                         <TableHead className="text-right">
                             Rate{currency ? ` (${currency.code})` : ''}
                         </TableHead>
+                        {showSessions && <TableHead>Sessions</TableHead>}
                         <TableHead>
                             <span className="sr-only">Actions</span>
                         </TableHead>
@@ -54,11 +65,11 @@ export function FacilityTable({
                 <TableBody>
                     {facilities.length === 0 && (
                         <TableRow className="hover:bg-transparent">
-                            <TableCell colSpan={6}>
+                            <TableCell colSpan={showSessions ? 7 : 6}>
                                 <EmptyState
-                                    icon={Tent}
-                                    title="No facilities yet."
-                                    description="Add the halls, equipment and activities guests can book."
+                                    icon={copy.icon}
+                                    title={copy.emptyTitle}
+                                    description={copy.emptyDescription}
                                 />
                             </TableCell>
                         </TableRow>
@@ -118,6 +129,17 @@ export function FacilityTable({
                                         </>
                                     )}
                                 </TableCell>
+                                {showSessions && (
+                                    <TableCell className="tabular-nums">
+                                        {facility.sessionTimes.length > 0 ? (
+                                            facility.sessionTimes.join(', ')
+                                        ) : (
+                                            <span className="text-muted-foreground">
+                                                Any time
+                                            </span>
+                                        )}
+                                    </TableCell>
+                                )}
                                 <TableCell>
                                     <div className="flex justify-end gap-1">
                                         {facility.active && (

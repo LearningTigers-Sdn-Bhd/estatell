@@ -26,7 +26,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { update } from '@/routes/settings/facilities';
+import { facilityKindRoutes } from '@/components/pms/settings/facility-kind';
 
 type Facility = App.Data.Facilities.FacilityData;
 type Tax = App.Data.Catalogues.ChargeItemTaxData;
@@ -145,6 +145,8 @@ export function FacilityDetailsForm({
     });
     const { data, errors, setData } = form;
     const guard = useUnsavedChanges(form.isDirty);
+
+    const { update } = facilityKindRoutes(facility.kind);
 
     const save = (onSaved?: () => void) => {
         form.put(update.url({ facility: facility.id }), {

@@ -152,7 +152,7 @@ From     To
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `CreateFacility`        | Creates the facility and its charge item in one transaction. Logs `facility.created`                                                  |
 | `UpdateFacility`        | Updates both, including the Available switches. Without `tax_ids` the taxes stay. Logs `facility.updated`. Refuses `booked_by_locked` |
-| `ReorderFacilities`     | Saves `position`. Refuses a list that is not exactly the property's facilities                                                        |
+| `ReorderFacilities`     | Saves `position` within one kind; the other kind keeps its places. Refuses a list that is not exactly that kind's available rows      |
 | `AddFacilitySessions`   | Adds the sessions of a range in one transaction, skipping those that exist. Logs `facility_session.created` for each                  |
 | `SaveFacilitySession`   | Updates one session. The same times twice is a validation error                                                                       |
 | `DeleteFacilitySession` | Deletes one session                                                                                                                   |

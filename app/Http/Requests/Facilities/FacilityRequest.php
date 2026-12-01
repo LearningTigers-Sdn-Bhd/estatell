@@ -67,7 +67,7 @@ class FacilityRequest extends FormRequest
                         ->exists();
 
                     if ($facilityTaken) {
-                        $fail(__('Another facility already uses this name.'));
+                        $fail(__('Another activity or facility already uses this name.'));
 
                         return;
                     }
