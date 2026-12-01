@@ -70,6 +70,7 @@ class RefundPosOrder
         private UndoMealRedemption $undoMealRedemption,
         private BumpKitchenVersion $bumpKitchenVersion,
         private PostRecipeStock $postRecipeStock,
+        private AlertPosRefundsNeedingEInvoiceNote $alertEInvoiceNote,
     ) {}
 
     /**
@@ -79,7 +80,13 @@ class RefundPosOrder
     public function __invoke(User $actor, Property $property, PosOrder $original, array $lines, string $reason, string $clientUuid, User $approvedBy, ?PosShift $shift = null, ?array $payouts = null): PosActionResult
     {
         try {
-            return DB::transaction(fn (): PosActionResult => $this->refund($actor, $property, $original, $lines, trim($reason), $clientUuid, $approvedBy, $shift, $payouts));
+            $result = DB::transaction(fn (): PosActionResult => $this->refund($actor, $property, $original, $lines, trim($reason), $clientUuid, $approvedBy, $shift, $payouts));
+
+            if (! $result->isRefused() && ! $result->replayed && $result->model instanceof PosOrder) {
+                ($this->alertEInvoiceNote)($original, $result->model->id);
+            }
+
+            return $result;
         } catch (PosRefusedException $refused) {
             return PosActionResult::refused($refused->refusal);
         }

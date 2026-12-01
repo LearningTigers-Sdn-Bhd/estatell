@@ -19,6 +19,56 @@ export type UnappliedPayment = {
     paidAt: string | null;
 };
 
+/** One short text and a button that takes a task off a Finance list. */
+export function ResolveForm({
+    url,
+    field,
+    label,
+    placeholder,
+    submitLabel,
+    maxLength,
+}: {
+    url: string;
+    field: string;
+    label: string;
+    placeholder: string;
+    submitLabel: string;
+    maxLength: number;
+}) {
+    const [value, setValue] = useState('');
+    const [processing, setProcessing] = useState(false);
+
+    return (
+        <form
+            className="flex gap-2"
+            onSubmit={(event) => {
+                event.preventDefault();
+                router.post(
+                    url,
+                    { [field]: value },
+                    {
+                        preserveScroll: true,
+                        onStart: () => setProcessing(true),
+                        onFinish: () => setProcessing(false),
+                    },
+                );
+            }}
+        >
+            <Input
+                aria-label={label}
+                placeholder={placeholder}
+                maxLength={maxLength}
+                required
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+            />
+            <Button type="submit" variant="outline" disabled={processing}>
+                {submitLabel}
+            </Button>
+        </form>
+    );
+}
+
 function Row({
     payment,
     currency,
@@ -28,9 +78,6 @@ function Row({
     currency: App.Data.Property.CurrencyData | null;
     canResolve: boolean;
 }) {
-    const [note, setNote] = useState('');
-    const [processing, setProcessing] = useState(false);
-
     return (
         <li className="flex flex-wrap items-center justify-between gap-2">
             <span>
@@ -44,40 +91,17 @@ function Row({
                 </Link>
             </span>
             {canResolve && (
-                <form
-                    className="flex gap-2"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        router.post(
-                            resolve.url({
-                                type: payment.type,
-                                payment: payment.id,
-                            }),
-                            { note },
-                            {
-                                preserveScroll: true,
-                                onStart: () => setProcessing(true),
-                                onFinish: () => setProcessing(false),
-                            },
-                        );
-                    }}
-                >
-                    <Input
-                        aria-label={`What was done about ${payment.reference}`}
-                        placeholder="What was done"
-                        maxLength={200}
-                        required
-                        value={note}
-                        onChange={(event) => setNote(event.target.value)}
-                    />
-                    <Button
-                        type="submit"
-                        variant="outline"
-                        disabled={processing}
-                    >
-                        Mark handled
-                    </Button>
-                </form>
+                <ResolveForm
+                    url={resolve.url({
+                        type: payment.type,
+                        payment: payment.id,
+                    })}
+                    field="note"
+                    label={`What was done about ${payment.reference}`}
+                    placeholder="What was done"
+                    submitLabel="Mark handled"
+                    maxLength={200}
+                />
             )}
         </li>
     );

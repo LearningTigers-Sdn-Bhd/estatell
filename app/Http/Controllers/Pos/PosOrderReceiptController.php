@@ -13,6 +13,7 @@ use App\Data\Property\CurrencyData;
 use App\Enums\PermissionEnum;
 use App\Enums\PosOrderStatus;
 use App\Enums\PosTenderType;
+use App\Features\EInvoicing;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Pos\Concerns\RespondsToPos;
 use App\Http\Requests\Pos\ChangePosPaymentRequest;
@@ -26,6 +27,7 @@ use App\Models\PosOrderPayment;
 use App\Models\PosOutlet;
 use App\Models\Property;
 use App\Services\Pos\PosFinanceSummary;
+use App\Services\Pos\PosRefundsNeedingEInvoiceNote;
 use App\Services\Pos\UnappliedPosPayments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -33,6 +35,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Pennant\Feature;
 use Spatie\LaravelData\PaginatedDataCollection;
 
 /**
@@ -60,6 +63,9 @@ class PosOrderReceiptController extends Controller
             'summary' => $summary,
             'unapplied' => app(UnappliedPosPayments::class)->for($property),
             'canResolveUnapplied' => $request->user()->can(PermissionEnum::PosRefund->value),
+            'refundNotes' => app(PosRefundsNeedingEInvoiceNote::class)->for($property),
+            'canRecordRefundNotes' => $request->user()->can(PermissionEnum::EInvoiceManage->value) && Feature::for($property)->active(EInvoicing::class),
+            'canViewEInvoices' => $request->user()->can(PermissionEnum::EInvoiceView->value) && Feature::for($property)->active(EInvoicing::class),
             'orders' => PosOrderRowData::collect($orders->through(PosOrderRowData::fromModel(...)), PaginatedDataCollection::class),
             'outlets' => PosOutlet::query()->where('property_id', $property->id)->where('pos_enabled', true)->orderBy('name')->get(['id', 'name']),
             'filters' => $request->only(['outlet', 'status', 'from', 'to', 'q']),

@@ -8,6 +8,8 @@ import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { MoneyText } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
+import { PosRefundNotes } from '@/components/pms/pos/pos-refund-notes';
+import type { RefundNeedingNote } from '@/components/pms/pos/pos-refund-notes';
 import { PosUnappliedPayments } from '@/components/pms/pos/pos-unapplied-payments';
 import type { UnappliedPayment } from '@/components/pms/pos/pos-unapplied-payments';
 import { StatCard } from '@/components/pms/stat-card';
@@ -55,6 +57,9 @@ type Props = {
     currency: App.Data.Property.CurrencyData | null;
     unapplied: UnappliedPayment[];
     canResolveUnapplied: boolean;
+    refundNotes: RefundNeedingNote[];
+    canRecordRefundNotes: boolean;
+    canViewEInvoices: boolean;
 };
 
 const column = dataTableColumns<Row>();
@@ -67,6 +72,9 @@ export default function PosOrdersIndex({
     currency,
     unapplied,
     canResolveUnapplied,
+    refundNotes,
+    canRecordRefundNotes,
+    canViewEInvoices,
 }: Props) {
     const currencyCode = currency?.code ?? 'MYR';
     const businessDay = usePage().props.businessDate?.date;
@@ -178,6 +186,12 @@ export default function PosOrdersIndex({
                     payments={unapplied}
                     currency={currency}
                     canResolve={canResolveUnapplied}
+                />
+                <PosRefundNotes
+                    refunds={refundNotes}
+                    currency={currency}
+                    canRecord={canRecordRefundNotes}
+                    canViewEInvoices={canViewEInvoices}
                 />
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <StatCard

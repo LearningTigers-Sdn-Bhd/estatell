@@ -2,6 +2,7 @@
 
 namespace App\Actions\EInvoice;
 
+use App\Actions\Pos\AlertPosRefundsNeedingEInvoiceNote;
 use App\Enums\EInvoiceDocumentType;
 use App\Enums\EInvoiceScenario;
 use App\Enums\EInvoiceStatus;
@@ -24,6 +25,7 @@ class SubmitPosWalkInEInvoice
         private LockEInvoiceRecords $lockEInvoiceRecords,
         private PosOrderDocumentBuilder $posOrderDocumentBuilder,
         private PosOrderReportLines $posOrderReportLines,
+        private AlertPosRefundsNeedingEInvoiceNote $alertRefundNotes,
     ) {}
 
     /**
@@ -91,6 +93,9 @@ class SubmitPosWalkInEInvoice
 
         [$submission, $built] = $prepared;
         $submission = ($this->sendEInvoiceToLhdn)($submission, $built);
+
+        // This files the sale as it was sold, so a refund made before now still needs its note. A rejected one lists none.
+        ($this->alertRefundNotes)($order->refresh());
 
         activity()
             ->performedOn($order)

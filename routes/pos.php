@@ -22,6 +22,7 @@ use App\Http\Controllers\Pos\PosPaymentVerificationController;
 use App\Http\Controllers\Pos\PosPinController;
 use App\Http\Controllers\Pos\PosPostingController;
 use App\Http\Controllers\Pos\PosPromotionController;
+use App\Http\Controllers\Pos\PosRefundEInvoiceNoteController;
 use App\Http\Controllers\Pos\PosRegisterController;
 use App\Http\Controllers\Pos\PosRoomQrController;
 use App\Http\Controllers\Pos\PosSalesReportController;
@@ -159,6 +160,7 @@ Route::middleware('pos')->group(function () {
         Route::post('pos-orders/{order}/refund', [PosOrderReceiptController::class, 'refund'])->whereNumber('order')->middleware('can:'.PermissionEnum::PosRefund->value)->name('pos-orders.refund');
         Route::post('pos-orders/{order}/change-payment', [PosOrderReceiptController::class, 'changePayment'])->whereNumber('order')->middleware('can:'.PermissionEnum::PosRefund->value)->name('pos-orders.change-payment');
         Route::post('pos-orders/{order}/einvoice', [PosOrderReceiptController::class, 'einvoice'])->whereNumber('order')->middleware(['einvoicing', 'can:'.PermissionEnum::EInvoiceManage->value])->name('pos-orders.einvoice');
+        Route::post('pos-orders/{order}/einvoice-note', PosRefundEInvoiceNoteController::class)->whereNumber('order')->middleware(['einvoicing', 'can:'.PermissionEnum::EInvoiceManage->value])->name('pos-orders.einvoice-note');
         Route::get('pos-shifts', [PosShiftReportController::class, 'index'])->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.index');
         Route::get('pos-shifts/{shift}', [PosShiftReportController::class, 'show'])->whereNumber('shift')->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.show');
         Route::get('pos-shifts/{shift}/export', [PosShiftReportController::class, 'export'])->whereNumber('shift')->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.export');
