@@ -9,12 +9,10 @@ import {
 import { useState } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EmptyState } from '@/components/pms/empty-state';
+import { knownHidden } from '@/components/pms/facility-filter';
+import { FacilityFilterField } from '@/components/pms/facility-filter-field';
 import { ActivityDayTable } from '@/components/pms/facilities/activity-day-table';
-import {
-    knownHidden,
-    useHiddenActivities,
-} from '@/components/pms/facilities/activity-filter';
-import { ActivityFilterField } from '@/components/pms/facilities/activity-filter-field';
+import { useHiddenActivities } from '@/components/pms/facilities/activity-filter';
 import { ActivitySessionSheet } from '@/components/pms/facilities/activity-session-sheet';
 import {
     sessionSummary,
@@ -94,7 +92,7 @@ export default function ActivityCalendar({
     to: string;
     today: string;
     slots: Slot[];
-    activities: App.Data.Facilities.ActivityFilterOptionData[];
+    activities: App.Data.Facilities.FacilityFilterOptionData[];
     canAssign: boolean;
     canViewList: boolean;
     canViewReservations: boolean;
@@ -295,10 +293,18 @@ export default function ActivityCalendar({
                 />
 
                 {availableIds.length > 1 && (
-                    <ActivityFilterField
-                        activities={activities}
+                    <FacilityFilterField
+                        id="activity-filter"
+                        items={activities}
                         hidden={hidden}
                         onHiddenChange={setHidden}
+                        copy={{
+                            label: 'Activities',
+                            itemLabel: 'Activity',
+                            allLabel: 'All activities',
+                            sheetDescription:
+                                'Tick the activities to show on the calendar. This browser remembers your choice.',
+                        }}
                     />
                 )}
 

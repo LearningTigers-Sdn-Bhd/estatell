@@ -121,11 +121,11 @@ Activities (2)
 └──────────────────────────────────────────────────┘
 ```
 
-- Under the header, shown when the property has more than one available activity (`ActivityFilterField`). A multiselect like Bookinglayer's (`ui/combobox`, `multiple`): the label counts the **shown** activities, and the field holds them as chips. With nothing hidden it has no chips and reads "All activities".
+- Under the header, shown when the property has more than one available activity (`FacilityFilterField`, shared with the [report](#facility-bookings-report)). A multiselect like Bookinglayer's (`ui/combobox`, `multiple`): the label counts the **shown** activities, and the field holds them as chips. With nothing hidden it has no chips and reads "All activities".
 - **Clicking the field** opens a dropdown of the shown activities, each ticked. Typing filters it. **Unticking a row** or **✕ on a chip** hides that activity at once. The dropdown keeps the rows it opened with, so an unticked row stays (unticked) and can be ticked again until it closes. The full list lives behind **Add** (decided by the owner on 2026-12-01).
 - The last shown activity cannot be hidden: its row is disabled and its chip has no ✕, so something always shows.
 - On the same row as the field: outline buttons **+ Add** and **Show all**. **Show all** clears the filter and is disabled while nothing is hidden.
-- **Add** opens the picker (`ActivityPickerSheet`), a Sheet from the right like Bookinglayer's Inventory panel, without its type, category, tag, location and sort filters (every row is an activity of one property):
+- **Add** opens the picker (`FacilityPickerSheet`), a Sheet from the right like Bookinglayer's Inventory panel, without its type, category, tag, location and sort filters (every row is an activity of one property):
 
 ```
 ┌ Activities ──────────────────────────────────────────────── ✕ ┐
@@ -148,7 +148,7 @@ Activities (2)
 - **Sessions**: the start times as outline badges, at most three, then a **+N** badge whose tooltip lists the rest, the same as the Sessions column on Settings › Activities. "Any time" when there are none. Start–end ranges were tried and dropped: too long (decided by the owner on 2026-12-01).
 - A tick **applies at once** and the calendar updates behind the Sheet; **Done** only closes it. Clicking a row toggles it. The header tick shows or hides the rows that match the search. A change that would hide every activity is refused (the last ticked row is disabled: "At least one activity shows.").
 - **Search** matches every word of the name, in any order, ignoring case.
-- The list is the `activities` prop (`ActivityFilterOptionData`: id, name, available, sessions): every activity in settings order, with or without sessions, in one eager-loaded query.
+- The list is the `activities` prop (`FacilityFilterOptionData`: id, name, kind, kindLabel, available, sessions): every activity in settings order, with or without sessions, in one eager-loaded query.
 - It filters the loaded week, so it makes no request.
 - **Remembered in this browser** (`localStorage` key `activity-calendar.hidden`, `useHiddenActivities`), like the reservation tabs' All / Grouped choice, so each desk or tablet keeps its own view (decided by the owner on 2026-12-01). It is not saved on the user account. It stores the **hidden** ids, so an activity added later shows. An id that is no longer an activity is ignored, and a stored list that would hide every activity hides none.
 - The Session Sheet and a `?session=` link open whatever the filter hides.
@@ -315,6 +315,7 @@ Activities & facilities
 - A tab link keeps the dates and statuses and drops the facility picks.
 - The tab links show only when the property has both kinds. With one kind the page looks as before.
 - The Activity Calendar's **Open full report** opens `?tab=activities`.
+- **Filter field** (2026-12-01): the Facility filter is the calendar's [activity filter](#activity-filter) (`FacilityFilterField` and `FacilityPickerSheet` in `components/pms/`), on its own row under the dates and statuses, shown when the tab lists more than one item. It is named for the tab: **Activities**, **Facilities** or **Activities & facilities** (with a **Kind** column in the picker). Differences from the calendar: the choice lives only in the URL (`?facilities=`, the picked ids, empty for all; `hiddenFromPicked` and `pickedFromHidden` convert), never in the browser; each change reloads the report; and an unavailable item can be picked, because its old bookings still show. The options (`FacilityFilterOptionData`) carry the sessions for the picker.
 - The report is named **Activities & facilities** in the sidebar, the page and the PDF (`ReportKey::FacilityBookings` label). The key, URL and saved layouts stay.
 - The sidebar entry keeps its place: the report is not a `TabbedReport`, because those skip the Facilities feature check.
 

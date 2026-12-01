@@ -1,5 +1,11 @@
 import { expect, test } from 'vite-plus/test';
-import { hiddenAfter, knownHidden, matchesSearch } from './activity-filter';
+import {
+    hiddenAfter,
+    hiddenFromPicked,
+    knownHidden,
+    matchesSearch,
+    pickedFromHidden,
+} from './facility-filter';
 
 const ids = [3, 5, 8];
 
@@ -26,4 +32,12 @@ test('search matches every word in any order, ignoring case', () => {
     ).toBe(true);
     expect(matchesSearch('Night Walk', '  ')).toBe(true);
     expect(matchesSearch('Night Walk', 'safari')).toBe(false);
+});
+
+test('the report turns its picked ids into hidden ids and back, empty meaning all', () => {
+    expect(hiddenFromPicked(ids, [])).toEqual([]);
+    expect(hiddenFromPicked(ids, [5])).toEqual([3, 8]);
+    expect(hiddenFromPicked(ids, [42])).toEqual([]);
+    expect(pickedFromHidden(ids, [])).toEqual([]);
+    expect(pickedFromHidden(ids, [3, 8])).toEqual([5]);
 });

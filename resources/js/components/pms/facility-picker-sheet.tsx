@@ -1,9 +1,6 @@
 import { CircleOff, Search } from 'lucide-react';
 import { useState } from 'react';
-import {
-    hiddenAfter,
-    matchesSearch,
-} from '@/components/pms/facilities/activity-filter';
+import { hiddenAfter, matchesSearch } from '@/components/pms/facility-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -34,7 +31,16 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 
-type Activity = App.Data.Facilities.ActivityFilterOptionData;
+type Activity = App.Data.Facilities.FacilityFilterOptionData;
+
+/** The words of a filter: `label` ("Activities") names the field and the Sheet, `itemLabel` ("Activity") the column. */
+export type FacilityFilterCopy = {
+    label: string;
+    itemLabel: string;
+    /** The field's text while nothing is hidden, for example "All activities". */
+    allLabel: string;
+    sheetDescription: string;
+};
 
 /** How many session times show before the rest fold into +N, as on Settings › Activities. */
 const SHOWN_SESSIONS = 3;
@@ -79,34 +85,41 @@ function SessionTimes({ sessions }: { sessions: Activity['sessions'] }) {
 }
 
 /**
- * The Activity Calendar's activity picker: every activity in a table with a tick, its availability and its session start times.
- * A tick applies at once and the calendar updates behind the Sheet; nothing goes to the server. A change that would
- * hide every activity is refused, so the last ticked row cannot be cleared. Clicking a row toggles it, and the header
- * tick covers the rows that match the search. An unavailable activity cannot be ticked: it has no sessions, and its
- * live bookings always show, so it is never part of the filter. See docs/33-facilities/07-activities.md#activity-filter.
+ * The picker of the activity and facility filter: every item in a table with a tick, its kind (`showKind`), its
+ * availability and its session start times. A tick applies at once and the page updates behind the Sheet. A change that
+ * would hide every item is refused, so the last ticked row cannot be cleared. Clicking a row toggles it, and the header
+ * tick covers the rows that match the search. An unavailable item cannot be ticked unless `pickUnavailable` is set: on
+ * the calendar it has no sessions and its live bookings always show. See docs/33-facilities/07-activities.md#activity-filter.
  */
-export function ActivityPickerSheet({
+export function FacilityPickerSheet({
     open,
     onOpenChange,
-    activities,
+    items: activities,
     hidden,
     onHiddenChange,
+    copy,
+    showKind = false,
+    pickUnavailable = false,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    activities: Activity[];
+    items: Activity[];
     hidden: number[];
     onHiddenChange: (hidden: number[]) => void;
+    copy: FacilityFilterCopy;
+    showKind?: boolean;
+    pickUnavailable?: boolean;
 }) {
     const [search, setSearch] = useState('');
-    const available = activities.filter((activity) => activity.available);
+    const noun = copy.label.toLowerCase();
+    const pickable = (activity: Activity) =>
+        pickUnavailable || activity.available;
+    const available = activities.filter(pickable);
     const allIds = available.map((activity) => activity.id);
     const rows = activities.filter((activity) =>
         matchesSearch(activity.name, search),
     );
-    const rowIds = rows
-        .filter((activity) => activity.available)
-        .map((activity) => activity.id);
+    const rowIds = rows.filter(pickable).map((activity) => activity.id);
     const shownRows = rowIds.filter((id) => !hidden.includes(id));
     const allRowsShown =
         rowIds.length > 0 && shownRows.length === rowIds.length;
@@ -122,13 +135,10 @@ export function ActivityPickerSheet({
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent className="data-[side=right]:sm:max-w-xl">
+            <SheetContent className="data-[side=right]:sm:max-w-3xl">
                 <SheetHeader>
-                    <SheetTitle>Activities</SheetTitle>
-                    <SheetDescription>
-                        Tick the activities to show on the calendar. This
-                        browser remembers your choice.
-                    </SheetDescription>
+                    <SheetTitle>{copy.label}</SheetTitle>
+                    <SheetDescription>{copy.sheetDescription}</SheetDescription>
                 </SheetHeader>
 
                 <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4">
@@ -138,8 +148,8 @@ export function ActivityPickerSheet({
                         </InputGroupAddon>
                         <InputGroupInput
                             type="search"
-                            placeholder="Search activities"
-                            aria-label="Search activities"
+                            placeholder={`Search ${noun}`}
+                            aria-label={`Search ${noun}`}
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                         />
@@ -153,8 +163,8 @@ export function ActivityPickerSheet({
                                         <Checkbox
                                             aria-label={
                                                 allRowsShown
-                                                    ? 'Hide these activities'
-                                                    : 'Show these activities'
+                                                    ? `Hide these ${noun}`
+                                                    : `Show these ${noun}`
                                             }
                                             checked={allRowsShown}
                                             indeterminate={
@@ -170,7 +180,8 @@ export function ActivityPickerSheet({
                                             }
                                         />
                                     </TableHead>
-                                    <TableHead>Activity</TableHead>
+                                    <TableHead>{copy.itemLabel}</TableHead>
+                                    {showKind && <TableHead>Kind</TableHead>}
                                     <TableHead>Sessions</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -178,19 +189,19 @@ export function ActivityPickerSheet({
                                 {rows.length === 0 && (
                                     <TableRow>
                                         <TableCell
-                                            colSpan={3}
+                                            colSpan={showKind ? 4 : 3}
                                             className="py-6 text-center text-muted-foreground"
                                         >
-                                            No activities match.
+                                            No {noun} match.
                                         </TableCell>
                                     </TableRow>
                                 )}
                                 {rows.map((activity) => {
                                     const shown =
-                                        activity.available &&
+                                        pickable(activity) &&
                                         !hidden.includes(activity.id);
                                     const locked =
-                                        !activity.available ||
+                                        !pickable(activity) ||
                                         (shown &&
                                             hiddenAfter(
                                                 allIds,
@@ -206,7 +217,7 @@ export function ActivityPickerSheet({
                                                 shown ? 'selected' : undefined
                                             }
                                             className={
-                                                activity.available
+                                                pickable(activity)
                                                     ? 'cursor-pointer'
                                                     : 'text-muted-foreground'
                                             }
@@ -225,10 +236,10 @@ export function ActivityPickerSheet({
                                                     checked={shown}
                                                     disabled={locked}
                                                     title={
-                                                        !activity.available
+                                                        !pickable(activity)
                                                             ? 'Unavailable: it has no sessions, and its bookings always show.'
                                                             : locked
-                                                              ? 'At least one activity shows.'
+                                                              ? 'At least one stays shown.'
                                                               : undefined
                                                     }
                                                     onCheckedChange={(
@@ -254,6 +265,11 @@ export function ActivityPickerSheet({
                                                     )}
                                                 </div>
                                             </TableCell>
+                                            {showKind && (
+                                                <TableCell className="text-muted-foreground">
+                                                    {activity.kindLabel}
+                                                </TableCell>
+                                            )}
                                             <TableCell>
                                                 <SessionTimes
                                                     sessions={activity.sessions}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Reports;
 
+use App\Data\Facilities\FacilityFilterOptionData;
 use App\Data\Property\CurrencyData;
 use App\Data\Reports\FacilityBookingRow;
 use App\Data\Reports\ReportFilters;
@@ -36,7 +37,7 @@ class FacilityBookingsReportController extends Controller
         $key = ReportKey::FacilityBookings;
         $filters = $request->filters();
         $tab = FacilityBookingsTab::tryFrom($request->string('tab')->toString()) ?? FacilityBookingsTab::All;
-        $facilities = Facility::query()->where('property_id', $property->id)->ordered()->get(['id', 'name', 'kind']);
+        $facilities = Facility::query()->where('property_id', $property->id)->with(['sessions' => fn ($query) => $query->orderBy('starts_at')])->ordered()->get();
         $allRows = $key->report()->rows($property, $filters);
         $rows = new LengthAwarePaginator($allRows, count($allRows), max(1, count($allRows)), 1, ['path' => $request->url()]);
 
@@ -88,20 +89,18 @@ class FacilityBookingsReportController extends Controller
     }
 
     /**
-     * The Facility filter's options: the open tab's kind, or every facility on All with Activities first and the kind
-     * under each name.
+     * The Facility filter's options, for the activity and facility filter field and its picker: the open tab's kind, or
+     * every one on All with Activities first. Each carries its kind, availability and sessions.
      *
      * @param  Collection<int, Facility>  $facilities
-     * @return list<array{value: string, label: string, description?: string}>
+     * @return list<FacilityFilterOptionData>
      */
     private function facilityOptions(Collection $facilities, ?FacilityKind $kind): array
     {
-        if ($kind !== null) {
-            return $facilities->where('kind', $kind)
-                ->map(fn (Facility $facility): array => ['value' => (string) $facility->id, 'label' => $facility->name])->values()->all();
-        }
+        $shown = $kind === null
+            ? $facilities->sortBy(fn (Facility $facility): int => $facility->kind === FacilityKind::Activity ? 0 : 1)
+            : $facilities->where('kind', $kind);
 
-        return $facilities->sortBy(fn (Facility $facility): int => $facility->kind === FacilityKind::Activity ? 0 : 1)
-            ->map(fn (Facility $facility): array => ['value' => (string) $facility->id, 'label' => $facility->name, 'description' => $facility->kind->label()])->values()->all();
+        return array_values($shown->map(fn (Facility $facility): FacilityFilterOptionData => FacilityFilterOptionData::fromModel($facility))->all());
     }
 }

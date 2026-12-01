@@ -2,15 +2,17 @@
 
 namespace App\Data\Facilities;
 
+use App\Enums\FacilityKind;
 use App\Models\Facility;
 use App\Models\FacilitySession;
 use Spatie\LaravelData\Data;
 
 /**
- * An activity in the Activity Calendar's activity picker: its name, whether it is available, and its sessions (start
- * and end), empty when it takes any time. See docs/33-facilities/07-activities.md#activity-filter.
+ * An activity or facility in a filter's picker (the Activity Calendar and the Facility bookings report): its name, its
+ * kind, whether it is available, and its sessions (start and end), empty when it takes any time.
+ * See docs/33-facilities/07-activities.md#activity-filter.
  */
-class ActivityFilterOptionData extends Data
+class FacilityFilterOptionData extends Data
 {
     /**
      * @param  list<FacilitySessionData>  $sessions
@@ -18,6 +20,8 @@ class ActivityFilterOptionData extends Data
     public function __construct(
         public int $id,
         public string $name,
+        public FacilityKind $kind,
+        public string $kindLabel,
         public bool $available,
         public array $sessions,
     ) {}
@@ -30,6 +34,8 @@ class ActivityFilterOptionData extends Data
         return new self(
             id: $facility->id,
             name: $facility->name,
+            kind: $facility->kind,
+            kindLabel: $facility->kind->label(),
             available: $facility->active,
             sessions: array_values($facility->sessions->map(fn (FacilitySession $session): FacilitySessionData => FacilitySessionData::fromModel($session))->all()),
         );

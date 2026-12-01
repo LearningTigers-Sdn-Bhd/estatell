@@ -75,7 +75,7 @@ test('the page reads the filters from the URL, and the report is a 404 with the 
         ->where('statuses', ['tentative', 'confirmed'])
         ->has('rows.data', 1)
         ->has('sections', 1)
-        ->where('facilityOptions.0.label', 'Night Walk'));
+        ->where('facilityOptions.0.name', 'Night Walk'));
 
     Feature::for($setup['property'])->deactivate(Facilities::class);
 
@@ -94,19 +94,19 @@ test('the Activities and Facilities tabs keep one kind, with only that kind in t
         ->where('tabs', fn ($tabs) => collect($tabs)->pluck('value')->all() === ['all', 'activities', 'facilities']
             && str_contains($tabs[1]['href'], 'tab=activities') && str_contains($tabs[1]['href'], 'from=2026-10-15'))
         ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->sort()->values()->all() === collect([$walk->id, $hall->id])->sort()->values()->all())
-        ->where('facilityOptions', [
-            ['value' => (string) $setup['walk']->id, 'label' => 'Night Walk', 'description' => 'Activity'],
-            ['value' => (string) $setup['hall']->id, 'label' => 'Riverside Hall', 'description' => 'Facility'],
+        ->where('facilityOptions', fn ($options) => collect($options)->map(fn ($option) => [$option['name'], $option['kindLabel'], $option['available']])->all() === [
+            ['Night Walk', 'Activity', true],
+            ['Riverside Hall', 'Facility', true],
         ]));
 
     $this->actingAs($viewer)->get($url.'&tab=activities')->assertInertia(fn (Assert $page) => $page
         ->where('tab', 'activities')
         ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === [$walk->id])
-        ->where('facilityOptions', [['value' => (string) $setup['walk']->id, 'label' => 'Night Walk']]));
+        ->where('facilityOptions', fn ($options) => collect($options)->pluck('id')->all() === [$setup['walk']->id]));
 
     $this->actingAs($viewer)->get($url.'&tab=facilities')->assertInertia(fn (Assert $page) => $page
         ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === [$hall->id])
-        ->where('facilityOptions', [['value' => (string) $setup['hall']->id, 'label' => 'Riverside Hall']]));
+        ->where('facilityOptions', fn ($options) => collect($options)->pluck('id')->all() === [$setup['hall']->id]));
 
     $this->actingAs($viewer)->get($url.'&tab=nope')->assertInertia(fn (Assert $page) => $page
         ->where('tab', 'all')

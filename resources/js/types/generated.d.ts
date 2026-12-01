@@ -1731,12 +1731,6 @@ balance: string,
 };
 }
 namespace Facilities {
-export type ActivityFilterOptionData = {
-id: number,
-name: string,
-available: boolean,
-sessions: App.Data.Facilities.FacilitySessionData[],
-};
 export type ActivitySessionData = {
 slot: App.Data.Facilities.ActivitySlotData,
 fromRooms: number,
@@ -1874,6 +1868,14 @@ reservationId: number | null,
 quantity: number,
 quantityUnit: string,
 status: App.Data.Shared.BadgeData,
+};
+export type FacilityFilterOptionData = {
+id: number,
+name: string,
+kind: App.Enums.FacilityKind,
+kindLabel: string,
+available: boolean,
+sessions: App.Data.Facilities.FacilitySessionData[],
 };
 export type FacilityGuideData = {
 id: number,

@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Facilities;
 
 use App\Actions\Facilities\AssignFacilitySlotCrew;
-use App\Data\Facilities\ActivityFilterOptionData;
 use App\Data\Facilities\ActivitySessionData;
 use App\Data\Facilities\FacilityBoatData;
+use App\Data\Facilities\FacilityFilterOptionData;
 use App\Data\Facilities\FacilityGuideData;
 use App\Data\Property\CurrencyData;
 use App\Enums\FacilityKind;
@@ -66,7 +66,7 @@ class ActivityRunSheetController extends Controller
                 ->with(['sessions' => fn ($query) => $query->orderBy('starts_at')])
                 ->ordered()
                 ->get()
-                ->map(fn (Facility $activity): ActivityFilterOptionData => ActivityFilterOptionData::fromModel($activity))
+                ->map(fn (Facility $activity): FacilityFilterOptionData => FacilityFilterOptionData::fromModel($activity))
                 ->values()
                 ->all(),
             'canAssign' => $request->user()->can(PermissionEnum::FacilitiesBook->value),
