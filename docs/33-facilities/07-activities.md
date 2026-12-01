@@ -108,6 +108,8 @@ Front desk › Overview › **Activity Calendar** (`activities.index`, icon `cal
 - **One week of data.** The server always sends the Monday-to-Sunday week that holds `?date=` (props `from`, `to`, `slots`), whatever the view. Switching Day and Week, or moving to a day inside the week, is a client-side visit (`router.replace`) with no request; moving to another week asks the server.
 - **Archetype**: a Board (a `PageHeader`, a toolbar and a grid of cards), not the Grid calendar's `pms/grid` engine, whose rows all have one fixed height. Stacked cards need rows that grow.
 - The week starts on Monday. The property has no week-start setting.
+- **Fixed height** (since 2026-12-01): the page uses the `fixed` layout variant, as the Timeline View does. The header, the week controls and the activity filter stay put; only the calendar box (Week grid, Day table or the mobile day list) scrolls, so the day header and the time column stay in view.
+- **Colours**: the Week grid and the Day table use the Timeline and Rate Calendar `grid-*` tokens: `grid-header` for the header row and time column, `grid-surface` cells, `grid-line` lines, `grid-today` on today's header and `grid-today-soft` on its cells, and `grid-weekend` on the weekend nights of the property's setting (`weekendDays`, ISO weekdays, as on the Rate Calendar). Cards stay `card` white.
 
 ### Activity filter
 
@@ -159,7 +161,8 @@ Activities (2)
 Activity Calendar                         [Day | Week]   [‹] [30 Nov – 6 Dec] [›]
 Activity sessions of the week. Click a session to see who is going.
 
-        Mon 30               Tue 1                Wed 2        …   Sun 6
+        Mon                  Tue                  Wed          …   Sun
+       30 Nov               1 Dec                2 Dec               6 Dec
 06:00 ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
       │River Safari      │ │River Safari      │ │River Safari      │
       │06:00–08:00       │ │06:00–08:00       │ │06:00–08:00       │
@@ -176,7 +179,7 @@ Activity sessions of the week. Click a session to see who is going.
       └──────────────────┘ └──────────────────┘
 ```
 
-- **Days**: seven columns, Monday to Sunday. `?date=` is any day of the week; the page shows the week that holds it. ‹ and › move one week, and the range ("30 Nov – 6 Dec 2026") shows between them. **Today** shows when the business date is in another week. Today's column header is marked and its cells tinted. To pick any date, switch to Day and use its date picker.
+- **Days**: seven columns, Monday to Sunday. `?date=` is any day of the week; the page shows the week that holds it. ‹ and › move one week, and the range ("30 Nov – 6 Dec 2026") shows between them. **Today** shows when the business date is in another week. Each day header has two lines, the weekday over the date ("Mon" over "30 Nov"), as on the Timeline. Today's header is `grid-today` green and its cells `grid-today-soft`; weekend nights are shaded `grid-weekend`. To pick any date, switch to Day and use its date picker.
 - **Rows**: one row per start time that has a session or an other-time booking in the week, in time order. Hours with nothing are left out, so a gap between 11:00 and 16:00 takes no space.
 - **Cards**: sessions that start at the same time in one day **stack** in the cell, full width, in facility order. A card never shrinks to share the width, so names stay readable. The row is as tall as its fullest cell.
 - **A card** shows the activity, the times, **booked / How many** after an icon for the unit (people for Booked by Person, a box for Item; the words stay in the accessible name), the guide and boat names when set, and the warnings below. The booked count is in `warning` when over How many; "Full" shows when it is exactly How many.
@@ -207,6 +210,7 @@ Activity Calendar                         [Day | Week]   [‹] [01 Dec 2026] [�
 - ☰ opens the [Session Sheet](#session-sheet) in place of the Facility bookings report, on every row, an empty session too.
 - Empty state: "No activity sessions on this day. Add sessions in Settings › Activities, or book one for a guest."
 - `?view=day` picks Day; no value (or `week`) is Week. Switching keeps the date.
+- The table scrolls inside the calendar box with its header kept in view. It is a plain `<table>`, because `Table` wraps itself in its own overflow box, which would stop the header sticking.
 
 ### Session Sheet
 

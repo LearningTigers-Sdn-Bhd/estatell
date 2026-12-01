@@ -61,6 +61,8 @@ class ActivityRunSheetController extends Controller
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'today' => $businessDay->toDateString(),
+            // ISO weekdays whose nights are weekend nights: the Week view shades them like the Timeline.
+            'weekendDays' => $property->settings->weekend_nights->isoWeekdays(),
             'slots' => $runSheet->slots($property, $from, $to),
             // Every activity in settings order, for the calendar's activity picker (also those with no session).
             'activities' => Facility::query()

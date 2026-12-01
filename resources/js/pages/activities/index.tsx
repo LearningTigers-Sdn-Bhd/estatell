@@ -73,6 +73,7 @@ export default function ActivityCalendar({
     from,
     to,
     today,
+    weekendDays,
     slots,
     activities,
     canAssign,
@@ -91,6 +92,7 @@ export default function ActivityCalendar({
     from: string;
     to: string;
     today: string;
+    weekendDays: number[];
     slots: Slot[];
     activities: App.Data.Facilities.FacilityFilterOptionData[];
     canAssign: boolean;
@@ -216,7 +218,7 @@ export default function ActivityCalendar({
         <>
             <Head title="Activity Calendar" />
 
-            <div className="flex flex-1 flex-col gap-4 p-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
                 <PageHeader
                     title="Activity Calendar"
                     description={
@@ -330,6 +332,7 @@ export default function ActivityCalendar({
                     <ActivityWeekGrid
                         from={from}
                         today={today}
+                        weekendDays={weekendDays}
                         slots={visible}
                         guides={guideItems}
                         boats={boatItems}
@@ -374,5 +377,7 @@ export default function ActivityCalendar({
 }
 
 ActivityCalendar.layout = {
+    // The header and filter stay put; only the calendar box scrolls, as on the Timeline View.
+    variant: 'fixed',
     breadcrumbs: [{ title: 'Activity Calendar', href: index() }],
 };

@@ -4,7 +4,6 @@ import type { CrewItem } from '@/components/pms/facilities/activity-crew-cell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-    Table,
     TableBody,
     TableCell,
     TableHead,
@@ -17,7 +16,8 @@ type Slot = App.Data.Facilities.ActivitySlotData;
 /**
  * The Activity Calendar's Day view: the sessions of one date, by activity and start time, with the places booked and
  * the guide and boat of each. The picks follow each activity's Needs a guide and Needs a boat; a column hides when no
- * session of the day needs it or has a pick. The list button opens the Session Sheet.
+ * session of the day needs it or has a pick. The list button opens the Session Sheet. It scrolls inside its own box
+ * with the header kept in view, in the Timeline's `grid-*` colours.
  * See docs/33-facilities/07-activities.md#day-view.
  */
 export function ActivityDayTable({
@@ -43,9 +43,10 @@ export function ActivityDayTable({
     );
 
     return (
-        <div className="overflow-auto rounded-lg border">
-            <Table>
-                <TableHeader>
+        <div className="min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border border-grid-line bg-grid-surface">
+            {/* A plain table, not `Table`: its own overflow box would stop the header sticking to this scroll box. */}
+            <table className="w-full border-separate border-spacing-0 text-sm [&_td]:border-b [&_td]:border-grid-line [&_th]:border-b [&_th]:border-grid-line [&_tr:last-child>td]:border-b-0">
+                <TableHeader className="sticky top-0 z-10 bg-grid-header [&_th]:text-grid-header-foreground">
                     <TableRow>
                         <TableHead>Time</TableHead>
                         <TableHead>Activity</TableHead>
@@ -139,7 +140,7 @@ export function ActivityDayTable({
                         </TableRow>
                     ))}
                 </TableBody>
-            </Table>
+            </table>
         </div>
     );
 }

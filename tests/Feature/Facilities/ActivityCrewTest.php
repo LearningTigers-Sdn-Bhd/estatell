@@ -109,6 +109,7 @@ test('the run sheet lists every session of the activities and the other booked t
     $this->actingAs($setup['owner'])->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-15']))->assertInertia(fn (Assert $page) => $page
         ->component('activities/index')
         ->where('canAssign', true)
+        ->where('weekendDays', $setup['property']->settings->weekend_nights->isoWeekdays())
         ->has('guides', 1)
         ->has('boats', 1)
         ->where('slots', fn ($slots) => collect($slots)->where('date', '2026-10-15')->values()->map(fn ($slot) => [$slot['facility'], $slot['startsAt'], $slot['endsAt'], $slot['booked'], $slot['bookings'], $slot['isSession']])->all() === [
