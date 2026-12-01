@@ -92,6 +92,7 @@ class OutletMenuSnapshot
         return [
             'id' => $category->id,
             'name' => $category->name,
+            'translations' => $category->translations,
             'colorToken' => $category->color_token,
             'items' => $category->items
                 ->filter(fn (PosItem $item): bool => $sellable($item))
@@ -113,6 +114,7 @@ class OutletMenuSnapshot
             'name' => $item->name,
             'internalName' => $item->internal_name,
             'description' => $item->description,
+            'translations' => $item->translations,
             'imageUrl' => $item->imageUrl(),
             'mealPeriodId' => $item->meal_period_id,
             'priceIncludesTax' => $item->price_includes_tax,
@@ -130,6 +132,7 @@ class OutletMenuSnapshot
                     'variantId' => $option->pos_item_variant_id,
                     'name' => $option->variant->item->name.($option->variant->name === 'Regular' ? '' : ' ('.$option->variant->name.')'),
                     'upcharge' => $option->upcharge,
+                    'availability' => ($outletItems->get($option->pos_item_variant_id)->availability ?? PosAvailability::All)->value,
                 ])->values()->all(),
             ])->values()->all() : [],
             'sharedStockCount' => $item->shared_stock_count,
@@ -143,6 +146,7 @@ class OutletMenuSnapshot
                 ->map(fn (PosModifierGroup $group): array => [
                     'id' => $group->id,
                     'name' => $group->name,
+                    'translations' => $group->translations,
                     'minSelect' => $group->min_select,
                     'maxSelect' => $group->max_select,
                     'maxPerOption' => $group->max_per_option,
@@ -150,8 +154,10 @@ class OutletMenuSnapshot
                     'options' => $group->options->map(fn (PosModifierOption $option): array => [
                         'id' => $option->id,
                         'name' => $option->name,
+                        'translations' => $option->translations,
                         'internalName' => $option->internal_name,
                         'priceDelta' => $option->price_delta,
+                        'availability' => $option->availability->value,
                     ])->values()->all(),
                 ])->values()->all(),
         ];
@@ -174,6 +180,7 @@ class OutletMenuSnapshot
             'sku' => $variant->sku,
             'barcode' => $variant->barcode,
             'pricingType' => $variant->pricing_type->value,
+            'availability' => $availability->value,
             'price' => $outletItem->price_override ?? $variant->price,
             'stockCountdown' => $outletItem?->stock_countdown,
             'soldOut' => ($outletItem?->stock_countdown !== null && $outletItem->stock_countdown <= 0)

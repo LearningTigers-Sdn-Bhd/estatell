@@ -21,7 +21,13 @@ export function PosReceipt({
     const lines = order.lines.filter((line) => !line.isVoided);
     const refund = order.orderType === 'refund';
     const rounding = Number(order.roundingAdjustment);
+    const tip = Number(order.tipAmount ?? '0');
     const netPayable = (Number(order.grandTotal) + rounding).toFixed(2);
+    const totalPaidWithTip = (
+        Number(order.grandTotal) +
+        rounding +
+        tip
+    ).toFixed(2);
     // The order subtotal is already net of discounts, so the receipt adds them back to make the rows add up.
     const grossSubtotal = (
         Number(order.subtotal) + Number(order.discountTotal)
@@ -152,6 +158,24 @@ export function PosReceipt({
                             <dd>
                                 <MoneyText
                                     amount={netPayable}
+                                    currency={currency}
+                                />
+                            </dd>
+                        </div>
+                    </>
+                )}
+                {!prebill && tip > 0 && (
+                    <>
+                        <Row
+                            label="Tip / Gratuity"
+                            amount={tip.toFixed(2)}
+                            currency={currency}
+                        />
+                        <div className="flex justify-between text-sm font-semibold">
+                            <dt>Total paid</dt>
+                            <dd>
+                                <MoneyText
+                                    amount={totalPaidWithTip}
                                     currency={currency}
                                 />
                             </dd>

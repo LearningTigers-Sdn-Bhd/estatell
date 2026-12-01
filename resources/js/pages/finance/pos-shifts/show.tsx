@@ -1,11 +1,18 @@
 import { Head } from '@inertiajs/react';
-import { Banknote, Calculator, Printer, Scale, Wallet } from 'lucide-react';
+import {
+    Banknote,
+    Calculator,
+    Download,
+    Printer,
+    Scale,
+    Wallet,
+} from 'lucide-react';
 import { MoneyText } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
 import { PosZReport } from '@/components/pms/pos/pos-z-report';
 import { StatCard } from '@/components/pms/stat-card';
 import { StatusBadge } from '@/components/pms/status-badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Table,
@@ -15,7 +22,10 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { index } from '@/routes/finance/pos-shifts';
+import {
+    exportMethod as exportShift,
+    index,
+} from '@/routes/finance/pos-shifts';
 
 type Props = {
     shift: App.Data.Pos.PosShiftData;
@@ -70,15 +80,29 @@ export default function PosShiftsShow({ shift, movements, currency }: Props) {
                     }
                     back={{ href: index(), label: 'POS shifts' }}
                     actions={
-                        shift.zReport && (
-                            <Button
-                                variant="outline"
-                                onClick={() => window.print()}
+                        <div className="flex flex-wrap items-center gap-2">
+                            <a
+                                href={exportShift.url({ shift: shift.id })}
+                                className={buttonVariants({
+                                    variant: 'outline',
+                                })}
                             >
-                                <Printer data-icon="inline-start" />
-                                Print Z-report
-                            </Button>
-                        )
+                                <Download
+                                    data-icon="inline-start"
+                                    aria-hidden="true"
+                                />
+                                Export CSV
+                            </a>
+                            {shift.zReport && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => window.print()}
+                                >
+                                    <Printer data-icon="inline-start" />
+                                    Print Z-report
+                                </Button>
+                            )}
+                        </div>
                     }
                 />
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

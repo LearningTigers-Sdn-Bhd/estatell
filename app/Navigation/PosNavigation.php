@@ -62,6 +62,12 @@ class PosNavigation
                     active: request()->routeIs('settings.pos.schedules.*'),
                 ) : null,
                 $user->can(PermissionEnum::PosMenu->value) ? new NavItemData(
+                    title: __('Promotions'),
+                    href: route('settings.pos.promotions.index', ['property' => $property->code], absolute: false),
+                    icon: 'badge-percent',
+                    active: request()->routeIs('settings.pos.promotions.*'),
+                ) : null,
+                $user->can(PermissionEnum::PosMenu->value) ? new NavItemData(
                     title: __('Dining options'),
                     href: route('settings.pos.dining-options.index', ['property' => $property->code], absolute: false),
                     icon: 'utensils-crossed',

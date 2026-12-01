@@ -58,6 +58,8 @@ class PosOrderData extends Data
         public array $lines,
         public array $payments,
         public array $discounts,
+        public string $tipAmount = '0.00',
+        public ?string $promoCode = null,
     ) {}
 
     /**
@@ -138,6 +140,8 @@ class PosOrderData extends Data
                 'paidAt' => $payment->paid_at->toIso8601String(),
             ])->all()),
             array_values($order->discounts->map(fn ($discount): array => ['name' => $discount->name, 'amount' => $discount->amount, 'reason' => $discount->reason])->all()),
+            $order->tip_amount ?? '0.00',
+            $order->promo_code,
         );
     }
 }

@@ -9,6 +9,9 @@ use Spatie\LaravelData\Data;
  */
 class PosCategoryInputData extends Data
 {
+    /**
+     * @param  array<string, array{name?: string|null}>|null  $translations
+     */
     public function __construct(
         public string $name,
         public int $transactionCodeId,
@@ -16,5 +19,6 @@ class PosCategoryInputData extends Data
         public string $colorToken = 'category-1',
         public int $sortOrder = 0,
         public bool $active = true,
+        public ?array $translations = null,
     ) {}
 }

@@ -53,6 +53,7 @@ class SavePosModifierGroup
                 'free_included_count' => $data->freeIncludedCount,
                 'sort_order' => $data->sortOrder,
                 'active' => $data->active,
+                ...($data->translations !== null ? ['translations' => $data->translations] : []),
             ]);
             $group->property_id = $property->id;
             $group->save();
@@ -68,6 +69,7 @@ class SavePosModifierGroup
                     'availability' => $input->availability,
                     'sort_order' => $input->sortOrder,
                     'active' => $input->active,
+                    ...($input->translations !== null ? ['translations' => $input->translations] : []),
                 ]);
                 $option->property_id = $property->id;
                 $option->pos_modifier_group_id = $group->id;

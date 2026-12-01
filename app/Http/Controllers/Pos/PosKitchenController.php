@@ -71,6 +71,7 @@ class PosKitchenController extends Controller
         return Inertia::render('pos/ods', [
             'outlet' => ['id' => $model->id, 'name' => $model->name],
             'version' => $kitchenDisplay->outletVersion($model->id),
+            'versionUrl' => route('pos.ods.version', ['property' => $property, 'outlet' => $model->id]),
             'board' => $kitchenDisplay->pickup($model),
         ]);
     }

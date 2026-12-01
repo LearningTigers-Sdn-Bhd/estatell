@@ -1,13 +1,19 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
+import { Tag } from 'lucide-react';
+import { useState } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Separator } from '@/components/ui/separator';
+import { Spinner } from '@/components/ui/spinner';
 import {
     discount,
+    promoCode as promoCodeRoute,
     transferRegister,
     voidMethod as voidOrder,
 } from '@/routes/pos/orders';
@@ -136,14 +142,35 @@ export function PosDiscountDialog({
     staff,
     orderId,
     lines,
+    promoCode = null,
     discountTypes,
     requiresApproval,
 }: Props & {
     orderId: number;
     lines: App.Data.Pos.PosOrderLineData[];
+    promoCode?: string | null;
     discountTypes: EnumOption[];
     requiresApproval: boolean;
 }) {
+    const [codeInput, setCodeInput] = useState(promoCode ?? '');
+    const [promoBusy, setPromoBusy] = useState(false);
+
+    function applyPromo(code: string | null) {
+        router.post(
+            promoCodeRoute.url({ order: orderId }),
+            { code },
+            {
+                preserveScroll: true,
+                onStart: () => setPromoBusy(true),
+                onFinish: () => setPromoBusy(false),
+                onSuccess: unlessRefused(() => {
+                    setCodeInput(code ?? '');
+                    onClose();
+                }),
+            },
+        );
+    }
+
     const standingLines = lines.filter(
         (line) =>
             !line.isVoided &&
@@ -202,6 +229,53 @@ export function PosDiscountDialog({
             }
             onSubmit={() => submit(false)}
         >
+            <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3">
+                <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-sm font-medium">
+                        <Tag className="size-4" aria-hidden="true" />
+                        Promo code
+                    </span>
+                    {promoCode && (
+                        <Badge variant="secondary" className="font-mono">
+                            {promoCode}
+                        </Badge>
+                    )}
+                </div>
+                <div className="flex gap-2">
+                    <Input
+                        id="discount-promo-code"
+                        maxLength={40}
+                        placeholder="Enter promo code"
+                        aria-label="Promo code"
+                        className="uppercase"
+                        value={codeInput}
+                        onChange={(event) =>
+                            setCodeInput(event.target.value.toUpperCase())
+                        }
+                    />
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={promoBusy || codeInput.trim() === ''}
+                        focusableWhenDisabled
+                        onClick={() => applyPromo(codeInput.trim())}
+                    >
+                        {promoBusy && <Spinner data-icon="inline-start" />}
+                        Apply
+                    </Button>
+                    {promoCode && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={promoBusy}
+                            onClick={() => applyPromo(null)}
+                        >
+                            Clear
+                        </Button>
+                    )}
+                </div>
+            </div>
+            <Separator />
             <Field>
                 <FieldLabel htmlFor="discount-scope">Apply to</FieldLabel>
                 <EnumSelect

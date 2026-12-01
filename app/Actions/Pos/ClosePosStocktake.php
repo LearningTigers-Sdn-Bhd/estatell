@@ -4,7 +4,6 @@ namespace App\Actions\Pos;
 
 use App\Enums\PosStockMovementKind;
 use App\Enums\PosStocktakeStatus;
-use App\Models\PosStockMovement;
 use App\Models\PosStocktake;
 use App\Models\Property;
 use App\Models\User;
@@ -21,7 +20,10 @@ use Illuminate\Support\Facades\DB;
  */
 class ClosePosStocktake
 {
-    public function __construct(private PosStockBalances $balances) {}
+    public function __construct(
+        private PosStockBalances $balances,
+        private RecordPosStockMovement $recordMovement,
+    ) {}
 
     public function __invoke(User $actor, Property $property, PosStocktake $stocktake): PosActionResult
     {
@@ -50,18 +52,18 @@ class ClosePosStocktake
                 ])->save();
 
                 if (! $variance->isZero()) {
-                    PosStockMovement::query()->create([
-                        'property_id' => $property->id,
-                        'pos_outlet_id' => $stocktake->pos_outlet_id,
-                        'pos_ingredient_id' => $line->pos_ingredient_id,
-                        'kind' => PosStockMovementKind::StocktakeAdjustment,
-                        'quantity_delta' => $variance->toScale(4, RoundingMode::HalfUp)->__toString(),
-                        'unit_cost' => $unitCost->__toString(),
-                        'reference_type' => 'pos_stocktake',
-                        'reference_id' => $stocktake->id,
-                        'acted_by_user_id' => $actor->id,
-                        'created_at' => $moment,
-                    ]);
+                    ($this->recordMovement)(
+                        propertyId: $property->id,
+                        outletId: $stocktake->pos_outlet_id,
+                        ingredientId: $line->pos_ingredient_id,
+                        kind: PosStockMovementKind::StocktakeAdjustment,
+                        quantityDelta: $variance->toScale(4, RoundingMode::HalfUp)->__toString(),
+                        unitCost: $unitCost->__toString(),
+                        referenceType: 'pos_stocktake',
+                        referenceId: $stocktake->id,
+                        actedByUserId: $actor->id,
+                        createdAt: $moment,
+                    );
                 }
             }
 

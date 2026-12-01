@@ -2,9 +2,11 @@
 
 namespace App\Actions\Pos;
 
+use App\Enums\PosDiscountType;
 use App\Enums\PosKitchenStatus;
 use App\Enums\PosOrderLineKind;
 use App\Models\PosOrder;
+use App\Models\PosOrderDiscount;
 use App\Models\PosOrderLine;
 use App\Models\PosOrderLineTax;
 use App\Models\TransactionCode;
@@ -15,6 +17,7 @@ use App\Services\Pos\Calculation\PosCalculatorModifier;
 use App\Services\Pos\Calculation\PosCalculatorResult;
 use App\Services\Pos\Calculation\PosCalculatorTax;
 use App\Services\Pos\PosOrderCalculator;
+use App\Services\Pos\PosPromotionEvaluator;
 use App\Services\Pos\PosTaxResolver;
 use App\Services\Reservations\UnitNationality;
 use Brick\Math\BigDecimal;
@@ -35,6 +38,7 @@ class RecalculatePosOrder
         private PosOrderCalculator $calculator,
         private PosTaxResolver $taxResolver,
         private UnitNationality $unitNationality,
+        private PosPromotionEvaluator $promotionEvaluator,
     ) {}
 
     public function __invoke(PosOrder $order): PosCalculatorResult
@@ -77,7 +81,31 @@ class RecalculatePosOrder
         ))->all();
         $calculatorLines = array_values($calculatorLines);
 
-        $orderDiscount = $order->discounts()->orderByDesc('id')->first();
+        $manualDiscount = $order->discounts()->whereNull('pos_promotion_id')->orderByDesc('id')->first();
+        $orderDiscount = $manualDiscount;
+
+        if ($manualDiscount !== null) {
+            $order->discounts()->whereNotNull('pos_promotion_id')->delete();
+        } else {
+            $evaluated = $this->promotionEvaluator->evaluate($order, $itemLines);
+            $order->discounts()->whereNotNull('pos_promotion_id')->delete();
+
+            if ($evaluated !== null) {
+                $autoDiscount = new PosOrderDiscount;
+                $autoDiscount->property_id = $order->property_id;
+                $autoDiscount->pos_order_id = $order->id;
+                $autoDiscount->pos_promotion_id = $evaluated['promotion']->id;
+                $autoDiscount->name = $evaluated['promotion']->name;
+                $autoDiscount->discount_type = PosDiscountType::FixedAmount;
+                $autoDiscount->value = $evaluated['amount'];
+                $autoDiscount->amount = $evaluated['amount'];
+                $autoDiscount->reason = $evaluated['promotion']->code !== null ? 'Promo: '.$evaluated['promotion']->code : $evaluated['promotion']->kind->label();
+                $autoDiscount->applied_by_user_id = null;
+                $autoDiscount->save();
+                $orderDiscount = $autoDiscount;
+            }
+        }
+
         $unit = $order->reservationUnit;
 
         $context = new PosCalculatorContext(

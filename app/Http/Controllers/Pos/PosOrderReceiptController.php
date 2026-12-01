@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pos;
 use App\Actions\EInvoice\SubmitPosWalkInEInvoice;
 use App\Actions\Pos\ChangePosPaymentMethod;
 use App\Actions\Pos\RefundPosOrder;
+use App\Actions\Pos\SendPosReceiptEmail;
 use App\Data\Pos\PosOrderData;
 use App\Data\Pos\PosOrderRowData;
 use App\Data\Pos\PosRefundLineInputData;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Pos\Concerns\RespondsToPos;
 use App\Http\Requests\Pos\ChangePosPaymentRequest;
 use App\Http\Requests\Pos\RefundPosOrderRequest;
+use App\Http\Requests\Pos\SendPosReceiptEmailRequest;
 use App\Http\Requests\Pos\SubmitPosEInvoiceRequest;
 use App\Models\PosOrder;
 use App\Models\PosOrderFolioLink;
@@ -88,6 +90,15 @@ class PosOrderReceiptController extends Controller
         $model = PosOrder::query()->where('property_id', $property->id)->with(PosRegisterController::orderRelations())->findOrFail($order);
 
         return response()->json(['order' => PosOrderData::fromModel($model)]);
+    }
+
+    public function emailReceipt(SendPosReceiptEmailRequest $request, Property $property, int $order, SendPosReceiptEmail $sendPosReceiptEmail): RedirectResponse
+    {
+        $model = PosOrder::query()->where('property_id', $property->id)->findOrFail($order);
+        $result = $sendPosReceiptEmail($request->user(), $property, $model, (string) $request->validated('email'));
+        $this->toast($result->refusal, __('Receipt sent by email.'));
+
+        return back();
     }
 
     public function refund(RefundPosOrderRequest $request, Property $property, int $order, RefundPosOrder $refundPosOrder): RedirectResponse

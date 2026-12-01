@@ -3,10 +3,12 @@
 namespace App\Services\Pos;
 
 use App\Data\Property\CurrencyData;
+use App\Enums\PosDynamicQrStatus;
 use App\Enums\PosKitchenStatus;
 use App\Enums\PosOrderStatus;
 use App\Enums\PosPaymentStatus;
 use App\Features\EInvoicing;
+use App\Models\PosDynamicQr;
 use App\Models\PosOrder;
 use App\Models\PosOrderLine;
 use App\Models\PosOrderPayment;
@@ -57,8 +59,36 @@ class CustomerDisplay
             'registerName' => $register->name,
             'welcomeMessage' => $outlet->cfd_welcome_message,
             'duitnowQrUrl' => $outlet->cfd_duitnow_qr_path === null ? null : Storage::disk(config('filesystems.public_media'))->url($outlet->cfd_duitnow_qr_path),
+            'dynamicQr' => $mode === 'checkout' && $order !== null ? $this->dynamicQr($order) : null,
             'currency' => CurrencyData::forProperty($property),
             'order' => $mode === 'idle' || $order === null ? null : $this->order($property, $order, $mode),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function dynamicQr(PosOrder $order): ?array
+    {
+        $qr = PosDynamicQr::query()
+            ->where('pos_order_id', $order->id)
+            ->whereIn('status', [PosDynamicQrStatus::Pending->value, PosDynamicQrStatus::Paid->value])
+            ->latest('id')
+            ->first();
+
+        if ($qr === null || $qr->isExpired()) {
+            return null;
+        }
+
+        return [
+            'id' => $qr->id,
+            'amount' => $qr->amount,
+            'currency' => $qr->currency,
+            'status' => $qr->status->value,
+            'statusLabel' => $qr->status->label(),
+            'qrSvg' => $qr->qr_payload === null ? null : app(PosReceiptClaimQr::class)->svg($qr->qr_payload),
+            'qrImageUrl' => $qr->qr_image_url,
+            'expiresAt' => $qr->expires_at->toIso8601String(),
         ];
     }
 

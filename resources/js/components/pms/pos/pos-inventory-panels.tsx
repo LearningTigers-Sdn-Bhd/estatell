@@ -7,6 +7,7 @@ import {
     ChevronDown,
     ChevronRight,
     ClipboardCheck,
+    Download,
     PackagePlus,
     Plus,
     Printer,
@@ -19,7 +20,7 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Field,
     FieldDescription,
@@ -46,6 +47,7 @@ import { update as updateRecipe } from '@/routes/settings/pos/recipes';
 import {
     close as closeStocktake,
     count as countStocktake,
+    exportMethod as exportStocktake,
     store as storeStocktake,
 } from '@/routes/settings/pos/stocktakes';
 import { store as storeTransfer } from '@/routes/settings/pos/transfers';
@@ -73,6 +75,8 @@ export type VariantRecipeRow = {
 
 export type StocktakeRow = {
     id: number;
+    startedAt?: string;
+    note?: string | null;
     lines: { ingredientId: number; counted: string; countedAt: string }[];
 };
 
@@ -106,10 +110,12 @@ export function PosRecipeRow({
     variant,
     ingredients,
     currencyCode = 'MYR',
+    saveUrl,
 }: {
     variant: VariantRecipeRow;
     ingredients: IngredientRow[];
     currencyCode?: string;
+    saveUrl?: string;
 }) {
     const [open, setOpen] = useState(variant.recipe.length > 0);
     const [pickedId, setPickedId] = useState('');
@@ -238,9 +244,13 @@ export function PosRecipeRow({
                             ),
                         );
                         form.transform(() => ({ quantities }));
-                        form.put(updateRecipe.url({ variant: variant.id }), {
-                            preserveScroll: true,
-                        });
+                        form.put(
+                            saveUrl ??
+                                updateRecipe.url({ variant: variant.id }),
+                            {
+                                preserveScroll: true,
+                            },
+                        );
                     }}
                 >
                     {assignedIds.length === 0 ? (
@@ -1068,6 +1078,19 @@ export function PosStocktakePanel({
                     </div>
 
                     <div className="flex shrink-0 flex-wrap justify-end gap-2 print:hidden">
+                        <a
+                            href={exportStocktake.url({
+                                stocktake: stocktake.id,
+                            })}
+                            className={buttonVariants({
+                                variant: 'outline',
+                                size: 'sm',
+                                className: 'max-sm:min-h-11',
+                            })}
+                        >
+                            <Download data-icon="inline-start" />
+                            Export CSV
+                        </a>
                         <Button
                             type="button"
                             variant="outline"
@@ -1107,7 +1130,7 @@ export function PosStocktakePanel({
                 />
             </header>
 
-            <div className="divide-y">
+            <div className="divide-y print:hidden">
                 {ingredients.map((row) => (
                     <CountRow
                         key={row.id}
@@ -1116,6 +1139,91 @@ export function PosStocktakePanel({
                         savedCount={counted.get(row.id)?.counted ?? ''}
                     />
                 ))}
+            </div>
+
+            <div className="hidden p-6 print:block">
+                <div className="mb-4 flex items-baseline justify-between border-b pb-3">
+                    <div>
+                        <h2 className="font-heading text-lg font-bold text-foreground">
+                            Closing stocktake count sheet · {outletName}
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                            Sheet #{stocktake.id}
+                            {stocktake.startedAt
+                                ? ` · Opened ${new Date(stocktake.startedAt).toLocaleString()}`
+                                : ''}
+                        </p>
+                    </div>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                        {ingredients.length} ingredients
+                    </span>
+                </div>
+
+                <table className="w-full border-collapse text-xs tabular-nums">
+                    <thead>
+                        <tr className="border-b text-left">
+                            <th className="py-2 pr-3 font-semibold">SKU</th>
+                            <th className="py-2 pr-3 font-semibold">
+                                Ingredient
+                            </th>
+                            <th className="py-2 pr-3 font-semibold">Unit</th>
+                            <th className="py-2 pr-3 text-right font-semibold">
+                                Expected
+                            </th>
+                            <th className="py-2 pr-3 text-right font-semibold">
+                                Physical count
+                            </th>
+                            <th className="py-2 text-right font-semibold">
+                                Variance
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                        {ingredients.map((row) => {
+                            const saved = counted.get(row.id)?.counted ?? '';
+                            const diff =
+                                saved !== ''
+                                    ? Number(saved) - Number(row.onHand)
+                                    : null;
+
+                            return (
+                                <tr key={row.id}>
+                                    <td className="py-2 pr-3 font-mono text-muted-foreground">
+                                        {row.sku ?? '—'}
+                                    </td>
+                                    <td className="py-2 pr-3 font-medium">
+                                        {row.name}
+                                    </td>
+                                    <td className="py-2 pr-3">
+                                        {row.baseUnit}
+                                    </td>
+                                    <td className="py-2 pr-3 text-right">
+                                        {formatQty(row.onHand)}
+                                    </td>
+                                    <td className="py-2 pr-3 text-right">
+                                        {saved !== ''
+                                            ? formatQty(saved)
+                                            : '____________'}
+                                    </td>
+                                    <td className="py-2 text-right">
+                                        {diff === null
+                                            ? '—'
+                                            : `${diff > 0 ? '+' : ''}${formatQty(diff)}`}
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+
+                <div className="mt-8 grid grid-cols-2 gap-8 pt-6 text-xs text-muted-foreground">
+                    <div className="border-t pt-2">
+                        Counted by (name &amp; signature) / Date
+                    </div>
+                    <div className="border-t pt-2">
+                        Verified by manager (name &amp; signature) / Date
+                    </div>
+                </div>
             </div>
         </section>
     );

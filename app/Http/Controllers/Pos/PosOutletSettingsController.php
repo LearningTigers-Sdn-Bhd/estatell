@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Pos;
 
 use App\Actions\Pos\RemovePosOutletPaymentMethod;
+use App\Actions\Pos\RotateOutletOdsToken;
 use App\Actions\Pos\SaveOutletCfdQr;
 use App\Actions\Pos\SavePosOutletPaymentMethod;
 use App\Actions\Pos\SavePosOutletSettings;
@@ -24,6 +25,7 @@ use App\Models\PosOutletPaymentMethod;
 use App\Models\PosRegister;
 use App\Models\Property;
 use App\Models\TransactionCode;
+use App\Services\Pos\PosOutletReadiness;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -34,7 +36,7 @@ class PosOutletSettingsController extends Controller
 {
     use RespondsToPos;
 
-    public function index(Request $request, Property $property): Response
+    public function index(Request $request, Property $property, PosOutletReadiness $readiness): Response
     {
         $outlets = PosOutlet::query()->where('property_id', $property->id)->where('pos_enabled', true)->orderBy('name')->get();
         $outlet = $outlets->firstWhere('id', (int) $request->query('outlet')) ?? $outlets->first();
@@ -48,9 +50,11 @@ class PosOutletSettingsController extends Controller
                 'sstRegistrationNumber' => $outlet->sst_registration_number, 'operationMode' => $outlet->operation_mode->value, 'roundingMode' => $outlet->rounding_mode->value, 'roundingPolicy' => $outlet->rounding_policy->value, 'roomChargeLimit' => $outlet->room_charge_limit,
                 'requireRoomChargeSignature' => $outlet->require_room_charge_signature, 'requireMealRedemptionConfirmation' => $outlet->require_meal_redemption_confirmation, 'requireReprintPin' => $outlet->require_reprint_pin,
                 'requireDualControl' => $outlet->require_dual_control, 'printReceiptAfterPayment' => $outlet->print_receipt_after_payment, 'printDrawerSlip' => $outlet->print_drawer_slip, 'requireClockIn' => $outlet->require_clock_in,
-                'allowAnonymousQr' => $outlet->allow_anonymous_qr, 'allowQrCustomerRemark' => $outlet->allow_qr_customer_remark,
+                'allowAnonymousQr' => $outlet->allow_anonymous_qr, 'allowQrCustomerRemark' => $outlet->allow_qr_customer_remark, 'qrAutoAccept' => $outlet->qr_auto_accept, 'dynamicDuitnowEnabled' => $outlet->dynamic_duitnow_enabled, 'qrOnlinePaymentEnabled' => $outlet->qr_online_payment_enabled, 'tippingEnabled' => $outlet->tipping_enabled, 'tipPresets' => $outlet->tip_presets ?? [5, 10, 15],
                 'cfdWelcomeMessage' => $outlet->cfd_welcome_message, 'cfdDuitnowQrUrl' => $outlet->cfd_duitnow_qr_path === null ? null : Storage::disk(config('filesystems.public_media'))->url($outlet->cfd_duitnow_qr_path),
+                'odsUrl' => $outlet->ods_token === null ? null : route('qr.ods.show', ['token' => $outlet->ods_token]),
             ],
+            'readiness' => $outlet === null ? [] : $readiness->for($property, $outlet),
             'registers' => $outlet === null ? [] : PosRegister::query()->where('pos_outlet_id', $outlet->id)->orderBy('name')->get(['id', 'name', 'active'])->all(),
             'outletPaymentMethods' => $outlet === null ? [] : PosOutletPaymentMethod::query()
                 ->where('pos_outlet_id', $outlet->id)
@@ -98,6 +102,22 @@ class PosOutletSettingsController extends Controller
     {
         $model = PosOutlet::query()->where('property_id', $property->id)->findOrFail($outlet);
         $this->toast($save($request->user(), $property, $model, null)->refusal, __('DuitNow QR removed.'));
+
+        return back();
+    }
+
+    public function rotateOdsToken(Request $request, Property $property, int $outlet, RotateOutletOdsToken $rotate): RedirectResponse
+    {
+        $model = PosOutlet::query()->where('property_id', $property->id)->findOrFail($outlet);
+        $this->toast($rotate($request->user(), $property, $model, false)->refusal, __('Public pickup board link generated.'));
+
+        return back();
+    }
+
+    public function revokeOdsToken(Request $request, Property $property, int $outlet, RotateOutletOdsToken $rotate): RedirectResponse
+    {
+        $model = PosOutlet::query()->where('property_id', $property->id)->findOrFail($outlet);
+        $this->toast($rotate($request->user(), $property, $model, true)->refusal, __('Public pickup board link revoked.'));
 
         return back();
     }

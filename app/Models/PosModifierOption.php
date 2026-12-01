@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One choice in a modifier group, with a price change and an availability switch (the modifier-level 86).
@@ -22,10 +23,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property PosAvailability $availability
  * @property int $sort_order
  * @property bool $active
+ * @property array<string, array{name?: string|null}>|null $translations
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['name', 'internal_name', 'price_delta', 'availability', 'sort_order', 'active'])]
+#[Fillable(['name', 'internal_name', 'price_delta', 'availability', 'sort_order', 'active', 'translations'])]
 class PosModifierOption extends Model
 {
     /** @use HasFactory<PosModifierOptionFactory> */
@@ -40,6 +42,7 @@ class PosModifierOption extends Model
             'price_delta' => 'decimal:2',
             'availability' => PosAvailability::class,
             'active' => 'boolean',
+            'translations' => 'array',
         ];
     }
 
@@ -57,5 +60,13 @@ class PosModifierOption extends Model
     public function group(): BelongsTo
     {
         return $this->belongsTo(PosModifierGroup::class, 'pos_modifier_group_id');
+    }
+
+    /**
+     * @return HasMany<PosRecipe, $this>
+     */
+    public function recipes(): HasMany
+    {
+        return $this->hasMany(PosRecipe::class, 'pos_modifier_option_id');
     }
 }

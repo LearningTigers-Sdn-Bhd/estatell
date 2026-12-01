@@ -60,6 +60,17 @@ export type CfdOrder = {
     settledAt: string | null;
 };
 
+export type CfdDynamicQr = {
+    id: number;
+    amount: string;
+    currency: string;
+    status: 'pending' | 'paid' | 'expired' | 'cancelled';
+    statusLabel: string;
+    qrSvg: string | null;
+    qrImageUrl: string | null;
+    expiresAt: string;
+};
+
 export type CfdState = {
     mode: 'idle' | 'active' | 'checkout' | 'settled';
     propertyName: string;
@@ -68,6 +79,7 @@ export type CfdState = {
     registerName: string;
     welcomeMessage: string | null;
     duitnowQrUrl: string | null;
+    dynamicQr: CfdDynamicQr | null;
     currency: CfdCurrency;
     order: CfdOrder | null;
 };
@@ -520,23 +532,74 @@ export function CfdActiveOrderView({ state }: { state: CfdState }) {
                         </div>
                     </div>
 
-                    {isCheckout && state.duitnowQrUrl !== null && (
+                    {isCheckout && state.dynamicQr !== null ? (
                         <div className="flex flex-col items-center gap-3.5 rounded-2xl bg-primary-foreground p-5 text-center text-brand-forest shadow-sm">
                             <div className="flex items-center gap-2 font-heading text-lg font-bold">
                                 <QrCode
                                     className="size-5 shrink-0"
                                     aria-hidden="true"
                                 />
-                                <span>Scan to pay with DuitNow</span>
+                                <span>
+                                    {state.dynamicQr.status === 'paid'
+                                        ? 'DuitNow payment received'
+                                        : 'Scan to pay with DuitNow'}
+                                </span>
                             </div>
-                            <img
-                                src={state.duitnowQrUrl}
-                                alt="DuitNow QR code"
-                                width={192}
-                                height={192}
-                                className="size-44 rounded-lg object-contain lg:size-48"
-                            />
+                            <p className="font-heading text-2xl font-bold tabular-nums">
+                                <MoneyText
+                                    amount={state.dynamicQr.amount}
+                                    currency={state.currency}
+                                />
+                            </p>
+                            {state.dynamicQr.status === 'paid' ? (
+                                <div className="flex size-44 flex-col items-center justify-center gap-2 rounded-xl bg-success/10 text-success lg:size-48">
+                                    <Check className="size-12 stroke-[2.5]" />
+                                    <span className="font-heading text-base font-semibold">
+                                        Verified
+                                    </span>
+                                </div>
+                            ) : state.dynamicQr.qrSvg !== null ? (
+                                <div
+                                    className="size-44 rounded-lg bg-primary-foreground p-2 lg:size-48 [&>svg]:size-full"
+                                    role="img"
+                                    aria-label="Dynamic DuitNow QR code"
+                                    dangerouslySetInnerHTML={{
+                                        __html: state.dynamicQr.qrSvg,
+                                    }}
+                                />
+                            ) : state.dynamicQr.qrImageUrl !== null ? (
+                                <img
+                                    src={state.dynamicQr.qrImageUrl}
+                                    alt="Dynamic DuitNow QR code"
+                                    width={192}
+                                    height={192}
+                                    className="size-44 rounded-lg object-contain lg:size-48"
+                                />
+                            ) : null}
+                            <span className="text-xs font-medium text-brand-forest/75">
+                                Exact amount locked · auto-verified
+                            </span>
                         </div>
+                    ) : (
+                        isCheckout &&
+                        state.duitnowQrUrl !== null && (
+                            <div className="flex flex-col items-center gap-3.5 rounded-2xl bg-primary-foreground p-5 text-center text-brand-forest shadow-sm">
+                                <div className="flex items-center gap-2 font-heading text-lg font-bold">
+                                    <QrCode
+                                        className="size-5 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    <span>Scan to pay with DuitNow</span>
+                                </div>
+                                <img
+                                    src={state.duitnowQrUrl}
+                                    alt="DuitNow QR code"
+                                    width={192}
+                                    height={192}
+                                    className="size-44 rounded-lg object-contain lg:size-48"
+                                />
+                            </div>
+                        )
                     )}
                 </aside>
             </main>

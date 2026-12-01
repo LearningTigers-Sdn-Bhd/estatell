@@ -53,6 +53,7 @@ import type {
     PosVoidReason,
 } from '@/components/pms/pos/pos-types';
 import { PosReceipt } from '@/components/pms/pos-receipt';
+import { PosReceiptShare } from '@/components/pms/pos/pos-receipt-share';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -70,9 +71,11 @@ import { show as cfdShow, state as cfdState } from '@/routes/pos/cfd';
 import {
     changePayment,
     diningOption,
+    emailReceipt,
     fire,
     prebill as prebillRoute,
     refund,
+    resendKitchen,
     store as storeOrder,
     voidMethod as voidEmptyOrder,
 } from '@/routes/pos/orders';
@@ -105,6 +108,9 @@ type Props = {
         requireReprintPin: boolean;
         requireRoomChargeSignature: boolean;
         requireMealRedemptionConfirmation: boolean;
+        dynamicDuitnowEnabled: boolean;
+        tippingEnabled: boolean;
+        tipPresets: number[];
     };
     floors: Floor[];
     floorVersion: string | null;
@@ -1144,11 +1150,18 @@ export default function PosTerminal(props: Props) {
                                             order.status === 'open' &&
                                             'col-span-2',
                                     )}
-                                    disabled={!hasDraft || busyAction !== null}
+                                    disabled={
+                                        (!hasDraft && !hasSent) ||
+                                        busyAction !== null
+                                    }
                                     focusableWhenDisabled
                                     onClick={() =>
                                         router.post(
-                                            fire.url({ order: order.id }),
+                                            hasDraft
+                                                ? fire.url({ order: order.id })
+                                                : resendKitchen.url({
+                                                      order: order.id,
+                                                  }),
                                             {},
                                             {
                                                 preserveScroll: true,
@@ -1168,7 +1181,11 @@ export default function PosTerminal(props: Props) {
                                             aria-hidden="true"
                                         />
                                     )}
-                                    {hasDraft ? `Send (${draftCount})` : 'Send'}
+                                    {hasDraft
+                                        ? `Send (${draftCount})`
+                                        : hasSent
+                                          ? 'Resend'
+                                          : 'Send'}
                                 </Button>
                                 {outlet.payLater && order.status === 'open' && (
                                     <Button
@@ -1385,6 +1402,9 @@ export default function PosTerminal(props: Props) {
                             requireMealRedemptionConfirmation={
                                 outlet.requireMealRedemptionConfirmation
                             }
+                            dynamicDuitnowEnabled={outlet.dynamicDuitnowEnabled}
+                            tippingEnabled={outlet.tippingEnabled}
+                            tipPresets={outlet.tipPresets}
                             otherBills={openOrders
                                 .filter(
                                     (open) =>
@@ -1418,6 +1438,7 @@ export default function PosTerminal(props: Props) {
                         staff={staff}
                         orderId={order.id}
                         lines={order.lines}
+                        promoCode={order.promoCode}
                         discountTypes={discountTypes}
                         requiresApproval={
                             !can.discount || order.prebillPrintCount > 0
@@ -1584,6 +1605,12 @@ export default function PosTerminal(props: Props) {
                     }
                 >
                     <PosReceipt order={receipt} currency={currency} />
+                    <PosReceiptShare
+                        order={receipt}
+                        currency={currency}
+                        emailUrl={emailReceipt.url({ order: receipt.id })}
+                        compact
+                    />
                     {receipt.orderType === 'sale' && (
                         <div className="flex flex-wrap gap-2">
                             <Button

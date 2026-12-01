@@ -27,6 +27,7 @@ class SettlePosOrderRequest extends FormRequest
             'tenders.*.tendered_amount' => ['nullable', 'decimal:0,2'],
             'tenders.*.reservation_unit_id' => ['nullable', 'integer'],
             'tenders.*.reference' => ['nullable', 'string', 'max:100'],
+            'tenders.*.tip_amount' => ['nullable', 'decimal:0,2', 'min:0'],
             'guest_signed' => ['nullable', 'boolean'],
             'meal_confirmed' => ['nullable', 'boolean'],
             'approver_id' => ['nullable', 'integer'],

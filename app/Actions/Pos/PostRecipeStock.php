@@ -6,7 +6,6 @@ use App\Enums\PosStockMovementKind;
 use App\Models\PosIngredient;
 use App\Models\PosOrderLine;
 use App\Models\PosRecipe;
-use App\Models\PosStockMovement;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 
@@ -17,6 +16,8 @@ use Brick\Math\RoundingMode;
  */
 class PostRecipeStock
 {
+    public function __construct(private RecordPosStockMovement $recordMovement) {}
+
     public function __invoke(PosOrderLine $line, PosStockMovementKind $kind): void
     {
         $line->loadMissing(['order', 'modifiers']);
@@ -65,17 +66,16 @@ class PostRecipeStock
                 continue;
             }
 
-            PosStockMovement::query()->create([
-                'property_id' => $line->property_id,
-                'pos_outlet_id' => $line->order->pos_outlet_id,
-                'pos_ingredient_id' => $ingredientId,
-                'kind' => $kind,
-                'quantity_delta' => $used->multipliedBy($sign)->toScale(4, RoundingMode::HalfUp)->__toString(),
-                'unit_cost' => $ingredients[$ingredientId]->unit_cost,
-                'reference_type' => 'pos_order_line',
-                'reference_id' => $line->id,
-                'created_at' => now(),
-            ]);
+            ($this->recordMovement)(
+                propertyId: $line->property_id,
+                outletId: $line->order->pos_outlet_id,
+                ingredientId: $ingredientId,
+                kind: $kind,
+                quantityDelta: $used->multipliedBy($sign)->toScale(4, RoundingMode::HalfUp)->__toString(),
+                unitCost: $ingredients[$ingredientId]->unit_cost,
+                referenceType: 'pos_order_line',
+                referenceId: $line->id,
+            );
         }
     }
 }

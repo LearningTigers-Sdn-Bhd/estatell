@@ -5,10 +5,13 @@ namespace App\Actions\Payments;
 use App\Actions\BookingEngine\ConfirmBookingHold;
 use App\Actions\BookingEngine\MarkBookingHoldPaid;
 use App\Actions\Concierge\RecordStayPayment;
+use App\Actions\Pos\CompleteQrOnlinePayment;
+use App\Actions\Pos\ConfirmPosDynamicQr;
 use App\Enums\GatewayPaymentStatus;
 use App\Models\GatewayEvent;
 use App\Models\GatewayPayment;
 use App\Models\GatewayRefund;
+use App\Models\PosOnlinePayment;
 use App\Notifications\LateOnlinePaymentRefunded;
 use App\Services\Notifications\MailActorResolver;
 use Illuminate\Support\Facades\Context;
@@ -30,6 +33,8 @@ class ProcessCurlecEvent
         private CompleteOnlineRefund $completeOnlineRefund,
         private FailOnlineRefund $failOnlineRefund,
         private RecordStayPayment $recordStayPayment,
+        private ConfirmPosDynamicQr $confirmPosDynamicQr,
+        private CompleteQrOnlinePayment $completeQrOnlinePayment,
     ) {}
 
     public function __invoke(GatewayEvent $event, bool $isFirstAttempt = true): bool
@@ -43,6 +48,7 @@ class ProcessCurlecEvent
             'payment.failed' => $this->paymentFailed($event),
             'refund.processed' => $this->refundProcessed($event, $isFirstAttempt),
             'refund.failed' => $this->refundFailed($event),
+            'qr_code.credited' => $this->qrCodeCredited($event),
             default => true,
         };
 
@@ -55,9 +61,25 @@ class ProcessCurlecEvent
 
     private function orderPaid(GatewayEvent $event, bool $isFirstAttempt): bool
     {
-        $payment = $this->payment($event, data_get($event->payload, 'payload.order.entity.id'));
+        $orderId = data_get($event->payload, 'payload.order.entity.id');
+        $payment = $this->payment($event, $orderId);
 
         if ($payment === null) {
+            if (is_string($orderId) && $orderId !== '') {
+                $posPayment = PosOnlinePayment::query()
+                    ->where('payment_mode', $event->mode->value)
+                    ->where('gateway_order_id', $orderId)
+                    ->first();
+
+                if ($posPayment !== null) {
+                    $paymentId = data_get($event->payload, 'payload.payment.entity.id');
+
+                    if (is_string($paymentId) && $paymentId !== '') {
+                        ($this->completeQrOnlinePayment)($event->mode, $orderId, $paymentId, $event->payload);
+                    }
+                }
+            }
+
             return true;
         }
 
@@ -106,6 +128,22 @@ class ProcessCurlecEvent
         }
 
         return true;
+    }
+
+    /**
+     * A POS dynamic DuitNow QR code received a payment from the guest's banking app.
+     */
+    private function qrCodeCredited(GatewayEvent $event): bool
+    {
+        $qrId = data_get($event->payload, 'payload.qr_code.entity.id');
+
+        if (! is_string($qrId) || $qrId === '') {
+            return true;
+        }
+
+        $paymentId = data_get($event->payload, 'payload.payment.entity.id');
+
+        return ($this->confirmPosDynamicQr)($event->mode, $qrId, is_string($paymentId) ? $paymentId : null);
     }
 
     /**

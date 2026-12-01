@@ -49,6 +49,7 @@ class SavePosCategory
                 'color_token' => $data->colorToken,
                 'sort_order' => $data->sortOrder,
                 'active' => $data->active,
+                ...($data->translations !== null ? ['translations' => $data->translations] : []),
             ]);
             $category->property_id = $property->id;
             $category->save();

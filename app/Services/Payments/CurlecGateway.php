@@ -3,6 +3,7 @@
 namespace App\Services\Payments;
 
 use App\Enums\PaymentMode;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -23,6 +24,82 @@ class CurlecGateway
     public function account(): string
     {
         return (string) config('services.curlec.account');
+    }
+
+    public function isConfigured(PaymentMode $mode): bool
+    {
+        return $this->credential($mode, 'key_id') !== '' && $this->credential($mode, 'key_secret') !== '';
+    }
+
+    /**
+     * Create an exact-amount single-use dynamic DuitNow QR code and return its provider ID and QR content/image URL.
+     *
+     * @param  array<string, string>  $notes
+     * @return array{id: string, qr_payload: string|null, qr_image_url: string|null, raw: array<string, mixed>}
+     *
+     * @throws CurlecRequestFailed
+     */
+    public function createDynamicQr(PaymentMode $mode, int $amountInSubunits, string $name, string $description, CarbonImmutable $closeBy, array $notes = []): array
+    {
+        try {
+            $response = Http::withBasicAuth($this->keyId($mode), $this->credential($mode, 'key_secret'))
+                ->acceptJson()
+                ->connectTimeout(5)
+                ->timeout(15)
+                ->post(rtrim((string) config('services.curlec.base_url'), '/').'/payments/qr_codes', [
+                    'type' => 'duitnow_qr',
+                    'name' => Str::limit($name, 80, ''),
+                    'usage' => 'single_use',
+                    'fixed_amount' => true,
+                    'payment_amount' => $amountInSubunits,
+                    'description' => Str::limit($description, 255, ''),
+                    'close_by' => $closeBy->getTimestamp(),
+                    'notes' => ['app' => 'estatell', ...$notes],
+                ]);
+        } catch (ConnectionException) {
+            throw new CurlecRequestFailed('Curlec could not be reached.');
+        }
+
+        $qrId = $response->json('id');
+
+        if (! $response->successful() || ! is_string($qrId) || $qrId === '') {
+            throw new CurlecRequestFailed('Curlec refused the dynamic QR with status '.$response->status().'.');
+        }
+
+        $raw = $response->json();
+        $payload = is_string($response->json('image_content')) && $response->json('image_content') !== ''
+            ? (string) $response->json('image_content')
+            : (is_string($response->json('qr_string')) && $response->json('qr_string') !== '' ? (string) $response->json('qr_string') : null);
+        $imageUrl = is_string($response->json('image_url')) && $response->json('image_url') !== ''
+            ? (string) $response->json('image_url')
+            : null;
+
+        return [
+            'id' => $qrId,
+            'qr_payload' => $payload,
+            'qr_image_url' => $imageUrl,
+            'raw' => is_array($raw) ? $raw : [],
+        ];
+    }
+
+    /**
+     * Close an active dynamic QR code so it can no longer be paid. Best-effort: ignores network or already-closed errors.
+     */
+    public function closeDynamicQr(PaymentMode $mode, string $qrId): void
+    {
+        if (! $this->isConfigured($mode)) {
+            return;
+        }
+
+        try {
+            Http::withBasicAuth($this->keyId($mode), $this->credential($mode, 'key_secret'))
+                ->acceptJson()
+                ->connectTimeout(5)
+                ->timeout(10)
+                ->post(rtrim((string) config('services.curlec.base_url'), '/').'/payments/qr_codes/'.rawurlencode($qrId).'/close');
+        } catch (ConnectionException) {
+            // Closing an abandoned QR is best-effort; expiry still prevents late payment.
+        }
     }
 
     /**
