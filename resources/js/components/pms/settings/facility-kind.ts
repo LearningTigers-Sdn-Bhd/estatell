@@ -2,6 +2,7 @@ import { MapIcon, Tent } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
     index as activitiesIndex,
+    kind as activitiesKind,
     reorder as activitiesReorder,
     show as activitiesShow,
     store as activitiesStore,
@@ -15,6 +16,7 @@ import {
 } from '@/routes/settings/activities/sessions';
 import {
     index as facilitiesIndex,
+    kind as facilitiesKind,
     reorder as facilitiesReorder,
     show as facilitiesShow,
     store as facilitiesStore,
@@ -41,6 +43,7 @@ export function facilityKindRoutes(kind: FacilityKind) {
               reorder: activitiesReorder,
               show: activitiesShow,
               update: activitiesUpdate,
+              kind: activitiesKind,
               sessions: {
                   index: activitySessionsIndex,
                   store: activitySessionsStore,
@@ -54,6 +57,7 @@ export function facilityKindRoutes(kind: FacilityKind) {
               reorder: facilitiesReorder,
               show: facilitiesShow,
               update: facilitiesUpdate,
+              kind: facilitiesKind,
               sessions: {
                   index: facilitySessionsIndex,
                   store: facilitySessionsStore,

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Facilities;
 
+use App\Actions\Facilities\ChangeFacilityKind;
 use App\Actions\Facilities\CreateFacility;
 use App\Actions\Facilities\ReorderFacilities;
 use App\Actions\Facilities\UpdateFacility;
@@ -12,6 +13,7 @@ use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityKind;
 use App\Enums\FacilityRateBasis;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Facilities\ChangeFacilityKindRequest;
 use App\Http\Requests\Facilities\FacilityRequest;
 use App\Http\Requests\Facilities\ReorderFacilitiesRequest;
 use App\Models\Facility;
@@ -111,6 +113,29 @@ class FacilityController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
         return back();
+    }
+
+    /**
+     * The ⋯ menu's Move to Activities or Move to Facilities. The page then opens under its new settings page.
+     */
+    public function changeKind(ChangeFacilityKindRequest $request, Property $property, Facility $facility, ChangeFacilityKind $changeFacilityKind, FacilityKind $kind): RedirectResponse
+    {
+        abort_if($facility->kind !== $kind, 404);
+
+        $newKind = $request->kind();
+
+        if (! $changeFacilityKind($request->user(), $facility, $newKind)) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Cancel or move its bookings first.')]);
+
+            return back();
+        }
+
+        $message = $newKind === FacilityKind::Activity
+            ? __(':name moved to Activities.', ['name' => $facility->name])
+            : __(':name moved to Facilities.', ['name' => $facility->name]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return to_route($newKind->settingsRouteName().'.show', [$property, $facility]);
     }
 
     public function reorder(ReorderFacilitiesRequest $request, Property $property, ReorderFacilities $reorderFacilities, FacilityKind $kind): RedirectResponse

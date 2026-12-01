@@ -427,3 +427,51 @@ test('Settings › Activities needs the feature and settings.manage', function (
     Feature::for($property)->deactivate(Facilities::class);
     $this->actingAs($owner)->get(route('settings.activities.index', $property->code))->assertNotFound();
 });
+
+test('Move to Facilities moves an activity to the end of the Facilities list and opens its page there', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    $hall = Facility::factory()->for($property)->facility()->create(['position' => 5]);
+    $onsen = Facility::factory()->for($property)->byPerson()->create(['name' => 'Public onsen', 'position' => 1]);
+    $this->actingAs($owner);
+
+    $this->put(route('settings.activities.kind', [$property->code, $onsen]), ['kind' => 'facility'])
+        ->assertRedirect(route('settings.facilities.show', [$property->code, $onsen]))
+        ->assertInertiaFlash('toast.message', 'Public onsen moved to Facilities.');
+
+    expect($onsen->refresh()->kind)->toBe(FacilityKind::Facility)
+        ->and(Facility::query()->facilities()->ordered()->pluck('id')->all())->toBe([$hall->id, $onsen->id])
+        ->and(Activity::query()->where('event', 'facility.kind_changed')->sole()->properties->only(['from', 'to'])->all())->toBe(['from' => 'activity', 'to' => 'facility']);
+});
+
+test('a facility with a live booking from today on cannot move, but past and cancelled bookings do not block', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    $walk = Facility::factory()->for($property)->byPerson()->create(['name' => 'Night Walk']);
+    $past = Event::factory()->withFolio()->create(['property_id' => $property->id, 'starts_on' => '2026-10-10', 'ends_on' => '2026-10-10']);
+    FacilityBooking::factory()->create(['event_id' => $past->id, 'facility_id' => $walk->id, 'quantity' => 4]);
+    $today = Event::factory()->withFolio()->create(['property_id' => $property->id, 'starts_on' => '2026-10-14', 'ends_on' => '2026-10-14']);
+    $booking = FacilityBooking::factory()->tentative()->create(['event_id' => $today->id, 'facility_id' => $walk->id, 'quantity' => 4]);
+    $this->actingAs($owner);
+
+    $this->put(route('settings.activities.kind', [$property->code, $walk]), ['kind' => 'facility'])
+        ->assertInertiaFlash('toast.message', 'Cancel or move its bookings first.');
+    expect($walk->refresh()->kind)->toBe(FacilityKind::Activity)
+        ->and(Activity::query()->where('event', 'facility.kind_changed')->exists())->toBeFalse();
+
+    $booking->update(['status' => FacilityBookingStatus::Cancelled]);
+    $this->put(route('settings.activities.kind', [$property->code, $walk]), ['kind' => 'facility'])
+        ->assertRedirect(route('settings.facilities.show', [$property->code, $walk]));
+    expect($walk->refresh()->kind)->toBe(FacilityKind::Facility);
+});
+
+test('the move refuses the other page, the same kind and another property', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    $safari = Facility::factory()->for($property)->activity()->create();
+    $this->actingAs($owner);
+
+    $this->put(route('settings.facilities.kind', [$property->code, $safari]), ['kind' => 'activity'])->assertNotFound();
+    $this->put(route('settings.activities.kind', [$property->code, $safari]), ['kind' => 'activity'])->assertSessionHasErrors('kind');
+    $this->put(route('settings.activities.kind', [$property->code, Facility::factory()->activity()->create()]), ['kind' => 'facility'])->assertNotFound();
+
+    expect($safari->refresh()->kind)->toBe(FacilityKind::Activity)
+        ->and(Activity::query()->where('event', 'facility.kind_changed')->exists())->toBeFalse();
+});

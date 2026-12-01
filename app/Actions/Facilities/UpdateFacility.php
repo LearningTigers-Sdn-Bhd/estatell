@@ -8,16 +8,15 @@ use App\Enums\FacilityBookedBy;
 use App\Enums\TransactionCategory;
 use App\Models\ChargeItem;
 use App\Models\Facility;
-use App\Models\FacilityBooking;
 use App\Models\User;
-use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Facilities\FacilityUpcomingBookings;
 use Illuminate\Support\Facades\DB;
 
 class UpdateFacility
 {
     public const string REFUSAL_BOOKED_BY_LOCKED = 'booked_by_locked';
 
-    public function __construct(private UpdateChargeItem $updateChargeItem, private CurrentBusinessDate $currentBusinessDate) {}
+    public function __construct(private UpdateChargeItem $updateChargeItem, private FacilityUpcomingBookings $upcomingBookings) {}
 
     /**
      * Save a facility and its charge item in one transaction. The charge item follows the name, the price (null is
@@ -35,7 +34,7 @@ class UpdateFacility
         return DB::transaction(function () use ($actor, $facility, $attributes): ?Facility {
             $facility = Facility::query()->lockForUpdate()->findOrFail($facility->id);
 
-            if ($facility->booked_by->value !== $attributes['booked_by'] && $this->hasUpcomingBookings($facility)) {
+            if ($facility->booked_by->value !== $attributes['booked_by'] && $this->upcomingBookings->exist($facility)) {
                 return null;
             }
 
@@ -88,17 +87,5 @@ class UpdateFacility
 
             return $facility;
         });
-    }
-
-    private function hasUpcomingBookings(Facility $facility): bool
-    {
-        $businessDate = $this->currentBusinessDate->date($facility->property) ?? now()->toImmutable();
-
-        return FacilityBooking::query()
-            ->where('property_id', $facility->property_id)
-            ->where('facility_id', $facility->id)
-            ->live()
-            ->whereDate('booking_date', '>=', $businessDate->toDateString())
-            ->exists();
     }
 }

@@ -87,10 +87,11 @@ Tours and trips guests join, with their guides and boats.
 
 The facility page header gets a ⋯ menu with **Move to Activities** (on a facility) or **Move to Facilities** (on an activity).
 
-- `ChangeFacilityKind` changes `kind` and logs `facility.kind_changed`.
+- `ChangeFacilityKind` changes `kind`, puts the row at the end of its new list and logs `facility.kind_changed` (from, to). There is no confirm, because nothing is lost.
 - Refused with `has_live_bookings` while the facility has a Tentative or Confirmed booking today or later: "Cancel or move its bookings first." Past bookings do not block.
 - Moving an activity to Facilities keeps its `facility_slot_crews` rows. The run sheet no longer shows them.
-- After the move, the page opens under its new Settings page.
+- After the move, the page opens under its new Settings page, with the toast "{name} moved to Facilities."
+- The live-bookings check is `FacilityUpcomingBookings`, shared with the Booked by guard of `UpdateFacility`.
 
 ## Front desk › Activities
 
@@ -162,15 +163,16 @@ A **Kind** filter (Activities, Facilities) joins the Facilities and Statuses fil
 
 ## Routes
 
-| Route                                               | Name                                    |
-| --------------------------------------------------- | --------------------------------------- |
-| `GET/POST /p/{code}/settings/activities`            | `settings.activities.index/store`       |
-| `GET/PUT /p/{code}/settings/activities/{facility}`  | `settings.activities.show/update`       |
-| `PUT /p/{code}/settings/activities/order`           | `settings.activities.reorder`           |
-| `…/settings/activities/{facility}/sessions…`        | `settings.activities.sessions.*`        |
-| `…/settings/activities/guides…`                     | `settings.activities.guides.*` (moved)  |
-| `…/settings/activities/boats…`                      | `settings.activities.boats.*` (moved)   |
-| `PUT /p/{code}/settings/facilities/{facility}/kind` | `settings.facilities.kind` (both kinds) |
+| Route                                               | Name                                   |
+| --------------------------------------------------- | -------------------------------------- |
+| `GET/POST /p/{code}/settings/activities`            | `settings.activities.index/store`      |
+| `GET/PUT /p/{code}/settings/activities/{facility}`  | `settings.activities.show/update`      |
+| `PUT /p/{code}/settings/activities/order`           | `settings.activities.reorder`          |
+| `…/settings/activities/{facility}/sessions…`        | `settings.activities.sessions.*`       |
+| `PUT /p/{code}/settings/activities/{facility}/kind` | `settings.activities.kind`             |
+| `PUT /p/{code}/settings/facilities/{facility}/kind` | `settings.facilities.kind`             |
+| `…/settings/activities/guides…`                     | `settings.activities.guides.*` (moved) |
+| `…/settings/activities/boats…`                      | `settings.activities.boats.*` (moved)  |
 
 - `settings.facilities.*` routes 404 for an activity, and `settings.activities.*` routes 404 for a facility, so each page edits only its own kind.
 - The old `settings.facilities.guides.*` and `settings.facilities.boats.*` routes go. They are settings pages, so no redirect.

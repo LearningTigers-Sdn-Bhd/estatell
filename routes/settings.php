@@ -250,6 +250,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::put('order', [FacilityController::class, 'reorder'])->defaults('kind', $kind->value)->name('reorder');
         Route::get('{facility}', [FacilityController::class, 'show'])->whereNumber('facility')->defaults('kind', $kind->value)->name('show');
         Route::put('{facility}', [FacilityController::class, 'update'])->whereNumber('facility')->defaults('kind', $kind->value)->name('update');
+        Route::put('{facility}/kind', [FacilityController::class, 'changeKind'])->whereNumber('facility')->defaults('kind', $kind->value)->name('kind');
         Route::prefix('{facility}/sessions')->whereNumber('facility')->name('sessions.')->group(function () use ($kind): void {
             Route::get('/', [FacilitySessionController::class, 'index'])->defaults('kind', $kind->value)->name('index');
             Route::post('/', [FacilitySessionController::class, 'store'])->defaults('kind', $kind->value)->name('store');
