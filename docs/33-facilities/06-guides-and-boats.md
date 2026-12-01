@@ -42,7 +42,7 @@ Front desk › **Activities** (`activities.index`, after Transfers, with the Fac
 
 ```
 Time         Activity                   Booked         Guide          Boat
-06:00–08:00  River Safari               11 / 12 people [Jamil ▾]      [Kingfisher · 10 seats ▾]   ☑
+06:00–08:00  River Safari               11 / 12 people [Jamil ▾]      [Kingfisher (10 seats) ▾]   ☑
                                         Boat seats 10
 16:00–18:00  River Safari                0 / 12 people [Not set ▾]    [Not set ▾]
 20:00–22:00  Night Walk  Other time      4 / 20 people [Rosli ▾]      [Not set ▾]                 ☑

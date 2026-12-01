@@ -47,7 +47,7 @@ class FacilityBookingsReport implements HasSections, Report
             ->when($filters->facilityKind !== null, fn (Builder $query) => $query->where('facilities.kind', $filters->facilityKind))
             ->when($filters->facilityIds !== [], fn (Builder $query) => $query->whereIn('facility_bookings.facility_id', $filters->facilityIds))
             ->when($rowKeys !== null, fn (Builder $query) => $query->whereIn('facility_bookings.id', array_map(intval(...), $rowKeys)))
-            ->with(['facility', 'folio:id,number', 'event.payerGuest', 'event.payerCompany', 'reservation.booker', 'reservation.units:id,reservation_id,status,adults,children', 'reservation.units.guests.guest', 'reservation.remarks' => fn ($query) => $query->whereIn('kind', [RemarkKind::Dietary, RemarkKind::Package])])
+            ->with(['facility', 'folio:id,number', 'event.payerGuest', 'event.payerCompany', 'reservation.booker', 'reservation.units:id,reservation_id,status,adults,children,arrival_date,departure_date', 'reservation.units.guests.guest', 'reservation.remarks' => fn ($query) => $query->whereIn('kind', [RemarkKind::Dietary, RemarkKind::Package])])
             ->orderBy('facility_bookings.booking_date')
             ->orderBy('facilities.position')
             ->orderBy('facility_bookings.starts_at')
@@ -111,6 +111,8 @@ class FacilityBookingsReport implements HasSections, Report
             fn (int $unitId): ?string => $rooms[$unitId] ?? null,
             $reservation->units->modelKeys(),
         )));
+        $liveUnits = $reservation === null ? collect() : $reservation->units
+            ->reject(fn (ReservationUnit $unit): bool => in_array($unit->status, [UnitStatus::Cancelled, UnitStatus::NoShow], true));
 
         return new FacilityBookingRow(
             key: $booking->id,
@@ -131,14 +133,20 @@ class FacilityBookingsReport implements HasSections, Report
             unit: $facility->booked_by->unit($facility->capacity),
             counts: $booking->status !== FacilityBookingStatus::Cancelled,
             crew: $crew === [] ? null : implode(' · ', $crew),
-            party: $reservation === null ? null : $this->guestParty->line(
-                $reservation->units->reject(fn (ReservationUnit $unit): bool => in_array($unit->status, [UnitStatus::Cancelled, UnitStatus::NoShow], true)),
-                $booking->booking_date,
-                $reservation->booker,
-            ),
+            party: $reservation === null ? null : $this->guestParty->line($liveUnits, $booking->booking_date, $reservation->booker),
             package: $reservation?->remarks->firstWhere('kind', RemarkKind::Package)?->body,
             reservationId: $reservation?->id,
             eventId: $event?->id,
+            reference: $event !== null ? $event->number : (string) $reservation?->reference,
+            rooms: $roomList === [] ? null : implode(', ', $roomList),
+            children: $booking->children,
+            private: $booking->private,
+            bookingNotes: $booking->notes,
+            payer: $event === null ? null : ($event->payerCompany->name ?? $event->payerGuest->full_name ?? null),
+            stayFrom: $event !== null ? $event->starts_on->toDateString() : $liveUnits->min(fn (ReservationUnit $unit): string => $unit->arrival_date->toDateString()),
+            stayTo: $event !== null ? $event->ends_on->toDateString() : $liveUnits->max(fn (ReservationUnit $unit): string => $unit->departure_date->toDateString()),
+            inHouse: $liveUnits->contains(fn (ReservationUnit $unit): bool => $unit->status === UnitStatus::CheckedIn),
+            eventNotes: $event === null || blank($event->notes) ? null : $event->notes,
         );
     }
 }

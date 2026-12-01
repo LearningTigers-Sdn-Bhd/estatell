@@ -121,7 +121,7 @@ export default function ActivityCalendar({
         label:
             boat.seats === null
                 ? boat.name
-                : `${boat.name} · ${boat.seats} seats`,
+                : `${boat.name} (${boat.seats} seats)`,
         active: boat.active,
     }));
     const [storedHidden, setHidden] = useHiddenActivities();

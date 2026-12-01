@@ -1,9 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
-import { ListChecks, Plus, Printer } from 'lucide-react';
+import { Baby, ListChecks, Plus, Printer, UserRound } from 'lucide-react';
 import { useRef } from 'react';
 import { ActivityCrewCell } from '@/components/pms/facilities/activity-crew-cell';
 import type { CrewItem } from '@/components/pms/facilities/activity-crew-cell';
 import { StatusBadge } from '@/components/pms/status-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Sheet,
@@ -14,6 +15,15 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableFooter,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { show as eventShow } from '@/routes/events';
 import { facilityBookings, pdf } from '@/routes/reports';
 import { show as reservationShow } from '@/routes/reservations';
@@ -32,17 +42,66 @@ function dayLabel(date: string): string {
     });
 }
 
-/** "11 / 12 people · 8 from rooms · 3 non-room", leaving out a part that is 0. */
+/** "4 of 25 people booked, 3 from rooms and 1 non-room." as a plain sentence, with no middle dots. */
 function placesLine(session: Session): string {
-    const { slot } = session;
+    const { slot, fromRooms, nonRoom } = session;
 
-    return [
-        `${slot.booked} / ${slot.capacity} ${slot.unit}`,
-        session.fromRooms > 0 ? `${session.fromRooms} from rooms` : null,
-        session.nonRoom > 0 ? `${session.nonRoom} non-room` : null,
-    ]
-        .filter(Boolean)
-        .join(' · ');
+    if (slot.booked === 0) {
+        return `No one booked yet. ${slot.capacity} places open.`;
+    }
+
+    const booked = `${slot.booked} of ${slot.capacity} ${slot.unit} booked`;
+
+    if (slot.booked > slot.capacity) {
+        return `${booked}, ${slot.booked - slot.capacity} over.`;
+    }
+
+    if (nonRoom === 0) {
+        return `${booked}, all from rooms.`;
+    }
+
+    if (fromRooms === 0) {
+        return `${booked}, all non-room.`;
+    }
+
+    return `${booked}, ${fromRooms} from rooms and ${nonRoom} non-room.`;
+}
+
+/** "29 Nov – 3 Dec", or "1 – 2 Dec" inside one month, for `Y-m-d` dates. */
+function stayLabel(from: string, to: string): string {
+    const format = (date: string, options: Intl.DateTimeFormatOptions) =>
+        new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
+            ...options,
+            timeZone: 'UTC',
+        });
+    const end = format(to, { day: 'numeric', month: 'short' });
+
+    if (from === to) {
+        return end;
+    }
+
+    return from.slice(0, 7) === to.slice(0, 7)
+        ? `${format(from, { day: 'numeric' })} – ${end}`
+        : `${format(from, { day: 'numeric', month: 'short' })} – ${end}`;
+}
+
+/** Adults and children as icons with counts: the Pax cell and the total row. */
+function Pax({ adults, children }: { adults: number; children: number }) {
+    return (
+        <span
+            className="inline-flex items-center gap-3 tabular-nums"
+            aria-label={`${adults} adults, ${children} children`}
+        >
+            <span className="inline-flex items-center gap-1">
+                <UserRound className="size-4 text-muted-foreground" />
+                {adults}
+            </span>
+            <span className="inline-flex items-center gap-1">
+                <Baby className="size-4 text-muted-foreground" />
+                {children}
+            </span>
+        </span>
+    );
 }
 
 function BookingRow({ row }: { row: Row }) {
@@ -52,45 +111,78 @@ function BookingRow({ row }: { row: Row }) {
             : row.eventId !== null
               ? eventShow.url({ event: row.eventId })
               : null;
-    const remarks = [
-        row.dietary ? `Dietary: ${row.dietary}` : null,
-        row.package ? `Package: ${row.package}` : null,
-    ].filter(Boolean);
+    const isEvent = row.eventId !== null;
+    // The party line joins people with " · ": one person a line here.
+    const party = row.party ? row.party.split(' · ') : [];
 
     return (
-        <li className="flex flex-col gap-1 py-3">
-            <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-col">
+        <TableRow className="align-top">
+            <TableCell>
+                <div className="flex flex-col items-start gap-1">
                     {href ? (
                         <Link
                             href={href}
-                            className="truncate font-medium hover:underline"
+                            className="font-medium hover:underline"
                         >
                             {row.owner}
                         </Link>
                     ) : (
-                        <span className="truncate font-medium">
-                            {row.owner}
+                        <span className="font-medium">{row.owner}</span>
+                    )}
+                    <span className="text-muted-foreground">
+                        {row.bookingNumber}
+                    </span>
+                    {row.private && <Badge variant="outline">Private</Badge>}
+                </div>
+            </TableCell>
+            <TableCell>
+                {isEvent ? (
+                    <Badge variant="outline">Non-room</Badge>
+                ) : row.rooms === null ? (
+                    <span className="text-muted-foreground">No room yet</span>
+                ) : (
+                    `${row.rooms.includes(',') ? 'Rooms' : 'Room'} ${row.rooms}`
+                )}
+            </TableCell>
+            <TableCell>
+                <div className="flex flex-col gap-1">
+                    {party.map((person) => (
+                        <span key={person}>{person}</span>
+                    ))}
+                </div>
+            </TableCell>
+            <TableCell>
+                <Pax adults={row.adults} children={row.children} />
+            </TableCell>
+            <TableCell className="tabular-nums">{row.phone ?? '—'}</TableCell>
+            <TableCell>
+                <div className="flex flex-col gap-1">
+                    <span className="tabular-nums">
+                        {row.stayFrom && row.stayTo
+                            ? stayLabel(row.stayFrom, row.stayTo)
+                            : '—'}
+                    </span>
+                    {row.inHouse && (
+                        <span className="text-muted-foreground">In house</span>
+                    )}
+                </div>
+            </TableCell>
+            <TableCell className="max-w-64 min-w-48 whitespace-normal">
+                <div className="flex flex-col gap-1">
+                    {row.notes && <span>{row.notes}</span>}
+                    {row.eventNotes && <span>Event: {row.eventNotes}</span>}
+                    {row.dietary && (
+                        <span className="text-warning">
+                            Dietary: {row.dietary}
                         </span>
                     )}
-                    <span className="text-sm text-muted-foreground">
-                        {row.ref}
-                        {row.phone && ` · ${row.phone}`}
-                    </span>
+                    {row.package && <span>Package: {row.package}</span>}
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
-                    <span className="tabular-nums">{row.quantity}</span>
-                    <StatusBadge status={row.status} />
-                </div>
-            </div>
-            {row.party && (
-                <p className="text-sm text-muted-foreground">{row.party}</p>
-            )}
-            {row.notes && <p className="text-sm">{row.notes}</p>}
-            {remarks.length > 0 && (
-                <p className="text-sm text-warning">{remarks.join(' · ')}</p>
-            )}
-        </li>
+            </TableCell>
+            <TableCell>
+                <StatusBadge status={row.status} />
+            </TableCell>
+        </TableRow>
     );
 }
 
@@ -133,7 +225,7 @@ export function ActivitySessionSheet({
 
     return (
         <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-            <SheetContent className="data-[side=right]:sm:max-w-lg">
+            <SheetContent className="data-[side=right]:sm:max-w-3xl">
                 {!loading && (slot === null || session === null) ? (
                     <SheetHeader>
                         <SheetTitle>Session not found</SheetTitle>
@@ -247,11 +339,56 @@ export function ActivitySessionSheet({
                                     No one has booked this session yet.
                                 </p>
                             ) : (
-                                <ul className="flex flex-col divide-y">
-                                    {session.rows.map((row) => (
-                                        <BookingRow key={row.id} row={row} />
-                                    ))}
-                                </ul>
+                                <div className="rounded-lg border">
+                                    <Table className="min-w-max">
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Booking</TableHead>
+                                                <TableHead>Type</TableHead>
+                                                <TableHead>Party</TableHead>
+                                                <TableHead>Pax</TableHead>
+                                                <TableHead>Phone</TableHead>
+                                                <TableHead>Stay</TableHead>
+                                                <TableHead>Remarks</TableHead>
+                                                <TableHead>Status</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {session.rows.map((row) => (
+                                                <BookingRow
+                                                    key={row.id}
+                                                    row={row}
+                                                />
+                                            ))}
+                                        </TableBody>
+                                        <TableFooter>
+                                            <TableRow>
+                                                <TableCell
+                                                    colSpan={3}
+                                                    className="font-medium"
+                                                >
+                                                    Total
+                                                </TableCell>
+                                                <TableCell colSpan={5}>
+                                                    <Pax
+                                                        adults={session.rows.reduce(
+                                                            (sum, row) =>
+                                                                sum +
+                                                                row.adults,
+                                                            0,
+                                                        )}
+                                                        children={session.rows.reduce(
+                                                            (sum, row) =>
+                                                                sum +
+                                                                row.children,
+                                                            0,
+                                                        )}
+                                                    />
+                                                </TableCell>
+                                            </TableRow>
+                                        </TableFooter>
+                                    </Table>
+                                </div>
                             )}
                         </div>
 

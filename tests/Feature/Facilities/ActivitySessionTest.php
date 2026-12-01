@@ -51,7 +51,8 @@ function activitySessionProp(array $setup, string $session): ?array
 
 test('the Session Sheet lists the live bookings of one session, with the places from rooms and from events', function () {
     $setup = activitySessionSetup();
-    $guest = facilityReportBooking($setup, $setup['walk'], false, ['quantity' => 2, 'notes' => 'Pick up at the jetty']);
+    $guest = facilityReportBooking($setup, $setup['walk'], false, ['quantity' => 2, 'children' => 1, 'private' => true, 'notes' => 'Pick up at the jetty']);
+    $setup['event']->update(['notes' => 'Group leader pays on arrival']);
     $group = facilityReportBooking($setup, $setup['walk'], true, ['quantity' => 15, 'status' => FacilityBookingStatus::Tentative]);
     facilityReportBooking($setup, $setup['walk'], true, ['quantity' => 5, 'status' => FacilityBookingStatus::Cancelled]);
     facilityReportBooking($setup, $setup['walk'], true, ['starts_at' => '18:00', 'ends_at' => '20:00']);
@@ -68,16 +69,37 @@ test('the Session Sheet lists the live bookings of one session, with the places 
         ->and($session['nonRoom'])->toBe(15)
         ->and(collect($session['rows'])->pluck('id')->all())->toBe([$guest->id, $group->id])
         ->and($session['rows'][0])->toMatchArray([
-            'ref' => '12',
-            'quantity' => 2,
+            'bookingNumber' => $setup['reservation']->reference,
+            'rooms' => '12',
+            'adults' => 1,
+            'children' => 1,
+            'stayFrom' => '2026-10-14',
+            'stayTo' => '2026-10-16',
+            'inHouse' => false,
+            'private' => true,
             'notes' => 'Pick up at the jetty',
+            'eventNotes' => null,
             'dietary' => 'No pork',
             'package' => 'TK01 - Sandakan Nature Tours',
             'reservationId' => $setup['reservation']->id,
             'eventId' => null,
         ])
         ->and($session['rows'][0])->not->toHaveKeys(['amount', 'folio'])
-        ->and($session['rows'][1])->toMatchArray(['owner' => 'Borneo Trails group', 'dietary' => null, 'package' => null, 'reservationId' => null, 'eventId' => $setup['event']->id]);
+        ->and($session['rows'][1])->toMatchArray([
+            'owner' => 'Borneo Trails group',
+            'bookingNumber' => $setup['event']->number,
+            'rooms' => null,
+            'party' => $setup['event']->payerGuest->full_name,
+            'adults' => 15,
+            'children' => 0,
+            'stayFrom' => '2026-10-15',
+            'stayTo' => '2026-10-15',
+            'eventNotes' => 'Group leader pays on arrival',
+            'dietary' => null,
+            'package' => null,
+            'reservationId' => null,
+            'eventId' => $setup['event']->id,
+        ]);
 });
 
 test('an empty session opens with no rows, and the page sends no session without the key', function () {
