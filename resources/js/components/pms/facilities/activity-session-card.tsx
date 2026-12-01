@@ -87,7 +87,7 @@ export function ActivitySessionCard({
             aria-label={`${slot.facility}, ${dayLabel(slot.date)} ${slot.startsAt}, ${slot.booked} of ${slot.capacity} ${slot.unit}${warnings.length > 0 ? `, ${warnings.join(', ')}` : ''}`}
             className={cn(
                 'relative isolate flex w-full flex-col gap-0.5 overflow-hidden rounded-lg border bg-card p-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
-                toneClasses && ['bg-background pt-3', toneClasses.border],
+                toneClasses && ['bg-background', toneClasses.border],
                 slot.bookings === 0 && 'text-muted-foreground',
             )}
         >
