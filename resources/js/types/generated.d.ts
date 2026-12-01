@@ -5559,6 +5559,7 @@ otaChannelName: string | null,
 isSystem: boolean,
 isActive: boolean,
 usedCount: number,
+openCount: number,
 };
 export type CancelAllPreviewData = {
 rows: {
@@ -5885,6 +5886,7 @@ export type MarketSegmentData = {
 id: number,
 name: string,
 active: boolean,
+openBookings: number,
 };
 export type MoveTargetData = {
 rowKey: string,

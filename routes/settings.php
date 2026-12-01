@@ -468,6 +468,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::get('/', [MarketSegmentController::class, 'index'])->name('index');
         Route::post('/', [MarketSegmentController::class, 'store'])->name('store');
         Route::put('{marketSegment}', [MarketSegmentController::class, 'update'])->name('update');
+        Route::delete('{marketSegment}', [MarketSegmentController::class, 'destroy'])->name('destroy');
     });
 
     Route::prefix('discounts')->name('discounts.')->middleware('can:'.PermissionEnum::SettingsManage->value)->scopeBindings()->group(function () {

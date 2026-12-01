@@ -19,9 +19,13 @@ class BookingSourceRowData extends Data
         public bool $isSystem,
         public bool $isActive,
         public int $usedCount,
+        public int $openCount = 0,
     ) {}
 
-    public static function fromModel(BookingSource $source, int $usedCount): self
+    /**
+     * `usedCount` counts every booking that has the source; `openCount` the Confirmed and In house ones, which block Delete.
+     */
+    public static function fromModel(BookingSource $source, int $usedCount, int $openCount = 0): self
     {
         return new self(
             id: $source->id,
@@ -32,6 +36,7 @@ class BookingSourceRowData extends Data
             isSystem: $source->is_system,
             isActive: $source->is_active,
             usedCount: $usedCount,
+            openCount: $openCount,
         );
     }
 }

@@ -17,6 +17,7 @@ use App\Models\RoomType;
 use App\Models\User;
 use App\Services\Platform\HotelFacingCauser;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Spatie\Activitylog\Models\Activity;
@@ -271,6 +272,7 @@ class ReservationActivityLog
         }
 
         return $model::query()
+            ->withoutGlobalScope(SoftDeletingScope::class)
             ->where('property_id', $reservation->property_id)
             ->whereIn('id', $ids)
             ->pluck($column, 'id')

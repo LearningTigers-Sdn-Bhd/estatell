@@ -92,11 +92,13 @@ class Reservation extends Model
     }
 
     /**
+     * The source, deleted or not: a deleted source stays on its bookings.
+     *
      * @return BelongsTo<BookingSource, $this>
      */
     public function bookingSource(): BelongsTo
     {
-        return $this->belongsTo(BookingSource::class);
+        return $this->belongsTo(BookingSource::class)->withTrashed();
     }
 
     /**
@@ -132,11 +134,13 @@ class Reservation extends Model
     }
 
     /**
+     * The segment, deleted or not: a deleted segment stays on its bookings.
+     *
      * @return BelongsTo<MarketSegment, $this>
      */
     public function marketSegment(): BelongsTo
     {
-        return $this->belongsTo(MarketSegment::class);
+        return $this->belongsTo(MarketSegment::class)->withTrashed();
     }
 
     /**

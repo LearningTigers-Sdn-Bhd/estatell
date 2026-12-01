@@ -31,13 +31,14 @@ class BookingSourceController extends Controller
     public function index(Property $property, BookingSourceUsage $usage): Response
     {
         $counts = $usage->counts($property);
+        $openCounts = $usage->openCounts($property);
 
         return Inertia::render('settings/booking-sources/index', [
             'sources' => $property->bookingSources()
                 ->with('otaChannel')
                 ->ordered()
                 ->get()
-                ->map(fn (BookingSource $source): BookingSourceRowData => BookingSourceRowData::fromModel($source, $counts[$source->id] ?? 0))
+                ->map(fn (BookingSource $source): BookingSourceRowData => BookingSourceRowData::fromModel($source, $counts[$source->id] ?? 0, $openCounts[$source->id] ?? 0))
                 ->all(),
             'types' => BookingSourceType::options(),
             'channels' => OtaChannel::query()
@@ -85,7 +86,9 @@ class BookingSourceController extends Controller
     {
         Inertia::flash('toast', $deleteBookingSource($request->user(), $bookingSource)
             ? ['type' => 'success', 'message' => __(':name deleted.', ['name' => $bookingSource->name])]
-            : ['type' => 'error', 'message' => __(':name cannot be deleted. Turn it off with Available instead.', ['name' => $bookingSource->name])]);
+            : ['type' => 'error', 'message' => $bookingSource->is_system
+                ? __(':name cannot be deleted. Turn it off with Available instead.', ['name' => $bookingSource->name])
+                : __(':name is used by open bookings. Turn it off with Available instead.', ['name' => $bookingSource->name])]);
 
         return to_route('settings.booking-sources.index', $property);
     }

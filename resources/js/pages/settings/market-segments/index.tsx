@@ -1,11 +1,27 @@
-import { Head, router } from '@inertiajs/react';
-import { ChartPie, Plus } from 'lucide-react';
+import { Form, Head, router } from '@inertiajs/react';
+import { ChartPie, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { PageHeader } from '@/components/pms/page-header';
 import { MarketSegmentDialog } from '@/components/pms/settings/market-segment-dialog';
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import {
     Table,
@@ -15,7 +31,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { index, update } from '@/routes/settings/market-segments';
+import { destroy, index, update } from '@/routes/settings/market-segments';
 
 type Segment = App.Data.Reservations.MarketSegmentData;
 
@@ -28,6 +44,7 @@ export default function MarketSegmentsIndex({
         undefined,
     );
     const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
+    const [deleting, setDeleting] = useState<Segment | null>(null);
 
     const toggleActive = (segment: Segment, active: boolean) => {
         const setToggling = (toggling: boolean) =>
@@ -126,15 +143,43 @@ export default function MarketSegmentsIndex({
                                                     Inactive
                                                 </Badge>
                                             )}
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() =>
-                                                    setEditing(segment)
-                                                }
-                                            >
-                                                Edit
-                                            </Button>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger
+                                                    render={
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon-sm"
+                                                            aria-label={`Actions for ${segment.name}`}
+                                                        />
+                                                    }
+                                                >
+                                                    <MoreHorizontal />
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end">
+                                                    <DropdownMenuItem
+                                                        onClick={() =>
+                                                            setEditing(segment)
+                                                        }
+                                                    >
+                                                        <Pencil />
+                                                        Edit
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem
+                                                        variant="destructive"
+                                                        disabled={
+                                                            segment.openBookings >
+                                                            0
+                                                        }
+                                                        onClick={() =>
+                                                            setDeleting(segment)
+                                                        }
+                                                    >
+                                                        <Trash2 />
+                                                        Delete
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
                                         </div>
                                     </TableCell>
                                 </TableRow>
@@ -149,6 +194,55 @@ export default function MarketSegmentsIndex({
                 onOpenChange={(open) => !open && setEditing(undefined)}
                 segment={editing ?? null}
             />
+
+            <AlertDialog
+                open={deleting !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDeleting(null);
+                    }
+                }}
+            >
+                <AlertDialogContent>
+                    {deleting && (
+                        <Form
+                            {...destroy.form({ marketSegment: deleting.id })}
+                            options={{ preserveScroll: true }}
+                            onSuccess={() => setDeleting(null)}
+                        >
+                            {({ processing }) => (
+                                <>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>
+                                            Delete {deleting.name}?
+                                        </AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            It leaves this list and the booking
+                                            form. Past bookings keep it.
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>
+                                            Cancel
+                                        </AlertDialogCancel>
+                                        <Button
+                                            type="submit"
+                                            variant="destructive"
+                                            disabled={processing}
+                                            focusableWhenDisabled
+                                        >
+                                            {processing && (
+                                                <Spinner data-icon="inline-start" />
+                                            )}
+                                            Delete market segment
+                                        </Button>
+                                    </AlertDialogFooter>
+                                </>
+                            )}
+                        </Form>
+                    )}
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     );
 }

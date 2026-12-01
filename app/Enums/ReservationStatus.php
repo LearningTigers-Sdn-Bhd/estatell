@@ -51,6 +51,16 @@ enum ReservationStatus: string
         };
     }
 
+    /**
+     * The statuses of a booking that is still running: Confirmed and In house.
+     *
+     * @return list<string>
+     */
+    public static function openCases(): array
+    {
+        return [self::Confirmed->value, self::InHouse->value];
+    }
+
     public function label(): string
     {
         return match ($this) {
