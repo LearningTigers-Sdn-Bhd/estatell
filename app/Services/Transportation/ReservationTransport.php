@@ -91,6 +91,10 @@ class ReservationTransport
      */
     public function routes(Property $property, array $modes = [TransportMode::Road]): array
     {
+        if ($modes === []) {
+            return [];
+        }
+
         return array_values(TransportRoute::query()
             ->where('property_id', $property->id)
             ->whereIn('mode', array_map(fn (TransportMode $mode): string => $mode->value, $modes))
