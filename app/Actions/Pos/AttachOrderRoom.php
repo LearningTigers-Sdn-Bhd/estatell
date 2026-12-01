@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  */
 class AttachOrderRoom
 {
+    public function __construct(private RecalculatePosOrder $recalculate) {}
+
     public function __invoke(User $actor, Property $property, PosOrder $order, ?ReservationUnit $unit): PosActionResult
     {
         return DB::transaction(function () use ($actor, $property, $order, $unit): PosActionResult {
@@ -45,6 +47,10 @@ class AttachOrderRoom
             }
 
             $order->forceFill(['reservation_unit_id' => $unit?->id])->save();
+            $order->unsetRelation('reservationUnit');
+
+            // ponytail: a refusal here (missing nationality) leaves the old figures; settlement prices again and says why.
+            ($this->recalculate)($order);
 
             activity()->performedOn($order)->causedBy($actor)->event('pos.order_room_linked')
                 ->withProperties(['property_id' => $property->id, 'reservation_unit_id' => $unit?->id])

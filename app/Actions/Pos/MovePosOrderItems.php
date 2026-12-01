@@ -77,7 +77,7 @@ class MovePosOrderItems
             return PosActionResult::refused('outlet_mismatch');
         }
 
-        if ($orders->contains(fn (PosOrder $order): bool => $order->discounts()->exists())) {
+        if ($orders->contains(fn (PosOrder $order): bool => $order->discounts()->whereNull('pos_promotion_id')->exists())) {
             return PosActionResult::refused('order_has_discounts');
         }
 

@@ -26,6 +26,7 @@ use App\Models\PosOrderPayment;
 use App\Models\PosOutlet;
 use App\Models\Property;
 use App\Services\Pos\PosFinanceSummary;
+use App\Services\Pos\UnappliedPosPayments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,6 +58,8 @@ class PosOrderReceiptController extends Controller
         return Inertia::render('finance/pos-orders/index', [
             'currency' => CurrencyData::forProperty($property),
             'summary' => $summary,
+            'unapplied' => app(UnappliedPosPayments::class)->for($property),
+            'canResolveUnapplied' => $request->user()->can(PermissionEnum::PosRefund->value),
             'orders' => PosOrderRowData::collect($orders->through(PosOrderRowData::fromModel(...)), PaginatedDataCollection::class),
             'outlets' => PosOutlet::query()->where('property_id', $property->id)->where('pos_enabled', true)->orderBy('name')->get(['id', 'name']),
             'filters' => $request->only(['outlet', 'status', 'from', 'to', 'q']),
@@ -104,6 +107,12 @@ class PosOrderReceiptController extends Controller
     public function refund(RefundPosOrderRequest $request, Property $property, int $order, RefundPosOrder $refundPosOrder): RedirectResponse
     {
         $original = PosOrder::query()->where('property_id', $property->id)->findOrFail($order);
+        if ($original->outlet->require_dual_control) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('This outlet needs a second person to approve a refund. Refund it at the register with a manager PIN.')]);
+
+            return back();
+        }
+
         $lines = array_values(array_map(fn (array $row): PosRefundLineInputData => new PosRefundLineInputData((int) $row['order_line_id'], (int) $row['quantity'], (bool) ($row['return_stock'] ?? false), (bool) ($row['restore_meal_entitlement'] ?? false)), $request->validated('lines')));
         $result = $refundPosOrder($request->user(), $property, $original, $lines, (string) $request->validated('reason'), (string) ($request->validated('client_uuid') ?? Str::uuid()), $request->user());
         $this->toast($result->refusal, __('Refund recorded.'));

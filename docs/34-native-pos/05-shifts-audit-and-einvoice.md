@@ -78,7 +78,7 @@ stateDiagram-v2
     - Live `expected_cash` is hidden from anyone without `pos.reports` (`pos.view` does NOT expose expected cash).
     - `cash_payments = SUM(amount + rounding_adjustment)` where `direction = In`, `tender_type = Cash`, `status = Captured`.
     - `cash_refunds = SUM(amount + rounding_adjustment)` where `direction = Out`, `tender_type = Cash`, `status = Captured`.
-    - `expected_cash = opening_cash + cash_payments - cash_refunds + paid_in - paid_out`.
+    - `expected_cash = opening_cash + cash_payments - cash_refunds + paid_in - paid_out`. `cash_payments` includes cash tips, which stay in the drawer.
     - Cashier submits `counted_cash` (`SubmitBlindCount`, `recount_count = 1`) while shift remains in `ClosingControl`. If variance exceeds tolerance, manager enters PIN (`pos.reports`) to allow one recount (`recount_count = 2`, both logged).
     - `FinalizeCloseShift` acquires **`OpenPosBusinessDate` (`status === Open`, NOT `CurrentBusinessDate::date()` which returns `Auditing`!)**, stamps `closed_business_date`, freezes `z_report_snapshot`, and moves to `Closed`.
 

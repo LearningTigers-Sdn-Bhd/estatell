@@ -7,6 +7,7 @@ use App\Actions\Folio\PostPrecalculatedCharge;
 use App\Data\Pos\PosTenderInputData;
 use App\Enums\DocumentType;
 use App\Enums\PosDynamicQrStatus;
+use App\Enums\PosKitchenStatus;
 use App\Enums\PosOrderStatus;
 use App\Enums\PosPaymentDirection;
 use App\Enums\PosPaymentStatus;
@@ -77,6 +78,7 @@ class SettlePosOrder
         private PostPrecalculatedCharge $postPrecalculatedCharge,
         private RedeemMeal $redeemMeal,
         private BumpCfdVersion $bumpCfdVersion,
+        private AlertUnappliedPosPayments $alertUnapplied,
     ) {}
 
     /**
@@ -86,6 +88,21 @@ class SettlePosOrder
     {
         try {
             $result = DB::transaction(fn (): PosActionResult => $this->settle($actor, $property, $order, $tenders, $guestSigned, $mealConfirmed, $limitApprover));
+
+            // The refusal wrote nothing, so price the check again here and the register shows what is now due.
+            if ($result->refusal === 'promo_limit_reached_repriced') {
+                DB::transaction(function () use ($property, $order): void {
+                    $open = PosOrder::query()->where('property_id', $property->id)->where('status', PosOrderStatus::Open->value)->lockForUpdate()->find($order->id);
+
+                    if ($open !== null) {
+                        ($this->recalculate)($open);
+                    }
+                });
+            }
+
+            if (! $result->isRefused() && ! $result->replayed && $result->model instanceof PosOrder) {
+                ($this->alertUnapplied)($result->model, 'duitnow');
+            }
 
             if (! $result->isRefused() && $result->model instanceof PosOrder) {
                 $registerId = $result->model->shift?->pos_register_id;
@@ -139,6 +156,14 @@ class SettlePosOrder
             return PosActionResult::refused('shift_not_open');
         }
 
+        // Locked until this sale commits, so two checks cannot both take the last use of a promotion.
+        $promotionIds = $order->discounts()->whereNotNull('pos_promotion_id')->pluck('pos_promotion_id')->all();
+
+        if (PosPromotion::query()->where('property_id', $property->id)->whereIn('id', $promotionIds)->orderBy('id')->lockForUpdate()->get()
+            ->contains(fn (PosPromotion $promotion): bool => $promotion->usage_limit !== null && $promotion->usage_count >= $promotion->usage_limit)) {
+            return PosActionResult::refused('promo_limit_reached_repriced');
+        }
+
         $priced = ($this->recalculate)($order);
 
         if ($priced->isRefused()) {
@@ -146,6 +171,8 @@ class SettlePosOrder
         }
 
         if ($order->pay_first_qr_session_id === null) {
+            // A held course is paid for, so it must reach the kitchen too.
+            $order->lines()->where('kitchen_status', PosKitchenStatus::Held->value)->update(['kitchen_status' => PosKitchenStatus::Draft->value]);
             ($this->fireOrderLines)($actor, $property, $order);
         }
 
@@ -307,8 +334,7 @@ class SettlePosOrder
                         return false;
                     }
 
-                    return $qr->amount === $payment->amount
-                        || ($payment->reference !== null && in_array($payment->reference, [$qr->gateway_payment_id, $qr->provider_qr_id], true));
+                    return $qr->amount === $payment->amount;
                 });
 
                 if ($matchedQr !== null) {
@@ -332,7 +358,8 @@ class SettlePosOrder
                 $payment->payment_method_id = $this->paymentMethodFor($outletId, $tender);
 
                 if ($tender->tenderType === PosTenderType::Cash) {
-                    $due = BigDecimal::of($payment->amount);
+                    // A cash tip stays in the drawer, so it is taken from the cash handed over.
+                    $due = BigDecimal::of($payment->amount)->plus($tip);
 
                     if (! $adjusted) {
                         $payment->rounding_adjustment = $adjustment;

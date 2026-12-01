@@ -150,7 +150,7 @@ class SyncOfflinePosOrders
                 throw new PosRefusedException('amount_required');
             }
 
-            return new PosTenderInputData($type, $amount, paymentMethodId: $methodId, tenderedAmount: $tender['tendered_amount'] ?? ($type === PosTenderType::Cash ? $amount : null));
+            return new PosTenderInputData($type, $amount, paymentMethodId: $methodId, tenderedAmount: $tender['tendered_amount'] ?? null);
         }, $order['tenders']);
 
         $settled = ($this->settlePosOrder)($actor, $property, $posOrder->refresh(), $tenders);

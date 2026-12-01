@@ -5,6 +5,7 @@ namespace App\Services\Pos;
 use App\Models\PosItem;
 use App\Models\PosMenuSchedule;
 use App\Models\PosOutlet;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Closure;
 
@@ -21,7 +22,8 @@ class PosMenuAvailability
      */
     public function checker(PosOutlet $outlet, ?CarbonInterface $now = null): Closure
     {
-        $now ??= now();
+        $timeZone = $outlet->loadMissing('property.settings')->property->settings->time_zone ?: 'Asia/Kuala_Lumpur';
+        $now = CarbonImmutable::instance($now ?? now())->setTimezone($timeZone);
         $named = ['item' => [], 'category' => []];
         $open = ['item' => [], 'category' => []];
 

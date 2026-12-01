@@ -2,10 +2,12 @@
 
 use App\Actions\Payments\ProcessCurlecEvent;
 use App\Actions\Pos\BatchCreatePosTables;
+use App\Actions\Pos\CompleteQrOnlinePayment;
 use App\Actions\Pos\CreatePosOrder;
 use App\Actions\Pos\IssueRoomQrSession;
 use App\Actions\Pos\IssueTableQrSession;
 use App\Actions\Pos\SavePosFloor;
+use App\Actions\Pos\SettlePosOrder;
 use App\Actions\Pos\StartQrOnlinePayment;
 use App\Enums\PaymentMode;
 use App\Enums\PosKitchenStatus;
@@ -24,8 +26,11 @@ use App\Models\PosOutletPaymentMethod;
 use App\Models\PosQrSession;
 use App\Models\PosTable;
 use App\Models\UnitGuest;
+use App\Notifications\PosPaymentUnapplied;
+use App\Services\Pos\UnappliedPosPayments;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -239,4 +244,56 @@ it('supports Room QR online self-payment after room PIN verification and refuses
     $secondOrder = app(CreatePosOrder::class)($s['manager'], $s['property'], $s['shift'], $s['dineIn'], (string) Str::uuid(), 1, $s['unit'])->model;
     posAddLine($s, $secondOrder, $s['steak']);
     expect(app(StartQrOnlinePayment::class)($roomSession, $s['outlet'])->refusal)->toBe('qr_online_payment_disabled');
+});
+
+/** An open pay-later table check with one steak and a started online payment for its total. */
+function posStartedOnlinePayment(array $s): PosOnlinePayment
+{
+    $s['outlet']->forceFill(['operation_mode' => PosOperationMode::PayLater])->save();
+    $session = app(IssueTableQrSession::class)($s['manager'], $s['property'], $s['table'])->model;
+    test()->post(route('qr.table.orders', $session->token), ['lines' => [['variant_id' => $s['steak']->id, 'quantity' => 1]]]);
+    Http::fake(['https://api.curlec.test/v1/orders' => Http::response(['id' => 'order_unapplied'], 200)]);
+
+    return app(StartQrOnlinePayment::class)($session->fresh())->model;
+}
+
+it('flags money Curlec took for a bill that changed, and tells staff once', function () {
+    Notification::fake();
+    $s = posQrOnlinePaySetup();
+    $payment = posStartedOnlinePayment($s);
+    posAddLine($s, $payment->order, $s['mocha']);
+
+    $complete = fn () => app(CompleteQrOnlinePayment::class)(PaymentMode::Live, 'order_unapplied', 'pay_late');
+
+    expect($complete()->refusal)->toBe('online_payment_unapplied')
+        ->and($complete()->refusal)->toBe('online_payment_unapplied')
+        ->and($payment->refresh()->status)->toBe(PosOnlinePaymentStatus::Unapplied)
+        ->and($payment->order->refresh()->status)->toBe(PosOrderStatus::Open);
+    Notification::assertSentToTimes($s['manager'], PosPaymentUnapplied::class, 1);
+});
+
+it('flags a second payment for a bill already paid another way, and lets finance mark it handled', function () {
+    Notification::fake();
+    $s = posQrOnlinePaySetup();
+    $payment = posStartedOnlinePayment($s);
+    $order = $payment->order;
+    app(SettlePosOrder::class)($s['manager'], $s['property'], $order, [posCard((string) $order->grand_total)]);
+
+    expect(app(CompleteQrOnlinePayment::class)(PaymentMode::Live, 'order_unapplied', 'pay_double')->refusal)->toBe('online_payment_unapplied')
+        ->and(app(UnappliedPosPayments::class)->for($s['property']))->toHaveCount(1);
+
+    $this->actingAs($s['manager'])->post(route('finance.pos-unapplied.resolve', [$s['property']->code, 'online', $payment->id]), ['note' => 'Refunded in Curlec'])->assertRedirect();
+
+    expect($payment->refresh()->status)->toBe(PosOnlinePaymentStatus::Resolved)
+        ->and(app(UnappliedPosPayments::class)->for($s['property']))->toBe([]);
+});
+
+it('keeps a payment applied when the webhook follows the callback', function () {
+    $s = posQrOnlinePaySetup();
+    $payment = posStartedOnlinePayment($s);
+    $complete = fn () => app(CompleteQrOnlinePayment::class)(PaymentMode::Live, 'order_unapplied', 'pay_once');
+
+    expect($complete()->isRefused())->toBeFalse()
+        ->and($complete()->isRefused())->toBeFalse()
+        ->and($payment->refresh()->status)->toBe(PosOnlinePaymentStatus::Paid);
 });

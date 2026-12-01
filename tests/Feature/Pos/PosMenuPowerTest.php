@@ -63,14 +63,14 @@ it('sells a scheduled item only inside its window and keeps it off the menu outs
 
     $names = fn () => collect(app(OutletMenuSnapshot::class)($s['outlet'])['categories'])->flatMap(fn (array $category) => collect($category['items'])->pluck('name'))->all();
 
-    Carbon::setTestNow('2026-11-25 08:30:00');
+    Carbon::setTestNow(Carbon::parse('2026-11-25 08:30:00', $s['property']->settings->time_zone));
     expect($names())->toContain('Iced Mocha')->and(app(AddOrderLine::class)($s['manager'], $s['property'], $order, new PosOrderLineInputData(variantId: $s['mocha']->id))->isRefused())->toBeFalse();
 
-    Carbon::setTestNow('2026-11-25 14:00:00');
+    Carbon::setTestNow(Carbon::parse('2026-11-25 14:00:00', $s['property']->settings->time_zone));
     expect($names())->not->toContain('Iced Mocha')->and($names())->toContain('Steak')
         ->and(app(AddOrderLine::class)($s['manager'], $s['property'], $order, new PosOrderLineInputData(variantId: $s['mocha']->id))->refusal)->toBe('item_not_scheduled');
 
-    Carbon::setTestNow('2026-11-28 08:30:00');
+    Carbon::setTestNow(Carbon::parse('2026-11-28 08:30:00', $s['property']->settings->time_zone));
     expect($names())->not->toContain('Iced Mocha');
 });
 
@@ -78,7 +78,7 @@ it('runs a schedule past midnight on the day it started', function () {
     $s = posOrderSetup();
     app(SavePosMenuSchedule::class)($s['manager'], $s['property'], $s['outlet'], null, new PosMenuScheduleInputData('Late bar', 16, '22:00', '02:00', itemIds: [$s['mocha']->pos_item_id]));
 
-    $sellable = fn (string $at) => app(PosMenuAvailability::class)->sellable($s['outlet'], $s['mocha']->item, Carbon::parse($at));
+    $sellable = fn (string $at) => app(PosMenuAvailability::class)->sellable($s['outlet'], $s['mocha']->item, Carbon::parse($at, $s['property']->settings->time_zone));
 
     expect($sellable('2026-11-27 23:00:00'))->toBeTrue()
         ->and($sellable('2026-11-28 01:00:00'))->toBeTrue()

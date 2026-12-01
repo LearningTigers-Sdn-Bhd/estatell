@@ -123,6 +123,7 @@ class RefundPosOrder
             return PosActionResult::refused('shift_not_open');
         }
 
+        $inputs = $this->withComboParts($original, $inputs);
         $plan = $this->plan($original, $inputs);
 
         if (is_string($plan)) {
@@ -154,6 +155,29 @@ class RefundPosOrder
         $refund->forceFill(['order_note' => $reason])->save();
 
         return PosActionResult::saved($refund->refresh());
+    }
+
+    /**
+     * A combo comes back whole: each part not named in the request joins it, with the same quantity and stock choice.
+     *
+     * @param  list<PosRefundLineInputData>  $inputs
+     * @return list<PosRefundLineInputData>
+     */
+    private function withComboParts(PosOrder $original, array $inputs): array
+    {
+        $named = array_map(fn (PosRefundLineInputData $input): int => $input->orderLineId, $inputs);
+        $parts = $original->lines()->whereIn('parent_combo_line_id', $named)->whereNotIn('id', $named)->where('kitchen_status', '!=', PosKitchenStatus::Voided->value)->orderBy('id')->get();
+
+        foreach ($parts as $part) {
+            $parent = array_find($inputs, fn (PosRefundLineInputData $input): bool => $input->orderLineId === $part->parent_combo_line_id);
+            $quantity = min($parent->quantity ?? 0, $this->units($part) - $this->refundedQuantity($part));
+
+            if ($parent !== null && $quantity > 0) {
+                $inputs[] = new PosRefundLineInputData($part->id, $quantity, $parent->returnStock);
+            }
+        }
+
+        return $inputs;
     }
 
     private function shift(Property $property, PosOrder $original, ?PosShift $shift): ?PosShift

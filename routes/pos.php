@@ -33,6 +33,7 @@ use App\Http\Controllers\Pos\PosStaffSettingsController;
 use App\Http\Controllers\Pos\PosTableQrController;
 use App\Http\Controllers\Pos\PosTerminalDeviceController;
 use App\Http\Controllers\Pos\PosTerminalModeController;
+use App\Http\Controllers\Pos\PosUnappliedPaymentController;
 use App\Http\Middleware\KeepInertiaFlash;
 use Illuminate\Support\Facades\Route;
 
@@ -161,6 +162,7 @@ Route::middleware('pos')->group(function () {
         Route::get('pos-shifts', [PosShiftReportController::class, 'index'])->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.index');
         Route::get('pos-shifts/{shift}', [PosShiftReportController::class, 'show'])->whereNumber('shift')->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.show');
         Route::get('pos-shifts/{shift}/export', [PosShiftReportController::class, 'export'])->whereNumber('shift')->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.export');
+        Route::post('pos-unapplied/{type}/{payment}/resolve', PosUnappliedPaymentController::class)->whereIn('type', ['online', 'duitnow'])->whereNumber('payment')->middleware('can:'.PermissionEnum::PosRefund->value)->name('pos-unapplied.resolve');
         Route::post('pos-payments/{payment}/verify', [PosPaymentVerificationController::class, 'verify'])->whereNumber('payment')->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-payments.verify');
     });
 
