@@ -31,11 +31,11 @@ export const NO_LEGS: LegChoices = {
     road: { in: NO_TRANSFER, out: NO_TRANSFER },
 };
 
-/** In is road then boat (airport, jetty, island); Out is boat then road. Same as `SetTransportLegs::travelOrder()`. */
-export const TRAVEL_ORDER: Record<LegDirection, LegMode[]> = {
-    in: ['road', 'boat'],
-    out: ['boat', 'road'],
-};
+/**
+ * The order of the legs in each booking form panel: Boat then Transfer, in and out, so the rows line up across the
+ * panels. Saving still sets the legs in travel order (`SetTransportLegs::travelOrder()`).
+ */
+export const FORM_ORDER: LegMode[] = ['boat', 'road'];
 
 /** One leg of the booking request, with the Transport tab's field names. */
 export type LegPayload = {

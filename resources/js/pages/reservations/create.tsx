@@ -1540,6 +1540,10 @@ export default function ReservationCreate({
                                                     in: data.arrival_time,
                                                     out: data.departure_time,
                                                 }}
+                                                stayDates={{
+                                                    in: data.arrival_date,
+                                                    out: data.departure_date,
+                                                }}
                                                 seats={{
                                                     in: boatInSeats,
                                                     out: boatOutSeats,

@@ -106,27 +106,25 @@ The reservation page's **Transport** tab (`reservations.transport`, `transportat
 
 ## Booking form
 
-The staff booking form (New booking and Walk-in), the company portal and Add unit. Both forms pick the legs in two columns, **In** and **Out**, each in travel order. One component (`TransportLegsField` and `transport-legs.ts`, in `components/pms/reservations/`) serves both forms.
+The staff booking form (New booking and Walk-in), the company portal and Add unit. Both forms pick the legs in two panels, **In** and **Out**, each with Boat then Transfer so the rows line up. One component (`TransportLegsField` and `transport-legs.ts`, in `components/pms/reservations/`) serves both forms.
 
 ```
-┌─ Stay ─────────────────────────────────────────────────────────────────────────┐
-│ Arrival [12 Oct 2026] [14:00]     3 nights     Departure [15 Oct 2026] [12:00] │
-│                                                                                │
-│ In                                     Out                                     │
-│ ────────────────────────────────────── ─────────────────────────────────────── │
-│ 🚐 Transfer                            ⛴ Boat                                  │
-│ [Airport to jetty · Shared ▾]          [Charter ▾]                             │
-│   Shared · RM 40.00 per guest          Route [Terminal Feri Menumbok ▾]        │
-│ Pick-up [07:30] Flight [AK 6231]         RM 600.00 per trip                    │
-│ Bags [2]                               Note [              ]                   │
-│                                                                                │
-│ ⛴ Boat                                 🚐 Transfer                             │
-│ [Scheduled · 09:00 Menumbok → 09:45 ▾] [No transfer ▾]                         │
-│   12 of 20 seats left                                                          │
-└────────────────────────────────────────────────────────────────────────────────┘
+Arrival [12 Oct 2026] [14:00]      3 nights      Departure [15 Oct 2026] [12:00]
+
+In · Arrival Mon 12 Oct                  Out · Departure Thu 15 Oct
+┌──────────────────────────────────────┐ ┌──────────────────────────────────────┐
+│ ⛴ Boat      [09:00 → 09:45 ▾]        │ │ ⛴ Boat      [Charter ▾]              │
+│              12 of 20 seats left     │ │              Route [Menumbok ▾]      │
+├──────────────────────────────────────┤ │              RM 600.00 per trip      │
+│ 🚐 Transfer  [Airport to jetty ▾]     │ │              Note [            ]     │
+│              Pick-up  Flight  Bags   │ ├──────────────────────────────────────┤
+│              [07:30]  [AK 6231] [2]  │ │ 🚐 Transfer  [No transfer ▾]          │
+└──────────────────────────────────────┘ └──────────────────────────────────────┘
 ```
 
-- In is road then boat; Out is boat then road. A mode the property does not use has no row. On a phone the columns stack, In first.
+- Each panel is a bordered, muted box with one row per leg. The row's icon and name sit on the left; the pick and its details sit on the right. On a phone the name goes above the pick.
+- The heading names the stay date the direction belongs to (Arrival or Departure). The portal has no dates (`stayDates` left out), so it shows only In and Out.
+- Both panels show Boat then Transfer. Saving still sets the legs in travel order (In: road then boat; Out: boat then road). A mode the property does not use has no row. On a phone the panels stack, In first.
 - Seats are counted for the form's dates. A scheduled boat fills and locks the Stay time. Pick-up starts at the arrival time less the route's drive (In) or the departure time (Out). A Private transfer with several rooms says it is charged per room.
 - A charter shows **Route** when the property has more than one boat route, with the route's charter price under it. With one boat route the price shows under the Boat select. Without a picked route the server takes the one that serves the direction, else refuses with "Pick an available route."
 - On the staff form a charter or own boat takes the Stay row time (In: arrival, Out: departure), so it has no Time field of its own.

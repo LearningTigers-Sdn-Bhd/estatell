@@ -9,7 +9,7 @@ import {
 } from '@/components/pms/reservations/boat-trips';
 import {
     legError,
-    TRAVEL_ORDER,
+    FORM_ORDER,
     type BoatLegChoice,
     type LegChoices,
     type LegDirection,
@@ -29,6 +29,7 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { formatBusinessDay } from '@/lib/business-date';
 
 type Route = App.Data.Transfers.TransferRouteData;
 
@@ -55,6 +56,8 @@ type Props = {
      * boat then asks for its Boat time, and Pick-up starts empty.
      */
     stayTimes: Record<LegDirection, string> | null;
+    /** The arrival (in) and departure (out) dates, shown beside each heading. Left out on the portal. */
+    stayDates?: Record<LegDirection, string>;
     /** The seats taken on each departure. Left out on the portal: the agent does not see them. */
     seats?: Record<LegDirection, LegSeats>;
     /** This booking's guests, for the over-seats warning only. */
@@ -69,14 +72,19 @@ type Props = {
 
 const DIRECTION_LABEL: Record<LegDirection, string> = { in: 'In', out: 'Out' };
 
+const DATE_LABEL: Record<LegDirection, string> = {
+    in: 'Arrival',
+    out: 'Departure',
+};
+
 const NO_SEATS: Record<LegDirection, LegSeats> = {
     in: { seats: {}, cancelled: [], loaded: false },
     out: { seats: {}, cancelled: [], loaded: false },
 };
 
 /**
- * The Transport block of a new booking: the legs In and Out in two columns, each in travel order (In: road then boat;
- * Out: boat then road). A mode the property does not use has no row. The legs are set on every room.
+ * The Transport block of a new booking: the legs In and Out in two panels, each with Boat then Transfer so the rows
+ * line up. Each leg is one row: its label on the left, its pick and details on the right. A mode the property does not use has no row. The legs are set on every room.
  * See docs/24-transportation/06-legs.md#booking-form.
  */
 export function TransportLegsField({
@@ -88,6 +96,7 @@ export function TransportLegsField({
     routes,
     currency,
     stayTimes,
+    stayDates,
     seats = NO_SEATS,
     bookingSeats = 0,
     rooms = 0,
@@ -106,93 +115,120 @@ export function TransportLegsField({
                 <section
                     key={direction}
                     aria-labelledby={`${id}-${direction}`}
-                    className="flex flex-col gap-4"
+                    className="flex flex-col gap-2"
                 >
                     <h3
                         id={`${id}-${direction}`}
-                        className="border-b pb-2 text-sm font-medium"
+                        className="text-sm font-medium"
                     >
                         {DIRECTION_LABEL[direction]}
-                    </h3>
-                    {TRAVEL_ORDER[direction]
-                        .filter((mode) => hasMode[mode])
-                        .map((mode) =>
-                            mode === 'boat' ? (
-                                <BoatLeg
-                                    key={mode}
-                                    id={`${id}-boat-${direction}`}
-                                    value={legs.boat[direction]}
-                                    onChange={(choice) =>
-                                        onChange({
-                                            ...legs,
-                                            boat: {
-                                                ...legs.boat,
-                                                [direction]: choice,
-                                            },
-                                        })
-                                    }
-                                    departures={departures.filter(
-                                        (departure) =>
-                                            departure.direction === direction,
+                        {stayDates !== undefined &&
+                            stayDates[direction] !== '' && (
+                                <span className="font-normal text-muted-foreground">
+                                    {' · '}
+                                    {DATE_LABEL[direction]}{' '}
+                                    {formatBusinessDay(
+                                        stayDates[direction],
+                                        'short',
                                     )}
-                                    routes={boatRoutes}
-                                    currency={currency}
-                                    seats={seats[direction]}
-                                    bookingSeats={bookingSeats}
-                                    asksTime={stayTimes === null}
-                                    error={legError(errors, 'boat', direction)}
-                                    routeError={
-                                        errors[
-                                            `legs.boat.${direction}.transport_route_id`
-                                        ]
-                                    }
-                                    timeError={
-                                        errors[`legs.boat.${direction}.time`]
-                                    }
-                                />
-                            ) : (
-                                <RoadLeg
-                                    key={mode}
-                                    id={`${id}-road-${direction}`}
-                                    direction={direction}
-                                    value={legs.road[direction]}
-                                    onChange={(choice) =>
-                                        onChange({
-                                            ...legs,
-                                            road: {
-                                                ...legs.road,
-                                                [direction]: choice,
-                                            },
-                                        })
-                                    }
-                                    routes={roadRoutes}
-                                    currency={currency}
-                                    stayTime={stayTimes?.[direction] ?? ''}
-                                    rooms={rooms}
-                                    errors={errors}
-                                />
-                            ),
+                                </span>
+                            )}
+                    </h3>
+                    <div className="flex flex-col divide-y rounded-lg border bg-muted/30">
+                        {FORM_ORDER.filter((mode) => hasMode[mode]).map(
+                            (mode) =>
+                                mode === 'boat' ? (
+                                    <BoatLeg
+                                        key={mode}
+                                        id={`${id}-boat-${direction}`}
+                                        value={legs.boat[direction]}
+                                        onChange={(choice) =>
+                                            onChange({
+                                                ...legs,
+                                                boat: {
+                                                    ...legs.boat,
+                                                    [direction]: choice,
+                                                },
+                                            })
+                                        }
+                                        departures={departures.filter(
+                                            (departure) =>
+                                                departure.direction ===
+                                                direction,
+                                        )}
+                                        routes={boatRoutes}
+                                        currency={currency}
+                                        seats={seats[direction]}
+                                        bookingSeats={bookingSeats}
+                                        asksTime={stayTimes === null}
+                                        error={legError(
+                                            errors,
+                                            'boat',
+                                            direction,
+                                        )}
+                                        routeError={
+                                            errors[
+                                                `legs.boat.${direction}.transport_route_id`
+                                            ]
+                                        }
+                                        timeError={
+                                            errors[
+                                                `legs.boat.${direction}.time`
+                                            ]
+                                        }
+                                    />
+                                ) : (
+                                    <RoadLeg
+                                        key={mode}
+                                        id={`${id}-road-${direction}`}
+                                        direction={direction}
+                                        value={legs.road[direction]}
+                                        onChange={(choice) =>
+                                            onChange({
+                                                ...legs,
+                                                road: {
+                                                    ...legs.road,
+                                                    [direction]: choice,
+                                                },
+                                            })
+                                        }
+                                        routes={roadRoutes}
+                                        currency={currency}
+                                        stayTime={stayTimes?.[direction] ?? ''}
+                                        rooms={rooms}
+                                        errors={errors}
+                                    />
+                                ),
                         )}
+                    </div>
                 </section>
             ))}
         </div>
     );
 }
 
-function LegLabel({
+/**
+ * One leg in a panel: the mode's icon and name on the left (above on a phone), the pick and its details on the right.
+ */
+function LegRow({
     htmlFor,
     mode,
+    children,
 }: {
     htmlFor: string;
     mode: 'boat' | 'road';
+    children: React.ReactNode;
 }) {
     const Icon = mode === 'boat' ? Ship : Bus;
 
     return (
-        <FieldLabel htmlFor={htmlFor}>
-            <Icon aria-hidden className="text-muted-foreground" />
-            {mode === 'boat' ? 'Boat' : 'Transfer'}
-        </FieldLabel>
+        <div className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:gap-3">
+            <FieldLabel htmlFor={htmlFor} className="w-24 shrink-0 sm:h-8">
+                <Icon aria-hidden className="size-3.5 text-muted-foreground" />
+                {mode === 'boat' ? 'Boat' : 'Transfer'}
+            </FieldLabel>
+            <div className="flex min-w-0 flex-1 flex-col gap-3">{children}</div>
+        </div>
     );
 }
 
@@ -251,9 +287,8 @@ function BoatLeg({
             : routes.find((route) => String(route.id) === value.route);
 
     return (
-        <div className="flex flex-col gap-3">
+        <LegRow htmlFor={id} mode="boat">
             <Field data-invalid={!!error}>
-                <LegLabel htmlFor={id} mode="boat" />
                 <EnumSelect
                     id={id}
                     aria-label="Boat"
@@ -332,7 +367,7 @@ function BoatLeg({
                     />
                 </Field>
             )}
-        </div>
+        </LegRow>
     );
 }
 
@@ -388,9 +423,8 @@ function RoadLeg({
     }
 
     return (
-        <div className="flex flex-col gap-3">
+        <LegRow htmlFor={id} mode="road">
             <Field data-invalid={!!error}>
-                <LegLabel htmlFor={id} mode="road" />
                 <EnumSelect
                     id={id}
                     aria-label="Transfer"
@@ -464,6 +498,6 @@ function RoadLeg({
                     </Field>
                 </div>
             )}
-        </div>
+        </LegRow>
     );
 }
