@@ -395,7 +395,7 @@ export function ActivitySessionSheet({
                             )}
                         </div>
 
-                        <SheetFooter className="flex-row flex-wrap justify-between gap-2">
+                        <SheetFooter className="flex-row flex-wrap justify-between gap-2 border-t bg-muted/50">
                             {canBook ? (
                                 <Button
                                     type="button"
