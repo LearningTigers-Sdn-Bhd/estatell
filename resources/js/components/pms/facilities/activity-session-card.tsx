@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react';
+import { Package, TriangleAlert, Users } from 'lucide-react';
 import type { CrewItem } from '@/components/pms/facilities/activity-crew-cell';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -56,6 +56,7 @@ export function ActivitySessionCard({
         boats.find((boat) => boat.id === slot.boatId)?.label.split(' · ')[0],
     ].filter(Boolean);
     const warnings = sessionWarnings(slot);
+    const UnitIcon = slot.bookedBy === 'person' ? Users : Package;
 
     return (
         <button
@@ -80,11 +81,12 @@ export function ActivitySessionCard({
             )}
             <span
                 className={cn(
-                    'tabular-nums',
+                    'flex items-center gap-1 tabular-nums',
                     (over || full) && 'font-medium text-warning',
                 )}
             >
-                {slot.booked} / {slot.capacity} {slot.unit}
+                <UnitIcon aria-hidden className="size-3.5 shrink-0" />
+                {slot.booked} / {slot.capacity}
                 {full && ' · Full'}
             </span>
             {crew.length > 0 && (

@@ -2,13 +2,14 @@
 
 namespace App\Data\Facilities;
 
+use App\Enums\FacilityBookedBy;
 use Spatie\LaravelData\Data;
 
 /**
  * One session of the Activity Calendar: an activity on `date` (`Y-m-d`) at one time, with the places its Tentative and
- * Confirmed bookings take, and its guide and boat. `startsAt` and `endsAt` are `H:i`. `needsGuide` and `needsBoat` are
- * the activity's settings, which decide the picks and warnings. `boatSeats` is the picked boat's seats, so the page can
- * warn when more people are booked than the boat holds.
+ * Confirmed bookings take, and its guide and boat. `startsAt` and `endsAt` are `H:i`. `bookedBy` picks the week card's
+ * people or item icon. `needsGuide` and `needsBoat` are the activity's settings, which decide the picks and warnings.
+ * `boatSeats` is the picked boat's seats, so the page can warn when more people are booked than the boat holds.
  */
 class ActivitySlotData extends Data
 {
@@ -22,6 +23,7 @@ class ActivitySlotData extends Data
         public int $bookings,
         public int $capacity,
         public string $unit,
+        public FacilityBookedBy $bookedBy,
         public bool $isSession,
         public bool $needsGuide,
         public bool $needsBoat,

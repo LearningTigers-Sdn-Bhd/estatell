@@ -64,6 +64,7 @@ class ActivityRunSheet
                         bookings: $time['bookings'],
                         capacity: $facility->capacity,
                         unit: $facility->booked_by->unit($facility->capacity),
+                        bookedBy: $facility->booked_by,
                         isSession: $time['session'],
                         needsGuide: $facility->needs_guide,
                         needsBoat: $facility->needs_boat,
