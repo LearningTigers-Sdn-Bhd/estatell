@@ -19,14 +19,17 @@ use App\Models\Property;
 use App\Services\Facilities\ActivityRunSheet;
 use App\Services\Facilities\ActivitySessionBookings;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Property\PrintedPdf;
 use App\Services\Property\PropertyToday;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * The Activity Calendar: every activity session of the week (Monday to Sunday) that holds `?date=`, with its places
@@ -90,6 +93,20 @@ class ActivityRunSheetController extends Controller
                 ->map(fn (FacilityBoat $boat): FacilityBoatData => FacilityBoatData::fromModel($boat))
                 ->all(),
         ]);
+    }
+
+    /**
+     * The Session Sheet's Print: the session's bookings with the Sheet's columns, on one landscape page. A key that is no
+     * session is a 404. See docs/33-facilities/07-activities.md#session-sheet.
+     */
+    public function sessionPdf(Request $request, Property $property, ActivitySessionBookings $sessionBookings, PrintedPdf $printedPdf): HttpResponse
+    {
+        $validated = $request->validate(['session' => ['required', 'string', 'max:40']]);
+        $session = $sessionBookings->forKey($property, $validated['session']) ?? abort(404);
+
+        return $printedPdf
+            ->make($property, 'pdf.activity-session', [...$sessionBookings->printHeading($property, $session), 'session' => $session], 'landscape')
+            ->stream(Str::slug($session->slot->facility.' '.$session->slot->date.' '.$session->slot->startsAt).'.pdf');
     }
 
     public function assign(AssignFacilitySlotCrewRequest $request, Property $property, Facility $facility, AssignFacilitySlotCrew $assign): RedirectResponse

@@ -1,6 +1,5 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { Baby, ListChecks, Plus, Printer, UserRound } from 'lucide-react';
-import { useRef } from 'react';
 import { ActivityCrewCell } from '@/components/pms/facilities/activity-crew-cell';
 import type { CrewItem } from '@/components/pms/facilities/activity-crew-cell';
 import { StatusBadge } from '@/components/pms/status-badge';
@@ -25,7 +24,8 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { show as eventShow } from '@/routes/events';
-import { facilityBookings, pdf } from '@/routes/reports';
+import { sessionPdf } from '@/routes/activities';
+import { facilityBookings } from '@/routes/reports';
 import { show as reservationShow } from '@/routes/reservations';
 
 type Session = App.Data.Facilities.ActivitySessionData;
@@ -219,8 +219,6 @@ export function ActivitySessionSheet({
     onBook: (slot: Slot) => void;
     onClose: () => void;
 }) {
-    const { csrfToken } = usePage().props;
-    const printRef = useRef<HTMLFormElement>(null);
     const slot = session?.slot ?? null;
 
     return (
@@ -407,16 +405,21 @@ export function ActivitySessionSheet({
                             {canViewList && (
                                 <div className="flex gap-2">
                                     {session.rows.length > 0 && (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            onClick={() =>
-                                                printRef.current?.submit()
-                                            }
+                                        <a
+                                            href={sessionPdf.url(undefined, {
+                                                query: {
+                                                    session: `${slot.facilityId}.${slot.date}.${slot.startsAt}-${slot.endsAt}`,
+                                                },
+                                            })}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className={buttonVariants({
+                                                variant: 'outline',
+                                            })}
                                         >
                                             <Printer data-icon="inline-start" />
                                             Print
-                                        </Button>
+                                        </a>
                                     )}
                                     <Link
                                         href={facilityBookings.url(undefined, {
@@ -439,43 +442,6 @@ export function ActivitySessionSheet({
                                 </div>
                             )}
                         </SheetFooter>
-
-                        {canViewList && (
-                            <form
-                                ref={printRef}
-                                method="post"
-                                action={pdf.url({
-                                    report: 'facility-bookings',
-                                })}
-                                target="_blank"
-                                hidden
-                            >
-                                <input
-                                    type="hidden"
-                                    name="_token"
-                                    value={csrfToken}
-                                />
-                                <input
-                                    type="hidden"
-                                    name="from"
-                                    value={slot.date}
-                                />
-                                <input
-                                    type="hidden"
-                                    name="to"
-                                    value={slot.date}
-                                />
-                                <input type="hidden" name="sort" value="date" />
-                                {session.rows.map((row) => (
-                                    <input
-                                        key={row.id}
-                                        type="hidden"
-                                        name="rowKeys[]"
-                                        value={String(row.id)}
-                                    />
-                                ))}
-                            </form>
-                        )}
                     </>
                 )}
             </SheetContent>

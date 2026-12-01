@@ -8,6 +8,7 @@ use App\Models\Facility;
 use App\Models\FacilitySession;
 use App\Models\ReservationRemark;
 use App\Models\User;
+use App\Services\Facilities\ActivitySessionBookings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -170,4 +171,35 @@ test('the Session Sheet costs the same number of queries however many bookings i
     }
 
     expect($count())->toBe($few);
+});
+
+test('Print gives the session as a PDF, with reports.view, and a key that is no session is a 404', function () {
+    $setup = activitySessionSetup();
+    facilityReportBooking($setup, $setup['walk'], false);
+    $url = fn (string $key): string => route('activities.session-pdf', [$setup['property']->code, 'session' => $key]);
+    $key = "{$setup['walk']->id}.2026-10-15.20:00-22:00";
+
+    $this->actingAs($setup['owner'])->get($url($key))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+    $this->get($url("{$setup['walk']->id}.2026-10-15.09:00-10:00"))->assertNotFound();
+    $this->get(route('activities.session-pdf', $setup['property']->code))->assertSessionHasErrors('session');
+
+    $this->actingAs(User::factory()->for($setup['property'])->withPermissions([PermissionEnum::FrontDeskView])->create())
+        ->get($url($key))
+        ->assertForbidden();
+});
+
+test('the printed session has the Sheet columns, the crew, the sentence and the pax totals', function () {
+    $setup = activitySessionSetup();
+    facilityReportBooking($setup, $setup['walk'], false, ['quantity' => 3, 'children' => 1, 'notes' => 'Pick up at the jetty']);
+    facilityReportBooking($setup, $setup['walk'], true, ['quantity' => 2]);
+    $sessionBookings = app(ActivitySessionBookings::class);
+    $session = $sessionBookings->forKey($setup['property'], "{$setup['walk']->id}.2026-10-15.20:00-22:00");
+
+    $heading = $sessionBookings->printHeading($setup['property'], $session);
+    $html = view('pdf.activity-session', [...$heading, 'session' => $session])->render();
+
+    expect($heading['description'])->toBe('5 of '.$setup['walk']->capacity.' people booked, 3 from rooms and 2 non-room.')
+        ->and($html)->toContain('Booking', 'Type', 'Party', 'Pax', 'Stay', 'Remarks', 'Room 12', 'Non-room', 'A2 C1', 'A4 C1', 'Pick up at the jetty', '14 – 16 Oct');
 });
