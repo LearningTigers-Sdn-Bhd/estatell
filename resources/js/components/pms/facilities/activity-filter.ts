@@ -4,30 +4,37 @@ const STORAGE_KEY = 'activity-calendar.hidden';
 
 /**
  * The hidden ids that still name an activity on the list. An id of a deleted or moved activity is dropped, so it never
- * counts as hidden.
+ * counts as hidden. A list that would hide every activity hides none, so the calendar is never blank by choice.
  */
-export function knownHidden(activityIds: string[], hidden: number[]): number[] {
-    return hidden.filter((id) => activityIds.includes(String(id)));
-}
+export function knownHidden(activityIds: number[], hidden: number[]): number[] {
+    const known = hidden.filter((id) => activityIds.includes(id));
 
-/** The chips of the filter: every activity that is not hidden. */
-export function shownActivities(
-    activityIds: string[],
-    hidden: number[],
-): string[] {
-    return activityIds.filter((id) => !hidden.includes(Number(id)));
+    return known.length === activityIds.length ? [] : known;
 }
 
 /**
- * The hidden ids after the chips change. No chip left means show all, as on the report filters, so the calendar is never
- * blank by accident. Only hidden ids are kept, so an activity added later shows.
+ * The hidden ids after showing or hiding some activities, or null when the change would hide every activity. Only
+ * hidden ids are kept, so an activity added later shows.
  */
-export function hiddenAfter(activityIds: string[], shown: string[]): number[] {
-    if (shown.length === 0) {
-        return [];
-    }
+export function hiddenAfter(
+    activityIds: number[],
+    hidden: number[],
+    changed: number[],
+    show: boolean,
+): number[] | null {
+    const next = show
+        ? hidden.filter((id) => !changed.includes(id))
+        : [...new Set([...hidden, ...changed])];
 
-    return activityIds.filter((id) => !shown.includes(id)).map(Number);
+    return activityIds.every((id) => next.includes(id)) ? null : next;
+}
+
+/** Whether an activity name matches the picker's search: every word, in any order, ignoring case. */
+export function matchesSearch(name: string, search: string): boolean {
+    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    const haystack = name.toLowerCase();
+
+    return words.every((word) => haystack.includes(word));
 }
 
 function stored(): number[] {

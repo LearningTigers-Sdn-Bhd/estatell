@@ -112,14 +112,42 @@ Front desk › Overview › **Activity Calendar** (`activities.index`, icon `cal
 ### Activity filter
 
 ```
-Activities [River Safari ✕] [Night Walk ✕] [Bilit Ox-Bow Lake ✕]   ⌄     Show all
+Activities
+┌──────────────────────────────────────────────────────┬─────────┐
+│ [River Safari ✕] [Night Walk ✕] [Bilit Ox-Bow ✕]     │ + Add   │
+└──────────────────────────────────────────────────────┴─────────┘
+2 activities hidden · Show all
 ```
 
-- A `MultiCombobox` under the header, shown when the property has more than one activity. Its chips are the activities on view; removing a chip hides that activity in the Week and Day views and in the header summary. The list is the `activities` prop: every activity (available or not, with or without sessions), in settings order.
+- Under the header, shown when the property has more than one activity (`ActivityFilterField`). An input group holds the **shown** activities as chips, with **+ Add** as its end addon. With nothing hidden it reads "All activities".
+- **✕ on a chip** hides that activity at once. The last chip has no ✕, so something always shows.
+- Under the field, while something is hidden: "2 activities hidden · Show all".
+- **+ Add** opens the picker (`ActivityPickerSheet`), a Sheet from the right like Bookinglayer's Inventory panel, without its type, category, tag, location and sort filters (every row is an activity of one property):
+
+```
+┌ Activities ──────────────────────────────────────────────── ✕ ┐
+│ [🔍 Search activities                                       ] │
+│ ┌───┬───────────────────────────────────┬────────────────────┐│
+│ │ ☑ │ Activity                          │ Sessions           ││
+│ ├───┼───────────────────────────────────┼────────────────────┤│
+│ │ ☑ │ River Safari                      │ 06:00–08:00        ││
+│ │   │                                   │ 16:00–18:00        ││
+│ │ ☐ │ Labuk Bay Proboscis [⊘ Unavailable]│ 11:00–12:00       ││
+│ │ ☐ │ Public onsen                      │ 06:00–06:30 … +30  ││
+│ │ ☐ │ Private boat                      │ Any time           ││
+│ └───┴───────────────────────────────────┴────────────────────┘│
+│ 2 of 9 shown                                                  │
+│ [Show all]                                           [Done]   │
+└───────────────────────────────────────────────────────────────┘
+```
+
+- **Activity**: the name, and for an activity turned off an outline badge with the `CircleOff` icon and "Unavailable" (neutral, not a warning).
+- **Sessions**: start–end outline badges, at most two, then a **+N** badge whose tooltip lists the rest, like the Sessions column on Settings › Activities. "Any time" when there are none.
+- A tick **applies at once** and the calendar updates behind the Sheet; **Done** only closes it. Clicking a row toggles it. The header tick shows or hides the rows that match the search. A change that would hide every activity is refused (the last ticked row is disabled: "At least one activity shows.").
+- **Search** matches every word of the name, in any order, ignoring case.
+- The list is the `activities` prop (`ActivityFilterOptionData`: id, name, available, sessions): every activity in settings order, with or without sessions, in one eager-loaded query.
 - It filters the loaded week, so it makes no request.
-- **Remembered in this browser** (`localStorage` key `activity-calendar.hidden`, `useHiddenActivities`), like the reservation tabs' All / Grouped choice, so each desk or tablet keeps its own view (decided by the owner on 2026-12-01). It is not saved on the user account.
-- It stores the **hidden** ids, so an activity added later shows. An id that is no longer an activity is ignored.
-- Removing every chip shows every activity, as on the report filters. **Show all** shows while something is hidden, and the summary ends with "2 activities hidden".
+- **Remembered in this browser** (`localStorage` key `activity-calendar.hidden`, `useHiddenActivities`), like the reservation tabs' All / Grouped choice, so each desk or tablet keeps its own view (decided by the owner on 2026-12-01). It is not saved on the user account. It stores the **hidden** ids, so an activity added later shows. An id that is no longer an activity is ignored, and a stored list that would hide every activity hides none.
 - The Session Sheet and a `?session=` link open whatever the filter hides.
 
 ### Week view

@@ -1,24 +1,29 @@
 import { expect, test } from 'vite-plus/test';
-import { hiddenAfter, knownHidden, shownActivities } from './activity-filter';
+import { hiddenAfter, knownHidden, matchesSearch } from './activity-filter';
 
-const ids = ['3', '5', '8'];
+const ids = [3, 5, 8];
 
-test('the chips are every activity that is not hidden', () => {
-    expect(shownActivities(ids, [])).toEqual(['3', '5', '8']);
-    expect(shownActivities(ids, [5])).toEqual(['3', '8']);
+test('hiding and showing change only the hidden ids, so a new activity shows', () => {
+    expect(hiddenAfter(ids, [], [5], false)).toEqual([5]);
+    expect(hiddenAfter(ids, [5], [8], false)).toEqual([5, 8]);
+    expect(hiddenAfter(ids, [5, 8], [5], true)).toEqual([8]);
+    expect(knownHidden([...ids, 9], [5])).toEqual([5]);
 });
 
-test('removing a chip hides it, and a new activity is not hidden', () => {
-    expect(hiddenAfter(ids, ['3', '8'])).toEqual([5]);
-    expect(
-        shownActivities([...ids, '9'], hiddenAfter(ids, ['3', '8'])),
-    ).toEqual(['3', '8', '9']);
+test('a change that would hide every activity is refused', () => {
+    expect(hiddenAfter(ids, [5, 8], [3], false)).toBeNull();
+    expect(hiddenAfter(ids, [], ids, false)).toBeNull();
 });
 
-test('no chip left shows every activity', () => {
-    expect(hiddenAfter(ids, [])).toEqual([]);
-});
-
-test('an id that is no longer an activity does not count as hidden', () => {
+test('ids that are no longer activities, or a list that hides all, hide nothing', () => {
     expect(knownHidden(ids, [5, 42])).toEqual([5]);
+    expect(knownHidden(ids, [3, 5, 8])).toEqual([]);
+});
+
+test('search matches every word in any order, ignoring case', () => {
+    expect(
+        matchesSearch('Labuk Bay Proboscis Monkey Sanctuary', 'monkey labuk'),
+    ).toBe(true);
+    expect(matchesSearch('Night Walk', '  ')).toBe(true);
+    expect(matchesSearch('Night Walk', 'safari')).toBe(false);
 });

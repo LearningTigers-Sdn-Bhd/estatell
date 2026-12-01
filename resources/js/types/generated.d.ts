@@ -1731,6 +1731,12 @@ balance: string,
 };
 }
 namespace Facilities {
+export type ActivityFilterOptionData = {
+id: number,
+name: string,
+available: boolean,
+sessions: App.Data.Facilities.FacilitySessionData[],
+};
 export type ActivitySessionData = {
 slot: App.Data.Facilities.ActivitySlotData,
 fromRooms: number,

@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Data\Facilities;
+
+use App\Models\Facility;
+use App\Models\FacilitySession;
+use Spatie\LaravelData\Data;
+
+/**
+ * An activity in the Activity Calendar's activity picker: its name, whether it is available, and its sessions (start
+ * and end), empty when it takes any time. See docs/33-facilities/07-activities.md#activity-filter.
+ */
+class ActivityFilterOptionData extends Data
+{
+    /**
+     * @param  list<FacilitySessionData>  $sessions
+     */
+    public function __construct(
+        public int $id,
+        public string $name,
+        public bool $available,
+        public array $sessions,
+    ) {}
+
+    /**
+     * Load the ordered `sessions` first.
+     */
+    public static function fromModel(Facility $facility): self
+    {
+        return new self(
+            id: $facility->id,
+            name: $facility->name,
+            available: $facility->active,
+            sessions: array_values($facility->sessions->map(fn (FacilitySession $session): FacilitySessionData => FacilitySessionData::fromModel($session))->all()),
+        );
+    }
+}

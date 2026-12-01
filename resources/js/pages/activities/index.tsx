@@ -11,11 +11,10 @@ import { DatePicker } from '@/components/pms/date-picker';
 import { EmptyState } from '@/components/pms/empty-state';
 import { ActivityDayTable } from '@/components/pms/facilities/activity-day-table';
 import {
-    hiddenAfter,
     knownHidden,
-    shownActivities,
     useHiddenActivities,
 } from '@/components/pms/facilities/activity-filter';
+import { ActivityFilterField } from '@/components/pms/facilities/activity-filter-field';
 import { ActivitySessionSheet } from '@/components/pms/facilities/activity-session-sheet';
 import {
     sessionSummary,
@@ -24,11 +23,8 @@ import {
 import { ActivityWeekGrid } from '@/components/pms/facilities/activity-week-grid';
 import { TimelineBookFacility } from '@/components/pms/facilities/timeline-book-facility';
 import type { TimelineBookingCell } from '@/components/pms/facilities/timeline-book-facility';
-import { MultiCombobox } from '@/components/pms/multi-combobox';
-import type { MultiComboboxOption } from '@/components/pms/multi-combobox';
 import { PageHeader } from '@/components/pms/page-header';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { assign, index } from '@/routes/activities';
 
@@ -98,7 +94,7 @@ export default function ActivityCalendar({
     to: string;
     today: string;
     slots: Slot[];
-    activities: MultiComboboxOption[];
+    activities: App.Data.Facilities.ActivityFilterOptionData[];
     canAssign: boolean;
     canViewList: boolean;
     canViewReservations: boolean;
@@ -130,19 +126,14 @@ export default function ActivityCalendar({
         active: boat.active,
     }));
     const [storedHidden, setHidden] = useHiddenActivities();
-    const activityIds = activities.map((activity) => activity.value);
-    const hidden = knownHidden(activityIds, storedHidden);
+    const hidden = knownHidden(
+        activities.map((activity) => activity.id),
+        storedHidden,
+    );
     const visible = slots.filter((slot) => !hidden.includes(slot.facilityId));
     const daySlots = visible.filter((slot) => slot.date === date);
     const shown = view === 'day' ? daySlots : visible;
-    const summary = [
-        sessionSummary(shown),
-        hidden.length > 0
-            ? `${hidden.length} ${hidden.length === 1 ? 'activity' : 'activities'} hidden`
-            : null,
-    ]
-        .filter(Boolean)
-        .join(' · ');
+    const summary = sessionSummary(shown);
 
     /** Another day or view: inside the loaded week it makes no request. */
     const go = (nextDate: string, nextView: View) => {
@@ -303,33 +294,11 @@ export default function ActivityCalendar({
                 />
 
                 {activities.length > 1 && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Label htmlFor="activity-filter">Activities</Label>
-                        <div className="min-w-64 flex-1">
-                            <MultiCombobox
-                                id="activity-filter"
-                                name="activities"
-                                items={activities}
-                                value={shownActivities(activityIds, hidden)}
-                                onValueChange={(shownIds) =>
-                                    setHidden(
-                                        hiddenAfter(activityIds, shownIds),
-                                    )
-                                }
-                                placeholder="All activities"
-                                emptyLabel="No matching activities."
-                            />
-                        </div>
-                        {hidden.length > 0 && (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => setHidden([])}
-                            >
-                                Show all
-                            </Button>
-                        )}
-                    </div>
+                    <ActivityFilterField
+                        activities={activities}
+                        hidden={hidden}
+                        onHiddenChange={setHidden}
+                    />
                 )}
 
                 {shown.length === 0 ? (

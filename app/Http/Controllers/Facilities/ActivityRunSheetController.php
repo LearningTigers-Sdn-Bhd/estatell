@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Facilities;
 
 use App\Actions\Facilities\AssignFacilitySlotCrew;
+use App\Data\Facilities\ActivityFilterOptionData;
 use App\Data\Facilities\ActivitySessionData;
 use App\Data\Facilities\FacilityBoatData;
 use App\Data\Facilities\FacilityGuideData;
@@ -58,9 +59,16 @@ class ActivityRunSheetController extends Controller
             'to' => $to->toDateString(),
             'today' => $businessDay->toDateString(),
             'slots' => $runSheet->slots($property, $from, $to),
-            // Every activity in settings order, for the calendar's activity filter (also those with no session).
-            'activities' => Facility::query()->where('property_id', $property->id)->where('kind', FacilityKind::Activity)->ordered()->get(['id', 'name'])
-                ->map(fn (Facility $activity): array => ['value' => (string) $activity->id, 'label' => $activity->name])->values()->all(),
+            // Every activity in settings order, for the calendar's activity picker (also those with no session).
+            'activities' => Facility::query()
+                ->where('property_id', $property->id)
+                ->where('kind', FacilityKind::Activity)
+                ->with(['sessions' => fn ($query) => $query->orderBy('starts_at')])
+                ->ordered()
+                ->get()
+                ->map(fn (Facility $activity): ActivityFilterOptionData => ActivityFilterOptionData::fromModel($activity))
+                ->values()
+                ->all(),
             'canAssign' => $request->user()->can(PermissionEnum::FacilitiesBook->value),
             'canViewList' => $request->user()->can(PermissionEnum::ReportsView->value),
             'canViewReservations' => $request->user()->can(PermissionEnum::ReservationsView->value),
