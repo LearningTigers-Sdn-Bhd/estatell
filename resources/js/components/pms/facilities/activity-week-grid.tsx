@@ -19,7 +19,8 @@ function dayHeading(date: string): string {
 /**
  * The Activity Calendar's Week view: a time column and seven day columns, one row per hour a session starts in, and a
  * slim "No sessions" row over a gap of an hour or more (`weekRows`). Sessions of the same hour stack full width in their
- * cell by start time, so the row grows to its fullest cell and no name is cut. Below `md` it is a list of days. A card
+ * cell by start time. Each stacked place is its own grid row, so the nth cards of all days stretch to the same height,
+ * and no name is cut. Below `md` it is a list of days. A card
  * opens the Session Sheet. Not the `pms/grid` engine, whose rows have one fixed height, but it uses its `grid-*` colours
  * and two-line day headers (weekday over "30 Nov"), shades weekend nights and today as the Timeline does, and scrolls
  * inside its own box with the day header and time column kept in view. See docs/33-facilities/07-activities.md#week-view.
@@ -43,6 +44,9 @@ export function ActivityWeekGrid({
     onOpen: (slot: Slot) => void;
 }) {
     const days = weekDays(from);
+    /** How many cards the fullest day of an hour stacks: the number of grid rows the hour takes. */
+    const placesIn = (row: { days: Record<string, Slot[]> }) =>
+        Math.max(1, ...Object.values(row.days).map((cells) => cells.length));
     const columns = buildDateColumns(days, today, weekendDays);
     const rows = weekRows(slots);
     const card = (slot: Slot) => (
@@ -101,25 +105,41 @@ export function ActivityWeekGrid({
                             </div>
                         ) : (
                             <div key={row.hour} className="contents">
-                                <div className="sticky left-0 z-10 border-b border-grid-line bg-grid-header px-2 py-2 text-sm text-grid-header-foreground tabular-nums">
+                                {/* One grid row per stacked place, so the nth cards of every day share a row and
+                                    stretch to the tallest of them. The hour label spans them all. */}
+                                <div
+                                    className="sticky left-0 z-10 border-b border-grid-line bg-grid-header px-2 py-2 text-sm text-grid-header-foreground tabular-nums"
+                                    style={{ gridRow: `span ${placesIn(row)}` }}
+                                >
                                     {row.hour}
                                 </div>
-                                {columns.map((column) => (
-                                    <div
-                                        key={column.date}
-                                        className={cn(
-                                            'flex flex-col gap-1.5 border-b border-l border-grid-line p-1.5',
-                                            column.isWeekend &&
-                                                'bg-grid-weekend',
-                                            column.isToday &&
-                                                'bg-grid-today-soft',
-                                        )}
-                                    >
-                                        {(row.days[column.date] ?? []).map(
-                                            card,
-                                        )}
-                                    </div>
-                                ))}
+                                {Array.from(
+                                    { length: placesIn(row) },
+                                    (_, place) =>
+                                        columns.map((column) => {
+                                            const slot =
+                                                row.days[column.date]?.[place];
+                                            const last =
+                                                place === placesIn(row) - 1;
+
+                                            return (
+                                                <div
+                                                    key={`${column.date}-${place}`}
+                                                    className={cn(
+                                                        'flex border-l border-grid-line px-1.5 pb-1.5',
+                                                        place === 0 && 'pt-1.5',
+                                                        last && 'border-b',
+                                                        column.isWeekend &&
+                                                            'bg-grid-weekend',
+                                                        column.isToday &&
+                                                            'bg-grid-today-soft',
+                                                    )}
+                                                >
+                                                    {slot && card(slot)}
+                                                </div>
+                                            );
+                                        }),
+                                )}
                             </div>
                         ),
                     )}
