@@ -142,7 +142,6 @@ class FacilityBookingsReport implements HasSections, Report
             children: $booking->children,
             private: $booking->private,
             bookingNotes: $booking->notes,
-            payer: $event === null ? null : ($event->payerCompany->name ?? $event->payerGuest->full_name ?? null),
             stayFrom: $event !== null ? $event->starts_on->toDateString() : $liveUnits->min(fn (ReservationUnit $unit): string => $unit->arrival_date->toDateString()),
             stayTo: $event !== null ? $event->ends_on->toDateString() : $liveUnits->max(fn (ReservationUnit $unit): string => $unit->departure_date->toDateString()),
             inHouse: $liveUnits->contains(fn (ReservationUnit $unit): bool => $unit->status === UnitStatus::CheckedIn),

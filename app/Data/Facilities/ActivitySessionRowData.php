@@ -12,7 +12,6 @@ use Spatie\LaravelData\Data;
  *
  * - `owner` is the booker or the event name, and `bookingNumber` the reservation reference or the event number.
  * - `rooms` is the reservation's rooms; null on an event (the Sheet shows "Non-room") or a reservation with no room yet.
- * - `party` is everyone in the reservation's live rooms, or an event's payer (company, else guest).
  * - `adults` and `children` split the booking's head count (`children` is 0 on an Item booking and on older bookings).
  * - `stayFrom`/`stayTo` are the live units' stay or the event's dates (`Y-m-d`); `inHouse` is true while a unit is
  *   checked in.
@@ -29,7 +28,6 @@ class ActivitySessionRowData extends Data
         public string $owner,
         public string $bookingNumber,
         public ?string $rooms,
-        public ?string $party,
         public int $adults,
         public int $children,
         public BadgeData $status,
@@ -53,7 +51,6 @@ class ActivitySessionRowData extends Data
             owner: $row->owner,
             bookingNumber: $row->reference,
             rooms: $row->eventId === null ? $row->rooms : null,
-            party: $row->eventId === null ? $row->party : $row->payer,
             adults: $row->quantity - $row->children,
             children: $row->children,
             status: $row->status,

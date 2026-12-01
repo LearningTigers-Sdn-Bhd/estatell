@@ -112,8 +112,6 @@ function BookingRow({ row }: { row: Row }) {
               ? eventShow.url({ event: row.eventId })
               : null;
     const isEvent = row.eventId !== null;
-    // The party line joins people with " · ": one person a line here.
-    const party = row.party ? row.party.split(' · ') : [];
 
     return (
         <TableRow className="align-top">
@@ -143,13 +141,6 @@ function BookingRow({ row }: { row: Row }) {
                 ) : (
                     `${row.rooms.includes(',') ? 'Rooms' : 'Room'} ${row.rooms}`
                 )}
-            </TableCell>
-            <TableCell>
-                <div className="flex flex-col gap-1">
-                    {party.map((person) => (
-                        <span key={person}>{person}</span>
-                    ))}
-                </div>
             </TableCell>
             <TableCell>
                 <Pax adults={row.adults} children={row.children} />
@@ -348,9 +339,6 @@ export function ActivitySessionSheet({
                                                 <TableHead className="min-w-28">
                                                     Type
                                                 </TableHead>
-                                                <TableHead className="min-w-48">
-                                                    Party
-                                                </TableHead>
                                                 <TableHead className="min-w-24">
                                                     Pax
                                                 </TableHead>
@@ -379,7 +367,7 @@ export function ActivitySessionSheet({
                                         <TableFooter>
                                             <TableRow>
                                                 <TableCell
-                                                    colSpan={3}
+                                                    colSpan={2}
                                                     className="font-medium"
                                                 >
                                                     Total

@@ -16,7 +16,7 @@ use Spatie\LaravelData\Data;
  * name the owner; none of the three is a column, the Session Sheet uses them. So are the rest after them: `reference` is
  * the reservation reference or the event number, `rooms` the reservation's rooms (null for an event or no room yet),
  * `children` how many of `quantity` are children, `private` the flag, `bookingNotes` the booking's own note without the
- * "Private" prefix, `payer` an event's payer (company, else guest), `stayFrom`/`stayTo` the live units' stay or the
+ * "Private" prefix, `stayFrom`/`stayTo` the live units' stay or the
  * event's dates (`Y-m-d`), `inHouse` whether a live unit is checked in, and `eventNotes` the event's own notes.
  */
 class FacilityBookingRow extends Data implements ReportRow
@@ -49,7 +49,6 @@ class FacilityBookingRow extends Data implements ReportRow
         public int $children = 0,
         public bool $private = false,
         public ?string $bookingNotes = null,
-        public ?string $payer = null,
         public ?string $stayFrom = null,
         public ?string $stayTo = null,
         public bool $inHouse = false,

@@ -220,20 +220,20 @@ A Sheet from the right (`sm:max-w-3xl`), opened from a week card or the Day view
 │ Guide  [Jamil ▾]                                                                  │
 │ Boat   [Kingfisher (10 seats) ▾]                                                  │
 │ ┌────────────────────────────────────────────────────────────────────── ── ─      │
-│ │ Booking         Type        Party                    Pax       Phone          │
-│ │ Tan Mei Ling    Room 12     Tan Mei Ling (MY, 41)    👤2 🧒1   +60 12 345 6789 │
-│ │ BSAA-26100027               Tan Wei (MY, 8)                                   │
-│ │ [Private]                   +1 not named                                      │
-│ │ Borneo Trails   [Non-room]  Borneo Trails Sdn Bhd    👤3 🧒0   +60 13 222 1111 │
+│ │ Booking         Type        Pax       Phone              Stay                 │
+│ │ Tan Mei Ling    Room 12     👤2 🧒1   +60 12 345 6789    30 Nov – 2 Dec       │
+│ │ BSAA-26100027                                            In house             │
+│ │ [Private]                                                                     │
+│ │ Borneo Trails   [Non-room]  👤3 🧒0   +60 13 222 1111    1 – 2 Dec            │
 │ │ BSEV-26900012                                                                 │
-│ │ Total                                                👤5 🧒1                   │
+│ │ Total                       👤5 🧒1                                           │
 │ └────────────────────────────────────────────────────────────────────── ── ─      │
 │                        ◀━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━▶     │
 │ [+ Book]                                         [Print]  [Open full report]      │
 └───────────────────────────────────────────────────────────────────────────────────┘
-  …scrolled right:  Stay              Remarks (wraps at 16rem)        Status
-                    30 Nov – 2 Dec    Pick up at the jetty            [Confirmed]
-                    In house          Dietary: No pork
+  …scrolled right:  Remarks (wraps at 16rem)        Status
+                    Pick up at the jetty            [Confirmed]
+                    Dietary: No pork
                     1 – 2 Dec         Event: Group leader pays        [Tentative]
 ```
 
@@ -244,19 +244,19 @@ A Sheet from the right (`sm:max-w-3xl`), opened from a week card or the Day view
 | ------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Booking | Booker (link), reservation reference, a **Private** badge                                           | Event name (link), event number, **Private**            |
 | Type    | "Room 12" or "Rooms 12, 14"; "No room yet" when none is set                                         | **Non-room** badge                                      |
-| Party   | Everyone in the live rooms, one person a line                                                       | The payer: company, else guest                          |
 | Pax     | Adults and children with icons ([Adults and children](04-facility-bookings.md#adults-and-children)) | Same                                                    |
 | Phone   | The booker's phone                                                                                  | The payer's phone                                       |
 | Stay    | The live units' stay, and "In house" while a unit is checked in                                     | The event's dates                                       |
 | Remarks | The booking's note, then "Dietary: …" (warning colour), "Package: …"                                | The booking's note, then "Event: …" (the event's notes) |
 | Status  | The booking's status badge                                                                          | Same                                                    |
 
-- The table scrolls sideways. Only Party and Remarks break onto more lines; Remarks wraps at 16rem. A **Total** row sums adults and children.
+- Each column has a minimum width, and the table scrolls sideways instead of squeezing. Only Remarks breaks onto more lines, at 16rem. A **Total** row sums adults and children.
+- There is no Party column (decided by the owner on 2026-12-01). The reservation's party line repeats the booker and describes the whole room, not who goes to the session, and an event's payer is money context. Booking and Pax say who and how many.
 - Housekeeping and Payment remarks are left out: they are not for guides (decided by the owner on 2026-12-01).
 - **The description** is one sentence with no middle dots: "11 of 12 people booked, 8 from rooms and 3 non-room.", "…, all from rooms.", "…, all non-room.", "13 of 12 people booked, 1 over." (warning colour), or "No one booked yet. 12 places open." "From rooms" sums the quantities booked on a reservation; "non-room" sums those booked on an event.
 - **Guide** and **Boat** are the Day view's picks (`ActivityCrewCell`), shown when the activity needs them or has a pick, saving with `AssignFacilitySlotCrew` and an optimistic update. "Boat seats 10" warns under the boat as on the Day view.
 - **+ Book** (`facilities.book`, and `reservations.view` or `events.view`) closes the Sheet and opens the Timeline's [Book flow](05-timeline-and-report.md#book-from-the-timeline) with the activity, date and session filled in. Closing or saving it brings the Sheet back with the new booking.
-- **Print** (`reports.view`, only when there are rows) opens the session's own PDF in a new tab (`GET activities/session.pdf?session=`, landscape). It has the Sheet's title, sentence, guide and boat, and the same eight columns, each wrapping instead of scrolling. Pax prints "A2 C1" (icons may be missing from the PDF fonts), with a Total row. A key that is no session is a 404. **Open full report** (`reports.view`) opens the report for the activity and date. (Until 2026-12-01 Print posted the rows to the Facility bookings report PDF.)
+- **Print** (`reports.view`, only when there are rows) opens the session's own PDF in a new tab (`GET activities/session.pdf?session=`, landscape). It has the Sheet's title, sentence, guide and boat, and the same seven columns, each wrapping instead of scrolling. Pax prints "A2 C1" (icons may be missing from the PDF fonts), with a Total row. A key that is no session is a 404. **Open full report** (`reports.view`) opens the report for the activity and date. (Until 2026-12-01 Print posted the rows to the Facility bookings report PDF.)
 - Empty: "No one has booked this session yet." A key that is no longer a session shows "Session not found".
 - **URL**: `?session={facility id}.{Y-m-d}.{H:i}-{H:i}`. The `session` prop is filled only while the key is in the URL, so the page loads without guest data. Opening and closing the Sheet are partial reloads of `session`, with skeleton rows while it loads. A crew pick or a booking redirects back to the same URL, so the Sheet stays current, and a shared link opens it.
 - A key that does not parse, a date that does not exist, a time that is no slot of the date, a facility, or another property's activity gives `session = null`, never an error.
@@ -265,7 +265,7 @@ A Sheet from the right (`sm:max-w-3xl`), opened from a week card or the Day view
 ### Server
 
 - `ActivityRunSheet` takes a date range (one day or one week) and returns `ActivitySlotData` rows with `date`, `needsGuide` and `needsBoat` added. The week costs a constant number of queries, not one per day.
-- `ActivitySessionBookings` (Services) returns `ActivitySessionData`: the slot, the split and `ActivitySessionRowData` rows. It reuses `FacilityBookingsReport::rows()` for the activity and date, kept to the slot's times. `FacilityBookingRow` carries `package`, `reservationId`, `eventId`, `reference`, `rooms`, `children`, `private`, `bookingNotes`, `payer`, `stayFrom`, `stayTo`, `inHouse` and `eventNotes` for it; they are not report columns. `ActivitySessionRowData::fromReportRow()` maps them so every row has the same fields.
+- `ActivitySessionBookings` (Services) returns `ActivitySessionData`: the slot, the split and `ActivitySessionRowData` rows. It reuses `FacilityBookingsReport::rows()` for the activity and date, kept to the slot's times. `FacilityBookingRow` carries `package`, `reservationId`, `eventId`, `reference`, `rooms`, `children`, `private`, `bookingNotes`, `stayFrom`, `stayTo`, `inHouse` and `eventNotes` for it; they are not report columns. `ActivitySessionRowData::fromReportRow()` maps them so every row has the same fields.
 
 ## Book Sheet
 

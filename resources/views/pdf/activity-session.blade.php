@@ -2,7 +2,7 @@
 
 @php
     /**
-     * The Session Sheet's Print: the same columns as the Sheet's table, landscape, with every column wrapping instead of
+     * The Session Sheet's Print: the same seven columns as the Sheet's table, landscape, with every column wrapping instead of
      * scrolling. Pax prints "A2 C1" (icons may be missing from the PDF fonts). See
      * docs/33-facilities/07-activities.md#session-sheet.
      *
@@ -61,14 +61,13 @@
     @else
         <table class="session gap-16">
             <colgroup>
-                <col style="width: 15%"><col style="width: 9%"><col style="width: 17%"><col style="width: 6%">
-                <col style="width: 12%"><col style="width: 10%"><col style="width: 21%"><col style="width: 10%">
+                <col style="width: 18%"><col style="width: 11%"><col style="width: 8%"><col style="width: 14%">
+                <col style="width: 12%"><col style="width: 26%"><col style="width: 11%">
             </colgroup>
             <thead>
                 <tr class="rule">
                     <th>{{ __('Booking') }}</th>
                     <th>{{ __('Type') }}</th>
-                    <th>{{ __('Party') }}</th>
                     <th>{{ __('Pax') }}</th>
                     <th>{{ __('Phone') }}</th>
                     <th>{{ __('Stay') }}</th>
@@ -92,11 +91,6 @@
                             @else
                                 {{ str_contains($row->rooms, ',') ? __('Rooms') : __('Room') }} {{ $row->rooms }}
                             @endif
-                        </td>
-                        <td>
-                            @foreach (explode(' · ', (string) $row->party) as $person)
-                                {{ $person === '' ? '-' : $person }}@if (! $loop->last)<br>@endif
-                            @endforeach
                         </td>
                         <td class="nowrap">A{{ $row->adults }} C{{ $row->children }}</td>
                         <td class="nowrap">{{ $row->phone ?? '-' }}</td>
@@ -125,7 +119,7 @@
             </tbody>
             <tbody>
                 <tr class="total">
-                    <td colspan="3">{{ __('Total') }}</td>
+                    <td colspan="2">{{ __('Total') }}</td>
                     <td class="nowrap">A{{ $adults }} C{{ $children }}</td>
                     <td colspan="4"></td>
                 </tr>

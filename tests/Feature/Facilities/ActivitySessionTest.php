@@ -90,7 +90,6 @@ test('the Session Sheet lists the live bookings of one session, with the places 
             'owner' => 'Borneo Trails group',
             'bookingNumber' => $setup['event']->number,
             'rooms' => null,
-            'party' => $setup['event']->payerGuest->full_name,
             'adults' => 15,
             'children' => 0,
             'stayFrom' => '2026-10-15',
@@ -201,5 +200,6 @@ test('the printed session has the Sheet columns, the crew, the sentence and the 
     $html = view('pdf.activity-session', [...$heading, 'session' => $session])->render();
 
     expect($heading['description'])->toBe('5 of '.$setup['walk']->capacity.' people booked, 3 from rooms and 2 non-room.')
-        ->and($html)->toContain('Booking', 'Type', 'Party', 'Pax', 'Stay', 'Remarks', 'Room 12', 'Non-room', 'A2 C1', 'A4 C1', 'Pick up at the jetty', '14 – 16 Oct');
+        ->and($html)->not->toContain('Party')
+        ->and($html)->toContain('Booking', 'Type', 'Pax', 'Stay', 'Remarks', 'Room 12', 'Non-room', 'A2 C1', 'A4 C1', 'Pick up at the jetty', '14 – 16 Oct');
 });
