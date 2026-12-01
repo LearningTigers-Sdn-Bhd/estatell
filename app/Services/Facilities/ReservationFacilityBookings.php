@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Collection;
 /**
  * The facility bookings of a reservation: the props of the reservation page's Facilities tab, and the count of live
  * bookings for the warning on the Cancel and No-show forms. The reservations module reads them only through this
- * Service. See docs/33-facilities/04-facility-bookings.md#reservation-facilities-tab.
+ * Service. See docs/33-facilities/04-facility-bookings.md#reservation-activities--facilities-tab.
  */
 class ReservationFacilityBookings
 {

@@ -193,7 +193,7 @@ A fixed-height workspace (see [Detail workspace](../design-system/04-page-archet
 | Guests                      | Unit rail (Grouped, 2+ units) | Guest table                   | Summary card    |
 | Add-ons, Requests, Activity | – (two panels instead)        | Tab content, full panel width | Summary card    |
 
-The Units list is hidden for one unit, and the Folio rail for one folio, so those tabs also show two panels. On the Folio and Guests tabs an icon button hides the summary card, and the panel takes its width (see [Folio page](../13-folio/05-folio-page.md#layout) and [Guests tab](#guests-tab)). The Units, Add-ons, Requests and Activity tabs always show the summary. Below `lg` the panels stack in one scrolling column, with the summary card first, and the unit list becomes a select.
+The Units list is hidden for one unit, and the Folio rail for one folio, so those tabs also show two panels. On the Folio and Guests tabs an icon button hides the summary card, and the panel takes its width (see [Folio page](../13-folio/05-folio-page.md#layout) and [Guests tab](#guests-tab)). The Units, Add-ons, Requests and Activity logs tabs always show the summary. Below `lg` the panels stack in one scrolling column, with the summary card first, and the unit list becomes a select.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
@@ -422,9 +422,9 @@ A **Billing** column shows where each add-on is billed, as icons with tooltips (
 
 An add-on on a Cancelled, NoShow or CheckedOut unit never posts, so it shows no routing arrow.
 
-### Activity tab
+### Activity logs tab
 
-A title row (Activity), then a timeline grouped by day (`ActivityTab`): a muted day header, and under it one entry per row with a dot on a thin line, the text, the time on the right, and who did it under the text. Days and times are in the property time zone: the server sends `createdAt` already converted, and the page reads the day and time from that string, so the server render and the browser show the same text. An override reason shows as a muted line under the text. Grouping is display only, on the loaded page. Each entry has an icon in a small circle on the line, chosen from the entry's `kind` (the log `event`, for example `reservation.unit_added`) by a fixed map in the page: created, unit, room or bed, guest, add-on, group, payment, folio. An unknown or missing `kind` gets a neutral dot. The reservation's activity log entries (`spatie/laravel-activitylog`), newest first, paginated by 25: creation, units added, overrides with their reasons, group edits, guests attached, add-ons added and removed. Status changes appear when the [front desk](../18-front-desk/01-check-in-and-check-out.md) Actions log them; `SyncReservationStatus` does not log.
+The tab key and URL stay `activity`. A title row (Activity logs), then a timeline grouped by day (`ActivityTab`): a muted day header, and under it one entry per row with a dot on a thin line, the text, the time on the right, and who did it under the text. Days and times are in the property time zone: the server sends `createdAt` already converted, and the page reads the day and time from that string, so the server render and the browser show the same text. An override reason shows as a muted line under the text. Grouping is display only, on the loaded page. Each entry has an icon in a small circle on the line, chosen from the entry's `kind` (the log `event`, for example `reservation.unit_added`) by a fixed map in the page: created, unit, room or bed, guest, add-on, group, payment, folio. An unknown or missing `kind` gets a neutral dot. The reservation's activity log entries (`spatie/laravel-activitylog`), newest first, paginated by 25: creation, units added, overrides with their reasons, group edits, guests attached, add-ons added and removed. Status changes appear when the [front desk](../18-front-desk/01-check-in-and-check-out.md) Actions log them; `SyncReservationStatus` does not log.
 
 ### Requests tab
 
@@ -457,7 +457,7 @@ The figures are sent as the `money` prop (`ReservationMoneyData::fromSummary()` 
 
 ### Page build status
 
-Built, view only: the four tab routes with `renderTab()`, the header with the Group badge and the Status by unit popover, the Units tab (Choose unit list or select, `?unit=`, night table, price override reason), the Guests, Add-ons and Activity tabs, and the summary card. The reservation page sends `ReservationData`, a `ReservationUnitOptionData` list and the open tab's own data. `ReservationOverview`, `ReservationGuestRows` and `ReservationActivityLog` (`app/Services/Reservations/`) read the data in a constant number of queries. The unit **⋯** menu holds Check in, Check out, Late check-out, Change dates, Cancel unit, Mark no-show and Reinstate (see [Check-in and check-out](../18-front-desk/01-check-in-and-check-out.md#built-cancel-no-show-reinstate-and-change-dates)). Change room comes with room assignment.
+Built, view only: the four tab routes with `renderTab()`, the header with the Group badge and the Status by unit popover, the Units tab (Choose unit list or select, `?unit=`, night table, price override reason), the Guests, Add-ons and Activity logs tabs, and the summary card. The reservation page sends `ReservationData`, a `ReservationUnitOptionData` list and the open tab's own data. `ReservationOverview`, `ReservationGuestRows` and `ReservationActivityLog` (`app/Services/Reservations/`) read the data in a constant number of queries. The unit **⋯** menu holds Check in, Check out, Late check-out, Change dates, Cancel unit, Mark no-show and Reinstate (see [Check-in and check-out](../18-front-desk/01-check-in-and-check-out.md#built-cancel-no-show-reinstate-and-change-dates)). Change room comes with room assignment.
 
 Built, folio tab: `reservations.folio` with the folio rail, and the summary card's Balance from the folios (see [Folio page](../13-folio/05-folio-page.md#build-status)).
 

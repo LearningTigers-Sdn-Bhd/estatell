@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The facility bookings from `from` to `to`, for the desk and the guides: who comes, how many, and where to find them.
- * Tentative and Confirmed by default; `facilityStatuses` picks others, Cancelled included. Rows go by date, facility
+ * Tentative and Confirmed by default; `facilityStatuses` picks others, Cancelled included. `facilityKind` keeps one kind. Rows go by date, facility
  * (in its settings order) and start time. One section for each facility, date and time, with the quantity of its
  * Tentative and Confirmed bookings against the capacity. See docs/33-facilities/05-timeline-and-report.md#facility-bookings-report.
  */
@@ -44,9 +44,10 @@ class FacilityBookingsReport implements HasSections, Report
             ->where('facility_bookings.property_id', $property->id)
             ->whereBetween('facility_bookings.booking_date', [$filters->from, $filters->to])
             ->whereIn('facility_bookings.status', $statuses)
+            ->when($filters->facilityKind !== null, fn (Builder $query) => $query->where('facilities.kind', $filters->facilityKind))
             ->when($filters->facilityIds !== [], fn (Builder $query) => $query->whereIn('facility_bookings.facility_id', $filters->facilityIds))
             ->when($rowKeys !== null, fn (Builder $query) => $query->whereIn('facility_bookings.id', array_map(intval(...), $rowKeys)))
-            ->with(['facility', 'folio:id,number', 'event.payerGuest', 'event.payerCompany', 'reservation.booker', 'reservation.units:id,reservation_id,status,adults,children', 'reservation.units.guests.guest', 'reservation.remarks' => fn ($query) => $query->where('kind', RemarkKind::Dietary)])
+            ->with(['facility', 'folio:id,number', 'event.payerGuest', 'event.payerCompany', 'reservation.booker', 'reservation.units:id,reservation_id,status,adults,children,arrival_date,departure_date', 'reservation.units.guests.guest', 'reservation.remarks' => fn ($query) => $query->whereIn('kind', [RemarkKind::Dietary, RemarkKind::Package])])
             ->orderBy('facility_bookings.booking_date')
             ->orderBy('facilities.position')
             ->orderBy('facility_bookings.starts_at')
@@ -110,6 +111,8 @@ class FacilityBookingsReport implements HasSections, Report
             fn (int $unitId): ?string => $rooms[$unitId] ?? null,
             $reservation->units->modelKeys(),
         )));
+        $liveUnits = $reservation === null ? collect() : $reservation->units
+            ->reject(fn (ReservationUnit $unit): bool => in_array($unit->status, [UnitStatus::Cancelled, UnitStatus::NoShow], true));
 
         return new FacilityBookingRow(
             key: $booking->id,
@@ -124,17 +127,25 @@ class FacilityBookingsReport implements HasSections, Report
             folio: $booking->folio->number,
             amount: $booking->unit_amount === null ? null : (string) BigDecimal::of($booking->unit_amount)->multipliedBy($units)->toScale(2),
             notes: $booking->private ? trim(__('Private').' '.$booking->notes) : $booking->notes,
-            dietary: $reservation?->remarks->first()?->body,
+            dietary: $reservation?->remarks->firstWhere('kind', RemarkKind::Dietary)?->body,
             section: $facility->id.'|'.$booking->booking_date->toDateString().'|'.$time,
             capacity: $facility->capacity,
             unit: $facility->booked_by->unit($facility->capacity),
             counts: $booking->status !== FacilityBookingStatus::Cancelled,
             crew: $crew === [] ? null : implode(' · ', $crew),
-            party: $reservation === null ? null : $this->guestParty->line(
-                $reservation->units->reject(fn (ReservationUnit $unit): bool => in_array($unit->status, [UnitStatus::Cancelled, UnitStatus::NoShow], true)),
-                $booking->booking_date,
-                $reservation->booker,
-            ),
+            party: $reservation === null ? null : $this->guestParty->line($liveUnits, $booking->booking_date, $reservation->booker),
+            package: $reservation?->remarks->firstWhere('kind', RemarkKind::Package)?->body,
+            reservationId: $reservation?->id,
+            eventId: $event?->id,
+            reference: $event !== null ? $event->number : (string) $reservation?->reference,
+            rooms: $roomList === [] ? null : implode(', ', $roomList),
+            children: $booking->children,
+            private: $booking->private,
+            bookingNotes: $booking->notes,
+            stayFrom: $event !== null ? $event->starts_on->toDateString() : $liveUnits->min(fn (ReservationUnit $unit): string => $unit->arrival_date->toDateString()),
+            stayTo: $event !== null ? $event->ends_on->toDateString() : $liveUnits->max(fn (ReservationUnit $unit): string => $unit->departure_date->toDateString()),
+            inHouse: $liveUnits->contains(fn (ReservationUnit $unit): bool => $unit->status === UnitStatus::CheckedIn),
+            eventNotes: $event === null || blank($event->notes) ? null : $event->notes,
         );
     }
 }

@@ -7,6 +7,7 @@ type Cell = App.Data.Facilities.FacilityDayCellData;
 const hall: Facility = {
     id: 1,
     name: 'Riverside Hall',
+    kind: 'facility',
     capacity: 1,
     single: true,
     unit: 'item',
@@ -14,6 +15,7 @@ const hall: Facility = {
 const walk: Facility = {
     id: 2,
     name: 'Night Walk',
+    kind: 'activity',
     capacity: 20,
     single: false,
     unit: 'people',
@@ -68,14 +70,34 @@ test('a day with only Tentative bookings is hatched; a mixed day says how many a
     expect(mixed.title).toContain('1 tentative');
 });
 
-test('the section is a heading then the facilities, and folds to the heading', () => {
+test('Activities come before Facilities, each a heading then its rows', () => {
     expect(buildFacilityRows([], new Set())).toEqual([]);
     expect(
         buildFacilityRows([hall, walk], new Set()).map((row) => row.key),
-    ).toEqual(['group-facilities', 'facility-1', 'facility-2']);
+    ).toEqual([
+        'group-activities',
+        'facility-2',
+        'group-facilities',
+        'facility-1',
+    ]);
+});
+
+test('each section folds on its own to its heading', () => {
+    expect(
+        buildFacilityRows([hall, walk], new Set(['activities'])).map(
+            (row) => row.key,
+        ),
+    ).toEqual(['group-activities', 'group-facilities', 'facility-1']);
     expect(
         buildFacilityRows([hall, walk], new Set(['facilities'])).map(
             (row) => row.key,
         ),
-    ).toEqual(['group-facilities']);
+    ).toEqual(['group-activities', 'facility-2', 'group-facilities']);
+});
+
+test('a section with no rows is left out', () => {
+    expect(buildFacilityRows([hall], new Set()).map((row) => row.key)).toEqual([
+        'group-facilities',
+        'facility-1',
+    ]);
 });

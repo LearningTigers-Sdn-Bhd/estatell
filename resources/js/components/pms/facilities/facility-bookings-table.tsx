@@ -45,7 +45,7 @@ function liveTotal(bookings: Booking[]): string {
  * price before tax; "Charge by hand" when the facility has no price. A reservation's table adds the Charge to column
  * and a total of the live bookings. A posted booking says "Posted" under its amount and can no longer be edited. Post
  * now (row menu) posts a Confirmed booking to its folio before its date. With no bookings the table keeps its header
- * and shows the empty state in one row. See docs/33-facilities/04-facility-bookings.md#posting and docs/33-facilities/04-facility-bookings.md#reservation-facilities-tab.
+ * and shows the empty state in one row. See docs/33-facilities/04-facility-bookings.md#posting and docs/33-facilities/04-facility-bookings.md#reservation-activities--facilities-tab.
  */
 export function FacilityBookingsTable({
     bookings,
@@ -71,7 +71,7 @@ export function FacilityBookingsTable({
             <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>Facility</TableHead>
+                        <TableHead>Activity / facility</TableHead>
                         <TableHead>Date</TableHead>
                         <TableHead>Time</TableHead>
                         <TableHead className="text-right">Qty</TableHead>
@@ -91,7 +91,7 @@ export function FacilityBookingsTable({
                             <TableCell colSpan={columns}>
                                 <EmptyState
                                     icon={LayoutGrid}
-                                    title="No facility bookings yet"
+                                    title="No bookings yet"
                                     description={emptyDescription}
                                     action={emptyAction}
                                 />

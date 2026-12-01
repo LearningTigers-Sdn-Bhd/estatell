@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\FacilityBookedBy;
+use App\Enums\FacilityKind;
 use App\Enums\FacilityRateBasis;
 use Carbon\CarbonImmutable;
 use Database\Factories\FacilityFactory;
@@ -22,6 +23,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name
  * @property string|null $description
  * @property FacilityBookedBy $booked_by
+ * @property FacilityKind $kind Which settings page lists it: Activities or Facilities.
+ * @property bool $needs_guide Whether an activity's sessions need a guide. Kept but unused on a facility.
+ * @property bool $needs_boat Whether an activity's sessions need a boat. Kept but unused on a facility.
  * @property int $capacity How many items or people at one time. Always the limit.
  * @property int $charge_item_id
  * @property FacilityRateBasis $rate_basis
@@ -32,7 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $updated_at
  * @property-read int|null $sessions_count
  */
-#[Fillable(['name', 'description', 'booked_by', 'capacity', 'rate_basis', 'private_amount', 'active'])]
+#[Fillable(['name', 'description', 'booked_by', 'kind', 'needs_guide', 'needs_boat', 'capacity', 'rate_basis', 'private_amount', 'active'])]
 class Facility extends Model
 {
     /** @use HasFactory<FacilityFactory> */
@@ -43,6 +47,9 @@ class Facility extends Model
     {
         return [
             'booked_by' => FacilityBookedBy::class,
+            'kind' => FacilityKind::class,
+            'needs_guide' => 'boolean',
+            'needs_boat' => 'boolean',
             'capacity' => 'integer',
             'rate_basis' => FacilityRateBasis::class,
             'private_amount' => 'decimal:2',
@@ -73,5 +80,17 @@ class Facility extends Model
     public function scopeOrdered(Builder $query): void
     {
         $query->orderBy('position')->orderBy('id');
+    }
+
+    /** @param Builder<Facility> $query */
+    public function scopeActivities(Builder $query): void
+    {
+        $query->where('kind', FacilityKind::Activity);
+    }
+
+    /** @param Builder<Facility> $query */
+    public function scopeFacilities(Builder $query): void
+    {
+        $query->where('kind', FacilityKind::Facility);
     }
 }

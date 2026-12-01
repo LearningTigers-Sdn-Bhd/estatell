@@ -182,7 +182,7 @@ export function StayViewTimeline({
         () => unassignedLanes(visible.stays, rooms),
         [visible.stays, rooms],
     );
-    // The Facilities section comes after the rooms, above the sticky Available footer.
+    // The Activities and Facilities sections come after the rooms, above the sticky Available footer.
     const rows = useMemo(
         () => [
             ...buildRows(

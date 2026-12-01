@@ -3,6 +3,7 @@
 namespace App\Actions\Facilities;
 
 use App\Enums\FacilityBookingStatus;
+use App\Enums\FacilityKind;
 use App\Models\Facility;
 use App\Models\FacilityBoat;
 use App\Models\FacilityBooking;
@@ -22,16 +23,20 @@ class AssignFacilitySlotCrew
     public const string REFUSAL_BOAT_NOT_FOUND = 'boat_not_found';
 
     /**
-     * Pick the guide and the boat of one activity slot (a facility on a date from `$startsAt` to `$endsAt`, `H:i`), or
-     * none (null). The slot is a session of the facility, or the times of a Tentative or Confirmed booking. A new pick
-     * must be an available guide or boat of the facility's property; the current one stays allowed after it is turned
-     * off. Both null removes the row. A pick that changes nothing writes and logs nothing. Logs
+     * Pick the guide and the boat of one activity slot (an activity on a date from `$startsAt` to `$endsAt`, `H:i`), or
+     * none (null). The slot is a session of the activity, or the times of a Tentative or Confirmed booking; a facility
+     * has no slots (`no_slot`). A new pick must be an available guide or boat of the property; the current one stays
+     * allowed after it is turned off. Both null removes the row. A pick that changes nothing writes and logs nothing. Logs
      * `facility.slot_crew_assigned`. Returns null when done, else the refusal. See
      * docs/33-facilities/06-guides-and-boats.md#activities-run-sheet.
      */
     public function __invoke(User $actor, Facility $facility, CarbonImmutable $date, string $startsAt, string $endsAt, ?int $guideId, ?int $boatId): ?string
     {
         return DB::transaction(function () use ($actor, $facility, $date, $startsAt, $endsAt, $guideId, $boatId): ?string {
+            if ($facility->kind !== FacilityKind::Activity) {
+                return self::REFUSAL_NO_SLOT;
+            }
+
             $starts = "{$startsAt}:00";
             $ends = "{$endsAt}:00";
             $isSession = FacilitySession::query()->where('facility_id', $facility->id)->where('starts_at', $starts)->where('ends_at', $ends)->exists();

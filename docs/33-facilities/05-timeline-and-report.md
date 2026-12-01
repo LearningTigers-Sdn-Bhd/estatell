@@ -34,10 +34,11 @@ The [Timeline View](../18-front-desk/03-stay-view.md#timeline-view-screen) gets 
 - Day columns, as for rooms. Hours are in the peek, so the grid does not get wider.
 - Only Confirmed bookings count towards the number, the same rule as the clash check. A day whose bookings are all Tentative is hatched and muted; a mixed day says "{n} tentative" in the cell title. Cancelled bookings do not show.
 - Facility rows sort by `position`. The section shows the available facilities, and any other facility with a live booking in the window. The section header collapses like a room group, and shows the facility count when folded.
-- The **Filters** sheet gets a **Show facilities** switch, on by default. It is remembered in the browser with the other Timeline choices (`showFacilities` in `estatell:stay-view:timeline`). The switch shows only when the feature is on.
+- The **Filters** sheet gets a **Show activities & facilities** switch, on by default. It is remembered in the browser with the other Timeline choices (`showFacilities` in `estatell:stay-view:timeline`). The switch shows only when the feature is on.
 - **Available** counts rooms only.
 - The server sends `facilities` (`FacilityTimelineRowData`, null when the feature is off) and `facilityCells` (`FacilityDayCellData`, only for dates with a live booking; a date with none is 0 booked). Both come from `FacilityTimeline`, a Service in this module. The Timeline only draws them, so the stay view module does not read `facility_bookings`.
 - Room View is not changed.
+- Planned 2026-12-01: the section splits into **Activities** and **Facilities**. See [Activities and facilities](07-activities.md#timeline-view).
 
 ## Facility day peek
 
@@ -54,12 +55,12 @@ A click on a facility cell opens a Popover, like the stay peek.
 └──────────────────────────────────────────┘
 ```
 
-- Each line links to its event (`events.view`) or reservation's Facilities tab (`reservations.view`). Without the permission the line shows with no link.
+- Each line links to its event (`events.view`) or reservation's Activities & facilities tab (`reservations.view`). Without the permission the line shows with no link.
 - The peek loads that day's bookings from `GET front-desk/facilities/{facility}/days/{date}` (`front-desk.facilities.day`, `FacilityDayLineData`), like the stay peek loads its folio. The route needs `front-desk.view` and the `facilities` middleware. The cell data does not carry the lines.
 
-### Book facility from the Timeline
+### Book from the Timeline
 
-Staff with `facilities.book` see **+ Book facility** in the peek. It closes the peek and opens a Sheet on the **For** step.
+Staff with `facilities.book` see **+ Book** in the peek. It closes the peek and opens a Sheet on the **For** step.
 
 ```
 ┌ Book BBQ pit ──────────────────────────┐
@@ -80,18 +81,20 @@ Staff with `facilities.book` see **+ Book facility** in the peek. It closes the 
 
 A choice the user lacks the permission for does not show.
 
-**Next** swaps the Sheet for the [Book facility](04-facility-bookings.md#book-facility-sheet) Sheet with the facility, date and owner filled in. A **For** row names the owner, and **Change** goes back to the For step. Book saves through `facility-bookings.store`, which checks again, and the Timeline reloads with the new cell.
+The Activity Calendar's [Session Sheet](07-activities.md#session-sheet) opens the same flow with the session filled in too.
 
-**Decided:** **+ New third-party folio…** is not offered from the Timeline. The Sheet's Charge to options come from one request when the reservation is picked, and a new folio would need them again. Staff make a third-party folio on the reservation's Facilities tab.
+**Next** swaps the Sheet for the [Book activity or facility](04-facility-bookings.md#book-activity-or-facility-sheet) Sheet with the facility, date and owner filled in. A **For** row names the owner, and **Change** goes back to the For step. Book saves through `facility-bookings.store`, which checks again, and the Timeline reloads with the new cell.
+
+**Decided:** **+ New third-party folio…** is not offered from the Timeline. The Sheet's Charge to options come from one request when the reservation is picked, and a new folio would need them again. Staff make a third-party folio on the reservation's Activities & facilities tab.
 
 The For step reads `FacilityOwnerSearch` (a Service in this module) through `FacilityOwnerController`. See [Routes](04-facility-bookings.md#routes).
 
 ## Facility bookings report
 
-**Built 2026-11-23.** A report under **Reports › Front desk**, shown only while the `Facilities` feature is on. Columns follow the [column layouts](../22-reports/01-core-reports.md#column-layouts-per-property).
+**Built 2026-11-23.** A report under **Reports › Front desk**, named **Activities & facilities** in the sidebar, the page and the PDF since 2026-12-01 (the key and URL stay `facility-bookings`). Shown only while the `Facilities` feature is on. Columns follow the [column layouts](../22-reports/01-core-reports.md#column-layouts-per-property).
 
 ```
-Facility bookings   Date [ 14–15 Oct 2026 ▾ ]  Facility [ All facilities ▾ ]  Status [ Tentative, Confirmed ▾ ]  [Export]
+Activities & facilities   Date [ 14–15 Oct 2026 ▾ ]  Facility [ All facilities ▾ ]  Status [ Tentative, Confirmed ▾ ]  [Export]
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 Night Walk · 15 Oct · 20:00–22:00
 Date         Time          Facility     Guest / event          Room / no.      Qty   Status
@@ -120,9 +123,10 @@ Date         Time          Facility     Guest / event          Room / no.      Q
 - **Guests** (added 2026-11-26, for the guides): everyone named in the reservation's live rooms, primary guests first, with the nationality code and the age on the booking date, and the people not named yet: "Hannah Müller (DE, 34) · Mia Müller (DE, 7) · +1 not named" (`GuestParty`, shared with the Transfer manifest). An event has none. **Phone** is now shown by default too, so the guide can call the booker.
 - **Dietary remarks** (added 2026-11-25) is the reservation's [dietary remark](../12-reservations/16-remarks.md), shown by default so the guide sees it on the list. An event has none.
 - **Guest / event**: the event name, or the reservation's booker. **Room / no.**: the event number, or the first-night rooms of the reservation's live units ("12, 14"), or its reference when no room is set. **Phone**: the event payer's (guest, else company contact), or the booker's. **Amount**: the price before tax (unit price × rate basis quantity), blank when charged by hand.
-- **Filters**: a date range (up to 31 days; Today, Tomorrow, Next 7 days, This week, Next week), facilities and statuses (both multi-select). In the URL they are comma lists: `?facilities=3,5&statuses=tentative,confirmed`. No statuses means Tentative and Confirmed; Cancelled shows only when picked. Unknown values are dropped.
+- **Filters**: a date range (up to 31 days; Today, Tomorrow, Next 7 days, This week, Next week), facilities and statuses (both multi-select). Since 2026-12-01 the facilities are picked in the [activity and facility filter field](07-activities.md#facility-bookings-report) on its own row. In the URL they are comma lists: `?facilities=3,5&statuses=tentative,confirmed`. No statuses means Tentative and Confirmed; Cancelled shows only when picked. Unknown values are dropped.
 - **Order**: date, facility (settings order), start time. The rows keep this order, so the headers do not sort.
 - **Sections**: one for each facility, date and time (this covers sessions and facilities without sessions). The subtotal is the quantity of the Tentative and Confirmed bookings against the capacity ("17 / 20 people", "1 / 1 item"), in warning colour when over. A picked Cancelled booking shows but does not count.
+- **Tabs** (added 2026-12-01): **All**, **Activities** and **Facilities** tab links, shown only when the property has both kinds. See [Activities and facilities](07-activities.md#facility-bookings-report).
 - `ReportKey::FacilityBookings` (`facility-bookings`, Landscape, icon `tent`), `FacilityBookingsReport`, `FacilityBookingRow`, `reports.facility-bookings`. The PDF and the spreadsheet use the standard export routes.
 
 ## Report changes

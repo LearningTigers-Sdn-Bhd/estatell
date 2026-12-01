@@ -67,7 +67,7 @@ class FacilityRequest extends FormRequest
                         ->exists();
 
                     if ($facilityTaken) {
-                        $fail(__('Another facility already uses this name.'));
+                        $fail(__('Another activity or facility already uses this name.'));
 
                         return;
                     }
@@ -90,6 +90,8 @@ class FacilityRequest extends FormRequest
             'rate_basis' => ['required', Rule::enum(FacilityRateBasis::class)],
             'private_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'active' => ['boolean'],
+            'needs_guide' => ['sometimes', 'boolean'],
+            'needs_boat' => ['sometimes', 'boolean'],
             'tax_ids' => ['sometimes', 'array'],
             'tax_ids.*' => ['integer', 'distinct', Rule::exists(Tax::class, 'id')->where('property_id', $property->id)],
         ];
@@ -108,8 +110,9 @@ class FacilityRequest extends FormRequest
     /**
      * `tax_ids` is null when the form sent none (the Available switch), so the charge item keeps its taxes.
      * `private_amount` is there only when the form sent it, so the Available switch keeps it; an Item facility has none.
+     * `needs_guide` and `needs_boat` are there only when the form sent them (the activity forms).
      *
-     * @return array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids: ?list<int>, private_amount?: ?string}
+     * @return array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids: ?list<int>, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool}
      */
     public function facilityAttributes(): array
     {
@@ -124,6 +127,8 @@ class FacilityRequest extends FormRequest
             'active' => (bool) $this->validated('active'),
             'tax_ids' => $this->has('tax_ids') ? array_values(array_map('intval', (array) $this->validated('tax_ids', []))) : null,
             ...($this->has('private_amount') ? ['private_amount' => $this->validated('booked_by') === FacilityBookedBy::Person->value && filled($this->validated('private_amount')) ? (string) $this->validated('private_amount') : null] : []),
+            ...($this->has('needs_guide') ? ['needs_guide' => $this->boolean('needs_guide')] : []),
+            ...($this->has('needs_boat') ? ['needs_boat' => $this->boolean('needs_boat')] : []),
         ];
     }
 }

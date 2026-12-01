@@ -1731,16 +1731,46 @@ balance: string,
 };
 }
 namespace Facilities {
+export type ActivitySessionData = {
+slot: App.Data.Facilities.ActivitySlotData,
+fromRooms: number,
+nonRoom: number,
+rows: App.Data.Facilities.ActivitySessionRowData[],
+};
+export type ActivitySessionRowData = {
+id: number,
+owner: string,
+bookingNumber: string,
+rooms: string | null,
+adults: number,
+children: number,
+status: App.Data.Shared.BadgeData,
+phone: string | null,
+stayFrom: string | null,
+stayTo: string | null,
+inHouse: boolean,
+private: boolean,
+notes: string | null,
+eventNotes: string | null,
+dietary: string | null,
+package: string | null,
+reservationId: number | null,
+eventId: number | null,
+};
 export type ActivitySlotData = {
 facilityId: number,
 facility: string,
+date: string,
 startsAt: string,
 endsAt: string,
 booked: number,
 bookings: number,
 capacity: number,
 unit: string,
+bookedBy: App.Enums.FacilityBookedBy,
 isSession: boolean,
+needsGuide: boolean,
+needsBoat: boolean,
 guideId: number | null,
 boatId: number | null,
 boatSeats: number | null,
@@ -1771,6 +1801,7 @@ unitAmount: string | null,
 notes: string | null,
 chargeTo: string | null,
 private: boolean,
+children: number,
 };
 export type FacilityBookingQuoteData = {
 amount: string | null,
@@ -1802,11 +1833,15 @@ canPostNow: boolean,
 chargeTo: string | null,
 chargeToLabel: string | null,
 private: boolean,
+children: number,
 };
 export type FacilityData = {
 id: number,
 name: string,
 bookedBy: App.Enums.FacilityBookedBy,
+kind: App.Enums.FacilityKind,
+needsGuide: boolean,
+needsBoat: boolean,
 capacity: number,
 chargeItemId: number,
 amount: string | null,
@@ -1820,6 +1855,7 @@ bookedByLabel: string,
 unitLabel: string,
 rateBasisLabel: string,
 privateAmount: string | null,
+sessionTimes: string[],
 };
 export type FacilityDayCellData = {
 facilityId: number,
@@ -1841,6 +1877,13 @@ quantity: number,
 quantityUnit: string,
 status: App.Data.Shared.BadgeData,
 };
+export type FacilityFilterOptionData = {
+id: number,
+name: string,
+kind: App.Enums.FacilityKind,
+available: boolean,
+sessions: App.Data.Facilities.FacilitySessionData[],
+};
 export type FacilityGuideData = {
 id: number,
 name: string,
@@ -1850,6 +1893,7 @@ active: boolean,
 export type FacilityOptionData = {
 id: number,
 name: string,
+kind: App.Enums.FacilityKind,
 bookedBy: App.Enums.FacilityBookedBy,
 capacity: number,
 capacityUnitLabel: string,
@@ -1890,6 +1934,7 @@ left: number,
 export type FacilityTimelineRowData = {
 id: number,
 name: string,
+kind: App.Enums.FacilityKind,
 capacity: number,
 single: boolean,
 unit: string,
@@ -4973,6 +5018,18 @@ unit: string,
 counts: boolean,
 crew: string | null,
 party: string | null,
+package: string | null,
+reservationId: number | null,
+eventId: number | null,
+reference: string,
+rooms: string | null,
+children: number,
+private: boolean,
+bookingNotes: string | null,
+stayFrom: string | null,
+stayTo: string | null,
+inHouse: boolean,
+eventNotes: string | null,
 };
 export type FolioLedgerRow = {
 key: number,
@@ -5241,6 +5298,7 @@ dateBasis: App.Enums.PaymentDateBasis,
 boatGroup: string | null,
 facilityIds: number[],
 facilityStatuses: string[],
+facilityKind: App.Enums.FacilityKind | null,
 };
 export type ReportLayoutColumnData = {
 key: string,
@@ -6948,6 +7006,8 @@ export type EndedStayChoice = 'arrived_last_night' | 'arriving_today';
 export type EventStatus = 'tentative' | 'confirmed' | 'completed' | 'cancelled';
 export type FacilityBookedBy = 'item' | 'person';
 export type FacilityBookingStatus = 'tentative' | 'confirmed' | 'cancelled';
+export type FacilityBookingsTab = 'all' | 'activities' | 'facilities';
+export type FacilityKind = 'activity' | 'facility';
 export type FacilityRateBasis = 'day' | 'session' | 'hour' | 'each';
 export type FacilitySessionLength = 'whole' | '30' | '60' | '90' | '120' | '180' | '240';
 export type FieldVisibility = 'hidden' | 'optional' | 'required';

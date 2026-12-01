@@ -4,7 +4,9 @@ namespace App\Http\Requests\Reports;
 
 use App\Data\Reports\ReportFilters;
 use App\Enums\ChargeBucket;
+use App\Enums\FacilityBookingsTab;
 use App\Enums\FacilityBookingStatus;
+use App\Enums\FacilityKind;
 use App\Enums\PaymentDateBasis;
 use App\Enums\ReportGroup;
 use App\Enums\ReportKey;
@@ -158,7 +160,7 @@ class ReportFiltersRequest extends FormRequest
             $date = $this->input('date');
             $date = is_string($date) && $date !== '' ? $date : $this->businessDate();
 
-            return new ReportFilters(from: $date, to: $date, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses());
+            return new ReportFilters(from: $date, to: $date, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses(), facilityKind: $this->facilityKind());
         }
 
         $from = $this->input('from');
@@ -180,7 +182,7 @@ class ReportFiltersRequest extends FormRequest
             $default = Date::parse($default)->addDays($forwardDays - 1)->toDateString();
         }
 
-        return new ReportFilters(from: $from ?? $to ?? $defaultFrom, to: $to ?? $from ?? $default, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses());
+        return new ReportFilters(from: $from ?? $to ?? $defaultFrom, to: $to ?? $from ?? $default, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses(), facilityKind: $this->facilityKind());
     }
 
     /**
@@ -219,6 +221,18 @@ class ReportFiltersRequest extends FormRequest
             fn (FacilityBookingStatus $status): string => $status->value,
             array_filter(FacilityBookingStatus::cases(), fn (FacilityBookingStatus $status): bool => in_array($status->value, $picked, true)),
         ));
+    }
+
+    /**
+     * The kind of Facility bookings, from its tab: `activities` or `facilities`, or null for All.
+     */
+    private function facilityKind(): ?FacilityKind
+    {
+        if (! $this->reportKey()->hasFacilityFilters()) {
+            return null;
+        }
+
+        return FacilityBookingsTab::tryFrom($this->string('tab')->toString())?->kind();
     }
 
     /**

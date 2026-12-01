@@ -39,11 +39,12 @@ type ReservationSheet = {
 
 type EventsAnswer = { events: OwnerEvent[]; facilities: Facility[] };
 
-/** The facility and date the Timeline's day peek asked to book. */
+/** The facility and date the Timeline's day peek (or the Session Sheet, with its session) asked to book. */
 export type TimelineBookingCell = {
     facilityId: number;
     facilityName: string;
     date: string;
+    session?: { startsAt: string; endsAt: string };
 };
 
 type Picked = {
@@ -310,6 +311,7 @@ export function TimelineBookFacility({
                 currency={currency}
                 initialFacilityId={cell.facilityId}
                 initialDate={cell.date}
+                initialSession={cell.session}
                 ownerLabel={picked.label}
                 onChangeOwner={() => setPicked(null)}
             />

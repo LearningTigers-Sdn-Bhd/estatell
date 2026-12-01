@@ -3,6 +3,7 @@
 namespace App\Data\Facilities;
 
 use App\Enums\FacilityBookedBy;
+use App\Enums\FacilityKind;
 use App\Models\Facility;
 use App\Services\Facilities\FacilityBookingChecks;
 use Spatie\LaravelData\Data;
@@ -11,7 +12,8 @@ use Spatie\LaravelData\Data;
  * A facility in the Book facility Sheet's select. `listPrice` is null for "Charge by hand"; `sessions` are the fixed
  * times, empty when it takes any time. `capacityUnitLabel` is what a quantity counts ("items", "people");
  * `capacityLabel` describes the facility in the select ("Item · 3 items"). `privatePrice` is the price of one private
- * booking (a charter), or null when the facility cannot be booked privately.
+ * booking (a charter), or null when the facility cannot be booked privately. `kind` groups the select into Activities
+ * and Facilities.
  */
 class FacilityOptionData extends Data
 {
@@ -21,6 +23,7 @@ class FacilityOptionData extends Data
     public function __construct(
         public int $id,
         public string $name,
+        public FacilityKind $kind,
         public FacilityBookedBy $bookedBy,
         public int $capacity,
         public string $capacityUnitLabel,
@@ -39,6 +42,7 @@ class FacilityOptionData extends Data
         return new self(
             id: $facility->id,
             name: $facility->name,
+            kind: $facility->kind,
             bookedBy: $facility->booked_by,
             capacity: $facility->capacity,
             capacityUnitLabel: $facility->booked_by->unit(),

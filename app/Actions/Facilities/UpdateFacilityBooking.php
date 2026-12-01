@@ -4,6 +4,7 @@ namespace App\Actions\Facilities;
 
 use App\Actions\Folio\CreateFolio;
 use App\Data\Facilities\FacilityBookingInputData;
+use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\FolioStatus;
 use App\Models\Event;
@@ -26,14 +27,14 @@ class UpdateFacilityBooking
     ) {}
 
     /**
-     * Change a booking's date, time, quantity, price and notes, and a reservation booking's Charge to. The facility
-     * stays. Runs the same checks as `BookFacility`, leaving this booking out of the clash check. A Cancelled booking is
-     * refused (`facility_booking_cancelled`). A null price keeps the booking's price; switching to or from a private
-     * booking takes the list price of the new kind instead, and a reservation booking with no
-     * Charge to keeps its folio. Logs `facility_bookings.updated` on the owner, and `facility_bookings.price_changed`
-     * when the price changes to one that is not the list price. Once posted (a `facility:{id}` line exists), only the
-     * notes can change: any other change is refused (`facility_booking_posted`), and staff cancel and book again.
-     * See docs/33-facilities/04-facility-bookings.md#actions.
+     * Change a booking's date, time, quantity, children, price and notes, and a reservation booking's Charge to. The
+     * facility stays. Runs the same checks as `BookFacility`, leaving this booking out of the clash check. A Cancelled
+     * booking is refused (`facility_booking_cancelled`). A null price keeps the booking's price; switching to or from a
+     * private booking takes the list price of the new kind instead, and a reservation booking with no Charge to keeps
+     * its folio. Logs `facility_bookings.updated` on the owner, and `facility_bookings.price_changed` when the price
+     * changes to one that is not the list price. Once posted (a `facility:{id}` line exists), only the notes and the
+     * children count can change: any other change is refused (`facility_booking_posted`), and staff cancel and book
+     * again. See docs/33-facilities/04-facility-bookings.md#actions.
      */
     public function __invoke(User $actor, FacilityBooking $booking, FacilityBookingInputData $data): FacilityBookingResult
     {
@@ -84,6 +85,7 @@ class UpdateFacilityBooking
                 'starts_at' => $data->startsAt,
                 'ends_at' => $data->endsAt,
                 'quantity' => $data->quantity,
+                'children' => $facility->booked_by === FacilityBookedBy::Person ? $data->children : 0,
                 'private' => $data->private,
                 'unit_amount' => $keptPrice === null ? null : ($data->unitAmount ?? $keptPrice),
                 'notes' => filled($data->notes) ? trim((string) $data->notes) : null,
@@ -116,7 +118,8 @@ class UpdateFacilityBooking
     }
 
     /**
-     * A posted booking keeps its date, time, quantity, price and folio. Only the notes are saved.
+     * A posted booking keeps its date, time, quantity, price and folio. Only the notes and the children count (it does
+     * not change the charge) are saved.
      */
     private function updatePostedNotes(User $actor, Event|Reservation $owner, FacilityBooking $current, Facility $facility, FacilityBookingInputData $data): FacilityBookingResult
     {
@@ -133,15 +136,17 @@ class UpdateFacilityBooking
         }
 
         $current->notes = filled($data->notes) ? trim((string) $data->notes) : null;
+        $current->children = $facility->booked_by === FacilityBookedBy::Person ? $data->children : 0;
+        $changes = array_keys($current->getDirty());
 
-        if ($current->isDirty('notes')) {
+        if ($changes !== []) {
             $current->save();
 
             activity()
                 ->performedOn($owner)
                 ->causedBy($actor)
                 ->event('facility_bookings.updated')
-                ->withProperties(['property_id' => $owner->property_id, 'facility_booking_id' => $current->id, 'changed' => ['notes']])
+                ->withProperties(['property_id' => $owner->property_id, 'facility_booking_id' => $current->id, 'changed' => $changes])
                 ->log('Facility booking updated');
         }
 

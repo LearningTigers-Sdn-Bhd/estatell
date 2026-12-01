@@ -13,14 +13,14 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Settings › Facilities › Boats: picked for each activity session on the Activities run sheet.
+ * Settings › Activities › Boats: picked for each activity session on the Activities run sheet.
  * See docs/33-facilities/06-guides-and-boats.md#settings.
  */
 class FacilityBoatController extends Controller
 {
     public function index(Property $property): Response
     {
-        return Inertia::render('settings/facilities/boats', [
+        return Inertia::render('settings/activities/boats', [
             'boats' => FacilityBoat::query()
                 ->where('property_id', $property->id)
                 ->orderBy('name')

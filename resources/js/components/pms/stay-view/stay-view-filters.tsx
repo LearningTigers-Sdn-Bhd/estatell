@@ -112,7 +112,7 @@ export function StayViewFilters({
     planOptions?: Option[];
     ratePlanId?: string;
     onRatePlanChange?: (ratePlanId: number) => void;
-    /** The Facilities section switch. Left out when the Facilities feature is off. */
+    /** The Activities and Facilities sections switch. Left out when the Facilities feature is off. */
     showFacilities?: boolean;
     onShowFacilitiesChange?: (show: boolean) => void;
     /** The classes of the trigger button. */
@@ -265,9 +265,11 @@ export function StayViewFilters({
                                     onCheckedChange={onShowFacilitiesChange}
                                 />
                                 <FieldContent>
-                                    <FieldTitle>Show facilities</FieldTitle>
+                                    <FieldTitle>
+                                        Show activities & facilities
+                                    </FieldTitle>
                                     <FieldDescription>
-                                        Show halls, equipment and activities
+                                        Show activities, halls and equipment
                                         under the rooms.
                                     </FieldDescription>
                                 </FieldContent>

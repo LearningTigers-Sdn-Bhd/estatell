@@ -11,7 +11,10 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { store, update } from '@/routes/settings/facilities/sessions';
+import {
+    facilityKindRoutes,
+    type FacilityKind,
+} from '@/components/pms/settings/facility-kind';
 
 type Session = App.Data.Facilities.FacilitySessionData;
 
@@ -19,6 +22,8 @@ type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     facilityId: number;
+    /** The facility's kind, which decides the URLs. */
+    kind: FacilityKind;
     /** The session being edited, or null to add one or a range. */
     session: Session | null;
     /** The facility's sessions, so the preview can show which ones it skips. */
@@ -67,6 +72,7 @@ function SessionForm({
     open,
     onOpenChange,
     facilityId,
+    kind,
     session,
     sessions,
     sessionLengths,
@@ -95,14 +101,22 @@ function SessionForm({
         };
 
         if (session === null) {
-            form.post(store.url({ facility: facilityId }), options);
+            form.post(
+                facilityKindRoutes(kind).sessions.store.url({
+                    facility: facilityId,
+                }),
+                options,
+            );
         } else {
             form.transform(({ starts_at, ends_at }) => ({
                 starts_at,
                 ends_at,
             }));
             form.put(
-                update.url({ facility: facilityId, session: session.id }),
+                facilityKindRoutes(kind).sessions.update.url({
+                    facility: facilityId,
+                    session: session.id,
+                }),
                 options,
             );
         }

@@ -51,7 +51,7 @@ function dayLabel(date: string): string {
 
 /**
  * One facility on one date. A click opens the day peek, which loads that day's bookings when it opens, and offers
- * **+ Book facility** to staff with `facilities.book`.
+ * **+ Book** to staff with `facilities.book`.
  */
 export function FacilityDayCell({
     facility,
@@ -68,7 +68,7 @@ export function FacilityDayCell({
     hasBookings: boolean;
     canViewReservations: boolean;
     canViewEvents: boolean;
-    /** Shows **+ Book facility**, which closes the peek and opens the Book facility Sheet. */
+    /** Shows **+ Book**, which closes the peek and opens the Book Sheet. */
     onBook?: (facility: Facility, date: string) => void;
 }) {
     const [open, setOpen] = useState(false);
@@ -126,7 +126,7 @@ export function FacilityDayCell({
                             onBook(facility, date);
                         }}
                     >
-                        + Book facility
+                        + Book
                     </Button>
                 )}
             </PopoverContent>

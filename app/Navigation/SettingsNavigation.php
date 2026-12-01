@@ -104,6 +104,12 @@ class SettingsNavigation
                     icon: 'tent',
                     active: request()->routeIs('settings.facilities.*'),
                 ) : null,
+                $user->can(PermissionEnum::SettingsManage->value) && Feature::for($property)->active(Facilities::class) ? new NavItemData(
+                    title: __('Activities'),
+                    href: route('settings.activities.index', ['property' => $property->code], absolute: false),
+                    icon: 'map',
+                    active: request()->routeIs('settings.activities.*'),
+                ) : null,
                 $user->can(PermissionEnum::SettingsManage->value) && Feature::for($property)->active(AiAssistant::class) ? new NavItemData(
                     title: __('AI assistant'),
                     href: route('settings.ai-assistant.index', ['property' => $property->code], absolute: false),

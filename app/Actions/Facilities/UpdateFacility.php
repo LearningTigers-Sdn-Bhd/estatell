@@ -5,37 +5,39 @@ namespace App\Actions\Facilities;
 use App\Actions\Catalogues\UpdateChargeItem;
 use App\Enums\ChargingUnit;
 use App\Enums\FacilityBookedBy;
+use App\Enums\FacilityKind;
 use App\Enums\TransactionCategory;
 use App\Models\ChargeItem;
 use App\Models\Facility;
-use App\Models\FacilityBooking;
 use App\Models\User;
-use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Facilities\FacilityUpcomingBookings;
 use Illuminate\Support\Facades\DB;
 
 class UpdateFacility
 {
     public const string REFUSAL_BOOKED_BY_LOCKED = 'booked_by_locked';
 
-    public function __construct(private UpdateChargeItem $updateChargeItem, private CurrentBusinessDate $currentBusinessDate) {}
+    public function __construct(private UpdateChargeItem $updateChargeItem, private FacilityUpcomingBookings $upcomingBookings) {}
 
     /**
      * Save a facility and its charge item in one transaction. The charge item follows the name, the price (null is
      * "Charge by hand"), the taxes and whether the facility is on. Its code and description stay as they are. Without
      * `tax_ids` (the Available switch) the taxes stay too. Logs `facility.updated` with the changed fields, or nothing
-     * when nothing changed. See docs/33-facilities/02-facility-settings.md.
+     * when nothing changed. `needs_guide` and `needs_boat` change only on an activity and only when sent; a facility
+     * keeps the values it had as an activity. See docs/33-facilities/02-facility-settings.md and
+     * docs/33-facilities/07-activities.md.
      *
      * Returns null, and saves nothing, when `booked_by` changes while the facility has a booking from the business
      * date on that is not Cancelled (`booked_by_locked`): its quantity would then count something else.
      *
-     * @param  array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids?: ?list<int>, private_amount?: ?string}  $attributes
+     * @param  array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids?: ?list<int>, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool}  $attributes
      */
     public function __invoke(User $actor, Facility $facility, array $attributes): ?Facility
     {
         return DB::transaction(function () use ($actor, $facility, $attributes): ?Facility {
             $facility = Facility::query()->lockForUpdate()->findOrFail($facility->id);
 
-            if ($facility->booked_by->value !== $attributes['booked_by'] && $this->hasUpcomingBookings($facility)) {
+            if ($facility->booked_by->value !== $attributes['booked_by'] && $this->upcomingBookings->exist($facility)) {
                 return null;
             }
 
@@ -52,6 +54,14 @@ class UpdateFacility
                 'private_amount' => $attributes['booked_by'] !== FacilityBookedBy::Person->value ? null : (array_key_exists('private_amount', $attributes) ? $attributes['private_amount'] : $facility->private_amount),
                 'active' => $attributes['active'],
             ]);
+
+            if ($facility->kind === FacilityKind::Activity) {
+                $facility->fill([
+                    'needs_guide' => $attributes['needs_guide'] ?? $facility->needs_guide,
+                    'needs_boat' => $attributes['needs_boat'] ?? $facility->needs_boat,
+                ]);
+            }
+
             $changes = array_keys($facility->getDirty());
 
             ($this->updateChargeItem)($actor, $chargeItem, [
@@ -88,17 +98,5 @@ class UpdateFacility
 
             return $facility;
         });
-    }
-
-    private function hasUpcomingBookings(Facility $facility): bool
-    {
-        $businessDate = $this->currentBusinessDate->date($facility->property) ?? now()->toImmutable();
-
-        return FacilityBooking::query()
-            ->where('property_id', $facility->property_id)
-            ->where('facility_id', $facility->id)
-            ->live()
-            ->whereDate('booking_date', '>=', $businessDate->toDateString())
-            ->exists();
     }
 }

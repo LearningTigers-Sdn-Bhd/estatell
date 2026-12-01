@@ -148,7 +148,7 @@ type Props = {
     >;
 };
 
-/** The tabs of the reservation page, for the tab bar and the breadcrumbs. Facilities and Transport show when their feature is on. */
+/** The tabs of the reservation page, for the tab bar and the breadcrumbs. Activities & facilities and Transport show when their feature is on. */
 function reservationTabs(
     reservationId: number,
     hasFacilities: boolean,
@@ -179,7 +179,7 @@ function reservationTabs(
             ? [
                   {
                       value: 'facilities',
-                      label: 'Facilities',
+                      label: 'Activities & facilities',
                       icon: LayoutGrid,
                       href: facilitiesTab.url(key),
                   },
@@ -203,7 +203,7 @@ function reservationTabs(
         },
         {
             value: 'activity',
-            label: 'Activity',
+            label: 'Activity logs',
             icon: History,
             href: activityTab.url(key),
         },

@@ -1,71 +1,21 @@
 <?php
 
 use App\Data\Reports\ReportFilters;
-use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityBookingStatus;
-use App\Enums\FacilityRateBasis;
 use App\Enums\PermissionEnum;
 use App\Enums\RemarkKind;
 use App\Enums\ReportKey;
 use App\Enums\UnitStatus;
 use App\Features\Facilities;
-use App\Models\Event;
-use App\Models\Facility;
-use App\Models\FacilityBooking;
-use App\Models\Folio;
 use App\Models\Guest;
-use App\Models\Property;
-use App\Models\Reservation;
 use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
-use App\Models\Room;
 use App\Models\UnitGuest;
-use App\Models\UnitNight;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 
-require_once __DIR__.'/../Support/EventSetup.php';
-
-/**
- * The event setup with an event on 15 Oct 2026, a reservation of one unit in Room 12 from 14 to 16 Oct, the Night
- * Walk (by person, 20 places, 40.00 each) and the Riverside Hall (by item, after the Night Walk in the settings order).
- *
- * @return array{property: Property, owner: User, event: Event, eventFolio: Folio, reservation: Reservation, reservationFolio: Folio, walk: Facility, hall: Facility}
- */
-function facilityReportSetup(): array
-{
-    ['property' => $property, 'owner' => $owner] = eventSetup();
-    [$event, $eventFolio] = makeEvent($property, $owner, ['name' => 'Borneo Trails group', 'starts_on' => '2026-10-15', 'ends_on' => '2026-10-15']);
-    $reservation = Reservation::factory()->create(['property_id' => $property->id]);
-    $unit = ReservationUnit::factory()->for($reservation)->withNights()->create(['arrival_date' => '2026-10-14', 'departure_date' => '2026-10-16']);
-    $room = Room::factory()->create(['property_id' => $property->id, 'room_type_id' => $unit->room_type_id, 'number' => '12']);
-    UnitNight::query()->where('reservation_unit_id', $unit->id)->update(['room_id' => $room->id]);
-    $reservationFolio = Folio::factory()->master()->create(['property_id' => $property->id, 'reservation_id' => $reservation->id]);
-    $walk = Facility::factory()->create(['property_id' => $property->id, 'name' => 'Night Walk', 'booked_by' => FacilityBookedBy::Person, 'rate_basis' => FacilityRateBasis::Each, 'capacity' => 20, 'position' => 1]);
-    $hall = Facility::factory()->create(['property_id' => $property->id, 'name' => 'Riverside Hall', 'position' => 2]);
-
-    return compact('property', 'owner', 'event', 'eventFolio', 'reservation', 'reservationFolio', 'walk', 'hall');
-}
-
-/**
- * @param  array<string, mixed>  $attributes
- */
-function facilityReportBooking(array $setup, Facility $facility, bool $forEvent, array $attributes = []): FacilityBooking
-{
-    return FacilityBooking::factory()->create([
-        'property_id' => $setup['property']->id,
-        'facility_id' => $facility->id,
-        'event_id' => $forEvent ? $setup['event']->id : null,
-        'reservation_id' => $forEvent ? null : $setup['reservation']->id,
-        'folio_id' => $forEvent ? $setup['eventFolio']->id : $setup['reservationFolio']->id,
-        'booking_date' => '2026-10-15',
-        'starts_at' => '20:00',
-        'ends_at' => '22:00',
-        'unit_amount' => '40.00',
-        ...$attributes,
-    ]);
-}
+require_once __DIR__.'/../Support/FacilityReportSetup.php';
 
 test('rows go by date, facility and time, name the guest or event, and each session totals its places', function () {
     $setup = facilityReportSetup();
@@ -125,11 +75,67 @@ test('the page reads the filters from the URL, and the report is a 404 with the 
         ->where('statuses', ['tentative', 'confirmed'])
         ->has('rows.data', 1)
         ->has('sections', 1)
-        ->where('facilityOptions.0.label', 'Night Walk'));
+        ->where('facilityOptions.0.name', 'Night Walk'));
 
     Feature::for($setup['property'])->deactivate(Facilities::class);
 
     $this->actingAs($viewer)->get($url)->assertNotFound();
+});
+
+test('the Activities and Facilities tabs keep one kind, with only that kind in the Facility filter', function () {
+    $setup = facilityReportSetup();
+    $walk = facilityReportBooking($setup, $setup['walk'], false);
+    $hall = facilityReportBooking($setup, $setup['hall'], true);
+    $viewer = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::ReportsView])->create();
+    $url = "/p/{$setup['property']->code}/reports/facility-bookings?from=2026-10-15&to=2026-10-15";
+
+    $this->actingAs($viewer)->get($url)->assertInertia(fn (Assert $page) => $page
+        ->where('tab', 'all')
+        ->where('tabs', fn ($tabs) => collect($tabs)->pluck('value')->all() === ['all', 'activities', 'facilities']
+            && str_contains($tabs[1]['href'], 'tab=activities') && str_contains($tabs[1]['href'], 'from=2026-10-15'))
+        ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->sort()->values()->all() === collect([$walk->id, $hall->id])->sort()->values()->all())
+        ->where('facilityOptions', fn ($options) => collect($options)->map(fn ($option) => [$option['name'], $option['kind'], $option['available']])->all() === [
+            ['Night Walk', 'activity', true],
+            ['Riverside Hall', 'facility', true],
+        ]));
+
+    $this->actingAs($viewer)->get($url.'&tab=activities')->assertInertia(fn (Assert $page) => $page
+        ->where('tab', 'activities')
+        ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === [$walk->id])
+        ->where('facilityOptions', fn ($options) => collect($options)->pluck('id')->all() === [$setup['walk']->id]));
+
+    $this->actingAs($viewer)->get($url.'&tab=facilities')->assertInertia(fn (Assert $page) => $page
+        ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === [$hall->id])
+        ->where('facilityOptions', fn ($options) => collect($options)->pluck('id')->all() === [$setup['hall']->id]));
+
+    $this->actingAs($viewer)->get($url.'&tab=nope')->assertInertia(fn (Assert $page) => $page
+        ->where('tab', 'all')
+        ->has('rows.data', 2));
+});
+
+test('a property with only one kind gets no tabs', function () {
+    $setup = facilityReportSetup();
+    $setup['walk']->delete();
+
+    $this->actingAs($setup['owner'])->get("/p/{$setup['property']->code}/reports/facility-bookings")
+        ->assertInertia(fn (Assert $page) => $page->where('tabs', []));
+});
+
+test('the spreadsheet of a tab keeps only its kind', function () {
+    $setup = facilityReportSetup();
+    facilityReportBooking($setup, $setup['walk'], false);
+    facilityReportBooking($setup, $setup['hall'], true);
+
+    $response = $this->actingAs($setup['owner'])->post("/p/{$setup['property']->code}/reports/facility-bookings/spreadsheet", [
+        'from' => '2026-10-15',
+        'to' => '2026-10-15',
+        'tab' => 'facilities',
+        'format' => 'csv',
+    ])->assertOk();
+    $rows = array_map('str_getcsv', array_values(array_filter(explode("\n", ltrim($response->streamedContent(), "\xEF\xBB\xBF")))));
+
+    expect($rows)->toHaveCount(2)
+        ->and($rows[1][2])->toBe('Riverside Hall');
 });
 
 test('the spreadsheet keeps the date column and the filters', function () {

@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
  * The For step of Book facility on the Timeline View: who a new booking belongs to. Only owners that take bookings
  * are offered: reservations with a Confirmed or In-house unit, and Tentative or Confirmed events on the date. The
  * booking itself still goes through `BookFacility`, which checks again. See
- * docs/33-facilities/05-timeline-and-report.md#book-facility-from-the-timeline.
+ * docs/33-facilities/05-timeline-and-report.md#book-from-the-timeline.
  */
 class FacilityOwnerSearch
 {

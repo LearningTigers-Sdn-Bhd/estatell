@@ -64,16 +64,16 @@ class ChargeItemController extends Controller
     }
 
     /**
-     * A facility's charge item is edited on the facility page, so its Edit link goes there.
+     * A facility's charge item is edited on the facility or activity page, so its Edit link goes there.
      */
     public function edit(Property $property, ChargeItem $chargeItem, TransportFares $fares, ChargeItemFacility $chargeItemFacility): Response|RedirectResponse
     {
         abort_if($property->settings === null, 404);
 
-        $facilityId = $chargeItemFacility->facilityIdFor($property, $chargeItem);
+        $facility = $chargeItemFacility->facilityFor($property, $chargeItem);
 
-        if ($facilityId !== null) {
-            return to_route('settings.facilities.show', [$property, $facilityId]);
+        if ($facility !== null) {
+            return to_route($facility->kind->settingsRouteName().'.show', [$property, $facility]);
         }
 
         $prices = $chargeItem->childPrices()->get()->keyBy('property_age_group_id');

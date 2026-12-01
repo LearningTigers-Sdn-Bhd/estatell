@@ -304,7 +304,7 @@ class ReservationController extends Controller
 
     /**
      * Reservation page, Facilities tab: the facility bookings, and what the Book facility Sheet needs.
-     * See docs/33-facilities/04-facility-bookings.md#reservation-facilities-tab.
+     * See docs/33-facilities/04-facility-bookings.md#reservation-activities--facilities-tab.
      */
     public function facilities(Request $request, Property $property, Reservation $reservation, ReservationFacilityBookings $facilityBookings): Response
     {
