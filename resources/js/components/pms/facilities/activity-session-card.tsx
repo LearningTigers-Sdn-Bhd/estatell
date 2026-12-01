@@ -112,24 +112,27 @@ export function ActivitySessionCard({
             <span className="font-medium break-words text-foreground">
                 {slot.facility}
             </span>
-            <span className="text-xs tabular-nums">
-                {slot.startsAt}–{slot.endsAt}
+            {/* The times and the places share one line, so a card is two lines when it has nothing else to say. */}
+            <span className="flex flex-wrap items-center justify-between gap-x-2 text-xs tabular-nums">
+                <span>
+                    {slot.startsAt}–{slot.endsAt}
+                </span>
+                <span
+                    className={cn(
+                        'flex items-center gap-1',
+                        (over || full) && 'font-medium text-warning',
+                    )}
+                >
+                    <UnitIcon aria-hidden className="size-3.5 shrink-0" />
+                    {slot.booked} / {slot.capacity}
+                    {full && ' · Full'}
+                </span>
             </span>
             {!slot.isSession && (
                 <Badge variant="outline" className="w-fit">
                     Other time
                 </Badge>
             )}
-            <span
-                className={cn(
-                    'flex items-center gap-1 tabular-nums',
-                    (over || full) && 'font-medium text-warning',
-                )}
-            >
-                <UnitIcon aria-hidden className="size-3.5 shrink-0" />
-                {slot.booked} / {slot.capacity}
-                {full && ' · Full'}
-            </span>
             {crew.length > 0 && (
                 <span className="truncate text-xs">{crew.join(' · ')}</span>
             )}

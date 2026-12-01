@@ -165,24 +165,28 @@ Activity sessions of the week. Click a session to see who is going.
        30 Nov               1 Dec                2 Dec               6 Dec
 06:00 ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
       │River Safari      │ │River Safari      │ │River Safari      │
-      │06:00–08:00       │ │06:00–08:00       │ │06:00–08:00       │
-      │11 / 12 people    │ │0 / 12 people     │ │4 / 12 people     │
+      │06:00–08:00 👥11/12│ │06:00–08:00  👥0/12│ │06:00–08:00  👥4/12│
       │Jamil · Kingfisher│ │                  │ │⚠ No boat         │
+      ├──────────────────┤ ├──────────────────┤ ├──────────────────┤
+      │Public onsen      │ │Public onsen      │ │Public onsen      │
+      │06:30–07:00  👥0/25│ │06:30–07:00  👥0/25│ │06:30–07:00  👥0/25│
       └──────────────────┘ └──────────────────┘ └──────────────────┘
+08:00–09:00  No sessions
 09:00 ┌──────────────────┐ ┌──────────────────┐
       │Bilit Ox-Bow Lake │ │Bilit Ox-Bow Lake │
-      │0 / 99 people     │ │0 / 99 people     │
+      │09:00–12:00  👥0/99│ │09:00–12:00  👥0/99│
       ├──────────────────┤ ├──────────────────┤
       │Night Walk        │ │Night Walk        │
-      │4 / 20 people     │ │0 / 20 people     │
+      │09:30–11:00  👥4/20│ │09:30–11:00  👥0/20│
       │⚠ No guide        │ │                  │
       └──────────────────┘ └──────────────────┘
 ```
 
 - **Days**: seven columns, Monday to Sunday. `?date=` is any day of the week; the page shows the week that holds it. ‹ and › move one week, and the range ("30 Nov – 6 Dec 2026") shows between them. **Today** shows when the business date is in another week. Each day header has two lines, the weekday over the date ("Mon" over "30 Nov"), as on the Timeline. Today's header is `grid-today` green and its cells `grid-today-soft`; weekend nights are shaded `grid-weekend`. To pick any date, switch to Day and use its date picker.
-- **Rows**: one row per start time that has a session or an other-time booking in the week, in time order. Hours with nothing are left out, so a gap between 11:00 and 16:00 takes no space.
-- **Cards**: sessions that start at the same time in one day **stack** in the cell, full width, in facility order. A card never shrinks to share the width, so names stay readable. The row is as tall as its fullest cell.
-- **A card** shows the activity, the times, **booked / How many** after an icon for the unit (people for Booked by Person, a box for Item; the words stay in the accessible name), the guide and boat names when set, and the warnings below. The booked count is in `warning` when over How many; "Full" shows when it is exactly How many. A session with bookings takes the Timeline stay bar colours (a flat 4px strip along the top, clipped by the rounded corners, a 1px border and a tint, `TONE_BAR_CLASSES` in `pms/tone-bar.ts`): `info` blue with places left, `warning` when full, `danger` when over. An empty session stays a plain white card, so booked sessions stand out (decided by the owner on 2026-12-01).
+- **Rows** (by hour since 2026-12-01, decided by the owner): one row per hour that a session or an other-time booking starts in, on any day of the week, in time order. A session sits in the row of the hour it starts in, however long it runs (06:30–07:00 is in the 06:00 row; a 2-hour River Safari is in its start hour only). Hours where nothing starts have no row. A card never spans rows, because rows grow to fit their cards.
+- **Gap rows**: between two rows, a slim muted row "08:00–10:00 No sessions" marks time when no session runs on any day of the week, from the latest end time so far to the next row's hour. A gap under an hour gets no row, and time a long session still runs is no gap.
+- **Cards**: sessions that start in the same hour of one day **stack** in the cell, full width, by start time and then in facility order. A card never shrinks to share the width, so names stay readable. The row is as tall as its fullest cell.
+- **A card** shows the activity, then the times and **booked / How many** on one line (two lines in all when there is nothing else), after an icon for the unit (people for Booked by Person, a box for Item; the words stay in the accessible name), the guide and boat names when set, and the warnings below. The booked count is in `warning` when over How many; "Full" shows when it is exactly How many. A session with bookings takes the Timeline stay bar colours (a flat 4px strip along the top, clipped by the rounded corners, a 1px border and a tint, `TONE_BAR_CLASSES` in `pms/tone-bar.ts`): `info` blue with places left, `warning` when full, `danger` when over. An empty session stays a plain white card, so booked sessions stand out (decided by the owner on 2026-12-01).
 - **Other time**: a Tentative or Confirmed booking at a time that is no session gets its own card with the outline badge "Other time", as in the Day view.
 - **Warnings** show only when the session has a Tentative or Confirmed booking: "⚠ No guide" when the activity needs a guide and none is set, "⚠ No boat" the same for a boat, and "Boat seats 10" when the boat has fewer seats than the people booked. An empty session never warns.
 - **Unavailable activities** do not show their sessions. Their live bookings still show as cards, so nothing booked is hidden.

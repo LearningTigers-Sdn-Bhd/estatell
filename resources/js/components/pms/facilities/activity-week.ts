@@ -1,13 +1,24 @@
 type Slot = Pick<
     App.Data.Facilities.ActivitySlotData,
-    'date' | 'startsAt' | 'booked' | 'bookings'
+    'date' | 'startsAt' | 'endsAt' | 'booked' | 'bookings'
 >;
 
-/** One row of the Week view: a start time, with the sessions of each day that start then. */
-export type WeekRow<S extends Slot> = {
-    startsAt: string;
-    days: Record<string, S[]>;
-};
+/**
+ * One row of the Week view: an hour (`"06:00"`) with the sessions of each day that start in it, or a gap when no
+ * session runs on any day of the week from `from` to `to`.
+ */
+export type WeekRow<S extends Slot> =
+    | { kind: 'hour'; hour: string; days: Record<string, S[]> }
+    | { kind: 'gap'; from: string; to: string };
+
+/** A gap shorter than this gets no row of its own. */
+const MIN_GAP_MINUTES = 60;
+
+const minutesOf = (time: string): number =>
+    Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+const timeOf = (minutes: number): string =>
+    `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 /** A `Y-m-d` date moved by whole days, in UTC so it never shifts. */
 export function shiftDay(date: string, days: number): string {
@@ -23,25 +34,54 @@ export function weekDays(from: string): string[] {
 }
 
 /**
- * The rows of the Week view: one for each start time used in the week, in time order. In a day, sessions that start at
- * the same time stack in the order the server sent them (activity order). Hours with no session have no row.
+ * The rows of the Week view: one for each hour a session starts in, on any day of the week, in time order. A session sits
+ * in the row of the hour it starts in, however long it runs. In a cell, sessions sort by start time, then in the order
+ * the server sent them (activity order). Hours where nothing starts have no row. Between two rows, a gap row shows time
+ * when no session runs on any day, from the latest end so far to the next start, when it is at least an hour long.
  * See docs/33-facilities/07-activities.md#week-view.
  */
 export function weekRows<S extends Slot>(slots: S[]): WeekRow<S>[] {
-    const rows = new Map<string, WeekRow<S>>();
+    const sorted = slots.toSorted((a, b) =>
+        a.startsAt.localeCompare(b.startsAt),
+    );
+    const hours = new Map<
+        string,
+        { kind: 'hour'; hour: string; days: Record<string, S[]> }
+    >();
 
-    for (const slot of slots) {
-        const row = rows.get(slot.startsAt) ?? {
-            startsAt: slot.startsAt,
+    for (const slot of sorted) {
+        const hour = `${slot.startsAt.slice(0, 2)}:00`;
+        const row = hours.get(hour) ?? {
+            kind: 'hour' as const,
+            hour,
             days: {},
         };
         (row.days[slot.date] ??= []).push(slot);
-        rows.set(slot.startsAt, row);
+        hours.set(hour, row);
     }
 
-    return [...rows.values()].sort((a, b) =>
-        a.startsAt.localeCompare(b.startsAt),
-    );
+    const rows: WeekRow<S>[] = [];
+    let latestEnd = 0;
+
+    for (const row of [...hours.values()].sort((a, b) =>
+        a.hour.localeCompare(b.hour),
+    )) {
+        const start = minutesOf(row.hour);
+
+        if (rows.length > 0 && start - latestEnd >= MIN_GAP_MINUTES) {
+            rows.push({ kind: 'gap', from: timeOf(latestEnd), to: row.hour });
+        }
+
+        rows.push(row);
+
+        for (const daySlots of Object.values(row.days)) {
+            for (const slot of daySlots) {
+                latestEnd = Math.max(latestEnd, minutesOf(slot.endsAt));
+            }
+        }
+    }
+
+    return rows;
 }
 
 /** "3 of 14 sessions booked · 21 people" for the sessions on view, or null when there are none. */

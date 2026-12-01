@@ -17,12 +17,12 @@ function dayHeading(date: string): string {
 }
 
 /**
- * The Activity Calendar's Week view: a time column and seven day columns, one row per start time used in the week.
- * Sessions that start together stack full width in their cell, so the row grows to its fullest cell and no name is
- * cut. Below `md` it is a list of days. A card opens the Session Sheet. Not the `pms/grid` engine, whose rows have one
- * fixed height, but it uses its `grid-*` colours and two-line day headers (weekday over "30 Nov"), shades weekend nights
- * and today as the Timeline does, and scrolls inside its own box with the day header and time column kept in view.
- * See docs/33-facilities/07-activities.md#week-view.
+ * The Activity Calendar's Week view: a time column and seven day columns, one row per hour a session starts in, and a
+ * slim "No sessions" row over a gap of an hour or more (`weekRows`). Sessions of the same hour stack full width in their
+ * cell by start time, so the row grows to its fullest cell and no name is cut. Below `md` it is a list of days. A card
+ * opens the Session Sheet. Not the `pms/grid` engine, whose rows have one fixed height, but it uses its `grid-*` colours
+ * and two-line day headers (weekday over "30 Nov"), shades weekend nights and today as the Timeline does, and scrolls
+ * inside its own box with the day header and time column kept in view. See docs/33-facilities/07-activities.md#week-view.
  */
 export function ActivityWeekGrid({
     from,
@@ -88,25 +88,41 @@ export function ActivityWeekGrid({
                             </div>
                         </div>
                     ))}
-                    {rows.map((row) => (
-                        <div key={row.startsAt} className="contents">
-                            <div className="sticky left-0 z-10 border-b border-grid-line bg-grid-header px-2 py-2 text-sm text-grid-header-foreground tabular-nums">
-                                {row.startsAt}
+                    {rows.map((row) =>
+                        row.kind === 'gap' ? (
+                            <div
+                                key={`gap-${row.from}`}
+                                className="col-span-full flex items-center gap-2 border-b border-grid-line bg-grid-header px-2 py-1 text-xs text-grid-header-foreground tabular-nums"
+                            >
+                                <span className="sticky left-2">
+                                    {row.from}–{row.to}
+                                </span>
+                                <span>No sessions</span>
                             </div>
-                            {columns.map((column) => (
-                                <div
-                                    key={column.date}
-                                    className={cn(
-                                        'flex flex-col gap-1.5 border-b border-l border-grid-line p-1.5',
-                                        column.isWeekend && 'bg-grid-weekend',
-                                        column.isToday && 'bg-grid-today-soft',
-                                    )}
-                                >
-                                    {(row.days[column.date] ?? []).map(card)}
+                        ) : (
+                            <div key={row.hour} className="contents">
+                                <div className="sticky left-0 z-10 border-b border-grid-line bg-grid-header px-2 py-2 text-sm text-grid-header-foreground tabular-nums">
+                                    {row.hour}
                                 </div>
-                            ))}
-                        </div>
-                    ))}
+                                {columns.map((column) => (
+                                    <div
+                                        key={column.date}
+                                        className={cn(
+                                            'flex flex-col gap-1.5 border-b border-l border-grid-line p-1.5',
+                                            column.isWeekend &&
+                                                'bg-grid-weekend',
+                                            column.isToday &&
+                                                'bg-grid-today-soft',
+                                        )}
+                                    >
+                                        {(row.days[column.date] ?? []).map(
+                                            card,
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        ),
+                    )}
                 </div>
             </div>
 
