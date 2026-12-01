@@ -55,7 +55,7 @@ export function sessionTone(
 /**
  * One session on the Activity Calendar's Week view: the activity, its times, the places booked against How many, the
  * guide and boat, and the warnings. A button that opens the Session Sheet. A session with bookings takes the Timeline
- * bar colours of its `sessionTone()`: a 4px top border and a tint. See docs/33-facilities/07-activities.md#week-view.
+ * bar colours of its `sessionTone()`: a flat 4px strip along the top (a thick border would bend round the rounded corners), a 1px border and a tint. See docs/33-facilities/07-activities.md#week-view.
  */
 export function ActivitySessionCard({
     slot,
@@ -87,15 +87,27 @@ export function ActivitySessionCard({
             aria-label={`${slot.facility}, ${dayLabel(slot.date)} ${slot.startsAt}, ${slot.booked} of ${slot.capacity} ${slot.unit}${warnings.length > 0 ? `, ${warnings.join(', ')}` : ''}`}
             className={cn(
                 'relative isolate flex w-full flex-col gap-0.5 overflow-hidden rounded-lg border bg-card p-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
-                toneClasses && ['border-t-4 bg-background', toneClasses.border],
+                toneClasses && ['bg-background pt-3', toneClasses.border],
                 slot.bookings === 0 && 'text-muted-foreground',
             )}
         >
             {toneClasses && (
-                <span
-                    aria-hidden
-                    className={cn('absolute inset-0 -z-10', toneClasses.tint)}
-                />
+                <>
+                    <span
+                        aria-hidden
+                        className={cn(
+                            'absolute inset-0 -z-10',
+                            toneClasses.tint,
+                        )}
+                    />
+                    <span
+                        aria-hidden
+                        className={cn(
+                            'absolute inset-x-0 top-0 h-1',
+                            toneClasses.strip,
+                        )}
+                    />
+                </>
             )}
             <span className="font-medium break-words text-foreground">
                 {slot.facility}
