@@ -8,7 +8,9 @@ use App\Actions\Pos\IssueTableQrSession;
 use App\Actions\Pos\SavePosFloor;
 use App\Actions\Pos\StartQrOnlinePayment;
 use App\Enums\PaymentMode;
+use App\Enums\PosKitchenStatus;
 use App\Enums\PosOnlinePaymentStatus;
+use App\Enums\PosOperationMode;
 use App\Enums\PosOrderStatus;
 use App\Enums\PosQrSessionKind;
 use App\Enums\PosTenderType;
@@ -16,6 +18,7 @@ use App\Models\GatewayEvent;
 use App\Models\Guest;
 use App\Models\PaymentMethod;
 use App\Models\PosOnlinePayment;
+use App\Models\PosOrder;
 use App\Models\PosOrderPayment;
 use App\Models\PosOutletPaymentMethod;
 use App\Models\PosQrSession;
@@ -63,10 +66,10 @@ function posQrOnlinePaySetup(): array
 
 it('exposes the open check on Table QR and lets the guest pay online with a tip via Curlec verify callback', function () {
     $s = posQrOnlinePaySetup();
+    $s['outlet']->forceFill(['operation_mode' => PosOperationMode::PayFirst, 'qr_auto_accept' => true])->save();
     $session = app(IssueTableQrSession::class)($s['manager'], $s['property'], $s['table'])->model;
-    $order = app(CreatePosOrder::class)($s['manager'], $s['property'], $s['shift'], $s['dineIn'], (string) Str::uuid(), 2, null, $s['table'])->model;
-    posAddLine($s, $order, $s['steak']);
-    $order->refresh();
+    $this->post(route('qr.table.orders', $session->token), ['lines' => [['variant_id' => $s['steak']->id, 'quantity' => 1]]])->assertRedirect();
+    $order = PosOrder::query()->sole();
 
     $this->get(route('qr.table.show', $session->token))
         ->assertOk()
@@ -75,6 +78,8 @@ it('exposes the open check on Table QR and lets the guest pay online with a tip 
             ->where('openCheck.id', $order->id)
             ->where('openCheck.grandTotal', (string) $order->grand_total)
             ->where('openCheck.canPayOnline', true)
+            ->where('openCheck.awaitingPayment', true)
+            ->where('openCheck.lines.0.status', PosKitchenStatus::Draft->value)
             ->where('openCheck.tippingEnabled', true));
 
     Http::fake([
@@ -91,6 +96,7 @@ it('exposes the open check on Table QR and lets the guest pay online with a tip 
         'order_id' => 'order_curlec_qr_001',
         'amount' => $expectedMinor,
         'currency' => 'MYR',
+        'callback_url' => route('qr.table.pay.verify', $session->token),
     ]);
 
     $onlinePayment = PosOnlinePayment::query()->where('gateway_order_id', 'order_curlec_qr_001')->sole();
@@ -98,24 +104,41 @@ it('exposes the open check on Table QR and lets the guest pay online with a tip 
         ->and($onlinePayment->amount)->toBe((string) $order->grand_total)
         ->and($onlinePayment->tip_amount)->toBe('10.00');
 
-    // Curlec browser redirect POSTs the verified signature without a CSRF token.
+    // Laravel normally skips request forgery checks in feature tests.
+    $this->app->instance('env', 'local');
     $signature = hash_hmac('sha256', 'order_curlec_qr_001|pay_curlec_qr_001', 'rzp_live_test_secret');
     $this->post(route('qr.table.pay.verify', $session->token), [
         'razorpay_order_id' => 'order_curlec_qr_001',
         'razorpay_payment_id' => 'pay_curlec_qr_001',
         'razorpay_signature' => $signature,
-    ])->assertRedirect(route('qr.table.show', $session->token));
+    ], ['Sec-Fetch-Site' => 'cross-site'])->assertRedirect(route('qr.table.show', $session->token));
 
     $order->refresh();
     $payment = PosOrderPayment::query()->where('pos_order_id', $order->id)->sole();
     expect($order->status)->toBe(PosOrderStatus::Settled)
+        ->and($order->lines()->sole()->kitchen_status)->toBe(PosKitchenStatus::Fired)
         ->and($order->tip_amount)->toBe('10.00')
         ->and($payment->amount)->toBe((string) $order->grand_total)
         ->and($payment->tip_amount)->toBe('10.00')
         ->and($payment->reference)->toBe('pay_curlec_qr_001')
         ->and($onlinePayment->refresh()->status)->toBe(PosOnlinePaymentStatus::Paid)
         ->and($session->refresh()->revoked_at)->not->toBeNull();
+
+    $this->get(route('qr.table.show', $session->token))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('qr/table')
+            ->where('status', 'paid')
+            ->where('openCheck', null)
+            ->where('categories', []));
 });
+
+it('requires request forgery protection when starting QR checkout', function (string $route) {
+    $this->app->instance('env', 'local');
+
+    $this->postJson(route($route, str_repeat('A', 32)), [], ['Sec-Fetch-Site' => 'cross-site'])
+        ->assertStatus(419);
+})->with(['qr.table.pay.start', 'qr.room.pay.start']);
 
 it('rejects a tampered Curlec signature and leaves the check open', function () {
     $s = posQrOnlinePaySetup();
@@ -129,11 +152,12 @@ it('rejects a tampered Curlec signature and leaves the check open', function () 
 
     app(StartQrOnlinePayment::class)($session);
 
+    $this->app->instance('env', 'local');
     $this->post(route('qr.table.pay.verify', $session->token), [
         'razorpay_order_id' => 'order_curlec_bad_sig',
         'razorpay_payment_id' => 'pay_fake_001',
         'razorpay_signature' => 'invalid-signature',
-    ])->assertRedirect(route('qr.table.show', $session->token));
+    ], ['Sec-Fetch-Site' => 'cross-site'])->assertRedirect(route('qr.table.show', $session->token));
 
     expect($order->refresh()->status)->toBe(PosOrderStatus::Open)
         ->and(PosOnlinePayment::query()->where('gateway_order_id', 'order_curlec_bad_sig')->sole()->status)->toBe(PosOnlinePaymentStatus::Pending);
@@ -169,6 +193,9 @@ it('settles a QR online payment via Curlec order.paid webhook if the guest close
         ->and($order->refresh()->status)->toBe(PosOrderStatus::Settled)
         ->and($order->tip_amount)->toBe('5.00')
         ->and($session->refresh()->revoked_at)->not->toBeNull();
+
+    $this->get(route('qr.table.show', $session->token))
+        ->assertInertia(fn (Assert $page) => $page->where('status', 'paid'));
 });
 
 it('supports Room QR online self-payment after room PIN verification and refuses when disabled', function () {
@@ -197,12 +224,13 @@ it('supports Room QR online self-payment after room PIN verification and refuses
         ->assertOk()
         ->assertJson(['order_id' => 'order_curlec_room_01']);
 
+    $this->app->instance('env', 'local');
     $signature = hash_hmac('sha256', 'order_curlec_room_01|pay_curlec_room_01', 'rzp_live_test_secret');
     $this->post(route('qr.room.pay.verify', ['token' => $roomSession->token, 'outlet' => $s['outlet']->id]), [
         'razorpay_order_id' => 'order_curlec_room_01',
         'razorpay_payment_id' => 'pay_curlec_room_01',
         'razorpay_signature' => $signature,
-    ])->assertRedirect();
+    ], ['Sec-Fetch-Site' => 'cross-site'])->assertRedirect();
 
     expect($order->refresh()->status)->toBe(PosOrderStatus::Settled);
 

@@ -145,7 +145,10 @@ class SettlePosOrder
             return PosActionResult::refused((string) $priced->refusal);
         }
 
-        ($this->fireOrderLines)($actor, $property, $order);
+        if ($order->pay_first_qr_session_id === null) {
+            ($this->fireOrderLines)($actor, $property, $order);
+        }
+
         $order->refresh();
 
         $outlet = $order->outlet;
@@ -189,6 +192,14 @@ class SettlePosOrder
             'settled_on_folio' => $grandTotal->isPositive() && $folioPosted->isEqualTo($grandTotal),
             'receipt_claim_token' => Str::random(32),
         ])->save();
+
+        if ($order->pay_first_qr_session_id !== null) {
+            $fired = ($this->fireOrderLines)($actor, $property, $order, afterSettlement: true);
+
+            if ($fired->isRefused()) {
+                throw new PosRefusedException((string) $fired->refusal);
+            }
+        }
 
         $promoIds = $order->discounts()->whereNotNull('pos_promotion_id')->pluck('pos_promotion_id')->unique()->all();
 

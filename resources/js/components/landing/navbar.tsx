@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { ChevronDown, Menu, X, ArrowRight } from 'lucide-react';
 import { services } from './services';
+import { NavUser } from '@/components/nav-user';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { home, login } from '@/routes';
@@ -14,6 +15,7 @@ const links = [
 ];
 
 export function Navbar() {
+    const { auth } = usePage().props;
     const [open, setOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
     const [servicesOpen, setServicesOpen] = useState(false);
@@ -142,16 +144,20 @@ export function Navbar() {
                         ))}
                     </nav>
 
-                    <div className="flex shrink-0 items-center gap-2">
-                        <Link
-                            href={login()}
-                            className={cn(
-                                buttonVariants({ size: 'lg' }),
-                                'h-11 rounded-full px-6',
-                            )}
-                        >
-                            Sign in
-                        </Link>
+                    <div className="flex min-w-0 items-center gap-2">
+                        {auth.user ? (
+                            <NavUser variant="landing" />
+                        ) : (
+                            <Link
+                                href={login()}
+                                className={cn(
+                                    buttonVariants({ size: 'lg' }),
+                                    'h-11 rounded-full px-6',
+                                )}
+                            >
+                                Sign in
+                            </Link>
+                        )}
                         <button
                             ref={menuButtonRef}
                             type="button"
@@ -159,7 +165,7 @@ export function Navbar() {
                             aria-expanded={open}
                             aria-controls="mobile-navigation"
                             aria-label={open ? 'Close menu' : 'Open menu'}
-                            className="inline-flex size-11 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:bg-muted focus-visible:outline-ring motion-reduce:transition-none lg:hidden"
+                            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:bg-muted focus-visible:outline-ring motion-reduce:transition-none lg:hidden"
                         >
                             {open ? (
                                 <X className="size-5" aria-hidden="true" />

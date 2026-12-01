@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { BookOpen, LogOut, UserCog } from 'lucide-react';
+import { BookOpen, LayoutDashboard, LogOut, UserCog } from 'lucide-react';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -10,13 +10,15 @@ import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { logout } from '@/routes';
 import { edit } from '@/routes/account/profile';
+import { redirect as homeRedirect } from '@/routes/home';
 import type { User } from '@/types';
 
 type Props = {
     user: User;
+    showWorkspace?: boolean;
 };
 
-export function UserMenuContent({ user }: Props) {
+export function UserMenuContent({ user, showWorkspace = false }: Props) {
     const cleanup = useMobileNavigation();
     // The docs are written for hotel staff, so portal, partner and admin users do not see the link.
     const { docsUrl, property } = usePage().props;
@@ -37,6 +39,16 @@ export function UserMenuContent({ user }: Props) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+                {showWorkspace && (
+                    <DropdownMenuItem
+                        render={
+                            <Link href={homeRedirect()} onClick={cleanup} />
+                        }
+                    >
+                        <LayoutDashboard aria-hidden className="mr-2" />
+                        Open workspace
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuItem
                     render={
                         <Link

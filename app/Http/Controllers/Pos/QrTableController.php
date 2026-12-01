@@ -6,10 +6,12 @@ use App\Actions\Pos\ApplyPosPromoCode;
 use App\Actions\Pos\PlaceQrOrder;
 use App\Data\Property\CurrencyData;
 use App\Enums\PosDiningKind;
+use App\Enums\PosOperationMode;
 use App\Enums\PosQrSessionKind;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pos\ApplyPosPromoCodeRequest;
 use App\Http\Requests\Pos\PlaceQrOrderRequest;
+use App\Models\PosOrder;
 use App\Models\PosQrSession;
 use App\Services\Pos\OutletMenuSnapshot;
 use App\Services\Pos\PosRefusalMessages;
@@ -32,12 +34,15 @@ class QrTableController extends Controller
         $session = $this->session($token);
         $status = $state($session);
         $outlet = $session->outlet;
+        $payFirst = $outlet->operation_mode === PosOperationMode::PayFirst;
+        $openCheck = $status === QrSessionState::ACTIVE ? $checkSummary->forSession($session) : null;
+        $showMenu = $status === QrSessionState::ACTIVE && ($openCheck === null || (! $payFirst && ! $openCheck['awaitingPayment']));
         // QR table orders are Dine-In checks, so the guest sees the total with that option's service charge.
         $dineIn = $outlet->diningOptions()->where('kind', PosDiningKind::DineIn->value)->where('active', true)->first();
 
         return Inertia::render('qr/table', [
             'token' => $token,
-            'status' => $status,
+            'status' => $status === QrSessionState::REVOKED && $checkSummary->hasSettledPayment($session) ? 'paid' : $status,
             'property' => $session->property->name,
             'logoUrl' => QrLogoController::urlFor($session),
             'outlet' => $outlet->name,
@@ -45,8 +50,10 @@ class QrTableController extends Controller
             'currency' => CurrencyData::forProperty($session->property),
             'allowRemark' => $outlet->allow_qr_customer_remark,
             'serviceChargeRate' => $dineIn?->apply_service_charge ? (string) $dineIn->service_charge_rate : null,
-            'categories' => $status === QrSessionState::ACTIVE ? $qrMenu($menu($outlet)['categories']) : [],
-            'openCheck' => $status === QrSessionState::ACTIVE ? $checkSummary->forSession($session) : null,
+            'payFirst' => $payFirst,
+            'showMenu' => $showMenu,
+            'categories' => $showMenu ? $qrMenu($menu($outlet)['categories']) : [],
+            'openCheck' => $openCheck,
         ]);
     }
 
@@ -57,6 +64,8 @@ class QrTableController extends Controller
 
         if ($result->isRefused()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => PosRefusalMessages::message((string) $result->refusal)]);
+        } elseif ($result->model instanceof PosOrder && $result->model->pay_first_qr_session_id !== null) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Order placed. Complete payment to send it to the kitchen.')]);
         } else {
             Inertia::flash('toast', ['type' => 'success', 'message' => $session->outlet->qr_auto_accept ? __('Your order was sent to the kitchen.') : __('Your order was sent to the cashier.')]);
         }

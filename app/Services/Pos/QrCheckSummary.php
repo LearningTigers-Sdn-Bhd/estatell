@@ -4,9 +4,11 @@ namespace App\Services\Pos;
 
 use App\Enums\PaymentMode;
 use App\Enums\PosKitchenStatus;
+use App\Enums\PosOnlinePaymentStatus;
 use App\Enums\PosOrderLineKind;
 use App\Enums\PosOrderStatus;
 use App\Enums\PosQrSessionKind;
+use App\Models\PosOnlinePayment;
 use App\Models\PosOrder;
 use App\Models\PosOrderDiscount;
 use App\Models\PosOrderLine;
@@ -21,6 +23,20 @@ use App\Services\Payments\CurlecGateway;
 class QrCheckSummary
 {
     public function __construct(private CurlecGateway $gateway) {}
+
+    public function hasSettledPayment(PosQrSession $session): bool
+    {
+        return PosOrder::query()
+            ->where('property_id', $session->property_id)
+            ->where('pay_first_qr_session_id', $session->id)
+            ->where('status', PosOrderStatus::Settled->value)
+            ->exists() || PosOnlinePayment::query()
+            ->where('property_id', $session->property_id)
+            ->where('pos_qr_session_id', $session->id)
+            ->where('status', PosOnlinePaymentStatus::Paid->value)
+            ->whereRelation('order', 'status', PosOrderStatus::Settled->value)
+            ->exists();
+    }
 
     public function openOrderFor(PosQrSession $session, ?PosOutlet $outlet = null): ?PosOrder
     {
@@ -85,6 +101,7 @@ class QrCheckSummary
             'grandTotal' => $order->grand_total,
             'promoCode' => $order->promo_code,
             'canPayOnline' => $canPayOnline,
+            'awaitingPayment' => $order->pay_first_qr_session_id !== null,
             'tippingEnabled' => $targetOutlet->tipping_enabled,
             'tipPresets' => $targetOutlet->tip_presets ?? [5, 10, 15],
             'discounts' => array_values($order->discounts->map(fn (PosOrderDiscount $discount): array => [

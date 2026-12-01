@@ -5,6 +5,7 @@ namespace App\Actions\Pos;
 use App\Data\Pos\PosOrderLineInputData;
 use App\Enums\PosAvailability;
 use App\Enums\PosDiningKind;
+use App\Enums\PosOperationMode;
 use App\Enums\PosOrderSource;
 use App\Enums\PosOrderStatus;
 use App\Enums\PosPricingType;
@@ -29,7 +30,8 @@ use Illuminate\Support\Str;
  * A guest's QR order. A table order joins the table's open check, or opens one on the outlet's open shift. A room order joins
  * the unit's open room check at a room-service or poolside outlet, and only while the unit is checked in and can post.
  * Lines are added through `AddOrderLine` (with any chosen modifiers or combo selections) as Draft so the cashier approves
- * them with Fire, or fired immediately to the kitchen when `pos_outlets.qr_auto_accept` is enabled. A refusal writes nothing.
+ * them with Fire, or fired immediately to the kitchen when `pos_outlets.qr_auto_accept` is enabled. Pay-first table orders
+ * stay Draft until settlement. A refusal writes nothing.
  * See docs/34-native-pos/06-kitchen-kds-and-qr.md.
  */
 class PlaceQrOrder
@@ -110,7 +112,8 @@ class PlaceQrOrder
         }
 
         $property = $session->property()->firstOrFail();
-        $order = $this->openCheck($session, $outlet, $shift, $diningOption, $unit);
+        $payFirst = $isTable && $outlet->operation_mode === PosOperationMode::PayFirst;
+        $order = $this->openCheck($session, $outlet, $shift, $diningOption, $unit, $payFirst);
         $addedParentIds = [];
 
         foreach ($lines as $line) {
@@ -140,7 +143,7 @@ class PlaceQrOrder
             }
         }
 
-        if ($outlet->qr_auto_accept && $addedParentIds !== []) {
+        if (! $payFirst && $outlet->qr_auto_accept && $addedParentIds !== []) {
             $fireIds = array_values(array_map(
                 intval(...),
                 PosOrderLine::query()
@@ -209,7 +212,7 @@ class PlaceQrOrder
         return null;
     }
 
-    private function openCheck(PosQrSession $session, PosOutlet $outlet, PosShift $shift, PosDiningOption $diningOption, ?ReservationUnit $unit): PosOrder
+    private function openCheck(PosQrSession $session, PosOutlet $outlet, PosShift $shift, PosDiningOption $diningOption, ?ReservationUnit $unit, bool $payFirst): PosOrder
     {
         $existing = PosOrder::query()
             ->where('property_id', $session->property_id)
@@ -219,6 +222,10 @@ class PlaceQrOrder
             ->first();
 
         if ($existing !== null) {
+            if ($payFirst || $existing->pay_first_qr_session_id !== null) {
+                throw new PosRefusedException('qr_check_awaiting_payment');
+            }
+
             return $existing;
         }
 
@@ -231,6 +238,7 @@ class PlaceQrOrder
         $order->client_uuid = (string) Str::uuid();
         $order->pos_dining_option_id = $diningOption->id;
         $order->pos_table_id = $unit === null ? $session->pos_table_id : null;
+        $order->pay_first_qr_session_id = $payFirst ? $session->id : null;
         $order->reservation_unit_id = $unit?->id;
         $order->status = PosOrderStatus::Open;
         $order->opened_at = now();

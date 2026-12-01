@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $refund_for_order_id
  * @property int|null $parent_order_id
  * @property int|null $pos_table_id
+ * @property int|null $pay_first_qr_session_id
  * @property int $pos_dining_option_id
  * @property int|null $reservation_unit_id
  * @property int $guest_count

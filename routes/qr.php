@@ -5,7 +5,7 @@ use App\Http\Controllers\Pos\QrOdsController;
 use App\Http\Controllers\Pos\QrPaymentController;
 use App\Http\Controllers\Pos\QrRoomController;
 use App\Http\Controllers\Pos\QrTableController;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -26,7 +26,7 @@ Route::prefix('q')->name('qr.')->group(function () {
         Route::post('orders', [QrTableController::class, 'orders'])->middleware('throttle:10,15')->name('orders');
         Route::post('promo', [QrTableController::class, 'promo'])->middleware('throttle:15,15')->name('promo');
         Route::post('pay', [QrPaymentController::class, 'startTable'])->middleware('throttle:10,15')->name('pay.start');
-        Route::post('pay/verify', [QrPaymentController::class, 'verifyTable'])->withoutMiddleware([ValidateCsrfToken::class])->middleware('throttle:20,15')->name('pay.verify');
+        Route::post('pay/verify', [QrPaymentController::class, 'verifyTable'])->withoutMiddleware([PreventRequestForgery::class])->middleware('throttle:20,15')->name('pay.verify');
     });
 
     Route::prefix('room/{token}')->where(['token' => '[A-Za-z0-9]{32}'])->name('room.')->group(function () {
@@ -35,6 +35,6 @@ Route::prefix('q')->name('qr.')->group(function () {
         Route::post('orders', [QrRoomController::class, 'orders'])->middleware('throttle:10,15')->name('orders');
         Route::post('promo', [QrRoomController::class, 'promo'])->middleware('throttle:15,15')->name('promo');
         Route::post('pay', [QrPaymentController::class, 'startRoom'])->middleware('throttle:10,15')->name('pay.start');
-        Route::post('pay/verify', [QrPaymentController::class, 'verifyRoom'])->withoutMiddleware([ValidateCsrfToken::class])->middleware('throttle:20,15')->name('pay.verify');
+        Route::post('pay/verify', [QrPaymentController::class, 'verifyRoom'])->withoutMiddleware([PreventRequestForgery::class])->middleware('throttle:20,15')->name('pay.verify');
     });
 });

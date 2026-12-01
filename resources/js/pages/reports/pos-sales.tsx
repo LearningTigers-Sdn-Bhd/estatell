@@ -4,6 +4,7 @@ import {
     ChartColumn,
     Clock,
     Download,
+    Package,
     Receipt,
     ShoppingBag,
     Store,
@@ -12,7 +13,6 @@ import {
     Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
@@ -35,6 +35,8 @@ import type {
     TipSummary,
 } from '@/components/pms/pos/pos-sales-report-tabs';
 import { StatCard } from '@/components/pms/stat-card';
+import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
+import type { TabLink } from '@/components/pms/tab-links';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import {
@@ -58,12 +60,12 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { reportDatePresets } from '@/lib/date-presets';
 import { posSales } from '@/routes/reports';
 import { exportMethod as exportPosSales } from '@/routes/reports/pos-sales';
 
 type Props = {
+    tab: 'overview' | 'items' | 'payments' | 'hourly';
     filters: { from: string; to: string };
     summary: {
         total: string;
@@ -223,7 +225,61 @@ function ShareRow({
     );
 }
 
+function reportTabs(
+    filters: Props['filters'],
+    pendingCount: number,
+): TabLink[] {
+    const paymentTitle = 'Payments & SST';
+
+    return [
+        {
+            value: 'overview',
+            label: 'Overview',
+            icon: ChartColumn,
+            href: posSales(undefined, { query: filters }),
+        },
+        {
+            value: 'items',
+            label: 'Items & COGS',
+            icon: Package,
+            href: posSales(undefined, { query: { ...filters, tab: 'items' } }),
+        },
+        {
+            value: 'payments',
+            title: paymentTitle,
+            label: (
+                <>
+                    {paymentTitle}
+                    {pendingCount > 0 && (
+                        <Badge
+                            variant="secondary"
+                            className="bg-warning/10 text-warning-text tabular-nums"
+                        >
+                            {pendingCount}
+                            <span className="sr-only">
+                                {' '}
+                                pending verification
+                            </span>
+                        </Badge>
+                    )}
+                </>
+            ),
+            icon: Wallet,
+            href: posSales(undefined, {
+                query: { ...filters, tab: 'payments' },
+            }),
+        },
+        {
+            value: 'hourly',
+            label: 'Peak hours & staff',
+            icon: Clock,
+            href: posSales(undefined, { query: { ...filters, tab: 'hourly' } }),
+        },
+    ];
+}
+
 export default function PosSales({
+    tab,
     filters,
     summary,
     daily,
@@ -242,7 +298,7 @@ export default function PosSales({
     timeClocks,
     currency,
 }: Props) {
-    const [tab, setTab] = useState('overview');
+    const tabs = reportTabs(filters, pendingPayments.length);
     const currencyCode = currency?.code ?? 'MYR';
     const businessDay = usePage().props.businessDate?.date;
     const chartData = daily.map((day) => ({
@@ -260,7 +316,9 @@ export default function PosSales({
 
     function visit(from: string, to: string) {
         router.get(
-            posSales.url(undefined, { query: { from, to } }),
+            posSales.url(undefined, {
+                query: { from, to, tab: tab === 'overview' ? undefined : tab },
+            }),
             {},
             { preserveState: true, preserveScroll: true, replace: true },
         );
@@ -304,337 +362,388 @@ export default function PosSales({
                                     data-icon="inline-start"
                                     aria-hidden="true"
                                 />
-                                Export CSV
+                                Export sales summary
                             </a>
                         </div>
                     }
                 />
 
-                <Tabs
-                    value={tab}
-                    onValueChange={setTab}
-                    className="flex flex-col gap-4"
+                <TabLinks
+                    tabs={tabs}
+                    activeTab={tab}
+                    panelWidth="full"
+                    className="gap-4"
                 >
-                    <TabsList className="w-fit flex-wrap">
-                        <TabsTrigger value="overview">Overview</TabsTrigger>
-                        <TabsTrigger value="items">
-                            Items &amp; COGS
-                        </TabsTrigger>
-                        <TabsTrigger value="payments">
-                            Payments &amp; SST
-                            {pendingPayments.length > 0 && (
-                                <Badge
-                                    variant="secondary"
-                                    className="ms-1.5 bg-warning/10 text-warning-text tabular-nums"
-                                >
-                                    {pendingPayments.length}
-                                </Badge>
-                            )}
-                        </TabsTrigger>
-                        <TabsTrigger value="hourly">
-                            Peak hours &amp; Staff
-                        </TabsTrigger>
-                    </TabsList>
-
-                    <TabsContent
-                        value="overview"
-                        className="flex flex-col gap-4"
-                    >
-                        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                            <StatCard
-                                icon={Wallet}
-                                label="Total sales"
-                                value={
-                                    <MoneyText
-                                        amount={summary.total}
-                                        currency={currency}
-                                    />
-                                }
-                                hint="With service charge and tax"
-                            />
-                            <StatCard
-                                icon={ShoppingBag}
-                                label="Orders"
-                                value={summary.orders}
-                                hint="Settled sales"
-                            />
-                            <StatCard
-                                icon={Receipt}
-                                label="Average order"
-                                value={
-                                    summary.averageOrder === null ? (
-                                        '–'
-                                    ) : (
+                    {tab === 'overview' && (
+                        <div className="flex min-w-0 flex-col gap-4">
+                            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                                <StatCard
+                                    icon={Wallet}
+                                    label="Total sales"
+                                    value={
                                         <MoneyText
-                                            amount={summary.averageOrder}
+                                            amount={summary.total}
                                             currency={currency}
                                         />
-                                    )
-                                }
-                                hint="Total sales per order"
-                            />
-                            <StatCard
-                                icon={BadgePercent}
-                                label="Discounts"
-                                value={
-                                    <MoneyText
-                                        amount={summary.discounts}
-                                        currency={currency}
-                                    />
-                                }
-                                hint="Given on settled orders"
-                            />
-                        </div>
-
-                        <SectionCard
-                            icon={ChartColumn}
-                            title="Daily sales"
-                            description="Total sales by business date."
-                        >
-                            {chartData.length === 0 ? (
-                                <EmptyState
-                                    icon={ChartColumn}
-                                    title="No settled orders in this range"
+                                    }
+                                    hint="With service charge and tax"
                                 />
-                            ) : (
-                                <ChartContainer
-                                    config={chartConfig}
-                                    className="aspect-auto h-64 w-full"
-                                    role="img"
-                                    aria-label="Total sales by day"
-                                >
-                                    <BarChart
-                                        accessibilityLayer
-                                        data={chartData}
-                                        margin={{
-                                            top: 8,
-                                            right: 8,
-                                            left: 0,
-                                            bottom: 0,
-                                        }}
+                                <StatCard
+                                    icon={ShoppingBag}
+                                    label="Orders"
+                                    value={summary.orders}
+                                    hint="Settled sales"
+                                />
+                                <StatCard
+                                    icon={Receipt}
+                                    label="Average order"
+                                    value={
+                                        summary.averageOrder === null ? (
+                                            '–'
+                                        ) : (
+                                            <MoneyText
+                                                amount={summary.averageOrder}
+                                                currency={currency}
+                                            />
+                                        )
+                                    }
+                                    hint="Total sales per order"
+                                />
+                                <StatCard
+                                    icon={BadgePercent}
+                                    label="Discounts"
+                                    value={
+                                        <MoneyText
+                                            amount={summary.discounts}
+                                            currency={currency}
+                                        />
+                                    }
+                                    hint="Given on settled orders"
+                                />
+                            </div>
+
+                            <SectionCard
+                                icon={ChartColumn}
+                                title="Daily sales"
+                                description="Total sales by business date."
+                            >
+                                {chartData.length === 0 ? (
+                                    <EmptyState
+                                        icon={ChartColumn}
+                                        title="No settled orders in this range"
+                                    />
+                                ) : (
+                                    <ChartContainer
+                                        config={chartConfig}
+                                        className="aspect-auto h-64 w-full"
+                                        role="img"
+                                        aria-label="Total sales by day"
                                     >
-                                        <CartesianGrid vertical={false} />
-                                        <XAxis
-                                            dataKey="date"
-                                            tickLine={false}
-                                            axisLine={false}
-                                            tickMargin={8}
-                                            minTickGap={24}
-                                            tickFormatter={shortDay}
-                                        />
-                                        <YAxis
-                                            tickLine={false}
-                                            axisLine={false}
-                                            width={48}
-                                            tickFormatter={(value: number) =>
-                                                compact.format(value)
-                                            }
-                                        />
-                                        <ChartTooltip
-                                            content={
-                                                <ChartTooltipContent
-                                                    labelFormatter={(
-                                                        _,
-                                                        payload,
-                                                    ) =>
-                                                        payload[0]
-                                                            ? longDay(
-                                                                  payload[0]
-                                                                      .payload
-                                                                      .date,
-                                                              )
-                                                            : ''
-                                                    }
-                                                    formatter={(
-                                                        value,
-                                                        _,
-                                                        item,
-                                                    ) => (
-                                                        <span className="tabular-nums">
-                                                            {formatMoney(
-                                                                String(value),
-                                                                currency,
-                                                            )}{' '}
-                                                            ·{' '}
-                                                            {
-                                                                item.payload
-                                                                    .orders
-                                                            }{' '}
-                                                            {item.payload
-                                                                .orders === 1
-                                                                ? 'order'
-                                                                : 'orders'}
-                                                        </span>
-                                                    )}
-                                                />
-                                            }
-                                        />
-                                        <Bar
-                                            dataKey="total"
-                                            fill="var(--color-total)"
-                                            radius={[4, 4, 0, 0]}
-                                            maxBarSize={32}
-                                        />
-                                    </BarChart>
-                                </ChartContainer>
-                            )}
-                        </SectionCard>
-
-                        <div className="grid gap-4 lg:grid-cols-2">
-                            <SectionCard
-                                icon={Tags}
-                                title="Sales by category"
-                                description={`Net sales (${currencyCode}), before service charge and tax.`}
-                            >
-                                {byCategory.length === 0 ? (
-                                    <EmptyState
-                                        icon={Tags}
-                                        title="No category sales in this range"
-                                    />
-                                ) : (
-                                    <ul className="flex flex-col gap-4">
-                                        {byCategory.map((row) => (
-                                            <ShareRow
-                                                key={row.name}
-                                                name={row.name}
-                                                amount={
-                                                    <MoneyText
-                                                        amount={row.net}
-                                                        currency={currency}
-                                                        plain
-                                                    />
-                                                }
-                                                percent={share(
-                                                    row.net,
-                                                    categoryWhole,
-                                                )}
-                                                detail={`${row.quantity} sold`}
-                                            />
-                                        ))}
-                                    </ul>
-                                )}
-                            </SectionCard>
-
-                            <SectionCard
-                                icon={Store}
-                                title="Sales by outlet"
-                                description={`Total sales (${currencyCode}), with service charge and tax.`}
-                            >
-                                {byOutlet.length === 0 ? (
-                                    <EmptyState
-                                        icon={Store}
-                                        title="No outlet sales in this range"
-                                    />
-                                ) : (
-                                    <ul className="flex flex-col gap-4">
-                                        {byOutlet.map((row) => (
-                                            <ShareRow
-                                                key={row.name}
-                                                name={row.name}
-                                                amount={
-                                                    <MoneyText
-                                                        amount={row.total}
-                                                        currency={currency}
-                                                        plain
-                                                    />
-                                                }
-                                                percent={share(
-                                                    row.total,
-                                                    outletWhole,
-                                                )}
-                                                detail={`${row.orders} ${row.orders === 1 ? 'order' : 'orders'} · ${formatMoney(row.discounts, currency)} discounts`}
-                                            />
-                                        ))}
-                                    </ul>
-                                )}
-                            </SectionCard>
-                        </div>
-
-                        <div className="grid gap-4 lg:grid-cols-3">
-                            <SectionCard
-                                icon={Receipt}
-                                title="Voids and refunds"
-                                description="Worth a check at shift close."
-                            >
-                                <dl className="flex flex-col divide-y">
-                                    {[
-                                        {
-                                            label: 'Voided orders',
-                                            count: audit.voidedOrders,
-                                        },
-                                        {
-                                            label: 'Voided lines',
-                                            count: audit.voidedLines,
-                                        },
-                                        {
-                                            label: 'Refunds',
-                                            count: audit.refunds,
-                                        },
-                                    ].map((row) => (
-                                        <div
-                                            key={row.label}
-                                            className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                        <BarChart
+                                            accessibilityLayer
+                                            data={chartData}
+                                            margin={{
+                                                top: 8,
+                                                right: 8,
+                                                left: 0,
+                                                bottom: 0,
+                                            }}
                                         >
-                                            <dt className="text-sm text-muted-foreground">
-                                                {row.label}
-                                            </dt>
-                                            <dd className="font-heading text-xl font-semibold tabular-nums">
-                                                {row.count}
-                                            </dd>
-                                        </div>
-                                    ))}
-                                </dl>
+                                            <CartesianGrid vertical={false} />
+                                            <XAxis
+                                                dataKey="date"
+                                                tickLine={false}
+                                                axisLine={false}
+                                                tickMargin={8}
+                                                minTickGap={24}
+                                                tickFormatter={shortDay}
+                                            />
+                                            <YAxis
+                                                tickLine={false}
+                                                axisLine={false}
+                                                width={48}
+                                                tickFormatter={(
+                                                    value: number,
+                                                ) => compact.format(value)}
+                                            />
+                                            <ChartTooltip
+                                                content={
+                                                    <ChartTooltipContent
+                                                        labelFormatter={(
+                                                            _,
+                                                            payload,
+                                                        ) =>
+                                                            payload[0]
+                                                                ? longDay(
+                                                                      payload[0]
+                                                                          .payload
+                                                                          .date,
+                                                                  )
+                                                                : ''
+                                                        }
+                                                        formatter={(
+                                                            value,
+                                                            _,
+                                                            item,
+                                                        ) => (
+                                                            <span className="tabular-nums">
+                                                                {formatMoney(
+                                                                    String(
+                                                                        value,
+                                                                    ),
+                                                                    currency,
+                                                                )}{' '}
+                                                                ·{' '}
+                                                                {
+                                                                    item.payload
+                                                                        .orders
+                                                                }{' '}
+                                                                {item.payload
+                                                                    .orders ===
+                                                                1
+                                                                    ? 'order'
+                                                                    : 'orders'}
+                                                            </span>
+                                                        )}
+                                                    />
+                                                }
+                                            />
+                                            <Bar
+                                                dataKey="total"
+                                                fill="var(--color-total)"
+                                                radius={[4, 4, 0, 0]}
+                                                maxBarSize={32}
+                                            />
+                                        </BarChart>
+                                    </ChartContainer>
+                                )}
                             </SectionCard>
 
+                            <div className="grid gap-4 lg:grid-cols-2">
+                                <SectionCard
+                                    icon={Tags}
+                                    title="Sales by category"
+                                    description={`Net sales (${currencyCode}), before service charge and tax.`}
+                                >
+                                    {byCategory.length === 0 ? (
+                                        <EmptyState
+                                            icon={Tags}
+                                            title="No category sales in this range"
+                                        />
+                                    ) : (
+                                        <ul className="flex flex-col gap-4">
+                                            {byCategory.map((row) => (
+                                                <ShareRow
+                                                    key={row.name}
+                                                    name={row.name}
+                                                    amount={
+                                                        <MoneyText
+                                                            amount={row.net}
+                                                            currency={currency}
+                                                            plain
+                                                        />
+                                                    }
+                                                    percent={share(
+                                                        row.net,
+                                                        categoryWhole,
+                                                    )}
+                                                    detail={`${row.quantity} sold`}
+                                                />
+                                            ))}
+                                        </ul>
+                                    )}
+                                </SectionCard>
+
+                                <SectionCard
+                                    icon={Store}
+                                    title="Sales by outlet"
+                                    description={`Total sales (${currencyCode}), with service charge and tax.`}
+                                >
+                                    {byOutlet.length === 0 ? (
+                                        <EmptyState
+                                            icon={Store}
+                                            title="No outlet sales in this range"
+                                        />
+                                    ) : (
+                                        <ul className="flex flex-col gap-4">
+                                            {byOutlet.map((row) => (
+                                                <ShareRow
+                                                    key={row.name}
+                                                    name={row.name}
+                                                    amount={
+                                                        <MoneyText
+                                                            amount={row.total}
+                                                            currency={currency}
+                                                            plain
+                                                        />
+                                                    }
+                                                    percent={share(
+                                                        row.total,
+                                                        outletWhole,
+                                                    )}
+                                                    detail={`${row.orders} ${row.orders === 1 ? 'order' : 'orders'} · ${formatMoney(row.discounts, currency)} discounts`}
+                                                />
+                                            ))}
+                                        </ul>
+                                    )}
+                                </SectionCard>
+                            </div>
+
+                            <div className="grid gap-4 lg:grid-cols-3">
+                                <SectionCard
+                                    icon={Receipt}
+                                    title="Voids and refunds"
+                                    description="Worth a check at shift close."
+                                >
+                                    <dl className="flex flex-col divide-y">
+                                        {[
+                                            {
+                                                label: 'Voided orders',
+                                                count: audit.voidedOrders,
+                                            },
+                                            {
+                                                label: 'Voided lines',
+                                                count: audit.voidedLines,
+                                            },
+                                            {
+                                                label: 'Refunds',
+                                                count: audit.refunds,
+                                            },
+                                        ].map((row) => (
+                                            <div
+                                                key={row.label}
+                                                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                            >
+                                                <dt className="text-sm text-muted-foreground">
+                                                    {row.label}
+                                                </dt>
+                                                <dd className="font-heading text-xl font-semibold tabular-nums">
+                                                    {row.count}
+                                                </dd>
+                                            </div>
+                                        ))}
+                                    </dl>
+                                </SectionCard>
+
+                                <SectionCard
+                                    icon={UtensilsCrossed}
+                                    title="Included meals redeemed"
+                                    description="Meals covered by the guest's rate, at menu value."
+                                    className="lg:col-span-2"
+                                >
+                                    {redeemedMeals.length === 0 ? (
+                                        <EmptyState
+                                            icon={UtensilsCrossed}
+                                            title="No included meals redeemed in this range"
+                                        />
+                                    ) : (
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>
+                                                        Outlet
+                                                    </TableHead>
+                                                    <TableHead>
+                                                        Meal period
+                                                    </TableHead>
+                                                    <TableHead className="text-right">
+                                                        Portions
+                                                    </TableHead>
+                                                    <TableHead className="text-right">
+                                                        Menu value (
+                                                        {currencyCode})
+                                                    </TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {redeemedMeals.map((row) => (
+                                                    <TableRow
+                                                        key={`${row.outletName}-${row.mealPeriodName}`}
+                                                    >
+                                                        <TableCell className="font-medium">
+                                                            {row.outletName}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {row.mealPeriodName}
+                                                        </TableCell>
+                                                        <TableCell className="text-right tabular-nums">
+                                                            {row.portions}
+                                                        </TableCell>
+                                                        <TableCell className="text-right">
+                                                            <MoneyText
+                                                                amount={
+                                                                    row.grossValue
+                                                                }
+                                                                currency={
+                                                                    currency
+                                                                }
+                                                                plain
+                                                            />
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    )}
+                                </SectionCard>
+                            </div>
+
                             <SectionCard
-                                icon={UtensilsCrossed}
-                                title="Included meals redeemed"
-                                description="Meals covered by the guest's rate, at menu value."
-                                className="lg:col-span-2"
+                                icon={Clock}
+                                title="Staff time clock"
+                                description="Up to the 100 latest clock-ins in this range."
                             >
-                                {redeemedMeals.length === 0 ? (
+                                {timeClocks.length === 0 ? (
                                     <EmptyState
-                                        icon={UtensilsCrossed}
-                                        title="No included meals redeemed in this range"
+                                        icon={Clock}
+                                        title="No clock entries in this range"
                                     />
                                 ) : (
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
+                                                <TableHead>Staff</TableHead>
                                                 <TableHead>Outlet</TableHead>
-                                                <TableHead>
-                                                    Meal period
-                                                </TableHead>
+                                                <TableHead>Clock in</TableHead>
+                                                <TableHead>Clock out</TableHead>
                                                 <TableHead className="text-right">
-                                                    Portions
-                                                </TableHead>
-                                                <TableHead className="text-right">
-                                                    Menu value ({currencyCode})
+                                                    Duration
                                                 </TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {redeemedMeals.map((row) => (
-                                                <TableRow
-                                                    key={`${row.outletName}-${row.mealPeriodName}`}
-                                                >
+                                            {timeClocks.map((row) => (
+                                                <TableRow key={row.id}>
                                                     <TableCell className="font-medium">
-                                                        {row.outletName}
+                                                        {row.staffName}
                                                     </TableCell>
                                                     <TableCell>
-                                                        {row.mealPeriodName}
+                                                        {row.outletName}
+                                                    </TableCell>
+                                                    <TableCell className="tabular-nums">
+                                                        {dateTime(
+                                                            row.clockedInAt,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="tabular-nums">
+                                                        {row.clockedOutAt ===
+                                                        null
+                                                            ? '–'
+                                                            : dateTime(
+                                                                  row.clockedOutAt,
+                                                              )}
                                                     </TableCell>
                                                     <TableCell className="text-right tabular-nums">
-                                                        {row.portions}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        <MoneyText
-                                                            amount={
-                                                                row.grossValue
-                                                            }
-                                                            currency={currency}
-                                                            plain
-                                                        />
+                                                        {row.minutes ===
+                                                        null ? (
+                                                            <Badge variant="secondary">
+                                                                On shift
+                                                            </Badge>
+                                                        ) : (
+                                                            formatDuration(
+                                                                row.minutes,
+                                                            )
+                                                        )}
                                                     </TableCell>
                                                 </TableRow>
                                             ))}
@@ -643,78 +752,18 @@ export default function PosSales({
                                 )}
                             </SectionCard>
                         </div>
+                    )}
 
-                        <SectionCard
-                            icon={Clock}
-                            title="Staff time clock"
-                            description="Up to the 100 latest clock-ins in this range."
-                        >
-                            {timeClocks.length === 0 ? (
-                                <EmptyState
-                                    icon={Clock}
-                                    title="No clock entries in this range"
-                                />
-                            ) : (
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Staff</TableHead>
-                                            <TableHead>Outlet</TableHead>
-                                            <TableHead>Clock in</TableHead>
-                                            <TableHead>Clock out</TableHead>
-                                            <TableHead className="text-right">
-                                                Duration
-                                            </TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {timeClocks.map((row) => (
-                                            <TableRow key={row.id}>
-                                                <TableCell className="font-medium">
-                                                    {row.staffName}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {row.outletName}
-                                                </TableCell>
-                                                <TableCell className="tabular-nums">
-                                                    {dateTime(row.clockedInAt)}
-                                                </TableCell>
-                                                <TableCell className="tabular-nums">
-                                                    {row.clockedOutAt === null
-                                                        ? '–'
-                                                        : dateTime(
-                                                              row.clockedOutAt,
-                                                          )}
-                                                </TableCell>
-                                                <TableCell className="text-right tabular-nums">
-                                                    {row.minutes === null ? (
-                                                        <Badge variant="secondary">
-                                                            On shift
-                                                        </Badge>
-                                                    ) : (
-                                                        formatDuration(
-                                                            row.minutes,
-                                                        )
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            )}
-                        </SectionCard>
-                    </TabsContent>
-
-                    <TabsContent value="items">
+                    {tab === 'items' && (
                         <PosItemsCogsPanel
                             filters={filters}
                             byItem={byItem}
                             cogsSummary={cogsSummary}
                             currency={currency}
                         />
-                    </TabsContent>
+                    )}
 
-                    <TabsContent value="payments">
+                    {tab === 'payments' && (
                         <PosPaymentsTaxPanel
                             filters={filters}
                             byPaymentMethod={byPaymentMethod}
@@ -722,9 +771,9 @@ export default function PosSales({
                             byTax={byTax}
                             currency={currency}
                         />
-                    </TabsContent>
+                    )}
 
-                    <TabsContent value="hourly">
+                    {tab === 'hourly' && (
                         <PosHourlyStaffPanel
                             filters={filters}
                             byHour={byHour}
@@ -732,13 +781,25 @@ export default function PosSales({
                             tipSummary={tipSummary}
                             currency={currency}
                         />
-                    </TabsContent>
-                </Tabs>
+                    )}
+                </TabLinks>
             </div>
         </>
     );
 }
 
-PosSales.layout = {
-    breadcrumbs: [{ title: 'POS sales', href: posSales() }],
+PosSales.layout = ({
+    tab,
+    filters,
+    pendingPayments,
+}: Pick<Props, 'tab' | 'filters' | 'pendingPayments'>) => {
+    const tabs = reportTabs(filters, pendingPayments.length);
+
+    return {
+        breadcrumbs: withTabCrumb(
+            [{ title: 'POS sales', href: tabs[0].href }],
+            tabs,
+            tab,
+        ),
+    };
 };

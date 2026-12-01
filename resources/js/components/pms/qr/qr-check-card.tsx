@@ -19,6 +19,7 @@ export type QrOpenCheck = {
     grandTotal: string;
     promoCode: string | null;
     canPayOnline: boolean;
+    awaitingPayment: boolean;
     tippingEnabled: boolean;
     tipPresets: number[];
     discounts: { name: string; amount: string }[];
@@ -58,6 +59,11 @@ const LABELS: Record<
     QrLocale,
     {
         yourBill: string;
+        awaitingPayment: string;
+        kitchenAfterPayment: string;
+        payAtCounter: string;
+        counterFallback: string;
+        refreshPayment: string;
         subtotal: string;
         discounts: string;
         serviceCharge: string;
@@ -73,6 +79,13 @@ const LABELS: Record<
 > = {
     en: {
         yourBill: 'Your current bill',
+        awaitingPayment: 'Order awaiting payment',
+        kitchenAfterPayment:
+            'The kitchen will receive your order once you’ve paid.',
+        payAtCounter: 'Pay at the counter. Tell the cashier your table number.',
+        counterFallback:
+            'If online payment is unavailable, pay at the counter with your table number.',
+        refreshPayment: 'Check payment status',
         subtotal: 'Subtotal',
         discounts: 'Discounts',
         serviceCharge: 'Service charge',
@@ -87,6 +100,14 @@ const LABELS: Record<
     },
     ms: {
         yourBill: 'Bil semasa anda',
+        awaitingPayment: 'Pesanan menunggu bayaran',
+        kitchenAfterPayment:
+            'Dapur akan menerima pesanan anda selepas bayaran dibuat.',
+        payAtCounter:
+            'Bayar di kaunter dan beritahu juruwang nombor meja anda.',
+        counterFallback:
+            'Jika bayaran dalam talian tidak tersedia, bayar di kaunter dengan nombor meja anda.',
+        refreshPayment: 'Semak status bayaran',
         subtotal: 'Subjumlah',
         discounts: 'Diskaun',
         serviceCharge: 'Caj perkhidmatan',
@@ -101,6 +122,11 @@ const LABELS: Record<
     },
     zh: {
         yourBill: '当前账单',
+        awaitingPayment: '订单待付款',
+        kitchenAfterPayment: '付款后，订单将送往厨房。',
+        payAtCounter: '请到柜台付款，并告知收银员您的桌号。',
+        counterFallback: '如无法在线支付，请告知收银员桌号并在柜台付款。',
+        refreshPayment: '查看付款状态',
         subtotal: '小计',
         discounts: '优惠',
         serviceCharge: '服务费',
@@ -125,6 +151,7 @@ export function QrCheckCard({
     promoUrl,
     payStartUrl,
     outletId,
+    payFirst = false,
     locale = 'en',
 }: {
     check: QrOpenCheck;
@@ -132,6 +159,7 @@ export function QrCheckCard({
     promoUrl: string;
     payStartUrl: string;
     outletId?: number;
+    payFirst?: boolean;
     locale?: QrLocale;
 }) {
     const t = LABELS[locale];
@@ -221,13 +249,21 @@ export function QrCheckCard({
             <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
                     <Receipt className="size-4 text-primary" aria-hidden />
-                    {t.yourBill}
+                    {check.awaitingPayment ? t.awaitingPayment : t.yourBill}
                 </CardTitle>
                 <span className="font-heading text-lg font-semibold tabular-nums">
                     <MoneyText amount={check.grandTotal} currency={currency} />
                 </span>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
+                {check.awaitingPayment && (
+                    <p className="text-sm text-muted-foreground">
+                        {t.kitchenAfterPayment}
+                    </p>
+                )}
+                {(payFirst || check.awaitingPayment) && !check.canPayOnline && (
+                    <p className="font-medium">{t.payAtCounter}</p>
+                )}
                 <ul className="flex flex-col gap-1.5 text-sm">
                     {check.lines.map((line) => (
                         <li
@@ -448,7 +484,22 @@ export function QrCheckCard({
                                 </>
                             )}
                         </Button>
+                        {(payFirst || check.awaitingPayment) && (
+                            <p className="text-sm text-muted-foreground">
+                                {t.counterFallback}
+                            </p>
+                        )}
                     </div>
+                )}
+                {check.awaitingPayment && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11"
+                        onClick={() => router.reload()}
+                    >
+                        {t.refreshPayment}
+                    </Button>
                 )}
             </CardContent>
         </Card>

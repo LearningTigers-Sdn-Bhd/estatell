@@ -70,6 +70,7 @@ class PosRefusalMessages
             'purchase_order_not_receivable' => __('Only draft or ordered purchase orders can be received.'),
             'purchase_order_empty' => __('Add at least one ingredient line to the purchase order.'),
             'qr_online_payment_disabled' => __('Online self-payment is not enabled for this outlet.'),
+            'qr_check_awaiting_payment' => __('This table has an open check. Please settle it first.'),
             'tip_invalid' => __('Enter a valid tip amount of zero or more.'),
             'promotion_invalid' => __('That promotion was not found.'),
             'promo_code_required' => __('Enter an alphanumeric promo code for a coupon promotion.'),

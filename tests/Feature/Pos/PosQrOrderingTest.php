@@ -19,8 +19,10 @@ use App\Data\Pos\PosModifierGroupInputData;
 use App\Data\Pos\PosModifierOptionInputData;
 use App\Enums\PosAvailability;
 use App\Enums\PosKitchenStatus;
+use App\Enums\PosOperationMode;
 use App\Enums\PosOrderLineKind;
 use App\Enums\PosOrderSource;
+use App\Enums\PosOrderStatus;
 use App\Enums\PosQrSessionKind;
 use App\Enums\PosShiftStatus;
 use App\Enums\UnitStatus;
@@ -138,6 +140,54 @@ it('takes a guest table order as Draft lines on the open shift, with no staff ac
         ->and($line->kitchen_status)->toBe(PosKitchenStatus::Draft)
         ->and((string) $line->quantity)->toBe('2.000')
         ->and($line->note)->toBe('Medium rare');
+});
+
+it('holds a pay-first QR check for the cashier and releases it only after settlement', function () {
+    $s = posQrTableSetup();
+    $s['outlet']->forceFill(['operation_mode' => PosOperationMode::PayFirst, 'qr_auto_accept' => true, 'qr_online_payment_enabled' => false])->save();
+    $station = PosKitchenStation::factory()->create(['property_id' => $s['property']->id, 'pos_outlet_id' => $s['outlet']->id]);
+    app(SavePosKitchenRouting::class)($s['manager'], $s['property'], $s['outlet'], [$s['category']->id => $station->id], []);
+    $link = app(IssueTableQrSession::class)($s['manager'], $s['property'], $s['table'])->model;
+    $cart = ['lines' => [['variant_id' => $s['steak']->id, 'quantity' => 1]]];
+    $showUrl = route('qr.table.show', $link->token);
+    $this->post(route('qr.table.orders', $link->token), $cart)->assertRedirect($showUrl);
+    $order = PosOrder::query()->sole();
+    $line = $order->lines()->sole();
+
+    $this->get($showUrl)->assertInertia(fn (Assert $page) => $page
+        ->where('payFirst', true)
+        ->where('showMenu', false)
+        ->where('categories', [])
+        ->where('openCheck.awaitingPayment', true)
+        ->where('openCheck.canPayOnline', false));
+
+    $this->post(route('qr.table.orders', $link->token), $cart)->assertRedirect($showUrl);
+    expect($order->lines()->count())->toBe(1);
+
+    $code = $s['property']->code;
+    $register = ['property' => $code, 'outlet' => $s['outlet']->id, 'register' => $s['register']->id];
+    $this->actingAs($s['manager'])->get(route('pos.terminal', $register + ['tables' => 1]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('openFloorPlan', true)
+            ->has('floors', 1)
+            ->where('openOrders.0.awaitingPayment', true)
+            ->where('openOrders.0.tableCode', 'A01'));
+    $this->post(route('pos.orders.fire', [$code, $order->id]))->assertRedirect();
+    $this->post(route('pos.orders.prebill', [$code, $order->id]))->assertRedirect();
+
+    expect(app(SettlePosOrder::class)($s['manager'], $s['property'], $order, [posCash('0.01')])->refusal)->toBe('insufficient_payment')
+        ->and($line->refresh()->kitchen_status)->toBe(PosKitchenStatus::Draft)
+        ->and($order->refresh()->prebill_print_count)->toBe(0)
+        ->and(app(KitchenDisplay::class)->tickets($station))->toBeEmpty();
+
+    $this->post(route('pos.orders.settle', [$code, $order->id]), [
+        'tenders' => [['tender_type' => 'cash', 'amount' => $order->grand_total, 'tendered_amount' => '200.00']],
+    ])->assertRedirect(route('pos.terminal', $register + ['receipt' => $order->id]));
+
+    expect($order->refresh()->status)->toBe(PosOrderStatus::Settled)
+        ->and($line->refresh()->kitchen_status)->toBe(PosKitchenStatus::Fired)
+        ->and(app(KitchenDisplay::class)->tickets($station))->toHaveCount(1);
+    $this->get($showUrl)->assertInertia(fn (Assert $page) => $page->where('status', 'paid'));
 });
 
 it('refuses a table order when the outlet has no open shift, or the link has expired', function () {
@@ -393,11 +443,11 @@ it('shows modifier groups and combos on the QR menu, hides POS-only items, and a
         ->and((string) $comboPart->unit_price)->toBe('3.00');
 });
 
-it('auto-fires incoming QR lines to the kitchen when qr_auto_accept is enabled without firing staff draft lines', function () {
+it('auto-fires pay-later QR lines without firing staff draft lines', function () {
     $s = posQrTableSetup();
     $hot = PosKitchenStation::factory()->create(['property_id' => $s['property']->id, 'pos_outlet_id' => $s['outlet']->id, 'name' => 'Hot']);
     app(SavePosKitchenRouting::class)($s['manager'], $s['property'], $s['outlet'], [$s['category']->id => $hot->id], []);
-    $s['outlet']->forceFill(['qr_auto_accept' => true])->save();
+    $s['outlet']->forceFill(['operation_mode' => PosOperationMode::PayLater, 'qr_auto_accept' => true])->save();
 
     $link = app(IssueTableQrSession::class)($s['manager'], $s['property'], $s['table'])->model;
     $existing = posQrTableOrder($s, $s['table']);

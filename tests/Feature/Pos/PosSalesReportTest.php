@@ -44,7 +44,17 @@ it('has no average order and no daily rows without sales', function () {
     $this->actingAs($setup['manager'])
         ->get(route('reports.pos-sales', $setup['property']->code))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->where('summary.averageOrder', null)->where('summary.total', '0.00')->where('daily', []));
+        ->assertInertia(fn ($page) => $page->where('tab', 'overview')->where('summary.averageOrder', null)->where('summary.total', '0.00')->where('daily', []));
+});
+
+it('opens a bookmarked POS sales tab with its date range', function () {
+    $setup = nativePosSetup();
+    $dates = ['from' => '2026-10-12', 'to' => '2026-10-14'];
+    $url = route('reports.pos-sales', [$setup['property']->code, ...$dates, 'tab' => 'payments']);
+
+    $this->actingAs($setup['manager'])->get($url)
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('tab', 'payments')->where('filters', $dates));
 });
 
 it('rejects a date that is not a date and falls back to the defaults for an empty one', function () {

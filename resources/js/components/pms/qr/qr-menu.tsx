@@ -1,3 +1,4 @@
+import { Plus, ShoppingBag, Utensils } from 'lucide-react';
 import { useState } from 'react';
 import { MoneyText } from '@/components/pms/money-text';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +12,20 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    Empty,
+    EmptyHeader,
+    EmptyMedia,
+    EmptyTitle,
+} from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
+import {
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetTitle,
+    SheetTrigger,
+} from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 
 export type QrLocale = 'en' | 'ms' | 'zh';
@@ -175,6 +189,45 @@ type Customizing = {
     note: string;
 };
 
+const tableMenuText = {
+    en: {
+        menu: 'Menu',
+        order: 'Your order',
+        viewOrder: 'View order',
+        placeOrder: 'Place order',
+        payFirst: 'Place your order, then pay before it goes to the kitchen.',
+        emptyMenu: 'No dishes available',
+        emptyCart: 'Add a dish to start your order.',
+        add: 'Add',
+        soldOut: 'Sold out',
+        combo: 'Combo',
+    },
+    ms: {
+        menu: 'Menu',
+        order: 'Pesanan anda',
+        viewOrder: 'Lihat pesanan',
+        placeOrder: 'Buat pesanan',
+        payFirst: 'Buat pesanan dan bayar sebelum pesanan dihantar ke dapur.',
+        emptyMenu: 'Tiada hidangan tersedia',
+        emptyCart: 'Tambah hidangan untuk mula memesan.',
+        add: 'Tambah',
+        soldOut: 'Habis',
+        combo: 'Kombo',
+    },
+    zh: {
+        menu: '菜单',
+        order: '您的订单',
+        viewOrder: '查看订单',
+        placeOrder: '下单',
+        payFirst: '下单后请先付款，订单才会送往厨房。',
+        emptyMenu: '暂无菜品',
+        emptyCart: '添加菜品以开始点餐。',
+        add: '添加',
+        soldOut: '售罄',
+        combo: '套餐',
+    },
+};
+
 function modifierExtraForGroup(
     group: QrModifierGroup,
     counts: Record<number, number>,
@@ -274,6 +327,8 @@ export function QrMenu({
     maxQuantity,
     sending,
     locale = 'en',
+    tableLayout = false,
+    payFirst = false,
     onSend,
 }: {
     categories: QrCategory[];
@@ -284,6 +339,8 @@ export function QrMenu({
     maxQuantity?: number;
     sending: boolean;
     locale?: QrLocale;
+    tableLayout?: boolean;
+    payFirst?: boolean;
     onSend: (lines: QrLine[], clearCart: () => void) => void;
 }) {
     const [categoryId, setCategoryId] = useState<number | null>(
@@ -292,10 +349,13 @@ export function QrMenu({
     const [cart, setCart] = useState<Record<string, CartRow>>({});
     const [remark, setRemark] = useState('');
     const [customizing, setCustomizing] = useState<Customizing | null>(null);
+    const [reviewing, setReviewing] = useState(false);
 
     const category =
         categories.find((row) => row.id === categoryId) ?? categories[0];
     const rows = Object.values(cart);
+    const text = tableMenuText[locale];
+    const itemCount = rows.reduce((sum, row) => sum + row.quantity, 0);
     const total = rows.reduce(
         (sum, row) => sum + row.unitTotal * row.quantity,
         0,
@@ -303,10 +363,19 @@ export function QrMenu({
 
     // What the cashier will bill: the cart plus the service charge of the order type, so the guest is not surprised.
     const payable = total * (1 + Number(serviceChargeRate ?? 0) / 100);
+    const serviceChargeLabel =
+        serviceChargeRate != null
+            ? locale === 'ms'
+                ? `(termasuk ${Number(serviceChargeRate)}% caj perkhidmatan)`
+                : locale === 'zh'
+                  ? `（含 ${Number(serviceChargeRate)}% 服务费）`
+                  : `(incl. ${Number(serviceChargeRate)}% service charge)`
+            : null;
 
     const clearCart = () => {
         setCart({});
         setRemark('');
+        setReviewing(false);
     };
 
     const addConfigured = (
@@ -548,97 +617,405 @@ export function QrMenu({
             clearCart,
         );
 
-    return (
-        <div className="flex flex-col gap-4 p-4 pb-56">
-            <nav className="flex gap-2 overflow-x-auto pb-1">
-                {categories.map((row) => (
-                    <Button
-                        key={row.id}
-                        size="lg"
-                        className="min-h-11 shrink-0"
-                        variant={
-                            row.id === category?.id ? 'default' : 'outline'
-                        }
-                        onClick={() => setCategoryId(row.id)}
-                    >
-                        {localizedName(row.name, row.translations, locale)}
-                    </Button>
-                ))}
-            </nav>
-
-            {category?.items.map((item) => {
-                const displayName = localizedName(
-                    item.name,
-                    item.translations,
-                    locale,
-                );
-                const displayDescription = localizedDescription(
-                    item.description,
-                    item.translations,
-                    locale,
-                );
-
-                return (
-                    <Card key={item.id}>
-                        <CardHeader className="flex flex-row items-center gap-3">
-                            {item.imageUrl && (
-                                <img
-                                    src={item.imageUrl}
-                                    alt=""
-                                    loading="lazy"
-                                    className="size-20 shrink-0 rounded-lg object-cover"
-                                />
-                            )}
-                            <div className="flex min-w-0 flex-col gap-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <CardTitle className="text-lg">
-                                        {displayName}
-                                    </CardTitle>
-                                    {item.isCombo && (
-                                        <Badge variant="secondary">Combo</Badge>
+    const cartDetails = (
+        <>
+            {tableLayout && rows.length === 0 && (
+                <p className="rounded-lg bg-muted/55 p-4 text-sm text-muted-foreground">
+                    {text.emptyCart}
+                </p>
+            )}
+            {rows.length > 0 && (
+                <div
+                    className={
+                        tableLayout
+                            ? 'flex min-h-0 flex-1 flex-col divide-y overflow-y-auto'
+                            : 'flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto'
+                    }
+                >
+                    {rows.map((row) => (
+                        <div
+                            key={row.key}
+                            className={
+                                tableLayout
+                                    ? 'flex items-center justify-between gap-2 py-2'
+                                    : 'flex items-center justify-between gap-2'
+                            }
+                        >
+                            <div className="flex min-w-0 flex-col">
+                                <span className="truncate text-sm">
+                                    {row.item}
+                                    {row.variant.name !== 'Regular' && (
+                                        <span className="text-muted-foreground">
+                                            {' '}
+                                            · {row.variant.name}
+                                        </span>
                                     )}
-                                </div>
-                                {displayDescription && (
-                                    <p className="text-sm text-muted-foreground">
-                                        {displayDescription}
-                                    </p>
+                                </span>
+                                {row.summary.length > 0 && (
+                                    <span className="truncate text-xs text-muted-foreground">
+                                        {row.summary.join(', ')}
+                                    </span>
                                 )}
                             </div>
-                        </CardHeader>
-                        <CardContent className="flex flex-wrap gap-2">
-                            {item.variants.map((variant) => (
+                            <div className="flex shrink-0 items-center gap-2">
                                 <Button
-                                    key={variant.id}
-                                    size="lg"
+                                    size="icon"
                                     variant="outline"
-                                    className="min-h-11 gap-2"
-                                    disabled={variant.soldOut}
+                                    className="min-h-11 min-w-11"
+                                    aria-label="Less"
                                     onClick={() =>
-                                        handleVariantTap(item, variant)
+                                        change(row.key, row.quantity - 1)
                                     }
                                 >
-                                    <span>
-                                        {variant.name === 'Regular'
-                                            ? displayName
-                                            : variant.name}
-                                    </span>
-                                    <span className="tabular-nums">
-                                        <MoneyText
-                                            amount={variant.price}
-                                            currency={currency}
-                                        />
-                                    </span>
-                                    {variant.soldOut && (
-                                        <Badge variant="secondary">
-                                            Sold out
-                                        </Badge>
-                                    )}
+                                    −
                                 </Button>
-                            ))}
-                        </CardContent>
-                    </Card>
-                );
-            })}
+                                <span className="w-6 text-center tabular-nums">
+                                    {row.quantity}
+                                </span>
+                                <Button
+                                    size="icon"
+                                    variant="outline"
+                                    className="min-h-11 min-w-11"
+                                    aria-label="More"
+                                    disabled={
+                                        row.quantity >=
+                                        (maxQuantity ?? Infinity)
+                                    }
+                                    onClick={() =>
+                                        change(row.key, row.quantity + 1)
+                                    }
+                                >
+                                    +
+                                </Button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+            {maxQuantity !== undefined &&
+                rows.some((row) => row.quantity >= maxQuantity) && (
+                    <p role="status" className="text-sm">
+                        One sale takes up to {maxQuantity} of an item. Save
+                        another sale for more.
+                    </p>
+                )}
+            {allowRemark && rows.length > 0 && (
+                <Input
+                    placeholder={
+                        locale === 'ms'
+                            ? 'Nota untuk dapur (pilihan)'
+                            : locale === 'zh'
+                              ? '厨房备注（可选）'
+                              : 'Note for the kitchen (optional)'
+                    }
+                    maxLength={200}
+                    value={remark}
+                    onChange={(event) => setRemark(event.target.value)}
+                />
+            )}
+            {payFirst && rows.length > 0 && (
+                <p className="text-sm text-muted-foreground">{text.payFirst}</p>
+            )}
+            <Button
+                size="lg"
+                className={
+                    tableLayout
+                        ? 'h-auto min-h-11 justify-between gap-2 py-2 whitespace-normal'
+                        : 'min-h-11'
+                }
+                disabled={rows.length === 0 || sending}
+                focusableWhenDisabled
+                onClick={send}
+            >
+                <span className="flex items-center gap-2 text-start">
+                    {sending && <Spinner data-icon="inline-start" />}
+                    {payFirst
+                        ? text.placeOrder
+                        : locale === 'ms'
+                          ? 'Hantar pesanan'
+                          : locale === 'zh'
+                            ? '提交订单'
+                            : 'Send order'}
+                </span>
+                {!tableLayout && '·'}
+                <span className="shrink-0 tabular-nums">
+                    <MoneyText
+                        amount={payable.toFixed(2)}
+                        currency={currency}
+                    />
+                </span>
+                {!tableLayout && serviceChargeLabel}
+            </Button>
+            {tableLayout && serviceChargeLabel && (
+                <p className="text-center text-xs text-muted-foreground">
+                    {serviceChargeLabel}
+                </p>
+            )}
+        </>
+    );
+
+    return (
+        <div
+            className={
+                tableLayout
+                    ? 'flex flex-1 flex-col gap-5 lg:grid lg:grid-cols-3 lg:items-start lg:gap-6 lg:px-4 lg:py-7'
+                    : 'flex flex-col gap-4 p-4 pb-56'
+            }
+        >
+            <section
+                className={
+                    tableLayout
+                        ? 'flex min-w-0 flex-1 flex-col gap-3 px-4 pt-4 pb-2 sm:gap-4 sm:pt-7 lg:col-span-2 lg:p-0'
+                        : 'flex flex-col gap-4'
+                }
+            >
+                {tableLayout && (
+                    <h2 className="font-heading text-lg font-semibold sm:text-2xl">
+                        {categories.length === 1 && category
+                            ? localizedName(
+                                  category.name,
+                                  category.translations,
+                                  locale,
+                              )
+                            : text.menu}
+                    </h2>
+                )}
+                {categories.length > (tableLayout ? 1 : 0) && (
+                    <nav
+                        aria-label={tableLayout ? text.menu : undefined}
+                        className="flex gap-2 overflow-x-auto p-1"
+                    >
+                        {categories.map((row) => (
+                            <Button
+                                key={row.id}
+                                size="lg"
+                                className={
+                                    tableLayout
+                                        ? 'min-h-11 rounded-full px-4'
+                                        : 'min-h-11 shrink-0'
+                                }
+                                variant={
+                                    row.id === category?.id
+                                        ? 'default'
+                                        : 'outline'
+                                }
+                                aria-pressed={row.id === category?.id}
+                                onClick={() => setCategoryId(row.id)}
+                            >
+                                {localizedName(
+                                    row.name,
+                                    row.translations,
+                                    locale,
+                                )}
+                            </Button>
+                        ))}
+                    </nav>
+                )}
+
+                {tableLayout && !category?.items.length && (
+                    <Empty className="border bg-card">
+                        <EmptyHeader>
+                            <EmptyMedia variant="icon">
+                                <Utensils aria-hidden />
+                            </EmptyMedia>
+                            <EmptyTitle>{text.emptyMenu}</EmptyTitle>
+                        </EmptyHeader>
+                    </Empty>
+                )}
+                <div
+                    className={
+                        tableLayout
+                            ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4'
+                            : 'flex flex-col gap-4'
+                    }
+                >
+                    {category?.items.map((item) => {
+                        const displayName = localizedName(
+                            item.name,
+                            item.translations,
+                            locale,
+                        );
+                        const displayDescription = localizedDescription(
+                            item.description,
+                            item.translations,
+                            locale,
+                        );
+
+                        return (
+                            <Card
+                                key={item.id}
+                                className={
+                                    tableLayout
+                                        ? 'min-w-0 pt-0 shadow-xs max-sm:grid max-sm:grid-cols-3 max-sm:gap-x-3 max-sm:gap-y-0 max-sm:p-3'
+                                        : undefined
+                                }
+                            >
+                                {tableLayout && (
+                                    <div className="relative grid aspect-video place-items-center overflow-hidden bg-muted text-muted-foreground max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1 max-sm:aspect-square max-sm:w-full max-sm:max-w-24 max-sm:self-center max-sm:justify-self-end max-sm:rounded-lg">
+                                        <Utensils
+                                            className="size-8"
+                                            aria-hidden
+                                        />
+                                        {item.imageUrl && (
+                                            <img
+                                                src={item.imageUrl}
+                                                alt=""
+                                                loading="lazy"
+                                                className="absolute inset-0 size-full object-cover"
+                                                onError={(event) => {
+                                                    event.currentTarget.hidden = true;
+                                                }}
+                                            />
+                                        )}
+                                    </div>
+                                )}
+                                <CardHeader
+                                    className={
+                                        tableLayout
+                                            ? 'flex-1 max-sm:col-span-2 max-sm:col-start-1 max-sm:row-start-1 max-sm:self-end max-sm:px-0'
+                                            : 'flex flex-row items-center gap-3'
+                                    }
+                                >
+                                    {!tableLayout && item.imageUrl && (
+                                        <img
+                                            src={item.imageUrl}
+                                            alt=""
+                                            loading="lazy"
+                                            className="size-20 shrink-0 rounded-lg object-cover"
+                                        />
+                                    )}
+                                    <div className="flex min-w-0 flex-col gap-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <CardTitle
+                                                className={
+                                                    tableLayout
+                                                        ? 'text-base font-semibold wrap-break-word sm:text-lg'
+                                                        : 'text-lg wrap-break-word'
+                                                }
+                                            >
+                                                {tableLayout ? (
+                                                    <h3>{displayName}</h3>
+                                                ) : (
+                                                    displayName
+                                                )}
+                                            </CardTitle>
+                                            {item.isCombo && (
+                                                <Badge variant="secondary">
+                                                    {tableLayout
+                                                        ? text.combo
+                                                        : 'Combo'}
+                                                </Badge>
+                                            )}
+                                        </div>
+                                        {displayDescription && (
+                                            <p
+                                                className={
+                                                    tableLayout
+                                                        ? 'text-sm text-muted-foreground max-sm:line-clamp-2 max-sm:text-xs'
+                                                        : 'text-sm text-muted-foreground'
+                                                }
+                                            >
+                                                {displayDescription}
+                                            </p>
+                                        )}
+                                    </div>
+                                </CardHeader>
+                                <CardContent
+                                    className={
+                                        tableLayout
+                                            ? 'flex flex-col gap-2 max-sm:col-span-2 max-sm:col-start-1 max-sm:row-start-2 max-sm:px-0 max-sm:pt-1.5'
+                                            : 'flex flex-wrap gap-2'
+                                    }
+                                >
+                                    {item.variants.map((variant) => (
+                                        <Button
+                                            key={variant.id}
+                                            size="lg"
+                                            variant={
+                                                tableLayout && !variant.soldOut
+                                                    ? 'secondary'
+                                                    : 'outline'
+                                            }
+                                            className={
+                                                tableLayout
+                                                    ? 'h-auto min-h-11 justify-between gap-2 py-2 whitespace-normal'
+                                                    : 'min-h-11 gap-2'
+                                            }
+                                            disabled={variant.soldOut}
+                                            onClick={() =>
+                                                handleVariantTap(item, variant)
+                                            }
+                                        >
+                                            <span
+                                                className={
+                                                    tableLayout
+                                                        ? variant.name ===
+                                                              'Regular' &&
+                                                          !variant.soldOut
+                                                            ? 'sr-only sm:not-sr-only'
+                                                            : 'min-w-0 text-start wrap-break-word'
+                                                        : undefined
+                                                }
+                                            >
+                                                {variant.name === 'Regular'
+                                                    ? tableLayout
+                                                        ? variant.soldOut
+                                                            ? text.soldOut
+                                                            : text.add
+                                                        : displayName
+                                                    : variant.name}
+                                                {tableLayout &&
+                                                    variant.soldOut &&
+                                                    variant.name !==
+                                                        'Regular' && (
+                                                        <span className="block text-xs">
+                                                            {text.soldOut}
+                                                        </span>
+                                                    )}
+                                                {tableLayout && (
+                                                    <span className="sr-only">
+                                                        {' '}
+                                                        · {displayName}
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <span
+                                                className={
+                                                    tableLayout &&
+                                                    variant.name ===
+                                                        'Regular' &&
+                                                    !variant.soldOut
+                                                        ? 'flex min-w-0 flex-1 items-center justify-between gap-2 tabular-nums sm:flex-none'
+                                                        : 'flex shrink-0 items-center gap-2 tabular-nums'
+                                                }
+                                            >
+                                                <MoneyText
+                                                    amount={variant.price}
+                                                    currency={currency}
+                                                />
+                                                {tableLayout &&
+                                                    !variant.soldOut && (
+                                                        <Plus
+                                                            data-icon="inline-end"
+                                                            className="text-primary"
+                                                            aria-hidden
+                                                        />
+                                                    )}
+                                            </span>
+                                            {variant.soldOut &&
+                                                !tableLayout && (
+                                                    <Badge variant="secondary">
+                                                        Sold out
+                                                    </Badge>
+                                                )}
+                                        </Button>
+                                    ))}
+                                </CardContent>
+                            </Card>
+                        );
+                    })}
+                </div>
+            </section>
 
             <Dialog
                 open={customizing !== null}
@@ -993,114 +1370,78 @@ export function QrMenu({
                 </DialogContent>
             </Dialog>
 
-            <div className="fixed inset-x-0 bottom-0 flex max-h-[45svh] flex-col gap-3 border-t bg-background p-4">
-                {rows.length > 0 && (
-                    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-                        {rows.map((row) => (
-                            <div
-                                key={row.key}
-                                className="flex items-center justify-between gap-2"
-                            >
-                                <div className="flex min-w-0 flex-col">
-                                    <span className="truncate text-sm">
-                                        {row.item}
-                                        {row.variant.name !== 'Regular' && (
-                                            <span className="text-muted-foreground">
-                                                {' '}
-                                                · {row.variant.name}
-                                            </span>
-                                        )}
-                                    </span>
-                                    {row.summary.length > 0 && (
-                                        <span className="truncate text-xs text-muted-foreground">
-                                            {row.summary.join(', ')}
-                                        </span>
-                                    )}
-                                </div>
-                                <div className="flex shrink-0 items-center gap-2">
-                                    <Button
-                                        size="icon"
-                                        variant="outline"
-                                        className="min-h-11 min-w-11"
-                                        aria-label="Less"
-                                        onClick={() =>
-                                            change(row.key, row.quantity - 1)
-                                        }
-                                    >
-                                        −
-                                    </Button>
-                                    <span className="w-6 text-center tabular-nums">
-                                        {row.quantity}
-                                    </span>
-                                    <Button
-                                        size="icon"
-                                        variant="outline"
-                                        className="min-h-11 min-w-11"
-                                        aria-label="More"
-                                        disabled={
-                                            row.quantity >=
-                                            (maxQuantity ?? Infinity)
-                                        }
-                                        onClick={() =>
-                                            change(row.key, row.quantity + 1)
-                                        }
-                                    >
-                                        +
-                                    </Button>
-                                </div>
-                            </div>
-                        ))}
+            <div
+                className={
+                    tableLayout
+                        ? 'sticky top-6 hidden max-h-[85dvh] flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm lg:flex'
+                        : 'fixed inset-x-0 bottom-0 flex max-h-[45svh] flex-col gap-3 border-t bg-background p-4'
+                }
+            >
+                {tableLayout && (
+                    <div className="flex items-center gap-2">
+                        <ShoppingBag
+                            className="size-5 text-primary"
+                            aria-hidden
+                        />
+                        <h2 className="font-heading text-base font-semibold">
+                            {text.order}
+                        </h2>
+                        <Badge
+                            variant="secondary"
+                            aria-live="polite"
+                            className="tabular-nums"
+                        >
+                            {itemCount}
+                        </Badge>
                     </div>
                 )}
-                {maxQuantity !== undefined &&
-                    rows.some((row) => row.quantity >= maxQuantity) && (
-                        <p role="status" className="text-sm">
-                            One sale takes up to {maxQuantity} of an item. Save
-                            another sale for more.
-                        </p>
-                    )}
-                {allowRemark && rows.length > 0 && (
-                    <Input
-                        placeholder={
-                            locale === 'ms'
-                                ? 'Nota untuk dapur (pilihan)'
-                                : locale === 'zh'
-                                  ? '厨房备注（可选）'
-                                  : 'Note for the kitchen (optional)'
-                        }
-                        maxLength={200}
-                        value={remark}
-                        onChange={(event) => setRemark(event.target.value)}
-                    />
-                )}
-                <Button
-                    size="lg"
-                    className="min-h-11"
-                    disabled={rows.length === 0 || sending}
-                    focusableWhenDisabled
-                    onClick={send}
-                >
-                    {sending && <Spinner data-icon="inline-start" />}
-                    {locale === 'ms'
-                        ? 'Hantar pesanan'
-                        : locale === 'zh'
-                          ? '提交订单'
-                          : 'Send order'}{' '}
-                    ·{' '}
-                    <MoneyText
-                        amount={payable.toFixed(2)}
-                        currency={currency}
-                    />
-                    {serviceChargeRate !== null &&
-                    serviceChargeRate !== undefined
-                        ? locale === 'ms'
-                            ? ` (termasuk ${Number(serviceChargeRate)}% caj perkhidmatan)`
-                            : locale === 'zh'
-                              ? `（含 ${Number(serviceChargeRate)}% 服务费）`
-                              : ` (incl. ${Number(serviceChargeRate)}% service charge)`
-                        : ''}
-                </Button>
+                {cartDetails}
             </div>
+            {tableLayout && (
+                <Sheet open={reviewing} onOpenChange={setReviewing}>
+                    {(rows.length > 0 || reviewing) && (
+                        <div className="sticky bottom-0 z-10 border-t bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-sm lg:hidden">
+                            <SheetTrigger
+                                render={
+                                    <Button
+                                        size="lg"
+                                        className="min-h-12 w-full justify-between px-3"
+                                    />
+                                }
+                            >
+                                <span className="flex items-center gap-2">
+                                    <ShoppingBag aria-hidden />
+                                    {text.viewOrder}
+                                    <span
+                                        className="rounded-full bg-primary-foreground/15 px-2 tabular-nums"
+                                        aria-live="polite"
+                                    >
+                                        {itemCount}
+                                    </span>
+                                </span>
+                                <span className="tabular-nums">
+                                    <MoneyText
+                                        amount={payable.toFixed(2)}
+                                        currency={currency}
+                                    />
+                                </span>
+                            </SheetTrigger>
+                        </div>
+                    )}
+                    <SheetContent
+                        side="bottom"
+                        className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-2xl"
+                        lang={locale}
+                    >
+                        <SheetHeader className="border-b pe-14">
+                            <SheetTitle>{text.order}</SheetTitle>
+                        </SheetHeader>
+                        <div className="flex min-h-0 flex-col gap-3 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                            {cartDetails}
+                        </div>
+                    </SheetContent>
+                </Sheet>
+            )}
         </div>
     );
 }

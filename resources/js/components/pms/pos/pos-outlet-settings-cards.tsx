@@ -258,7 +258,7 @@ const QR_SWITCHES: readonly [SwitchFieldName, string, string][] = [
     [
         'qr_auto_accept',
         'Auto-send QR orders to kitchen',
-        'Fire incoming table and room QR orders straight to KDS instead of waiting for cashier approval.',
+        'Send Pay later table orders and room QR orders straight to the kitchen. Pay first table orders wait for settlement.',
     ],
     [
         'dynamic_duitnow_enabled',
@@ -458,6 +458,9 @@ export function OutletSettingsForm({
                                     form.setData('operation_mode', value)
                                 }
                             />
+                            <FieldDescription>
+                                Table QR orders follow this setting.
+                            </FieldDescription>
                             <FieldError>
                                 {form.errors.operation_mode}
                             </FieldError>

@@ -44,7 +44,11 @@ class PrintPreBill
                 return PosActionResult::refused('approval_required');
             }
 
-            ($this->fireOrderLines)($actor, $property, $order);
+            $fired = ($this->fireOrderLines)($actor, $property, $order);
+
+            if ($fired->isRefused()) {
+                return $fired;
+            }
 
             $order->refresh()->forceFill(['prebill_print_count' => $order->prebill_print_count + 1])->save();
 

@@ -32,7 +32,7 @@
 Deviations and open items:
 
 - **Table QR image:** Rendered as an inline SVG via `PosReceiptClaimQr::svg()` inside `.pos-print-area` on `pos/table-qr` for 80 mm thermal/browser printing.
-- **Auto-accept:** Controlled per outlet via `pos_outlets.qr_auto_accept`. When off (default), guest orders wait as Draft lines until the cashier fires them; when on, `PlaceQrOrder` fires the newly added lines (and combo components) immediately to KDS. The outlet's `allow_qr_customer_remark` controls the note.
+- **Auto-accept:** Controlled per outlet via `pos_outlets.qr_auto_accept` for Pay later table QR and room QR. When off (default), guest orders wait as Draft lines until the cashier fires them. When on, `PlaceQrOrder` fires the newly added lines and combo components immediately. The outlet's `allow_qr_customer_remark` controls the note.
 - **Room PIN on check-in:** `IssueRoomQrSession` stashes the one-time plain PIN in hidden request context so front-desk check-in automatically flashes `roomQrPin` and opens the printable welcome card in `RoomQrCard`. Front desk can also regenerate it anytime.
 - **Last name check** compares with the last word of the primary guest's full name, because a guest has no separate last-name column.
 - **Guest menu** supports fixed-price items, optional/required modifiers, combos (filtering out `pos_only` variants/modifiers, weighed items, and variable-price items), and EN / BM / 中文 language switching (`translations` JSONB on categories, items, and modifiers).
@@ -159,6 +159,13 @@ The table and room guest pages show the hotel logo when one is uploaded. The log
 ### 1. Dynamic Table QR (`/q/table/{token}`)
 
 The guest's cart total includes the Dine-In option's service charge (`serviceChargeRate`), so it matches the cashier's bill. Staff can open the table QR slip from the Check actions sheet ("Show table QR") as well as by long-pressing a table.
+
+On phones, guests tap **View order** to review quantities and add a kitchen note when enabled. On desktop, the order summary sits beside the menu. The outlet's **Service style** determines what happens next.
+
+- **Pay first:** Guests place one order, then pay online if available or give their table number at the counter. Staff can use **Table QR** on the register to print a code and **Refresh QR orders** to find checks awaiting payment. The order records the QR session that placed it (`pay_first_qr_session_id`) and stays out of the kitchen until settlement. Manual fire, pre-bill, and item transfers are blocked while it waits. After settlement, the original QR link shows **Payment received**.
+- **Pay later:** Guests can send multiple rounds to the same open check and settle at the end. The outlet's auto-accept setting controls whether staff review orders before they go to the kitchen.
+
+After the signed Curlec callback or webhook settles the bill, the table QR page shows **Payment received**. The code is closed to new orders. QR payment verification endpoints accept cross-site POSTs without a browser CSRF token and verify Curlec's signature before settlement.
 
 - Long-press a table on the Floor Plan → **Dynamic QR Code**: creates a `pos_qr_sessions` row (`kind = Table`, TTL = `dynamic_qr_ttl_minutes`, `single_use = true`, revoking any previous open session for that table) and prints a thermal/browser slip.
 - **`single_use` semantics**: The token stays active for the table's dining session (allowing the table to submit multiple rounds of orders) and is **automatically revoked upon settlement (`SettlePosOrder`)** or when `expires_at` passes — preventing out-of-store prank orders!

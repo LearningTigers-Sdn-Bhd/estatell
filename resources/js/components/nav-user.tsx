@@ -18,7 +18,7 @@ import { UserMenuContent } from '@/components/user-menu-content';
 export function NavUser({
     variant = 'navbar',
 }: {
-    variant?: 'navbar' | 'sidebar';
+    variant?: 'navbar' | 'sidebar' | 'landing';
 }) {
     const { auth } = usePage().props;
 
@@ -27,6 +27,7 @@ export function NavUser({
     }
 
     const isSidebar = variant === 'sidebar';
+    const isLanding = variant === 'landing';
     const menu = (
         <DropdownMenu>
             <DropdownMenuTrigger
@@ -37,6 +38,13 @@ export function NavUser({
                             tooltip={auth.user.name}
                             aria-label={auth.user.name}
                             data-test="sidebar-menu-button"
+                        />
+                    ) : isLanding ? (
+                        <Button
+                            variant="outline"
+                            size="lg"
+                            className="h-11 min-w-0 shrink gap-2 rounded-full ps-3 pe-1.5"
+                            aria-label={auth.user.name}
                         />
                     ) : (
                         <Button
@@ -49,6 +57,11 @@ export function NavUser({
                     )
                 }
             >
+                {isLanding && (
+                    <span className="max-w-36 min-w-0 truncate">
+                        {auth.user.name}
+                    </span>
+                )}
                 <UserInfo
                     user={auth.user}
                     showName={isSidebar}
@@ -64,7 +77,7 @@ export function NavUser({
                 align={isSidebar ? 'start' : 'end'}
                 side={isSidebar ? 'top' : 'bottom'}
             >
-                <UserMenuContent user={auth.user} />
+                <UserMenuContent user={auth.user} showWorkspace={isLanding} />
             </DropdownMenuContent>
         </DropdownMenu>
     );

@@ -22,13 +22,18 @@ class PosSalesReportController extends Controller
     public function __invoke(Request $request, Property $property, PosSalesReport $report): Response
     {
         $property->loadMissing('settings');
-        $dates = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']]);
-        $from = $dates['from'] ?? now()->startOfMonth()->toDateString();
-        $to = $dates['to'] ?? now()->toDateString();
+        $filters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'tab' => ['nullable', Rule::in(['overview', 'items', 'payments', 'hourly'])],
+        ]);
+        $from = $filters['from'] ?? now()->startOfMonth()->toDateString();
+        $to = $filters['to'] ?? now()->toDateString();
 
         return Inertia::render('reports/pos-sales', [
             'currency' => CurrencyData::forProperty($property),
             'filters' => ['from' => $from, 'to' => $to],
+            'tab' => $filters['tab'] ?? 'overview',
             ...$report->forRange($property, $from, $to),
         ]);
     }

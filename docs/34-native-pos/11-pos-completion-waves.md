@@ -49,6 +49,8 @@ _Status: **Completed.** Goal: Deliver high-frequency daily operational tools exp
 
 _Extends `App\Services\Pos\PosSalesReport` (`reports/pos-sales`)._
 
+POS Sales links to each report tab by URL. Switching tabs keeps the date range, and opening a saved URL restores both the tab and dates.
+
 - [x] **Item-Level Sales Report** — Quantity sold, gross/net sales, and top/bottom performers per item and variant.
 - [x] **Food Cost (COGS) & Gross Margin Report** — Compute COGS, gross profit, and food-cost % using stamped `pos_order_lines.unit_cost`.
 - [x] **Payment Method Breakdown Report** — Cross-shift totals by Cash, Card, DuitNow QR, E-Wallet, Payment Voucher, and Room Charge (highlighting `PendingVerification` rows with one-click Finance verification).
