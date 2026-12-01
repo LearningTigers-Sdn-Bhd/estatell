@@ -1,21 +1,32 @@
-import { Plus, X } from 'lucide-react';
+import { Eye, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { hiddenAfter } from '@/components/pms/facilities/activity-filter';
 import { ActivityPickerSheet } from '@/components/pms/facilities/activity-picker-sheet';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-    InputGroup,
-    InputGroupAddon,
-    InputGroupButton,
-} from '@/components/ui/input-group';
+    Combobox,
+    ComboboxChip,
+    ComboboxChips,
+    ComboboxChipsInput,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxItem,
+    ComboboxList,
+    ComboboxTrigger,
+    ComboboxValue,
+    useComboboxAnchor,
+} from '@/components/ui/combobox';
 
 type Activity = App.Data.Facilities.ActivityFilterOptionData;
 
 /**
- * The Activity Calendar's activity filter: the shown activities as chips in an input group, with **Add** at the end to
- * open the picker Sheet. ✕ on a chip hides that activity at once; the last chip has none, so something always shows.
- * With nothing hidden the field reads "All activities". Unavailable activities are never chips: they cannot be hidden. See docs/33-facilities/07-activities.md#activity-filter.
+ * The Activity Calendar's activity filter: a multiselect like Bookinglayer's. The field holds the shown activities as
+ * chips; clicking it opens a dropdown of the shown activities, and typing filters that list. Unticking a row or ✕ on a
+ * chip hides that activity at once. The dropdown keeps the rows it opened with, so an unticked row can be ticked again
+ * before it closes. **+ Add**, a button on the field's row, opens the picker Sheet with every activity; **Show all** beside it clears the filter.
+ * The last shown activity cannot be hidden, so something always shows. With nothing hidden the field reads
+ * "All activities". Unavailable activities are never in the field: they cannot be hidden.
+ * See docs/33-facilities/07-activities.md#activity-filter.
  */
 export function ActivityFilterField({
     activities,
@@ -26,76 +37,115 @@ export function ActivityFilterField({
     hidden: number[];
     onHiddenChange: (hidden: number[]) => void;
 }) {
+    const anchor = useComboboxAnchor();
     const [picking, setPicking] = useState(false);
+    const [openedWith, setOpenedWith] = useState<Activity[] | null>(null);
     const available = activities.filter((activity) => activity.available);
     const allIds = available.map((activity) => activity.id);
     const shown = available.filter((activity) => !hidden.includes(activity.id));
+    const onlyOneShown = shown.length === 1;
+
+    const changeShown = (next: Activity[]) => {
+        const nextIds = next.map((activity) => activity.id);
+        const removed = shown
+            .filter((activity) => !nextIds.includes(activity.id))
+            .map((activity) => activity.id);
+        const added = nextIds.filter((id) => hidden.includes(id));
+        const afterAdding = hiddenAfter(allIds, hidden, added, true) ?? hidden;
+        const result = hiddenAfter(allIds, afterAdding, removed, false);
+
+        if (result !== null) {
+            onHiddenChange(result);
+        }
+    };
 
     return (
         <div className="flex flex-col gap-1.5">
-            <span id="activity-filter-label" className="text-sm font-medium">
-                Activities
-            </span>
-            <InputGroup
-                role="group"
-                aria-labelledby="activity-filter-label"
-                className="h-auto min-h-8"
+            <label
+                htmlFor="activity-filter"
+                className="text-sm font-medium tabular-nums"
             >
-                <div className="flex flex-1 flex-wrap items-center gap-1 px-2 py-1">
-                    {hidden.length === 0 ? (
-                        <span className="text-sm text-muted-foreground">
-                            All activities
-                        </span>
-                    ) : (
-                        shown.map((activity) => (
-                            <Badge key={activity.id} variant="secondary">
-                                {activity.name}
-                                {shown.length > 1 && (
-                                    <button
-                                        type="button"
-                                        aria-label={`Hide ${activity.name}`}
-                                        className="-mr-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-                                        onClick={() => {
-                                            const next = hiddenAfter(
-                                                allIds,
-                                                hidden,
-                                                [activity.id],
-                                                false,
-                                            );
-
-                                            if (next !== null) {
-                                                onHiddenChange(next);
-                                            }
-                                        }}
-                                    >
-                                        <X className="size-3" />
-                                    </button>
-                                )}
-                            </Badge>
-                        ))
-                    )}
-                </div>
-                <InputGroupAddon align="inline-end">
-                    <InputGroupButton onClick={() => setPicking(true)}>
-                        <Plus data-icon="inline-start" />
-                        Add
-                    </InputGroupButton>
-                </InputGroupAddon>
-            </InputGroup>
-            {hidden.length > 0 && (
-                <p className="flex items-center gap-1 text-sm text-muted-foreground">
-                    {hidden.length}{' '}
-                    {hidden.length === 1 ? 'activity' : 'activities'} hidden ·
-                    <Button
-                        type="button"
-                        variant="link"
-                        className="h-auto p-0"
-                        onClick={() => onHiddenChange([])}
-                    >
-                        Show all
-                    </Button>
-                </p>
-            )}
+                Activities ({shown.length})
+            </label>
+            <div className="flex items-start gap-2">
+                <Combobox
+                    items={openedWith ?? shown}
+                    multiple
+                    value={shown}
+                    onValueChange={(next) => changeShown(next as Activity[])}
+                    onOpenChange={(open) => setOpenedWith(open ? shown : null)}
+                    itemToStringLabel={(activity: Activity) => activity.name}
+                    itemToStringValue={(activity: Activity) =>
+                        String(activity.id)
+                    }
+                    isItemEqualToValue={(item: Activity, selected: Activity) =>
+                        item.id === selected.id
+                    }
+                >
+                    <ComboboxValue>
+                        {(selected: Activity[]) => (
+                            <ComboboxChips ref={anchor} className="flex-1">
+                                {hidden.length > 0 &&
+                                    selected.map((activity) => (
+                                        <ComboboxChip
+                                            key={activity.id}
+                                            aria-label={activity.name}
+                                            showRemove={!onlyOneShown}
+                                        >
+                                            {activity.name}
+                                        </ComboboxChip>
+                                    ))}
+                                <ComboboxChipsInput
+                                    id="activity-filter"
+                                    placeholder={
+                                        hidden.length === 0
+                                            ? 'All activities'
+                                            : 'Search'
+                                    }
+                                />
+                                <ComboboxTrigger
+                                    aria-label="Open activities"
+                                    className="ml-auto flex items-center px-1"
+                                />
+                            </ComboboxChips>
+                        )}
+                    </ComboboxValue>
+                    <ComboboxContent anchor={anchor}>
+                        <ComboboxEmpty>No activities match.</ComboboxEmpty>
+                        <ComboboxList>
+                            {(activity: Activity) => (
+                                <ComboboxItem
+                                    key={activity.id}
+                                    value={activity}
+                                    disabled={
+                                        onlyOneShown &&
+                                        !hidden.includes(activity.id)
+                                    }
+                                >
+                                    {activity.name}
+                                </ComboboxItem>
+                            )}
+                        </ComboboxList>
+                    </ComboboxContent>
+                </Combobox>
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setPicking(true)}
+                >
+                    <Plus data-icon="inline-start" />
+                    Add
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    disabled={hidden.length === 0}
+                    onClick={() => onHiddenChange([])}
+                >
+                    <Eye data-icon="inline-start" />
+                    Show all
+                </Button>
+            </div>
 
             <ActivityPickerSheet
                 open={picking}

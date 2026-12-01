@@ -112,17 +112,20 @@ Front desk › Overview › **Activity Calendar** (`activities.index`, icon `cal
 ### Activity filter
 
 ```
-Activities
-┌──────────────────────────────────────────────────────┬─────────┐
-│ [River Safari ✕] [Night Walk ✕] [Bilit Ox-Bow ✕]     │ + Add   │
-└──────────────────────────────────────────────────────┴─────────┘
-2 activities hidden · Show all
+Activities (2)
+┌──────────────────────────────────────────────────┐ ┌───────┐ ┌──────────┐
+│ [River Safari ✕] [Night Walk ✕] Search         ⌄ │ │ + Add │ │ Show all │
+├──────────────────────────────────────────────────┤ └───────┘ └──────────┘
+│ River Safari                                   ✓ │
+│ Night Walk                                     ✓ │
+└──────────────────────────────────────────────────┘
 ```
 
-- Under the header, shown when the property has more than one available activity (`ActivityFilterField`). An input group holds the **shown** activities as chips, with **+ Add** as its end addon. With nothing hidden it reads "All activities".
-- **✕ on a chip** hides that activity at once. The last chip has no ✕, so something always shows.
-- Under the field, while something is hidden: "2 activities hidden · Show all".
-- **+ Add** opens the picker (`ActivityPickerSheet`), a Sheet from the right like Bookinglayer's Inventory panel, without its type, category, tag, location and sort filters (every row is an activity of one property):
+- Under the header, shown when the property has more than one available activity (`ActivityFilterField`). A multiselect like Bookinglayer's (`ui/combobox`, `multiple`): the label counts the **shown** activities, and the field holds them as chips. With nothing hidden it has no chips and reads "All activities".
+- **Clicking the field** opens a dropdown of the shown activities, each ticked. Typing filters it. **Unticking a row** or **✕ on a chip** hides that activity at once. The dropdown keeps the rows it opened with, so an unticked row stays (unticked) and can be ticked again until it closes. The full list lives behind **Add** (decided by the owner on 2026-12-01).
+- The last shown activity cannot be hidden: its row is disabled and its chip has no ✕, so something always shows.
+- On the same row as the field: outline buttons **+ Add** and **Show all**. **Show all** clears the filter and is disabled while nothing is hidden.
+- **Add** opens the picker (`ActivityPickerSheet`), a Sheet from the right like Bookinglayer's Inventory panel, without its type, category, tag, location and sort filters (every row is an activity of one property):
 
 ```
 ┌ Activities ──────────────────────────────────────────────── ✕ ┐
