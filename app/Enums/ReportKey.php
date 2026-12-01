@@ -117,7 +117,7 @@ enum ReportKey: string
             self::DailyCharges => __('Daily charges'),
             self::Guests => __('Guests'),
             self::BookingPerformance => __('Booking performance'),
-            self::FacilityBookings => __('Facility bookings'),
+            self::FacilityBookings => __('Activities & facilities'),
             self::TransferManifest => __('Transfer manifest'),
             self::HistoryForecast => __('History & forecast'),
             self::OnTheBooks => __('On the books'),

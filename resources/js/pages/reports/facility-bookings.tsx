@@ -40,7 +40,7 @@ type Props = {
     statusOptions: MultiComboboxOption[];
 };
 
-const TITLE = 'Facility bookings';
+const TITLE = 'Activities & facilities';
 const DESCRIPTION =
     'Who uses each activity and facility, how many and where to find them, by date and time. Each group shows the places booked against the capacity.';
 

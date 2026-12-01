@@ -91,10 +91,10 @@ The For step reads `FacilityOwnerSearch` (a Service in this module) through `Fac
 
 ## Facility bookings report
 
-**Built 2026-11-23.** A report under **Reports › Front desk**, shown only while the `Facilities` feature is on. Columns follow the [column layouts](../22-reports/01-core-reports.md#column-layouts-per-property).
+**Built 2026-11-23.** A report under **Reports › Front desk**, named **Activities & facilities** in the sidebar, the page and the PDF since 2026-12-01 (the key and URL stay `facility-bookings`). Shown only while the `Facilities` feature is on. Columns follow the [column layouts](../22-reports/01-core-reports.md#column-layouts-per-property).
 
 ```
-Facility bookings   Date [ 14–15 Oct 2026 ▾ ]  Facility [ All facilities ▾ ]  Status [ Tentative, Confirmed ▾ ]  [Export]
+Activities & facilities   Date [ 14–15 Oct 2026 ▾ ]  Facility [ All facilities ▾ ]  Status [ Tentative, Confirmed ▾ ]  [Export]
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 Night Walk · 15 Oct · 20:00–22:00
 Date         Time          Facility     Guest / event          Room / no.      Qty   Status
