@@ -390,7 +390,7 @@ export default function BoatsIndex({
                     <EmptyState
                         icon={Ship}
                         title="No departures yet"
-                        description="Add departures in Settings, Boats."
+                        description="Add departures to a boat route in Settings, Transportation."
                         action={
                             settingsUrl ? (
                                 <Link
@@ -399,7 +399,7 @@ export default function BoatsIndex({
                                         variant: 'outline',
                                     })}
                                 >
-                                    Open Boats settings
+                                    Open Transportation settings
                                 </Link>
                             ) : undefined
                         }

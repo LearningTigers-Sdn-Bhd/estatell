@@ -324,7 +324,7 @@ function BoatTripForm({
                     placeholder="Choose assistants, e.g. Razak"
                     emptyLabel={
                         crew.length === 0
-                            ? 'No crew yet. Add one in Settings, Boats, Crew.'
+                            ? 'No crew yet. Add one in Settings, Transportation, Crew.'
                             : 'No matching crew.'
                     }
                     invalid={!!form.errors.assistant_ids}

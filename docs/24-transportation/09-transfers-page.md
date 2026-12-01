@@ -59,7 +59,7 @@ Staff with `reservations.manage` tick legs and press **Put on a van** (or the bu
 | Case                            | Shows                                                                                                              |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | No road route set up            | "No routes yet" · "Add routes in Settings, Transportation." · **Open Transportation settings** (`settings.manage`) |
-| Nothing on the date (List)      | "No transfers on 24 Nov." · "Set a room's transfers on the Transfers tab of its booking." No table header.         |
+| Nothing on the date (List)      | "No transfers on 24 Nov." · "Set a room's transfers on the Transport tab of its booking." No table header.         |
 | No vans set up (Vans board)     | "No vans yet" · "Add your vans in Settings, Transportation, Vehicles." · **Open Vehicles settings**                |
 | A van with no runs (Vans board) | "Free all day"                                                                                                     |
 

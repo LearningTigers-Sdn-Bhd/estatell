@@ -179,7 +179,7 @@ It calls `AddExtraSailing` or `SaveBoatJob`.
 
 - Departures on the timetable but no guests: each sailing group keeps its table header, with "No guests on this boat." and "Move guests here with Move to, or pick this boat in Change boat." Staff can still set the boat and crew and export the sheet for the crew. Boat not set is hidden.
 - No sailings, jobs or legs on the date: "No boats on 11 Nov." with **+ Trip or job**.
-- No departures at all: "No departures yet" and "Add departures in Settings, Boats.", with **Open Boats settings** (to Settings › Transportation › Routes) for users with `settings.manage`.
+- No departures at all: "No departures yet" and "Add departures to a boat route in Settings, Transportation.", with **Open Transportation settings** (to Settings › Transportation › Routes) for users with `settings.manage`.
 
 ## URLs
 

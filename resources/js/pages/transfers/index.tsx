@@ -389,7 +389,7 @@ export default function TransfersIndex({
                                 <EmptyState
                                     icon={Bus}
                                     title={`No transfers on ${dayLabel(date)}.`}
-                                    description="Set a room's transfers on the Transfers tab of its booking."
+                                    description="Set a room's transfers on the Transport tab of its booking."
                                 />
                             ) : (
                                 <div className="flex flex-col gap-6">
