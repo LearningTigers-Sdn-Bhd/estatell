@@ -30,8 +30,8 @@ type Facility = App.Data.Facilities.FacilityData;
 const SHOWN_SESSION_TIMES = 3;
 
 /**
- * The start times of an activity's sessions, or "Any time" with none. Past three, the rest fold into one "+X" badge
- * whose tooltip lists them, like the room type pills on Rate plans.
+ * The start times of an activity's sessions as outline badges, or "Any time" with none. Past three, the rest fold into
+ * one "+X" badge whose tooltip lists them, like the room type pills on Rate plans.
  */
 function SessionTimes({ times }: { times: string[] }) {
     if (times.length === 0) {
@@ -42,8 +42,12 @@ function SessionTimes({ times }: { times: string[] }) {
     const hidden = times.slice(SHOWN_SESSION_TIMES);
 
     return (
-        <div className="flex items-center gap-2">
-            <span>{shown.join(', ')}</span>
+        <div className="flex items-center gap-1">
+            {shown.map((time) => (
+                <Badge key={time} variant="outline" className="tabular-nums">
+                    {time}
+                </Badge>
+            ))}
             {hidden.length > 0 && (
                 <Tooltip>
                     <TooltipTrigger
