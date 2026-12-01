@@ -30,7 +30,7 @@ class FireOrderLines
     /**
      * @param  list<int>|null  $lineIds
      */
-    public function __invoke(User $actor, Property $property, PosOrder $order, ?array $lineIds = null): PosActionResult
+    public function __invoke(?User $actor, Property $property, PosOrder $order, ?array $lineIds = null): PosActionResult
     {
         return DB::transaction(function () use ($actor, $property, $order, $lineIds): PosActionResult {
             $order = PosOrder::query()->where('property_id', $property->id)->whereKey($order->id)->lockForUpdate()->first();

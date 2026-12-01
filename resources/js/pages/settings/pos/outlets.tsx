@@ -7,11 +7,13 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import {
     OutletPaymentMethodsCard,
+    OutletReadinessChecklist,
     OutletRegistersCard,
     OutletSettingsForm,
 } from '@/components/pms/pos/pos-outlet-settings-cards';
 import type {
     OutletPaymentMethodRow,
+    OutletReadinessItem,
     OutletSettingsRecord,
     OutletSettingsSection,
 } from '@/components/pms/pos/pos-outlet-settings-cards';
@@ -25,6 +27,7 @@ import { index as outletsIndex } from '@/routes/settings/pos/outlets';
 type Props = {
     outlets: EnumOption[];
     outlet: OutletSettingsRecord | null;
+    readiness: OutletReadinessItem[];
     registers: { id: number; name: string; active: boolean }[];
     outletPaymentMethods: OutletPaymentMethodRow[];
     paymentMethods: EnumOption[];
@@ -41,6 +44,7 @@ type PageTab = 'registers' | OutletSettingsSection;
 export default function PosOutletSettingsPage({
     outlets,
     outlet,
+    readiness,
     registers,
     outletPaymentMethods,
     paymentMethods,
@@ -80,6 +84,7 @@ export default function PosOutletSettingsPage({
             outlet.requireClockIn,
             outlet.allowAnonymousQr,
             outlet.allowQrCustomerRemark,
+            outlet.qrAutoAccept,
         ].filter(Boolean).length;
 
         return {
@@ -110,7 +115,7 @@ export default function PosOutletSettingsPage({
                   value: 'controls',
                   label: 'Till controls & QR',
                   icon: SlidersHorizontal,
-                  badge: `${counts.enabledControls}/9`,
+                  badge: `${counts.enabledControls}/10`,
               },
               {
                   value: 'accounting',
@@ -159,6 +164,12 @@ export default function PosOutletSettingsPage({
                 </div>
             ) : (
                 <>
+                    <OutletReadinessChecklist
+                        outletName={outlet.name}
+                        items={readiness}
+                        onSelectTab={setTab}
+                    />
+
                     <nav
                         aria-label="Outlet configuration sections"
                         className="flex items-center justify-between gap-3 border-b"

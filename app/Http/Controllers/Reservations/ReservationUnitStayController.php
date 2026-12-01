@@ -22,6 +22,7 @@ use App\Actions\FrontDesk\ReinstateUnit;
 use App\Actions\FrontDesk\UndoCheckIn;
 use App\Actions\FrontDesk\UndoCheckOut;
 use App\Actions\FrontDesk\UnitStayResult;
+use App\Actions\Pos\IssueRoomQrSession;
 use App\Actions\Reservations\AssignmentResult;
 use App\Data\Reservations\UnitMoveStayPreviewData;
 use App\Enums\PermissionEnum;
@@ -153,6 +154,12 @@ class ReservationUnitStayController extends Controller
             Inertia::flash('toast', ['type' => 'error', 'message' => __('The payment was refused, so the guest is not checked in yet.')]);
 
             return back(fallback: $page)->withErrors($paymentRefusals->errors($result->paymentRefusal));
+        }
+
+        $roomQrPin = IssueRoomQrSession::pullIssuedPin($unit->id);
+
+        if ($roomQrPin !== null) {
+            Inertia::flash('roomQrPin', ['unitId' => $unit->id, 'pin' => $roomQrPin]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Unit checked in.')]);

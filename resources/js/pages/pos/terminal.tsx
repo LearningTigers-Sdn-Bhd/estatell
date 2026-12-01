@@ -73,6 +73,7 @@ import {
     fire,
     prebill as prebillRoute,
     refund,
+    resendKitchen,
     store as storeOrder,
     voidMethod as voidEmptyOrder,
 } from '@/routes/pos/orders';
@@ -1144,11 +1145,18 @@ export default function PosTerminal(props: Props) {
                                             order.status === 'open' &&
                                             'col-span-2',
                                     )}
-                                    disabled={!hasDraft || busyAction !== null}
+                                    disabled={
+                                        (!hasDraft && !hasSent) ||
+                                        busyAction !== null
+                                    }
                                     focusableWhenDisabled
                                     onClick={() =>
                                         router.post(
-                                            fire.url({ order: order.id }),
+                                            hasDraft
+                                                ? fire.url({ order: order.id })
+                                                : resendKitchen.url({
+                                                      order: order.id,
+                                                  }),
                                             {},
                                             {
                                                 preserveScroll: true,
@@ -1168,7 +1176,11 @@ export default function PosTerminal(props: Props) {
                                             aria-hidden="true"
                                         />
                                     )}
-                                    {hasDraft ? `Send (${draftCount})` : 'Send'}
+                                    {hasDraft
+                                        ? `Send (${draftCount})`
+                                        : hasSent
+                                          ? 'Resend'
+                                          : 'Send'}
                                 </Button>
                                 {outlet.payLater && order.status === 'open' && (
                                     <Button

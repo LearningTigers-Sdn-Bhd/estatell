@@ -56,6 +56,7 @@ class PosRefusalMessages
             'line_status_invalid' => __('The kitchen cannot move this line to that status.'),
             'nothing_to_bump' => __('Nothing is left to bump on this ticket.'),
             'nothing_to_recall' => __('Nothing on this ticket is ready to recall.'),
+            'nothing_to_resend' => __('There are no sent items on this check to resend to the kitchen.'),
             'meal_period_not_found' => __('That meal period does not exist.'),
             'guest_count_invalid' => __('Check in between 1 and 99 guests.'),
             'not_entitled' => __('This booking does not include that meal today.'),

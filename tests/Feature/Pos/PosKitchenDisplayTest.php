@@ -3,18 +3,23 @@
 use App\Actions\Pos\BumpKitchenOrder;
 use App\Actions\Pos\FireOrderLines;
 use App\Actions\Pos\RefundPosOrder;
+use App\Actions\Pos\ResendOrderToKitchen;
+use App\Actions\Pos\RotateOutletOdsToken;
 use App\Actions\Pos\SavePosKitchenRouting;
 use App\Actions\Pos\SavePosKitchenStation;
 use App\Actions\Pos\SettlePosOrder;
 use App\Actions\Pos\UpdateKitchenLineStatus;
+use App\Actions\Pos\UpdateStockCountdown;
 use App\Actions\Pos\VoidOrderLine;
 use App\Data\Pos\PosRefundLineInputData;
 use App\Enums\PosDiningKind;
 use App\Enums\PosKitchenStatus;
 use App\Enums\PosStationMode;
+use App\Features\Pos;
 use App\Models\PosKitchenStation;
 use App\Models\PosOrder;
 use App\Models\PosOutlet;
+use App\Models\PosOutletItem;
 use App\Models\PosVoidReason;
 use App\Models\User;
 use App\Services\Pos\KitchenDisplay;
@@ -22,6 +27,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Pennant\Feature;
 
 require_once __DIR__.'/../Support/PosOrderSetup.php';
 
@@ -346,4 +352,64 @@ it('repairs a live misrouted ticket when the existing outlet route is migrated',
 
     expect($line->refresh()->kitchen_station_id)->toBe($s['hot']->id)
         ->and($line->kitchen_status)->toBe(PosKitchenStatus::Fired);
+});
+
+it('resends fired lines to the kitchen, routes unrouted lines, bumps KDS version, and never deducts stock twice', function () {
+    $s = posKitchenSetup();
+    app(UpdateStockCountdown::class)($s['manager'], $s['property'], $s['outlet'], $s['steak'], 10);
+
+    $order = posNewOrder($s);
+    $line = posAddLine($s, $order, $s['steak'], 2);
+
+    // Draft-only order cannot be resent.
+    expect(app(ResendOrderToKitchen::class)($s['manager'], $s['property'], $order)->refusal)->toBe('nothing_to_resend');
+
+    app(FireOrderLines::class)($s['manager'], $s['property'], $order);
+    $line->forceFill(['kitchen_station_id' => null])->save();
+    $versionBefore = app(KitchenDisplay::class)->version($s['hot']->id);
+
+    $this->actingAs($s['manager'])
+        ->post(route('pos.orders.resend-kitchen', [$s['property']->code, $order->id]))
+        ->assertRedirect();
+
+    $stock = PosOutletItem::query()->where('pos_outlet_id', $s['outlet']->id)->where('pos_item_variant_id', $s['steak']->id)->value('stock_countdown');
+
+    expect($line->refresh()->kitchen_station_id)->toBe($s['hot']->id)
+        ->and(app(KitchenDisplay::class)->version($s['hot']->id))->not->toBe($versionBefore)
+        ->and($stock)->toBe(8);
+});
+
+it('serves the pickup board through a revocable public ODS kiosk token without login', function () {
+    $s = posKitchenSetup();
+    $order = posNewOrder($s);
+    posAddLine($s, $order, $s['steak']);
+    app(FireOrderLines::class)($s['manager'], $s['property'], $order);
+
+    $this->actingAs($s['manager'])
+        ->post(route('settings.pos.outlets.ods-token.store', [$s['property']->code, $s['outlet']->id]))
+        ->assertRedirect();
+
+    $token = $s['outlet']->refresh()->ods_token;
+    expect($token)->toBeString()->toHaveLength(32);
+
+    // Guest/kiosk browser (unauthenticated) loads the live pickup board and polls version.
+    auth()->logout();
+    $this->get(route('qr.ods.show', $token))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('pos/ods')
+            ->where('outlet.id', $s['outlet']->id)
+            ->where('versionUrl', route('qr.ods.version', ['token' => $token]))
+            ->has('board.preparing', 1));
+
+    $this->getJson(route('qr.ods.version', $token))->assertOk()->assertJsonStructure(['version']);
+
+    // Turning POS off hides the kiosk board.
+    Feature::for($s['property'])->deactivate(Pos::class);
+    $this->get(route('qr.ods.show', $token))->assertNotFound();
+    Feature::for($s['property'])->activate(Pos::class);
+
+    // Revoking the token invalidates the URL immediately.
+    app(RotateOutletOdsToken::class)($s['manager'], $s['property'], $s['outlet'], true);
+    $this->get(route('qr.ods.show', $token))->assertNotFound();
 });

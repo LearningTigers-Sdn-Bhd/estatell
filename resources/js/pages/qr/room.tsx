@@ -23,6 +23,7 @@ type Props = {
     outlets: { id: number; name: string }[];
     outlet: { id: number; name: string } | null;
     allowRemark: boolean;
+    serviceChargeRate?: string | null;
     categories: QrCategory[];
 };
 
@@ -36,6 +37,7 @@ export default function QrRoom({
     outlets,
     outlet,
     allowRemark,
+    serviceChargeRate,
     categories,
 }: Props) {
     const unlockForm = useForm({ pin: '', last_name: '' });
@@ -178,6 +180,7 @@ export default function QrRoom({
                     categories={categories}
                     currency={currency}
                     allowRemark={allowRemark}
+                    serviceChargeRate={serviceChargeRate}
                     sending={sending}
                     onSend={(lines: QrLine[], clearCart: () => void) => {
                         setSending(true);

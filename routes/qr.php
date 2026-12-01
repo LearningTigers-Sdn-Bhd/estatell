@@ -1,17 +1,23 @@
 <?php
 
 use App\Http\Controllers\Pos\QrLogoController;
+use App\Http\Controllers\Pos\QrOdsController;
 use App\Http\Controllers\Pos\QrRoomController;
 use App\Http\Controllers\Pos\QrTableController;
 use Illuminate\Support\Facades\Route;
 
 /*
- * The guest's QR ordering pages. No login: the token in the URL is the table or the stay, and a room also needs its PIN and
- * the primary guest's last name. The tokens are 32 letters and digits. Every page and every order is throttled by IP.
- * See docs/34-native-pos/06-kitchen-kds-and-qr.md.
+ * The guest's QR ordering pages and public pickup kiosk board (ODS). No login: the token in the URL identifies the table,
+ * stay, or outlet, and a room also needs its PIN and the primary guest's last name. The tokens are 32 letters and digits.
+ * Every page and every order is throttled by IP. See docs/34-native-pos/06-kitchen-kds-and-qr.md.
  */
 Route::prefix('q')->name('qr.')->group(function () {
     Route::get('logo/{token}', QrLogoController::class)->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1')->name('logo');
+
+    Route::prefix('ods/{token}')->where(['token' => '[A-Za-z0-9]{32}'])->name('ods.')->group(function () {
+        Route::get('/', [QrOdsController::class, 'show'])->middleware('throttle:30,1')->name('show');
+        Route::get('version', [QrOdsController::class, 'version'])->middleware('throttle:60,1')->name('version');
+    });
 
     Route::prefix('table/{token}')->where(['token' => '[A-Za-z0-9]{32}'])->name('table.')->group(function () {
         Route::get('/', [QrTableController::class, 'show'])->middleware('throttle:30,1')->name('show');

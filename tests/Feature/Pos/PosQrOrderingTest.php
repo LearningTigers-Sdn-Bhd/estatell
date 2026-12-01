@@ -5,26 +5,45 @@ use App\Actions\Pos\CreatePosOrder;
 use App\Actions\Pos\IssueRoomQrSession;
 use App\Actions\Pos\IssueTableQrSession;
 use App\Actions\Pos\RevokeRoomQrSessions;
+use App\Actions\Pos\SavePosComboSlots;
 use App\Actions\Pos\SavePosFloor;
+use App\Actions\Pos\SavePosItem;
+use App\Actions\Pos\SavePosKitchenRouting;
+use App\Actions\Pos\SavePosModifierGroup;
 use App\Actions\Pos\SettlePosOrder;
+use App\Actions\Pos\UpdateOutletItemAvailability;
 use App\Actions\Property\UploadPropertyLogo;
+use App\Data\Pos\PosItemInputData;
+use App\Data\Pos\PosItemVariantInputData;
+use App\Data\Pos\PosModifierGroupInputData;
+use App\Data\Pos\PosModifierOptionInputData;
+use App\Enums\PosAvailability;
 use App\Enums\PosKitchenStatus;
+use App\Enums\PosOrderLineKind;
 use App\Enums\PosOrderSource;
 use App\Enums\PosQrSessionKind;
 use App\Enums\PosShiftStatus;
+use App\Enums\UnitStatus;
 use App\Features\Pos;
 use App\Models\Guest;
+use App\Models\PosKitchenStation;
 use App\Models\PosOrder;
 use App\Models\PosQrSession;
 use App\Models\PosTable;
 use App\Models\Property;
+use App\Models\Reservation;
+use App\Models\ReservationUnit;
+use App\Models\Room;
+use App\Models\RoomType;
 use App\Models\UnitGuest;
 use App\Models\User;
+use App\Services\Pos\KitchenDisplay;
 use App\Services\Pos\QrSessionState;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 
@@ -290,4 +309,136 @@ it('shows the hotel logo to a guest through the QR token only', function () {
     $this->get($page)->assertInertia(fn (Assert $page) => $page->where('logoUrl', route('qr.logo', ['token' => $session->token, 'v' => $logo->id], false)));
     $this->get(route('qr.logo', $session->token))->assertOk()->assertHeader('Content-Type', 'image/png');
     $this->get(route('qr.logo', str_repeat('x', 32)))->assertNotFound();
+});
+
+it('shows modifier groups and combos on the QR menu, hides POS-only items, and accepts guest choices', function () {
+    $s = posQrTableSetup();
+    $link = app(IssueTableQrSession::class)($s['manager'], $s['property'], $s['table'])->model;
+
+    $group = app(SavePosModifierGroup::class)($s['manager'], $s['property'], new PosModifierGroupInputData(
+        name: 'Doneness',
+        options: [
+            new PosModifierOptionInputData(name: 'Medium', priceDelta: '0.00'),
+            new PosModifierOptionInputData(name: 'Well Done', priceDelta: '2.00'),
+            new PosModifierOptionInputData(name: 'Staff Secret', priceDelta: '0.00', availability: PosAvailability::PosOnly),
+        ],
+        itemIds: [$s['steak']->pos_item_id],
+        minSelect: 1,
+        maxSelect: 1,
+    ))->model;
+
+    $steakItem = $s['steak']->item;
+
+    $comboItem = app(SavePosItem::class)($s['manager'], $s['property'], new PosItemInputData(
+        name: 'Lunch Set',
+        posCategoryId: $s['category']->id,
+        variants: [new PosItemVariantInputData('45.00')],
+    ))->model;
+    app(SavePosComboSlots::class)($s['manager'], $s['property'], $comboItem, [[
+        'name' => 'Drink',
+        'min' => 1,
+        'max' => 1,
+        'options' => [['variantId' => $s['mocha']->id, 'upcharge' => '3.00']],
+    ]]);
+    $slot = $comboItem->comboSlots()->sole();
+
+    app(UpdateOutletItemAvailability::class)($s['manager'], $s['property'], $s['outlet'], $s['pasta'], PosAvailability::PosOnly);
+
+    $this->get(route('qr.table.show', $link->token))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('categories.0.items', function ($items) use ($steakItem, $comboItem, $s): bool {
+                $collection = collect($items);
+                $steak = $collection->firstWhere('id', $steakItem->id);
+                $combo = $collection->firstWhere('id', $comboItem->id);
+                $pasta = $collection->firstWhere('id', $s['pasta']->pos_item_id);
+
+                return $steak !== null
+                    && count($steak['modifierGroups']) === 1
+                    && count($steak['modifierGroups'][0]['options']) === 2
+                    && $combo !== null
+                    && $combo['isCombo'] === true
+                    && count($combo['comboSlots']) === 1
+                    && $pasta === null;
+            }));
+
+    $wellDone = $group->options()->where('name', 'Well Done')->sole();
+    $secret = $group->options()->where('name', 'Staff Secret')->sole();
+
+    // POS-only modifier or POS-only variant is refused cleanly.
+    $this->post(route('qr.table.orders', $link->token), [
+        'lines' => [['variant_id' => $s['steak']->id, 'quantity' => 1, 'modifier_option_ids' => [$secret->id]]],
+    ])->assertRedirect();
+    expect(PosOrder::query()->count())->toBe(0);
+
+    $this->post(route('qr.table.orders', $link->token), [
+        'lines' => [['variant_id' => $s['pasta']->id, 'quantity' => 1]],
+    ])->assertRedirect();
+    expect(PosOrder::query()->count())->toBe(0);
+
+    // Valid modifier + combo order succeeds.
+    $this->post(route('qr.table.orders', $link->token), [
+        'lines' => [
+            ['variant_id' => $s['steak']->id, 'quantity' => 1, 'modifier_option_ids' => [$wellDone->id]],
+            ['variant_id' => $comboItem->variants()->sole()->id, 'quantity' => 1, 'combo_selections' => [$slot->id => [$s['mocha']->id]]],
+        ],
+    ])->assertRedirect();
+
+    $order = PosOrder::query()->sole();
+    $steakLine = $order->lines()->where('pos_item_variant_id', $s['steak']->id)->sole();
+    $comboPart = $order->lines()->where('line_kind', PosOrderLineKind::ComboComponent->value)->sole();
+
+    expect($steakLine->modifiers()->sole()->option_name)->toBe('Well Done')
+        ->and($comboPart->pos_item_variant_id)->toBe($s['mocha']->id)
+        ->and((string) $comboPart->unit_price)->toBe('3.00');
+});
+
+it('auto-fires incoming QR lines to the kitchen when qr_auto_accept is enabled without firing staff draft lines', function () {
+    $s = posQrTableSetup();
+    $hot = PosKitchenStation::factory()->create(['property_id' => $s['property']->id, 'pos_outlet_id' => $s['outlet']->id, 'name' => 'Hot']);
+    app(SavePosKitchenRouting::class)($s['manager'], $s['property'], $s['outlet'], [$s['category']->id => $hot->id], []);
+    $s['outlet']->forceFill(['qr_auto_accept' => true])->save();
+
+    $link = app(IssueTableQrSession::class)($s['manager'], $s['property'], $s['table'])->model;
+    $existing = posQrTableOrder($s, $s['table']);
+    $staffDraft = posAddLine($s, $existing, $s['pasta']);
+
+    $this->post(route('qr.table.orders', $link->token), [
+        'lines' => [['variant_id' => $s['steak']->id, 'quantity' => 1]],
+    ])->assertRedirect();
+
+    $qrLine = $existing->lines()->where('pos_item_variant_id', $s['steak']->id)->sole();
+
+    expect($qrLine->kitchen_status)->toBe(PosKitchenStatus::Fired)
+        ->and($qrLine->kitchen_station_id)->toBe($hot->id)
+        ->and($staffDraft->refresh()->kitchen_status)->toBe(PosKitchenStatus::Draft)
+        ->and(app(KitchenDisplay::class)->tickets($hot))->toHaveCount(1);
+});
+
+it('flashes the one-time room QR PIN automatically when front desk checks a unit in', function () {
+    $s = posOrderSetup();
+    $property = $s['property'];
+    $roomType = RoomType::factory()->for($property)->create();
+    $room = Room::factory()->for($property)->create(['room_type_id' => $roomType->id, 'number' => '101']);
+    $reservation = Reservation::factory()->create(['property_id' => $property->id]);
+    $unit = ReservationUnit::factory()->for($reservation)->withNights()->create([
+        'room_type_id' => $roomType->id,
+        'arrival_date' => today()->toDateString(),
+        'departure_date' => today()->addDays(2)->toDateString(),
+    ]);
+    $unit->nights()->update(['room_id' => $room->id]);
+
+    $frontDesk = User::factory()->for($property)->withPermissions(['reservations.view', 'front-desk.check-in', 'front-desk.check-in-without-card'])->create();
+
+    $response = $this->actingAs($frontDesk)->post(
+        route('reservations.units.check-in', ['property' => $property->code, 'reservation' => $reservation->id, 'unit' => $unit->id]),
+        ['without_card' => true],
+    );
+
+    $response->assertRedirect()->assertSessionHasNoErrors();
+    $flash = session(SessionKey::FLASH_DATA);
+
+    expect($unit->refresh()->status)->toBe(UnitStatus::CheckedIn)
+        ->and($flash['roomQrPin']['unitId'] ?? null)->toBe($unit->id)
+        ->and($flash['roomQrPin']['pin'] ?? null)->toMatch('/^\d{4}$/');
 });

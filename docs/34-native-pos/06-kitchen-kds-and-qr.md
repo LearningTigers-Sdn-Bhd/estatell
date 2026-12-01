@@ -4,17 +4,18 @@
 
 ## Build status (Phase 3, step 11)
 
-| Part                                                                        | State                                                          |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `pos_kitchen_stations`, `pos_kitchen_routes`, `kitchen_station_id` on lines | Built                                                          |
-| Routing per outlet: item, else category; combo parents route nowhere        | Built (`KitchenDisplay::stationIdFor`)                         |
-| Web KDS: Kitchen, Window and All day views, Bump, Recall, Served            | Built (`pos/kds`)                                              |
-| Version polling (`/kds/{station}/version`, `/ods/{outlet}/version`)         | Built, random token in the cache, not a Redis hash key by hand |
-| Void dockets on the screen (struck through, 30 minutes)                     | Built on screen. Printed void docket not built                 |
-| ODS pickup board                                                            | Built (`pos/ods`), staff route, not public (see below)         |
-| Browser kitchen docket print                                                | Not built, waits for the print step                            |
-| Cooking guide popover                                                       | Built (`Popover` on KDS ticket lines when a dish has a guide)  |
-| Front desk sidebar link to Kitchen Display (`/p/{code}/pos/kds`)            | Built (`FrontDeskNavigation`, gated on `pos.kds`)              |
+| Part                                                                        | State                                                                                                    |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `pos_kitchen_stations`, `pos_kitchen_routes`, `kitchen_station_id` on lines | Built                                                                                                    |
+| Routing per outlet: item, else category; combo parents route nowhere        | Built (`KitchenDisplay::stationIdFor`)                                                                   |
+| Web KDS: Kitchen, Window and All day views, Bump, Recall, Served            | Built (`pos/kds`)                                                                                        |
+| Version polling (`/kds/{station}/version`, `/ods/{outlet}/version`)         | Built, random token in the cache, not a Redis hash key by hand                                           |
+| Void dockets on the screen (struck through, 30 minutes)                     | Built on screen. Printed void docket not built                                                           |
+| ODS pickup board                                                            | Built (`pos/ods` for staff, plus public token-gated `/q/ods/{token}` kiosk URL)                          |
+| Resend to kitchen                                                           | Built (`ResendOrderToKitchen` re-routes unrouted lines and refreshes KDS/ODS without re-deducting stock) |
+| Browser kitchen docket print                                                | Not built, waits for the print step                                                                      |
+| Cooking guide popover                                                       | Built (`Popover` on KDS ticket lines when a dish has a guide)                                            |
+| Front desk sidebar link to Kitchen Display (`/p/{code}/pos/kds`)            | Built (`FrontDeskNavigation`, gated on `pos.kds`)                                                        |
 
 ## Build status (Phase 3, step 12)
 
@@ -31,10 +32,10 @@
 Deviations and open items:
 
 - **Table QR image:** Rendered as an inline SVG via `PosReceiptClaimQr::svg()` inside `.pos-print-area` on `pos/table-qr` for 80 mm thermal/browser printing.
-- **No auto-accept.** Every guest order waits as Draft lines until the cashier fires them. The outlet's `allow_qr_customer_remark` controls the note. `allow_anonymous_qr` is not used yet.
-- **Room PIN is not on the welcome slip.** Front desk regenerate is the only way to get the PIN for now.
+- **Auto-accept:** Controlled per outlet via `pos_outlets.qr_auto_accept`. When off (default), guest orders wait as Draft lines until the cashier fires them; when on, `PlaceQrOrder` fires the newly added lines (and combo components) immediately to KDS. The outlet's `allow_qr_customer_remark` controls the note.
+- **Room PIN on check-in:** `IssueRoomQrSession` stashes the one-time plain PIN in hidden request context so front-desk check-in automatically flashes `roomQrPin` and opens the printable welcome card in `RoomQrCard`. Front desk can also regenerate it anytime.
 - **Last name check** compares with the last word of the primary guest's full name, because a guest has no separate last-name column.
-- **Guest menu** hides combos and items with a modifier the guest must pick. Those still need staff.
+- **Guest menu** supports fixed-price items, optional/required modifiers, and combos (filtering out `pos_only` variants/modifiers, weighed items, and variable-price items).
 - **Sessions with no open check** expire by time. A table with another open check keeps its link.
 
 ## Build status (Phase 3, step 13: walk-in offline)
@@ -53,14 +54,14 @@ Deviations and open items:
 
 Deviations and open items:
 
-- **No shift-close block.** The register does not yet refuse a shift close while sales are waiting. The offline page shows the queue.
-- **No manager approval for old snapshots.** A snapshot older than 7 days is refused (`snapshot_expired`). The planned Manager PIN approval is not built.
-- **No cash offset for closed shifts.** The late cash counts in the open shift. The planned phantom-overage offset is not built.
+- **Shift-close guard:** `PosCloseShiftDialog` blocks shift close while unsynced offline sales remain in IndexedDB.
+- **Manager PIN approval:** `SyncOfflinePosOrders` and `PosOfflineController` accept Manager PIN approval (`pos.manage`) to override expired snapshots (> 7 days) or offline price drift.
+- **Closed-shift late-sync cash offset:** `PosShiftCashTotals` excludes `synced_late` cash payments from the new shift's expected cash, and `PosDailyJournalBuilder` offsets late-synced cash clearing against `cash_variance_transaction_code_id`.
 - **Estimated totals.** The server sends each variant priced at quantities 1 to 20 (service charge and tax, default dining option, walk-in guest) and the packaging fee with the offline menu (`PosOfflineEstimate`). The calculator rounds each line on its own, so the till adds lines and gets the server's total while prices are unchanged. One offline sale takes up to 20 of an item, so every line has an exact quote; a larger order is a second sale. The till rounds cash to the outlet's step, refuses to save less cash than the total, and prints the result. The server prices the sale on sync.
 - **Provisional slip.** The `OFF-` reference prints on a provisional slip. The official receipt number is given on sync.
 - **Offline page entry.** Reached from the register index, next to an open register.
 
-Deviation: the ODS board sits behind the terminal actor and `pos.kds`, so a pickup monitor needs a signed-in kitchen session. A public board needs its own token, which is not built.
+Public ODS pickup signage: outlets may issue a revocable 32-character `ods_token` (`RotateOutletOdsToken`) serving `/q/ods/{token}` and `/q/ods/{token}/version` without a staff session.
 
 ## Purpose
 

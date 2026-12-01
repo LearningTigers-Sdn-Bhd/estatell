@@ -33,6 +33,7 @@ use App\Services\Pos\CustomerDisplay;
 use App\Services\Pos\DailyMealCheckInList;
 use App\Services\Pos\InHouseGuestLookup;
 use App\Services\Pos\OutletMenuSnapshot;
+use App\Services\Pos\PosOutletReadiness;
 use App\Services\Pos\PosTerminal;
 use App\Services\Pos\TableFloorState;
 use Illuminate\Http\JsonResponse;
@@ -47,7 +48,7 @@ class PosRegisterController extends Controller
     /**
      * The launcher: outlets and registers, and the Pick-Name + PIN pad while nobody is signed in on a locked terminal.
      */
-    public function index(Request $request, Property $property, PosTerminal $terminal): Response
+    public function index(Request $request, Property $property, PosTerminal $terminal, PosOutletReadiness $readiness): Response
     {
         $actor = $request->attributes->get('pos_actor');
         $locked = $terminal->isLocked($request, $property);
@@ -82,6 +83,7 @@ class PosRegisterController extends Controller
                 'name' => $outlet->name,
                 'operationMode' => $outlet->operation_mode->label(),
                 'requireClockIn' => $outlet->require_clock_in,
+                'missingSetup' => $readiness->missingRequired($property, $outlet),
                 'registers' => $registers->get($outlet->id, collect())->map(function (PosRegister $register) use ($openShifts): array {
                     $shift = $openShifts->get($register->id);
 

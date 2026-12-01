@@ -54,6 +54,7 @@ type Outlet = {
     name: string;
     operationMode: string;
     requireClockIn: boolean;
+    missingSetup?: string[];
     registers: Register[];
 };
 
@@ -525,6 +526,49 @@ export default function PosIndex({
                                                 )}
                                             </div>
                                         </div>
+
+                                        {(outlet.missingSetup?.length ?? 0) >
+                                            0 && (
+                                            <Alert>
+                                                <AlertCircle aria-hidden="true" />
+                                                <AlertTitle>
+                                                    Outlet setup incomplete
+                                                </AlertTitle>
+                                                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span>
+                                                        Missing before opening a
+                                                        shift:{' '}
+                                                        {outlet.missingSetup?.join(
+                                                            ', ',
+                                                        )}
+                                                        .
+                                                    </span>
+                                                    {canManage && (
+                                                        <Link
+                                                            href={posRegistersSettings.url(
+                                                                undefined,
+                                                                {
+                                                                    query: {
+                                                                        outlet: outlet.id,
+                                                                    },
+                                                                },
+                                                            )}
+                                                            className={buttonVariants(
+                                                                {
+                                                                    variant:
+                                                                        'outline',
+                                                                    size: 'sm',
+                                                                    className:
+                                                                        'min-h-11',
+                                                                },
+                                                            )}
+                                                        >
+                                                            Complete setup
+                                                        </Link>
+                                                    )}
+                                                </AlertDescription>
+                                            </Alert>
+                                        )}
 
                                         {totalCount === 0 ? (
                                             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed bg-muted/30 p-4">

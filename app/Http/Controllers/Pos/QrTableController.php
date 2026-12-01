@@ -53,7 +53,7 @@ class QrTableController extends Controller
         if ($result->isRefused()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => PosRefusalMessages::message((string) $result->refusal)]);
         } else {
-            Inertia::flash('toast', ['type' => 'success', 'message' => __('Your order was sent to the cashier.')]);
+            Inertia::flash('toast', ['type' => 'success', 'message' => $session->outlet->qr_auto_accept ? __('Your order was sent to the kitchen.') : __('Your order was sent to the cashier.')]);
         }
 
         return to_route('qr.table.show', ['token' => $token]);

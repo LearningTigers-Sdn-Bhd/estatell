@@ -3,6 +3,7 @@
 use App\Actions\Pos\PostPosCharge;
 use App\Actions\Pos\RemovePosOutletPaymentMethod;
 use App\Actions\Pos\SavePosOutlet;
+use App\Actions\Pos\SavePosOutletSettings;
 use App\Actions\Pos\SeedPosDiningOptions;
 use App\Data\Pos\PosChargeData;
 use App\Data\Pos\PosOutletData;
@@ -17,7 +18,9 @@ use App\Models\PaymentMethod;
 use App\Models\PosDiningOption;
 use App\Models\PosOutlet;
 use App\Models\PosOutletPaymentMethod;
+use App\Services\Pos\PosOutletReadiness;
 use Illuminate\Database\QueryException;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 
 require_once __DIR__.'/../Support/PosTerminalSetup.php';
@@ -181,4 +184,30 @@ it('removes a payment method from one outlet only, and keeps the only cash metho
 
     expect(app(RemovePosOutletPaymentMethod::class)($s['manager'], $s['property'], $s['outlet'], $row(PosTenderType::Cash))->refusal)->toBeNull()
         ->and($row(PosTenderType::Cash))->toBeNull();
+});
+
+it('reports outlet setup readiness on settings and POS launcher, and saves qr_auto_accept', function () {
+    $setup = nativePosSetup();
+    $fresh = app(SavePosOutlet::class)($setup['manager'], $setup['property'], new PosOutletData('Lobby Cafe', 'CAFE', null, true, true))->outlet;
+    $readiness = app(PosOutletReadiness::class);
+
+    expect($readiness->missingRequired($setup['property'], $fresh))->toContain(
+        'At least one active register',
+        'Cash payment method',
+        'Required accounting codes',
+        'Active menu items',
+    );
+
+    $this->actingAs($setup['manager'])
+        ->get(route('settings.pos.outlets.index', ['property' => $setup['property']->code, 'outlet' => $fresh->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('outlet.qrAutoAccept', false)
+            ->has('readiness', 7));
+
+    $ready = posOrderSetup();
+    expect($readiness->missingRequired($ready['property'], $ready['outlet']))->toBe([]);
+
+    app(SavePosOutletSettings::class)($ready['manager'], $ready['property'], $ready['outlet'], ['qr_auto_accept' => true]);
+    expect($ready['outlet']->refresh()->qr_auto_accept)->toBeTrue();
 });

@@ -88,6 +88,7 @@ Route::middleware('pos')->group(function () {
                     Route::patch('lines/{line}', [PosOrderController::class, 'updateLine'])->name('lines.update');
                     Route::post('lines/{line}/void', [PosOrderController::class, 'voidLine'])->name('lines.void');
                     Route::post('fire', [PosOrderController::class, 'fire'])->name('fire');
+                    Route::post('resend-kitchen', [PosOrderController::class, 'resendKitchen'])->name('resend-kitchen');
                     Route::post('course', [PosOrderController::class, 'course'])->name('course');
                     Route::post('lines/{line}/split', [PosOrderController::class, 'splitLine'])->name('lines.split');
                     Route::post('lines/{line}/place', [PosOrderController::class, 'placeLine'])->name('lines.place');
@@ -169,6 +170,8 @@ Route::middleware('pos')->group(function () {
         Route::put('outlets/{outlet}', [PosOutletSettingsController::class, 'update'])->whereNumber('outlet')->name('outlets.update');
         Route::post('outlets/{outlet}/cfd-qr', [PosOutletSettingsController::class, 'storeCfdQr'])->whereNumber('outlet')->name('outlets.cfd-qr.store');
         Route::delete('outlets/{outlet}/cfd-qr', [PosOutletSettingsController::class, 'destroyCfdQr'])->whereNumber('outlet')->name('outlets.cfd-qr.destroy');
+        Route::post('outlets/{outlet}/ods-token', [PosOutletSettingsController::class, 'rotateOdsToken'])->whereNumber('outlet')->name('outlets.ods-token.store');
+        Route::delete('outlets/{outlet}/ods-token', [PosOutletSettingsController::class, 'revokeOdsToken'])->whereNumber('outlet')->name('outlets.ods-token.destroy');
         Route::post('outlets/{outlet}/registers', [PosOutletSettingsController::class, 'storeRegister'])->whereNumber('outlet')->name('registers.store');
         Route::put('outlets/{outlet}/registers/{register}', [PosOutletSettingsController::class, 'updateRegister'])->whereNumber(['outlet', 'register'])->name('registers.update');
         Route::post('outlets/{outlet}/payment-methods', [PosOutletSettingsController::class, 'storePaymentMethod'])->whereNumber('outlet')->name('payment-methods.store');

@@ -37,6 +37,10 @@ class QrRoomController extends Controller
         $outlets = $this->roomOutlets($session);
         $outlet = $outlets->firstWhere('id', (int) $request->query('outlet')) ?? $outlets->first();
         $live = $status === QrSessionState::ACTIVE && $unlocked && $outlet !== null;
+        $roomOption = $live
+            ? $outlet->diningOptions()->whereIn('kind', [PosDiningKind::RoomService->value, PosDiningKind::Poolside->value])->where('active', true)
+                ->orderByRaw("case when kind = 'room_service' then 0 else 1 end")->first()
+            : null;
 
         return Inertia::render('qr/room', [
             'token' => $token,
@@ -48,6 +52,7 @@ class QrRoomController extends Controller
             'outlets' => $outlets->map(fn (PosOutlet $row): array => ['id' => $row->id, 'name' => $row->name])->values()->all(),
             'outlet' => $live ? ['id' => $outlet->id, 'name' => $outlet->name] : null,
             'allowRemark' => $live && $outlet->allow_qr_customer_remark,
+            'serviceChargeRate' => $roomOption?->apply_service_charge ? (string) $roomOption->service_charge_rate : null,
             'categories' => $live ? $qrMenu($menu($outlet)['categories']) : [],
         ]);
     }
@@ -85,7 +90,7 @@ class QrRoomController extends Controller
         if ($result->isRefused()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => PosRefusalMessages::message((string) $result->refusal)]);
         } else {
-            Inertia::flash('toast', ['type' => 'success', 'message' => __('Your order was sent to the cashier.')]);
+            Inertia::flash('toast', ['type' => 'success', 'message' => $outlet->qr_auto_accept ? __('Your order was sent to the kitchen.') : __('Your order was sent to the cashier.')]);
         }
 
         return to_route('qr.room.show', ['token' => $token, 'outlet' => $outlet->id]);

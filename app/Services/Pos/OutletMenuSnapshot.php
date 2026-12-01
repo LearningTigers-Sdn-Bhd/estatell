@@ -130,6 +130,7 @@ class OutletMenuSnapshot
                     'variantId' => $option->pos_item_variant_id,
                     'name' => $option->variant->item->name.($option->variant->name === 'Regular' ? '' : ' ('.$option->variant->name.')'),
                     'upcharge' => $option->upcharge,
+                    'availability' => ($outletItems->get($option->pos_item_variant_id)->availability ?? PosAvailability::All)->value,
                 ])->values()->all(),
             ])->values()->all() : [],
             'sharedStockCount' => $item->shared_stock_count,
@@ -152,6 +153,7 @@ class OutletMenuSnapshot
                         'name' => $option->name,
                         'internalName' => $option->internal_name,
                         'priceDelta' => $option->price_delta,
+                        'availability' => $option->availability->value,
                     ])->values()->all(),
                 ])->values()->all(),
         ];
@@ -174,6 +176,7 @@ class OutletMenuSnapshot
             'sku' => $variant->sku,
             'barcode' => $variant->barcode,
             'pricingType' => $variant->pricing_type->value,
+            'availability' => $availability->value,
             'price' => $outletItem->price_override ?? $variant->price,
             'stockCountdown' => $outletItem?->stock_countdown,
             'soldOut' => ($outletItem?->stock_countdown !== null && $outletItem->stock_countdown <= 0)
