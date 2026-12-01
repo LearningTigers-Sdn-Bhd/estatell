@@ -242,7 +242,7 @@ export function ActivitySessionSheet({
                     <>
                         <SheetHeader>
                             <SheetTitle>
-                                {slot.facility} · {dayLabel(slot.date)} ·{' '}
+                                {slot.facility}, {dayLabel(slot.date)},{' '}
                                 {slot.startsAt}–{slot.endsAt}
                             </SheetTitle>
                             <SheetDescription

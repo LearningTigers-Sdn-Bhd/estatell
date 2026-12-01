@@ -93,8 +93,8 @@ test('the summary counts booked sessions and people', () => {
             slot('River Safari', '2026-11-30', '06:00', 11),
             slot('River Safari', '2026-11-30', '16:00'),
         ]),
-    ).toBe('1 of 2 sessions booked · 11 people');
+    ).toBe('1 of 2 sessions booked, 11 people.');
     expect(sessionSummary([slot('Night Walk', '2026-11-30', '20:00', 1)])).toBe(
-        '1 of 1 session booked · 1 person',
+        '1 of 1 session booked, 1 person.',
     );
 });

@@ -125,7 +125,7 @@ export function ActivitySessionCard({
                 >
                     <UnitIcon aria-hidden className="size-3.5 shrink-0" />
                     {slot.booked} / {slot.capacity}
-                    {full && ' · Full'}
+                    {full && <span>Full</span>}
                 </span>
             </span>
             {!slot.isSession && (
@@ -134,7 +134,7 @@ export function ActivitySessionCard({
                 </Badge>
             )}
             {crew.length > 0 && (
-                <span className="truncate text-xs">{crew.join(' · ')}</span>
+                <span className="truncate text-xs">{crew.join(', ')}</span>
             )}
             {warnings.map((warning) => (
                 <span

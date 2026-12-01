@@ -84,7 +84,7 @@ export function weekRows<S extends Slot>(slots: S[]): WeekRow<S>[] {
     return rows;
 }
 
-/** "3 of 14 sessions booked · 21 people" for the sessions on view, or null when there are none. */
+/** "3 of 14 sessions booked, 21 people." for the sessions on view, or null when there are none. */
 export function sessionSummary(slots: Slot[]): string | null {
     if (slots.length === 0) {
         return null;
@@ -93,5 +93,5 @@ export function sessionSummary(slots: Slot[]): string | null {
     const people = slots.reduce((sum, slot) => sum + slot.booked, 0);
     const booked = slots.filter((slot) => slot.bookings > 0).length;
 
-    return `${booked} of ${slots.length} ${slots.length === 1 ? 'session' : 'sessions'} booked · ${people} ${people === 1 ? 'person' : 'people'}`;
+    return `${booked} of ${slots.length} ${slots.length === 1 ? 'session' : 'sessions'} booked, ${people} ${people === 1 ? 'person' : 'people'}.`;
 }

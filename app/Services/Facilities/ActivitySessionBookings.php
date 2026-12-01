@@ -84,7 +84,7 @@ class ActivitySessionBookings
         $boat = $slot->boatId === null ? null : FacilityBoat::query()->where('property_id', $property->id)->find($slot->boatId);
 
         return [
-            'title' => $slot->facility.' · '.CarbonImmutable::parse($slot->date)->format('D j M').' · '.$slot->startsAt.'–'.$slot->endsAt,
+            'title' => $slot->facility.', '.CarbonImmutable::parse($slot->date)->format('D j M').', '.$slot->startsAt.'–'.$slot->endsAt,
             'description' => $this->description($session),
             'guide' => $slot->guideId === null ? null : FacilityGuide::query()->where('property_id', $property->id)->find($slot->guideId)?->name,
             'boat' => $boat === null ? null : ($boat->seats === null ? $boat->name : __(':name (:seats seats)', ['name' => $boat->name, 'seats' => $boat->seats])),
