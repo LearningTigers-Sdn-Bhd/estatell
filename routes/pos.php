@@ -21,6 +21,7 @@ use App\Http\Controllers\Pos\PosOutletSettingsController;
 use App\Http\Controllers\Pos\PosPaymentVerificationController;
 use App\Http\Controllers\Pos\PosPinController;
 use App\Http\Controllers\Pos\PosPostingController;
+use App\Http\Controllers\Pos\PosPromotionController;
 use App\Http\Controllers\Pos\PosRegisterController;
 use App\Http\Controllers\Pos\PosRoomQrController;
 use App\Http\Controllers\Pos\PosSalesReportController;
@@ -99,6 +100,7 @@ Route::middleware('pos')->group(function () {
                     Route::post('merge', [PosOrderController::class, 'merge'])->name('merge');
                     Route::post('void', [PosOrderController::class, 'void'])->name('void');
                     Route::post('discount', [PosOrderController::class, 'discount'])->name('discount');
+                    Route::post('promo-code', [PosOrderController::class, 'promoCode'])->name('promo-code');
                     Route::post('prebill', [PosOrderController::class, 'prebill'])->name('prebill');
                     Route::post('dining-option', [PosOrderController::class, 'diningOption'])->name('dining-option');
                     Route::post('room', [PosOrderController::class, 'attachRoom'])->name('room');
@@ -222,6 +224,11 @@ Route::middleware('pos')->group(function () {
         Route::put('kitchen-stations/{station}', [PosKitchenSettingsController::class, 'updateStation'])->whereNumber('station')->name('kitchen-stations.update');
         Route::put('outlets/{outlet}/kitchen-routing', [PosKitchenSettingsController::class, 'updateRouting'])->whereNumber('outlet')->name('kitchen-routing.update');
         Route::get('menu', [PosMenuController::class, 'index'])->name('menu.index');
+        Route::get('menu/export', [PosMenuController::class, 'export'])->name('menu.export');
+        Route::post('menu/import', [PosMenuController::class, 'import'])->name('menu.import');
+        Route::get('promotions', [PosPromotionController::class, 'index'])->name('promotions.index');
+        Route::post('promotions', [PosPromotionController::class, 'store'])->name('promotions.store');
+        Route::put('promotions/{promotion}', [PosPromotionController::class, 'update'])->whereNumber('promotion')->name('promotions.update');
         Route::post('categories', [PosMenuController::class, 'storeCategory'])->name('categories.store');
         Route::put('categories/{category}', [PosMenuController::class, 'updateCategory'])->whereNumber('category')->name('categories.update');
         Route::post('items', [PosMenuController::class, 'storeItem'])->name('items.store');

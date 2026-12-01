@@ -86,6 +86,8 @@ export default function PosOutletSettingsPage({
             outlet.allowQrCustomerRemark,
             outlet.qrAutoAccept,
             outlet.dynamicDuitnowEnabled,
+            outlet.qrOnlinePaymentEnabled,
+            outlet.tippingEnabled,
         ].filter(Boolean).length;
 
         return {
@@ -116,7 +118,7 @@ export default function PosOutletSettingsPage({
                   value: 'controls',
                   label: 'Till controls & QR',
                   icon: SlidersHorizontal,
-                  badge: `${counts.enabledControls}/11`,
+                  badge: `${counts.enabledControls}/13`,
               },
               {
                   value: 'accounting',

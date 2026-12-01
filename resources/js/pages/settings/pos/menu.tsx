@@ -1,10 +1,13 @@
+import { useForm } from '@inertiajs/react';
 import {
+    Download,
     ImageOff,
     Pencil,
     Plus,
     Search,
     SlidersHorizontal,
     Store,
+    Upload,
     UtensilsCrossed,
     X,
 } from 'lucide-react';
@@ -12,6 +15,7 @@ import { useMemo, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyText } from '@/components/pms/money-text';
 import {
     PosCategoryForm,
@@ -27,9 +31,17 @@ import {
     posSettingsBreadcrumbs,
 } from '@/components/pms/pos/pos-settings-tabs';
 import { categorySwatchClass } from '@/components/pms/pos/pos-types';
+import { unlessRefused } from '@/components/pms/pos/pos-unless-refused';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import {
+    Field,
+    FieldDescription,
+    FieldError,
+    FieldLabel,
+} from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import {
     InputGroup,
     InputGroupAddon,
@@ -45,6 +57,10 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import {
+    exportMethod as exportMenu,
+    importMethod as importMenu,
+} from '@/routes/settings/pos/menu';
 
 type Props = {
     currency: App.Data.Property.CurrencyData | null;
@@ -164,6 +180,7 @@ export default function PosMenuSettings({
         categoryId: number;
     } | null>(null);
     const [overrideItem, setOverrideItem] = useState<MenuItem | null>(null);
+    const [importing, setImporting] = useState(false);
     const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
         null,
     );
@@ -266,6 +283,25 @@ export default function PosMenuSettings({
 
     const headerActions = (
         <div className="flex flex-wrap items-center justify-end gap-2">
+            <a
+                href={exportMenu.url()}
+                className={buttonVariants({
+                    variant: 'outline',
+                    className: 'max-sm:min-h-11',
+                })}
+            >
+                <Download data-icon="inline-start" aria-hidden="true" />
+                Export CSV
+            </a>
+            <Button
+                type="button"
+                variant="outline"
+                className="max-sm:min-h-11"
+                onClick={() => setImporting(true)}
+            >
+                <Upload data-icon="inline-start" aria-hidden="true" />
+                Import CSV
+            </Button>
             {categories.length > 0 ? (
                 <>
                     <Button
@@ -1183,7 +1219,83 @@ export default function PosMenuSettings({
                     onClose={() => setOverrideItem(null)}
                 />
             )}
+            {importing && (
+                <PosMenuImportDialog
+                    codes={transactionCodes}
+                    onClose={() => setImporting(false)}
+                />
+            )}
         </PosSettingsShell>
+    );
+}
+
+function PosMenuImportDialog({
+    codes,
+    onClose,
+}: {
+    codes: EnumOption[];
+    onClose: () => void;
+}) {
+    const form = useForm({
+        file: null as File | null,
+        transaction_code_id: codes[0]?.value ?? '',
+    });
+
+    return (
+        <FormOverlay
+            variant="dialog"
+            open
+            onOpenChange={(value) => !value && onClose()}
+            title="Import menu CSV"
+            description="Upload a CSV exported from this page to bulk-create or update categories, items, variants, prices, and EN/BM/ZH translations."
+            errors={form.errors}
+            processing={form.processing}
+            submitLabel="Import menu"
+            submitDisabled={form.data.file === null}
+            onSubmit={() => {
+                form.post(importMenu.url(), {
+                    forceFormData: true,
+                    preserveScroll: true,
+                    onSuccess: unlessRefused(onClose),
+                });
+            }}
+        >
+            <Field data-invalid={!!form.errors.file}>
+                <FieldLabel htmlFor="menu-import-file">CSV file</FieldLabel>
+                <FieldDescription>
+                    Columns: Category, Item, Variant, SKU, Barcode, Price,
+                    Pricing_Type, Description, Active, Category_MS, Category_ZH,
+                    Item_MS, Item_ZH, Description_MS, Description_ZH.
+                </FieldDescription>
+                <Input
+                    id="menu-import-file"
+                    type="file"
+                    accept=".csv,text/csv,text/plain"
+                    onChange={(event) =>
+                        form.setData('file', event.target.files?.[0] ?? null)
+                    }
+                    aria-invalid={!!form.errors.file}
+                />
+                <FieldError>{form.errors.file}</FieldError>
+            </Field>
+            {codes.length > 0 && (
+                <Field data-invalid={!!form.errors.transaction_code_id}>
+                    <FieldLabel htmlFor="menu-import-code">
+                        Default revenue account for new categories
+                    </FieldLabel>
+                    <EnumSelect
+                        id="menu-import-code"
+                        name="transaction_code_id"
+                        options={codes}
+                        value={form.data.transaction_code_id}
+                        onValueChange={(value) =>
+                            form.setData('transaction_code_id', value)
+                        }
+                    />
+                    <FieldError>{form.errors.transaction_code_id}</FieldError>
+                </Field>
+            )}
+        </FormOverlay>
     );
 }
 

@@ -73,25 +73,25 @@ _Extends `App\Services\Pos\PosSalesReport` (`reports/pos-sales`)._
 
 ## Wave 3 — Guest Experience & Revenue Drivers
 
-_Goal: Unlock self-checkout, automated promotions, and multi-language hospitality UX._
+_Status: **Completed.** Goal: Unlock self-checkout, automated promotions, and multi-language hospitality UX._
 
 ### 3.1 QR Order & Pay (Online Checkout)
 
-- [ ] **Guest Self-Payment on Table & Room QR** — Allow diners to settle their QR order online via FPX, DuitNow QR, Card, or Malaysian e-Wallets (Touch 'n Go, GrabPay, Boost) directly from their phone.
-- [ ] **Pay-at-Table Flow** — Let dine-in guests scan the table QR to view their open check and pay online, auto-settling the table order and revoking the table QR session.
+- [x] **Guest Self-Payment on Table & Room QR** — Allow diners to settle their QR order online via Curlec Checkout (FPX, DuitNow QR, Card, Touch 'n Go, GrabPay, Boost) directly from `/q/table/{token}` and `/q/room/{token}` (`pos_online_payments`, `StartQrOnlinePayment`, `CompleteQrOnlinePayment`, `QrPaymentController`, `ProcessCurlecEvent` `order.paid` catch-up).
+- [x] **Pay-at-Table Flow** — Expose the open check summary (`QrCheckSummary`) on Table QR and Room QR so guests can review live totals, apply promo codes, optionally tip, and pay online — auto-settling the order and revoking the Table QR session.
 
 ### 3.2 Automated Promotions Engine
 
-- [ ] **Happy Hour / Time-Based Pricing** — Automatic item/category price overrides or % discounts by day of week and time window.
-- [ ] **BOGO & Bundle Rules** — Buy 1 Free 1, Buy X Get Y (free or discounted), and mix-and-match category rules.
-- [ ] **Spend Threshold Promos** — Spend RM X, save RM Y or Z% automatically at checkout.
-- [ ] **Promo / Coupon Codes** — Alphanumeric promo codes with validity windows, min spend, and usage caps.
+- [x] **Happy Hour / Time-Based Pricing** — Automatic item/category/outlet % or RM discounts by date range, day of week, and local time window (including overnight windows) (`pos_promotions`, `PosPromotionEvaluator`, `SavePosPromotion`, `settings/pos/promotions`).
+- [x] **BOGO & Bundle Rules** — Buy X Get Y (free or discounted %) targeting all items, categories, or specific items, discounting the cheapest eligible unit(s) per bundle.
+- [x] **Spend Threshold Promos** — Spend RM X, save RM Y or Z% automatically at checkout via `RecalculatePosOrder`.
+- [x] **Promo / Coupon Codes** — Alphanumeric case-insensitive promo codes with validity windows, min spend, and usage caps incremented on settlement (`ApplyPosPromoCode`, register discount sheet, and Table/Room QR checkout card).
 
 ### 3.3 Hospitality & Onboarding Polish
 
-- [ ] **Multi-Language Guest Menu & Staff UI (EN / BM / ZH)** — Translatable category/item/modifier names and descriptions on Table QR and Room QR.
-- [ ] **Tipping / Gratuity** — Optional tip capture on card/QR settlement with dedicated tip-pool reporting (distinct from 10% Service Charge and excluded from SST).
-- [ ] **Bulk Menu Import / Export (CSV/Excel)** — Import categories, items, variants, SKUs, barcodes, and prices in bulk for fast outlet onboarding.
+- [x] **Multi-Language Guest Menu (EN / BM / ZH)** — Translatable category, item, description, and modifier names (`translations` JSONB) with a persistent EN / BM / 中文 language switcher on Table QR and Room QR menus (`QrLanguageSwitcher`, `QrMenu`, `OutletMenuSnapshot`).
+- [x] **Tipping / Gratuity** — Per-outlet `tipping_enabled` and `tip_presets` with optional tip capture on register checkout (`PosCheckoutSheet`) and QR online pay, shown on receipts (`PosReceipt`), excluded from SST & service charge, and reported in `PosSalesReport` (`tipSummary` and per-staff `tips` + CSV export).
+- [x] **Bulk Menu Import / Export (CSV)** — Export and bulk-import categories, items, variants, SKUs, barcodes, prices, descriptions, active flags, and EN/BM/ZH translations in `settings/pos/menu` (`ImportPosMenuCsv`, `PosMenuController::export`, `PosMenuController::import`).
 
 ---
 

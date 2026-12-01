@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property PosTenderType $tender_type
  * @property PosReconciliationStatus $reconciliation_status
  * @property string $amount
+ * @property string $tip_amount
  * @property string|null $tendered_amount
  * @property string|null $change_amount
  * @property string $rounding_adjustment
@@ -55,6 +56,7 @@ class PosOrderPayment extends Model
             'tender_type' => PosTenderType::class,
             'reconciliation_status' => PosReconciliationStatus::class,
             'amount' => 'decimal:2',
+            'tip_amount' => 'decimal:2',
             'tendered_amount' => 'decimal:2',
             'change_amount' => 'decimal:2',
             'rounding_adjustment' => 'decimal:2',

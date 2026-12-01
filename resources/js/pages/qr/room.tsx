@@ -1,7 +1,9 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import { QrMenu } from '@/components/pms/qr/qr-menu';
-import type { QrCategory, QrLine } from '@/components/pms/qr/qr-menu';
+import { QrCheckCard } from '@/components/pms/qr/qr-check-card';
+import type { QrOpenCheck } from '@/components/pms/qr/qr-check-card';
+import { QrLanguageSwitcher, QrMenu } from '@/components/pms/qr/qr-menu';
+import type { QrCategory, QrLine, QrLocale } from '@/components/pms/qr/qr-menu';
 import { buttonVariants, Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -10,8 +12,10 @@ import { Spinner } from '@/components/ui/spinner';
 import {
     show as roomShow,
     orders as roomOrders,
+    promo as roomPromo,
     unlock as roomUnlock,
 } from '@/routes/qr/room';
+import { start as roomPayStart } from '@/routes/qr/room/pay';
 
 type Props = {
     token: string;
@@ -25,6 +29,7 @@ type Props = {
     allowRemark: boolean;
     serviceChargeRate?: string | null;
     categories: QrCategory[];
+    openCheck: QrOpenCheck | null;
 };
 
 export default function QrRoom({
@@ -39,9 +44,24 @@ export default function QrRoom({
     allowRemark,
     serviceChargeRate,
     categories,
+    openCheck,
 }: Props) {
     const unlockForm = useForm({ pin: '', last_name: '' });
     const [sending, setSending] = useState(false);
+    const [locale, setLocale] = useState<QrLocale>(() => {
+        if (typeof window === 'undefined') {
+            return 'en';
+        }
+
+        const saved = window.localStorage.getItem('estatell_qr_locale');
+
+        return saved === 'ms' || saved === 'zh' ? saved : 'en';
+    });
+
+    function changeLocale(next: QrLocale) {
+        setLocale(next);
+        window.localStorage.setItem('estatell_qr_locale', next);
+    }
 
     const logo = logoUrl !== null && (
         <img
@@ -157,24 +177,39 @@ export default function QrRoom({
         <>
             <Head title={`${property} · Room dining`} />
             {logo}
-            <nav className="flex gap-2 overflow-x-auto p-4">
-                {outlets.map((row) => (
-                    <Link
-                        key={row.id}
-                        href={roomShow.url(
-                            { token },
-                            { query: { outlet: row.id } },
-                        )}
-                        className={`${buttonVariants({
-                            variant:
-                                outlet?.id === row.id ? 'default' : 'outline',
-                            size: 'lg',
-                        })} min-h-11 shrink-0`}
-                    >
-                        {row.name}
-                    </Link>
-                ))}
-            </nav>
+            <div className="flex items-center justify-between gap-2 p-4">
+                <nav className="flex min-w-0 gap-2 overflow-x-auto">
+                    {outlets.map((row) => (
+                        <Link
+                            key={row.id}
+                            href={roomShow.url(
+                                { token },
+                                { query: { outlet: row.id } },
+                            )}
+                            className={`${buttonVariants({
+                                variant:
+                                    outlet?.id === row.id
+                                        ? 'default'
+                                        : 'outline',
+                                size: 'lg',
+                            })} min-h-11 shrink-0`}
+                        >
+                            {row.name}
+                        </Link>
+                    ))}
+                </nav>
+                <QrLanguageSwitcher locale={locale} onChange={changeLocale} />
+            </div>
+            {outlet !== null && openCheck !== null && (
+                <QrCheckCard
+                    check={openCheck}
+                    currency={currency}
+                    promoUrl={roomPromo.url({ token })}
+                    payStartUrl={roomPayStart.url({ token })}
+                    outletId={outlet.id}
+                    locale={locale}
+                />
+            )}
             {outlet !== null && (
                 <QrMenu
                     categories={categories}
@@ -182,6 +217,7 @@ export default function QrRoom({
                     allowRemark={allowRemark}
                     serviceChargeRate={serviceChargeRate}
                     sending={sending}
+                    locale={locale}
                     onSend={(lines: QrLine[], clearCart: () => void) => {
                         setSending(true);
                         router.post(

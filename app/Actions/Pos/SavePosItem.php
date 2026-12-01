@@ -56,6 +56,7 @@ class SavePosItem
                 'weight_unit_divisor' => $data->soldByWeight ? $data->weightUnitDivisor : null,
                 'sort_order' => $data->sortOrder,
                 'active' => $data->active,
+                ...($data->translations !== null ? ['translations' => $data->translations] : []),
             ]);
             $item->property_id = $property->id;
             $item->save();

@@ -1,9 +1,12 @@
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
-import { QrMenu } from '@/components/pms/qr/qr-menu';
-import type { QrCategory, QrLine } from '@/components/pms/qr/qr-menu';
+import { QrCheckCard } from '@/components/pms/qr/qr-check-card';
+import type { QrOpenCheck } from '@/components/pms/qr/qr-check-card';
+import { QrLanguageSwitcher, QrMenu } from '@/components/pms/qr/qr-menu';
+import type { QrCategory, QrLine, QrLocale } from '@/components/pms/qr/qr-menu';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { orders as tableOrders } from '@/routes/qr/table';
+import { orders as tableOrders, promo as tablePromo } from '@/routes/qr/table';
+import { start as tablePayStart } from '@/routes/qr/table/pay';
 
 type Props = {
     token: string;
@@ -16,6 +19,7 @@ type Props = {
     allowRemark: boolean;
     serviceChargeRate: string | null;
     categories: QrCategory[];
+    openCheck: QrOpenCheck | null;
 };
 
 const closedMessage: Record<Exclude<Props['status'], 'active'>, string> = {
@@ -36,24 +40,49 @@ export default function QrTable({
     allowRemark,
     serviceChargeRate,
     categories,
+    openCheck,
 }: Props) {
     const [sending, setSending] = useState(false);
+    const [locale, setLocale] = useState<QrLocale>(() => {
+        if (typeof window === 'undefined') {
+            return 'en';
+        }
+
+        const saved = window.localStorage.getItem('estatell_qr_locale');
+
+        return saved === 'ms' || saved === 'zh' ? saved : 'en';
+    });
+
+    function changeLocale(next: QrLocale) {
+        setLocale(next);
+        window.localStorage.setItem('estatell_qr_locale', next);
+    }
 
     return (
         <>
             <Head title={`${property} · ${table}`} />
-            <header className="sticky top-0 z-10 flex items-center gap-3 border-b bg-background p-4">
-                {logoUrl !== null && (
-                    <img
-                        src={logoUrl}
-                        alt={property}
-                        className="size-12 shrink-0 object-contain"
+            <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b bg-background p-4">
+                <div className="flex min-w-0 items-center gap-3">
+                    {logoUrl !== null && (
+                        <img
+                            src={logoUrl}
+                            alt={property}
+                            className="size-12 shrink-0 object-contain"
+                        />
+                    )}
+                    <div className="flex min-w-0 flex-col">
+                        <p className="truncate text-sm text-muted-foreground">
+                            {outlet}
+                        </p>
+                        <h1 className="text-xl font-semibold">Table {table}</h1>
+                    </div>
+                </div>
+                {status === 'active' && (
+                    <QrLanguageSwitcher
+                        locale={locale}
+                        onChange={changeLocale}
                     />
                 )}
-                <div className="flex min-w-0 flex-col">
-                    <p className="text-sm text-muted-foreground">{outlet}</p>
-                    <h1 className="text-xl font-semibold">Table {table}</h1>
-                </div>
             </header>
 
             {status !== 'active' ? (
@@ -64,24 +93,36 @@ export default function QrTable({
                     <CardContent>{closedMessage[status]}</CardContent>
                 </Card>
             ) : (
-                <QrMenu
-                    categories={categories}
-                    currency={currency}
-                    allowRemark={allowRemark}
-                    serviceChargeRate={serviceChargeRate}
-                    sending={sending}
-                    onSend={(lines: QrLine[], clearCart: () => void) => {
-                        setSending(true);
-                        router.post(
-                            tableOrders.url({ token }),
-                            { lines },
-                            {
-                                onSuccess: clearCart,
-                                onFinish: () => setSending(false),
-                            },
-                        );
-                    }}
-                />
+                <>
+                    {openCheck !== null && (
+                        <QrCheckCard
+                            check={openCheck}
+                            currency={currency}
+                            promoUrl={tablePromo.url({ token })}
+                            payStartUrl={tablePayStart.url({ token })}
+                            locale={locale}
+                        />
+                    )}
+                    <QrMenu
+                        categories={categories}
+                        currency={currency}
+                        allowRemark={allowRemark}
+                        serviceChargeRate={serviceChargeRate}
+                        sending={sending}
+                        locale={locale}
+                        onSend={(lines: QrLine[], clearCart: () => void) => {
+                            setSending(true);
+                            router.post(
+                                tableOrders.url({ token }),
+                                { lines },
+                                {
+                                    onSuccess: clearCart,
+                                    onFinish: () => setSending(false),
+                                },
+                            );
+                        }}
+                    />
+                </>
             )}
         </>
     );

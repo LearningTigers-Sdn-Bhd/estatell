@@ -109,6 +109,8 @@ type Props = {
         requireRoomChargeSignature: boolean;
         requireMealRedemptionConfirmation: boolean;
         dynamicDuitnowEnabled: boolean;
+        tippingEnabled: boolean;
+        tipPresets: number[];
     };
     floors: Floor[];
     floorVersion: string | null;
@@ -1401,6 +1403,8 @@ export default function PosTerminal(props: Props) {
                                 outlet.requireMealRedemptionConfirmation
                             }
                             dynamicDuitnowEnabled={outlet.dynamicDuitnowEnabled}
+                            tippingEnabled={outlet.tippingEnabled}
+                            tipPresets={outlet.tipPresets}
                             otherBills={openOrders
                                 .filter(
                                     (open) =>
@@ -1434,6 +1438,7 @@ export default function PosTerminal(props: Props) {
                         staff={staff}
                         orderId={order.id}
                         lines={order.lines}
+                        promoCode={order.promoCode}
                         discountTypes={discountTypes}
                         requiresApproval={
                             !can.discount || order.prebillPrintCount > 0

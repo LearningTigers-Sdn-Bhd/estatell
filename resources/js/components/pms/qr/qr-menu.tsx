@@ -14,6 +14,81 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 
+export type QrLocale = 'en' | 'ms' | 'zh';
+
+export type QrTranslations = {
+    ms?: { name?: string | null; description?: string | null };
+    zh?: { name?: string | null; description?: string | null };
+} | null;
+
+export function localizedName(
+    fallback: string,
+    translations: QrTranslations | undefined,
+    locale: QrLocale,
+): string {
+    if (locale === 'en' || !translations) {
+        return fallback;
+    }
+
+    const translated = translations[locale]?.name?.trim();
+
+    return translated && translated !== '' ? translated : fallback;
+}
+
+export function localizedDescription(
+    fallback: string | null | undefined,
+    translations: QrTranslations | undefined,
+    locale: QrLocale,
+): string | null {
+    if (locale !== 'en' && translations) {
+        const translated = translations[locale]?.description?.trim();
+
+        if (translated && translated !== '') {
+            return translated;
+        }
+    }
+
+    return fallback ?? null;
+}
+
+export function QrLanguageSwitcher({
+    locale,
+    onChange,
+}: {
+    locale: QrLocale;
+    onChange: (next: QrLocale) => void;
+}) {
+    const options: { value: QrLocale; label: string }[] = [
+        { value: 'en', label: 'EN' },
+        { value: 'ms', label: 'BM' },
+        { value: 'zh', label: '中文' },
+    ];
+
+    return (
+        <div
+            role="group"
+            aria-label="Menu language"
+            className="inline-flex shrink-0 items-center rounded-lg border bg-muted/40 p-0.5"
+        >
+            {options.map((opt) => (
+                <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={locale === opt.value}
+                    onClick={() => onChange(opt.value)}
+                    className={`min-h-8 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                        locale === opt.value
+                            ? 'bg-card text-foreground shadow-xs'
+                            : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                >
+                    {opt.label}
+                </button>
+            ))}
+        </div>
+    );
+}
+
 export type QrVariant = {
     id: number;
     name: string;
@@ -24,12 +99,14 @@ export type QrVariant = {
 export type QrModifierOption = {
     id: number;
     name: string;
+    translations?: QrTranslations;
     priceDelta: string;
 };
 
 export type QrModifierGroup = {
     id: number;
     name: string;
+    translations?: QrTranslations;
     minSelect: number;
     maxSelect: number | null;
     maxPerOption: number;
@@ -55,6 +132,7 @@ export type QrItem = {
     id: number;
     name: string;
     description?: string | null;
+    translations?: QrTranslations;
     imageUrl?: string | null;
     isCombo?: boolean;
     variants: QrVariant[];
@@ -62,7 +140,12 @@ export type QrItem = {
     comboSlots?: QrComboSlot[];
 };
 
-export type QrCategory = { id: number; name: string; items: QrItem[] };
+export type QrCategory = {
+    id: number;
+    name: string;
+    translations?: QrTranslations;
+    items: QrItem[];
+};
 
 export type QrLine = {
     variant_id: number;
@@ -190,6 +273,7 @@ export function QrMenu({
     serviceChargeRate,
     maxQuantity,
     sending,
+    locale = 'en',
     onSend,
 }: {
     categories: QrCategory[];
@@ -199,6 +283,7 @@ export function QrMenu({
     /** The most of one variant a single order may hold. No limit when left out. */
     maxQuantity?: number;
     sending: boolean;
+    locale?: QrLocale;
     onSend: (lines: QrLine[], clearCart: () => void) => void;
 }) {
     const [categoryId, setCategoryId] = useState<number | null>(
@@ -476,67 +561,84 @@ export function QrMenu({
                         }
                         onClick={() => setCategoryId(row.id)}
                     >
-                        {row.name}
+                        {localizedName(row.name, row.translations, locale)}
                     </Button>
                 ))}
             </nav>
 
-            {category?.items.map((item) => (
-                <Card key={item.id}>
-                    <CardHeader className="flex flex-row items-center gap-3">
-                        {item.imageUrl && (
-                            <img
-                                src={item.imageUrl}
-                                alt=""
-                                loading="lazy"
-                                className="size-20 shrink-0 rounded-lg object-cover"
-                            />
-                        )}
-                        <div className="flex min-w-0 flex-col gap-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <CardTitle className="text-lg">
-                                    {item.name}
-                                </CardTitle>
-                                {item.isCombo && (
-                                    <Badge variant="secondary">Combo</Badge>
+            {category?.items.map((item) => {
+                const displayName = localizedName(
+                    item.name,
+                    item.translations,
+                    locale,
+                );
+                const displayDescription = localizedDescription(
+                    item.description,
+                    item.translations,
+                    locale,
+                );
+
+                return (
+                    <Card key={item.id}>
+                        <CardHeader className="flex flex-row items-center gap-3">
+                            {item.imageUrl && (
+                                <img
+                                    src={item.imageUrl}
+                                    alt=""
+                                    loading="lazy"
+                                    className="size-20 shrink-0 rounded-lg object-cover"
+                                />
+                            )}
+                            <div className="flex min-w-0 flex-col gap-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <CardTitle className="text-lg">
+                                        {displayName}
+                                    </CardTitle>
+                                    {item.isCombo && (
+                                        <Badge variant="secondary">Combo</Badge>
+                                    )}
+                                </div>
+                                {displayDescription && (
+                                    <p className="text-sm text-muted-foreground">
+                                        {displayDescription}
+                                    </p>
                                 )}
                             </div>
-                            {item.description && (
-                                <p className="text-sm text-muted-foreground">
-                                    {item.description}
-                                </p>
-                            )}
-                        </div>
-                    </CardHeader>
-                    <CardContent className="flex flex-wrap gap-2">
-                        {item.variants.map((variant) => (
-                            <Button
-                                key={variant.id}
-                                size="lg"
-                                variant="outline"
-                                className="min-h-11 gap-2"
-                                disabled={variant.soldOut}
-                                onClick={() => handleVariantTap(item, variant)}
-                            >
-                                <span>
-                                    {variant.name === 'Regular'
-                                        ? item.name
-                                        : variant.name}
-                                </span>
-                                <span className="tabular-nums">
-                                    <MoneyText
-                                        amount={variant.price}
-                                        currency={currency}
-                                    />
-                                </span>
-                                {variant.soldOut && (
-                                    <Badge variant="secondary">Sold out</Badge>
-                                )}
-                            </Button>
-                        ))}
-                    </CardContent>
-                </Card>
-            ))}
+                        </CardHeader>
+                        <CardContent className="flex flex-wrap gap-2">
+                            {item.variants.map((variant) => (
+                                <Button
+                                    key={variant.id}
+                                    size="lg"
+                                    variant="outline"
+                                    className="min-h-11 gap-2"
+                                    disabled={variant.soldOut}
+                                    onClick={() =>
+                                        handleVariantTap(item, variant)
+                                    }
+                                >
+                                    <span>
+                                        {variant.name === 'Regular'
+                                            ? displayName
+                                            : variant.name}
+                                    </span>
+                                    <span className="tabular-nums">
+                                        <MoneyText
+                                            amount={variant.price}
+                                            currency={currency}
+                                        />
+                                    </span>
+                                    {variant.soldOut && (
+                                        <Badge variant="secondary">
+                                            Sold out
+                                        </Badge>
+                                    )}
+                                </Button>
+                            ))}
+                        </CardContent>
+                    </Card>
+                );
+            })}
 
             <Dialog
                 open={customizing !== null}

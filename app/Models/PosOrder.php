@@ -41,9 +41,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $tax_total
  * @property string $rounding_adjustment
  * @property string $grand_total
+ * @property string $tip_amount
  * @property bool $settled_on_folio
  * @property string $folio_posted_amount
  * @property string|null $order_note
+ * @property string|null $promo_code
  * @property int $prebill_print_count
  * @property string|null $receipt_claim_token
  * @property int|null $e_invoice_submission_id
@@ -80,6 +82,7 @@ class PosOrder extends Model
             'tax_total' => 'decimal:2',
             'rounding_adjustment' => 'decimal:2',
             'grand_total' => 'decimal:2',
+            'tip_amount' => 'decimal:2',
             'settled_on_folio' => 'boolean',
             'folio_posted_amount' => 'decimal:2',
             'opened_at' => 'datetime',

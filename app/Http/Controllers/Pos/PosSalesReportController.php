@@ -86,13 +86,14 @@ class PosSalesReportController extends Controller
             ),
             'staff' => $csv->download(
                 $prefix,
-                ['Staff', 'Settled Orders', 'Total Sales', 'Average Order', 'Discounts', 'Voided Orders'],
+                ['Staff', 'Settled Orders', 'Total Sales', 'Average Order', 'Discounts', 'Tips / Gratuity', 'Voided Orders'],
                 array_map(fn (array $row): array => [
                     $row['staffName'],
                     $row['orders'],
                     $row['total'],
                     $row['averageOrder'] ?? '',
                     $row['discounts'],
+                    $row['tips'],
                     $row['voidedOrders'],
                 ], $data['byStaff']),
             ),

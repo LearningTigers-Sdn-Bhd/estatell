@@ -45,6 +45,10 @@ class SavePosNativeOutletRequest extends FormRequest
             'allow_qr_customer_remark' => ['sometimes', 'boolean'],
             'qr_auto_accept' => ['sometimes', 'boolean'],
             'dynamic_duitnow_enabled' => ['sometimes', 'boolean'],
+            'qr_online_payment_enabled' => ['sometimes', 'boolean'],
+            'tipping_enabled' => ['sometimes', 'boolean'],
+            'tip_presets' => ['nullable', 'array', 'max:5'],
+            'tip_presets.*' => ['integer', 'min:1', 'max:50'],
             'cfd_welcome_message' => ['nullable', 'string', 'max:160'],
         ];
     }

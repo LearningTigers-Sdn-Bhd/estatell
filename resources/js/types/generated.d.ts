@@ -3898,6 +3898,9 @@ internalName: string | null,
 colorToken: string,
 sortOrder: number,
 active: boolean,
+translations: Record<string, {
+name?: string | null,
+}> | null,
 };
 export type PosChargeData = {
 externalReceiptId: string,
@@ -3935,6 +3938,10 @@ active: boolean,
 soldByWeight: boolean,
 weightUnit: string | null,
 weightUnitDivisor: string | null,
+translations: Record<string, {
+name?: string | null,
+description?: string | null,
+}> | null,
 };
 export type PosItemVariantInputData = {
 price: string,
@@ -3969,6 +3976,9 @@ maxPerOption: number,
 freeIncludedCount: number,
 sortOrder: number,
 active: boolean,
+translations: Record<string, {
+name?: string | null,
+}> | null,
 };
 export type PosModifierOptionInputData = {
 name: string,
@@ -3978,6 +3988,9 @@ priceDelta: string,
 availability: App.Enums.PosAvailability,
 sortOrder: number,
 active: boolean,
+translations: Record<string, {
+name?: string | null,
+}> | null,
 };
 export type PosOrderData = {
 id: number,
@@ -4031,6 +4044,8 @@ name: string,
 amount: string,
 reason: string | null,
 }[],
+tipAmount: string,
+promoCode: string | null,
 };
 export type PosOrderLineData = {
 id: number,
@@ -4166,6 +4181,7 @@ paymentMethodId: number | null,
 tenderedAmount: string | null,
 reservationUnitId: number | null,
 reference: string | null,
+tipAmount: string | null,
 };
 export type PosVoidData = {
 externalReceiptId: string,
@@ -6967,7 +6983,9 @@ export type PosAvailability = 'all' | 'pos_only' | 'none';
 export type PosCashMovementKind = 'float_in' | 'safe_drop' | 'payout' | 'no_sale_open';
 export type PosDiningKind = 'dine_in' | 'takeaway' | 'room_service' | 'poolside' | 'minibar' | 'delivery';
 export type PosDiscountType = 'fixed_percent' | 'fixed_amount' | 'variable_percent' | 'variable_amount' | 'fixed_price' | 'foc';
+export type PosDynamicQrStatus = 'pending' | 'paid' | 'expired' | 'cancelled';
 export type PosKitchenStatus = 'draft' | 'held' | 'fired' | 'preparing' | 'ready' | 'served' | 'voided';
+export type PosOnlinePaymentStatus = 'pending' | 'paid' | 'failed' | 'expired';
 export type PosOperationMode = 'pay_first' | 'pay_later';
 export type PosOrderLineKind = 'item' | 'combo_component' | 'packaging_fee';
 export type PosOrderSource = 'terminal' | 'table_qr' | 'room_qr';
@@ -6979,6 +6997,8 @@ export type PosPinOutcome = 'verified' | 'invalid_pin' | 'pin_locked' | 'no_pin'
 export type PosPostingStatus = 'posted' | 'reversed' | 'pending_review' | 'ignored';
 export type PosPostingType = 'charge' | 'void';
 export type PosPricingType = 'fixed' | 'variable';
+export type PosPromotionKind = 'happy_hour' | 'bogo' | 'spend_threshold' | 'promo_code';
+export type PosPurchaseOrderStatus = 'draft' | 'ordered' | 'received' | 'cancelled';
 export type PosQrSessionKind = 'table' | 'room';
 export type PosReconciliationStatus = 'verified' | 'pending_verification';
 export type PosRoundingMode = 'none' | 'five_sen' | 'ten_sen';

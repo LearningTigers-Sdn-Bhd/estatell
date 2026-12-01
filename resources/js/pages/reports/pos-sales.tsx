@@ -32,6 +32,7 @@ import type {
     ByTaxRow,
     CogsSummary,
     PendingPaymentRow,
+    TipSummary,
 } from '@/components/pms/pos/pos-sales-report-tabs';
 import { StatCard } from '@/components/pms/stat-card';
 import { Badge } from '@/components/ui/badge';
@@ -84,6 +85,7 @@ type Props = {
     pendingPayments: PendingPaymentRow[];
     byHour: ByHourRow[];
     byStaff: ByStaffRow[];
+    tipSummary: TipSummary;
     byTax: ByTaxRow[];
     audit: { voidedOrders: number; voidedLines: number; refunds: number };
     redeemedMeals: {
@@ -233,6 +235,7 @@ export default function PosSales({
     pendingPayments,
     byHour,
     byStaff,
+    tipSummary,
     byTax,
     audit,
     redeemedMeals,
@@ -726,6 +729,7 @@ export default function PosSales({
                             filters={filters}
                             byHour={byHour}
                             byStaff={byStaff}
+                            tipSummary={tipSummary}
                             currency={currency}
                         />
                     </TabsContent>

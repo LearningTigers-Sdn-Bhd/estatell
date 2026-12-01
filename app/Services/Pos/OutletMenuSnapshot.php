@@ -92,6 +92,7 @@ class OutletMenuSnapshot
         return [
             'id' => $category->id,
             'name' => $category->name,
+            'translations' => $category->translations,
             'colorToken' => $category->color_token,
             'items' => $category->items
                 ->filter(fn (PosItem $item): bool => $sellable($item))
@@ -113,6 +114,7 @@ class OutletMenuSnapshot
             'name' => $item->name,
             'internalName' => $item->internal_name,
             'description' => $item->description,
+            'translations' => $item->translations,
             'imageUrl' => $item->imageUrl(),
             'mealPeriodId' => $item->meal_period_id,
             'priceIncludesTax' => $item->price_includes_tax,
@@ -144,6 +146,7 @@ class OutletMenuSnapshot
                 ->map(fn (PosModifierGroup $group): array => [
                     'id' => $group->id,
                     'name' => $group->name,
+                    'translations' => $group->translations,
                     'minSelect' => $group->min_select,
                     'maxSelect' => $group->max_select,
                     'maxPerOption' => $group->max_per_option,
@@ -151,6 +154,7 @@ class OutletMenuSnapshot
                     'options' => $group->options->map(fn (PosModifierOption $option): array => [
                         'id' => $option->id,
                         'name' => $option->name,
+                        'translations' => $option->translations,
                         'internalName' => $option->internal_name,
                         'priceDelta' => $option->price_delta,
                         'availability' => $option->availability->value,

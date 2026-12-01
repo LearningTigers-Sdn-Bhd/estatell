@@ -43,7 +43,7 @@ class SavePosOutletSettings
                 return PosActionResult::refused('charge_code_required');
             }
 
-            $outlet->fill(array_intersect_key($values, array_flip([...self::CODES, 'sst_registration_number', 'operation_mode', 'rounding_mode', 'rounding_policy', 'room_charge_limit', 'require_room_charge_signature', 'require_meal_redemption_confirmation', 'require_reprint_pin', 'require_dual_control', 'print_receipt_after_payment', 'print_drawer_slip', 'require_clock_in', 'allow_anonymous_qr', 'allow_qr_customer_remark', 'qr_auto_accept', 'dynamic_duitnow_enabled', 'cfd_welcome_message'])))->save();
+            $outlet->fill(array_intersect_key($values, array_flip([...self::CODES, 'sst_registration_number', 'operation_mode', 'rounding_mode', 'rounding_policy', 'room_charge_limit', 'require_room_charge_signature', 'require_meal_redemption_confirmation', 'require_reprint_pin', 'require_dual_control', 'print_receipt_after_payment', 'print_drawer_slip', 'require_clock_in', 'allow_anonymous_qr', 'allow_qr_customer_remark', 'qr_auto_accept', 'dynamic_duitnow_enabled', 'qr_online_payment_enabled', 'tipping_enabled', 'tip_presets', 'cfd_welcome_message'])))->save();
 
             activity()->performedOn($outlet)->causedBy($actor)->event('pos.outlet_settings_updated')->withProperties(['property_id' => $property->id])->log('POS outlet settings updated');
 

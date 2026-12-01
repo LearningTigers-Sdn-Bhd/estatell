@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Pos;
 
+use App\Actions\Pos\ImportPosMenuCsv;
 use App\Actions\Pos\SavePosCategory;
 use App\Actions\Pos\SavePosItem;
 use App\Actions\Pos\SavePosItemImage;
@@ -17,6 +18,7 @@ use App\Enums\PosPricingType;
 use App\Enums\TransactionKind;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Pos\Concerns\RespondsToPos;
+use App\Http\Requests\Pos\ImportPosMenuCsvRequest;
 use App\Http\Requests\Pos\SavePosCategoryRequest;
 use App\Http\Requests\Pos\SavePosItemRequest;
 use App\Http\Requests\Pos\UploadPosItemImageRequest;
@@ -28,11 +30,13 @@ use App\Models\PosOutlet;
 use App\Models\PosOutletItem;
 use App\Models\Property;
 use App\Models\TransactionCode;
+use App\Services\Pos\PosCsvExport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PosMenuController extends Controller
 {
@@ -72,6 +76,7 @@ class PosMenuController extends Controller
                 'colorToken' => $category->color_token,
                 'sortOrder' => $category->sort_order,
                 'active' => $category->active,
+                'translations' => $category->translations,
                 'items' => $category->items->map(fn (PosItem $item): array => [
                     'id' => $item->id,
                     'name' => $item->name,
@@ -79,6 +84,7 @@ class PosMenuController extends Controller
                     'mealPeriodId' => $item->meal_period_id,
                     'internalName' => $item->internal_name,
                     'description' => $item->description,
+                    'translations' => $item->translations,
                     'imageUrl' => $item->imageUrl(),
                     'priceIncludesTax' => $item->price_includes_tax,
                     'serviceChargeExempt' => $item->service_charge_exempt,
@@ -210,6 +216,75 @@ class PosMenuController extends Controller
         return back();
     }
 
+    public function export(Property $property, PosCsvExport $csv): StreamedResponse
+    {
+        $categories = PosCategory::query()
+            ->where('property_id', $property->id)
+            ->with(['items' => fn ($query) => $query->orderBy('sort_order')->orderBy('name')->with(['variants' => fn ($variants) => $variants->orderBy('sort_order')->orderBy('id')])])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $rows = [];
+
+        foreach ($categories as $category) {
+            foreach ($category->items as $item) {
+                foreach ($item->variants as $variant) {
+                    $rows[] = [
+                        $category->name,
+                        $item->name,
+                        $variant->name,
+                        $variant->sku ?? '',
+                        $variant->barcode ?? '',
+                        $variant->price,
+                        $variant->pricing_type->value,
+                        $item->description ?? '',
+                        $item->active && $variant->active ? 'yes' : 'no',
+                        $category->translations['ms']['name'] ?? '',
+                        $category->translations['zh']['name'] ?? '',
+                        $item->translations['ms']['name'] ?? '',
+                        $item->translations['zh']['name'] ?? '',
+                        $item->translations['ms']['description'] ?? '',
+                        $item->translations['zh']['description'] ?? '',
+                    ];
+                }
+            }
+        }
+
+        return $csv->download(
+            "pos-menu-{$property->code}.csv",
+            ['Category', 'Item', 'Variant', 'SKU', 'Barcode', 'Price', 'Pricing_Type', 'Description', 'Active', 'Category_MS', 'Category_ZH', 'Item_MS', 'Item_ZH', 'Description_MS', 'Description_ZH'],
+            $rows,
+        );
+    }
+
+    public function import(ImportPosMenuCsvRequest $request, Property $property, ImportPosMenuCsv $import): RedirectResponse
+    {
+        $result = $import(
+            $request->user(),
+            $property,
+            $request->file('file'),
+            $request->validated('transaction_code_id') === null ? null : (int) $request->validated('transaction_code_id'),
+        );
+
+        if ($result['error'] !== null) {
+            $this->error($result['error']);
+
+            return back();
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('Menu imported: :items new items, :updated updated items, :variants new variants.', [
+                'items' => $result['createdItems'],
+                'updated' => $result['updatedItems'],
+                'variants' => $result['createdVariants'],
+            ]),
+        ]);
+
+        return back();
+    }
+
     /**
      * The variants of a menu item, each with its per-outlet availability, price and stock.
      *
@@ -238,7 +313,15 @@ class PosMenuController extends Controller
 
     private function category(SavePosCategoryRequest $request): PosCategoryInputData
     {
-        return new PosCategoryInputData((string) $request->validated('name'), (int) $request->validated('transaction_code_id'), $request->validated('internal_name'), (string) $request->validated('color_token'), (int) ($request->validated('sort_order') ?? 0), $request->boolean('active'));
+        return new PosCategoryInputData(
+            (string) $request->validated('name'),
+            (int) $request->validated('transaction_code_id'),
+            $request->validated('internal_name'),
+            (string) $request->validated('color_token'),
+            (int) ($request->validated('sort_order') ?? 0),
+            $request->boolean('active'),
+            $request->validated('translations'),
+        );
     }
 
     private function item(SavePosItemRequest $request): PosItemInputData
@@ -269,6 +352,7 @@ class PosMenuController extends Controller
             $request->boolean('sold_by_weight'),
             $request->validated('weight_unit'),
             $request->validated('weight_unit_divisor'),
+            $request->validated('translations'),
         );
     }
 }

@@ -51,6 +51,7 @@ class QrMenu
                     'id' => $item['id'],
                     'name' => $item['name'],
                     'description' => $item['description'] ?? null,
+                    'translations' => $item['translations'] ?? null,
                     'imageUrl' => $item['imageUrl'] ?? null,
                     'isCombo' => $isCombo,
                     'variants' => $variants,
@@ -60,7 +61,12 @@ class QrMenu
             }
 
             if ($items !== []) {
-                $orderable[] = ['id' => $category['id'], 'name' => $category['name'], 'items' => $items];
+                $orderable[] = [
+                    'id' => $category['id'],
+                    'name' => $category['name'],
+                    'translations' => $category['translations'] ?? null,
+                    'items' => $items,
+                ];
             }
         }
 
@@ -110,6 +116,7 @@ class QrMenu
                 fn (array $option): array => [
                     'id' => $option['id'],
                     'name' => $option['name'],
+                    'translations' => $option['translations'] ?? null,
                     'priceDelta' => $option['priceDelta'],
                 ],
                 array_filter(
@@ -132,6 +139,7 @@ class QrMenu
             $shaped[] = [
                 'id' => $group['id'],
                 'name' => $group['name'],
+                'translations' => $group['translations'] ?? null,
                 'minSelect' => $minSelect,
                 'maxSelect' => $group['maxSelect'] === null ? null : (int) $group['maxSelect'],
                 'maxPerOption' => $maxPerOption,

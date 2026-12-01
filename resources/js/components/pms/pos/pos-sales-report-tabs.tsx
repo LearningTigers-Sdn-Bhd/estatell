@@ -4,6 +4,7 @@ import {
     Clock,
     CreditCard,
     Download,
+    HeartHandshake,
     Landmark,
     Package,
     TrendingUp,
@@ -97,7 +98,13 @@ export type ByStaffRow = {
     total: string;
     averageOrder: string | null;
     discounts: string;
+    tips: string;
     voidedOrders: number;
+};
+
+export type TipSummary = {
+    totalTips: string;
+    tippedOrders: number;
 };
 
 export type ByTaxRow = {
@@ -588,11 +595,13 @@ export function PosHourlyStaffPanel({
     filters,
     byHour,
     byStaff,
+    tipSummary,
     currency,
 }: {
     filters: { from: string; to: string };
     byHour: ByHourRow[];
     byStaff: ByStaffRow[];
+    tipSummary: TipSummary;
     currency: App.Data.Property.CurrencyData | null;
 }) {
     const currencyCode = currency?.code ?? 'MYR';
@@ -606,6 +615,25 @@ export function PosHourlyStaffPanel({
 
     return (
         <div className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+                <StatCard
+                    icon={HeartHandshake}
+                    label="Tips & gratuity"
+                    value={
+                        <MoneyText
+                            amount={tipSummary.totalTips}
+                            currency={currency}
+                        />
+                    }
+                    hint="Tracked separately from SST and service charge"
+                />
+                <StatCard
+                    icon={Users}
+                    label="Tipped checks"
+                    value={tipSummary.tippedOrders}
+                    hint="Settled orders with voluntary gratuity"
+                />
+            </div>
             <Card>
                 <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
                     <div>
@@ -728,6 +756,9 @@ export function PosHourlyStaffPanel({
                                         Discounts
                                     </TableHead>
                                     <TableHead className="text-right">
+                                        Tips
+                                    </TableHead>
+                                    <TableHead className="text-right">
                                         Voided orders
                                     </TableHead>
                                 </TableRow>
@@ -762,6 +793,13 @@ export function PosHourlyStaffPanel({
                                         <TableCell className="text-right">
                                             <MoneyText
                                                 amount={row.discounts}
+                                                currency={currency}
+                                                plain
+                                            />
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <MoneyText
+                                                amount={row.tips}
                                                 currency={currency}
                                                 plain
                                             />

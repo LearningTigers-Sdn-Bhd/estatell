@@ -22,6 +22,7 @@ use App\Models\PosOrderFolioLink;
 use App\Models\PosOrderLine;
 use App\Models\PosOrderPayment;
 use App\Models\PosOutletPaymentMethod;
+use App\Models\PosPromotion;
 use App\Models\PosRegister;
 use App\Models\PosShift;
 use App\Models\Property;
@@ -183,10 +184,17 @@ class SettlePosOrder
             'settled_at' => now(),
             'closed_by_user_id' => $actor->id,
             'rounding_adjustment' => array_reduce($payments, fn (BigDecimal $sum, array $row): BigDecimal => $sum->plus($row['payment']->rounding_adjustment), BigDecimal::zero())->toScale(2)->__toString(),
+            'tip_amount' => array_reduce($payments, fn (BigDecimal $sum, array $row): BigDecimal => $sum->plus($row['payment']->tip_amount), BigDecimal::zero())->toScale(2)->__toString(),
             'folio_posted_amount' => $folioPosted->toScale(2)->__toString(),
             'settled_on_folio' => $grandTotal->isPositive() && $folioPosted->isEqualTo($grandTotal),
             'receipt_claim_token' => Str::random(32),
         ])->save();
+
+        $promoIds = $order->discounts()->whereNotNull('pos_promotion_id')->pluck('pos_promotion_id')->unique()->all();
+
+        if ($promoIds !== []) {
+            PosPromotion::query()->where('property_id', $property->id)->whereIn('id', $promoIds)->increment('usage_count');
+        }
 
         if ($order->pos_table_id !== null) {
             ($this->revokeTableQrSessions)($property->id, $order->pos_table_id);
@@ -264,6 +272,17 @@ class SettlePosOrder
             $payment->tender_type = $tender->tenderType;
             $payment->reconciliation_status = PosReconciliationStatus::Verified;
             $payment->amount = BigDecimal::of($tender->amount)->toScale(2)->__toString();
+            $tip = '0.00';
+
+            if ($tender->tipAmount !== null && trim($tender->tipAmount) !== '' && $tender->tenderType !== PosTenderType::RoomCharge) {
+                if (preg_match('/^\d{1,10}(\.\d{1,2})?$/', trim($tender->tipAmount)) !== 1) {
+                    throw new PosRefusedException('tip_invalid');
+                }
+
+                $tip = BigDecimal::of(trim($tender->tipAmount))->toScale(2)->__toString();
+            }
+
+            $payment->tip_amount = $tip;
             $payment->rounding_adjustment = '0.00';
             $payment->status = PosPaymentStatus::Captured;
             $payment->acted_by_user_id = $actor->id;

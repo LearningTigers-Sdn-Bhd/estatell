@@ -26,6 +26,9 @@ class SavePosCategoryRequest extends FormRequest
             'color_token' => ['required', 'string', 'max:20'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'active' => ['required', 'boolean'],
+            'translations' => ['nullable', 'array'],
+            'translations.ms.name' => ['nullable', 'string', 'max:100'],
+            'translations.zh.name' => ['nullable', 'string', 'max:100'],
         ];
     }
 

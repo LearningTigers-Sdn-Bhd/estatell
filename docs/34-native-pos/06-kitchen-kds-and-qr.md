@@ -35,7 +35,8 @@ Deviations and open items:
 - **Auto-accept:** Controlled per outlet via `pos_outlets.qr_auto_accept`. When off (default), guest orders wait as Draft lines until the cashier fires them; when on, `PlaceQrOrder` fires the newly added lines (and combo components) immediately to KDS. The outlet's `allow_qr_customer_remark` controls the note.
 - **Room PIN on check-in:** `IssueRoomQrSession` stashes the one-time plain PIN in hidden request context so front-desk check-in automatically flashes `roomQrPin` and opens the printable welcome card in `RoomQrCard`. Front desk can also regenerate it anytime.
 - **Last name check** compares with the last word of the primary guest's full name, because a guest has no separate last-name column.
-- **Guest menu** supports fixed-price items, optional/required modifiers, and combos (filtering out `pos_only` variants/modifiers, weighed items, and variable-price items).
+- **Guest menu** supports fixed-price items, optional/required modifiers, combos (filtering out `pos_only` variants/modifiers, weighed items, and variable-price items), and EN / BM / 中文 language switching (`translations` JSONB on categories, items, and modifiers).
+- **QR Order & Pay / Pay-at-Table:** When `pos_outlets.qr_online_payment_enabled` is turned on and Curlec is configured, Table QR and verified Room QR pages display the live open check (`QrCheckSummary`), accept promo codes, offer optional tip presets when `tipping_enabled` is on, and open Curlec Checkout (`StartQrOnlinePayment` → `CompleteQrOnlinePayment` via HMAC-verified callback or `order.paid` webhook). Paying settles the check and automatically revokes the Table QR session.
 - **Sessions with no open check** expire by time. A table with another open check keeps its link.
 
 ## Build status (Phase 3, step 13: walk-in offline)

@@ -25,6 +25,7 @@ import type { PosCurrency, PosPaymentMethod, PosStaff } from './pos-types';
 type Tender = {
     tender_type: string;
     amount: string;
+    tip_amount: string;
     payment_method_id: string;
     tendered_amount: string;
     reservation_unit_id: string;
@@ -404,6 +405,8 @@ export function PosCheckoutSheet({
     requireRoomChargeSignature,
     requireMealRedemptionConfirmation,
     dynamicDuitnowEnabled = false,
+    tippingEnabled = false,
+    tipPresets = [5, 10, 15],
     otherBills = [],
 }: {
     open: boolean;
@@ -420,6 +423,8 @@ export function PosCheckoutSheet({
     requireRoomChargeSignature: boolean;
     requireMealRedemptionConfirmation: boolean;
     dynamicDuitnowEnabled?: boolean;
+    tippingEnabled?: boolean;
+    tipPresets?: number[];
     otherBills?: {
         id: number;
         label: string;
@@ -431,6 +436,7 @@ export function PosCheckoutSheet({
     const blank = (type: string, amount: string): Tender => ({
         tender_type: type,
         amount,
+        tip_amount: '',
         payment_method_id: '',
         tendered_amount: '',
         reservation_unit_id:
@@ -487,6 +493,14 @@ export function PosCheckoutSheet({
     const total = Number(order.grandTotal);
     const paid = tenders.reduce(
         (sum, tender) => sum + (Number(tender.amount) || 0),
+        0,
+    );
+    const totalTip = tenders.reduce(
+        (sum, tender) =>
+            sum +
+            (tender.tender_type !== 'room_charge'
+                ? Math.max(0, Number(tender.tip_amount) || 0)
+                : 0),
         0,
     );
     const remaining = Math.round((total - paid) * 100) / 100;
@@ -547,6 +561,13 @@ export function PosCheckoutSheet({
                         : tenders.map((tender) => ({
                               tender_type: tender.tender_type,
                               amount: tender.amount,
+                              tip_amount:
+                                  tippingEnabled &&
+                                  tender.tender_type !== 'room_charge' &&
+                                  tender.tip_amount.trim() !== '' &&
+                                  Number(tender.tip_amount) > 0
+                                      ? tender.tip_amount.trim()
+                                      : undefined,
                               payment_method_id:
                                   tender.payment_method_id || undefined,
                               tendered_amount:
@@ -583,6 +604,15 @@ export function PosCheckoutSheet({
                             currency={currency}
                         />
                     </span>
+                    {totalTip > 0 && (
+                        <Badge variant="secondary" className="tabular-nums">
+                            Tip{' '}
+                            <MoneyText
+                                amount={totalTip.toFixed(2)}
+                                currency={currency}
+                            />
+                        </Badge>
+                    )}
                     {totalRounding !== 0 && (
                         <Badge variant="secondary" className="tabular-nums">
                             Rounding {totalRounding > 0 ? '+' : ''}
@@ -779,6 +809,10 @@ export function PosCheckoutSheet({
                                         onValueChange={(value) =>
                                             patch(index, {
                                                 tender_type: value,
+                                                tip_amount:
+                                                    value === 'room_charge'
+                                                        ? ''
+                                                        : tender.tip_amount,
                                                 payment_method_id: '',
                                                 tendered_amount: '',
                                                 reservation_unit_id:
@@ -976,6 +1010,85 @@ export function PosCheckoutSheet({
                                     />
                                 </Field>
                             )}
+                            {tippingEnabled &&
+                                tender.tender_type !== 'room_charge' && (
+                                    <Field>
+                                        <FieldLabel
+                                            htmlFor={`tender-tip-${index}`}
+                                        >
+                                            Tip / gratuity (optional)
+                                        </FieldLabel>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant={
+                                                    tender.tip_amount === '' ||
+                                                    Number(
+                                                        tender.tip_amount,
+                                                    ) === 0
+                                                        ? 'default'
+                                                        : 'outline'
+                                                }
+                                                className="min-h-10"
+                                                onClick={() =>
+                                                    patch(index, {
+                                                        tip_amount: '',
+                                                    })
+                                                }
+                                            >
+                                                No tip
+                                            </Button>
+                                            {tipPresets.map((pct) => {
+                                                const base =
+                                                    Number(tender.amount) || 0;
+                                                const computed = (
+                                                    (base * pct) /
+                                                    100
+                                                ).toFixed(2);
+                                                const active =
+                                                    tender.tip_amount ===
+                                                        computed &&
+                                                    Number(computed) > 0;
+
+                                                return (
+                                                    <Button
+                                                        key={pct}
+                                                        type="button"
+                                                        size="sm"
+                                                        variant={
+                                                            active
+                                                                ? 'default'
+                                                                : 'outline'
+                                                        }
+                                                        className="min-h-10 tabular-nums"
+                                                        onClick={() =>
+                                                            patch(index, {
+                                                                tip_amount:
+                                                                    computed,
+                                                            })
+                                                        }
+                                                    >
+                                                        {pct}%
+                                                    </Button>
+                                                );
+                                            })}
+                                        </div>
+                                        <Input
+                                            id={`tender-tip-${index}`}
+                                            inputMode="decimal"
+                                            placeholder="0.00"
+                                            className="tabular-nums"
+                                            value={tender.tip_amount}
+                                            onChange={(event) =>
+                                                patch(index, {
+                                                    tip_amount:
+                                                        event.target.value,
+                                                })
+                                            }
+                                        />
+                                    </Field>
+                                )}
                         </div>
                     );
                 })}

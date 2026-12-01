@@ -21,10 +21,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $color_token
  * @property int $sort_order
  * @property bool $active
+ * @property array<string, array{name?: string|null}>|null $translations
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['transaction_code_id', 'name', 'internal_name', 'color_token', 'sort_order', 'active'])]
+#[Fillable(['transaction_code_id', 'name', 'internal_name', 'color_token', 'sort_order', 'active', 'translations'])]
 class PosCategory extends Model
 {
     /** @use HasFactory<PosCategoryFactory> */
@@ -37,6 +38,7 @@ class PosCategory extends Model
     {
         return [
             'active' => 'boolean',
+            'translations' => 'array',
         ];
     }
 

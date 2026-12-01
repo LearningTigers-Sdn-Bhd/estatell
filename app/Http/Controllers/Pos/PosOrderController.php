@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pos;
 
 use App\Actions\Pos\AddOrderLine;
 use App\Actions\Pos\ApplyPosDiscount;
+use App\Actions\Pos\ApplyPosPromoCode;
 use App\Actions\Pos\AttachOrderRoom;
 use App\Actions\Pos\ChangePosDiningOption;
 use App\Actions\Pos\ChangePosPaymentMethod;
@@ -42,6 +43,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Pos\Concerns\RespondsToPos;
 use App\Http\Requests\Pos\AddPosOrderLineRequest;
 use App\Http\Requests\Pos\ApplyPosDiscountRequest;
+use App\Http\Requests\Pos\ApplyPosPromoCodeRequest;
 use App\Http\Requests\Pos\AttachPosOrderRoomRequest;
 use App\Http\Requests\Pos\ChangePosDiningOptionRequest;
 use App\Http\Requests\Pos\ChangePosPaymentRequest;
@@ -416,6 +418,7 @@ class PosOrderController extends Controller
             isset($row['tendered_amount']) ? (string) $row['tendered_amount'] : null,
             isset($row['reservation_unit_id']) ? (int) $row['reservation_unit_id'] : null,
             $row['reference'] ?? null,
+            isset($row['tip_amount']) ? (string) $row['tip_amount'] : null,
         ), $request->validated('tenders')));
 
         $result = $settlePosOrder($actor, $property, $model, $tenders, $request->boolean('guest_signed'), $request->boolean('meal_confirmed'), $approval['approver']);
@@ -456,6 +459,16 @@ class PosOrderController extends Controller
         $this->toast($result->refusal, __('Receipt sent by email.'));
 
         return back();
+    }
+
+    public function promoCode(ApplyPosPromoCodeRequest $request, Property $property, int $order, ApplyPosPromoCode $applyPosPromoCode): RedirectResponse
+    {
+        $model = $this->order($property, $order);
+        $code = $request->validated('code');
+        $result = $applyPosPromoCode($property, $model, is_string($code) ? $code : null, $this->actor($request));
+        $this->toast($result->refusal, $code !== null && trim((string) $code) !== '' ? __('Promo code applied.') : __('Promo code removed.'));
+
+        return $this->terminal($property, $model->shift, $model);
     }
 
     private function order(Property $property, int $id): PosOrder

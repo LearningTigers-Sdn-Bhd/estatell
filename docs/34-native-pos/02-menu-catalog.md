@@ -208,9 +208,11 @@ When Native POS is enabled on an outlet, Estatell seeds Malaysian hotel defaults
 
 ## Actions & services
 
-- `SavePosCategory`, `SavePosItem`, `SavePosModifierGroup`, `SavePosDiningOption`, `SavePosMenuSchedule` (Phase 2).
+- `SavePosCategory`, `SavePosItem`, `SavePosModifierGroup`, `SavePosDiningOption`, `SavePosMenuSchedule` (Phase 2), `SavePosPromotion`, `ApplyPosPromoCode`, `ImportPosMenuCsv`.
 - `UpdateOutletItemAvailability`, `UpdateStockCountdown`, `ToggleModifierOptionAvailability`.
-- `OutletMenuSnapshot` (`App\Services\Pos\`): builds the bounded outlet catalog payload so POS category tabs and search filter locally with zero server requests.
+- `OutletMenuSnapshot` (`App\Services\Pos\`): builds the bounded outlet catalog payload (including EN/BM/ZH `translations`) so POS category tabs and search filter locally with zero server requests.
+- `PosPromotionEvaluator` (`App\Services\Pos\`): pure read-only evaluator for Happy Hour, BOGO, Spend Threshold, and Promo Code rules applied automatically by `RecalculatePosOrder` when no manual staff discount overrides the check.
+- **Bulk CSV Export & Import**: `settings/pos/menu` provides UTF-8 CSV export and upsert import (`Category, Item, Variant, SKU, Barcode, Price, Pricing_Type, Description, Active, Category_MS, Category_ZH, Item_MS, Item_ZH, Description_MS, Description_ZH`).
 
 ## Media
 

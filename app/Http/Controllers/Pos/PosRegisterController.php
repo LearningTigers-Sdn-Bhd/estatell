@@ -139,6 +139,8 @@ class PosRegisterController extends Controller
                 'requireRoomChargeSignature' => $model->require_room_charge_signature,
                 'requireMealRedemptionConfirmation' => $model->require_meal_redemption_confirmation,
                 'dynamicDuitnowEnabled' => $model->dynamic_duitnow_enabled,
+                'tippingEnabled' => $model->tipping_enabled,
+                'tipPresets' => $model->tip_presets ?? [5, 10, 15],
             ],
             'clock' => ['required' => $model->require_clock_in, 'clockedIn' => PosTimeClock::query()->where('user_id', $actor->id)->where('pos_outlet_id', $model->id)->whereNull('clocked_out_at')->exists()],
             'floors' => $model->operation_mode === PosOperationMode::PayLater ? $floors->for($model) : [],

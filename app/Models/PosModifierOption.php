@@ -23,10 +23,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property PosAvailability $availability
  * @property int $sort_order
  * @property bool $active
+ * @property array<string, array{name?: string|null}>|null $translations
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['name', 'internal_name', 'price_delta', 'availability', 'sort_order', 'active'])]
+#[Fillable(['name', 'internal_name', 'price_delta', 'availability', 'sort_order', 'active', 'translations'])]
 class PosModifierOption extends Model
 {
     /** @use HasFactory<PosModifierOptionFactory> */
@@ -41,6 +42,7 @@ class PosModifierOption extends Model
             'price_delta' => 'decimal:2',
             'availability' => PosAvailability::class,
             'active' => 'boolean',
+            'translations' => 'array',
         ];
     }
 

@@ -10,6 +10,7 @@ import { index as nativeKitchenIndex } from '@/routes/settings/pos/kitchen';
 import { index as nativeMenuIndex } from '@/routes/settings/pos/menu';
 import { index as nativeModifiersIndex } from '@/routes/settings/pos/modifiers';
 import { index as nativeOutletsIndex } from '@/routes/settings/pos/outlets';
+import { index as nativePromotionsIndex } from '@/routes/settings/pos/promotions';
 import { index as nativeSchedulesIndex } from '@/routes/settings/pos/schedules';
 import { index as nativeStaffIndex } from '@/routes/settings/pos/staff-pins';
 import type { BreadcrumbItem } from '@/types';
@@ -25,6 +26,7 @@ export type PosSettingsTab =
     | 'kitchen'
     | 'inventory'
     | 'schedules'
+    | 'promotions'
     | 'staff';
 
 const pageMeta: Record<
@@ -90,6 +92,12 @@ const pageMeta: Record<
         description:
             'Time-of-day menu schedules and bundle slot rules for combo items.',
         href: () => nativeSchedulesIndex(),
+    },
+    promotions: {
+        title: 'Promotions',
+        description:
+            'Happy Hour time-based discounts, BOGO bundles, spend thresholds, and promo codes.',
+        href: () => nativePromotionsIndex(),
     },
     staff: {
         title: 'Staff & terminals',

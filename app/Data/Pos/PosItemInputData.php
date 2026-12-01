@@ -11,6 +11,7 @@ class PosItemInputData extends Data
 {
     /**
      * @param  list<PosItemVariantInputData>  $variants
+     * @param  array<string, array{name?: string|null, description?: string|null}>|null  $translations
      */
     public function __construct(
         public string $name,
@@ -29,5 +30,6 @@ class PosItemInputData extends Data
         public bool $soldByWeight = false,
         public ?string $weightUnit = null,
         public ?string $weightUnitDivisor = null,
+        public ?array $translations = null,
     ) {}
 }

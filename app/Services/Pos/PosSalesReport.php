@@ -32,7 +32,8 @@ class PosSalesReport
      *     byPaymentMethod: list<array{name: string, tenderType: string, tenderLabel: string, count: int, total: string, pendingCount: int, pendingTotal: string}>,
      *     pendingPayments: list<array{id: int, orderId: int, orderNumber: ?string, outletName: string, businessDate: ?string, tenderLabel: string, amount: string, reference: ?string, paidAt: string}>,
      *     byHour: list<array{hour: int, label: string, orders: int, covers: int, total: string}>,
-     *     byStaff: list<array{staffName: string, orders: int, total: string, averageOrder: ?string, discounts: string, voidedOrders: int}>,
+     *     byStaff: list<array{staffName: string, orders: int, total: string, averageOrder: ?string, discounts: string, tips: string, voidedOrders: int}>,
+     *     tipSummary: array{totalTips: string, tippedOrders: int},
      *     byTax: list<array{outletName: string, taxCode: string, taxName: string, taxRate: string, lhdnTaxType: ?string, isInclusive: bool, taxableBase: string, taxAmount: string}>,
      *     audit: array{voidedOrders: int, voidedLines: int, refunds: int},
      *     redeemedMeals: list<array{outletName: string, mealPeriodName: string, portions: string, grossValue: string}>,
@@ -149,6 +150,7 @@ class PosSalesReport
             'pendingPayments' => $pendingPayments,
             'byHour' => $byHour,
             'byStaff' => $byStaff,
+            'tipSummary' => $this->tipSummary($orders()),
             'byTax' => $byTax,
             'audit' => [
                 'voidedOrders' => $orders()->where('pos_orders.status', PosOrderStatus::Voided->value)->count(),
@@ -372,9 +374,9 @@ class PosSalesReport
     }
 
     /**
-     * Sales, average check, discounts, and voided orders per cashier/staff member.
+     * Sales, average check, discounts, tips, and voided orders per cashier/staff member.
      *
-     * @return list<array{staffName: string, orders: int, total: string, averageOrder: ?string, discounts: string, voidedOrders: int}>
+     * @return list<array{staffName: string, orders: int, total: string, averageOrder: ?string, discounts: string, tips: string, voidedOrders: int}>
      */
     private function staff(Property $property, string $from, string $to): array
     {
@@ -391,8 +393,9 @@ class PosSalesReport
                 sum(case when pos_orders.status = ? and pos_orders.order_type = 'sale' then 1 else 0 end) as orders,
                 sum(case when pos_orders.status = ? then (case when pos_orders.order_type = 'sale' then pos_orders.grand_total else -pos_orders.grand_total end) else 0 end) as total,
                 sum(case when pos_orders.status = ? then (case when pos_orders.order_type = 'sale' then pos_orders.discount_total else -pos_orders.discount_total end) else 0 end) as discounts,
+                sum(case when pos_orders.status = ? and pos_orders.order_type = 'sale' then coalesce(pos_orders.tip_amount, 0) else 0 end) as tips,
                 sum(case when pos_orders.status = ? then 1 else 0 end) as voided_orders
-            ", [$settled, $settled, $settled, $voided])
+            ", [$settled, $settled, $settled, $settled, $voided])
             ->groupByRaw("coalesce(users.name, 'QR / Self-order')")
             ->orderByDesc('total')
             ->get()
@@ -406,10 +409,30 @@ class PosSalesReport
                     'total' => (string) $total,
                     'averageOrder' => $orders > 0 ? (string) $total->dividedBy($orders, 2, RoundingMode::HalfUp) : null,
                     'discounts' => number_format((float) $row->discounts, 2, '.', ''),
+                    'tips' => number_format((float) $row->tips, 2, '.', ''),
                     'voidedOrders' => (int) $row->voided_orders,
                 ];
             })
             ->all());
+    }
+
+    /**
+     * Gratuity / tip totals collected on settled sales (distinct from service charge and excluded from SST).
+     *
+     * @return array{totalTips: string, tippedOrders: int}
+     */
+    private function tipSummary(Builder $orders): array
+    {
+        $row = $orders
+            ->where('pos_orders.status', PosOrderStatus::Settled->value)
+            ->where('pos_orders.order_type', 'sale')
+            ->selectRaw('coalesce(sum(pos_orders.tip_amount), 0) as total_tips, sum(case when pos_orders.tip_amount > 0 then 1 else 0 end) as tipped_orders')
+            ->first();
+
+        return [
+            'totalTips' => number_format((float) ($row->total_tips ?? 0), 2, '.', ''),
+            'tippedOrders' => (int) ($row->tipped_orders ?? 0),
+        ];
     }
 
     /**

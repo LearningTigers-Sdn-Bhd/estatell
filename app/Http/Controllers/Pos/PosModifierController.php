@@ -32,9 +32,9 @@ class PosModifierController extends Controller
             'currency' => CurrencyData::forProperty($property),
             'availabilityOptions' => PosAvailability::options(),
             'groups' => PosModifierGroup::query()->where('property_id', $property->id)->with(['options' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'), 'items:id'])->orderBy('sort_order')->orderBy('name')->get()->map(fn (PosModifierGroup $group): array => [
-                'id' => $group->id, 'name' => $group->name, 'minSelect' => $group->min_select, 'maxSelect' => $group->max_select, 'maxPerOption' => $group->max_per_option, 'freeIncludedCount' => $group->free_included_count, 'active' => $group->active,
+                'id' => $group->id, 'name' => $group->name, 'translations' => $group->translations, 'minSelect' => $group->min_select, 'maxSelect' => $group->max_select, 'maxPerOption' => $group->max_per_option, 'freeIncludedCount' => $group->free_included_count, 'active' => $group->active,
                 'itemIds' => $group->items->pluck('id')->all(),
-                'options' => $group->options->map(fn (PosModifierOption $option): array => ['id' => $option->id, 'name' => $option->name, 'priceDelta' => $option->price_delta, 'active' => $option->active, 'availability' => $option->availability->value])->all(),
+                'options' => $group->options->map(fn (PosModifierOption $option): array => ['id' => $option->id, 'name' => $option->name, 'translations' => $option->translations, 'priceDelta' => $option->price_delta, 'active' => $option->active, 'availability' => $option->availability->value])->all(),
             ])->all(),
             'items' => PosItem::query()->where('property_id', $property->id)->orderBy('name')->get(['id', 'name'])->map(fn (PosItem $item): array => ['value' => (string) $item->id, 'label' => $item->name])->all(),
         ]);
@@ -74,7 +74,13 @@ class PosModifierController extends Controller
     {
         return new PosModifierGroupInputData(
             (string) $request->validated('name'),
-            array_values(array_map(fn (array $row): PosModifierOptionInputData => new PosModifierOptionInputData((string) $row['name'], isset($row['id']) ? (int) $row['id'] : null, priceDelta: (string) $row['price_delta'], active: (bool) $row['active']), $request->validated('options'))),
+            array_values(array_map(fn (array $row): PosModifierOptionInputData => new PosModifierOptionInputData(
+                (string) $row['name'],
+                isset($row['id']) ? (int) $row['id'] : null,
+                priceDelta: (string) $row['price_delta'],
+                active: (bool) $row['active'],
+                translations: $row['translations'] ?? null,
+            ), $request->validated('options'))),
             array_values(array_map(intval(...), $request->validated('item_ids') ?? [])),
             (int) $request->validated('min_select'),
             $request->validated('max_select') === null ? null : (int) $request->validated('max_select'),
@@ -82,6 +88,7 @@ class PosModifierController extends Controller
             (int) $request->validated('free_included_count'),
             0,
             $request->boolean('active'),
+            $request->validated('translations'),
         );
     }
 }

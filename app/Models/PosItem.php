@@ -38,10 +38,11 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property bool $is_combo
  * @property int $sort_order
  * @property bool $active
+ * @property array<string, array{name?: string|null, description?: string|null}>|null $translations
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['pos_category_id', 'transaction_code_id', 'meal_period_id', 'name', 'internal_name', 'description', 'sku_prefix', 'price_includes_tax', 'service_charge_exempt', 'shared_stock_count', 'daily_shared_stock_reset', 'cooking_guide', 'sold_by_weight', 'weight_unit', 'weight_unit_divisor', 'is_combo', 'sort_order', 'active'])]
+#[Fillable(['pos_category_id', 'transaction_code_id', 'meal_period_id', 'name', 'internal_name', 'description', 'sku_prefix', 'price_includes_tax', 'service_charge_exempt', 'shared_stock_count', 'daily_shared_stock_reset', 'cooking_guide', 'sold_by_weight', 'weight_unit', 'weight_unit_divisor', 'is_combo', 'sort_order', 'active', 'translations'])]
 class PosItem extends Model implements HasMedia
 {
     use InteractsWithMedia;
@@ -62,6 +63,7 @@ class PosItem extends Model implements HasMedia
             'sold_by_weight' => 'boolean',
             'is_combo' => 'boolean',
             'active' => 'boolean',
+            'translations' => 'array',
         ];
     }
 

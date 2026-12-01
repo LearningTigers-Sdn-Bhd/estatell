@@ -114,6 +114,9 @@ export type OutletSettingsRecord = {
     allowQrCustomerRemark: boolean;
     qrAutoAccept: boolean;
     dynamicDuitnowEnabled: boolean;
+    qrOnlinePaymentEnabled: boolean;
+    tippingEnabled: boolean;
+    tipPresets: number[];
     cfdWelcomeMessage: string | null;
     cfdDuitnowQrUrl: string | null;
     odsUrl: string | null;
@@ -196,7 +199,9 @@ type SwitchFieldName =
     | 'allow_anonymous_qr'
     | 'allow_qr_customer_remark'
     | 'qr_auto_accept'
-    | 'dynamic_duitnow_enabled';
+    | 'dynamic_duitnow_enabled'
+    | 'qr_online_payment_enabled'
+    | 'tipping_enabled';
 
 const APPROVAL_SWITCHES: readonly [SwitchFieldName, string, string][] = [
     [
@@ -259,6 +264,16 @@ const QR_SWITCHES: readonly [SwitchFieldName, string, string][] = [
         'dynamic_duitnow_enabled',
         'Dynamic DuitNow QR via Curlec',
         'Generate exact-amount DuitNow QR codes at checkout and verify payments automatically via Curlec webhooks.',
+    ],
+    [
+        'qr_online_payment_enabled',
+        'QR Order & Pay (Pay-at-Table)',
+        'Allow seated Table QR and Room QR guests to pay their open bill online via FPX, DuitNow QR, Card, or e-Wallets.',
+    ],
+    [
+        'tipping_enabled',
+        'Enable tipping / gratuity',
+        'Offer optional gratuity presets at checkout and Pay-at-Table (kept separate from 10% Service Charge and excluded from SST).',
     ],
 ];
 
@@ -382,6 +397,8 @@ export function OutletSettingsForm({
         allow_qr_customer_remark: outlet.allowQrCustomerRemark,
         qr_auto_accept: outlet.qrAutoAccept,
         dynamic_duitnow_enabled: outlet.dynamicDuitnowEnabled,
+        qr_online_payment_enabled: outlet.qrOnlinePaymentEnabled,
+        tipping_enabled: outlet.tippingEnabled,
         cfd_welcome_message: outlet.cfdWelcomeMessage ?? '',
     });
 
