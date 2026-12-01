@@ -90,7 +90,7 @@ The reservation page's **Transport** tab (`reservations.transport`, `transportat
 - A row per room, mode and direction, in travel order. Only the modes the property uses. A cancelled or no-show room shows only the legs it kept; a day use room shows no boat rows (`ReservationTransport`, `TransportLegRowData`).
 - Time is the boat's property-side time (the room's arrival or departure time) or the van's pick-up time. "Boat or van" is the van and driver of the van run, or the boat of the leg's sailing, else the departure's default boat. Fare is what the leg adds. A charter with no route shows ⚠ "Pick a route".
 - ✎ shows only with `reservations.manage` while `TransportLegAccess` allows the leg. It opens the boat Change Dialog (a Route select for a charter when the property has several boat routes) or the transfer Dialog (`RoadLegDialog`: Type, Route, Pick-up time, Flight, Bags, Note; each Type shows the price it adds). "Not set" or "No transfer" removes the leg.
-- Changes show on the Activity tab.
+- Changes show on the Activity logs tab.
 
 ### Units tab
 

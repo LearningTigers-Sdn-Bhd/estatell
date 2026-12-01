@@ -289,6 +289,7 @@ test('the Bookings tab lists the bookings with the facilities staff can book', f
             ->where('canBook', true)
             ->has('facilities', 1)
             ->where('facilities.0.name', 'Riverside Hall')
+            ->where('facilities.0.kind', 'facility')
             ->has('bookings', 1)
             ->where('bookings.0.amount', '1200.00')
             ->where('bookings.0.startsAt', '18:00')

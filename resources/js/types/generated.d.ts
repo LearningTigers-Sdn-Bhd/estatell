@@ -1884,6 +1884,7 @@ active: boolean,
 export type FacilityOptionData = {
 id: number,
 name: string,
+kind: App.Enums.FacilityKind,
 bookedBy: App.Enums.FacilityBookedBy,
 capacity: number,
 capacityUnitLabel: string,

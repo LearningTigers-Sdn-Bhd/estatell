@@ -102,15 +102,15 @@ A reservation's facility bookings are cancelled when the reservation has no live
 - `ReinstateUnit` does not bring them back. Staff book again.
 - The reservations and front desk modules call the Action only. They never touch `facility_bookings`.
 
-## Book facility (Sheet)
+## Book activity or facility (Sheet)
 
-The same Sheet on the event page, the reservation page and the Timeline View peek. Six fields, so a Sheet (DESIGN.md §5).
+The same Sheet on the event page, the reservation page and the Timeline View peek. Six fields, so a Sheet (DESIGN.md §5). The **Activity or facility** select lists Activities first, then Facilities, under a heading each. A group with no options is left out. See [Book Sheet](07-activities.md#book-sheet).
 
 ```
 ┌──────────────────────────────────────────┐
-│ Book facility                          ✕ │
-│ Facility                                 │
-│ [ Choose a facility                  ▾ ] │
+│ Book activity or facility              ✕ │
+│ Activity or facility                     │
+│ [ Choose an activity or facility     ▾ ] │
 │ Date                                     │
 │ [ e.g. 12/12/2026                      ] │
 │ From              To                     │
@@ -149,28 +149,29 @@ A facility with sessions shows **Session** in place of From and To:
 - A reservation booking defaults the date to the business date when it is inside the stay, else the arrival date. Dates outside the stay are allowed (a dinner the night before arrival).
 - A reservation takes bookings while it has a Confirmed or In-house unit (`reservation_not_live`).
 
-## Reservation Facilities tab
+## Reservation Activities & facilities tab
 
 A new tab on the [reservation page](../12-reservations/06-reservation-page.md), after Add-ons, two panels like Add-ons. Shown when the feature is on.
 
 ```
-Facilities                                      [+ Book facility]
-Facility        Date    Time         Qty     Charge to          Amount (MYR)
-Riverside Hall  12 Dec  19:00–22:00   1 item Lee Chong Wei      1,500.00   ⋯
-Kayak           11 Dec  09:00–11:00   2      Room 101 folio        80.00   ⋯
-                                                       Total      1,580.00
+Activities & facilities                                   [+ Book]
+Activity / facility  Date    Time         Qty     Charge to     Amount (MYR)
+Riverside Hall       12 Dec  19:00–22:00  1 item  Lee Chong Wei    1,500.00  ⋯
+Kayak                11 Dec  09:00–11:00  2       Room 101 folio      80.00  ⋯
+                                                          Total    1,580.00
 ```
 
 - Row menu: Edit (not once posted), Post now and Cancel. See [Posting](#posting).
 - Cancelled bookings stay in the list, last and muted. The total counts live bookings only.
-- **Book facility** needs `facilities.book` and a Confirmed or In-house unit.
+- **Book** needs `facilities.book` and a Confirmed or In-house unit.
+- With no bookings the table reads "No bookings yet. Book an activity, the hall or a BBQ pit for this reservation."
 - Cancelling the reservation cancels its facility bookings. See [No-shows](#no-shows).
 
 ## Event Bookings tab
 
 Bookings can also be made with the event, as lines on the [New event page](03-events-and-event-folios.md#facility-lines).
 
-The same table on the event page, without the Charge to column (always the event folio). New bookings default to the event's first date and take its status. The date must be inside the event's dates. Cancelled bookings stay in the list, last and muted. Book facility and the row menu need `facilities.book` and a Tentative or Confirmed event. In the Sheet, Charge to is read only ("Event folio · {payer}").
+The same table on the event page, without the Charge to column (always the event folio). New bookings default to the event's first date and take its status. The date must be inside the event's dates. Cancelled bookings stay in the list, last and muted. **Book** and the row menu need `facilities.book` and a Tentative or Confirmed event. In the Sheet, Charge to is read only ("Event folio · {payer}").
 
 ## Actions
 
@@ -185,7 +186,7 @@ The same table on the event page, without the Charge to column (always the event
 
 ## Routes
 
-Need `facilities.book` and the `Facilities` feature. The Facilities tab needs `reservations.view` instead. `ReservationFacilityBookings::sheetProps` builds the Sheet's facilities, Charge to options and default date for both the tab and the Timeline. The folio route also needs `folio.transfer`, and Post now (`facility-bookings.post`) needs `folio.post-charge`.
+Need `facilities.book` and the `Facilities` feature. The Activities & facilities tab needs `reservations.view` instead. `ReservationFacilityBookings::sheetProps` builds the Sheet's facilities, Charge to options and default date for both the tab and the Timeline. The folio route also needs `folio.transfer`, and Post now (`facility-bookings.post`) needs `folio.post-charge`.
 
 | Route                                                                | Name                                    |
 | -------------------------------------------------------------------- | --------------------------------------- |

@@ -55,7 +55,7 @@ A click on a facility cell opens a Popover, like the stay peek.
 └──────────────────────────────────────────┘
 ```
 
-- Each line links to its event (`events.view`) or reservation's Facilities tab (`reservations.view`). Without the permission the line shows with no link.
+- Each line links to its event (`events.view`) or reservation's Activities & facilities tab (`reservations.view`). Without the permission the line shows with no link.
 - The peek loads that day's bookings from `GET front-desk/facilities/{facility}/days/{date}` (`front-desk.facilities.day`, `FacilityDayLineData`), like the stay peek loads its folio. The route needs `front-desk.view` and the `facilities` middleware. The cell data does not carry the lines.
 
 ### Book facility from the Timeline
@@ -83,9 +83,9 @@ A choice the user lacks the permission for does not show.
 
 The Activity Calendar's [Session Sheet](07-activities.md#session-sheet) opens the same flow with the session filled in too.
 
-**Next** swaps the Sheet for the [Book facility](04-facility-bookings.md#book-facility-sheet) Sheet with the facility, date and owner filled in. A **For** row names the owner, and **Change** goes back to the For step. Book saves through `facility-bookings.store`, which checks again, and the Timeline reloads with the new cell.
+**Next** swaps the Sheet for the [Book activity or facility](04-facility-bookings.md#book-activity-or-facility-sheet) Sheet with the facility, date and owner filled in. A **For** row names the owner, and **Change** goes back to the For step. Book saves through `facility-bookings.store`, which checks again, and the Timeline reloads with the new cell.
 
-**Decided:** **+ New third-party folio…** is not offered from the Timeline. The Sheet's Charge to options come from one request when the reservation is picked, and a new folio would need them again. Staff make a third-party folio on the reservation's Facilities tab.
+**Decided:** **+ New third-party folio…** is not offered from the Timeline. The Sheet's Charge to options come from one request when the reservation is picked, and a new folio would need them again. Staff make a third-party folio on the reservation's Activities & facilities tab.
 
 The For step reads `FacilityOwnerSearch` (a Service in this module) through `FacilityOwnerController`. See [Routes](04-facility-bookings.md#routes).
 

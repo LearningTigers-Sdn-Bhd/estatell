@@ -6,6 +6,7 @@ import { CompanySelect } from '@/components/pms/company-select';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { facilityPickerOptions } from '@/components/pms/facility-picker-options';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { GuestPicker } from '@/components/pms/guest-picker';
 import { MoneyInput } from '@/components/pms/money-input';
@@ -210,11 +211,7 @@ function BookFacilityForm({
         data.private,
     ]);
 
-    const facilityOptions: EnumOption[] = facilities.map((one) => ({
-        value: String(one.id),
-        label: one.name,
-        description: one.capacityLabel,
-    }));
+    const facilityOptions = facilityPickerOptions(facilities);
 
     const sessionOptions: EnumOption[] = (facility?.sessions ?? []).map(
         (session) => {
@@ -498,11 +495,11 @@ function BookFacilityForm({
             variant="sheet"
             open={open}
             onOpenChange={onOpenChange}
-            title={booking ? 'Edit booking' : 'Book facility'}
+            title={booking ? 'Edit booking' : 'Book activity or facility'}
             description={
                 booking
                     ? undefined
-                    : `Book a hall, equipment or an activity for this ${isReservation ? 'reservation' : 'event'}.`
+                    : `Book an activity, a hall or equipment for this ${isReservation ? 'reservation' : 'event'}.`
             }
             errors={errors}
             dirty={form.isDirty}
@@ -539,14 +536,16 @@ function BookFacilityForm({
                     </Field>
                 )}
                 <Field data-invalid={!!errors.facility_id}>
-                    <FieldLabel htmlFor="booking-facility">Facility</FieldLabel>
+                    <FieldLabel htmlFor="booking-facility">
+                        Activity or facility
+                    </FieldLabel>
                     <EnumSelect
                         id="booking-facility"
                         name="facility_id"
                         options={facilityOptions}
                         value={data.facility_id}
                         onValueChange={pickFacility}
-                        placeholder="Choose a facility"
+                        placeholder="Choose an activity or facility"
                         disabled={booking !== undefined}
                         aria-invalid={!!errors.facility_id}
                     />
@@ -790,11 +789,11 @@ function BookFacilityForm({
 }
 
 /**
- * Book facility and Edit booking on an event or a reservation. A reservation picks the folio in Charge to, and
+ * Book activity or facility, and Edit booking, on an event or a reservation. A reservation picks the folio in Charge to, and
  * **+ New third-party folio…** swaps the Sheet body to a payer step that creates the folio and comes back with it
  * picked (one overlay only). The server sends the price line, the clash refusal, the Tentative hold
  * warning and the places left in each session; the browser calculates none of them.
- * See docs/33-facilities/04-facility-bookings.md#book-facility-sheet.
+ * See docs/33-facilities/04-facility-bookings.md#book-activity-or-facility-sheet.
  */
 export function BookFacilitySheet(props: Props) {
     return <BookFacilityForm key={useFreshOnOpen(props.open)} {...props} />;

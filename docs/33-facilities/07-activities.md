@@ -255,10 +255,10 @@ A Sheet from the right, opened from a week card or the Day view's list button. I
 
 ## Book Sheet
 
-The Book facility Sheet keeps one flow. Its title becomes **Book activity or facility**. The picker groups the options:
+The Book Sheet keeps one flow. Its title is **Book activity or facility**, and the field label is **Activity or facility** (decided 2026-12-01). The picker groups the options, Activities first, each group in settings order. `FacilityOptionData` sends each option's `kind`; `facilityPickerOptions` groups them in the browser.
 
 ```
- Facility
+ Activity or facility
  ┌────────────────────────────────┐
  │ Activities                     │
  │   River Safari                 │
@@ -269,7 +269,7 @@ The Book facility Sheet keeps one flow. Its title becomes **Book activity or fac
  └────────────────────────────────┘
 ```
 
-A group with no options is left out. The same grouping applies to the facility lines on the New event page.
+A group with no options is left out. The same grouping and label apply to the lines on the New event page.
 
 ## Reservation and event tabs
 
@@ -293,7 +293,7 @@ Units  Guests  Add-ons  [Activities & facilities]  Transport  Folio  Activity lo
 | Tab **Activity** (the audit log)                                                                 | **Activity logs**. The tab key and URL stay the same                             |
 
 - The event page's **Bookings** tab keeps its name. Its column and button change the same way.
-- The [reservation page](../12-reservations/06-reservation-page.md#activity-tab) doc and the docs that say "the Activity tab" change with the build commit.
+- The [reservation page](../12-reservations/06-reservation-page.md#activity-logs-tab) doc and the other docs now say **Activity logs tab**.
 
 ## Timeline View
 

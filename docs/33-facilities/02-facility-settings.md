@@ -127,7 +127,7 @@ Settings › Facilities › Night Walk › Details ▾
 
 ## Sessions
 
-Any facility can have fixed times (Private onsen 19:00–20:00, BBQ pit lunch and dinner). When it has any, the [Book facility](04-facility-bookings.md#book-facility-sheet) Sheet shows a **Session** select instead of From and To. Every booking of a session then has the same times, and the report adds them up in one row.
+Any facility can have fixed times (Private onsen 19:00–20:00, BBQ pit lunch and dinner). When it has any, the [Book activity or facility](04-facility-bookings.md#book-activity-or-facility-sheet) Sheet shows a **Session** select instead of From and To. Every booking of a session then has the same times, and the report adds them up in one row.
 
 Sessions are repeating rows, so they get their own tab (DESIGN.md §5): `settings/facilities/{facility}/sessions`.
 

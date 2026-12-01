@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 /**
  * Book facility and Edit booking. The `can:facilities.book` route middleware authorizes it. A new booking names its
  * event or reservation, and its facility; an edit keeps them. A reservation's booking sends Charge to (`charge_to`). `BookFacility` and `UpdateFacilityBooking` run the state checks.
- * See docs/33-facilities/04-facility-bookings.md#book-facility-sheet.
+ * See docs/33-facilities/04-facility-bookings.md#book-activity-or-facility-sheet.
  */
 class FacilityBookingRequest extends FormRequest
 {

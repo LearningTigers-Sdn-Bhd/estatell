@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button';
 type Booking = App.Data.Facilities.FacilityBookingRowData;
 
 /**
- * Reservation page, Facilities tab: the reservation's facility bookings with Charge to, Book facility and each row's
- * Edit and Cancel. See docs/33-facilities/04-facility-bookings.md#reservation-facilities-tab.
+ * Reservation page, Activities & facilities tab: the reservation's bookings with Charge to, Book and each row's
+ * Edit and Cancel. See docs/33-facilities/04-facility-bookings.md#reservation-activities--facilities-tab.
  */
 export function ReservationFacilitiesTab({
     reservationId,
@@ -45,12 +45,12 @@ export function ReservationFacilitiesTab({
         <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3 ps-3 pt-2">
                 <h2 className="font-heading text-base font-medium">
-                    Facilities
+                    Activities & facilities
                 </h2>
                 {canAdd && (
                     <Button variant="outline" onClick={() => setBooking(true)}>
                         <Plus data-icon="inline-start" />
-                        Book facility
+                        Book
                     </Button>
                 )}
             </div>
@@ -58,7 +58,7 @@ export function ReservationFacilitiesTab({
             <FacilityBookingsTable
                 bookings={bookings}
                 currency={currency}
-                emptyDescription="Book the hall, a BBQ pit or an activity for this reservation."
+                emptyDescription="Book an activity, the hall or a BBQ pit for this reservation."
                 showChargeTo
                 onEdit={setEditing}
                 onCancel={setCancelling}
