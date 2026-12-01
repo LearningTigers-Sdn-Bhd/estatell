@@ -55,7 +55,7 @@ export function sessionTone(
 /**
  * One session on the Activity Calendar's Week view: the activity, its times, the places booked against How many, the
  * guide and boat, and the warnings. A button that opens the Session Sheet. A session with bookings takes the Timeline
- * bar look of its `sessionTone()`: a 4px left border and a tint. See docs/33-facilities/07-activities.md#week-view.
+ * bar colours of its `sessionTone()`: a 4px top border and a tint. See docs/33-facilities/07-activities.md#week-view.
  */
 export function ActivitySessionCard({
     slot,
@@ -87,7 +87,7 @@ export function ActivitySessionCard({
             aria-label={`${slot.facility}, ${dayLabel(slot.date)} ${slot.startsAt}, ${slot.booked} of ${slot.capacity} ${slot.unit}${warnings.length > 0 ? `, ${warnings.join(', ')}` : ''}`}
             className={cn(
                 'relative isolate flex w-full flex-col gap-0.5 overflow-hidden rounded-lg border bg-card p-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
-                toneClasses && ['border-l-4 bg-background', toneClasses.border],
+                toneClasses && ['border-t-4 bg-background', toneClasses.border],
                 slot.bookings === 0 && 'text-muted-foreground',
             )}
         >

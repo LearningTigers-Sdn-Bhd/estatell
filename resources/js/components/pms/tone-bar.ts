@@ -1,6 +1,6 @@
 /**
  * The border and the tint of each tone for a bar or card in a grid: the Timeline's stay bars and the Activity
- * Calendar's session cards. Put the border on the element (with `border-l-4` and a solid background) and the tint on a
+ * Calendar's session cards. Put the border on the element (a thick `border-l-4` on a stay bar, `border-t-4` on a card, with a solid background) and the tint on a
  * layer inside it, so the grid's weekend and today shading does not show through.
  */
 export const TONE_BAR_CLASSES: Record<
