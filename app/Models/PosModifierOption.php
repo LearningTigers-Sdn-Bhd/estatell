@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One choice in a modifier group, with a price change and an availability switch (the modifier-level 86).
@@ -57,5 +58,13 @@ class PosModifierOption extends Model
     public function group(): BelongsTo
     {
         return $this->belongsTo(PosModifierGroup::class, 'pos_modifier_group_id');
+    }
+
+    /**
+     * @return HasMany<PosRecipe, $this>
+     */
+    public function recipes(): HasMany
+    {
+        return $this->hasMany(PosRecipe::class, 'pos_modifier_option_id');
     }
 }

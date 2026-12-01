@@ -53,6 +53,7 @@ import type {
     PosVoidReason,
 } from '@/components/pms/pos/pos-types';
 import { PosReceipt } from '@/components/pms/pos-receipt';
+import { PosReceiptShare } from '@/components/pms/pos/pos-receipt-share';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -70,6 +71,7 @@ import { show as cfdShow, state as cfdState } from '@/routes/pos/cfd';
 import {
     changePayment,
     diningOption,
+    emailReceipt,
     fire,
     prebill as prebillRoute,
     refund,
@@ -106,6 +108,7 @@ type Props = {
         requireReprintPin: boolean;
         requireRoomChargeSignature: boolean;
         requireMealRedemptionConfirmation: boolean;
+        dynamicDuitnowEnabled: boolean;
     };
     floors: Floor[];
     floorVersion: string | null;
@@ -1397,6 +1400,7 @@ export default function PosTerminal(props: Props) {
                             requireMealRedemptionConfirmation={
                                 outlet.requireMealRedemptionConfirmation
                             }
+                            dynamicDuitnowEnabled={outlet.dynamicDuitnowEnabled}
                             otherBills={openOrders
                                 .filter(
                                     (open) =>
@@ -1596,6 +1600,12 @@ export default function PosTerminal(props: Props) {
                     }
                 >
                     <PosReceipt order={receipt} currency={currency} />
+                    <PosReceiptShare
+                        order={receipt}
+                        currency={currency}
+                        emailUrl={emailReceipt.url({ order: receipt.id })}
+                        compact
+                    />
                     {receipt.orderType === 'sale' && (
                         <div className="flex flex-wrap gap-2">
                             <Button

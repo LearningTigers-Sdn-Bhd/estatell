@@ -44,6 +44,7 @@ class SavePosNativeOutletRequest extends FormRequest
             'allow_anonymous_qr' => ['sometimes', 'boolean'],
             'allow_qr_customer_remark' => ['sometimes', 'boolean'],
             'qr_auto_accept' => ['sometimes', 'boolean'],
+            'dynamic_duitnow_enabled' => ['sometimes', 'boolean'],
             'cfd_welcome_message' => ['nullable', 'string', 'max:160'],
         ];
     }

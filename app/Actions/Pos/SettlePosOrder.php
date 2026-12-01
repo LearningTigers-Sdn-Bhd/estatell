@@ -6,6 +6,7 @@ use App\Actions\Folio\CreateFolio;
 use App\Actions\Folio\PostPrecalculatedCharge;
 use App\Data\Pos\PosTenderInputData;
 use App\Enums\DocumentType;
+use App\Enums\PosDynamicQrStatus;
 use App\Enums\PosOrderStatus;
 use App\Enums\PosPaymentDirection;
 use App\Enums\PosPaymentStatus;
@@ -15,6 +16,7 @@ use App\Enums\PosTenderType;
 use App\Enums\UnitStatus;
 use App\Features\Pos;
 use App\Models\Folio;
+use App\Models\PosDynamicQr;
 use App\Models\PosOrder;
 use App\Models\PosOrderFolioLink;
 use App\Models\PosOrderLine;
@@ -247,6 +249,12 @@ class SettlePosOrder
         $rows = [];
         $adjusted = false;
 
+        $paidDynamicQrs = PosDynamicQr::query()
+            ->where('pos_order_id', $order->id)
+            ->where('status', PosDynamicQrStatus::Paid->value)
+            ->get();
+        $consumedQrIds = [];
+
         foreach ($tenders as $index => $tender) {
             $payment = new PosOrderPayment;
             $payment->property_id = $order->property_id;
@@ -262,6 +270,25 @@ class SettlePosOrder
             $payment->reference = $tender->reference;
             $payment->paid_at = now();
             $unit = null;
+
+            if ($tender->tenderType === PosTenderType::DuitNowQr) {
+                $matchedQr = $paidDynamicQrs->first(function (PosDynamicQr $qr) use ($payment, $consumedQrIds): bool {
+                    if (in_array($qr->id, $consumedQrIds, true)) {
+                        return false;
+                    }
+
+                    return $qr->amount === $payment->amount
+                        || ($payment->reference !== null && in_array($payment->reference, [$qr->gateway_payment_id, $qr->provider_qr_id], true));
+                });
+
+                if ($matchedQr !== null) {
+                    $consumedQrIds[] = $matchedQr->id;
+                    $payment->reconciliation_status = PosReconciliationStatus::Verified;
+                    $payment->reference = $payment->reference ?: ($matchedQr->gateway_payment_id ?? $matchedQr->provider_qr_id);
+                } elseif ($outlet->dynamic_duitnow_enabled) {
+                    $payment->reconciliation_status = PosReconciliationStatus::PendingVerification;
+                }
+            }
 
             if ($tender->tenderType === PosTenderType::RoomCharge) {
                 $unit = $units->get($tender->reservationUnitId);

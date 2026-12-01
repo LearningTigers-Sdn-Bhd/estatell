@@ -20,6 +20,7 @@ use App\Actions\Pos\RemoveDraftLine;
 use App\Actions\Pos\RemovePosDiscount;
 use App\Actions\Pos\ResendOrderToKitchen;
 use App\Actions\Pos\ResolvePosApproval;
+use App\Actions\Pos\SendPosReceiptEmail;
 use App\Actions\Pos\SettlePosOrder;
 use App\Actions\Pos\SplitOrderLineQuantity;
 use App\Actions\Pos\SplitPosOrder;
@@ -51,6 +52,7 @@ use App\Http\Requests\Pos\OrderCoursePosRequest;
 use App\Http\Requests\Pos\PlacePosOrderLineRequest;
 use App\Http\Requests\Pos\PrintPreBillRequest;
 use App\Http\Requests\Pos\RefundPosOrderRequest;
+use App\Http\Requests\Pos\SendPosReceiptEmailRequest;
 use App\Http\Requests\Pos\SettlePosOrderRequest;
 use App\Http\Requests\Pos\SplitPosOrderLineRequest;
 use App\Http\Requests\Pos\SplitPosOrderRequest;
@@ -443,6 +445,15 @@ class PosOrderController extends Controller
         if (! $result->isRefused() && $result->model !== null) {
             return $this->terminal($property, $original->shift, null, ['receipt' => $result->model->getKey()]);
         }
+
+        return back();
+    }
+
+    public function emailReceipt(SendPosReceiptEmailRequest $request, Property $property, int $order, SendPosReceiptEmail $sendPosReceiptEmail): RedirectResponse
+    {
+        $model = $this->order($property, $order);
+        $result = $sendPosReceiptEmail($this->actor($request), $property, $model, (string) $request->validated('email'));
+        $this->toast($result->refusal, __('Receipt sent by email.'));
 
         return back();
     }

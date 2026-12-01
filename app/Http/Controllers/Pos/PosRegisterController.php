@@ -138,6 +138,7 @@ class PosRegisterController extends Controller
                 'requireReprintPin' => $model->require_reprint_pin,
                 'requireRoomChargeSignature' => $model->require_room_charge_signature,
                 'requireMealRedemptionConfirmation' => $model->require_meal_redemption_confirmation,
+                'dynamicDuitnowEnabled' => $model->dynamic_duitnow_enabled,
             ],
             'clock' => ['required' => $model->require_clock_in, 'clockedIn' => PosTimeClock::query()->where('user_id', $actor->id)->where('pos_outlet_id', $model->id)->whereNull('clocked_out_at')->exists()],
             'floors' => $model->operation_mode === PosOperationMode::PayLater ? $floors->for($model) : [],

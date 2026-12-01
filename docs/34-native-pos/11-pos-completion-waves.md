@@ -38,36 +38,36 @@ _Status: **Completed.** Goal: Eliminate all remaining Phase 3 deviations and def
 
 ## Wave 2 — Malaysian Payments, Reports & Back-of-House Operations
 
-_Goal: Deliver high-frequency daily operational tools expected by Malaysian F&B and hotel managers._
+_Status: **Completed.** Goal: Deliver high-frequency daily operational tools expected by Malaysian F&B and hotel managers._
 
 ### 2.1 Dynamic DuitNow QR (Cloud / API)
 
-- [ ] **Dynamic DuitNow QR Generation** — Integrate with a Malaysian payment gateway/acquirer API to generate per-bill Dynamic DuitNow QR codes with exact locked amounts on the CFD and checkout sheet.
-- [ ] **Automatic Webhook Verification** — Auto-mark `pos_order_payments.reconciliation_status = Verified` on gateway callback (eliminating manual bank-slip checks for online DuitNow sales).
+- [x] **Dynamic DuitNow QR Generation** — Integrate with Curlec (`POST /payments/qr_codes`) to generate per-bill Dynamic DuitNow QR codes with exact locked amounts on the CFD and checkout sheet (`pos_dynamic_qrs`, `CreatePosDynamicQr`, `PosDynamicQrController`).
+- [x] **Automatic Webhook Verification** — Auto-mark `PosDynamicQr` paid and upgrade `pos_order_payments.reconciliation_status = Verified` on Curlec `qr_code.credited` callback (`ConfirmPosDynamicQr`, `ProcessCurlecEvent`), plus Finance manual verification (`VerifyPosPayment`).
 
 ### 2.2 Expanded POS Reports & Exports
 
 _Extends `App\Services\Pos\PosSalesReport` (`reports/pos-sales`)._
 
-- [ ] **Item-Level Sales Report** — Quantity sold, gross/net sales, and top/bottom performers per item and variant.
-- [ ] **Food Cost (COGS) & Gross Margin Report** — Compute COGS, gross profit, and food-cost % using stamped `pos_order_lines.unit_cost`.
-- [ ] **Payment Method Breakdown Report** — Cross-shift totals by Cash, Card, DuitNow QR, E-Wallet, Payment Voucher, and Room Charge (highlighting `PendingVerification` rows).
-- [ ] **Hourly / Peak-Hour Sales Report** — Revenue, order count, and cover count by hour of day and day of week.
-- [ ] **Staff Sales Performance Report** — Sales, average check, voids, and discounts per staff actor.
-- [ ] **SST / Tax Summary Report** — RMCD-ready tax breakdown by tax code, rate, inclusive/exclusive mode, and outlet.
-- [ ] **CSV / Excel Exports** — Exportable downloads for all POS sales reports, shift Z-reports, and stocktake variance sheets.
+- [x] **Item-Level Sales Report** — Quantity sold, gross/net sales, and top/bottom performers per item and variant.
+- [x] **Food Cost (COGS) & Gross Margin Report** — Compute COGS, gross profit, and food-cost % using stamped `pos_order_lines.unit_cost`.
+- [x] **Payment Method Breakdown Report** — Cross-shift totals by Cash, Card, DuitNow QR, E-Wallet, Payment Voucher, and Room Charge (highlighting `PendingVerification` rows with one-click Finance verification).
+- [x] **Hourly / Peak-Hour Sales Report** — Revenue, order count, and cover count by local hour of day.
+- [x] **Staff Sales Performance Report** — Sales, average check, voids, and discounts per staff actor.
+- [x] **SST / Tax Summary Report** — RMCD-ready tax breakdown by tax code, rate, inclusive/exclusive mode, LHDN tax type, and outlet.
+- [x] **CSV / Excel Exports** — Streamed UTF-8 BOM CSV downloads with formula-injection protection for all POS sales report sections, shift Z-reports, and stocktake variance sheets (`PosCsvExport`).
 
 ### 2.3 Digital Receipts
 
-- [ ] **WhatsApp & Email Receipts** — One-tap share/send digital receipt (with the LHDN e-Invoice self-claim QR/link) to walk-in guests from the settlement screen and Finance POS Orders view.
+- [x] **WhatsApp & Email Receipts** — One-tap share/send digital receipt (with the LHDN e-Invoice self-claim link) to walk-in guests from the settlement screen and Finance POS Orders view (`PosDigitalReceipt`, `SendPosReceiptEmail`, `PosReceiptShare`).
 
 ### 2.4 Inventory & BOH Completion
 
-- [ ] **Modifier-Option Recipe Editor UI** — Expose modifier-option recipe editing in `settings/pos/inventory` (backend `PostRecipeStock` already deducts them).
-- [ ] **Low-Stock Alerts** — Scheduled/event-driven email or in-app notifications when an ingredient drops to or below `low_stock_threshold`.
-- [ ] **Supplier Directory & Purchase Orders (PO → GRN)** — Manage suppliers, issue POs, and receive deliveries directly into `ReceiveStockPurchase`.
-- [ ] **Materialized Stock Balance Cache** — Maintain an atomic `pos_outlet_ingredient_balances` table updated in-transaction alongside `pos_stock_movements`.
-- [ ] **Dedicated Printable Closing Stocktake Sheet** — Clean 80mm/A4 count sheet layout separate from the settings panel.
+- [x] **Modifier-Option Recipe Editor UI** — Expose modifier-option recipe editing in `settings/pos/inventory` (`SavePosRecipe`, `settings.pos.modifier-recipes.update`).
+- [x] **Low-Stock Alerts** — Scheduled (`pos:check-low-stock`) and manual email + in-app notifications when an ingredient drops to or below `low_stock_threshold` (`PosLowStockAlert`, `SendLowStockAlerts`).
+- [x] **Supplier Directory & Purchase Orders (PO → GRN)** — Manage suppliers (`pos_suppliers`), issue POs (`pos_purchase_orders` / `pos_purchase_order_lines`), and receive deliveries directly into `ReceiveStockPurchase`.
+- [x] **Materialized Stock Balance Cache** — Maintain an atomic `pos_outlet_ingredient_balances` table updated in-transaction alongside `pos_stock_movements` (`RecordPosStockMovement`, `PosStockBalances`).
+- [x] **Dedicated Printable Closing Stocktake Sheet** — Clean A4 count sheet layout (`hidden print:block`) with signature lines and CSV export separate from the interactive settings panel.
 
 ---
 

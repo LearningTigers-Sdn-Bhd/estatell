@@ -5,7 +5,6 @@ namespace App\Actions\Pos;
 use App\Enums\PosStockMovementKind;
 use App\Models\PosIngredient;
 use App\Models\PosOutlet;
-use App\Models\PosStockMovement;
 use App\Models\Property;
 use App\Models\User;
 use Brick\Math\BigDecimal;
@@ -17,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  */
 class RecordStockWaste
 {
+    public function __construct(private RecordPosStockMovement $recordMovement) {}
+
     public function __invoke(User $actor, Property $property, PosOutlet $outlet, PosIngredient $ingredient, string $quantity, string $reason): PosActionResult
     {
         return DB::transaction(function () use ($actor, $property, $outlet, $ingredient, $quantity, $reason): PosActionResult {
@@ -36,17 +37,16 @@ class RecordStockWaste
                 return PosActionResult::refused('waste_reason_required');
             }
 
-            PosStockMovement::query()->create([
-                'property_id' => $property->id,
-                'pos_outlet_id' => $outlet->id,
-                'pos_ingredient_id' => $ingredient->id,
-                'kind' => PosStockMovementKind::Waste,
-                'quantity_delta' => BigDecimal::of($quantity)->negated()->__toString(),
-                'unit_cost' => $ingredient->unit_cost,
-                'reason' => $reason,
-                'acted_by_user_id' => $actor->id,
-                'created_at' => now(),
-            ]);
+            ($this->recordMovement)(
+                propertyId: $property->id,
+                outletId: $outlet->id,
+                ingredientId: $ingredient->id,
+                kind: PosStockMovementKind::Waste,
+                quantityDelta: BigDecimal::of($quantity)->negated()->__toString(),
+                unitCost: $ingredient->unit_cost,
+                reason: $reason,
+                actedByUserId: $actor->id,
+            );
 
             activity()->performedOn($ingredient)->causedBy($actor)->event('pos.stock_wasted')
                 ->withProperties(['property_id' => $property->id, 'pos_outlet_id' => $outlet->id, 'quantity' => $quantity, 'reason' => $reason])

@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import {
     ArrowLeftRight,
+    Bell,
     BookOpen,
     ClipboardCheck,
     Package,
@@ -9,6 +10,7 @@ import {
     Search,
     Store,
     TriangleAlert,
+    Truck,
     X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -34,6 +36,11 @@ import {
     PosSettingsShell,
     posSettingsBreadcrumbs,
 } from '@/components/pms/pos/pos-settings-tabs';
+import { PosProcurementPanel } from '@/components/pms/pos/pos-supplier-panels';
+import type {
+    PurchaseOrderRow,
+    SupplierRow,
+} from '@/components/pms/pos/pos-supplier-panels';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -45,8 +52,11 @@ import {
 } from '@/components/ui/input-group';
 import { Kbd } from '@/components/ui/kbd';
 import { Progress } from '@/components/ui/progress';
+import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
+import { lowStockAlert } from '@/routes/settings/pos';
 import { index as inventoryIndex } from '@/routes/settings/pos/inventory';
+import { update as updateModifierRecipe } from '@/routes/settings/pos/modifier-recipes';
 
 type Props = {
     currency: App.Data.Property.CurrencyData | null;
@@ -54,11 +64,19 @@ type Props = {
     outlet: { id: number; name: string } | null;
     ingredients: IngredientRow[];
     variants: VariantRecipeRow[];
+    modifierOptions: VariantRecipeRow[];
+    suppliers: SupplierRow[];
+    purchaseOrders: PurchaseOrderRow[];
     stocktake: StocktakeRow | null;
     movementKinds: EnumOption[];
 };
 
-type InventoryTab = 'ingredients' | 'recipes' | 'movements' | 'stocktake';
+type InventoryTab =
+    | 'ingredients'
+    | 'recipes'
+    | 'movements'
+    | 'procurement'
+    | 'stocktake';
 
 function isLowStock(row: IngredientRow): boolean {
     return (
@@ -133,11 +151,15 @@ export default function PosInventory({
     outlet,
     ingredients,
     variants,
+    modifierOptions,
+    suppliers,
+    purchaseOrders,
     stocktake,
 }: Props) {
     const [section, setSection] = useState<InventoryTab>('ingredients');
     const [movementMode, setMovementMode] = useState<MovementMode>('receive');
     const [editing, setEditing] = useState<IngredientRow | 'new' | null>(null);
+    const [alerting, setAlerting] = useState(false);
     const [ingredientSearch, setIngredientSearch] = useState('');
     const [ingredientFilter, setIngredientFilter] = useState<
         'all' | 'low' | 'inactive'
@@ -283,6 +305,30 @@ export default function PosInventory({
         });
     }, [variants, recipeFilter, recipeSearch]);
 
+    const filteredModifierOptions = useMemo(() => {
+        const needle = recipeSearch.trim().toLocaleLowerCase();
+
+        return modifierOptions.filter((option) => {
+            if (recipeFilter === 'linked' && option.recipe.length === 0) {
+                return false;
+            }
+
+            if (recipeFilter === 'unlinked' && option.recipe.length > 0) {
+                return false;
+            }
+
+            if (needle === '') {
+                return true;
+            }
+
+            return option.name.toLocaleLowerCase().includes(needle);
+        });
+    }, [modifierOptions, recipeFilter, recipeSearch]);
+
+    const openPoCount = purchaseOrders.filter(
+        (po) => po.status === 'draft' || po.status === 'ordered',
+    ).length;
+
     const navTabs: {
         value: InventoryTab;
         label: string;
@@ -302,6 +348,18 @@ export default function PosInventory({
             label: 'Recipes',
             icon: BookOpen,
             badge: `${stats.linkedRecipeCount}/${variants.length}`,
+        },
+        {
+            value: 'procurement',
+            label: 'Suppliers & POs',
+            icon: Truck,
+            badge:
+                openPoCount > 0
+                    ? `${openPoCount} open`
+                    : suppliers.length > 0
+                      ? String(suppliers.length)
+                      : undefined,
+            attention: openPoCount > 0,
         },
         ...(outlet !== null
             ? [
@@ -827,7 +885,43 @@ export default function PosInventory({
                                     ))}
                                 </div>
                             )}
+
+                            {filteredModifierOptions.length > 0 && (
+                                <div className="flex flex-col gap-3 pt-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <h3 className="font-heading text-sm font-semibold text-foreground">
+                                            Modifier option recipes
+                                        </h3>
+                                        <span className="text-xs text-muted-foreground">
+                                            Deducted per selected add-on (e.g.
+                                            extra shot, oat milk)
+                                        </span>
+                                    </div>
+                                    {filteredModifierOptions.map((option) => (
+                                        <PosRecipeRow
+                                            key={`mod-${option.id}`}
+                                            variant={option}
+                                            ingredients={ingredients}
+                                            currencyCode={currencyCode}
+                                            saveUrl={updateModifierRecipe.url({
+                                                option: option.id,
+                                            })}
+                                        />
+                                    ))}
+                                </div>
+                            )}
                         </div>
+                    )}
+
+                    {section === 'procurement' && (
+                        <PosProcurementPanel
+                            outletId={outlet?.id ?? null}
+                            outletName={outlet?.name ?? null}
+                            suppliers={suppliers}
+                            purchaseOrders={purchaseOrders}
+                            ingredients={ingredients}
+                            currencyCode={currencyCode}
+                        />
                     )}
 
                     {section === 'movements' && outlet !== null && (
@@ -1010,6 +1104,39 @@ export default function PosInventory({
                                     <TriangleAlert data-icon="inline-start" />
                                     Record kitchen waste
                                 </Button>
+                                {stats.lowStockCount > 0 && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="justify-start max-sm:min-h-11"
+                                        disabled={alerting}
+                                        focusableWhenDisabled
+                                        onClick={() =>
+                                            router.post(
+                                                lowStockAlert.url({
+                                                    outlet: outlet.id,
+                                                }),
+                                                {},
+                                                {
+                                                    preserveScroll: true,
+                                                    onStart: () =>
+                                                        setAlerting(true),
+                                                    onFinish: () =>
+                                                        setAlerting(false),
+                                                },
+                                            )
+                                        }
+                                    >
+                                        {alerting ? (
+                                            <Spinner data-icon="inline-start" />
+                                        ) : (
+                                            <Bell data-icon="inline-start" />
+                                        )}
+                                        Send low-stock alert (
+                                        {stats.lowStockCount})
+                                    </Button>
+                                )}
                             </div>
                             <p className="border-t pt-2.5 text-xs text-muted-foreground">
                                 Tip: press <Kbd>/</Kbd> to search ingredients or

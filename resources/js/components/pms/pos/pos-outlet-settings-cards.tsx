@@ -113,6 +113,7 @@ export type OutletSettingsRecord = {
     allowAnonymousQr: boolean;
     allowQrCustomerRemark: boolean;
     qrAutoAccept: boolean;
+    dynamicDuitnowEnabled: boolean;
     cfdWelcomeMessage: string | null;
     cfdDuitnowQrUrl: string | null;
     odsUrl: string | null;
@@ -194,7 +195,8 @@ type SwitchFieldName =
     | 'require_clock_in'
     | 'allow_anonymous_qr'
     | 'allow_qr_customer_remark'
-    | 'qr_auto_accept';
+    | 'qr_auto_accept'
+    | 'dynamic_duitnow_enabled';
 
 const APPROVAL_SWITCHES: readonly [SwitchFieldName, string, string][] = [
     [
@@ -252,6 +254,11 @@ const QR_SWITCHES: readonly [SwitchFieldName, string, string][] = [
         'qr_auto_accept',
         'Auto-send QR orders to kitchen',
         'Fire incoming table and room QR orders straight to KDS instead of waiting for cashier approval.',
+    ],
+    [
+        'dynamic_duitnow_enabled',
+        'Dynamic DuitNow QR via Curlec',
+        'Generate exact-amount DuitNow QR codes at checkout and verify payments automatically via Curlec webhooks.',
     ],
 ];
 
@@ -374,6 +381,7 @@ export function OutletSettingsForm({
         allow_anonymous_qr: outlet.allowAnonymousQr,
         allow_qr_customer_remark: outlet.allowQrCustomerRemark,
         qr_auto_accept: outlet.qrAutoAccept,
+        dynamic_duitnow_enabled: outlet.dynamicDuitnowEnabled,
         cfd_welcome_message: outlet.cfdWelcomeMessage ?? '',
     });
 

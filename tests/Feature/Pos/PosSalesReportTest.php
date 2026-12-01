@@ -1,7 +1,13 @@
 <?php
 
+use App\Actions\Pos\ReceiveStockPurchase;
+use App\Actions\Pos\SavePosIngredient;
+use App\Actions\Pos\SavePosRecipe;
+use App\Actions\Pos\SettlePosOrder;
+use App\Data\Pos\PosTenderInputData;
 use App\Enums\PosOrderStatus;
 use App\Enums\PosOrderType;
+use App\Enums\PosTenderType;
 use App\Models\PosOrder;
 
 require_once __DIR__.'/../Support/PosTerminalSetup.php';
@@ -49,4 +55,54 @@ it('rejects a date that is not a date and falls back to the defaults for an empt
     $this->actingAs($setup['manager'])->get(route('reports.pos-sales', [$code]).'?from=&to=')
         ->assertOk()
         ->assertInertia(fn ($page) => $page->where('filters', ['from' => '2026-10-01', 'to' => '2026-10-14']));
+});
+
+it('computes item COGS margin, payment mix, hourly buckets, staff performance, SST summary, and streams CSV exports', function () {
+    require_once __DIR__.'/../Support/PosOrderSetup.php';
+
+    $s = posOrderSetup();
+    $rice = app(SavePosIngredient::class)($s['manager'], $s['property'], 'Beef Cut', 'g', 'kg', '1000', null, null, true)->model;
+    app(ReceiveStockPurchase::class)($s['manager'], $s['property'], $s['outlet'], $rice, '10', '40.00');
+    app(SavePosRecipe::class)($s['manager'], $s['property'], $s['steak'], [$rice->id => '200']);
+
+    $order = posNewOrder($s);
+    posAddLine($s, $order, $s['steak'], 2);
+
+    $settled = app(SettlePosOrder::class)(
+        $s['manager'],
+        $s['property'],
+        $order->refresh(),
+        [new PosTenderInputData(PosTenderType::Cash, (string) $order->grand_total, tenderedAmount: '300.00')],
+    );
+    expect($settled->isRefused())->toBeFalse();
+
+    $date = $order->refresh()->business_date->toDateString();
+    $code = $s['property']->code;
+
+    $this->actingAs($s['manager'])
+        ->get(route('reports.pos-sales', [$code, 'from' => $date, 'to' => $date]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('byItem.0.itemName', 'Steak')
+            ->where('byItem.0.cogs', '16.00')
+            ->where('cogsSummary.totalCogs', '16.00')
+            ->where('byPaymentMethod.0.tenderType', 'cash')
+            ->has('byHour', 24)
+            ->where('byStaff.0.staffName', $s['manager']->name));
+
+    foreach (['summary', 'items', 'payments', 'hourly', 'staff', 'taxes'] as $section) {
+        $response = $this->actingAs($s['manager'])
+            ->get(route('reports.pos-sales.export', [$code, 'from' => $date, 'to' => $date, 'section' => $section]))
+            ->assertOk();
+
+        expect($response->headers->get('content-type'))->toContain('text/csv')
+            ->and($response->streamedContent())->toStartWith("\xEF\xBB\xBF");
+    }
+
+    $shiftCsv = $this->actingAs($s['manager'])
+        ->get(route('finance.pos-shifts.export', [$code, $s['shift']->id]))
+        ->assertOk()
+        ->streamedContent();
+
+    expect($shiftCsv)->toContain($s['shift']->shift_number);
 });

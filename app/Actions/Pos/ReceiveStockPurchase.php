@@ -5,7 +5,6 @@ namespace App\Actions\Pos;
 use App\Enums\PosStockMovementKind;
 use App\Models\PosIngredient;
 use App\Models\PosOutlet;
-use App\Models\PosStockMovement;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\Pos\PosStockBalances;
@@ -21,11 +20,14 @@ use Illuminate\Support\Facades\DB;
  */
 class ReceiveStockPurchase
 {
-    public function __construct(private PosStockBalances $balances) {}
+    public function __construct(
+        private PosStockBalances $balances,
+        private RecordPosStockMovement $recordMovement,
+    ) {}
 
-    public function __invoke(User $actor, Property $property, PosOutlet $outlet, PosIngredient $ingredient, string $quantity, string $unitCost): PosActionResult
+    public function __invoke(User $actor, Property $property, PosOutlet $outlet, PosIngredient $ingredient, string $quantity, string $unitCost, ?string $referenceType = null, ?int $referenceId = null): PosActionResult
     {
-        return DB::transaction(function () use ($actor, $property, $outlet, $ingredient, $quantity, $unitCost): PosActionResult {
+        return DB::transaction(function () use ($actor, $property, $outlet, $ingredient, $quantity, $unitCost, $referenceType, $referenceId): PosActionResult {
             if ($outlet->property_id !== $property->id) {
                 return PosActionResult::refused('outlet_invalid');
             }
@@ -54,16 +56,17 @@ class ReceiveStockPurchase
                 ? $onHand->multipliedBy($previous)->plus($baseQuantity->multipliedBy($baseCost))->dividedBy($onHand->plus($baseQuantity), 4, RoundingMode::HalfUp)
                 : $baseCost;
 
-            PosStockMovement::query()->create([
-                'property_id' => $property->id,
-                'pos_outlet_id' => $outlet->id,
-                'pos_ingredient_id' => $ingredient->id,
-                'kind' => PosStockMovementKind::PurchaseReceive,
-                'quantity_delta' => $baseQuantity->__toString(),
-                'unit_cost' => $baseCost->__toString(),
-                'acted_by_user_id' => $actor->id,
-                'created_at' => now(),
-            ]);
+            ($this->recordMovement)(
+                propertyId: $property->id,
+                outletId: $outlet->id,
+                ingredientId: $ingredient->id,
+                kind: PosStockMovementKind::PurchaseReceive,
+                quantityDelta: $baseQuantity->__toString(),
+                unitCost: $baseCost->__toString(),
+                referenceType: $referenceType,
+                referenceId: $referenceId,
+                actedByUserId: $actor->id,
+            );
 
             $ingredient->forceFill(['unit_cost' => $average->__toString()])->save();
 

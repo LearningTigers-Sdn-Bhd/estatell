@@ -99,3 +99,5 @@ Schedule::job(new MonthlyConsolidationJob)->monthlyOn(1, '04:00')->timezone('Asi
 Schedule::job(new ReleaseExpiredKioskHolds)->everyMinute()->onOneServer();
 
 Schedule::job(new ExpireDoorCredentials)->everyFiveMinutes()->onOneServer();
+
+Schedule::command('pos:check-low-stock')->dailyAt('07:00')->timezone('Asia/Kuala_Lumpur')->withoutOverlapping()->onOneServer();

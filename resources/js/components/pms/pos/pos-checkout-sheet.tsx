@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Plus, QrCode, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
@@ -14,6 +14,10 @@ import { Spinner } from '@/components/ui/spinner';
 import { cashRoundingAdjustment } from '@/lib/pos-rounding';
 import { inHouseGuests } from '@/routes/pos';
 import { settle } from '@/routes/pos/orders';
+import {
+    show as showDynamicQr,
+    store as storeDynamicQr,
+} from '@/routes/pos/orders/dynamic-qr';
 import { PosApprovalFields, noApproval } from './pos-approval-fields';
 import type { ApprovalData } from './pos-approval-fields';
 import type { PosCurrency, PosPaymentMethod, PosStaff } from './pos-types';
@@ -36,6 +40,207 @@ type Guest = {
 };
 
 const QUICK_CASH_BILLS = [10, 20, 50, 100];
+
+type DynamicQrPayload = {
+    id: number;
+    providerQrId: string;
+    amount: string;
+    currency: string;
+    status: 'pending' | 'paid' | 'expired' | 'cancelled';
+    statusLabel: string;
+    gatewayPaymentId: string | null;
+    qrSvg: string | null;
+    qrImageUrl: string | null;
+    expiresAt: string;
+    paidAt: string | null;
+};
+
+function xsrfHeader(): Record<string, string> {
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+
+    return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
+}
+
+/**
+ * Generates an exact-amount Curlec dynamic DuitNow QR for this tender row, mirrors it on the customer-facing display,
+ * and polls until the Curlec webhook confirms payment.
+ */
+function DynamicDuitnowQrBox({
+    orderId,
+    amount,
+    currency,
+    onVerified,
+}: {
+    orderId: number;
+    amount: string;
+    currency: PosCurrency;
+    onVerified: (reference: string) => void;
+}) {
+    const [qr, setQr] = useState<DynamicQrPayload | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (qr === null || qr.status !== 'pending') {
+            return;
+        }
+
+        const controller = new AbortController();
+        const timer = window.setInterval(() => {
+            fetch(showDynamicQr.url({ order: orderId, qr: qr.id }), {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            })
+                .then((response) => (response.ok ? response.json() : null))
+                .then((body: { dynamicQr?: DynamicQrPayload } | null) => {
+                    if (!body?.dynamicQr) {
+                        return;
+                    }
+
+                    setQr(body.dynamicQr);
+
+                    if (body.dynamicQr.status === 'paid') {
+                        onVerified(
+                            body.dynamicQr.gatewayPaymentId ??
+                                body.dynamicQr.providerQrId,
+                        );
+                    }
+                })
+                .catch(() => {
+                    // Keep polling silently across transient blips.
+                });
+        }, 2500);
+
+        return () => {
+            window.clearInterval(timer);
+            controller.abort();
+        };
+    }, [orderId, qr, onVerified]);
+
+    async function generate() {
+        setLoading(true);
+        setError(null);
+
+        try {
+            const response = await fetch(
+                storeDynamicQr.url({ order: orderId }),
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        ...xsrfHeader(),
+                    },
+                    body: JSON.stringify({ amount }),
+                },
+            );
+            const body = (await response.json()) as {
+                dynamicQr?: DynamicQrPayload;
+                message?: string;
+            };
+
+            if (!response.ok || !body.dynamicQr) {
+                setError(
+                    body.message ?? 'Could not generate dynamic DuitNow QR.',
+                );
+
+                return;
+            }
+
+            setQr(body.dynamicQr);
+        } catch {
+            setError('Could not reach the payment gateway.');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    return (
+        <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    <QrCode className="size-4 shrink-0" aria-hidden="true" />
+                    <span>Dynamic DuitNow QR</span>
+                </div>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant={qr === null ? 'default' : 'outline'}
+                    className="min-h-10"
+                    disabled={loading || !(Number(amount) > 0)}
+                    focusableWhenDisabled
+                    onClick={generate}
+                >
+                    {loading ? (
+                        <Spinner data-icon="inline-start" />
+                    ) : (
+                        <RefreshCw
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                        />
+                    )}
+                    {qr === null ? 'Generate QR' : 'Regenerate'}
+                </Button>
+            </div>
+            {error !== null && (
+                <p role="alert" className="text-xs text-destructive">
+                    {error}
+                </p>
+            )}
+            {qr !== null && (
+                <div className="flex flex-col items-center gap-2 rounded-lg border bg-card p-3 text-center">
+                    <div className="flex items-center gap-2">
+                        <Badge
+                            variant="secondary"
+                            className={
+                                qr.status === 'paid'
+                                    ? 'bg-success/10 text-success'
+                                    : qr.status === 'pending'
+                                      ? 'bg-warning/10 text-warning-text'
+                                      : 'bg-muted text-muted-foreground'
+                            }
+                        >
+                            {qr.status === 'paid' && (
+                                <CheckCircle2
+                                    data-icon="inline-start"
+                                    aria-hidden="true"
+                                />
+                            )}
+                            {qr.statusLabel}
+                        </Badge>
+                        <span className="font-heading text-sm font-semibold tabular-nums">
+                            <MoneyText amount={qr.amount} currency={currency} />
+                        </span>
+                    </div>
+                    {qr.status === 'pending' && qr.qrSvg !== null && (
+                        <div
+                            className="size-40 rounded-md border bg-background p-2 [&>svg]:size-full"
+                            role="img"
+                            aria-label="Dynamic DuitNow QR code"
+                            dangerouslySetInnerHTML={{ __html: qr.qrSvg }}
+                        />
+                    )}
+                    {qr.status === 'pending' &&
+                        qr.qrSvg === null &&
+                        qr.qrImageUrl !== null && (
+                            <img
+                                src={qr.qrImageUrl}
+                                alt="Dynamic DuitNow QR code"
+                                width={160}
+                                height={160}
+                                className="size-40 rounded-md object-contain"
+                            />
+                        )}
+                    <p className="text-xs text-muted-foreground">
+                        {qr.status === 'paid'
+                            ? 'Payment verified via Curlec. Tap Complete payment to close the check.'
+                            : 'Also displayed on the customer screen. Waiting for DuitNow confirmation…'}
+                    </p>
+                </div>
+            )}
+        </div>
+    );
+}
 
 /** Per-row debounced in-house guest search with AbortController, loading/error/empty states, and selected badge. */
 function RoomChargeGuestPicker({
@@ -198,6 +403,7 @@ export function PosCheckoutSheet({
     roomChargeLimit,
     requireRoomChargeSignature,
     requireMealRedemptionConfirmation,
+    dynamicDuitnowEnabled = false,
     otherBills = [],
 }: {
     open: boolean;
@@ -213,6 +419,7 @@ export function PosCheckoutSheet({
     roomChargeLimit: string | null;
     requireRoomChargeSignature: boolean;
     requireMealRedemptionConfirmation: boolean;
+    dynamicDuitnowEnabled?: boolean;
     otherBills?: {
         id: number;
         label: string;
@@ -737,6 +944,17 @@ export function PosCheckoutSheet({
                                     }
                                 />
                             )}
+                            {tender.tender_type === 'duitnow_qr' &&
+                                dynamicDuitnowEnabled && (
+                                    <DynamicDuitnowQrBox
+                                        orderId={order.id}
+                                        amount={tender.amount}
+                                        currency={currency}
+                                        onVerified={(ref) =>
+                                            patch(index, { reference: ref })
+                                        }
+                                    />
+                                )}
                             {[
                                 'card',
                                 'e_wallet',
