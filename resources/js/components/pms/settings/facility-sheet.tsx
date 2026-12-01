@@ -4,6 +4,7 @@ import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import {
     BookedByFields,
+    CrewNeedsFields,
     type BookedByOption,
     type RateBasesByBookedBy,
 } from '@/components/pms/settings/facility-details-form';
@@ -44,6 +45,8 @@ type FormData = {
     default_amount: string;
     rate_basis: string;
     active: boolean;
+    needs_guide?: boolean;
+    needs_boat?: boolean;
 };
 
 /** The full row, so an Available switch can save it with a new `active`. Taxes are left out, so they stay. */
@@ -76,6 +79,9 @@ function FacilityForm({
         default_amount: '',
         rate_basis: '',
         active: true,
+        ...(kind === 'activity'
+            ? { needs_guide: false, needs_boat: false }
+            : {}),
     });
     const { data, errors, setData } = form;
 
@@ -118,6 +124,19 @@ function FacilityForm({
                     onCapacityChange={(value) => setData('capacity', value)}
                     errors={errors}
                 />
+
+                {kind === 'activity' && (
+                    <CrewNeedsFields
+                        needsGuide={data.needs_guide ?? false}
+                        needsBoat={data.needs_boat ?? false}
+                        onNeedsGuideChange={(checked) =>
+                            setData('needs_guide', checked)
+                        }
+                        onNeedsBoatChange={(checked) =>
+                            setData('needs_boat', checked)
+                        }
+                    />
+                )}
 
                 <Field data-invalid={!!errors.default_amount}>
                     <FieldLabel htmlFor="facility-amount">Rate</FieldLabel>

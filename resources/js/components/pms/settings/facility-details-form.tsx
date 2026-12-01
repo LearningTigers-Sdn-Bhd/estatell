@@ -117,6 +117,57 @@ export function BookedByFields({
 }
 
 /**
+ * Needs a guide and Needs a boat, shown only on an activity. Shared by the Add activity Sheet and the Details tab. See
+ * docs/33-facilities/07-activities.md#settings--activities.
+ */
+export function CrewNeedsFields({
+    needsGuide,
+    needsBoat,
+    onNeedsGuideChange,
+    onNeedsBoatChange,
+}: {
+    needsGuide: boolean;
+    needsBoat: boolean;
+    onNeedsGuideChange: (checked: boolean) => void;
+    onNeedsBoatChange: (checked: boolean) => void;
+}) {
+    return (
+        <>
+            <Field orientation="horizontal">
+                <Switch
+                    id="facility-needs-guide"
+                    checked={needsGuide}
+                    onCheckedChange={onNeedsGuideChange}
+                />
+                <FieldContent>
+                    <FieldLabel htmlFor="facility-needs-guide">
+                        Needs a guide
+                    </FieldLabel>
+                    <FieldDescription>
+                        Warn on the calendar when a booked session has no guide.
+                    </FieldDescription>
+                </FieldContent>
+            </Field>
+            <Field orientation="horizontal">
+                <Switch
+                    id="facility-needs-boat"
+                    checked={needsBoat}
+                    onCheckedChange={onNeedsBoatChange}
+                />
+                <FieldContent>
+                    <FieldLabel htmlFor="facility-needs-boat">
+                        Needs a boat
+                    </FieldLabel>
+                    <FieldDescription>
+                        Warn on the calendar when a booked session has no boat.
+                    </FieldDescription>
+                </FieldContent>
+            </Field>
+        </>
+    );
+}
+
+/**
  * The Details tab: every field of the facility and the taxes of its charge item, saved together. Available is the
  * switch in the page header.
  */
@@ -142,6 +193,8 @@ export function FacilityDetailsForm({
         rate_basis: facility.rateBasis as string,
         private_amount: facility.privateAmount ?? '',
         tax_ids: facility.taxIds.map(String),
+        needs_guide: facility.needsGuide,
+        needs_boat: facility.needsBoat,
     });
     const { data, errors, setData } = form;
     const guard = useUnsavedChanges(form.isDirty);
@@ -202,6 +255,18 @@ export function FacilityDetailsForm({
                             }
                             errors={errors}
                         />
+                        {facility.kind === 'activity' && (
+                            <CrewNeedsFields
+                                needsGuide={data.needs_guide}
+                                needsBoat={data.needs_boat}
+                                onNeedsGuideChange={(checked) =>
+                                    setData('needs_guide', checked)
+                                }
+                                onNeedsBoatChange={(checked) =>
+                                    setData('needs_boat', checked)
+                                }
+                            />
+                        )}
                     </div>
 
                     <Field data-invalid={!!errors.default_amount}>

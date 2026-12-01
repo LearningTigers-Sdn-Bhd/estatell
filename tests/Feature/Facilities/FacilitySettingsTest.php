@@ -475,3 +475,50 @@ test('the move refuses the other page, the same kind and another property', func
     expect($safari->refresh()->kind)->toBe(FacilityKind::Activity)
         ->and(Activity::query()->where('event', 'facility.kind_changed')->exists())->toBeFalse();
 });
+
+test('Add activity saves Needs a guide and Needs a boat, and Add facility ignores them', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    $this->actingAs($owner);
+
+    $this->post(route('settings.activities.store', $property->code), facilityPayload(['name' => 'River Safari', 'booked_by' => 'person', 'rate_basis' => 'each', 'needs_guide' => true, 'needs_boat' => false]))
+        ->assertSessionHasNoErrors();
+    $this->post(route('settings.facilities.store', $property->code), facilityPayload(['needs_guide' => true, 'needs_boat' => true]))
+        ->assertSessionHasNoErrors();
+
+    $safari = Facility::query()->where('name', 'River Safari')->sole();
+    $hall = Facility::query()->where('name', 'Riverside Hall')->sole();
+    expect([$safari->needs_guide, $safari->needs_boat])->toBe([true, false])
+        ->and([$hall->needs_guide, $hall->needs_boat])->toBe([false, false]);
+
+    $this->get(route('settings.activities.show', [$property->code, $safari]))
+        ->assertInertia(fn (Assert $page) => $page->where('facility.needsGuide', true)->where('facility.needsBoat', false));
+});
+
+test('an activity saves its crew needs on the Details tab, the Available switch keeps them, and a facility keeps its own', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    $safari = Facility::factory()->for($property)->byPerson()->activity()->create(['name' => 'River Safari', 'needs_guide' => true]);
+    $onsen = Facility::factory()->for($property)->byPerson()->facility()->create(['name' => 'Public onsen', 'needs_boat' => true]);
+    $this->actingAs($owner);
+    $activityPayload = fn (array $overrides) => facilityPayload(['name' => 'River Safari', 'booked_by' => 'person', 'capacity' => '20', 'rate_basis' => 'each', ...$overrides]);
+
+    $this->put(route('settings.activities.update', [$property->code, $safari]), $activityPayload(['needs_guide' => false, 'needs_boat' => true]))
+        ->assertSessionHasNoErrors();
+    expect([$safari->refresh()->needs_guide, $safari->needs_boat])->toBe([false, true])
+        ->and(Activity::query()->where('event', 'facility.updated')->sole()->properties['changed'])->toBe(['needs_guide', 'needs_boat']);
+
+    $this->put(route('settings.activities.update', [$property->code, $safari]), $activityPayload(['active' => '0']))
+        ->assertSessionHasNoErrors();
+    expect([$safari->refresh()->needs_guide, $safari->needs_boat])->toBe([false, true]);
+
+    $this->put(route('settings.facilities.update', [$property->code, $onsen]), facilityPayload(['name' => 'Public onsen', 'booked_by' => 'person', 'capacity' => '25', 'rate_basis' => 'each', 'needs_guide' => true, 'needs_boat' => false]))
+        ->assertSessionHasNoErrors();
+    expect([$onsen->refresh()->needs_guide, $onsen->needs_boat])->toBe([false, true]);
+});
+
+test('needs_guide and needs_boat must be true or false', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    $this->actingAs($owner);
+
+    $this->post(route('settings.activities.store', $property->code), facilityPayload(['needs_guide' => 'often', 'needs_boat' => 'yes please']))
+        ->assertSessionHasErrors(['needs_guide', 'needs_boat']);
+});

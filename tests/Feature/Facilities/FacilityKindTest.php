@@ -3,6 +3,9 @@
 use App\Actions\Facilities\CreateFacility;
 use App\Enums\FacilityKind;
 use App\Models\Facility;
+use App\Models\FacilityBoat;
+use App\Models\FacilityGuide;
+use App\Models\FacilitySlotCrew;
 use App\Models\Property;
 use App\Models\User;
 
@@ -62,4 +65,29 @@ test('a new facility keeps the kind it is given', function () {
     $onsen = app(CreateFacility::class)($owner->property, $owner, facilityKindAttributes(['name' => 'Public onsen', 'kind' => 'facility']));
 
     expect($onsen->fresh()->kind)->toBe(FacilityKind::Facility);
+});
+
+test('the migration marks an activity as needing a guide or a boat when one was ever picked for it', function () {
+    $property = Property::factory()->create();
+    $safari = Facility::factory()->for($property)->byPerson()->activity()->create();
+    $walk = Facility::factory()->for($property)->byPerson()->activity()->create();
+    $plain = Facility::factory()->for($property)->byPerson()->activity()->create();
+    $onsen = Facility::factory()->for($property)->byPerson()->facility()->create();
+    $guide = FacilityGuide::factory()->for($property)->create();
+    $boat = FacilityBoat::factory()->for($property)->create();
+    $crew = fn (Facility $facility, array $picks) => (new FacilitySlotCrew(['facility_id' => $facility->id, 'slot_date' => '2026-10-10', 'starts_at' => '06:00', 'ends_at' => '08:00', ...$picks]))
+        ->forceFill(['property_id' => $property->id])->save();
+    $crew($safari, ['facility_guide_id' => $guide->id, 'facility_boat_id' => $boat->id]);
+    $crew($walk, ['facility_guide_id' => $guide->id]);
+    $crew($onsen, ['facility_guide_id' => $guide->id]);
+
+    $migration = require database_path('migrations/2026_12_01_023418_add_crew_needs_to_facilities.php');
+    $migration->down();
+    $migration->up();
+
+    $needs = fn (Facility $facility) => [$facility->fresh()->needs_guide, $facility->fresh()->needs_boat];
+    expect($needs($safari))->toBe([true, true])
+        ->and($needs($walk))->toBe([true, false])
+        ->and($needs($plain))->toBe([false, false])
+        ->and($needs($onsen))->toBe([false, false]);
 });

@@ -12,7 +12,7 @@ use Spatie\LaravelData\Data;
 /**
  * A facility on the Facilities list and its own page. `amount` is the charge item's list price, or null for "Charge by
  * hand". `code` and `taxIds` are the charge item's. `sessionCount` counts its sessions and `sessionTimes`
- * lists their start times (`HH:MM`). `unitLabel` is what `capacity` counts ("1 item", "20 people").
+ * lists their start times (`HH:MM`). `needsGuide` and `needsBoat` matter only on an activity. `unitLabel` is what `capacity` counts ("1 item", "20 people").
  */
 class FacilityData extends Data
 {
@@ -21,6 +21,8 @@ class FacilityData extends Data
         public string $name,
         public FacilityBookedBy $bookedBy,
         public FacilityKind $kind,
+        public bool $needsGuide,
+        public bool $needsBoat,
         public int $capacity,
         public int $chargeItemId,
         public ?string $amount,
@@ -50,6 +52,8 @@ class FacilityData extends Data
             name: $facility->name,
             bookedBy: $facility->booked_by,
             kind: $facility->kind,
+            needsGuide: $facility->needs_guide,
+            needsBoat: $facility->needs_boat,
             capacity: $facility->capacity,
             chargeItemId: $facility->charge_item_id,
             amount: $facility->chargeItem->default_amount,
