@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { Baby, ListChecks, Plus, Printer, UserRound } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { ActivityCrewCell } from '@/components/pms/facilities/activity-crew-cell';
 import type { CrewItem } from '@/components/pms/facilities/activity-crew-cell';
 import { StatusBadge } from '@/components/pms/status-badge';
@@ -42,10 +43,14 @@ function dayLabel(date: string): string {
     });
 }
 
-/** "4 of 25 people booked, 3 from rooms and 1 non-room." as a plain sentence, with no middle dots. */
-function placesLine(session: Session): string {
-    const { slot, fromRooms, nonRoom } = session;
-
+/**
+ * "4 of 25 people booked, 3 from rooms and 1 non-room." as a plain sentence, with no middle dots. Without the split
+ * (while the bookings load) it stops after the places: "4 of 25 people booked."
+ */
+function placesLine(
+    slot: Slot,
+    split: { fromRooms: number; nonRoom: number } | null,
+): string {
     if (slot.booked === 0) {
         return `No one booked yet. ${slot.capacity} places open.`;
     }
@@ -56,15 +61,19 @@ function placesLine(session: Session): string {
         return `${booked}, ${slot.booked - slot.capacity} over.`;
     }
 
-    if (nonRoom === 0) {
+    if (split === null) {
+        return `${booked}.`;
+    }
+
+    if (split.nonRoom === 0) {
         return `${booked}, all from rooms.`;
     }
 
-    if (fromRooms === 0) {
+    if (split.fromRooms === 0) {
         return `${booked}, all non-room.`;
     }
 
-    return `${booked}, ${fromRooms} from rooms and ${nonRoom} non-room.`;
+    return `${booked}, ${split.fromRooms} from rooms and ${split.nonRoom} non-room.`;
 }
 
 /** "29 Nov – 3 Dec", or "1 – 2 Dec" inside one month, for `Y-m-d` dates. */
@@ -187,6 +196,7 @@ export function ActivitySessionSheet({
     open,
     loading,
     session,
+    pickedSlot,
     guides,
     boats,
     canAssign,
@@ -197,10 +207,15 @@ export function ActivitySessionSheet({
     onClose,
 }: {
     open: boolean;
-    /** True while the session's bookings load: shows the skeleton even over an older session. */
+    /** True while the session's bookings load: the rows wait (with a skeleton after 200 ms), never an older session's. */
     loading: boolean;
     /** Null while it loads, or when the session is gone. */
     session: Session | null;
+    /**
+     * The calendar's slot that was clicked: the header, the sentence and the crew pickers show from it at once, so only
+     * the bookings wait for the server. Null on a shared link, until the session loads.
+     */
+    pickedSlot: Slot | null;
     guides: CrewItem[];
     boats: CrewItem[];
     canAssign: boolean;
@@ -210,12 +225,36 @@ export function ActivitySessionSheet({
     onBook: (slot: Slot) => void;
     onClose: () => void;
 }) {
-    const slot = session?.slot ?? null;
+    // The last session shown stays on screen while the Sheet slides out: closing reloads `session` as null, which
+    // would otherwise turn the closing Sheet into "Session not found".
+    const [kept, setKept] = useState<Session | null>(session);
+
+    if (session !== null && session !== kept) {
+        setKept(session);
+    }
+
+    const shown = loading ? null : (session ?? (open ? null : kept));
+    const slot = loading ? pickedSlot : (shown?.slot ?? null);
+    // The skeleton shows only when loading takes longer than a blink, so a fast answer never flashes it.
+    const [slow, setSlow] = useState(false);
+
+    useEffect(() => {
+        if (!loading) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => setSlow(true), 200);
+
+        return () => {
+            window.clearTimeout(timer);
+            setSlow(false);
+        };
+    }, [loading]);
 
     return (
         <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
             <SheetContent className="data-[side=right]:sm:max-w-3xl">
-                {!loading && (slot === null || session === null) ? (
+                {!loading && shown === null ? (
                     <SheetHeader>
                         <SheetTitle>Session not found</SheetTitle>
                         <SheetDescription>
@@ -223,7 +262,7 @@ export function ActivitySessionSheet({
                             this and pick another.
                         </SheetDescription>
                     </SheetHeader>
-                ) : loading || slot === null || session === null ? (
+                ) : slot === null ? (
                     <SheetHeader>
                         <SheetTitle>Session</SheetTitle>
                         <SheetDescription>
@@ -252,7 +291,7 @@ export function ActivitySessionSheet({
                                         : 'tabular-nums'
                                 }
                             >
-                                {placesLine(session)}
+                                {placesLine(slot, shown)}
                             </SheetDescription>
                         </SheetHeader>
 
@@ -323,7 +362,18 @@ export function ActivitySessionSheet({
                                 </dl>
                             )}
 
-                            {session.rows.length === 0 ? (
+                            {shown === null ? (
+                                slow && (
+                                    <div
+                                        className="flex flex-col gap-2"
+                                        aria-busy="true"
+                                    >
+                                        <Skeleton className="h-10 w-full" />
+                                        <Skeleton className="h-14 w-full" />
+                                        <Skeleton className="h-14 w-full" />
+                                    </div>
+                                )
+                            ) : shown.rows.length === 0 ? (
                                 <p className="py-6 text-center text-sm text-muted-foreground">
                                     No one has booked this session yet.
                                 </p>
@@ -357,7 +407,7 @@ export function ActivitySessionSheet({
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {session.rows.map((row) => (
+                                            {shown.rows.map((row) => (
                                                 <BookingRow
                                                     key={row.id}
                                                     row={row}
@@ -374,13 +424,13 @@ export function ActivitySessionSheet({
                                                 </TableCell>
                                                 <TableCell colSpan={5}>
                                                     <Pax
-                                                        adults={session.rows.reduce(
+                                                        adults={shown.rows.reduce(
                                                             (sum, row) =>
                                                                 sum +
                                                                 row.adults,
                                                             0,
                                                         )}
-                                                        children={session.rows.reduce(
+                                                        children={shown.rows.reduce(
                                                             (sum, row) =>
                                                                 sum +
                                                                 row.children,
@@ -409,7 +459,7 @@ export function ActivitySessionSheet({
                             )}
                             {canViewList && (
                                 <div className="flex gap-2">
-                                    {session.rows.length > 0 && (
+                                    {(shown?.rows.length ?? 0) > 0 && (
                                         <a
                                             href={sessionPdf.url(undefined, {
                                                 query: {

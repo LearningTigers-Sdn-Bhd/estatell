@@ -107,6 +107,10 @@ export default function ActivityCalendar({
     session: Session | null;
 }) {
     const [openKey, setOpenKey] = useState<string | null>(sessionKey);
+    const openSlot =
+        openKey === null
+            ? null
+            : (slots.find((slot) => sessionKeyOf(slot) === openKey) ?? null);
     // The sheet opens at once; until the server answers for this key, the `session` prop is null or another session's.
     const loadingSession = openKey !== null && openKey !== sessionKey;
     const [bookingCell, setBookingCell] = useState<TimelineBookingCell | null>(
@@ -348,6 +352,7 @@ export default function ActivityCalendar({
                 open={openKey !== null && bookingCell === null}
                 loading={loadingSession}
                 session={session}
+                pickedSlot={openSlot}
                 guides={guideItems}
                 boats={boatItems}
                 canAssign={canAssign}
