@@ -356,7 +356,7 @@ export function FacilityPickerSheet({
                     </p>
                 </div>
 
-                <SheetFooter className="flex-row justify-between">
+                <SheetFooter className="flex-row justify-between border-t bg-muted/50">
                     <Button
                         type="button"
                         variant="outline"
