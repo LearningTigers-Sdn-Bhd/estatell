@@ -166,7 +166,7 @@ Activity sessions of the week. Click a session to see who is going.
 06:00 ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
       │River Safari      │ │River Safari      │ │River Safari      │
       │06:00–08:00 👥11/12│ │06:00–08:00  👥0/12│ │06:00–08:00  👥4/12│
-      │Jamil, Kingfisher │ │                  │ │⚠ No boat         │
+      │👤Jamil ⛵Kingfisher│ │                  │ │⚠ No boat         │
       ├──────────────────┤ ├──────────────────┤ ├──────────────────┤
       │Public onsen      │ │Public onsen      │ │Public onsen      │
       │06:30–07:00  👥0/25│ │06:30–07:00  👥0/25│ │06:30–07:00  👥0/25│
@@ -182,7 +182,7 @@ Activity sessions of the week. Click a session to see who is going.
       └──────────────────┘ └──────────────────┘
 ```
 
-- **No middle dots** on the page (decided by the owner on 2026-12-01): the summary under the title reads "1 of 224 sessions booked, 1 person.", a card's crew line "Jamil, Kingfisher" and its full count "25 / 25 Full", and the Session Sheet and its PDF title "River Safari, Mon 30 Nov, 06:00–08:00".
+- **No middle dots** on the page (decided by the owner on 2026-12-01): the summary under the title reads "1 of 224 sessions booked, 1 person.", a card's guide and boat names each after an icon with no separator (`UserRound` for the guide, `Sailboat` for the boat, as on the settings pages) and its full count "25 / 25 Full", and the Session Sheet and its PDF title "River Safari, Mon 30 Nov, 06:00–08:00".
 - **Days**: seven columns, Monday to Sunday. `?date=` is any day of the week; the page shows the week that holds it. ‹ and › move one week, and the range ("30 Nov – 6 Dec 2026") shows between them. **Today** shows when the business date is in another week. Each day header has two lines, the weekday over the date ("Mon" over "30 Nov"), as on the Timeline. Today's header is `grid-today` green and its cells `grid-today-soft`; weekend nights are shaded `grid-weekend`. To pick any date, switch to Day and use its date picker.
 - **Rows** (by hour since 2026-12-01, decided by the owner): one row per hour that a session or an other-time booking starts in, on any day of the week, in time order. A session sits in the row of the hour it starts in, however long it runs (06:30–07:00 is in the 06:00 row; a 2-hour River Safari is in its start hour only). Hours where nothing starts have no row. A card never spans rows, because rows grow to fit their cards.
 - **Gap rows**: between two rows, a slim muted row "08:00–10:00 No sessions" marks time when no session runs on any day of the week, from the latest end time so far to the next row's hour. A gap under an hour gets no row, and time a long session still runs is no gap.

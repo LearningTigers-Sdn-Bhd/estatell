@@ -1,4 +1,10 @@
-import { Package, TriangleAlert, Users } from 'lucide-react';
+import {
+    Package,
+    Sailboat,
+    TriangleAlert,
+    UserRound,
+    Users,
+} from 'lucide-react';
 import type { CrewItem } from '@/components/pms/facilities/activity-crew-cell';
 import { TONE_BAR_CLASSES } from '@/components/pms/tone-bar';
 import { Badge } from '@/components/ui/badge';
@@ -70,11 +76,11 @@ export function ActivitySessionCard({
 }) {
     const over = slot.booked > slot.capacity;
     const full = slot.booked === slot.capacity;
-    const crew = [
-        guides.find((guide) => guide.id === slot.guideId)?.label,
-        // The boat's label is "Kingfisher (10 seats)": the card shows the name only.
-        boats.find((boat) => boat.id === slot.boatId)?.label.split(' (')[0],
-    ].filter(Boolean);
+    const guide = guides.find((one) => one.id === slot.guideId)?.label;
+    // The boat's label is "Kingfisher (10 seats)": the card shows the name only.
+    const boat = boats
+        .find((one) => one.id === slot.boatId)
+        ?.label.split(' (')[0];
     const warnings = sessionWarnings(slot);
     const UnitIcon = slot.bookedBy === 'person' ? Users : Package;
     const tone = sessionTone(slot);
@@ -133,8 +139,27 @@ export function ActivitySessionCard({
                     Other time
                 </Badge>
             )}
-            {crew.length > 0 && (
-                <span className="truncate text-xs">{crew.join(', ')}</span>
+            {(guide || boat) && (
+                <span className="flex flex-wrap items-center gap-x-2 text-xs">
+                    {guide && (
+                        <span className="flex min-w-0 items-center gap-1">
+                            <UserRound
+                                aria-label="Guide"
+                                className="size-3.5 shrink-0"
+                            />
+                            <span className="truncate">{guide}</span>
+                        </span>
+                    )}
+                    {boat && (
+                        <span className="flex min-w-0 items-center gap-1">
+                            <Sailboat
+                                aria-label="Boat"
+                                className="size-3.5 shrink-0"
+                            />
+                            <span className="truncate">{boat}</span>
+                        </span>
+                    )}
+                </span>
             )}
             {warnings.map((warning) => (
                 <span
