@@ -7,7 +7,13 @@ import {
     facilityKindRoutes,
     type FacilityKind,
 } from '@/components/pms/settings/facility-kind';
+import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Table,
@@ -19,6 +25,47 @@ import {
 } from '@/components/ui/table';
 
 type Facility = App.Data.Facilities.FacilityData;
+
+/** How many start times the Sessions column lists before the rest fold into a "+X" badge. */
+const SHOWN_SESSION_TIMES = 3;
+
+/**
+ * The start times of an activity's sessions, or "Any time" with none. Past three, the rest fold into one "+X" badge
+ * whose tooltip lists them, like the room type pills on Rate plans.
+ */
+function SessionTimes({ times }: { times: string[] }) {
+    if (times.length === 0) {
+        return <span className="text-muted-foreground">Any time</span>;
+    }
+
+    const shown = times.slice(0, SHOWN_SESSION_TIMES);
+    const hidden = times.slice(SHOWN_SESSION_TIMES);
+
+    return (
+        <div className="flex items-center gap-2">
+            <span>{shown.join(', ')}</span>
+            {hidden.length > 0 && (
+                <Tooltip>
+                    <TooltipTrigger
+                        render={
+                            <Badge
+                                variant="secondary"
+                                className="tabular-nums"
+                                render={<button type="button" />}
+                            />
+                        }
+                        aria-label={`${hidden.length} more sessions: ${hidden.join(', ')}`}
+                    >
+                        +{hidden.length}
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-64 tabular-nums">
+                        {hidden.join(', ')}
+                    </TooltipContent>
+                </Tooltip>
+            )}
+        </div>
+    );
+}
 /**
  * The Activities or Facilities settings list in its saved order. Each row has Move up, Move down and Edit, like Charge
  * items. Rows that are off stay in place and are muted. Activities add a Sessions column with the start times. With no
@@ -131,13 +178,9 @@ export function FacilityTable({
                                 </TableCell>
                                 {showSessions && (
                                     <TableCell className="tabular-nums">
-                                        {facility.sessionTimes.length > 0 ? (
-                                            facility.sessionTimes.join(', ')
-                                        ) : (
-                                            <span className="text-muted-foreground">
-                                                Any time
-                                            </span>
-                                        )}
+                                        <SessionTimes
+                                            times={facility.sessionTimes}
+                                        />
                                     </TableCell>
                                 )}
                                 <TableCell>

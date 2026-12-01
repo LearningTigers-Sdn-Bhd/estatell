@@ -74,7 +74,7 @@ Tours and trips guests join, with their guides and boats.
  [●  ]      Night Walk     Person     20 people    80.00 per person  20:00          ↑ ↓ Edit
 ```
 
-- Lists `kind = activity` only. A **Sessions** column lists the start times, or "Any time" when there are none.
+- Lists `kind = activity` only. A **Sessions** column lists the start times, or "Any time" when there are none. Past three times, the rest fold into a **+N** badge whose tooltip lists them, like the room type pills on Rate plans.
 - **Add activity** is the Add facility Sheet with the title, button and placeholder changed (e.g. River Safari), Booked by set to Person, and `kind = activity`.
 - The activity page is the facility page under `settings/activities/{facility}`, with Details and Sessions tabs. The Private price works as today.
 - ↑ ↓ orders activities among themselves. `position` stays one sequence per property, so `ReorderFacilities` takes the ids of one kind and keeps the other kind's order.
