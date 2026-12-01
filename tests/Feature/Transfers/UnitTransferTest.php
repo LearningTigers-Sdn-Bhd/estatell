@@ -13,6 +13,7 @@ use App\Models\UnitAddOn;
 use App\Models\UnitTransportLeg;
 use App\Models\UnitTransportLegAddOn;
 use App\Models\User;
+use App\Services\Reservations\AddOnLabel;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/TransferHelpers.php';
@@ -41,6 +42,16 @@ test('a shared transfer in charges the route\'s per-guest price and records the 
         ->and($addOn->quantity)->toBe(3)
         ->and(UnitTransportLegAddOn::query()->where('unit_transport_leg_id', $transfer->id)->count())->toBe(1)
         ->and(Activity::query()->where('event', 'reservation.transport_leg_set')->sole()->description)->toBe('Transfer in: Shared, Airport to hotel at 10:30.');
+});
+
+test('a transfer charge names its leg on the folio as a transfer, not a boat', function () {
+    $fixture = transferFixture();
+
+    $this->actingAs($fixture['owner'])->put(transferSetUrl($fixture, $fixture['unit'], 'in'), transferBody($fixture))->assertSessionHasNoErrors();
+
+    $addOn = UnitAddOn::query()->with(['chargeItem', 'ageGroup', 'legLinks.unitTransportLeg'])->sole();
+
+    expect(AddOnLabel::for($addOn))->toBe('Airport van · Transfer in');
 });
 
 test('switching to private replaces the unposted shared charge, and in package removes it', function () {
