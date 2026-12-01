@@ -22,6 +22,7 @@ use App\Http\Controllers\Pos\PosPaymentVerificationController;
 use App\Http\Controllers\Pos\PosPinController;
 use App\Http\Controllers\Pos\PosPostingController;
 use App\Http\Controllers\Pos\PosPromotionController;
+use App\Http\Controllers\Pos\PosRefundEInvoiceNoteController;
 use App\Http\Controllers\Pos\PosRegisterController;
 use App\Http\Controllers\Pos\PosRoomQrController;
 use App\Http\Controllers\Pos\PosSalesReportController;
@@ -33,6 +34,7 @@ use App\Http\Controllers\Pos\PosStaffSettingsController;
 use App\Http\Controllers\Pos\PosTableQrController;
 use App\Http\Controllers\Pos\PosTerminalDeviceController;
 use App\Http\Controllers\Pos\PosTerminalModeController;
+use App\Http\Controllers\Pos\PosUnappliedPaymentController;
 use App\Http\Middleware\KeepInertiaFlash;
 use Illuminate\Support\Facades\Route;
 
@@ -158,9 +160,11 @@ Route::middleware('pos')->group(function () {
         Route::post('pos-orders/{order}/refund', [PosOrderReceiptController::class, 'refund'])->whereNumber('order')->middleware('can:'.PermissionEnum::PosRefund->value)->name('pos-orders.refund');
         Route::post('pos-orders/{order}/change-payment', [PosOrderReceiptController::class, 'changePayment'])->whereNumber('order')->middleware('can:'.PermissionEnum::PosRefund->value)->name('pos-orders.change-payment');
         Route::post('pos-orders/{order}/einvoice', [PosOrderReceiptController::class, 'einvoice'])->whereNumber('order')->middleware(['einvoicing', 'can:'.PermissionEnum::EInvoiceManage->value])->name('pos-orders.einvoice');
+        Route::post('pos-orders/{order}/einvoice-note', PosRefundEInvoiceNoteController::class)->whereNumber('order')->middleware(['einvoicing', 'can:'.PermissionEnum::EInvoiceManage->value])->name('pos-orders.einvoice-note');
         Route::get('pos-shifts', [PosShiftReportController::class, 'index'])->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.index');
         Route::get('pos-shifts/{shift}', [PosShiftReportController::class, 'show'])->whereNumber('shift')->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.show');
         Route::get('pos-shifts/{shift}/export', [PosShiftReportController::class, 'export'])->whereNumber('shift')->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.export');
+        Route::post('pos-unapplied/{type}/{payment}/resolve', PosUnappliedPaymentController::class)->whereIn('type', ['online', 'duitnow'])->whereNumber('payment')->middleware('can:'.PermissionEnum::PosRefund->value)->name('pos-unapplied.resolve');
         Route::post('pos-payments/{payment}/verify', [PosPaymentVerificationController::class, 'verify'])->whereNumber('payment')->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-payments.verify');
     });
 
@@ -170,6 +174,7 @@ Route::middleware('pos')->group(function () {
     Route::prefix('settings/pos')->name('settings.pos.')->middleware('can:'.PermissionEnum::PosManage->value)->group(function () {
         Route::post('devices', [PosTerminalDeviceController::class, 'store'])->name('devices.store');
         Route::post('devices/{device}/revoke', [PosTerminalDeviceController::class, 'revoke'])->whereNumber('device')->name('devices.revoke');
+        Route::delete('devices/{device}', [PosTerminalDeviceController::class, 'destroy'])->whereNumber('device')->name('devices.destroy');
         Route::post('staff-pins/{user}/revoke', [PosStaffPinController::class, 'revoke'])->whereNumber('user')->name('staff-pins.revoke');
         Route::post('staff-pins/{user}/invite', [PosStaffPinController::class, 'invite'])->whereNumber('user')->middleware('throttle:10,1')->name('staff-pins.invite');
         Route::get('staff-pins', [PosStaffSettingsController::class, 'index'])->name('staff-pins.index');

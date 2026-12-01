@@ -75,7 +75,8 @@ class ProcessCurlecEvent
                     $paymentId = data_get($event->payload, 'payload.payment.entity.id');
 
                     if (is_string($paymentId) && $paymentId !== '') {
-                        ($this->completeQrOnlinePayment)($event->mode, $orderId, $paymentId, $event->payload);
+                        // Only a passing refusal is retried. Any other has flagged the money and told staff.
+                        return ($this->completeQrOnlinePayment)($event->mode, $orderId, $paymentId, $event->payload)->refusal !== 'business_date_auditing';
                     }
                 }
             }

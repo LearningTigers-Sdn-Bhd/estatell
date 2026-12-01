@@ -19,6 +19,8 @@ class ApplyPosPromoCodeRequest extends FormRequest
         return [
             'code' => ['nullable', 'string', 'max:40'],
             'outlet_id' => ['nullable', 'integer'],
+            'approver_id' => ['nullable', 'integer'],
+            'approver_pin' => ['nullable', 'string', 'max:12'],
         ];
     }
 }

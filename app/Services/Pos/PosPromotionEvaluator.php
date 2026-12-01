@@ -105,7 +105,11 @@ class PosPromotionEvaluator
             return false;
         }
 
-        $today = $localNow->toDateString();
+        $overnightTail = $promotion->start_time !== null && $promotion->end_time !== null
+            && substr($promotion->start_time, 0, 5) > substr($promotion->end_time, 0, 5)
+            && $localNow->format('H:i') <= substr($promotion->end_time, 0, 5);
+        $startedOn = $overnightTail ? $localNow->subDay() : $localNow;
+        $today = $startedOn->toDateString();
 
         if ($promotion->starts_at !== null && $today < $promotion->starts_at->toDateString()) {
             return false;
@@ -118,7 +122,7 @@ class PosPromotionEvaluator
         if (is_array($promotion->days_of_week) && $promotion->days_of_week !== []) {
             $days = array_map(intval(...), $promotion->days_of_week);
 
-            if (! in_array($localNow->dayOfWeekIso, $days, true)) {
+            if (! in_array($startedOn->dayOfWeekIso, $days, true)) {
                 return false;
             }
         }

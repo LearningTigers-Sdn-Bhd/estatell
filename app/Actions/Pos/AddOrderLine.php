@@ -79,7 +79,8 @@ class AddOrderLine
                     return PosActionResult::refused('item_unavailable');
                 }
 
-                if (! $this->availability->sellable($order->outlet, $item)) {
+                // An offline sale already happened, so the menu window at sync time does not apply to it.
+                if ($data->snapshotPrice === null && ! $this->availability->sellable($order->outlet, $item)) {
                     return PosActionResult::refused('item_not_scheduled');
                 }
 

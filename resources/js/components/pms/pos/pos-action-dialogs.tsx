@@ -158,7 +158,11 @@ export function PosDiscountDialog({
     function applyPromo(code: string | null) {
         router.post(
             promoCodeRoute.url({ order: orderId }),
-            { code },
+            {
+                code,
+                approver_id: form.data.approver_id,
+                approver_pin: form.data.approver_pin,
+            },
             {
                 preserveScroll: true,
                 onStart: () => setPromoBusy(true),

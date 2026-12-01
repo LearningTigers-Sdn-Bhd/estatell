@@ -87,7 +87,8 @@ class RecalculatePosOrder
         if ($manualDiscount !== null) {
             $order->discounts()->whereNotNull('pos_promotion_id')->delete();
         } else {
-            $evaluated = $this->promotionEvaluator->evaluate($order, $itemLines);
+            // An offline sale was paid at the slip's price, which has no promotion.
+            $evaluated = $order->snapshot_version === null ? $this->promotionEvaluator->evaluate($order, $itemLines) : null;
             $order->discounts()->whereNotNull('pos_promotion_id')->delete();
 
             if ($evaluated !== null) {

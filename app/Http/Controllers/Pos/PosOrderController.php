@@ -461,11 +461,20 @@ class PosOrderController extends Controller
         return back();
     }
 
-    public function promoCode(ApplyPosPromoCodeRequest $request, Property $property, int $order, ApplyPosPromoCode $applyPosPromoCode): RedirectResponse
+    public function promoCode(ApplyPosPromoCodeRequest $request, Property $property, int $order, ApplyPosPromoCode $applyPosPromoCode, ResolvePosApproval $resolveApproval): RedirectResponse
     {
         $model = $this->order($property, $order);
+        $actor = $this->actor($request);
+        $approval = $resolveApproval($request, $property, $model->outlet, $actor, PermissionEnum::PosDiscount, 'promo code', ['order' => $model->id]);
+
+        if ($approval['error'] !== null) {
+            $this->error($approval['error']);
+
+            return $this->terminal($property, $model->shift, $model);
+        }
+
         $code = $request->validated('code');
-        $result = $applyPosPromoCode($property, $model, is_string($code) ? $code : null, $this->actor($request));
+        $result = $applyPosPromoCode($property, $model, is_string($code) ? $code : null, $actor, $approval['approver']);
         $this->toast($result->refusal, $code !== null && trim((string) $code) !== '' ? __('Promo code applied.') : __('Promo code removed.'));
 
         return $this->terminal($property, $model->shift, $model);

@@ -30,7 +30,7 @@ class MergePosOrders
                     return PosActionResult::refused('order_invalid');
                 }
 
-                if ($source->discounts()->exists()) {
+                if ($source->discounts()->whereNull('pos_promotion_id')->exists()) {
                     return PosActionResult::refused('source_has_discounts');
                 }
 

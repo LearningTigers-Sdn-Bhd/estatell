@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Validates and applies (or removes) a promo/coupon code on an open POS order, recalculating the check totals
- * immediately. Works for both register staff and Table/Room QR guests.
+ * immediately. Works for both register staff and Table/Room QR guests. After a pre-bill it changes a total the guest saw, so it needs
+ * a manager like any discount (`approval_required`).
  */
 class ApplyPosPromoCode
 {
@@ -26,11 +27,11 @@ class ApplyPosPromoCode
         private BumpCfdVersion $bumpCfdVersion,
     ) {}
 
-    public function __invoke(Property $property, PosOrder $order, ?string $code, ?User $actor = null): PosActionResult
+    public function __invoke(Property $property, PosOrder $order, ?string $code, ?User $actor = null, ?User $approver = null): PosActionResult
     {
         $registerId = null;
 
-        $result = DB::transaction(function () use ($property, $order, $code, $actor, &$registerId): PosActionResult {
+        $result = DB::transaction(function () use ($property, $order, $code, $actor, $approver, &$registerId): PosActionResult {
             $locked = PosOrder::query()
                 ->where('property_id', $property->id)
                 ->whereKey($order->id)
@@ -44,6 +45,10 @@ class ApplyPosPromoCode
 
             if ($locked->status !== PosOrderStatus::Open) {
                 return PosActionResult::refused('order_not_open');
+            }
+
+            if ($locked->prebill_print_count >= 1 && $approver === null) {
+                return PosActionResult::refused('approval_required');
             }
 
             $cleanCode = $code === null ? null : strtoupper(trim($code));

@@ -8,6 +8,8 @@ enum PosOnlinePaymentStatus: string
     case Paid = 'paid';
     case Failed = 'failed';
     case Expired = 'expired';
+    case Unapplied = 'unapplied';
+    case Resolved = 'resolved';
 
     public function label(): string
     {
@@ -16,6 +18,8 @@ enum PosOnlinePaymentStatus: string
             self::Paid => __('Paid'),
             self::Failed => __('Failed'),
             self::Expired => __('Expired'),
+            self::Unapplied => __('Paid, not applied to a bill'),
+            self::Resolved => __('Handled'),
         };
     }
 
@@ -26,6 +30,8 @@ enum PosOnlinePaymentStatus: string
             self::Paid => 'success',
             self::Failed => 'danger',
             self::Expired => 'neutral',
+            self::Unapplied => 'danger',
+            self::Resolved => 'neutral',
         };
     }
 }

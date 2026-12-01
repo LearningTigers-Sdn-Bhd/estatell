@@ -2,6 +2,7 @@
 
 use App\Models\PosStaffPin;
 use App\Models\PosTerminalDevice;
+use App\Models\User;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/PosTerminalSetup.php';
@@ -77,4 +78,77 @@ it('clears a staff PIN from the settings route', function () {
 
     expect(PosStaffPin::query()->where('user_id', $setup['cashier']->id)->exists())->toBeFalse()
         ->and(Activity::query()->where('event', 'pos.pin_revoked')->count())->toBe(1);
+});
+
+it('shows an admin on a till the locked page with the option to remove it', function () {
+    $setup = nativePosSetup();
+
+    $this->actingAs(User::factory()->admin()->create())->withCookie(PosTerminalDevice::COOKIE, $setup['token'])
+        ->get(route('admin.dashboard'))
+        ->assertForbidden()
+        ->assertInertia(fn ($page) => $page->component('terminal-locked')->where('canRemove', true)->where('terminalName', $setup['device']->name)->missing('leaveTerminalUrl'));
+});
+
+it('removes this till with the password, revoking it and dropping the cookie', function (string $who) {
+    $setup = nativePosSetup();
+    $user = $who === 'admin' ? User::factory()->admin()->create() : $setup['manager'];
+
+    $this->actingAs($user)->withCookie(PosTerminalDevice::COOKIE, $setup['token'])
+        ->delete(route('terminal-device.destroy'), ['password' => 'password'])
+        ->assertRedirect(route('home.redirect'))
+        ->assertCookieExpired(PosTerminalDevice::COOKIE);
+
+    expect($setup['device']->fresh()->revoked_at)->not->toBeNull()
+        ->and(Activity::query()->where('event', 'pos.device_revoked')->count())->toBe(1);
+})->with(['admin', 'manager']);
+
+it('keeps the till on a wrong password and says so on the locked page', function () {
+    $setup = nativePosSetup();
+    $this->actingAs($setup['manager'])->withCookie(PosTerminalDevice::COOKIE, $setup['token']);
+
+    $this->from(route('dashboard', $setup['property']->code))
+        ->delete(route('terminal-device.destroy'), ['password' => 'nope'])
+        ->assertRedirect(route('dashboard', $setup['property']->code));
+
+    $this->get(route('dashboard', $setup['property']->code))
+        ->assertForbidden()
+        ->assertInertia(fn ($page) => $page->component('terminal-locked')->where('errors.password', 'That password is not right.'));
+    expect($setup['device']->fresh()->revoked_at)->toBeNull();
+});
+
+it('does not let a cashier or another property manager remove the till', function () {
+    $setup = nativePosSetup();
+    $other = nativePosSetup();
+
+    foreach ([$setup['cashier'], $other['manager']] as $user) {
+        $this->actingAs($user)->withCookie(PosTerminalDevice::COOKIE, $setup['token'])
+            ->delete(route('terminal-device.destroy'), ['password' => 'password'])
+            ->assertForbidden();
+    }
+
+    expect($setup['device']->fresh()->revoked_at)->toBeNull();
+});
+
+it('deletes a revoked till but not an active one', function () {
+    $setup = nativePosSetup();
+    $route = route('settings.pos.devices.destroy', [$setup['property']->code, $setup['device']->id]);
+
+    $this->actingAs($setup['manager'])->delete($route);
+    expect($setup['device']->fresh())->not->toBeNull();
+
+    $setup['device']->forceFill(['revoked_at' => now()])->save();
+    $this->actingAs($setup['manager'])->delete($route);
+
+    expect($setup['device']->fresh())->toBeNull()
+        ->and(Activity::query()->where('event', 'pos.device_removed')->count())->toBe(1);
+});
+
+it('needs pos.manage and the right property to delete a till', function () {
+    $setup = nativePosSetup();
+    $other = nativePosSetup();
+    $setup['device']->forceFill(['revoked_at' => now()])->save();
+    $code = $setup['property']->code;
+
+    $this->actingAs($setup['cashier'])->delete(route('settings.pos.devices.destroy', [$code, $setup['device']->id]))->assertForbidden();
+    $this->actingAs($setup['manager'])->delete(route('settings.pos.devices.destroy', [$code, $other['device']->id]))->assertNotFound();
 });

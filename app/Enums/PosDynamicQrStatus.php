@@ -8,6 +8,7 @@ enum PosDynamicQrStatus: string
     case Paid = 'paid';
     case Expired = 'expired';
     case Cancelled = 'cancelled';
+    case Resolved = 'resolved';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum PosDynamicQrStatus: string
             self::Paid => __('Paid'),
             self::Expired => __('Expired'),
             self::Cancelled => __('Cancelled'),
+            self::Resolved => __('Handled'),
         };
     }
 
@@ -26,6 +28,7 @@ enum PosDynamicQrStatus: string
             self::Paid => 'success',
             self::Expired => 'neutral',
             self::Cancelled => 'neutral',
+            self::Resolved => 'neutral',
         };
     }
 

@@ -65,6 +65,8 @@ class ApplyPosDiscount
                         'discount_approved_by_user_id' => $approver?->id,
                     ])->save();
                 } else {
+                    $order->discounts()->delete();
+
                     $discount = new PosOrderDiscount;
                     $discount->property_id = $property->id;
                     $discount->pos_order_id = $order->id;

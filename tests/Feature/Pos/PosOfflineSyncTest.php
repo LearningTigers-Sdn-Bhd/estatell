@@ -236,3 +236,19 @@ function posOfflineSaleKey(array $s): string
 {
     return (string) PosOrder::query()->latest('id')->value('client_uuid');
 }
+
+it('takes a cash sale with no amount handed over as exact cash, even when rounding goes up', function () {
+    $s = posOfflineSetup();
+    $s['outlet']->forceFill(['rounding_mode' => 'five_sen'])->save();
+    $sale = posOfflineSale($s, $s['mocha']);
+    $sale['tenders'] = [['tender_type' => 'cash', 'amount' => null, 'tendered_amount' => null]];
+
+    $results = app(SyncOfflinePosOrders::class)($s['manager'], $s['property'], $s['outlet']->fresh(), [$sale]);
+
+    expect($results)->toBe([$sale['client_uuid'] => 'synced']);
+
+    $order = PosOrder::query()->where('client_uuid', $sale['client_uuid'])->sole();
+    $payment = PosOrderPayment::query()->where('pos_order_id', $order->id)->sole();
+    expect((float) $payment->rounding_adjustment)->toBeGreaterThan(0.0)
+        ->and($payment->change_amount)->toBe('0.00');
+});

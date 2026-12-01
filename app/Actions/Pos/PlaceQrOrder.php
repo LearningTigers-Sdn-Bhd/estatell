@@ -229,6 +229,11 @@ class PlaceQrOrder
             return $existing;
         }
 
+        // Same lock as `CreatePosOrder`, so closing cannot start between this read and the new check.
+        if (PosShift::query()->whereKey($shift->id)->lockForUpdate()->value('status') !== PosShiftStatus::Open) {
+            throw new PosRefusedException('outlet_closed');
+        }
+
         $order = new PosOrder;
         $order->guest_count = 1;
         $order->source = $unit === null ? PosOrderSource::TableQr : PosOrderSource::RoomQr;

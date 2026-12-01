@@ -50,6 +50,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $prebill_print_count
  * @property string|null $receipt_claim_token
  * @property int|null $e_invoice_submission_id
+ * @property string|null $e_invoice_note_number
+ * @property CarbonImmutable|null $e_invoice_note_recorded_at
  * @property CarbonImmutable $opened_at
  * @property CarbonImmutable|null $settled_at
  * @property CarbonImmutable|null $voided_at
@@ -72,6 +74,7 @@ class PosOrder extends Model
     protected function casts(): array
     {
         return [
+            'e_invoice_note_recorded_at' => 'datetime',
             'business_date' => 'date',
             'synced_late' => 'boolean',
             'order_type' => PosOrderType::class,
@@ -187,5 +190,13 @@ class PosOrder extends Model
     public function folioLinks(): HasMany
     {
         return $this->hasMany(PosOrderFolioLink::class, 'pos_order_id');
+    }
+
+    /**
+     * @return BelongsTo<EInvoiceSubmission, $this>
+     */
+    public function eInvoiceSubmission(): BelongsTo
+    {
+        return $this->belongsTo(EInvoiceSubmission::class, 'e_invoice_submission_id');
     }
 }

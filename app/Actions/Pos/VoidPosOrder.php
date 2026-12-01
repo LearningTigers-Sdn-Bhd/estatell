@@ -4,6 +4,7 @@ namespace App\Actions\Pos;
 
 use App\Enums\PosKitchenStatus;
 use App\Enums\PosOrderStatus;
+use App\Enums\PosStockMovementKind;
 use App\Models\PosItem;
 use App\Models\PosOrder;
 use App\Models\PosOutletItem;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  */
 class VoidPosOrder
 {
-    public function __construct(private OpenPosBusinessDate $openPosBusinessDate, private BumpCfdVersion $bumpCfdVersion) {}
+    public function __construct(private OpenPosBusinessDate $openPosBusinessDate, private BumpCfdVersion $bumpCfdVersion, private BumpKitchenVersion $bumpKitchenVersion, private PostRecipeStock $postRecipeStock, private AlertUnappliedPosPayments $alertUnapplied) {}
 
     public function __invoke(User $actor, Property $property, PosOrder $order, ?PosVoidReason $reason, ?string $reasonText = null, ?bool $returnStock = null, ?User $approver = null): PosActionResult
     {
@@ -76,7 +77,12 @@ class VoidPosOrder
                     $quantity = (int) $line->quantity;
                     PosOutletItem::query()->where('pos_outlet_id', $order->pos_outlet_id)->where('pos_item_variant_id', $line->pos_item_variant_id)->whereNotNull('stock_countdown')->increment('stock_countdown', $quantity);
                     PosItem::query()->whereKey($line->variant->pos_item_id)->whereNotNull('shared_stock_count')->increment('shared_stock_count', $quantity);
+                    ($this->postRecipeStock)($line, PosStockMovementKind::VoidReturn);
                 }
+            }
+
+            foreach ($lines->whereNotNull('kitchen_station_id')->unique('kitchen_station_id') as $line) {
+                ($this->bumpKitchenVersion)($line->kitchenStation);
             }
 
             $order->forceFill([
@@ -98,6 +104,10 @@ class VoidPosOrder
 
             return PosActionResult::saved($order->refresh());
         });
+
+        if (! $saved->isRefused() && $saved->model instanceof PosOrder) {
+            ($this->alertUnapplied)($saved->model, 'duitnow');
+        }
 
         if (! $saved->isRefused() && $registerId !== null) {
             ($this->bumpCfdVersion)($registerId);

@@ -545,7 +545,8 @@ export function PosCheckoutSheet({
 
         const due =
             (Number(tender.amount) || 0) +
-            (index === firstCashIndex ? totalRounding : 0);
+            (index === firstCashIndex ? totalRounding : 0) +
+            (tippingEnabled ? Number(tender.tip_amount) || 0 : 0);
 
         return Number(tender.tendered_amount) + 0.0001 < due;
     });
@@ -766,9 +767,15 @@ export function PosCheckoutSheet({
                         index === firstCashIndex
                             ? totalRounding
                             : 0;
+                    const rowTip = tippingEnabled
+                        ? Number(tender.tip_amount) || 0
+                        : 0;
                     const cashDue =
                         Math.round(
-                            ((Number(tender.amount) || 0) + rowRounding) * 100,
+                            ((Number(tender.amount) || 0) +
+                                rowRounding +
+                                rowTip) *
+                                100,
                         ) / 100;
                     const given = Number(tender.tendered_amount);
                     const change =
@@ -896,7 +903,7 @@ export function PosCheckoutSheet({
                                         htmlFor={`tender-given-${index}`}
                                     >
                                         Cash handed over
-                                        {rowRounding !== 0 && (
+                                        {(rowRounding !== 0 || rowTip > 0) && (
                                             <span className="ms-1 text-muted-foreground">
                                                 (due{' '}
                                                 <MoneyText
@@ -904,12 +911,6 @@ export function PosCheckoutSheet({
                                                     currency={currency}
                                                 />
                                                 )
-                                            </span>
-                                        )}
-                                        {Number(tender.tip_amount) > 0 && (
-                                            <span className="ms-1 text-muted-foreground">
-                                                (bill only; tip tracked
-                                                separately)
                                             </span>
                                         )}
                                     </FieldLabel>

@@ -71,6 +71,8 @@ class PosRefusalMessages
             'purchase_order_empty' => __('Add at least one ingredient line to the purchase order.'),
             'qr_online_payment_disabled' => __('Online self-payment is not enabled for this outlet.'),
             'qr_check_awaiting_payment' => __('This table has an open check. Please settle it first.'),
+            'online_payment_unapplied' => __('Your payment was received but could not be applied to the bill. Please show this to our staff.'),
+            'promo_limit_reached_repriced' => __('A promotion on this check has been used up. The check has the new total. Take payment again.'),
             'tip_invalid' => __('Enter a valid tip amount of zero or more.'),
             'promotion_invalid' => __('That promotion was not found.'),
             'promo_code_required' => __('Enter an alphanumeric promo code for a coupon promotion.'),

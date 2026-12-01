@@ -70,6 +70,7 @@ class RefundPosOrder
         private UndoMealRedemption $undoMealRedemption,
         private BumpKitchenVersion $bumpKitchenVersion,
         private PostRecipeStock $postRecipeStock,
+        private AlertPosRefundsNeedingEInvoiceNote $alertEInvoiceNote,
     ) {}
 
     /**
@@ -79,7 +80,13 @@ class RefundPosOrder
     public function __invoke(User $actor, Property $property, PosOrder $original, array $lines, string $reason, string $clientUuid, User $approvedBy, ?PosShift $shift = null, ?array $payouts = null): PosActionResult
     {
         try {
-            return DB::transaction(fn (): PosActionResult => $this->refund($actor, $property, $original, $lines, trim($reason), $clientUuid, $approvedBy, $shift, $payouts));
+            $result = DB::transaction(fn (): PosActionResult => $this->refund($actor, $property, $original, $lines, trim($reason), $clientUuid, $approvedBy, $shift, $payouts));
+
+            if (! $result->isRefused() && ! $result->replayed && $result->model instanceof PosOrder) {
+                ($this->alertEInvoiceNote)($original, $result->model->id);
+            }
+
+            return $result;
         } catch (PosRefusedException $refused) {
             return PosActionResult::refused($refused->refusal);
         }
@@ -123,6 +130,7 @@ class RefundPosOrder
             return PosActionResult::refused('shift_not_open');
         }
 
+        $inputs = $this->withComboParts($original, $inputs);
         $plan = $this->plan($original, $inputs);
 
         if (is_string($plan)) {
@@ -154,6 +162,29 @@ class RefundPosOrder
         $refund->forceFill(['order_note' => $reason])->save();
 
         return PosActionResult::saved($refund->refresh());
+    }
+
+    /**
+     * A combo comes back whole: each part not named in the request joins it, with the same quantity and stock choice.
+     *
+     * @param  list<PosRefundLineInputData>  $inputs
+     * @return list<PosRefundLineInputData>
+     */
+    private function withComboParts(PosOrder $original, array $inputs): array
+    {
+        $named = array_map(fn (PosRefundLineInputData $input): int => $input->orderLineId, $inputs);
+        $parts = $original->lines()->whereIn('parent_combo_line_id', $named)->whereNotIn('id', $named)->where('kitchen_status', '!=', PosKitchenStatus::Voided->value)->orderBy('id')->get();
+
+        foreach ($parts as $part) {
+            $parent = array_find($inputs, fn (PosRefundLineInputData $input): bool => $input->orderLineId === $part->parent_combo_line_id);
+            $quantity = min($parent->quantity ?? 0, $this->units($part) - $this->refundedQuantity($part));
+
+            if ($parent !== null && $quantity > 0) {
+                $inputs[] = new PosRefundLineInputData($part->id, $quantity, $parent->returnStock);
+            }
+        }
+
+        return $inputs;
     }
 
     private function shift(Property $property, PosOrder $original, ?PosShift $shift): ?PosShift

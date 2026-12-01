@@ -18,6 +18,7 @@ class ConfirmPosDynamicQr
 {
     public function __construct(
         private BumpCfdVersion $bumpCfdVersion,
+        private AlertUnappliedPosPayments $alertUnapplied,
     ) {}
 
     public function __invoke(PaymentMode $mode, string $providerQrId, ?string $gatewayPaymentId = null): bool
@@ -33,7 +34,7 @@ class ConfirmPosDynamicQr
                 return null;
             }
 
-            if ($qr->status === PosDynamicQrStatus::Paid) {
+            if (in_array($qr->status, [PosDynamicQrStatus::Paid, PosDynamicQrStatus::Resolved], true)) {
                 return $qr->pos_register_id;
             }
 
@@ -67,6 +68,9 @@ class ConfirmPosDynamicQr
                     'amount' => $qr->amount,
                 ])
                 ->log('POS dynamic DuitNow QR paid');
+
+            // The check may have closed another way before the money arrived.
+            ($this->alertUnapplied)($qr->order, 'duitnow', $qr->id);
 
             return $qr->pos_register_id;
         });

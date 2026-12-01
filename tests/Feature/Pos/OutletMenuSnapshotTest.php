@@ -151,6 +151,7 @@ it('builds with a fixed number of queries however many items there are', functio
     $s = posMenuSetup();
     $first = posMenuItem($s, 'Item 0');
     app(SavePosModifierGroup::class)($s['actor'], $s['property'], new PosModifierGroupInputData('Group 0', [new PosModifierOptionInputData('A')], [$first->id]));
+    $s['outlet']->load('property.settings');
     DB::enableQueryLog();
     posSnapshot($s);
     $small = count(DB::getQueryLog());

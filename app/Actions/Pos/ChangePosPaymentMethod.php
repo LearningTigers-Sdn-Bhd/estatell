@@ -93,6 +93,7 @@ class ChangePosPaymentMethod
         $new->payment_method_id = $method->payment_method_id;
         $new->reconciliation_status = PosReconciliationStatus::Verified;
         $new->amount = $payment->amount;
+        $new->tip_amount = $payment->tip_amount;
         $new->rounding_adjustment = '0.00';
         $new->status = PosPaymentStatus::Captured;
         $new->acted_by_user_id = $actor->id;
@@ -104,7 +105,7 @@ class ChangePosPaymentMethod
             $outlet = $order->outlet;
             $adjustment = $this->cashRounding->adjustment($outlet->rounding_mode, $outlet->rounding_policy, $order->grand_total, $payment->amount);
             $new->rounding_adjustment = $adjustment;
-            $due = BigDecimal::of($payment->amount)->plus($adjustment)->toScale(2)->__toString();
+            $due = BigDecimal::of($payment->amount)->plus($adjustment)->plus($new->tip_amount)->toScale(2)->__toString();
             $new->tendered_amount = $due;
             $new->change_amount = '0.00';
         }
