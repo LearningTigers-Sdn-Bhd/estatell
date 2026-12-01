@@ -167,7 +167,7 @@ function BookingRow({ row }: { row: Row }) {
                     )}
                 </div>
             </TableCell>
-            <TableCell className="max-w-64 min-w-48 whitespace-normal">
+            <TableCell className="max-w-64 whitespace-normal">
                 <div className="flex flex-col gap-1">
                     {row.notes && <span>{row.notes}</span>}
                     {row.eventNotes && <span>Event: {row.eventNotes}</span>}
@@ -338,17 +338,34 @@ export function ActivitySessionSheet({
                                 </p>
                             ) : (
                                 <div className="rounded-lg border">
+                                    {/* Each column keeps a minimum width; the table scrolls sideways instead of squeezing. */}
                                     <Table className="min-w-max">
                                         <TableHeader>
                                             <TableRow>
-                                                <TableHead>Booking</TableHead>
-                                                <TableHead>Type</TableHead>
-                                                <TableHead>Party</TableHead>
-                                                <TableHead>Pax</TableHead>
-                                                <TableHead>Phone</TableHead>
-                                                <TableHead>Stay</TableHead>
-                                                <TableHead>Remarks</TableHead>
-                                                <TableHead>Status</TableHead>
+                                                <TableHead className="min-w-40">
+                                                    Booking
+                                                </TableHead>
+                                                <TableHead className="min-w-28">
+                                                    Type
+                                                </TableHead>
+                                                <TableHead className="min-w-48">
+                                                    Party
+                                                </TableHead>
+                                                <TableHead className="min-w-24">
+                                                    Pax
+                                                </TableHead>
+                                                <TableHead className="min-w-36">
+                                                    Phone
+                                                </TableHead>
+                                                <TableHead className="min-w-32">
+                                                    Stay
+                                                </TableHead>
+                                                <TableHead className="min-w-48">
+                                                    Remarks
+                                                </TableHead>
+                                                <TableHead className="min-w-28">
+                                                    Status
+                                                </TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
