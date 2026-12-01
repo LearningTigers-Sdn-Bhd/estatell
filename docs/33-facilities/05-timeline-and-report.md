@@ -34,7 +34,7 @@ The [Timeline View](../18-front-desk/03-stay-view.md#timeline-view-screen) gets 
 - Day columns, as for rooms. Hours are in the peek, so the grid does not get wider.
 - Only Confirmed bookings count towards the number, the same rule as the clash check. A day whose bookings are all Tentative is hatched and muted; a mixed day says "{n} tentative" in the cell title. Cancelled bookings do not show.
 - Facility rows sort by `position`. The section shows the available facilities, and any other facility with a live booking in the window. The section header collapses like a room group, and shows the facility count when folded.
-- The **Filters** sheet gets a **Show facilities** switch, on by default. It is remembered in the browser with the other Timeline choices (`showFacilities` in `estatell:stay-view:timeline`). The switch shows only when the feature is on.
+- The **Filters** sheet gets a **Show activities & facilities** switch, on by default. It is remembered in the browser with the other Timeline choices (`showFacilities` in `estatell:stay-view:timeline`). The switch shows only when the feature is on.
 - **Available** counts rooms only.
 - The server sends `facilities` (`FacilityTimelineRowData`, null when the feature is off) and `facilityCells` (`FacilityDayCellData`, only for dates with a live booking; a date with none is 0 booked). Both come from `FacilityTimeline`, a Service in this module. The Timeline only draws them, so the stay view module does not read `facility_bookings`.
 - Room View is not changed.
@@ -58,9 +58,9 @@ A click on a facility cell opens a Popover, like the stay peek.
 - Each line links to its event (`events.view`) or reservation's Activities & facilities tab (`reservations.view`). Without the permission the line shows with no link.
 - The peek loads that day's bookings from `GET front-desk/facilities/{facility}/days/{date}` (`front-desk.facilities.day`, `FacilityDayLineData`), like the stay peek loads its folio. The route needs `front-desk.view` and the `facilities` middleware. The cell data does not carry the lines.
 
-### Book facility from the Timeline
+### Book from the Timeline
 
-Staff with `facilities.book` see **+ Book facility** in the peek. It closes the peek and opens a Sheet on the **For** step.
+Staff with `facilities.book` see **+ Book** in the peek. It closes the peek and opens a Sheet on the **For** step.
 
 ```
 ┌ Book BBQ pit ──────────────────────────┐

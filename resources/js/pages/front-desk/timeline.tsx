@@ -68,7 +68,7 @@ export default function Timeline({
     currency: App.Data.Property.CurrencyData | null;
     canViewReservations: boolean;
     canViewEvents: boolean;
-    /** `facilities.book` with the feature on: the day peek offers + Book facility. */
+    /** `facilities.book` with the feature on: the day peek offers + Book. */
     canBookFacility: boolean;
     canManageEvents: boolean;
     canManageReservations: boolean;

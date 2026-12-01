@@ -127,6 +127,7 @@ test('the rows are the available facilities and any other with a booking in the 
 
     expect(collect($rows)->pluck('name')->all())->toBe(['Riverside Hall', 'BBQ pit', 'Old boat'])
         ->and($rows[0]->single)->toBeTrue()
+        ->and($rows[0]->kind)->toBe($first->kind)
         ->and($second->id)->toBe($rows[1]->id)
         ->and($first->id)->toBe($rows[0]->id);
 });

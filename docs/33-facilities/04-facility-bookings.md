@@ -201,4 +201,4 @@ Need `facilities.book` and the `Facilities` feature. The Activities & facilities
 | `GET /p/{code}/facility-bookings/owners/reservations/{reservation}`  | `facility-bookings.owners.reservation`  |
 | `GET /p/{code}/facility-bookings/owners/events?date=`                | `facility-bookings.owners.events`       |
 
-The three `owners.*` routes are the [Timeline's For step](05-timeline-and-report.md#book-facility-from-the-timeline). They answer JSON. The two reservation routes also need `reservations.view`, and the events route `events.view`.
+The three `owners.*` routes are the [Timeline's For step](05-timeline-and-report.md#book-from-the-timeline). They answer JSON. The two reservation routes also need `reservations.view`, and the events route `events.view`.

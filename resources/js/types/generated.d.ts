@@ -1925,6 +1925,7 @@ left: number,
 export type FacilityTimelineRowData = {
 id: number,
 name: string,
+kind: App.Enums.FacilityKind,
 capacity: number,
 single: boolean,
 unit: string,
