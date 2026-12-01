@@ -6875,6 +6875,8 @@ defaultVehicleId: number | null,
 defaultVehicleName: string | null,
 departureCount: number,
 active: boolean,
+activeDepartures: number,
+openBookings: number,
 };
 export type TransportRouteSwitchData = {
 id: number,

@@ -41,7 +41,7 @@ Planned on 2026-12-01. Branch `feat/delete-and-code-rename`, one branch for all 
 - [x] `feat(reservations): delete booking sources and market segments` — `deleted_at`, partial unique indexes, `SoftDeletes`, `withTrashed()` on the reservation relations, the Delete actions and confirm popovers, deleted items in the list filters. Docs: [Soft delete](soft-delete.md).
 - [x] `feat(catalogues): delete bank accounts` — soft delete, off while a Submitted proof names the account. Amenities are a platform catalogue, and FAQs, info topics, Wi-Fi networks and nearby places already delete, so they are out. Docs: [Soft delete](soft-delete.md).
 - [x] `feat(facilities): delete guides, boats and transport crew` — soft delete from the ⋯ menu; off while a session or trip from the business date on has them; deleting crew removes them from departure default crew. Docs: [Soft delete](soft-delete.md).
-- [ ] `feat(transportation): delete transport routes` — soft delete once every departure is off and no open booking has a trip on the route; the route's departures leave Boat schedules and the run sheets. Needs: the guides, boats and crew item. Docs: [Soft delete](soft-delete.md).
+- [x] `feat(transportation): delete transport routes` — soft delete once every departure is off and no open booking has a trip on the route; the route's departures leave Boat schedules, and past trips and run sheets keep the name. Needs: the guides, boats and crew item. Docs: [Soft delete](soft-delete.md).
 
 ### Tanini requirements
 

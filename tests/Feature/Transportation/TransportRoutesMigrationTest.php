@@ -5,6 +5,7 @@ use App\Enums\TransportMode;
 use App\Models\Property;
 use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -26,7 +27,7 @@ test('the migration puts each property\'s departures on one boat route per pick-
 
         $migration->up();
 
-        $routes = TransportRoute::query()->where('property_id', $sandBay->id)->orderBy('name')->get();
+        $routes = TransportRoute::query()->withoutGlobalScope(SoftDeletingScope::class)->where('property_id', $sandBay->id)->orderBy('name')->get();
 
         expect(Schema::hasTable('boat_departures'))->toBeFalse()
             ->and($routes->pluck('name')->all())->toBe(['Terminal Feri Menumbok', 'Terminal Labuan'])

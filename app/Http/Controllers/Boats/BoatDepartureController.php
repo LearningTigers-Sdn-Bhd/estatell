@@ -87,7 +87,8 @@ class BoatDepartureController extends Controller
                 $property,
                 TransportDeparture::query()
                     ->where('property_id', $property->id)
-                    ->whereRelation('route', 'mode', TransportMode::Boat->value),
+                    // The route relation reads deleted routes for history; a deleted route's departures leave this list.
+                    ->whereHas('route', fn (Builder $route) => $route->withoutTrashed()->where('mode', TransportMode::Boat->value)),
                 $mealPeriods,
                 $boatTripUsage,
                 $departureMeals,

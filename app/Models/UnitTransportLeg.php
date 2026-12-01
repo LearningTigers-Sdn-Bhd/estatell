@@ -70,7 +70,7 @@ class UnitTransportLeg extends Model
     /** @return BelongsTo<TransportRoute, $this> */
     public function transportRoute(): BelongsTo
     {
-        return $this->belongsTo(TransportRoute::class);
+        return $this->belongsTo(TransportRoute::class)->withTrashed();
     }
 
     /** @return BelongsTo<TransportDeparture, $this> */

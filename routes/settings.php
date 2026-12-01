@@ -217,6 +217,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::post('/', [TransportRouteController::class, 'store'])->name('store');
             Route::get('{transportRoute}', [TransportRouteController::class, 'show'])->name('show');
             Route::put('{transportRoute}', [TransportRouteController::class, 'update'])->name('update');
+            Route::delete('{transportRoute}', [TransportRouteController::class, 'destroy'])->name('destroy');
             Route::get('{transportRoute}/schedule', [BoatDepartureController::class, 'index'])->name('schedule');
             Route::post('{transportRoute}/departures', [BoatDepartureController::class, 'store'])->name('departures.store');
             Route::put('{transportRoute}/departures/{departure}', [BoatDepartureController::class, 'update'])->name('departures.update');

@@ -2,13 +2,17 @@
 
 use App\Data\Transportation\TransportRouteData;
 use App\Enums\ChargingUnit;
+use App\Enums\ReservationStatus;
 use App\Enums\TransactionCategory;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Models\ChargeItem;
+use App\Models\TransportDeparture;
 use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
@@ -231,4 +235,81 @@ test('a route page is a 404 for another property\'s route and for a mode the pro
 
     $this->actingAs($fixture['owner'])->get(route('settings.transportation.routes.show', [$code, $other['in']]))->assertNotFound();
     $this->get(route('settings.transportation.routes.show', [$code, $boat]))->assertNotFound();
+});
+
+test('a road route with a trip on an open booking cannot be deleted until the booking closes, then past trips keep its name', function () {
+    $fixture = transferFixture();
+    $code = $fixture['property']->code;
+    $leg = UnitTransportLeg::factory()->road()->for($fixture['unit'], 'reservationUnit')->create(['property_id' => $fixture['property']->id, 'transport_route_id' => $fixture['in']->id]);
+
+    $this->actingAs($fixture['owner'])
+        ->get(route('settings.transportation.routes.index', $code))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('routes.0.name', 'Airport to hotel')
+            ->where('routes.0.openBookings', 1)
+            ->where('routes.0.activeDepartures', 0));
+
+    $this->delete(route('settings.transportation.routes.destroy', [$code, $fixture['in']]))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'An open booking has a trip on Airport to hotel. Move or remove that trip first.']);
+    expect($fixture['in']->fresh()->trashed())->toBeFalse()
+        ->and(Activity::query()->where('event', 'transport_route.deleted')->exists())->toBeFalse();
+
+    $fixture['reservation']->forceFill(['status' => ReservationStatus::Completed])->save();
+
+    $this->delete(route('settings.transportation.routes.destroy', [$code, $fixture['in']]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Airport to hotel deleted.']);
+
+    $route = TransportRoute::withTrashed()->findOrFail($fixture['in']->id);
+    expect($route->trashed())->toBeTrue()
+        ->and($route->active)->toBeFalse()
+        ->and($leg->fresh()->transportRoute->name)->toBe('Airport to hotel')
+        ->and(Activity::query()->where('event', 'transport_route.deleted')->sole()->properties['name'])->toBe('Airport to hotel');
+
+    $this->get(route('settings.transportation.routes.index', $code))->assertInertia(fn (Assert $page) => $page->has('routes', 1));
+    $this->get(route('settings.transportation.routes.show', [$code, $route]))->assertNotFound();
+
+    // The name is free again.
+    $this->post(route('settings.transportation.routes.store', $code), ['name' => 'Airport to hotel', 'place' => 'Airport'])
+        ->assertSessionHasNoErrors();
+});
+
+test('a boat route is deleted once its departures are off and no open booking sails on them, and its departures leave Boat schedules', function () {
+    $fixture = transferFixture();
+    $code = $fixture['property']->code;
+    Feature::for($fixture['property'])->activate(Transportation::class, ['boat', 'road']);
+    $departure = TransportDeparture::factory()->for($fixture['property'])->create(['pickup_point' => 'Kuala Besut jetty']);
+    $route = $departure->route;
+    UnitTransportLeg::factory()->for($fixture['unit'], 'reservationUnit')->create(['property_id' => $fixture['property']->id, 'transport_departure_id' => $departure->id]);
+
+    $this->actingAs($fixture['owner'])
+        ->delete(route('settings.transportation.routes.destroy', [$code, $route]))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Kuala Besut jetty has departures that are on. Turn them off first.']);
+
+    $departure->update(['active' => false]);
+    $this->get(route('settings.transportation.routes.index', $code))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('routes.0.name', 'Kuala Besut jetty')
+            ->where('routes.0.activeDepartures', 0)
+            ->where('routes.0.openBookings', 1));
+    $this->delete(route('settings.transportation.routes.destroy', [$code, $route]))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'An open booking has a trip on Kuala Besut jetty. Move or remove that trip first.']);
+
+    $fixture['reservation']->forceFill(['status' => ReservationStatus::Cancelled])->save();
+    $this->delete(route('settings.transportation.routes.destroy', [$code, $route]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Kuala Besut jetty deleted.']);
+
+    expect($departure->fresh()->route->name)->toBe('Kuala Besut jetty');
+    $this->get(route('settings.transportation.boat-schedules.index', $code))
+        ->assertInertia(fn (Assert $page) => $page->has('routes', 0)->has('departures', 0));
+});
+
+test('deleting a route needs the settings permission and the property', function () {
+    $fixture = transferFixture();
+    $frontDesk = User::factory()->for($fixture['property'])->withPermissions(['front-desk.view'])->create();
+    $other = transferFixture();
+
+    $this->actingAs($frontDesk)->delete(route('settings.transportation.routes.destroy', [$fixture['property']->code, $fixture['out']]))->assertForbidden();
+    $this->actingAs($fixture['owner'])->delete(route('settings.transportation.routes.destroy', [$fixture['property']->code, $other['out']]))->assertNotFound();
+
+    expect(TransportRoute::query()->count())->toBe(4);
 });

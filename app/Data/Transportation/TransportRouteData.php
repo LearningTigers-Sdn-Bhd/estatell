@@ -13,6 +13,7 @@ use Spatie\LaravelData\Data;
  * One route on Settings › Transportation › Routes. The prices are the charge items' fixed amounts, null for "No charge".
  * A price that is not a fare of its unit carries the warning to show (`TransportFares::notFareReason()`).
  * Load `perPersonChargeItem.transactionCode`, `privateChargeItem.transactionCode`, `defaultVehicle` and count `departures`.
+ * The Routes tab also passes the departures that are on and the open bookings with a trip on it; either one turns Delete off.
  */
 class TransportRouteData extends Data
 {
@@ -37,9 +38,11 @@ class TransportRouteData extends Data
         public ?string $defaultVehicleName,
         public int $departureCount,
         public bool $active,
+        public int $activeDepartures,
+        public int $openBookings,
     ) {}
 
-    public static function fromModel(TransportRoute $route): self
+    public static function fromModel(TransportRoute $route, int $activeDepartures = 0, int $openBookings = 0): self
     {
         $fares = app(TransportFares::class);
 
@@ -64,6 +67,8 @@ class TransportRouteData extends Data
             defaultVehicleName: $route->defaultVehicle?->name,
             departureCount: (int) ($route->departures_count ?? 0),
             active: $route->active,
+            activeDepartures: $activeDepartures,
+            openBookings: $openBookings,
         );
     }
 }
