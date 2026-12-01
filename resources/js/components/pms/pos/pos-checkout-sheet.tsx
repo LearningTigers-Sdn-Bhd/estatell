@@ -906,6 +906,12 @@ export function PosCheckoutSheet({
                                                 )
                                             </span>
                                         )}
+                                        {Number(tender.tip_amount) > 0 && (
+                                            <span className="ms-1 text-muted-foreground">
+                                                (bill only; tip tracked
+                                                separately)
+                                            </span>
+                                        )}
                                     </FieldLabel>
                                     <Input
                                         id={`tender-given-${index}`}

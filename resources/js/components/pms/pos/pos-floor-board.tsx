@@ -765,11 +765,13 @@ export function PosFloorBoard({
                                                 <span
                                                     className={cn(
                                                         'truncate text-xs',
-                                                        isPreBilled
-                                                            ? 'text-warning-foreground/80'
-                                                            : isOccupied
-                                                              ? 'text-primary-foreground/80'
-                                                              : 'text-muted-foreground',
+                                                        qrMode
+                                                            ? 'text-muted-foreground'
+                                                            : isPreBilled
+                                                              ? 'text-warning-foreground/80'
+                                                              : isOccupied
+                                                                ? 'text-primary-foreground/80'
+                                                                : 'text-muted-foreground',
                                                     )}
                                                 >
                                                     {table.label}
@@ -778,9 +780,11 @@ export function PosFloorBoard({
                                                 <span
                                                     className={cn(
                                                         'text-xs tabular-nums',
-                                                        isPreBilled
-                                                            ? 'text-warning-foreground/80'
-                                                            : 'text-primary-foreground/75',
+                                                        qrMode
+                                                            ? 'text-muted-foreground'
+                                                            : isPreBilled
+                                                              ? 'text-warning-foreground/80'
+                                                              : 'text-primary-foreground/75',
                                                     )}
                                                 >
                                                     {table.seats} seats
@@ -832,9 +836,11 @@ export function PosFloorBoard({
                                         <div
                                             className={cn(
                                                 'flex w-full items-end justify-between gap-2 border-t pt-3.5',
-                                                isPreBilled
-                                                    ? 'border-warning-foreground/15'
-                                                    : 'border-primary-foreground/15',
+                                                qrMode
+                                                    ? 'border-border'
+                                                    : isPreBilled
+                                                      ? 'border-warning-foreground/15'
+                                                      : 'border-primary-foreground/15',
                                             )}
                                         >
                                             <span className="font-heading text-xl leading-none font-bold tabular-nums">
@@ -846,9 +852,11 @@ export function PosFloorBoard({
                                             <div
                                                 className={cn(
                                                     'flex items-center gap-2.5 text-xs font-medium tabular-nums',
-                                                    isPreBilled
-                                                        ? 'text-warning-foreground/85'
-                                                        : 'text-primary-foreground/85',
+                                                    qrMode
+                                                        ? 'text-muted-foreground'
+                                                        : isPreBilled
+                                                          ? 'text-warning-foreground/85'
+                                                          : 'text-primary-foreground/85',
                                                 )}
                                             >
                                                 <span className="inline-flex items-center gap-1">

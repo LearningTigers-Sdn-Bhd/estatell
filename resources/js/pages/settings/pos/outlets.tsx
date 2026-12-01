@@ -66,13 +66,22 @@ export default function PosOutletSettingsPage({
         const hasActiveCash = outletPaymentMethods.some(
             (row) => row.active && row.tenderType === 'cash',
         );
+        const chargeCodeIds = new Set(chargeCodes.map((code) => code.value));
+        const allCodeIds = new Set(transactionCodes.map((code) => code.value));
         const mappedAccounts = [
-            outlet.serviceChargeTransactionCodeId,
-            outlet.packagingTransactionCodeId,
-            outlet.roundingTransactionCodeId,
-            outlet.cashVarianceTransactionCodeId,
-            outlet.safeClearingTransactionCodeId,
-        ].filter((id) => id !== null).length;
+            outlet.serviceChargeTransactionCodeId !== null &&
+                chargeCodeIds.has(
+                    String(outlet.serviceChargeTransactionCodeId),
+                ),
+            outlet.packagingTransactionCodeId !== null &&
+                chargeCodeIds.has(String(outlet.packagingTransactionCodeId)),
+            outlet.roundingTransactionCodeId !== null &&
+                allCodeIds.has(String(outlet.roundingTransactionCodeId)),
+            outlet.cashVarianceTransactionCodeId !== null &&
+                allCodeIds.has(String(outlet.cashVarianceTransactionCodeId)),
+            outlet.safeClearingTransactionCodeId !== null &&
+                allCodeIds.has(String(outlet.safeClearingTransactionCodeId)),
+        ].filter(Boolean).length;
 
         const enabledControls = [
             outlet.requireRoomChargeSignature,
@@ -96,7 +105,13 @@ export default function PosOutletSettingsPage({
             mappedAccounts,
             enabledControls,
         };
-    }, [outlet, registers, outletPaymentMethods]);
+    }, [
+        outlet,
+        registers,
+        outletPaymentMethods,
+        chargeCodes,
+        transactionCodes,
+    ]);
 
     const navTabs: {
         value: PageTab;

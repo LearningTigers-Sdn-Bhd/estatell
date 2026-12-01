@@ -299,14 +299,14 @@ export default function PosOds({ outlet, version, versionUrl, board }: Props) {
                     ) : (
                         <ul
                             role="list"
-                            className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
+                            className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2"
                         >
                             {board.preparing.map((ticket, index) => (
                                 <li
                                     key={ticket.id}
                                     className="flex items-center justify-between gap-3 rounded-xl border bg-card px-5 py-4"
                                 >
-                                    <span className="truncate font-heading text-2xl font-semibold tracking-tight text-foreground tabular-nums sm:text-3xl">
+                                    <span className="font-heading text-2xl font-semibold tracking-tight break-words text-foreground tabular-nums">
                                         {ticket.label}
                                     </span>
                                     <span className="shrink-0 font-mono text-xs font-medium text-muted-foreground tabular-nums">

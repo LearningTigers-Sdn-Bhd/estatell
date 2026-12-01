@@ -1061,7 +1061,13 @@ export function QrMenu({
                     )}
                 {allowRemark && rows.length > 0 && (
                     <Input
-                        placeholder="Note for the kitchen (optional)"
+                        placeholder={
+                            locale === 'ms'
+                                ? 'Nota untuk dapur (pilihan)'
+                                : locale === 'zh'
+                                  ? '厨房备注（可选）'
+                                  : 'Note for the kitchen (optional)'
+                        }
                         maxLength={200}
                         value={remark}
                         onChange={(event) => setRemark(event.target.value)}
@@ -1075,14 +1081,23 @@ export function QrMenu({
                     onClick={send}
                 >
                     {sending && <Spinner data-icon="inline-start" />}
-                    Send order ·{' '}
+                    {locale === 'ms'
+                        ? 'Hantar pesanan'
+                        : locale === 'zh'
+                          ? '提交订单'
+                          : 'Send order'}{' '}
+                    ·{' '}
                     <MoneyText
                         amount={payable.toFixed(2)}
                         currency={currency}
                     />
                     {serviceChargeRate !== null &&
                     serviceChargeRate !== undefined
-                        ? ` (incl. ${Number(serviceChargeRate)}% service charge)`
+                        ? locale === 'ms'
+                            ? ` (termasuk ${Number(serviceChargeRate)}% caj perkhidmatan)`
+                            : locale === 'zh'
+                              ? `（含 ${Number(serviceChargeRate)}% 服务费）`
+                              : ` (incl. ${Number(serviceChargeRate)}% service charge)`
                         : ''}
                 </Button>
             </div>
