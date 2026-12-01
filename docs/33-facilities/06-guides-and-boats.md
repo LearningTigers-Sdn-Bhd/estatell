@@ -36,6 +36,8 @@ Settings › Activities has link tabs: **Activities**, **Guides** and **Boats**,
 
 ## Activities run sheet
 
+> From 2026-12-01 this run sheet becomes the Day view of the [Activity Calendar](07-activities.md#activity-calendar), in the Overview group. The guide and boat picks follow each activity's **Needs a guide** and **Needs a boat**, and ☰ opens the Session Sheet. What follows is the run sheet as built.
+
 Front desk › **Activities** (`activities.index`, after Transfers, with the Facilities feature), one date at a time with the same date bar as Transfers.
 
 ```
@@ -46,7 +48,7 @@ Time         Activity                   Booked         Guide          Boat
 20:00–22:00  Night Walk  Other time      4 / 20 people [Rosli ▾]      [Not set ▾]                 ☑
 ```
 
-- **Rows** (`ActivityRunSheet`): every session of each available Person facility (planned: `kind = activity`, see [Activities and facilities](07-activities.md#front-desk--activities)), and every other time a Tentative or Confirmed booking of a Person facility takes ("Other time"). By facility order, then start time. Item facilities (halls, kayaks) are left out.
+- **Rows** (`ActivityRunSheet`): every session of each available Person facility (planned: `kind = activity`, see [Activity Calendar](07-activities.md#day-view)), and every other time a Tentative or Confirmed booking of a Person facility takes ("Other time"). By facility order, then start time. Item facilities (halls, kayaks) are left out.
 - **Booked** sums the Tentative and Confirmed quantities against How many, in `warning` when over. When the boat's seats are fewer than the people booked, "Boat seats 10" shows in `warning` under it.
 - **Guide** and **Boat** are Selects with **Not set**, the available guides or boats, and the current pick if it was turned off since. A change saves at once with an optimistic update (`AssignFacilitySlotCrew`).
 - The list icon opens the [Facility bookings report](05-timeline-and-report.md#facility-bookings-report) for that facility and date. That report is the participant list: each section heading ends with "Guide: Jamil · Boat: Kingfisher" when set, on screen and in the PDF, and the Dietary remarks column is on by default.

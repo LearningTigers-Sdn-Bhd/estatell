@@ -47,14 +47,14 @@ Pennant feature `Facilities` (`App\Features\Facilities`, `#[Name('facilities')]`
 
 ## Files
 
-| File                                                     | Covers                                                                   |
-| -------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [Facility settings](02-facility-settings.md)             | `facilities`, Item and Person, the price, the settings page              |
-| [Events and event folios](03-events-and-event-folios.md) | `events`, the event folio, the Events list and the event page            |
-| [Facility bookings](04-facility-bookings.md)             | `facility_bookings`, the clash check, Charge to, posting, the Sheet      |
-| [Timeline and report](05-timeline-and-report.md)         | The Facilities section on the Timeline View and the report               |
-| [Guides and boats](06-guides-and-boats.md)               | Guides and boats, a guide and boat per session, the Activities run sheet |
-| [Activities and facilities](07-activities.md)            | `kind`, Settings › Activities, and the split on the front desk pages     |
+| File                                                     | Covers                                                                     |
+| -------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Facility settings](02-facility-settings.md)             | `facilities`, Item and Person, the price, the settings page                |
+| [Events and event folios](03-events-and-event-folios.md) | `events`, the event folio, the Events list and the event page              |
+| [Facility bookings](04-facility-bookings.md)             | `facility_bookings`, the clash check, Charge to, posting, the Sheet        |
+| [Timeline and report](05-timeline-and-report.md)         | The Facilities section on the Timeline View and the report                 |
+| [Guides and boats](06-guides-and-boats.md)               | Guides and boats, a guide and boat per session, the Activities run sheet   |
+| [Activities and facilities](07-activities.md)            | `kind`, Settings › Activities, Needs guide and boat, the Activity Calendar |
 
 ## Permissions
 
