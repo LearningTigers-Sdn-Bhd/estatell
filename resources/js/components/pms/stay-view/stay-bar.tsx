@@ -9,18 +9,10 @@ import { barBox, type Bar } from './project-bars';
 import type { EdgeHandles } from './resize-target';
 import { isUnassignedRow } from './unassigned-lane';
 import type { StayDragData } from './use-timeline-drag';
+import { TONE_BAR_CLASSES } from '@/components/pms/tone-bar';
 
 type Stay = App.Data.StayView.StayData;
 type Room = App.Data.StayView.RoomRowData;
-
-/** The border and the tint of each tone. The tint is a layer over a solid background, so the grid does not show through. */
-const TONE_CLASSES: Record<App.Enums.Tone, { border: string; tint: string }> = {
-    neutral: { border: 'border-border', tint: 'bg-muted' },
-    info: { border: 'border-info', tint: 'bg-info/15' },
-    success: { border: 'border-success', tint: 'bg-success/15' },
-    warning: { border: 'border-warning', tint: 'bg-warning/15' },
-    danger: { border: 'border-destructive', tint: 'bg-destructive/15' },
-};
 
 /** The words a screen reader reads for a stay bar. */
 export function stayLabel(stay: Stay, bar: Bar, dates: string[]): string {
@@ -73,7 +65,7 @@ export function StayBar({
     onOpen: (unitId: number) => void;
 }) {
     const grouped = stay.groupName !== null;
-    const tone = TONE_CLASSES[stay.status.tone];
+    const tone = TONE_BAR_CLASSES[stay.status.tone];
     const { listeners, setNodeRef, isDragging } = useDraggable({
         id: bar.id,
         data: { kind: 'move', stay } satisfies StayDragData,

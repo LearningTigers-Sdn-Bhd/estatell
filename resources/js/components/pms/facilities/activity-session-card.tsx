@@ -1,5 +1,6 @@
 import { Package, TriangleAlert, Users } from 'lucide-react';
 import type { CrewItem } from '@/components/pms/facilities/activity-crew-cell';
+import { TONE_BAR_CLASSES } from '@/components/pms/tone-bar';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
@@ -34,9 +35,27 @@ export function sessionWarnings(slot: Slot): string[] {
 }
 
 /**
+ * The colour of a session card, as the Timeline's stay bars: `info` with bookings and places left, `warning` when full,
+ * `danger` when over How many. An empty session has none and stays a plain card.
+ */
+export function sessionTone(
+    slot: Pick<Slot, 'booked' | 'bookings' | 'capacity'>,
+): App.Enums.Tone | null {
+    if (slot.booked > slot.capacity) {
+        return 'danger';
+    }
+
+    if (slot.booked > 0 && slot.booked === slot.capacity) {
+        return 'warning';
+    }
+
+    return slot.bookings > 0 ? 'info' : null;
+}
+
+/**
  * One session on the Activity Calendar's Week view: the activity, its times, the places booked against How many, the
- * guide and boat, and the warnings. A button that opens the Session Sheet. See
- * docs/33-facilities/07-activities.md#week-view.
+ * guide and boat, and the warnings. A button that opens the Session Sheet. A session with bookings takes the Timeline
+ * bar look of its `sessionTone()`: a 4px left border and a tint. See docs/33-facilities/07-activities.md#week-view.
  */
 export function ActivitySessionCard({
     slot,
@@ -53,10 +72,13 @@ export function ActivitySessionCard({
     const full = slot.booked === slot.capacity;
     const crew = [
         guides.find((guide) => guide.id === slot.guideId)?.label,
-        boats.find((boat) => boat.id === slot.boatId)?.label.split(' · ')[0],
+        // The boat's label is "Kingfisher (10 seats)": the card shows the name only.
+        boats.find((boat) => boat.id === slot.boatId)?.label.split(' (')[0],
     ].filter(Boolean);
     const warnings = sessionWarnings(slot);
     const UnitIcon = slot.bookedBy === 'person' ? Users : Package;
+    const tone = sessionTone(slot);
+    const toneClasses = tone === null ? null : TONE_BAR_CLASSES[tone];
 
     return (
         <button
@@ -64,10 +86,17 @@ export function ActivitySessionCard({
             onClick={onOpen}
             aria-label={`${slot.facility}, ${dayLabel(slot.date)} ${slot.startsAt}, ${slot.booked} of ${slot.capacity} ${slot.unit}${warnings.length > 0 ? `, ${warnings.join(', ')}` : ''}`}
             className={cn(
-                'flex w-full flex-col gap-0.5 rounded-lg border bg-card p-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
+                'relative isolate flex w-full flex-col gap-0.5 overflow-hidden rounded-lg border bg-card p-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
+                toneClasses && ['border-l-4 bg-background', toneClasses.border],
                 slot.bookings === 0 && 'text-muted-foreground',
             )}
         >
+            {toneClasses && (
+                <span
+                    aria-hidden
+                    className={cn('absolute inset-0 -z-10', toneClasses.tint)}
+                />
+            )}
             <span className="font-medium break-words text-foreground">
                 {slot.facility}
             </span>
