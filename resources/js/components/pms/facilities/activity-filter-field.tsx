@@ -15,7 +15,7 @@ type Activity = App.Data.Facilities.ActivityFilterOptionData;
 /**
  * The Activity Calendar's activity filter: the shown activities as chips in an input group, with **Add** at the end to
  * open the picker Sheet. ✕ on a chip hides that activity at once; the last chip has none, so something always shows.
- * With nothing hidden the field reads "All activities". See docs/33-facilities/07-activities.md#activity-filter.
+ * With nothing hidden the field reads "All activities". Unavailable activities are never chips: they cannot be hidden. See docs/33-facilities/07-activities.md#activity-filter.
  */
 export function ActivityFilterField({
     activities,
@@ -27,10 +27,9 @@ export function ActivityFilterField({
     onHiddenChange: (hidden: number[]) => void;
 }) {
     const [picking, setPicking] = useState(false);
-    const allIds = activities.map((activity) => activity.id);
-    const shown = activities.filter(
-        (activity) => !hidden.includes(activity.id),
-    );
+    const available = activities.filter((activity) => activity.available);
+    const allIds = available.map((activity) => activity.id);
+    const shown = available.filter((activity) => !hidden.includes(activity.id));
 
     return (
         <div className="flex flex-col gap-1.5">

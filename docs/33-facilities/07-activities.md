@@ -119,7 +119,7 @@ Activities
 2 activities hidden · Show all
 ```
 
-- Under the header, shown when the property has more than one activity (`ActivityFilterField`). An input group holds the **shown** activities as chips, with **+ Add** as its end addon. With nothing hidden it reads "All activities".
+- Under the header, shown when the property has more than one available activity (`ActivityFilterField`). An input group holds the **shown** activities as chips, with **+ Add** as its end addon. With nothing hidden it reads "All activities".
 - **✕ on a chip** hides that activity at once. The last chip has no ✕, so something always shows.
 - Under the field, while something is hidden: "2 activities hidden · Show all".
 - **+ Add** opens the picker (`ActivityPickerSheet`), a Sheet from the right like Bookinglayer's Inventory panel, without its type, category, tag, location and sort filters (every row is an activity of one property):
@@ -141,6 +141,7 @@ Activities
 ```
 
 - **Activity**: the name, and for an activity turned off an outline badge with the `CircleOff` icon and "Unavailable" (neutral, not a warning).
+- **An unavailable activity cannot be ticked** (muted row, disabled tick). It has no sessions on the calendar, and its live bookings always show, so it is never hidden, never a chip and not counted in "2 of 9 shown" (decided by the owner on 2026-12-01). The field shows only when the property has more than one available activity.
 - **Sessions**: the start times as outline badges, at most three, then a **+N** badge whose tooltip lists the rest, the same as the Sessions column on Settings › Activities. "Any time" when there are none. Start–end ranges were tried and dropped: too long (decided by the owner on 2026-12-01).
 - A tick **applies at once** and the calendar updates behind the Sheet; **Done** only closes it. Clicking a row toggles it. The header tick shows or hides the rows that match the search. A change that would hide every activity is refused (the last ticked row is disabled: "At least one activity shows.").
 - **Search** matches every word of the name, in any order, ignoring case.

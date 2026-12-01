@@ -82,7 +82,8 @@ function SessionTimes({ sessions }: { sessions: Activity['sessions'] }) {
  * The Activity Calendar's activity picker: every activity in a table with a tick, its availability and its session start times.
  * A tick applies at once and the calendar updates behind the Sheet; nothing goes to the server. A change that would
  * hide every activity is refused, so the last ticked row cannot be cleared. Clicking a row toggles it, and the header
- * tick covers the rows that match the search. See docs/33-facilities/07-activities.md#activity-filter.
+ * tick covers the rows that match the search. An unavailable activity cannot be ticked: it has no sessions, and its
+ * live bookings always show, so it is never part of the filter. See docs/33-facilities/07-activities.md#activity-filter.
  */
 export function ActivityPickerSheet({
     open,
@@ -98,13 +99,17 @@ export function ActivityPickerSheet({
     onHiddenChange: (hidden: number[]) => void;
 }) {
     const [search, setSearch] = useState('');
-    const allIds = activities.map((activity) => activity.id);
+    const available = activities.filter((activity) => activity.available);
+    const allIds = available.map((activity) => activity.id);
     const rows = activities.filter((activity) =>
         matchesSearch(activity.name, search),
     );
-    const rowIds = rows.map((activity) => activity.id);
+    const rowIds = rows
+        .filter((activity) => activity.available)
+        .map((activity) => activity.id);
     const shownRows = rowIds.filter((id) => !hidden.includes(id));
-    const allRowsShown = rows.length > 0 && shownRows.length === rows.length;
+    const allRowsShown =
+        rowIds.length > 0 && shownRows.length === rowIds.length;
     const change = (changed: number[], show: boolean) => {
         const next = hiddenAfter(allIds, hidden, changed, show);
 
@@ -157,7 +162,7 @@ export function ActivityPickerSheet({
                                                 !allRowsShown
                                             }
                                             disabled={
-                                                rows.length === 0 ||
+                                                rowIds.length === 0 ||
                                                 headerBlocked
                                             }
                                             onCheckedChange={() =>
@@ -181,15 +186,18 @@ export function ActivityPickerSheet({
                                     </TableRow>
                                 )}
                                 {rows.map((activity) => {
-                                    const shown = !hidden.includes(activity.id);
+                                    const shown =
+                                        activity.available &&
+                                        !hidden.includes(activity.id);
                                     const locked =
-                                        shown &&
-                                        hiddenAfter(
-                                            allIds,
-                                            hidden,
-                                            [activity.id],
-                                            false,
-                                        ) === null;
+                                        !activity.available ||
+                                        (shown &&
+                                            hiddenAfter(
+                                                allIds,
+                                                hidden,
+                                                [activity.id],
+                                                false,
+                                            ) === null);
 
                                     return (
                                         <TableRow
@@ -197,7 +205,11 @@ export function ActivityPickerSheet({
                                             data-state={
                                                 shown ? 'selected' : undefined
                                             }
-                                            className="cursor-pointer"
+                                            className={
+                                                activity.available
+                                                    ? 'cursor-pointer'
+                                                    : 'text-muted-foreground'
+                                            }
                                             onClick={() =>
                                                 !locked &&
                                                 change([activity.id], !shown)
@@ -213,9 +225,11 @@ export function ActivityPickerSheet({
                                                     checked={shown}
                                                     disabled={locked}
                                                     title={
-                                                        locked
-                                                            ? 'At least one activity shows.'
-                                                            : undefined
+                                                        !activity.available
+                                                            ? 'Unavailable: it has no sessions, and its bookings always show.'
+                                                            : locked
+                                                              ? 'At least one activity shows.'
+                                                              : undefined
                                                     }
                                                     onCheckedChange={(
                                                         checked,
@@ -252,8 +266,8 @@ export function ActivityPickerSheet({
                         </Table>
                     </div>
                     <p className="text-sm text-muted-foreground tabular-nums">
-                        {activities.length - hidden.length} of{' '}
-                        {activities.length} shown
+                        {available.length - hidden.length} of {available.length}{' '}
+                        shown
                     </p>
                 </div>
 

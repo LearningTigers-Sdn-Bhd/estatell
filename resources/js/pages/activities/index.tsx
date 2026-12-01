@@ -126,10 +126,11 @@ export default function ActivityCalendar({
         active: boat.active,
     }));
     const [storedHidden, setHidden] = useHiddenActivities();
-    const hidden = knownHidden(
-        activities.map((activity) => activity.id),
-        storedHidden,
-    );
+    const availableIds = activities
+        .filter((activity) => activity.available)
+        .map((activity) => activity.id);
+    // Only available activities can be hidden: an unavailable one shows only its live bookings, which always show.
+    const hidden = knownHidden(availableIds, storedHidden);
     const visible = slots.filter((slot) => !hidden.includes(slot.facilityId));
     const daySlots = visible.filter((slot) => slot.date === date);
     const shown = view === 'day' ? daySlots : visible;
@@ -293,7 +294,7 @@ export default function ActivityCalendar({
                     }
                 />
 
-                {activities.length > 1 && (
+                {availableIds.length > 1 && (
                     <ActivityFilterField
                         activities={activities}
                         hidden={hidden}
