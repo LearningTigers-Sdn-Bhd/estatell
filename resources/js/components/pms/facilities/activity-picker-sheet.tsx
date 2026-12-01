@@ -36,18 +36,16 @@ import {
 
 type Activity = App.Data.Facilities.ActivityFilterOptionData;
 
-/** How many sessions show before the rest fold into +N. */
-const SHOWN_SESSIONS = 2;
+/** How many session times show before the rest fold into +N, as on Settings › Activities. */
+const SHOWN_SESSIONS = 3;
 
-/** An activity's sessions as start–end outline badges, at most two, then +N with the rest in a tooltip. */
-function SessionRanges({ sessions }: { sessions: Activity['sessions'] }) {
+/** An activity's session start times as outline badges, at most three, then +N with the rest in a tooltip. */
+function SessionTimes({ sessions }: { sessions: Activity['sessions'] }) {
     if (sessions.length === 0) {
         return <span className="text-muted-foreground">Any time</span>;
     }
 
-    const ranges = sessions.map(
-        (session) => `${session.startsAt}–${session.endsAt}`,
-    );
+    const ranges = sessions.map((session) => session.startsAt);
     const hidden = ranges.slice(SHOWN_SESSIONS);
 
     return (
@@ -81,7 +79,7 @@ function SessionRanges({ sessions }: { sessions: Activity['sessions'] }) {
 }
 
 /**
- * The Activity Calendar's activity picker: every activity in a table with a tick, its availability and its sessions.
+ * The Activity Calendar's activity picker: every activity in a table with a tick, its availability and its session start times.
  * A tick applies at once and the calendar updates behind the Sheet; nothing goes to the server. A change that would
  * hide every activity is refused, so the last ticked row cannot be cleared. Clicking a row toggles it, and the header
  * tick covers the rows that match the search. See docs/33-facilities/07-activities.md#activity-filter.
@@ -243,7 +241,7 @@ export function ActivityPickerSheet({
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                <SessionRanges
+                                                <SessionTimes
                                                     sessions={activity.sessions}
                                                 />
                                             </TableCell>

@@ -130,10 +130,9 @@ Activities
 │ ┌───┬───────────────────────────────────┬────────────────────┐│
 │ │ ☑ │ Activity                          │ Sessions           ││
 │ ├───┼───────────────────────────────────┼────────────────────┤│
-│ │ ☑ │ River Safari                      │ 06:00–08:00        ││
-│ │   │                                   │ 16:00–18:00        ││
-│ │ ☐ │ Labuk Bay Proboscis [⊘ Unavailable]│ 11:00–12:00       ││
-│ │ ☐ │ Public onsen                      │ 06:00–06:30 … +30  ││
+│ │ ☑ │ River Safari                      │ 06:00  16:00       ││
+│ │ ☐ │ Labuk Bay Proboscis [⊘ Unavailable]│ 11:00              ││
+│ │ ☐ │ Public onsen                      │ 06:00 06:30 07:00 +29││
 │ │ ☐ │ Private boat                      │ Any time           ││
 │ └───┴───────────────────────────────────┴────────────────────┘│
 │ 2 of 9 shown                                                  │
@@ -142,7 +141,7 @@ Activities
 ```
 
 - **Activity**: the name, and for an activity turned off an outline badge with the `CircleOff` icon and "Unavailable" (neutral, not a warning).
-- **Sessions**: start–end outline badges, at most two, then a **+N** badge whose tooltip lists the rest, like the Sessions column on Settings › Activities. "Any time" when there are none.
+- **Sessions**: the start times as outline badges, at most three, then a **+N** badge whose tooltip lists the rest, the same as the Sessions column on Settings › Activities. "Any time" when there are none. Start–end ranges were tried and dropped: too long (decided by the owner on 2026-12-01).
 - A tick **applies at once** and the calendar updates behind the Sheet; **Done** only closes it. Clicking a row toggles it. The header tick shows or hides the rows that match the search. A change that would hide every activity is refused (the last ticked row is disabled: "At least one activity shows.").
 - **Search** matches every word of the name, in any order, ignoring case.
 - The list is the `activities` prop (`ActivityFilterOptionData`: id, name, available, sessions): every activity in settings order, with or without sessions, in one eager-loaded query.
