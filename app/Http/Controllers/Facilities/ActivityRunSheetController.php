@@ -19,14 +19,18 @@ use App\Services\Facilities\ActivitySessionBookings;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The Activity Calendar's Day view: every activity session of one date with its places taken, and the guide and boat
- * of each. See docs/33-facilities/07-activities.md#day-view.
+ * The Activity Calendar: every activity session of the week (Monday to Sunday) that holds `?date=`, with its places
+ * taken and its guide and boat. The page shows them as the Week view, or as the Day view of `date` with `?view=day`;
+ * both views of a week use the same data, so switching between them, or between its days, makes no request.
+ * See docs/33-facilities/07-activities.md#activity-calendar.
  */
 class ActivityRunSheetController extends Controller
 {
@@ -36,14 +40,23 @@ class ActivityRunSheetController extends Controller
      */
     public function index(Request $request, Property $property, ActivityRunSheet $runSheet, ActivitySessionBookings $sessionBookings, CurrentBusinessDate $businessDate, PropertyToday $today): Response
     {
-        $validated = $request->validate(['date' => ['nullable', 'date_format:Y-m-d'], 'session' => ['nullable', 'string', 'max:40']]);
+        $validated = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'view' => ['nullable', Rule::in(['day', 'week'])],
+            'session' => ['nullable', 'string', 'max:40'],
+        ]);
         $businessDay = $businessDate->date($property) ?? $today->date($property);
         $date = isset($validated['date']) ? CarbonImmutable::createFromFormat('Y-m-d', $validated['date'])->startOfDay() : $businessDay;
+        $from = $date->startOfWeek(CarbonInterface::MONDAY);
+        $to = $from->addDays(6);
 
         return Inertia::render('activities/index', [
             'date' => $date->toDateString(),
+            'view' => $validated['view'] ?? 'week',
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
             'today' => $businessDay->toDateString(),
-            'slots' => $runSheet->slots($property, $date),
+            'slots' => $runSheet->slots($property, $from, $to),
             'canAssign' => $request->user()->can(PermissionEnum::FacilitiesBook->value),
             'canViewList' => $request->user()->can(PermissionEnum::ReportsView->value),
             'canViewReservations' => $request->user()->can(PermissionEnum::ReservationsView->value),

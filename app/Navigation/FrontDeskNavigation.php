@@ -46,6 +46,12 @@ class FrontDeskNavigation
                     icon: 'door-open',
                     active: request()->routeIs('front-desk.rooms'),
                 ) : null,
+                $user->can(PermissionEnum::FrontDeskView->value) && Feature::for($property)->active(Facilities::class) && $property->facilities()->where('kind', FacilityKind::Activity)->exists() ? new NavItemData(
+                    title: __('Activity Calendar'),
+                    href: route('activities.index', ['property' => $property->code], absolute: false),
+                    icon: 'calendar-range',
+                    active: request()->routeIs('activities.*'),
+                ) : null,
             ]))),
             new NavGroupData(label: __('Rooms'), items: array_values(array_filter([
                 $user->can(PermissionEnum::RoomsBlock->value) ? new NavItemData(
@@ -71,12 +77,6 @@ class FrontDeskNavigation
                     href: route('transfers.index', ['property' => $property->code], absolute: false),
                     icon: 'bus',
                     active: request()->routeIs('transfers.*'),
-                ) : null,
-                $user->can(PermissionEnum::FrontDeskView->value) && Feature::for($property)->active(Facilities::class) && $property->facilities()->where('kind', FacilityKind::Activity)->exists() ? new NavItemData(
-                    title: __('Activities'),
-                    href: route('activities.index', ['property' => $property->code], absolute: false),
-                    icon: 'tent',
-                    active: request()->routeIs('activities.*'),
                 ) : null,
                 $user->can(PermissionEnum::ReportsView->value) ? new NavItemData(
                     title: __('House status'),

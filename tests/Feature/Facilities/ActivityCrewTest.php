@@ -111,7 +111,7 @@ test('the run sheet lists every session of the activities and the other booked t
         ->where('canAssign', true)
         ->has('guides', 1)
         ->has('boats', 1)
-        ->where('slots', fn ($slots) => collect($slots)->map(fn ($slot) => [$slot['facility'], $slot['startsAt'], $slot['endsAt'], $slot['booked'], $slot['bookings'], $slot['isSession']])->all() === [
+        ->where('slots', fn ($slots) => collect($slots)->where('date', '2026-10-15')->values()->map(fn ($slot) => [$slot['facility'], $slot['startsAt'], $slot['endsAt'], $slot['booked'], $slot['bookings'], $slot['isSession']])->all() === [
             ['River Safari', '06:00', '08:00', 11, 2, true],
             ['River Safari', '16:00', '18:00', 0, 0, true],
             ['Night Walk', '20:00', '22:00', 4, 1, false],
@@ -132,8 +132,8 @@ test('staff pick the guide and boat of a session, and the participant list names
         ->and(Activity::query()->where('event', 'facility.slot_crew_assigned')->count())->toBe(1);
 
     $this->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-15']))->assertInertia(fn (Assert $page) => $page
-        ->where('slots.0.guideId', $setup['guide']->id)
-        ->where('slots.0.boatSeats', 10));
+        ->where('slots', fn ($slots) => collect($slots)->firstWhere(fn ($slot) => $slot['date'] === '2026-10-15' && $slot['startsAt'] === '06:00')['guideId'] === $setup['guide']->id
+            && collect($slots)->firstWhere(fn ($slot) => $slot['date'] === '2026-10-15' && $slot['startsAt'] === '06:00')['boatSeats'] === 10));
 
     $report = ReportKey::FacilityBookings->report();
     $filters = new ReportFilters('2026-10-15', '2026-10-15');
@@ -222,7 +222,7 @@ test('the run sheet lists activities by kind, with their crew needs, and leaves 
     FacilitySession::factory()->for($onsen)->create(['starts_at' => '17:00', 'ends_at' => '18:00']);
 
     $this->actingAs($setup['owner'])->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-15']))->assertInertia(fn (Assert $page) => $page
-        ->where('slots', fn ($slots) => collect($slots)->map(fn ($slot) => [$slot['facility'], $slot['date'], $slot['startsAt'], $slot['unit'], $slot['needsGuide'], $slot['needsBoat']])->all() === [
+        ->where('slots', fn ($slots) => collect($slots)->where('date', '2026-10-15')->values()->map(fn ($slot) => [$slot['facility'], $slot['date'], $slot['startsAt'], $slot['unit'], $slot['needsGuide'], $slot['needsBoat']])->all() === [
             ['River Safari', '2026-10-15', '06:00', 'people', true, true],
             ['River Safari', '2026-10-15', '16:00', 'people', true, true],
             ['Private boat', '2026-10-15', '10:00', 'items', false, false],
@@ -272,19 +272,41 @@ test('a facility gets no guide or boat, even at a booked time', function () {
         ->and(Activity::query()->where('event', 'facility.slot_crew_assigned')->count())->toBe(0);
 });
 
-test('the Activities nav item shows only when the property has an activity, available or not', function () {
+test('the Activity Calendar nav item sits in Overview after Room View, only when the property has an activity', function () {
     $setup = activityCrewSetup();
     setPermissionsTeamId($setup['property']->id);
-    $titles = fn () => collect(app(FrontDeskNavigation::class)->groups($setup['property']->fresh(), $setup['owner']))
-        ->flatMap(fn ($group) => collect($group->items)->pluck('title'))
-        ->all();
+    $groups = fn () => collect(app(FrontDeskNavigation::class)->groups($setup['property']->fresh(), $setup['owner']))
+        ->mapWithKeys(fn ($group) => [$group->label => collect($group->items)->pluck('title')->all()]);
 
-    expect($titles())->toContain('Activities');
+    expect($groups()['Overview'])->toBe(['Dashboard', 'Timeline View', 'Room View', 'Activity Calendar'])
+        ->and($groups()['Rooms'])->not->toContain('Activities');
 
     $setup['safari']->update(['active' => false]);
     $setup['walk']->update(['kind' => 'facility']);
-    expect($titles())->toContain('Activities');
+    expect($groups()['Overview'])->toContain('Activity Calendar');
 
     $setup['safari']->update(['kind' => 'facility']);
-    expect($titles())->not->toContain('Activities');
+    expect($groups()['Overview'])->not->toContain('Activity Calendar');
+});
+
+test('the calendar loads the Monday to Sunday week that holds the date, in Week or Day view', function () {
+    $setup = activityCrewSetup();
+    activityCrewBooking($setup, $setup['walk'], ['starts_at' => '20:00', 'ends_at' => '22:00', 'booking_date' => '2026-10-18']);
+    activityCrewBooking($setup, $setup['walk'], ['starts_at' => '20:00', 'ends_at' => '22:00', 'booking_date' => '2026-10-19']);
+    $this->actingAs($setup['owner']);
+
+    $this->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-15']))->assertInertia(fn (Assert $page) => $page
+        ->component('activities/index')
+        ->where('view', 'week')
+        ->where('from', '2026-10-12')
+        ->where('to', '2026-10-18')
+        ->where('slots', fn ($slots) => collect($slots)->pluck('date')->unique()->values()->all() === ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18']
+            && collect($slots)->where('facility', 'Night Walk')->pluck('date')->all() === ['2026-10-18']));
+
+    $this->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-18', 'view' => 'day']))->assertInertia(fn (Assert $page) => $page
+        ->where('view', 'day')
+        ->where('date', '2026-10-18')
+        ->where('from', '2026-10-12'));
+
+    $this->get(route('activities.index', [$setup['property']->code, 'view' => 'month']))->assertSessionHasErrors('view');
 });

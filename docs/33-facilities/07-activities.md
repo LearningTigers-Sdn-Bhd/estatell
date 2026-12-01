@@ -103,6 +103,12 @@ The facility page header gets a ⋯ menu with **Move to Activities** (on a facil
 
 Front desk › Overview › **Activity Calendar** (`activities.index`, icon `calendar-range` from lucide, added to the icon map in `lib/navigation.ts`). It replaces the Front desk › Activities run sheet and moves from the Rooms group to Overview, after Room View. The nav item shows only when the property has an activity ([Decided 6](#decided)).
 
+> **Built** 2026-12-01 (`feat(facilities): add the Activity Calendar week view`).
+
+- **One week of data.** The server always sends the Monday-to-Sunday week that holds `?date=` (props `from`, `to`, `slots`), whatever the view. Switching Day and Week, or moving to a day inside the week, is a client-side visit (`router.replace`) with no request; moving to another week asks the server.
+- **Archetype**: a Board (a `PageHeader`, a toolbar and a grid of cards), not the Grid calendar's `pms/grid` engine, whose rows all have one fixed height. Stacked cards need rows that grow.
+- The week starts on Monday. The property has no week-start setting.
+
 ### Week view
 
 ```
@@ -126,7 +132,7 @@ Activity sessions of the week. Click a session to see who is going.
       └──────────────────┘ └──────────────────┘
 ```
 
-- **Days**: seven columns, Monday to Sunday. `?date=` is any day of the week; the page shows the week that holds it. ‹ and › move one week. The date picker picks any day. Today's column header is marked.
+- **Days**: seven columns, Monday to Sunday. `?date=` is any day of the week; the page shows the week that holds it. ‹ and › move one week, and the range ("30 Nov – 6 Dec 2026") shows between them. **Today** shows when the business date is in another week. Today's column header is marked and its cells tinted. To pick any date, switch to Day and use its date picker.
 - **Rows**: one row per start time that has a session or an other-time booking in the week, in time order. Hours with nothing are left out, so a gap between 11:00 and 16:00 takes no space.
 - **Cards**: sessions that start at the same time in one day **stack** in the cell, full width, in facility order. A card never shrinks to share the width, so names stay readable. The row is as tall as its fullest cell.
 - **A card** shows the activity, the times, **booked / How many** with the unit, the guide and boat names when set, and the warnings below. The booked count is in `warning` when over How many; "Full" shows when it is exactly How many.
@@ -153,10 +159,10 @@ Activity Calendar                         [Day | Week]   [‹] [01 Dec 2026] [�
 - The run sheet table from [Guides and boats](06-guides-and-boats.md#activities-run-sheet), by `kind = activity` in place of `booked_by = Person`. An Item activity (a private boat per boat) now shows too, with "items" in Booked.
 - The **Guide** Select shows only on an activity that needs a guide; other rows show "—", or the guide's name when one was picked before Needs a guide was turned off. The same for **Boat**. A column hides when no session of the day needs it or has a pick.
 - `AssignFacilitySlotCrew` refuses a facility as `no_slot`.
-- Built 2026-12-01 (`feat(facilities): build the run sheet from activities`). Until the week view, the page keeps the title Activities in the Rooms group.
+- Built 2026-12-01 (`feat(facilities): build the run sheet from activities`); its table is `ActivityDayTable`. ‹ and › move one day, and the date picker picks any date.
 - ☰ opens the [Session Sheet](#session-sheet) in place of the Facility bookings report, on every row, an empty session too.
 - Empty state: "No activity sessions on this day. Add sessions in Settings › Activities, or book one for a guest."
-- `?view=day` picks Day; no value is Week. Switching keeps the date.
+- `?view=day` picks Day; no value (or `week`) is Week. Switching keeps the date.
 
 ### Session Sheet
 
