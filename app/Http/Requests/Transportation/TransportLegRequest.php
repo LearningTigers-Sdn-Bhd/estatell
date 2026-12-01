@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 /**
  * Set one leg from the reservation's Transport tab or the Units tab. The mode and direction come from the URL. Only the
  * shape is checked here; `SetTransportLeg` checks the unit, the route, the departure and the time, and refuses with a
- * code. See docs/24-transportation/07-transportation.md#transport-tab.
+ * code. See docs/24-transportation/06-legs.md#transport-tab.
  */
 class TransportLegRequest extends FormRequest
 {

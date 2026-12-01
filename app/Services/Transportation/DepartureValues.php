@@ -8,7 +8,7 @@ use App\Models\TransportVehicle;
 /**
  * A departure's effective seats, fare and default vehicle: its own value, else its route's. No screen or Action reads
  * those departure columns by hand. Load `route` (and `defaultBoat`, `route.defaultVehicle` for the vehicle) on lists.
- * See docs/24-transportation/07-transportation.md#data-model.
+ * See docs/24-transportation/02-data-model.md#tables.
  */
 class DepartureValues
 {

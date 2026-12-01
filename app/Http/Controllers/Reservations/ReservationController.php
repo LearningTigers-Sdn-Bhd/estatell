@@ -317,7 +317,7 @@ class ReservationController extends Controller
 
     /**
      * Reservation page, Transport tab: a row per unit, mode and direction in travel order, and the routes for the leg
-     * Dialog. See docs/24-transportation/07-transportation.md#transport-tab.
+     * Dialog. See docs/24-transportation/06-legs.md#transport-tab.
      */
     public function transport(Request $request, Property $property, Reservation $reservation, ReservationTransport $reservationTransport): Response
     {

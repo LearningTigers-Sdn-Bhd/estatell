@@ -15,7 +15,7 @@ class PlaceTransferOnRun
      * when there is none. With neither a vehicle nor a driver the transfer is on no run. A run left with no transfer is
      * removed. Called inside the transfer Actions' transaction, after the transfer's route, time or dates changed or
      * staff picked a vehicle or driver. Picks are checked by the caller.
-     * See docs/24-transportation/06-land-transfers.md#vans-board.
+     * See docs/24-transportation/09-transfers-page.md#vans-board-tab.
      */
     public function __invoke(UnitTransportLeg $transfer, ?int $vehicleId, ?int $driverId): void
     {

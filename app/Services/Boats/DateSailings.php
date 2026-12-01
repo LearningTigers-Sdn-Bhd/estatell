@@ -20,7 +20,7 @@ use Illuminate\Support\Collection;
 /**
  * The sailings of departures on one date. A departure with no stored sailing runs as the timetable: one main sailing
  * with the default boat and crew, built in memory, so a normal day needs no rows. Reads only. See
- * docs/24-transportation/04-sailings.md#main-sailing.
+ * docs/24-transportation/07-runs.md#main-sailing.
  */
 class DateSailings
 {
@@ -177,7 +177,7 @@ class DateSailings
     }
 
     /**
-     * The boat jobs of the property on the date, by time, with their boat and crew. See docs/24-transportation/04-sailings.md#jobs.
+     * The boat jobs of the property on the date, by time, with their boat and crew. See docs/24-transportation/07-runs.md#jobs.
      *
      * @return Collection<int, TransportRun>
      */

@@ -8,7 +8,7 @@ use Spatie\LaravelData\Data;
 
 /**
  * One boat job on the Boat Trips board: a boat and crew going out without guests. `leavesAt` is `HH:MM`. The ids fill
- * the Edit Dialog; the names show in the row. `done` is the Done tick. See docs/24-transportation/04-sailings.md#jobs.
+ * the Edit Dialog; the names show in the row. `done` is the Done tick. See docs/24-transportation/07-runs.md#jobs.
  */
 class BoatJobData extends Data
 {

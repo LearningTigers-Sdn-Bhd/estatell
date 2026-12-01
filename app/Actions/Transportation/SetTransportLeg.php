@@ -32,7 +32,7 @@ class SetTransportLeg
      * The charge is synced only when the charge type, route or departure changes (`SyncLegCharge`); a charge refusal
      * rolls everything back. Logs `reservation.transport_leg_set`. The routes check `reservations.manage`; this checks
      * the mode is on for other callers (bookings, Add unit). Replaced `SetBoatTrip` and `SetUnitTransfer` in step 11.
-     * See docs/24-transportation/07-transportation.md#transport-tab.
+     * See docs/24-transportation/06-legs.md#transport-tab.
      */
     public function __invoke(?User $actor, ReservationUnit $unit, TransportLegData $data): TransportLegResult
     {

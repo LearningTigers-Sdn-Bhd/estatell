@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Legs and runs name their departure after the shared table: `boat_departure_id` becomes `transport_departure_id`.
- * Keys, indexes and CHECKs follow the column. See docs/24-transportation/07-transportation.md#data-model.
+ * Keys, indexes and CHECKs follow the column. See docs/24-transportation/02-data-model.md#tables.
  */
 return new class extends Migration
 {

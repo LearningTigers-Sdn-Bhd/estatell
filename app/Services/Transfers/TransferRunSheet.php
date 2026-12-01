@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * The run sheet of one date: every transfer in of units arriving that day and every transfer out of units leaving it,
  * for units that are Confirmed, CheckedIn or CheckedOut, sorted by pick-up time.
- * See docs/24-transportation/06-land-transfers.md#run-sheet.
+ * See docs/24-transportation/09-transfers-page.md#list-tab.
  */
 class TransferRunSheet
 {

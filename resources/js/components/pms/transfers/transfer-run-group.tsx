@@ -82,7 +82,7 @@ function guestName(row: Row): string {
  * One group of the Transfers List tab, built like a Boat Trips sailing: a two-line header (direction, times and route;
  * van and driver), the seats badge and the run's ⋯ menu, then one row per room with its note and Arrived or Left tick.
  * The No van yet group lists the transfers on no run, each with Put on a van. At phone width the rows become a card
- * list. See docs/24-transportation/06-land-transfers.md#run-sheet.
+ * list. See docs/24-transportation/09-transfers-page.md#list-tab.
  */
 export function TransferRunGroup({
     group,

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
  * Routes, and boat departures grouped under them. One boat route per property per pick-up point, whatever the direction
  * (Sand Bay: Terminal Feri Menumbok for Boat in, Terminal Labuan for Boat out). A departure with no pick-up point goes on
  * a "Main jetty" route. `boat_departures` and `boat_departure_crew` are renamed, so every id and reference stays.
- * See docs/24-transportation/07-transportation.md#data-migration.
+ * See docs/24-transportation/02-data-model.md#data-migration.
  */
 return new class extends Migration
 {

@@ -7,7 +7,7 @@ type Row = App.Data.Transfers.TransferRunRowData;
 
 /**
  * The Note of one Transfers row, edited in place as on Boat Trips: it saves when it loses focus or on Enter, and Escape
- * puts the old text back. Without `canEdit` it shows the text only. See docs/24-transportation/06-land-transfers.md#run-sheet.
+ * puts the old text back. Without `canEdit` it shows the text only. See docs/24-transportation/09-transfers-page.md#tick-and-note.
  */
 export function TransferNoteField({
     row,

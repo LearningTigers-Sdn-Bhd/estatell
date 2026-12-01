@@ -119,7 +119,7 @@ class BoatManifestReport implements HasPrintView, HasSections, HasTotals, Report
 
     /**
      * The boat jobs of the date for the spreadsheet, after the guest rows. Left out when rows are ticked (jobs have no
-     * tick box) and on the Boat in and Boat out tabs. See docs/24-transportation/03-boat-manifest.md#boat-jobs.
+     * tick box) and on the Boat in and Boat out tabs. See docs/24-transportation/10-manifests.md#boat-jobs.
      *
      * @param  list<int|string>|null  $rowKeys
      * @return list<BoatManifestRow>

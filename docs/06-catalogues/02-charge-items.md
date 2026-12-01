@@ -25,7 +25,7 @@ Each charge item **owns one charge transaction code**. The code gives the item i
 ## Enums
 
 - `ChargingUnit`: PerItem, PerNight, PerStay, PerGuestNight, PerGuest.
-- Item categories come from `TransactionCategory::chargeItemCases()`: FoodAndBeverage, Laundry, Minibar, Fee, Transport, Other. Transport marks a boat fare (see [Boat settings](../24-transportation/01-boat-settings.md#fares-tab)).
+- Item categories come from `TransactionCategory::chargeItemCases()`: FoodAndBeverage, Laundry, Minibar, Fee, Transport, Other. Transport marks a boat fare (see [Boat settings](../24-transportation/04-fares.md#fares-tab)).
 
 ## Starter items
 
@@ -81,7 +81,7 @@ A PerGuest or PerGuestNight item can charge children less than adults, by [age g
 
 - It needs a default amount (database CHECK). With **Enter when charging** the switch is disabled: "Set a fixed price first."
 - Turning it on or off never changes existing bookings.
-- On a fare that any boat departure uses, the switch is disabled with "Added by boat trips", because the boat trip adds it, and the request refuses `auto_add` on (see [Boat settings](../24-transportation/01-boat-settings.md#on-the-charge-items-page)).
+- On a fare that any boat departure uses, the switch is disabled with "Added by boat trips", because the boat trip adds it, and the request refuses `auto_add` on (see [Boat settings](../24-transportation/04-fares.md#on-the-charge-items-page)).
 - Where it applies is in [Add-ons](../12-reservations/04-add-ons.md#added-automatically).
 - **Also add to channel bookings** (`auto_add_channels`, default off) adds the item to OTA bookings too, for a fee the guest pays at the property, such as a jetty fee. It needs Add to every new booking (database CHECK): the switch is disabled until that is on, and turning that off turns it off. The list badge reads "Auto, channels too".
 

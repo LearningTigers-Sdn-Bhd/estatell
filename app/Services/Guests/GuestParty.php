@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
  * guide's participant list and the driver's transfer manifest. Each named guest shows the nationality code and the age
  * on the day, when known: "Hannah Müller (DE, 34) · Tom Lee (GB) · +1 not named". The primary guest of each room comes
  * first. When the rooms hold more people than they name, the rest is counted. A room with no named guest stands for
- * the booker. See docs/24-transportation/06-land-transfers.md#transfer-manifest.
+ * the booker. See docs/24-transportation/10-manifests.md#transfer-manifest.
  */
 class GuestParty
 {

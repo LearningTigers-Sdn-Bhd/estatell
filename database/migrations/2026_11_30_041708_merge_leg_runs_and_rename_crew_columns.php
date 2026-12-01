@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Every leg names its run in one column. A boat leg's `boat_sailing_id` moves into `transport_run_id` (null is still
  * the date's main sailing of its departure), and the crew tables name their columns after the shared tables. See
- * docs/24-transportation/07-transportation.md#data-model.
+ * docs/24-transportation/02-data-model.md#tables.
  */
 return new class extends Migration
 {

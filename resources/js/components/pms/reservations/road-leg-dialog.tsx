@@ -34,7 +34,7 @@ type Props = {
 /**
  * Set or remove one road leg (Transfer in or Transfer out) of a room from the Transport tab: the type, the route, the
  * pick-up time, and the optional flight, bags and note. "No transfer" removes it.
- * See docs/24-transportation/07-transportation.md#transport-tab.
+ * See docs/24-transportation/06-legs.md#transport-tab.
  */
 export function RoadLegDialog(props: Props) {
     return <RoadLegForm key={useFreshOnOpen(props.open)} {...props} />;

@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Boat sailings become runs: one real trip on one date, for boats now and vans next. The tables are renamed, so every id
- * and reference stays; each row gets the mode `boat`. See docs/24-transportation/07-transportation.md#data-migration.
+ * and reference stays; each row gets the mode `boat`. See docs/24-transportation/02-data-model.md#data-migration.
  */
 return new class extends Migration
 {

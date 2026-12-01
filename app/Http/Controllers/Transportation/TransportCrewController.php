@@ -15,7 +15,7 @@ use Inertia\Response;
 
 /**
  * Settings › Transportation › Crew: one list of skippers, boat crew and drivers. A person can drive in the morning and
- * crew a boat in the afternoon. See docs/24-transportation/07-transportation.md#settings.
+ * crew a boat in the afternoon. See docs/24-transportation/05-vehicles-crew.md#crew.
  */
 class TransportCrewController extends Controller
 {

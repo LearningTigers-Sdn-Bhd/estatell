@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * A boat or van of the property, picked for a run. Never deleted; turned off instead.
- * See docs/24-transportation/07-transportation.md#data-model.
+ * See docs/24-transportation/02-data-model.md#tables.
  *
  * @property int $id
  * @property int $property_id

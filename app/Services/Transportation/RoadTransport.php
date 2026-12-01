@@ -14,7 +14,7 @@ use App\Models\UnitTransportLeg;
 /**
  * Road legs (land transfers). A van does not set the unit's time. Every road leg has a route and a pick-up time; a leg
  * on a van run moves to the run of its new time with the same van and driver. A van run ends with its last leg.
- * See docs/24-transportation/06-land-transfers.md.
+ * See docs/24-transportation/06-legs.md.
  */
 class RoadTransport implements TransportStrategy
 {

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Counts the seats taken on departures for one date. A departure cancelled on the date is left out of both answers. Every guest takes a seat, children and infants included. A unit
  * takes seats while it holds inventory: Confirmed, CheckedIn and CheckedOut. Reads only. The limit of a departure on a date
- * is the total of its sailings' limits ([Seats](docs/24-transportation/04-sailings.md#seats)).
+ * is the total of its sailings' limits ([Seats](docs/24-transportation/07-runs.md#seats)).
  */
 class BoatSeats
 {

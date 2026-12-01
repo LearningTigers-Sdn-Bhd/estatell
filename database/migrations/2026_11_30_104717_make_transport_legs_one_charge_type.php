@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
  * where empty), and a charter leg takes the one boat route that serves its direction; with several it stays empty and
  * staff pick it. Road routes become two-way (`direction` dropped). A departure's seats, fare or default vehicle that
  * equals its route's is cleared, so it reads the route's. Add-ons are not touched, so no booking's charge changes.
- * See docs/24-transportation/07-transportation.md#data-migration.
+ * See docs/24-transportation/02-data-model.md#data-migration.
  */
 return new class extends Migration
 {

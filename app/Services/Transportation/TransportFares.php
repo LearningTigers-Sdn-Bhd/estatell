@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Reads the property's fares and where they are used. A fare is a Transport charge item charged per guest or once per
- * trip. Reads only; the Actions decide what to do with the answers. See docs/24-transportation/07-transportation.md#fares.
+ * trip. Reads only; the Actions decide what to do with the answers. See docs/24-transportation/04-fares.md.
  */
 class TransportFares
 {

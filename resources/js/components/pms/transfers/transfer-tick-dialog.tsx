@@ -23,7 +23,7 @@ export function transferTickWord(direction: string): string {
 /**
  * Asks before the tick of one Transfers row changes: "Mark 102 · Tan Wei Ling as arrived?", or "as not arrived?" for
  * Undo, as on Boat Trips. Confirming saves it with `transfers.set-tick`.
- * See docs/24-transportation/06-land-transfers.md#run-sheet.
+ * See docs/24-transportation/09-transfers-page.md#tick-and-note.
  */
 export function TransferTickDialog({
     ask,

@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Collection;
 /**
  * The reservation page Transport tab: a row per unit, mode and direction in travel order (in by road then boat, out by
  * boat then road), only for the modes the property uses, and the routes for the leg Dialog. A cancelled or no-show unit
- * shows only the legs it kept; a day use unit shows no boat rows. See docs/24-transportation/07-transportation.md#transport-tab.
+ * shows only the legs it kept; a day use unit shows no boat rows. See docs/24-transportation/06-legs.md#transport-tab.
  */
 class ReservationTransport
 {

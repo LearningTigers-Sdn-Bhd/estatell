@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
  * Road routes move into `transport_routes` (step 9b). An In and an Out route with the same place, minutes and both prices
  * become one two-way route named after the In route; any other route keeps its direction until step 11. Road legs'
  * `transfer_route_id` becomes `transport_route_id`. Routes get their prices, seats and default vehicle; a boat route takes
- * a value its departures all share, and the departures keep theirs. See docs/24-transportation/07-transportation.md#data-migration.
+ * a value its departures all share, and the departures keep theirs. See docs/24-transportation/02-data-model.md#data-migration.
  */
 return new class extends Migration
 {

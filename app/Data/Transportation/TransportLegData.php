@@ -17,7 +17,7 @@ use Spatie\LaravelData\Data;
  * - Boat private (charter): `routeId` (a boat route) and `time`. Boat own: `time`.
  * - Road: `routeId`, `time` (the pick-up time), `flightNumber` and `bags`.
  *
- * `time` is `H:i`. See docs/24-transportation/07-transportation.md#transport-tab.
+ * `time` is `H:i`. See docs/24-transportation/06-legs.md#transport-tab.
  */
 class TransportLegData extends Data
 {

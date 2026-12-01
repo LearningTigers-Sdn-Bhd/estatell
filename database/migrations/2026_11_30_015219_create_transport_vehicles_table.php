@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * One vehicles table for boats and vans. Boats keep their ids; vans get new ids and every reference follows.
- * See docs/24-transportation/07-transportation.md#data-migration.
+ * See docs/24-transportation/02-data-model.md#data-migration.
  */
 return new class extends Migration
 {

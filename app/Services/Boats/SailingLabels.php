@@ -6,7 +6,7 @@ use App\Enums\TransportMode;
 
 /**
  * The words that name a sailing, shared by the manifest page, its PDF and its spreadsheet (and the boats board later), so
- * they all name it the same way. Reads only. See docs/24-transportation/03-boat-manifest.md#boats-and-crew.
+ * they all name it the same way. Reads only. See docs/24-transportation/10-manifests.md#boats-and-crew.
  */
 class SailingLabels
 {

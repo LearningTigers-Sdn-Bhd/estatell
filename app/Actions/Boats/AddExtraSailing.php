@@ -25,7 +25,7 @@ class AddExtraSailing
      * Add an extra guest trip on a date: a sailing that is not on any departure. It needs a direction and both times
      * (Arrives after Leaves, `times_invalid`), and the pick-up point, boat and crew are optional. It has no fare, and its
      * seats are the boat's seats, else none. A date before the business date is read only (`date_closed`). Logs
-     * `boat_sailing.extra_added`. See docs/24-transportation/04-sailings.md.
+     * `boat_sailing.extra_added`. See docs/24-transportation/07-runs.md.
      */
     public function __invoke(User $actor, Property $property, CarbonImmutable $date, SailingData $data): SailingResult
     {

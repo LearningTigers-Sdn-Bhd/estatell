@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * What runs on one date: one boat, its crew and its time. A departure sailing (`transport_departure_id` set) is the departure
  * on that date; null times use the timetable. The main sailing is the departure's sailing on the date with the lowest id.
- * See docs/24-transportation/04-sailings.md.
+ * See docs/24-transportation/07-runs.md.
  *
  * @property int $id
  * @property int $property_id

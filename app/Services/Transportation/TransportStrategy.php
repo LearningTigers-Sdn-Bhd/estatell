@@ -10,7 +10,7 @@ use App\Models\UnitTransportLeg;
 
 /**
  * What differs between boat and road legs (Decision 9). `TransportMode::strategy()` picks the class. Reads only: the
- * leg Actions write what the plan says. See docs/24-transportation/07-transportation.md#strategy-classes.
+ * leg Actions write what the plan says. See docs/24-transportation/02-data-model.md#strategy-classes.
  */
 interface TransportStrategy
 {

@@ -23,7 +23,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The Boat Trips board: the boats of one date as groups, one per sailing, for the front desk. See docs/24-transportation/05-boats-board.md.
+ * The Boat Trips board: the boats of one date as groups, one per sailing, for the front desk. See docs/24-transportation/08-boat-trips-board.md.
  */
 class BoatBoardController extends Controller
 {

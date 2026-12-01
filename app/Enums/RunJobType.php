@@ -4,7 +4,7 @@ namespace App\Enums;
 
 /**
  * What a job run is for: a vehicle and crew going out without guests. A fixed list; Other with a note covers the rest.
- * See docs/24-transportation/04-sailings.md#jobs.
+ * See docs/24-transportation/07-runs.md#jobs.
  */
 enum RunJobType: string
 {

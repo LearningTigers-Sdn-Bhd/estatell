@@ -32,7 +32,7 @@ use Inertia\Response;
 /**
  * Front desk › Transfers: the run sheet of one date (List and Vans board tabs), van runs, and each transfer's Arrived or
  * Left tick and note. The page also gets the saved Transfer manifest layout for its Export menu and Columns Sheet.
- * See docs/24-transportation/06-land-transfers.md#run-sheet.
+ * See docs/24-transportation/09-transfers-page.md#list-tab.
  */
 class TransferRunSheetController extends Controller
 {
@@ -72,7 +72,7 @@ class TransferRunSheetController extends Controller
     }
 
     /**
-     * Put the picked transfers on one van run (Assign van on the run sheet). See docs/24-transportation/06-land-transfers.md#vans-board.
+     * Put the picked transfers on one van run (Assign van on the run sheet). See docs/24-transportation/09-transfers-page.md#vans-board-tab.
      */
     public function assignRun(Request $request, Property $property, AssignTransferRun $assignRun, TransferRefusals $refusals): RedirectResponse
     {

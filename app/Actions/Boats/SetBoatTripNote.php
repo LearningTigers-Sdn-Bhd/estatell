@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Sets the note of a trip from the Note field of the Boat Trips board. A blank note clears it. It keeps the tick, the
- * boat and the time. A note that does not change writes and logs nothing. See docs/24-transportation/05-boats-board.md#layout.
+ * boat and the time. A note that does not change writes and logs nothing. See docs/24-transportation/08-boat-trips-board.md#layout.
  */
 class SetBoatTripNote
 {

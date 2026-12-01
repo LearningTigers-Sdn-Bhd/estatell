@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
  * Ticks a transfer on the Transfers page: the guests of a Transfer in have arrived, or those of a Transfer out have
  * left. It records who ticked and when, and does not check anyone in or out. A transfer already in the wanted state is
  * not logged again. The boat trip tick (`SetBoatTripTick`) works the same way.
- * See docs/24-transportation/06-land-transfers.md#run-sheet.
+ * See docs/24-transportation/09-transfers-page.md#list-tab.
  */
 class SetTransferTick
 {

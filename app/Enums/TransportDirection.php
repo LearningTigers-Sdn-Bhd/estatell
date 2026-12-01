@@ -6,7 +6,7 @@ use App\Models\TransportDeparture;
 
 /**
  * Which way a leg goes: in to the property on the unit's arrival date, or out on its departure date. Boats and land
- * transfers share it; the label names the mode. See docs/24-transportation/07-transportation.md#enums.
+ * transfers share it; the label names the mode. See docs/24-transportation/02-data-model.md#enums.
  */
 enum TransportDirection: string
 {

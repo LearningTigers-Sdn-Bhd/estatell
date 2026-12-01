@@ -8,7 +8,7 @@ use App\Services\Transportation\TransportStrategy;
 
 /**
  * How guests travel: by boat or by road. Every Transportation row belongs to one mode.
- * See docs/24-transportation/07-transportation.md.
+ * See docs/24-transportation/01-overview.md.
  */
 enum TransportMode: string
 {

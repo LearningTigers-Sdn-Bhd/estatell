@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  * routes call the same services as `ReportExportController` behind `reservations.view`. The browser sends the date, the
  * direction and the ticked trip ids, never row data: the server reads the rows again with the saved layout. The
  * spreadsheet adds the boat jobs after the guest rows. See
- * docs/24-transportation/05-boats-board.md#export-boat-manifest.
+ * docs/24-transportation/08-boat-trips-board.md#export-boat-manifest.
  */
 class BoatExportController extends Controller
 {

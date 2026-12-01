@@ -10,7 +10,7 @@ use Spatie\LaravelData\Data;
 /**
  * The boat and crew one running sailing or boat job of a date already has, in both directions, so the Change boat and crew Dialog
  * can hide them from the other sailings that leave at the same time. `key` is the board group key, `time` the leave
- * time (`HH:MM`). See docs/24-transportation/05-boats-board.md#change-boat-and-crew.
+ * time (`HH:MM`). See docs/24-transportation/08-boat-trips-board.md#change-boat-and-crew.
  */
 class BoatSailingCrewData extends Data
 {

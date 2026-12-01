@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 /**
  * The `legs.{boat|road}.{in|out}` of a new booking (the staff booking form), with the Transport tab's fields. Only the
  * shape is checked here; `SetTransportLeg` checks the route, the departure, the charge type and the time, and refuses
- * with a code. See docs/24-transportation/07-transportation.md#booking-form.
+ * with a code. See docs/24-transportation/06-legs.md#booking-form.
  */
 class TransportLegRules
 {

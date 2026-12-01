@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * A leg says how it travels (`mode`: boat for every row today, road when land transfers join) apart from how it is
  * charged (`charge_type`, the old boat `mode`). A unit has one leg per mode and direction. See
- * docs/24-transportation/07-transportation.md#data-model.
+ * docs/24-transportation/02-data-model.md#tables.
  */
 return new class extends Migration
 {

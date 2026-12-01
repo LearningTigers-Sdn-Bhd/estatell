@@ -20,7 +20,7 @@ use Inertia\Inertia;
 
 /**
  * Set or clear a unit's legs from the reservation's Transport tab and the Units tab, and Set transport for several rooms.
- * Replaced the boat trip and transfer controllers in step 11. See docs/24-transportation/07-transportation.md#transport-tab.
+ * Replaced the boat trip and transfer controllers in step 11. See docs/24-transportation/06-legs.md#transport-tab.
  */
 class ReservationTransportController extends Controller
 {

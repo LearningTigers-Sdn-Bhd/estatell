@@ -107,7 +107,7 @@ function pickOptions(
  * Front desk › Transfers: every road transfer of one date. The List tab groups them by stored van run, like the
  * sailings on Boat Trips, with No van yet last; the Vans board tab shows one card per van. Ticked rows go on one van
  * with Put on a van, or are marked arrived or left. Export Transfer Manifest prints the same transfers for the
- * drivers. See docs/24-transportation/06-land-transfers.md#run-sheet.
+ * drivers. See docs/24-transportation/09-transfers-page.md#list-tab.
  */
 export default function TransfersIndex({
     date,

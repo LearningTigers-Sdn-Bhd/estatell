@@ -7,7 +7,7 @@ type Row = App.Data.Reports.BoatManifestRow;
 
 /**
  * The Note of one Boat Trips row, edited in place as the Housekeeping remark: it saves when it loses focus or on Enter,
- * and Escape puts the old text back. Without `canEdit` it shows the text only. See docs/24-transportation/05-boats-board.md#layout.
+ * and Escape puts the old text back. Without `canEdit` it shows the text only. See docs/24-transportation/08-boat-trips-board.md#layout.
  */
 export function BoatNoteField({
     row,

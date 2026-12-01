@@ -17,7 +17,7 @@ class AssignTransferRun
      * `$pickupTime` (`H:i`) is given, the same pick-up time. Each transfer goes through `AssignTransfer`, so the same
      * checks and log apply; a new pick-up time keeps the charge and logs `reservation.transfer_time_changed`. A refusal
      * on any transfer rolls every change back. Ids of another property are refused as `transfer_not_found`.
-     * See docs/24-transportation/06-land-transfers.md#vans-board.
+     * See docs/24-transportation/09-transfers-page.md#vans-board-tab.
      *
      * @param  list<int>  $transferIds
      */

@@ -20,7 +20,7 @@ use App\Services\Boats\SailingTimes;
  * Boat legs. A boat sets the unit's expected time: a scheduled boat the departure's property-side time on the trip
  * date (`arrives_at` for Boat in, `leaves_at` for Boat out, or the main sailing's own time), a charter or own boat the
  * time staff typed. A charter takes its route's private price; with no route given it takes the one boat route that
- * serves its direction. See docs/24-transportation/02-boat-trips.md.
+ * serves its direction. See docs/24-transportation/06-legs.md.
  */
 class BoatTransport implements TransportStrategy
 {

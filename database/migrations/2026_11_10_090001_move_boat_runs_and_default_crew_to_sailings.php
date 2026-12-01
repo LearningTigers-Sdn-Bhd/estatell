@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Moves the free-text crew of departures (`default_crew`) and the day runs (`boat_departure_runs`) to crew members,
- * departure crew and main sailings, then drops what they replace. See docs/24-boats/04-sailings.md#migration.
+ * departure crew and main sailings, then drops what they replace. See docs/24-transportation/02-data-model.md#data-migration.
  */
 return new class extends Migration
 {

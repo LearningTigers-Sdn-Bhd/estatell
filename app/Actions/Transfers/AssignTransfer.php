@@ -16,7 +16,7 @@ class AssignTransfer
     /**
      * Pick the vehicle and the driver of one transfer on the run sheet, or none (null), which puts it on that van run
      * (`PlaceTransferOnRun`). Each must be an available one of the transfer's property. The charge does not change. A pick that changes nothing writes and logs nothing. Logs
-     * `reservation.transfer_assigned`. See docs/24-transportation/06-land-transfers.md#run-sheet.
+     * `reservation.transfer_assigned`. See docs/24-transportation/09-transfers-page.md#list-tab.
      */
     public function __invoke(User $actor, UnitTransportLeg $transfer, ?int $vehicleId, ?int $driverId): UnitTransferResult
     {

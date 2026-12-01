@@ -13,7 +13,7 @@ type Driver = App.Data.Transfers.TransferDriverData;
 /**
  * The Vans view of the run sheet: one card per vehicle with its runs of the day (time, route, pax against seats,
  * driver), a warning when a run is over the seats or overlaps another run of the same van, and the transfers with no
- * van yet. Built from the run sheet rows; nothing is loaded. See docs/24-transportation/06-land-transfers.md#vans-board.
+ * van yet. Built from the run sheet rows; nothing is loaded. See docs/24-transportation/09-transfers-page.md#vans-board-tab.
  */
 export function VansBoard({
     rows,

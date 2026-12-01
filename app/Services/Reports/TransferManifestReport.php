@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Auth;
  * The road transfers of one date for the drivers: the run sheet's transfers (`TransferRunSheet::query()`), in pick-up
  * order, with one section per vehicle and driver and a last section for the transfers with neither set. Guest names
  * and phones need `guests.view`, as on the run sheet.
- * See docs/24-transportation/06-land-transfers.md#transfer-manifest.
+ * See docs/24-transportation/10-manifests.md#transfer-manifest.
  */
 class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
 {

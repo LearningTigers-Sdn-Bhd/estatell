@@ -13,7 +13,7 @@ class SaveTransportVehicle
      * Add a boat or road vehicle to the property, or change one (`$vehicle`): its name, registration, seats and whether it
      * can be picked. The mode is set once, when it is added. A vehicle is never deleted, so the runs that used it keep their
      * name. Logs `transport_vehicle.created` or `transport_vehicle.updated`.
-     * See docs/24-transportation/07-transportation.md#settings.
+     * See docs/24-transportation/05-vehicles-crew.md#vehicles.
      *
      * @param  array{mode?: string, name: string, registration: ?string, seats: ?int, active: bool}  $attributes
      */

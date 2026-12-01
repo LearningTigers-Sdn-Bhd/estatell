@@ -12,7 +12,7 @@ class SetBoatJobDone
 {
     /**
      * Tick or untick Done on a boat job, recording who and when. It works on past dates too, like the trip tick. A repeated
-     * click changes and logs nothing. Logs `boat_job.done` or `boat_job.undone`. See docs/24-transportation/04-sailings.md#jobs.
+     * click changes and logs nothing. Logs `boat_job.done` or `boat_job.undone`. See docs/24-transportation/07-runs.md#jobs.
      */
     public function __invoke(User $actor, TransportRun $job, bool $done): SailingResult
     {

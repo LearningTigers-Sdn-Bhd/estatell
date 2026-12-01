@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
  * Land transfers become road legs. Each `unit_transfers` row is copied into `unit_transport_legs` (mode `road`, its
  * mode as the charge type) with a new id, its charge add-ons follow into `unit_transport_leg_add_ons`, and the counts
  * are checked before the old tables are dropped. The add-on link column becomes `unit_transport_leg_id`. Road routes
- * stay in `transfer_routes` until Settings › Transportation. See docs/24-transportation/07-transportation.md#data-migration.
+ * stay in `transfer_routes` until Settings › Transportation. See docs/24-transportation/02-data-model.md#data-migration.
  */
 return new class extends Migration
 {

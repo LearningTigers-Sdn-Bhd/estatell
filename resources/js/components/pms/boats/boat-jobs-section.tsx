@@ -66,7 +66,7 @@ export function jobName(job: Job): string {
 
 /**
  * The Boat jobs group of the Boat Trips board: boats and crew going out without guests, by time. Done works like the trip
- * tick: a **Mark done** button with a confirm, then "✓ Done" with **Undo**. Edit and Delete are in the row menu. See docs/24-transportation/05-boats-board.md.
+ * tick: a **Mark done** button with a confirm, then "✓ Done" with **Undo**. Edit and Delete are in the row menu. See docs/24-transportation/08-boat-trips-board.md.
  */
 export function BoatJobsSection({
     jobs,

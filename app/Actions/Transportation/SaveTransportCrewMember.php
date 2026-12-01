@@ -12,7 +12,7 @@ class SaveTransportCrewMember
     /**
      * Add a person to the property's crew list (skippers, boat crew and drivers), or change one (`$crewMember`). A crew
      * member is never deleted, so the runs they worked keep their name; turning them off hides them from the pickers.
-     * Logs `transport_crew.created` or `transport_crew.updated`. See docs/24-transportation/07-transportation.md#settings.
+     * Logs `transport_crew.created` or `transport_crew.updated`. See docs/24-transportation/05-vehicles-crew.md#crew.
      *
      * @param  array{name: string, phone: ?string, works_for: ?string, active: bool}  $attributes
      */

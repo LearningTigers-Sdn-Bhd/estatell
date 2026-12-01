@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Van runs are stored. A transfer with a vehicle or a driver points at a road run: one per date, direction, pick-up
  * time, vehicle and driver (the one in charge). The vehicle and driver columns on `unit_transfers` go.
- * See docs/24-transportation/07-transportation.md#data-migration.
+ * See docs/24-transportation/02-data-model.md#data-migration.
  */
 return new class extends Migration
 {

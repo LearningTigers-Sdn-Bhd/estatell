@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Boat trips become legs: one room travelling one way, by boat now and by road next. The tables are renamed, so every
- * id and reference stays. See docs/24-transportation/07-transportation.md#data-migration.
+ * id and reference stays. See docs/24-transportation/02-data-model.md#data-migration.
  */
 return new class extends Migration
 {

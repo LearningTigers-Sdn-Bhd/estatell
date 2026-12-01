@@ -70,7 +70,7 @@ class BoatTripUsage
     /**
      * The trips whose sailing has a time of its own keep it when the timetable changes, so they are not "upcoming" for a
      * time move. A trip is on the sailing it was moved to, else on the main sailing (the lowest id) of its departure and
-     * date. See docs/24-transportation/04-sailings.md#times.
+     * date. See docs/24-transportation/07-runs.md#times.
      *
      * @return Closure(Builder): void
      */

@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Runs and departures name their vehicle after the shared table, for boats and vans alike: `boat_id` becomes
  * `vehicle_id` on runs and `default_boat_id` becomes `default_vehicle_id` on departures. Keys and CHECKs follow the
- * column. See docs/24-transportation/07-transportation.md#data-model.
+ * column. See docs/24-transportation/02-data-model.md#tables.
  */
 return new class extends Migration
 {

@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * One boat that runs every day at the same time, in one direction, on a route (`transport_departures`). Its pick-up point
- * names its route. See docs/24-transportation/07-transportation.md#data-model.
+ * names its route. See docs/24-transportation/02-data-model.md#tables.
  *
  * @property int $id
  * @property int $property_id

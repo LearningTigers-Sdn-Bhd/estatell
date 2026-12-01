@@ -6,7 +6,7 @@ use Illuminate\Database\Migrations\Migration;
 
 /**
  * The Transportation migrations, in the order they run. A test of one of them rolls back the later ones first, so it
- * meets the schema that migration was written for. See docs/24-transportation/07-transportation.md#build-order.
+ * meets the schema that migration was written for. See docs/24-transportation/02-data-model.md#data-migration.
  */
 const TRANSPORT_MIGRATIONS = [
     '2026_11_30_015219_create_transport_vehicles_table',

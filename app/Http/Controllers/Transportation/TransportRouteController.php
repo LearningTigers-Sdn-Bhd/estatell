@@ -22,7 +22,7 @@ use Inertia\Response;
 
 /**
  * Settings › Transportation › Routes: the boat and road routes of the modes the property uses, with their default price,
- * seats and vehicle, and each route's page (Details, and Schedule for a boat route). See docs/24-transportation/07-transportation.md#settings.
+ * seats and vehicle, and each route's page (Details, and Schedule for a boat route). See docs/24-transportation/03-routes.md.
  */
 class TransportRouteController extends Controller
 {

@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Where guests travel between, by boat or by road, with the default price, seats and vehicle. Its departures are the
  * timetable and fill in only what differs. Never deleted; turned off instead.
- * See docs/24-transportation/07-transportation.md#data-model.
+ * See docs/24-transportation/02-data-model.md#tables.
  *
  * @property int $id
  * @property int $property_id

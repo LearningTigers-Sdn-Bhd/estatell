@@ -18,7 +18,7 @@ use Inertia\Response;
 
 /**
  * Settings › Transportation › Fares: the fares of both modes.
- * See docs/24-transportation/07-transportation.md#fares.
+ * See docs/24-transportation/04-fares.md.
  */
 class TransportFareController extends Controller
 {

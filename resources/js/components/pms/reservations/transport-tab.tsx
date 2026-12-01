@@ -53,7 +53,7 @@ function routeText(row: Row): string {
 /**
  * The reservation page Transport tab: every leg of every room in travel order, in by road then boat and out by boat
  * then road, for the modes the property uses. A leg's edit button opens the boat Dialog or the transfer Dialog; a leg
- * not set shows "Not set". See docs/24-transportation/07-transportation.md#transport-tab.
+ * not set shows "Not set". See docs/24-transportation/06-legs.md#transport-tab.
  */
 export function TransportTab({
     reservationId,

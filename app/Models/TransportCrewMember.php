@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 /**
  * A person who runs the boats or drives the vans: own staff, or a subcontractor's when `works_for` names one. A name,
  * not a staff user. Never deleted; turned off instead, so old trips keep the name.
- * See docs/24-transportation/07-transportation.md#data-model.
+ * See docs/24-transportation/02-data-model.md#tables.
  *
  * @property int $id
  * @property int $property_id

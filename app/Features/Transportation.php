@@ -9,7 +9,7 @@ use Laravel\Pennant\Feature;
 
 /**
  * Unlocks the Transportation module. The stored value says which modes the property uses: a list such as
- * `["boat", "road"]` (Boats, Land transfers). See docs/24-transportation/07-transportation.md.
+ * `["boat", "road"]` (Boats, Land transfers). See docs/24-transportation/01-overview.md.
  */
 #[Name('transportation')]
 class Transportation

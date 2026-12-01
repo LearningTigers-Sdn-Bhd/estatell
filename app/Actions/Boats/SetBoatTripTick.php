@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Ticks a trip on the Boat manifest: the guests of a Boat in trip have arrived, or those of a Boat out trip have left.
  * It records who ticked and when, and does not check anyone in or out. A trip already in the wanted state is not logged
- * again. See docs/24-transportation/03-boat-manifest.md#tick.
+ * again. See docs/24-transportation/10-manifests.md#tick.
  */
 class SetBoatTripTick
 {

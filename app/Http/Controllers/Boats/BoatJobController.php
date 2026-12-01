@@ -18,7 +18,7 @@ use Inertia\Inertia;
 
 /**
  * The boat jobs of the Boat Trips board: add, edit, delete and the Done tick. A job of another property, or a sailing that
- * is not a job, is a 404. A refusal is an error toast. See docs/24-transportation/05-boats-board.md.
+ * is not a job, is a 404. A refusal is an error toast. See docs/24-transportation/08-boat-trips-board.md.
  */
 class BoatJobController extends Controller
 {

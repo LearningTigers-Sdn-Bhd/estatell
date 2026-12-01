@@ -20,7 +20,7 @@ class SyncBoatTripsToStay
      * main sailing's time on the new date (the timetable time, else that date's own time). A charter or own boat trip keeps
      * the time staff typed. A guest already checked in keeps their arrival time. Run it inside the caller's transaction,
      * after the unit's dates are saved; the caller holds the unit lock and logs the stay change (this logs nothing).
-     * See docs/24-transportation/02-boat-trips.md.
+     * See docs/24-transportation/06-legs.md.
      *
      * @param  string  $previousArrival  `Y-m-d`, the unit's arrival date before the change.
      * @param  string  $previousDeparture  `Y-m-d`, the unit's departure date before the change.

@@ -5,7 +5,7 @@ namespace App\Enums;
 /**
  * How a leg is charged, for both modes: per person (scheduled boat, shared van), private (charter, private vehicle),
  * included in the package (road) or own boat (no charge). The label comes from the mode. Replaced `BoatMode` and
- * `TransferMode` in step 11. See docs/24-transportation/07-transportation.md#enums.
+ * `TransferMode` in step 11. See docs/24-transportation/02-data-model.md#enums.
  */
 enum TransportChargeType: string
 {

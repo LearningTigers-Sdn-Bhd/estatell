@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * The Boats and Transfers features become one Transportation feature whose value lists the modes the property uses:
  * Boats on adds `boat`, Transfers on adds `road`. A property with neither gets no row (the feature resolves to off).
- * See docs/24-transportation/07-transportation.md#build-order (step 8).
+ * See docs/24-transportation/01-overview.md (step 8).
  */
 return new class extends Migration
 {

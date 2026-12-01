@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * One crew list for boat crew and drivers. Boat crew keep their ids. A driver with the same name as a crew member of the
  * same property becomes that person; other drivers get new ids. The driver's subcontractor becomes `works_for`.
- * See docs/24-transportation/07-transportation.md#data-migration.
+ * See docs/24-transportation/02-data-model.md#data-migration.
  */
 return new class extends Migration
 {

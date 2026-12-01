@@ -77,7 +77,7 @@ const NO_SEATS: Record<LegDirection, LegSeats> = {
 /**
  * The Transport block of a new booking: the legs In and Out in two columns, each in travel order (In: road then boat;
  * Out: boat then road). A mode the property does not use has no row. The legs are set on every room.
- * See docs/24-transportation/07-transportation.md#booking-form.
+ * See docs/24-transportation/06-legs.md#booking-form.
  */
 export function TransportLegsField({
     id,

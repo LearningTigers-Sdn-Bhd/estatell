@@ -1,7 +1,7 @@
 /**
  * Groups the run sheet's transfers by their stored van run (`runId`), for the Vans board. The server stores the runs;
  * this adds what the board shows: the end time, pax against seats and the overlaps of one van.
- * See docs/24-transportation/06-land-transfers.md#vans-board.
+ * See docs/24-transportation/09-transfers-page.md#vans-board-tab.
  */
 
 export type RunTransfer = {

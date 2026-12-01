@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * What a run carries: guests, or a job with no guests (boat jobs today). See docs/24-transportation/07-transportation.md#enums.
+ * What a run carries: guests, or a job with no guests (boat jobs today). See docs/24-transportation/02-data-model.md#enums.
  */
 enum RunKind: string
 {

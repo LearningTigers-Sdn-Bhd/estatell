@@ -37,7 +37,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * A boat route's Schedule on Settings › Transportation › Routes. See docs/24-transportation/07-transportation.md#settings.
+ * A boat route's Schedule on Settings › Transportation › Routes. See docs/24-transportation/03-routes.md#schedule.
  */
 class BoatDepartureController extends Controller
 {

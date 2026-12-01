@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *   route, or none until staff pick one; an own boat leg has neither. `transport_run_id` null is the date's main sailing.
  * - Road: always a route and a pick-up time; `transport_run_id` null is "no van yet".
  *
- * See docs/24-transportation/07-transportation.md#data-model.
+ * See docs/24-transportation/02-data-model.md#tables.
  *
  * @property int $id
  * @property int $property_id

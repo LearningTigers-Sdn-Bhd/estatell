@@ -16,7 +16,7 @@ class StoreMainSailing
     /**
      * Store the main sailing of a departure on a date, copying the departure's default boat (else its route's) and crew. The caller holds
      * the departure lock and has checked that the date has no sailing of the departure yet. See
-     * docs/24-transportation/04-sailings.md#main-sailing.
+     * docs/24-transportation/07-runs.md#main-sailing.
      */
     public function __invoke(TransportDeparture $departure, CarbonImmutable $date): TransportRun
     {

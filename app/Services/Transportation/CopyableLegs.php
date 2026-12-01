@@ -17,7 +17,7 @@ use App\Models\UnitTransportLeg;
  * The legs that Add unit copies from the reservation's first unit, boat and road, in travel order. Reads only. A
  * scheduled boat whose departure is no longer available, or a road leg whose route is turned off, is skipped and named
  * for the toast. The legs of a mode the property does not use are skipped silently. Add unit is never refused for a
- * leg. Replaced `CopyableBoatTrips` in step 12b. See docs/24-transportation/07-transportation.md#booking-form.
+ * leg. Replaced `CopyableBoatTrips` in step 12b. See docs/24-transportation/06-legs.md#booking-form.
  */
 class CopyableLegs
 {

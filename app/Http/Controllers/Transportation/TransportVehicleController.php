@@ -16,7 +16,7 @@ use Inertia\Response;
 
 /**
  * Settings › Transportation › Vehicles: the boats and road vehicles of the modes the property uses.
- * See docs/24-transportation/07-transportation.md#settings.
+ * See docs/24-transportation/05-vehicles-crew.md#vehicles.
  */
 class TransportVehicleController extends Controller
 {

@@ -25,7 +25,7 @@ use Inertia\Inertia;
 /**
  * The group menu of the Boats board: change the boat, crew and time of a sailing, add a boat or an extra trip, remove an added
  * boat or an empty extra trip, cancel a departure for a date and go back to the timetable. A departure or sailing of another property is a 404. A refusal is an error toast. See
- * docs/24-transportation/05-boats-board.md#group-menu.
+ * docs/24-transportation/08-boat-trips-board.md#group-menu.
  */
 class BoatSailingController extends Controller
 {

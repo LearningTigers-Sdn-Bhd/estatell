@@ -22,7 +22,7 @@ class CancelDepartureDate
      * while any trip of the departure is on that date (`sailing_has_guests`, with the guest count), whichever sailing the
      * guests are on, and for a date before the business date (`date_closed`). A cancel or undo that changes nothing writes
      * and logs nothing. Locks the departure, then the date's sailings. Logs `boat_sailing.cancelled` or
-     * `boat_sailing.restored`. See docs/24-transportation/04-sailings.md#cancel.
+     * `boat_sailing.restored`. See docs/24-transportation/07-runs.md#cancel.
      */
     public function __invoke(User $actor, TransportDeparture $departure, CarbonImmutable $date, bool $cancelled = true): SailingResult
     {

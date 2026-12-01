@@ -9,7 +9,7 @@ use App\Models\UnitTransportLeg;
 /**
  * A room's road transfer in one line, for the lists the desk reads: "10:30 · Sandakan Airport · AK 6231 · Shared".
  * The place is where the driver collects (In) or leaves (Out) the guest. Null when the room has no transfer that way.
- * See docs/24-transportation/06-land-transfers.md.
+ * See docs/24-transportation/06-legs.md.
  */
 class TransferLabel
 {

@@ -15,7 +15,7 @@ use LogicException;
 
 /**
  * Set transport for several rooms (the reservation's Set transport Dialog, and the portal's boats). Each unit row may send
- * `in` and `out` (boat legs) and `transfer_in` and `transfer_out` (road legs). See docs/24-transportation/07-transportation.md#set-transport.
+ * `in` and `out` (boat legs) and `transfer_in` and `transfer_out` (road legs). See docs/24-transportation/01-overview.md#not-built-yet.
  */
 class TransportLegsRequest extends FormRequest
 {
