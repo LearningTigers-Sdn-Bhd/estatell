@@ -7,6 +7,7 @@ use App\Data\Facilities\ActivitySessionData;
 use App\Data\Facilities\FacilityBoatData;
 use App\Data\Facilities\FacilityGuideData;
 use App\Data\Property\CurrencyData;
+use App\Enums\FacilityKind;
 use App\Enums\PermissionEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Facilities\AssignFacilitySlotCrewRequest;
@@ -57,6 +58,9 @@ class ActivityRunSheetController extends Controller
             'to' => $to->toDateString(),
             'today' => $businessDay->toDateString(),
             'slots' => $runSheet->slots($property, $from, $to),
+            // Every activity in settings order, for the calendar's activity filter (also those with no session).
+            'activities' => Facility::query()->where('property_id', $property->id)->where('kind', FacilityKind::Activity)->ordered()->get(['id', 'name'])
+                ->map(fn (Facility $activity): array => ['value' => (string) $activity->id, 'label' => $activity->name])->values()->all(),
             'canAssign' => $request->user()->can(PermissionEnum::FacilitiesBook->value),
             'canViewList' => $request->user()->can(PermissionEnum::ReportsView->value),
             'canViewReservations' => $request->user()->can(PermissionEnum::ReservationsView->value),

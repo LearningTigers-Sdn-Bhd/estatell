@@ -109,6 +109,19 @@ Front desk › Overview › **Activity Calendar** (`activities.index`, icon `cal
 - **Archetype**: a Board (a `PageHeader`, a toolbar and a grid of cards), not the Grid calendar's `pms/grid` engine, whose rows all have one fixed height. Stacked cards need rows that grow.
 - The week starts on Monday. The property has no week-start setting.
 
+### Activity filter
+
+```
+Activities [River Safari ✕] [Night Walk ✕] [Bilit Ox-Bow Lake ✕]   ⌄     Show all
+```
+
+- A `MultiCombobox` under the header, shown when the property has more than one activity. Its chips are the activities on view; removing a chip hides that activity in the Week and Day views and in the header summary. The list is the `activities` prop: every activity (available or not, with or without sessions), in settings order.
+- It filters the loaded week, so it makes no request.
+- **Remembered in this browser** (`localStorage` key `activity-calendar.hidden`, `useHiddenActivities`), like the reservation tabs' All / Grouped choice, so each desk or tablet keeps its own view (decided by the owner on 2026-12-01). It is not saved on the user account.
+- It stores the **hidden** ids, so an activity added later shows. An id that is no longer an activity is ignored.
+- Removing every chip shows every activity, as on the report filters. **Show all** shows while something is hidden, and the summary ends with "2 activities hidden".
+- The Session Sheet and a `?session=` link open whatever the filter hides.
+
 ### Week view
 
 ```
@@ -281,6 +294,5 @@ A **Kind** filter (Activities, Facilities) joins the Facilities and Statuses fil
 
 - Sharing boats and crew with Transportation › Vehicles and Crew.
 - A guide's own schedule (one guide on two sessions at once is not refused).
-- Bookinglayer's activity filter chips. Properties have a few activities; a filter can come later if one has many.
 - Dragging a booking between sessions on the calendar.
 - Selling activities on the booking engine or channels.

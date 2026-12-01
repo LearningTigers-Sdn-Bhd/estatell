@@ -310,3 +310,16 @@ test('the calendar loads the Monday to Sunday week that holds the date, in Week 
 
     $this->get(route('activities.index', [$setup['property']->code, 'view' => 'month']))->assertSessionHasErrors('view');
 });
+
+test('the calendar lists every activity for its filter, in settings order, without facilities', function () {
+    $setup = activityCrewSetup();
+    $setup['walk']->update(['active' => false]);
+    Facility::factory()->facility()->create(['property_id' => $setup['property']->id, 'name' => 'Riverside Hall', 'position' => 3]);
+    Facility::factory()->activity()->create(['name' => 'Other property tour']);
+
+    $this->actingAs($setup['owner'])->get(route('activities.index', $setup['property']->code))->assertInertia(fn (Assert $page) => $page
+        ->where('activities', [
+            ['value' => (string) $setup['safari']->id, 'label' => 'River Safari'],
+            ['value' => (string) $setup['walk']->id, 'label' => 'Night Walk'],
+        ]));
+});

@@ -10,6 +10,12 @@ import { useState } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EmptyState } from '@/components/pms/empty-state';
 import { ActivityDayTable } from '@/components/pms/facilities/activity-day-table';
+import {
+    hiddenAfter,
+    knownHidden,
+    shownActivities,
+    useHiddenActivities,
+} from '@/components/pms/facilities/activity-filter';
 import { ActivitySessionSheet } from '@/components/pms/facilities/activity-session-sheet';
 import {
     sessionSummary,
@@ -18,8 +24,11 @@ import {
 import { ActivityWeekGrid } from '@/components/pms/facilities/activity-week-grid';
 import { TimelineBookFacility } from '@/components/pms/facilities/timeline-book-facility';
 import type { TimelineBookingCell } from '@/components/pms/facilities/timeline-book-facility';
+import { MultiCombobox } from '@/components/pms/multi-combobox';
+import type { MultiComboboxOption } from '@/components/pms/multi-combobox';
 import { PageHeader } from '@/components/pms/page-header';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { assign, index } from '@/routes/activities';
 
@@ -61,7 +70,8 @@ function weekLabel(from: string, to: string): string {
  * Front desk › Overview › Activity Calendar: the activity sessions of one week, as a Week board of cards (the default)
  * or the Day table of one date. The server sends the whole week, so switching views, or days inside the week, is a
  * client-side visit; moving to another week asks the server. A card or the Day view's list button opens the Session
- * Sheet, kept in the URL as `?session=`. See docs/33-facilities/07-activities.md#activity-calendar.
+ * Sheet, kept in the URL as `?session=`. The activity filter hides activities in both views, remembered in this
+ * browser. See docs/33-facilities/07-activities.md#activity-calendar.
  */
 export default function ActivityCalendar({
     date,
@@ -70,6 +80,7 @@ export default function ActivityCalendar({
     to,
     today,
     slots,
+    activities,
     canAssign,
     canViewList,
     canViewReservations,
@@ -87,6 +98,7 @@ export default function ActivityCalendar({
     to: string;
     today: string;
     slots: Slot[];
+    activities: MultiComboboxOption[];
     canAssign: boolean;
     canViewList: boolean;
     canViewReservations: boolean;
@@ -117,8 +129,20 @@ export default function ActivityCalendar({
                 : `${boat.name} · ${boat.seats} seats`,
         active: boat.active,
     }));
-    const daySlots = slots.filter((slot) => slot.date === date);
-    const shown = view === 'day' ? daySlots : slots;
+    const [storedHidden, setHidden] = useHiddenActivities();
+    const activityIds = activities.map((activity) => activity.value);
+    const hidden = knownHidden(activityIds, storedHidden);
+    const visible = slots.filter((slot) => !hidden.includes(slot.facilityId));
+    const daySlots = visible.filter((slot) => slot.date === date);
+    const shown = view === 'day' ? daySlots : visible;
+    const summary = [
+        sessionSummary(shown),
+        hidden.length > 0
+            ? `${hidden.length} ${hidden.length === 1 ? 'activity' : 'activities'} hidden`
+            : null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 
     /** Another day or view: inside the loaded week it makes no request. */
     const go = (nextDate: string, nextView: View) => {
@@ -207,7 +231,7 @@ export default function ActivityCalendar({
                 <PageHeader
                     title="Activity Calendar"
                     description={
-                        sessionSummary(shown) ??
+                        summary ||
                         (isDay
                             ? 'Activity sessions of the day, with their guide and boat.'
                             : 'Activity sessions of the week. Click a session to see who is going.')
@@ -278,6 +302,36 @@ export default function ActivityCalendar({
                     }
                 />
 
+                {activities.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Label htmlFor="activity-filter">Activities</Label>
+                        <div className="min-w-64 flex-1">
+                            <MultiCombobox
+                                id="activity-filter"
+                                name="activities"
+                                items={activities}
+                                value={shownActivities(activityIds, hidden)}
+                                onValueChange={(shownIds) =>
+                                    setHidden(
+                                        hiddenAfter(activityIds, shownIds),
+                                    )
+                                }
+                                placeholder="All activities"
+                                emptyLabel="No matching activities."
+                            />
+                        </div>
+                        {hidden.length > 0 && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => setHidden([])}
+                            >
+                                Show all
+                            </Button>
+                        )}
+                    </div>
+                )}
+
                 {shown.length === 0 ? (
                     <EmptyState
                         icon={Tent}
@@ -301,7 +355,7 @@ export default function ActivityCalendar({
                     <ActivityWeekGrid
                         from={from}
                         today={today}
-                        slots={slots}
+                        slots={visible}
                         guides={guideItems}
                         boats={boatItems}
                         onOpen={(slot) => showSession(sessionKeyOf(slot))}
