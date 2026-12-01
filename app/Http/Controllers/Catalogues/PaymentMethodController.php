@@ -29,7 +29,7 @@ class PaymentMethodController extends Controller
 
         $paymentMethods = $property->paymentMethods()
             ->whereNotIn('type', [PaymentMethodType::OldSystem->value, PaymentMethodType::Online->value])
-            ->with(['transactionCode', 'surchargeChargeItem'])
+            ->with(['transactionCode.versions.changedBy', 'surchargeChargeItem'])
             ->orderByDesc('active')
             ->ordered()
             ->get();

@@ -13,10 +13,14 @@ class FacilityGuideData extends Data
         public string $name,
         public ?string $phone,
         public bool $active,
+        public int $upcomingSessions = 0,
     ) {}
 
-    public static function fromModel(FacilityGuide $guide): self
+    /**
+     * `upcomingSessions` counts the sessions from the business date on that have the guide, on Settings only. They block Delete.
+     */
+    public static function fromModel(FacilityGuide $guide, int $upcomingSessions = 0): self
     {
-        return new self(id: $guide->id, name: $guide->name, phone: $guide->phone, active: $guide->active);
+        return new self(id: $guide->id, name: $guide->name, phone: $guide->phone, active: $guide->active, upcomingSessions: $upcomingSessions);
     }
 }

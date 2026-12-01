@@ -1,3 +1,4 @@
+import { CodeHistory } from '@/components/pms/code-history';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { ChargeItemChildrenField } from '@/components/pms/charge-item-children-field';
@@ -252,17 +253,19 @@ export default function ChargeItemEdit({
                                                     event.target.value.toUpperCase(),
                                                 )
                                             }
-                                            disabled={isStarter}
                                             aria-invalid={!!form.errors.code}
                                         />
                                         <FieldDescription>
-                                            {isStarter
-                                                ? 'Starter items keep their code.'
-                                                : 'Used in reports and accounting exports.'}
+                                            Used in reports and accounting
+                                            exports. Past reports will show the
+                                            new code.
                                         </FieldDescription>
                                         <FieldError>
                                             {form.errors.code}
                                         </FieldError>
+                                        <CodeHistory
+                                            history={chargeItem.codeHistory}
+                                        />
                                     </Field>
                                     <Field
                                         data-invalid={!!form.errors.category}

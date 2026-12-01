@@ -3,6 +3,7 @@
 use App\Models\TransportCrewMember;
 use App\Models\TransportDeparture;
 use App\Models\UnitTransportLeg;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -37,17 +38,18 @@ test('the migration copies boat crew and drivers into one list, merges a driver 
         $migration->up();
     });
 
-    $merged = TransportCrewMember::query()->findOrFail($ali->id);
+    // The table is back as that migration made it, before deleted_at.
+    $merged = TransportCrewMember::query()->withoutGlobalScope(SoftDeletingScope::class)->findOrFail($ali->id);
 
     expect(Schema::hasTable('boat_crew_members'))->toBeFalse()
         ->and(Schema::hasTable('transfer_drivers'))->toBeFalse()
-        ->and(TransportCrewMember::query()->count())->toBe($crewBefore + 1)
+        ->and(TransportCrewMember::query()->withoutGlobalScope(SoftDeletingScope::class)->count())->toBe($crewBefore + 1)
         ->and($merged->name)->toBe('Ali')
         ->and($merged->works_for)->toBe('Kina Tours')
         ->and($merged->phone)->toBe('+60 12 111 2222')
-        ->and(TransportCrewMember::query()->where('name', 'Ah Seng')->exists())->toBeTrue()
+        ->and(TransportCrewMember::query()->withoutGlobalScope(SoftDeletingScope::class)->where('name', 'Ah Seng')->exists())->toBeTrue()
         ->and(vanRunPicks(movedTransfer($transfer))[1])->toBe($ali->id)
-        ->and($departure->crew()->pluck('transport_crew.id')->all())->toBe([$ali->id]);
+        ->and($departure->crew()->withoutGlobalScope(SoftDeletingScope::class)->pluck('transport_crew.id')->all())->toBe([$ali->id]);
 });
 
 test('two crew members of one property may not share a name, ignoring case', function () {

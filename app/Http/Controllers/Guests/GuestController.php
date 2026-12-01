@@ -80,7 +80,12 @@ class GuestController extends Controller
                 ['value' => GuestDirectory::STATUS_ANONYMIZED, 'label' => __('Archived')],
             ],
             'tags' => $this->tags($property),
-            'sources' => $property->bookingSources()->ordered()->get()
+            // Deleted sources stay while a booking has them, because the filter finds old guests by them.
+            'sources' => $property->bookingSources()
+                ->withTrashed()
+                ->where(fn ($query) => $query->whereNull('deleted_at')->orWhereHas('reservations'))
+                ->ordered()
+                ->get()
                 ->map(fn (BookingSource $source): array => ['value' => (string) $source->id, 'label' => $source->name])
                 ->values()
                 ->all(),

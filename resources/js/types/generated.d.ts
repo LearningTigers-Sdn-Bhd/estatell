@@ -510,6 +510,7 @@ accountName: string,
 accountNumber: string,
 swiftCode: string | null,
 active: boolean,
+openProofs: number,
 };
 export type ChargeItemChildPriceData = {
 ageGroupId: number,
@@ -535,6 +536,7 @@ housekeepingItem: boolean,
 needsChildPriceReview: boolean,
 active: boolean,
 taxIds: number[],
+codeHistory: App.Data.Catalogues.TransactionCodeVersionData[],
 };
 export type ChargeItemTaxData = {
 id: number,
@@ -562,6 +564,7 @@ allowOverride: boolean,
 scope: App.Enums.DiscountScope,
 active: boolean,
 transactionCodeIds: number[],
+codeHistory: App.Data.Catalogues.TransactionCodeVersionData[],
 };
 export type PaymentMethodData = {
 id: number,
@@ -577,6 +580,7 @@ surchargeChargeItemId: number | null,
 surchargeChargeItem: string | null,
 requiresReference: boolean,
 active: boolean,
+codeHistory: App.Data.Catalogues.TransactionCodeVersionData[],
 };
 export type RoomRevenuePolicyData = {
 chargeMode: App.Enums.PolicyChargeMode,
@@ -658,6 +662,12 @@ canBeWaived: boolean,
 registrationNumber: string | null,
 enabled: boolean,
 lhdnTaxType: string | null,
+};
+export type TransactionCodeVersionData = {
+effectiveFrom: string,
+code: string,
+name: string,
+changedBy: string | null,
 };
 }
 namespace Channels {
@@ -1790,6 +1800,7 @@ id: number,
 name: string,
 seats: number | null,
 active: boolean,
+upcomingSessions: number,
 };
 export type FacilityBookingInputData = {
 facilityId: number,
@@ -1856,6 +1867,7 @@ unitLabel: string,
 rateBasisLabel: string,
 privateAmount: string | null,
 sessionTimes: string[],
+codeHistory: App.Data.Catalogues.TransactionCodeVersionData[],
 };
 export type FacilityDayCellData = {
 facilityId: number,
@@ -1889,6 +1901,7 @@ id: number,
 name: string,
 phone: string | null,
 active: boolean,
+upcomingSessions: number,
 };
 export type FacilityOptionData = {
 id: number,
@@ -5549,6 +5562,7 @@ otaChannelName: string | null,
 isSystem: boolean,
 isActive: boolean,
 usedCount: number,
+openCount: number,
 };
 export type CancelAllPreviewData = {
 rows: {
@@ -5875,6 +5889,7 @@ export type MarketSegmentData = {
 id: number,
 name: string,
 active: boolean,
+openBookings: number,
 };
 export type MoveTargetData = {
 rowKey: string,
@@ -6780,6 +6795,7 @@ name: string,
 phone: string | null,
 worksFor: string | null,
 active: boolean,
+upcomingTrips: number,
 };
 export type TransportFareAgeGroupData = {
 ageGroupId: number,
@@ -6800,6 +6816,7 @@ usedByRoutes: number,
 childrenSummary: string,
 taxes: App.Data.Catalogues.ChargeItemTaxData[],
 childPrices: App.Data.Catalogues.ChargeItemChildPriceData[],
+codeHistory: App.Data.Catalogues.TransactionCodeVersionData[],
 };
 export type TransportLegData = {
 mode: App.Enums.TransportMode,
@@ -6858,6 +6875,8 @@ defaultVehicleId: number | null,
 defaultVehicleName: string | null,
 departureCount: number,
 active: boolean,
+activeDepartures: number,
+openBookings: number,
 };
 export type TransportRouteSwitchData = {
 id: number,

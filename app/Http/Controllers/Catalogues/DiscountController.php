@@ -32,7 +32,7 @@ class DiscountController extends Controller
 
         return Inertia::render('settings/discounts/index', [
             'discounts' => $property->discounts()
-                ->with(['transactionCode', 'selectedTransactionCodes'])
+                ->with(['transactionCode.versions.changedBy', 'selectedTransactionCodes'])
                 ->orderByDesc('active')
                 ->ordered()
                 ->get()

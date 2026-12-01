@@ -29,7 +29,9 @@ Routes                                       [Search…]  [All] [⛴ Boat] [🚐
 - The toolbar searches name and place, and, when the property uses both modes, has All, Boat and Road toggles, each with its icon. Both filter in the browser.
 - The Mode column shows only when the property uses both modes, as a toned badge with an icon (`TransportMode::tone()`: Boat info, Road neutral). Seats show with a seat icon.
 - Each price cell has the fare's name, then its plain amount; the currency is in the header. A price that is not a fare of its unit shows ⚠, with the reason on hover ([Fare pickers](04-fares.md#fare-pickers)).
-- The name and **Edit** open the [route page](#route-page). The Available switch works as on the other settings lists.
+- The name opens the [route page](#route-page). The row's ⋯ menu has **Edit** (opens the route page) and **Delete**. The Available switch works as on the other settings lists.
+- **Delete** opens an AlertDialog and soft deletes the route ([Soft delete](../soft-delete.md)). It is off, with the reason under it, while a departure of the route is on ("Turn them off on the route's Schedule first, or turn the route off.") or an open (Confirmed or In house) booking has a trip on the route, through the route itself or one of its departures ("Move or remove those trips first, or turn the route off."). `TransportRouteUsage` counts both; `DeleteTransportRoute` checks again and refuses with a toast.
+- A deleted route is also turned off. It leaves this list, the pickers and the route switcher, its page is a 404, and its departures leave Boat schedules. Past trips, sailings, run sheets and manifests keep its name, because the departure and leg relations read deleted routes. A new route can reuse its name. Logs `transport_route.deleted`.
 - **Add route** opens a Sheet, and saving opens the new route's page: Mode (only when both modes are on; set once), Name, Pick-up and drop-off at, Minutes, Seats, the per person price ("Scheduled boat" or "Shared", `TransportMode::perPersonPriceLabel()`), the private price ("Charter" or "Private vehicle", `privatePriceLabel()`), Default vehicle (active vehicles of the route's mode). A name is unique per property and mode. The Sheet cannot open the fare Sheet (one overlay level), so a hint under each price says: "No price yet? Add the route, then create one on its page."
 - Every route is two-way and offered in both directions' pickers.
 - `SaveTransportRoute` logs `transport_route.created` or `.updated`.
@@ -189,20 +191,20 @@ Assistants     [Daus ×]                    ▾
 
 ## URLs
 
-| Route                                                                       | Name                                                               |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `GET /p/{code}/settings/transportation`                                     | `settings.transportation` (opens Routes)                           |
-| `GET, POST …/settings/transportation/routes`, `GET, PUT …/{transportRoute}` | `settings.transportation.routes.*`                                 |
-| `GET …/routes/{transportRoute}/schedule`                                    | `settings.transportation.routes.schedule`                          |
-| `GET …/settings/transportation/boat-schedules`                              | `settings.transportation.boat-schedules.index` (404 without boats) |
-| `POST …/routes/{transportRoute}/departures`, `PUT, DELETE …/{departure}`    | `settings.transportation.routes.departures.*`                      |
-| `GET, POST …/settings/transportation/fares`, `PUT …/{chargeItem}`           | `settings.transportation.fares.*`                                  |
-| `GET, POST …/settings/transportation/vehicles`, `PUT …/{vehicle}`           | `settings.transportation.vehicles.*`                               |
-| `GET, POST …/settings/transportation/crew`, `PUT …/{crewMember}`            | `settings.transportation.crew.*`                                   |
-| `GET …/settings/boats`, `…/transfers`, `…/transfers/routes` (old links)     | redirect to Routes                                                 |
-| `GET …/settings/boats/departures` (old link)                                | redirect to Boat schedules                                         |
-| `GET …/settings/boats/fares` (old link)                                     | redirect to Fares                                                  |
-| `GET …/settings/boats/boats`, `…/transfers/vehicles` (old links)            | redirect to Vehicles                                               |
-| `GET …/settings/boats/crew`, `…/transfers/drivers` (old links)              | redirect to Crew                                                   |
+| Route                                                                               | Name                                                               |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `GET /p/{code}/settings/transportation`                                             | `settings.transportation` (opens Routes)                           |
+| `GET, POST …/settings/transportation/routes`, `GET, PUT, DELETE …/{transportRoute}` | `settings.transportation.routes.*`                                 |
+| `GET …/routes/{transportRoute}/schedule`                                            | `settings.transportation.routes.schedule`                          |
+| `GET …/settings/transportation/boat-schedules`                                      | `settings.transportation.boat-schedules.index` (404 without boats) |
+| `POST …/routes/{transportRoute}/departures`, `PUT, DELETE …/{departure}`            | `settings.transportation.routes.departures.*`                      |
+| `GET, POST …/settings/transportation/fares`, `PUT …/{chargeItem}`                   | `settings.transportation.fares.*`                                  |
+| `GET, POST …/settings/transportation/vehicles`, `PUT …/{vehicle}`                   | `settings.transportation.vehicles.*`                               |
+| `GET, POST …/settings/transportation/crew`, `PUT, DELETE …/{crewMember}`            | `settings.transportation.crew.*`                                   |
+| `GET …/settings/boats`, `…/transfers`, `…/transfers/routes` (old links)             | redirect to Routes                                                 |
+| `GET …/settings/boats/departures` (old link)                                        | redirect to Boat schedules                                         |
+| `GET …/settings/boats/fares` (old link)                                             | redirect to Fares                                                  |
+| `GET …/settings/boats/boats`, `…/transfers/vehicles` (old links)                    | redirect to Vehicles                                               |
+| `GET …/settings/boats/crew`, `…/transfers/drivers` (old links)                      | redirect to Crew                                                   |
 
 All need `settings.manage` and the `transportation` middleware (404 while no mode is on). A vehicle, crew member or route of another property is a 404, and so is a departure of another route. `{chargeItem}` must be a Transport fare of the property.

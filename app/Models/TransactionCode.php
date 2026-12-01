@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -51,6 +52,12 @@ class TransactionCode extends Model
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    /** @return HasMany<TransactionCodeVersion, $this> */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(TransactionCodeVersion::class);
     }
 
     /** @return HasOne<ChargeItem, $this> */

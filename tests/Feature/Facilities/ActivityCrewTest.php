@@ -79,7 +79,7 @@ test('guides and boats are added and edited on the Facilities settings tabs, wit
     $this->get(route('settings.activities.guides.index', $code))->assertInertia(fn (Assert $page) => $page
         ->component('settings/activities/guides')
         ->has('guides', 1)
-        ->where('guides.0', ['id' => $setup['guide']->id, 'name' => 'Jamil', 'phone' => '+60111222333', 'active' => true]));
+        ->where('guides.0', ['id' => $setup['guide']->id, 'name' => 'Jamil', 'phone' => '+60111222333', 'active' => true, 'upcomingSessions' => 0]));
 
     $this->post(route('settings.activities.guides.store', $code), ['name' => ' Rosli ', 'phone' => ''])->assertSessionHasNoErrors();
     $this->post(route('settings.activities.guides.store', $code), ['name' => 'jamil'])->assertSessionHasErrors('name');
@@ -325,4 +325,69 @@ test('the calendar lists every activity for its picker, in settings order, with 
             [$setup['safari']->id, 'River Safari', true, ['06:00–08:00', '16:00–18:00']],
             [$setup['walk']->id, 'Night Walk', false, []],
         ]));
+});
+
+/**
+ * @param  array<string, mixed>  $setup
+ */
+function activityCrewSlot(array $setup, string $date, ?FacilityGuide $guide, ?FacilityBoat $boat): FacilitySlotCrew
+{
+    $slot = new FacilitySlotCrew(['facility_id' => $setup['safari']->id, 'slot_date' => $date, 'starts_at' => '06:00', 'ends_at' => '08:00', 'facility_guide_id' => $guide?->id, 'facility_boat_id' => $boat?->id]);
+    $slot->property_id = $setup['property']->id;
+    $slot->save();
+
+    return $slot;
+}
+
+test('a guide or boat picked only for past sessions is deleted; the sessions keep it and the name is free again', function () {
+    $setup = activityCrewSetup();
+    $slot = activityCrewSlot($setup, '2026-10-10', $setup['guide'], $setup['boat']);
+    $code = $setup['property']->code;
+
+    $this->actingAs($setup['owner'])
+        ->delete(route('settings.activities.guides.destroy', [$code, $setup['guide']]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Jamil deleted.']);
+    $this->delete(route('settings.activities.boats.destroy', [$code, $setup['boat']]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Kingfisher deleted.']);
+
+    $slot->refresh();
+    expect(FacilityGuide::query()->count())->toBe(0)
+        ->and(FacilityBoat::query()->count())->toBe(0)
+        ->and($slot->guide->name)->toBe('Jamil')
+        ->and($slot->guide->active)->toBeFalse()
+        ->and($slot->boat->name)->toBe('Kingfisher')
+        ->and(Activity::query()->whereIn('event', ['facility_guide.deleted', 'facility_boat.deleted'])->count())->toBe(2);
+
+    $this->get(route('settings.activities.guides.index', $code))->assertInertia(fn (Assert $page) => $page->has('guides', 0));
+    $this->post(route('settings.activities.guides.store', $code), ['name' => 'Jamil'])->assertSessionHasNoErrors();
+});
+
+test('a guide or boat picked for a session from the business date on cannot be deleted, and the page counts the sessions', function () {
+    $setup = activityCrewSetup();
+    activityCrewSlot($setup, '2026-10-14', $setup['guide'], $setup['boat']);
+    $code = $setup['property']->code;
+
+    $this->actingAs($setup['owner'])
+        ->delete(route('settings.activities.guides.destroy', [$code, $setup['guide']]))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Jamil is picked for upcoming sessions. Pick someone else first, or turn them off.']);
+    $this->delete(route('settings.activities.boats.destroy', [$code, $setup['boat']]))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Kingfisher is picked for upcoming sessions. Pick another boat first, or turn it off.']);
+
+    expect(FacilityGuide::query()->count())->toBe(1)->and(FacilityBoat::query()->count())->toBe(1);
+
+    $this->get(route('settings.activities.guides.index', $code))->assertInertia(fn (Assert $page) => $page->where('guides.0.upcomingSessions', 1));
+    $this->get(route('settings.activities.boats.index', $code))->assertInertia(fn (Assert $page) => $page->where('boats.0.upcomingSessions', 1));
+});
+
+test('deleting a guide or boat needs settings.manage and stays inside the property', function () {
+    $setup = activityCrewSetup();
+    $other = activityCrewSetup();
+    $frontDesk = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::FrontDeskView])->create();
+    $code = $setup['property']->code;
+
+    $this->actingAs($frontDesk)->delete(route('settings.activities.guides.destroy', [$code, $setup['guide']]))->assertForbidden();
+    $this->actingAs($setup['owner'])->delete(route('settings.activities.guides.destroy', [$code, $other['guide']]))->assertNotFound();
+    $this->delete(route('settings.activities.boats.destroy', [$code, $other['boat']]))->assertNotFound();
+
+    expect(FacilityGuide::query()->count())->toBe(2)->and(FacilityBoat::query()->count())->toBe(2);
 });

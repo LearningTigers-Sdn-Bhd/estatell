@@ -15,10 +15,14 @@ class MarketSegmentData extends Data
         public int $id,
         public string $name,
         public bool $active,
+        public int $openBookings = 0,
     ) {}
 
-    public static function fromModel(MarketSegment $segment): self
+    /**
+     * `openBookings` counts the Confirmed and In house bookings that have it, on Settings only. They block Delete.
+     */
+    public static function fromModel(MarketSegment $segment, int $openBookings = 0): self
     {
-        return new self($segment->id, $segment->name, $segment->active);
+        return new self($segment->id, $segment->name, $segment->active, $openBookings);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Transportation;
 
+use App\Actions\Transportation\DeleteTransportRoute;
 use App\Actions\Transportation\SaveTransportRoute;
 use App\Data\Property\CurrencyData;
 use App\Data\Transportation\TransportRouteData;
@@ -16,7 +17,9 @@ use App\Models\Property;
 use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
 use App\Services\Transportation\TransportFares;
+use App\Services\Transportation\TransportRouteUsage;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,8 +37,10 @@ class TransportRouteController extends Controller
         return to_route('settings.transportation.routes.index', $property);
     }
 
-    public function index(Property $property): Response
+    public function index(Property $property, TransportRouteUsage $usage): Response
     {
+        $activeDepartures = $usage->activeDepartureCounts($property);
+        $openBookings = $usage->openBookingCounts($property);
         $modes = Transportation::modes($property);
         $modeValues = array_map(fn (TransportMode $mode): string => $mode->value, $modes);
 
@@ -50,7 +55,7 @@ class TransportRouteController extends Controller
                 ->orderBy('mode')
                 ->orderBy('name')
                 ->get()
-                ->map(fn (TransportRoute $route): TransportRouteData => TransportRouteData::fromModel($route))
+                ->map(fn (TransportRoute $route): TransportRouteData => TransportRouteData::fromModel($route, $activeDepartures[$route->id] ?? 0, $openBookings[$route->id] ?? 0))
                 ->all(),
             'perPersonFares' => $this->fares->options($property, ChargingUnit::PerGuest),
             'privateFares' => $this->fares->options($property, ChargingUnit::PerItem),
@@ -102,6 +107,19 @@ class TransportRouteController extends Controller
             default => __(':name saved.', ['name' => $route->name]),
         };
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return back();
+    }
+
+    public function destroy(Request $request, Property $property, TransportRoute $transportRoute, DeleteTransportRoute $delete): RedirectResponse
+    {
+        $refusal = $delete($request->user(), $transportRoute);
+
+        Inertia::flash('toast', match ($refusal) {
+            null => ['type' => 'success', 'message' => __(':name deleted.', ['name' => $transportRoute->name])],
+            'departure_on' => ['type' => 'error', 'message' => __(':name has departures that are on. Turn them off first.', ['name' => $transportRoute->name])],
+            'open_booking' => ['type' => 'error', 'message' => __('An open booking has a trip on :name. Move or remove that trip first.', ['name' => $transportRoute->name])],
+        });
 
         return back();
     }

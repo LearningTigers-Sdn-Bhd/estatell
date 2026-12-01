@@ -39,7 +39,7 @@ class DeleteBoatDeparture
             $boatDeparture->delete();
 
             if (! TransportDeparture::query()->where('transport_route_id', $routeId)->exists()) {
-                TransportRoute::query()->whereKey($routeId)->delete();
+                TransportRoute::query()->whereKey($routeId)->forceDelete();
             }
 
             activity()

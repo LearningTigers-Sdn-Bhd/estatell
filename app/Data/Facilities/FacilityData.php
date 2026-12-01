@@ -2,6 +2,7 @@
 
 namespace App\Data\Facilities;
 
+use App\Data\Catalogues\TransactionCodeVersionData;
 use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityKind;
 use App\Enums\FacilityRateBasis;
@@ -40,6 +41,8 @@ class FacilityData extends Data
         public ?string $privateAmount = null,
         /** @var list<string> */
         public array $sessionTimes = [],
+        /** @var list<TransactionCodeVersionData> */
+        public array $codeHistory = [],
     ) {}
 
     /**
@@ -68,6 +71,7 @@ class FacilityData extends Data
             rateBasisLabel: $facility->rate_basis->label($facility->booked_by),
             privateAmount: $facility->private_amount,
             sessionTimes: array_values($facility->sessions->map(fn (FacilitySession $session): string => substr($session->starts_at, 0, 5))->all()),
+            codeHistory: TransactionCodeVersionData::historyOf($facility->chargeItem->transactionCode),
         );
     }
 }

@@ -3,6 +3,7 @@
 use App\Enums\DefaultRoleEnum;
 use App\Models\MarketSegment;
 use App\Models\Property;
+use App\Models\Reservation;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
@@ -60,4 +61,46 @@ test('settings need settings.manage, and another property\'s segment is not foun
     $this->actingAs($owner)->put(marketSegmentsUrl($owner->property, $other), ['name' => 'Taken'])->assertNotFound();
 
     expect(MarketSegment::query()->pluck('name')->all())->toBe([$other->name]);
+});
+
+test('staff delete a segment that only past bookings have, which keep it, and its name is free again', function () {
+    $user = User::factory()->withRole(DefaultRoleEnum::Owner)->create();
+    $segment = MarketSegment::factory()->for($user->property)->create(['name' => 'Leisure']);
+    $booking = Reservation::factory()->for($user->property)->cancelled()->create(['market_segment_id' => $segment->id]);
+    $url = route('settings.market-segments.destroy', ['property' => $user->property->code, 'marketSegment' => $segment->id]);
+
+    $this->actingAs($user)->delete($url)->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Leisure deleted.']);
+
+    expect(MarketSegment::query()->whereKey($segment->id)->exists())->toBeFalse()
+        ->and($booking->fresh()->marketSegment->name)->toBe('Leisure')
+        ->and(Activity::query()->where('event', 'market_segment.deleted')->count())->toBe(1);
+
+    $this->get(marketSegmentsUrl($user->property))->assertInertia(fn (Assert $page) => $page->has('segments', 0));
+    $this->post(marketSegmentsUrl($user->property), ['name' => 'Leisure'])->assertSessionHasNoErrors();
+});
+
+test('a segment that an open booking has cannot be deleted, and the page counts its open bookings', function () {
+    $user = User::factory()->withRole(DefaultRoleEnum::Owner)->create();
+    $segment = MarketSegment::factory()->for($user->property)->create(['name' => 'Leisure']);
+    Reservation::factory()->for($user->property)->create(['market_segment_id' => $segment->id]);
+
+    $this->actingAs($user)
+        ->delete(route('settings.market-segments.destroy', ['property' => $user->property->code, 'marketSegment' => $segment->id]))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Leisure is used by open bookings. Turn it off with Available instead.']);
+
+    expect($segment->fresh())->not->toBeNull();
+
+    $this->get(marketSegmentsUrl($user->property))->assertInertia(fn (Assert $page) => $page->where('segments.0.openBookings', 1));
+});
+
+test('deleting a segment needs settings.manage and stays inside the property', function () {
+    $front = User::factory()->withRole(DefaultRoleEnum::FrontDesk)->create();
+    $mine = MarketSegment::factory()->for($front->property)->create();
+    $owner = User::factory()->withRole(DefaultRoleEnum::Owner)->create();
+    $other = MarketSegment::factory()->create();
+
+    $this->actingAs($front)->delete(route('settings.market-segments.destroy', ['property' => $front->property->code, 'marketSegment' => $mine->id]))->assertForbidden();
+    $this->actingAs($owner)->delete(route('settings.market-segments.destroy', ['property' => $owner->property->code, 'marketSegment' => $other->id]))->assertNotFound();
+
+    expect(MarketSegment::query()->count())->toBe(2);
 });

@@ -4,6 +4,7 @@ namespace App\Services\Reports\BookingPerformance;
 
 use App\Models\Property;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 /**
  * A grouping by a record of the property that has a name: the id comes from one column of the unit row, and the names
@@ -33,6 +34,7 @@ abstract class NamedRecordGrouping implements BookingPerformanceGrouping
         }
 
         return $this->model()::query()
+            ->withoutGlobalScope(SoftDeletingScope::class)
             ->where('property_id', $property->id)
             ->whereIn('id', $ids)
             ->pluck('name', 'id')

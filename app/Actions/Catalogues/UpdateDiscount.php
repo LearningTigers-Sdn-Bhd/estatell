@@ -11,9 +11,11 @@ use Illuminate\Support\Facades\DB;
 
 class UpdateDiscount
 {
+    public function __construct(private RecordTransactionCodeVersion $recordVersion) {}
+
     /**
      * Save a discount and its own discount code. Reactivated discounts return at the end of the active list.
-     * The starter discount keeps the code of its system transaction code.
+     * The starter discount can change its code too; history links by id. Without `code` it keeps its code.
      *
      * @param  array<string, mixed>  $attributes  Validated discount fields.
      */
@@ -53,10 +55,7 @@ class UpdateDiscount
 
             $transactionCode->name = $attributes['name'];
             $transactionCode->active = $attributes['active'];
-
-            if ($transactionCode->system_key === null) {
-                $transactionCode->code = $attributes['code'];
-            }
+            $transactionCode->code = $attributes['code'] ?? $transactionCode->code;
 
             unset($attributes['code'], $attributes['transaction_code_ids']);
 
@@ -71,6 +70,7 @@ class UpdateDiscount
                 return true;
             }
 
+            ($this->recordVersion)($actor, $transactionCode);
             $transactionCode->save();
             $discount->save();
             $discount->selectedTransactionCodes()->sync($selectedCodeIds);

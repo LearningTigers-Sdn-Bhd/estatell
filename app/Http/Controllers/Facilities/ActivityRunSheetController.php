@@ -82,13 +82,16 @@ class ActivityRunSheetController extends Controller
             'currency' => CurrencyData::forProperty($property),
             'sessionKey' => $validated['session'] ?? null,
             'session' => fn (): ?ActivitySessionData => isset($validated['session']) ? $sessionBookings->forKey($property, $validated['session']) : null,
+            // Deleted guides and boats are off, so the pick lists skip them, but past sessions still name them.
             'guides' => FacilityGuide::query()
+                ->withTrashed()
                 ->where('property_id', $property->id)
                 ->orderBy('name')
                 ->get()
                 ->map(fn (FacilityGuide $guide): FacilityGuideData => FacilityGuideData::fromModel($guide))
                 ->all(),
             'boats' => FacilityBoat::query()
+                ->withTrashed()
                 ->where('property_id', $property->id)
                 ->orderBy('name')
                 ->get()

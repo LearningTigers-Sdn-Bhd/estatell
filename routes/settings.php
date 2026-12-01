@@ -217,6 +217,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::post('/', [TransportRouteController::class, 'store'])->name('store');
             Route::get('{transportRoute}', [TransportRouteController::class, 'show'])->name('show');
             Route::put('{transportRoute}', [TransportRouteController::class, 'update'])->name('update');
+            Route::delete('{transportRoute}', [TransportRouteController::class, 'destroy'])->name('destroy');
             Route::get('{transportRoute}/schedule', [BoatDepartureController::class, 'index'])->name('schedule');
             Route::post('{transportRoute}/departures', [BoatDepartureController::class, 'store'])->name('departures.store');
             Route::put('{transportRoute}/departures/{departure}', [BoatDepartureController::class, 'update'])->name('departures.update');
@@ -237,6 +238,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('/', [TransportCrewController::class, 'index'])->name('index');
             Route::post('/', [TransportCrewController::class, 'store'])->name('store');
             Route::put('{crewMember}', [TransportCrewController::class, 'update'])->name('update');
+            Route::delete('{crewMember}', [TransportCrewController::class, 'destroy'])->name('destroy');
         });
     });
 
@@ -269,11 +271,13 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('/', [FacilityGuideController::class, 'index'])->name('index');
             Route::post('/', [FacilityGuideController::class, 'store'])->name('store');
             Route::put('{facilityGuide}', [FacilityGuideController::class, 'update'])->name('update');
+            Route::delete('{facilityGuide}', [FacilityGuideController::class, 'destroy'])->name('destroy');
         });
         Route::prefix('boats')->name('boats.')->group(function () {
             Route::get('/', [FacilityBoatController::class, 'index'])->name('index');
             Route::post('/', [FacilityBoatController::class, 'store'])->name('store');
             Route::put('{facilityBoat}', [FacilityBoatController::class, 'update'])->name('update');
+            Route::delete('{facilityBoat}', [FacilityBoatController::class, 'destroy'])->name('destroy');
         });
     });
 
@@ -287,6 +291,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::post('/', [BankAccountController::class, 'store'])->name('store');
         Route::put('order', [BankAccountController::class, 'reorder'])->name('reorder');
         Route::put('{bankAccount}', [BankAccountController::class, 'update'])->name('update');
+        Route::delete('{bankAccount}', [BankAccountController::class, 'destroy'])->name('destroy');
     });
 
     Route::prefix('taxes')->name('taxes.')->middleware('can:'.PermissionEnum::SettingsManage->value)->scopeBindings()->group(function () {
@@ -468,6 +473,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::get('/', [MarketSegmentController::class, 'index'])->name('index');
         Route::post('/', [MarketSegmentController::class, 'store'])->name('store');
         Route::put('{marketSegment}', [MarketSegmentController::class, 'update'])->name('update');
+        Route::delete('{marketSegment}', [MarketSegmentController::class, 'destroy'])->name('destroy');
     });
 
     Route::prefix('discounts')->name('discounts.')->middleware('can:'.PermissionEnum::SettingsManage->value)->scopeBindings()->group(function () {

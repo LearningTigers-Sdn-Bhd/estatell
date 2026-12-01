@@ -91,6 +91,11 @@ function MarketSegmentForm({ open, onOpenChange, segment }: Props) {
                     </FieldContent>
                 </Field>
             )}
+            {segment && segment.openBookings > 0 && (
+                <p className="text-sm text-muted-foreground">
+                    {`${segment.openBookings} open ${segment.openBookings === 1 ? 'booking uses' : 'bookings use'} this segment. Turn it off with Available.`}
+                </p>
+            )}
         </FormOverlay>
     );
 }

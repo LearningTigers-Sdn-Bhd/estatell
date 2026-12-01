@@ -52,7 +52,7 @@ test('a missing system source comes back by type', function () {
     $seed = app(SeedBookingSources::class);
 
     $seed($property);
-    $property->bookingSources()->where('type', BookingSourceType::WalkIn)->delete();
+    $property->bookingSources()->where('type', BookingSourceType::WalkIn)->forceDelete();
     $seed($property);
 
     expect($property->bookingSources()->where('type', BookingSourceType::WalkIn)->where('is_system', true)->count())->toBe(1)

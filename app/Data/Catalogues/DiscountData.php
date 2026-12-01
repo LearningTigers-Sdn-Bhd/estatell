@@ -24,6 +24,8 @@ class DiscountData extends Data
         public DiscountScope $scope,
         public bool $active,
         public array $transactionCodeIds,
+        /** @var list<TransactionCodeVersionData> */
+        public array $codeHistory = [],
     ) {}
 
     public static function fromModel(Discount $discount): self
@@ -43,6 +45,7 @@ class DiscountData extends Data
                 ->map(fn (mixed $id): int => (int) $id)
                 ->sort()
                 ->all()),
+            codeHistory: TransactionCodeVersionData::historyOf($discount->transactionCode),
         );
     }
 }

@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Pencil, Plus, Users } from 'lucide-react';
+import { Plus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -10,6 +10,8 @@ import {
     transportationSettingsTabs,
 } from '@/components/pms/settings/transportation-settings-tabs';
 import { useAvailableSwitch } from '@/components/pms/settings/use-available-switch';
+import { DeleteConfirmDialog } from '@/components/pms/settings/delete-confirm-dialog';
+import { RowActionsMenu } from '@/components/pms/settings/row-actions-menu';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,7 +31,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { transportation } from '@/routes/settings';
-import { store, update } from '@/routes/settings/transportation/crew';
+import { destroy, store, update } from '@/routes/settings/transportation/crew';
 
 type CrewMember = App.Data.Transportation.TransportCrewMemberData;
 
@@ -133,6 +135,7 @@ function CrewMemberDialog({
 }
 
 export default function TransportCrewPage({ crew }: { crew: CrewMember[] }) {
+    const [deleting, setDeleting] = useState<CrewMember | null>(null);
     const [dialog, setDialog] = useState<{
         open: boolean;
         member: CrewMember | null;
@@ -176,7 +179,7 @@ export default function TransportCrewPage({ crew }: { crew: CrewMember[] }) {
                                         <TableHead>Works for</TableHead>
                                         <TableHead className="w-12">
                                             <span className="sr-only">
-                                                Edit
+                                                Actions
                                             </span>
                                         </TableHead>
                                     </TableRow>
@@ -235,19 +238,26 @@ export default function TransportCrewPage({ crew }: { crew: CrewMember[] }) {
                                                 {member.worksFor ?? 'Own staff'}
                                             </TableCell>
                                             <TableCell>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    aria-label={`Edit ${member.name}`}
-                                                    onClick={() =>
+                                                <RowActionsMenu
+                                                    name={member.name}
+                                                    onEdit={() =>
                                                         setDialog({
                                                             open: true,
                                                             member,
                                                         })
                                                     }
-                                                >
-                                                    <Pencil />
-                                                </Button>
+                                                    onDelete={() =>
+                                                        setDeleting(member)
+                                                    }
+                                                    deleteBlockedReason={
+                                                        member.upcomingTrips > 0
+                                                            ? ((n: number) =>
+                                                                  `On ${n} upcoming ${n === 1 ? 'trip' : 'trips'}. Take them off first, or turn them off.`)(
+                                                                  member.upcomingTrips,
+                                                              )
+                                                            : null
+                                                    }
+                                                />
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -265,6 +275,16 @@ export default function TransportCrewPage({ crew }: { crew: CrewMember[] }) {
                     setDialog((current) => ({ ...current, open }))
                 }
                 member={dialog.member}
+            />
+
+            <DeleteConfirmDialog
+                form={
+                    deleting ? destroy.form({ crewMember: deleting.id }) : null
+                }
+                onClose={() => setDeleting(null)}
+                title={`Delete ${deleting?.name ?? ''}?`}
+                description="It leaves this list, the pick lists and the default crew of every departure. Past trips keep the name."
+                submitLabel="Delete crew member"
             />
         </>
     );

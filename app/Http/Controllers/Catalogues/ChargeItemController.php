@@ -79,7 +79,7 @@ class ChargeItemController extends Controller
         $prices = $chargeItem->childPrices()->get()->keyBy('property_age_group_id');
 
         return Inertia::render('settings/charge-items/edit', [
-            'chargeItem' => ChargeItemData::fromModel($chargeItem->load('transactionCode.applicableTaxes')),
+            'chargeItem' => ChargeItemData::fromModel($chargeItem->load(['transactionCode.applicableTaxes', 'transactionCode.versions.changedBy'])),
             'autoAddLocked' => $fares->isUsed($chargeItem),
             'childPrices' => $property->ageGroups()->ordered()->get()
                 ->map(fn (PropertyAgeGroup $ageGroup): ChargeItemChildPriceData => ChargeItemChildPriceData::forAgeGroup($chargeItem, $ageGroup, $prices->get($ageGroup->id)))

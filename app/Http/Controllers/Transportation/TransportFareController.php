@@ -43,7 +43,7 @@ class TransportFareController extends Controller
             ...$fares->sheetProps($property),
             'modes' => Transportation::modeValues($property),
             'fares' => $fares->query($property)
-                ->with(['transactionCode.applicableTaxes', 'childPrices'])
+                ->with(['transactionCode.applicableTaxes', 'transactionCode.versions.changedBy', 'childPrices'])
                 ->orderByDesc('active')
                 ->ordered()
                 ->get()

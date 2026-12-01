@@ -3,8 +3,10 @@
 namespace App\Services\Reservations;
 
 use App\Data\Reservations\MarketSegmentData;
+use App\Enums\ReservationStatus;
 use App\Models\MarketSegment;
 use App\Models\Property;
+use App\Models\Reservation;
 
 /**
  * The market segments of a property. See docs/12-reservations/15-market-segments.md.
@@ -12,19 +14,38 @@ use App\Models\Property;
 class MarketSegments
 {
     /**
-     * Every segment for Settings, the active ones first, then by name.
+     * Every segment for Settings, the active ones first, then by name, with its open bookings.
      *
      * @return list<MarketSegmentData>
      */
     public function all(Property $property): array
     {
+        $open = Reservation::query()
+            ->where('property_id', $property->id)
+            ->whereNotNull('market_segment_id')
+            ->whereIn('status', ReservationStatus::openCases())
+            ->selectRaw('market_segment_id, count(*) as reservations')
+            ->groupBy('market_segment_id')
+            ->pluck('reservations', 'market_segment_id');
+
         return array_values($property->marketSegments()
             ->orderByDesc('active')
             ->orderBy('name')
             ->orderBy('id')
             ->get()
-            ->map(fn (MarketSegment $segment): MarketSegmentData => MarketSegmentData::fromModel($segment))
+            ->map(fn (MarketSegment $segment): MarketSegmentData => MarketSegmentData::fromModel($segment, (int) ($open[$segment->id] ?? 0)))
             ->all());
+    }
+
+    /**
+     * True when a Confirmed or In house booking has the segment. Such a booking blocks Delete.
+     */
+    public function isUsedByOpenBooking(MarketSegment $segment): bool
+    {
+        return Reservation::query()
+            ->where('market_segment_id', $segment->id)
+            ->whereIn('status', ReservationStatus::openCases())
+            ->exists();
     }
 
     /**

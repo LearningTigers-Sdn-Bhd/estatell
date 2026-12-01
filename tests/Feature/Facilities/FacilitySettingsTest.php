@@ -14,6 +14,7 @@ use App\Models\FacilitySession;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Tax;
+use App\Models\TransactionCode;
 use App\Models\User;
 use App\Navigation\SettingsNavigation;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -99,6 +100,23 @@ test('charge by hand clears the price of the same charge item and keeps its code
         ->and($chargeItem->transactionCode->applicableTaxes->modelKeys())->toBe([$tax->id]);
     expect(Activity::query()->where('event', 'facility.updated')->sole()->properties['changed'])
         ->toEqualCanonicalizing(['name', 'default_amount']);
+});
+
+test('the Details tab changes the code of the charge item and refuses a code that is taken', function () {
+    ['owner' => $owner, 'property' => $property] = facilitySetup();
+    $hall = Facility::factory()->for($property)->create(['name' => 'Riverside Hall']);
+    $code = $hall->chargeItem->transactionCode->code;
+    TransactionCode::factory()->for($property)->create(['code' => 'TAKEN']);
+    $url = route('settings.facilities.update', [$property->code, $hall]);
+
+    $this->actingAs($owner)->put($url, facilityPayload(['code' => 'taken']))->assertSessionHasErrors('code');
+
+    expect($hall->chargeItem->transactionCode->refresh()->code)->toBe($code);
+
+    $this->put($url, facilityPayload(['code' => 'river hall']))->assertSessionHasNoErrors();
+
+    expect($hall->chargeItem->transactionCode->refresh()->code)->toBe('RIVER_HALL')
+        ->and(Activity::query()->where('event', 'facility.updated')->sole()->properties['changed'])->toBe(['code']);
 });
 
 test('turning a facility off turns its charge item off, and a save without Active keeps the state', function () {

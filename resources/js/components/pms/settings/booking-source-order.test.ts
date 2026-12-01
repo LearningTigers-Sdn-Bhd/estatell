@@ -23,6 +23,7 @@ function row(id: number, name: string, overrides: Partial<Row> = {}): Row {
         isSystem: false,
         isActive: true,
         usedCount: 0,
+        openCount: 0,
         ...overrides,
     };
 }

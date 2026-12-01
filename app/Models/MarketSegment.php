@@ -9,9 +9,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * A market segment the property sorts its bookings by (Leisure, Corporate, Groups...). Turned off, never deleted.
+ * A market segment the property sorts its bookings by (Leisure, Corporate, Groups...). Turned off, or soft deleted (see docs/soft-delete.md).
  * See docs/12-reservations/15-market-segments.md.
  *
  * @property int $id
@@ -20,12 +21,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $active
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  */
 #[Fillable(['name', 'active'])]
 class MarketSegment extends Model
 {
     /** @use HasFactory<MarketSegmentFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     /** @return array<string, string> */
     protected function casts(): array

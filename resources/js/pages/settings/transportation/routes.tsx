@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     Armchair,
     Layers,
@@ -13,6 +13,8 @@ import { FormOverlay } from '@/components/pms/form-overlay';
 import { FilterBar } from '@/components/pms/filter-bar';
 import { MoneyText } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
+import { DeleteConfirmDialog } from '@/components/pms/settings/delete-confirm-dialog';
+import { RowActionsMenu } from '@/components/pms/settings/row-actions-menu';
 import {
     TransportationSettingsTabs,
     transportationSettingsTabs,
@@ -21,7 +23,7 @@ import { useAvailableSwitch } from '@/components/pms/settings/use-available-swit
 import { StatusBadge } from '@/components/pms/status-badge';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { transportModeIcon } from '@/components/pms/transportation/route-shell';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
     Field,
     FieldDescription,
@@ -45,7 +47,12 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { transportation } from '@/routes/settings';
-import { show, store, update } from '@/routes/settings/transportation/routes';
+import {
+    destroy,
+    show,
+    store,
+    update,
+} from '@/routes/settings/transportation/routes';
 
 type TransportRoute = App.Data.Transportation.TransportRouteData;
 type Vehicle = App.Data.Transportation.TransportVehicleData;
@@ -310,6 +317,7 @@ export default function TransportRoutesPage({
     currency: App.Data.Property.CurrencyData | null;
 }) {
     const [adding, setAdding] = useState(false);
+    const [deleting, setDeleting] = useState<TransportRoute | null>(null);
     const { togglingIds, toggle } =
         useAvailableSwitch<TransportRoute>('routes');
     const [search, setSearch] = useState('');
@@ -569,18 +577,23 @@ export default function TransportRoutesPage({
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <Link
-                                                    href={show.url({
-                                                        transportRoute:
-                                                            route.id,
-                                                    })}
-                                                    className={buttonVariants({
-                                                        variant: 'ghost',
-                                                        size: 'sm',
-                                                    })}
-                                                >
-                                                    Edit
-                                                </Link>
+                                                <RowActionsMenu
+                                                    name={route.name}
+                                                    onEdit={() =>
+                                                        router.visit(
+                                                            show.url({
+                                                                transportRoute:
+                                                                    route.id,
+                                                            }),
+                                                        )
+                                                    }
+                                                    onDelete={() =>
+                                                        setDeleting(route)
+                                                    }
+                                                    deleteBlockedReason={deleteBlockedReason(
+                                                        route,
+                                                    )}
+                                                />
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -590,6 +603,18 @@ export default function TransportRoutesPage({
                     </section>
                 </TransportationSettingsTabs>
             </div>
+
+            <DeleteConfirmDialog
+                form={
+                    deleting
+                        ? destroy.form({ transportRoute: deleting.id })
+                        : null
+                }
+                onClose={() => setDeleting(null)}
+                title={`Delete ${deleting?.name ?? ''}?`}
+                description="It leaves this list, the pickers and Boat schedules. Past trips, sailings and reports keep the name."
+                submitLabel="Delete route"
+            />
 
             <AddRouteSheet
                 key={String(adding)}
@@ -602,6 +627,23 @@ export default function TransportRoutesPage({
             />
         </>
     );
+}
+
+/** Why Delete is off for a route: a departure that is on, or an open booking with a trip on it. */
+function deleteBlockedReason(route: TransportRoute): string | null {
+    if (route.activeDepartures > 0) {
+        const n = route.activeDepartures;
+
+        return `${n} ${n === 1 ? 'departure is' : 'departures are'} on. Turn them off on the route's Schedule first, or turn the route off.`;
+    }
+
+    if (route.openBookings > 0) {
+        const n = route.openBookings;
+
+        return `${n} open ${n === 1 ? 'booking has a trip' : 'bookings have trips'} on this route. Move or remove those trips first, or turn the route off.`;
+    }
+
+    return null;
 }
 
 TransportRoutesPage.layout = () => ({

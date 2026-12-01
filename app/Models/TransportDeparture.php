@@ -58,7 +58,7 @@ class TransportDeparture extends Model
     /** @return BelongsTo<TransportRoute, $this> */
     public function route(): BelongsTo
     {
-        return $this->belongsTo(TransportRoute::class, 'transport_route_id');
+        return $this->belongsTo(TransportRoute::class, 'transport_route_id')->withTrashed();
     }
 
     /** @return BelongsTo<ChargeItem, $this> */

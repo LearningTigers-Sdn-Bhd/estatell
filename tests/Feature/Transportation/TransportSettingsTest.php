@@ -5,6 +5,8 @@ use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\TransportCrewMember;
+use App\Models\TransportDeparture;
+use App\Models\TransportRun;
 use App\Models\TransportVehicle;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -135,4 +137,54 @@ test('Transportation opens on its first tab, and the old boat and transfer setti
     Feature::for($property)->activate(Transportation::class, ['boat']);
     $this->get(route('settings.transportation', $code))->assertRedirect(route('settings.transportation.routes.index', $code));
     $this->get(route('settings.transportation.fares.index', $code))->assertInertia(fn (Assert $page) => $page->where('modes', ['boat']));
+});
+
+test('a crew member on past or cancelled trips only is deleted, taken off default crews, and past trips keep them', function () {
+    ['owner' => $owner, 'property' => $property] = transportSettingsSetup();
+    $member = TransportCrewMember::factory()->for($property)->create(['name' => 'Azman']);
+    $departure = TransportDeparture::factory()->create(['property_id' => $property->id]);
+    $departure->crew()->attach($member->id, ['in_charge' => true]);
+    $pastRun = TransportRun::factory()->create(['property_id' => $property->id, 'transport_departure_id' => $departure->id, 'date' => '2026-10-10']);
+    $pastRun->crew()->attach($member->id, ['in_charge' => true]);
+    $cancelled = TransportRun::factory()->create(['property_id' => $property->id, 'transport_departure_id' => $departure->id, 'date' => '2026-10-20', 'cancelled_at' => now()]);
+    $cancelled->crew()->attach($member->id, ['in_charge' => true]);
+
+    $this->actingAs($owner)
+        ->delete(route('settings.transportation.crew.destroy', [$property->code, $member]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Azman deleted.']);
+
+    expect(TransportCrewMember::query()->count())->toBe(0)
+        ->and($departure->crew()->count())->toBe(0)
+        ->and($pastRun->crew()->pluck('name')->all())->toBe(['Azman'])
+        ->and(Activity::query()->where('event', 'transport_crew.deleted')->sole()->properties['departures'])->toBe(1);
+
+    $this->post(route('settings.transportation.crew.store', $property->code), ['name' => 'Azman', 'phone' => ''])->assertSessionHasNoErrors();
+});
+
+test('a crew member on a trip from the business date on cannot be deleted, and the page counts the trips', function () {
+    ['owner' => $owner, 'property' => $property] = transportSettingsSetup();
+    $member = TransportCrewMember::factory()->for($property)->create(['name' => 'Azman']);
+    $run = TransportRun::factory()->create(['property_id' => $property->id, 'transport_departure_id' => TransportDeparture::factory()->create(['property_id' => $property->id])->id, 'date' => '2026-10-14']);
+    $run->crew()->attach($member->id, ['in_charge' => true]);
+
+    $this->actingAs($owner)
+        ->delete(route('settings.transportation.crew.destroy', [$property->code, $member]))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Azman is on upcoming trips. Take them off those trips first, or turn them off.']);
+
+    expect($member->fresh())->not->toBeNull();
+
+    $this->get(route('settings.transportation.crew.index', $property->code))->assertInertia(fn (Assert $page) => $page->where('crew.0.upcomingTrips', 1));
+});
+
+test('deleting a crew member needs settings.manage and stays inside the property', function () {
+    ['property' => $property] = transportSettingsSetup();
+    $frontDesk = User::factory()->for($property)->withPermissions(['front-desk.view'])->create();
+    $mine = TransportCrewMember::factory()->for($property)->create();
+    ['owner' => $owner, 'property' => $otherProperty] = transportSettingsSetup();
+    $theirs = TransportCrewMember::factory()->for($property)->create();
+
+    $this->actingAs($frontDesk)->delete(route('settings.transportation.crew.destroy', [$property->code, $mine]))->assertForbidden();
+    $this->actingAs($owner)->delete(route('settings.transportation.crew.destroy', [$otherProperty->code, $theirs]))->assertNotFound();
+
+    expect(TransportCrewMember::query()->count())->toBe(2);
 });

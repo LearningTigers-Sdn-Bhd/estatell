@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Pencil, Plus, UserRound } from 'lucide-react';
+import { Plus, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -9,6 +9,8 @@ import {
     activitySettingsTabs,
 } from '@/components/pms/settings/activity-settings-tabs';
 import { useAvailableSwitch } from '@/components/pms/settings/use-available-switch';
+import { DeleteConfirmDialog } from '@/components/pms/settings/delete-confirm-dialog';
+import { RowActionsMenu } from '@/components/pms/settings/row-actions-menu';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -23,7 +25,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { index as activitiesIndex } from '@/routes/settings/activities';
-import { store, update } from '@/routes/settings/activities/guides';
+import { destroy, store, update } from '@/routes/settings/activities/guides';
 
 type Guide = App.Data.Facilities.FacilityGuideData;
 
@@ -109,6 +111,7 @@ function GuideDialog({
 }
 
 export default function FacilityGuidesPage({ guides }: { guides: Guide[] }) {
+    const [deleting, setDeleting] = useState<Guide | null>(null);
     const [dialog, setDialog] = useState<{
         open: boolean;
         guide: Guide | null;
@@ -151,7 +154,7 @@ export default function FacilityGuidesPage({ guides }: { guides: Guide[] }) {
                                         <TableHead>Phone</TableHead>
                                         <TableHead className="w-12">
                                             <span className="sr-only">
-                                                Edit
+                                                Actions
                                             </span>
                                         </TableHead>
                                     </TableRow>
@@ -205,19 +208,27 @@ export default function FacilityGuidesPage({ guides }: { guides: Guide[] }) {
                                                 {guide.phone ?? '—'}
                                             </TableCell>
                                             <TableCell>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    aria-label={`Edit ${guide.name}`}
-                                                    onClick={() =>
+                                                <RowActionsMenu
+                                                    name={guide.name}
+                                                    onEdit={() =>
                                                         setDialog({
                                                             open: true,
                                                             guide,
                                                         })
                                                     }
-                                                >
-                                                    <Pencil />
-                                                </Button>
+                                                    onDelete={() =>
+                                                        setDeleting(guide)
+                                                    }
+                                                    deleteBlockedReason={
+                                                        guide.upcomingSessions >
+                                                        0
+                                                            ? ((n: number) =>
+                                                                  `Picked for ${n} upcoming ${n === 1 ? 'session' : 'sessions'}. Pick someone else first, or turn them off.`)(
+                                                                  guide.upcomingSessions,
+                                                              )
+                                                            : null
+                                                    }
+                                                />
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -235,6 +246,18 @@ export default function FacilityGuidesPage({ guides }: { guides: Guide[] }) {
                     setDialog((current) => ({ ...current, open }))
                 }
                 guide={dialog.guide}
+            />
+
+            <DeleteConfirmDialog
+                form={
+                    deleting
+                        ? destroy.form({ facilityGuide: deleting.id })
+                        : null
+                }
+                onClose={() => setDeleting(null)}
+                title={`Delete ${deleting?.name ?? ''}?`}
+                description="It leaves this list and the pick lists. Past sessions keep the name."
+                submitLabel="Delete guide"
             />
         </>
     );

@@ -16,8 +16,8 @@ transport_crew            id, property_id, name ≤ 60, phone ≤ 30 null,
 transport_routes          id, property_id, mode, name ≤ 60, place ≤ 120, minutes int null, seats int null,
                           per_person_charge_item_id null → charge_items (restrict),
                           private_charge_item_id null → charge_items (restrict),
-                          default_vehicle_id null → transport_vehicles (null on delete), active, timestamps
-                          UNIQUE (property_id, mode, lower(name))
+                          default_vehicle_id null → transport_vehicles (null on delete), active, timestamps, deleted_at
+                          UNIQUE (property_id, mode, lower(name)) WHERE deleted_at IS NULL
 
 transport_departures      id, property_id, transport_route_id → transport_routes (restrict),
                           direction (TransportDirection), leaves_at time, arrives_at time,

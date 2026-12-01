@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import { Badge } from '@/components/ui/badge';
+import { CodeHistory } from '@/components/pms/code-history';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -117,7 +118,6 @@ function PaymentMethodForm({
     onDone: () => void;
 }) {
     const form = useForm<FormData>(formValues(paymentMethod, types));
-    const isSystem = paymentMethod?.isSystem ?? false;
     const availableChargeItems = chargeItems.filter(
         (chargeItem) =>
             chargeItem.active ||
@@ -225,15 +225,17 @@ function PaymentMethodForm({
                                     event.target.value.toUpperCase(),
                                 )
                             }
-                            readOnly={isSystem}
                             aria-invalid={!!form.errors.code}
                         />
                         <FieldDescription>
-                            {isSystem
-                                ? 'Preset methods keep their code.'
+                            {paymentMethod
+                                ? 'Used in reports and accounting exports. Past reports will show the new code.'
                                 : 'Used in reports and accounting exports.'}
                         </FieldDescription>
                         <FieldError>{form.errors.code}</FieldError>
+                        <CodeHistory
+                            history={paymentMethod?.codeHistory ?? []}
+                        />
                     </Field>
                 </div>
                 <Field data-invalid={!!form.errors.surcharge_type}>

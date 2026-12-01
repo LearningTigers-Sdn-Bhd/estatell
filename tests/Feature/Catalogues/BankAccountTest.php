@@ -2,8 +2,11 @@
 
 use App\Actions\Catalogues\ReorderBankAccounts;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\PaymentProofStatus;
+use App\Models\PaymentProof;
 use App\Models\Property;
 use App\Models\PropertyBankAccount;
+use App\Models\Reservation;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -179,3 +182,69 @@ test('the database refuses blank text and a bad SWIFT code', function (array $at
     'lower case SWIFT' => [['swift_code' => 'mbbemykl']],
     'SWIFT of 9' => [['swift_code' => 'MBBEMYKL1']],
 ])->throws(QueryException::class);
+
+/**
+ * A booking proof that names the account, as the portal saves it.
+ */
+function bankAccountProof(PropertyBankAccount $bankAccount, User $uploader, PaymentProofStatus $status): PaymentProof
+{
+    $proof = new PaymentProof(['amount' => '100.00', 'reference' => 'TRX1', 'bank_account_id' => $bankAccount->id]);
+    $proof->forceFill([
+        'property_id' => $bankAccount->property_id,
+        'reservation_id' => Reservation::factory()->for($bankAccount->property)->create()->id,
+        'uploaded_by' => $uploader->id,
+        'status' => $status,
+        ...($status === PaymentProofStatus::Rejected ? ['reviewed_by' => $uploader->id, 'reviewed_at' => now(), 'reject_reason' => 'Wrong amount'] : []),
+    ])->save();
+
+    return $proof;
+}
+
+test('owners delete an account whose proofs are reviewed; the proofs keep it and its number is free again', function () {
+    $owner = User::factory()->owner()->create();
+    $property = $owner->property;
+    $account = PropertyBankAccount::factory()->for($property)->create(['bank_name' => 'Maybank', 'account_number' => '5123 4567']);
+    $proof = bankAccountProof($account, $owner, PaymentProofStatus::Rejected);
+
+    $this->actingAs($owner)
+        ->delete(route('settings.bank-accounts.destroy', [$property->code, $account]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Maybank deleted.']);
+
+    expect(PropertyBankAccount::query()->whereKey($account->id)->exists())->toBeFalse()
+        ->and($proof->fresh()->bankAccount->bank_name)->toBe('Maybank')
+        ->and(Activity::query()->where('event', 'bank_account.deleted')->count())->toBe(1);
+
+    $this->get(route('settings.bank-accounts.index', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->has('bankAccounts', 0));
+
+    $this->post(route('settings.bank-accounts.store', $property->code), bankAccountPayload(overrides: ['account_number' => '5123 4567']))
+        ->assertSessionHasNoErrors();
+});
+
+test('an account named on a proof waiting for review cannot be deleted, and the page counts such proofs', function () {
+    $owner = User::factory()->owner()->create();
+    $property = $owner->property;
+    $account = PropertyBankAccount::factory()->for($property)->create(['bank_name' => 'Maybank']);
+    bankAccountProof($account, $owner, PaymentProofStatus::Submitted);
+
+    $this->actingAs($owner)
+        ->delete(route('settings.bank-accounts.destroy', [$property->code, $account]))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Maybank is named on payment proofs waiting for review. Accept or reject them first, or turn it off with Available.']);
+
+    expect($account->fresh())->not->toBeNull();
+
+    $this->get(route('settings.bank-accounts.index', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('bankAccounts.0.openProofs', 1));
+});
+
+test('deleting an account needs settings permission and stays inside the property', function () {
+    $frontDesk = User::factory()->withRole(DefaultRoleEnum::FrontDesk)->create();
+    $mine = PropertyBankAccount::factory()->for($frontDesk->property)->create();
+    $owner = User::factory()->owner()->create();
+    $theirs = PropertyBankAccount::factory()->create();
+
+    $this->actingAs($frontDesk)->delete(route('settings.bank-accounts.destroy', [$frontDesk->property->code, $mine]))->assertForbidden();
+    $this->actingAs($owner)->delete(route('settings.bank-accounts.destroy', [$owner->property->code, $theirs]))->assertNotFound();
+
+    expect(PropertyBankAccount::query()->count())->toBe(2);
+});

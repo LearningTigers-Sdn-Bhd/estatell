@@ -6,6 +6,7 @@ use App\Data\Reservations\BookingSourceOptionData;
 use App\Enums\BookingSourceType;
 use App\Models\BookingSource;
 use App\Models\Property;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -33,21 +34,28 @@ class BookingSourceOptions
     }
 
     /**
-     * Every source of the property for the list filter. Inactive sources stay, because old bookings use them.
+     * Every source of the property for the list filter. Inactive sources stay, and so do deleted sources that a booking
+     * uses, because old bookings have them.
      *
      * @return list<BookingSourceOptionData>
      */
     public function forFilter(Property $property): array
     {
-        return $this->data($this->sources($property));
+        return $this->data($this->sources($property, withDeletedInUse: true));
     }
 
     /**
      * @return Collection<int, BookingSource>
      */
-    private function sources(Property $property): Collection
+    private function sources(Property $property, bool $withDeletedInUse = false): Collection
     {
-        return BookingSource::query()->where('property_id', $property->id)->ordered()->get()
+        return BookingSource::query()
+            ->where('property_id', $property->id)
+            ->when($withDeletedInUse, fn (Builder $query) => $query->withTrashed()->where(
+                fn (Builder $query) => $query->whereNull('deleted_at')->orWhereHas('reservations'),
+            ))
+            ->ordered()
+            ->get()
             ->sortBy([
                 fn (BookingSource $a, BookingSource $b): int => $a->type->listOrder() <=> $b->type->listOrder(),
                 fn (BookingSource $a, BookingSource $b): int => (int) ! $a->is_active <=> (int) ! $b->is_active,

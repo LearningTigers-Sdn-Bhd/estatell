@@ -44,7 +44,7 @@ class BoatBoardController extends Controller
             'groups' => $board->groups($property, $date, $request->direction()),
             'hasDepartures' => $hasDepartures,
             'boats' => TransportVehicle::query()->ofMode(TransportMode::Boat)->where('property_id', $property->id)->orderBy('name')->get()->map(fn (TransportVehicle $boat): BoatData => BoatData::fromModel($boat))->all(),
-            'crew' => TransportCrewMember::query()->where('property_id', $property->id)->orderBy('name')->get()->map(fn (TransportCrewMember $member): BoatCrewMemberData => BoatCrewMemberData::fromModel($member))->all(),
+            'crew' => TransportCrewMember::query()->withTrashed()->where('property_id', $property->id)->orderBy('name')->get()->map(fn (TransportCrewMember $member): BoatCrewMemberData => BoatCrewMemberData::fromModel($member))->all(),
             'boatDepartures' => Inertia::optional(fn () => $options->boatDepartures($property)),
             'boatPicks' => Inertia::optional(fn () => $board->picks($property, $date)),
             'jobTypes' => RunJobType::options(),

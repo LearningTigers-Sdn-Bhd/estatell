@@ -62,7 +62,9 @@ class TransferRunSheetController extends Controller
                 ->get()
                 ->map(fn (TransportVehicle $vehicle): TransferVehicleData => TransferVehicleData::fromModel($vehicle))
                 ->all(),
+            // Deleted drivers are off, so the pick lists skip them, but past runs still name them.
             'drivers' => TransportCrewMember::query()
+                ->withTrashed()
                 ->where('property_id', $property->id)
                 ->orderBy('name')
                 ->get()

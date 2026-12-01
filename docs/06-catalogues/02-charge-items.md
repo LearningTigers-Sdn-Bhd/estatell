@@ -40,7 +40,7 @@ Each charge item **owns one charge transaction code**. The code gives the item i
 | Damage            | DAMAGE  | Other           |
 
 - Seeding again restores missing items and keeps property changes.
-- Staff can rename, price, reorder and deactivate starter items. The code and category of a starter item do not change.
+- Staff can rename, recode, price, reorder and deactivate starter items. The category of a starter item does not change, and its `system_key` stays ([Code rename](08-code-rename.md)).
 
 ## Lifecycle
 
@@ -130,7 +130,7 @@ Taxes          The taxes multiselect
 - **Children** shows only when Charged is Per guest or Per guest per night. It reuses the rate plan Children control, so both look and behave the same.
 - **New bookings** disables its switch with "Set a fixed price first" while the price is Enter when charging.
 - **Taxes**: an item with no taxes shows a muted note "No taxes are added to this item."
-- A starter item keeps its code and category (read only), as today.
+- A starter item keeps its category (read only). Its code is editable like any other. The code field says "Past reports will show the new code."
 - Save writes everything in one transaction (`UpdateChargeItem`, which also syncs the child prices) and returns to the list.
 
 ## Quantity resolution

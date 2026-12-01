@@ -1,7 +1,19 @@
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    MoreHorizontal,
+    Pencil,
+    Trash2,
+} from 'lucide-react';
 import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Switch } from '@/components/ui/switch';
 import {
     Table,
@@ -25,6 +37,7 @@ export function BookingSourceTable({
     onMove,
     onToggleActive,
     onEdit,
+    onDelete,
     togglingIds,
 }: {
     sources: Source[];
@@ -33,6 +46,8 @@ export function BookingSourceTable({
     onMove: (id: number, direction: -1 | 1) => void;
     onToggleActive: (source: Source, active: boolean) => void;
     onEdit: (source: Source) => void;
+    /** Opens the delete confirm. Off while an open booking uses the source. */
+    onDelete: (source: Source) => void;
     togglingIds: Set<number>;
 }) {
     return (
@@ -151,14 +166,59 @@ export function BookingSourceTable({
                                                     Inactive
                                                 </Badge>
                                             )}
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            aria-label={`Edit ${name}`}
-                                            onClick={() => onEdit(source)}
-                                        >
-                                            Edit
-                                        </Button>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger
+                                                render={
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        aria-label={`Actions for ${name}`}
+                                                    />
+                                                }
+                                            >
+                                                <MoreHorizontal />
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent
+                                                align="end"
+                                                className="w-auto"
+                                            >
+                                                <DropdownMenuItem
+                                                    onClick={() =>
+                                                        onEdit(source)
+                                                    }
+                                                >
+                                                    <Pencil />
+                                                    Edit
+                                                </DropdownMenuItem>
+                                                {!source.isSystem && (
+                                                    <>
+                                                        <DropdownMenuItem
+                                                            variant="destructive"
+                                                            disabled={
+                                                                source.openCount >
+                                                                0
+                                                            }
+                                                            onClick={() =>
+                                                                onDelete(source)
+                                                            }
+                                                        >
+                                                            <Trash2 />
+                                                            Delete
+                                                        </DropdownMenuItem>
+                                                        {source.openCount >
+                                                            0 && (
+                                                            <p className="w-64 px-1.5 py-1 text-xs text-muted-foreground">
+                                                                Open bookings
+                                                                use this source.
+                                                                Turn it off
+                                                                instead.
+                                                            </p>
+                                                        )}
+                                                    </>
+                                                )}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
                                     </div>
                                 </TableCell>
                             </TableRow>

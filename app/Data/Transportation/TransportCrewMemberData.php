@@ -14,10 +14,14 @@ class TransportCrewMemberData extends Data
         public ?string $phone,
         public ?string $worksFor,
         public bool $active,
+        public int $upcomingTrips = 0,
     ) {}
 
-    public static function fromModel(TransportCrewMember $crewMember): self
+    /**
+     * `upcomingTrips` counts the trips from the business date on that are not cancelled and have the person. They block Delete.
+     */
+    public static function fromModel(TransportCrewMember $crewMember, int $upcomingTrips = 0): self
     {
-        return new self($crewMember->id, $crewMember->name, $crewMember->phone, $crewMember->works_for, $crewMember->active);
+        return new self($crewMember->id, $crewMember->name, $crewMember->phone, $crewMember->works_for, $crewMember->active, $upcomingTrips);
     }
 }

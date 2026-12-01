@@ -19,6 +19,7 @@ class SourceGrouping implements BookingPerformanceGrouping
     public function labels(Property $property, array $ids): array
     {
         return BookingSource::query()
+            ->withTrashed()
             ->where('property_id', $property->id)
             ->whereIn('id', $ids)
             ->get()

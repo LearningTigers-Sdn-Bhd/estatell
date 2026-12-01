@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 class UpdateTax
 {
+    public function __construct(private RecordTransactionCodeVersion $recordVersion) {}
+
     /**
      * Save what the tax is. Which charges it applies to is managed on Room revenue and Charge items.
      *
@@ -44,6 +46,7 @@ class UpdateTax
                 return true;
             }
 
+            ($this->recordVersion)($actor, $postingCode);
             $tax->save();
             $postingCode->save();
 

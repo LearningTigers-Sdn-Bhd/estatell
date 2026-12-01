@@ -24,6 +24,8 @@ class PaymentMethodData extends Data
         public ?string $surchargeChargeItem,
         public bool $requiresReference,
         public bool $active,
+        /** @var list<TransactionCodeVersionData> */
+        public array $codeHistory = [],
     ) {}
 
     public static function fromModel(PaymentMethod $paymentMethod): self
@@ -45,6 +47,7 @@ class PaymentMethodData extends Data
             surchargeChargeItem: $paymentMethod->surchargeChargeItem?->name,
             requiresReference: $paymentMethod->requires_reference,
             active: $paymentMethod->active,
+            codeHistory: TransactionCodeVersionData::historyOf($paymentMethod->transactionCode),
         );
     }
 }

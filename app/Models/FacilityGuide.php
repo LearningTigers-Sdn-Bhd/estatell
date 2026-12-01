@@ -8,9 +8,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * A guide picked for an activity session on the Activities run sheet. Never deleted; turned off instead.
+ * A guide picked for an activity session on the Activities run sheet. Turned off, or soft deleted (see docs/soft-delete.md).
  *
  * @property int $id
  * @property int $property_id
@@ -19,12 +20,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $active
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  */
 #[Fillable(['name', 'phone', 'active'])]
 class FacilityGuide extends Model
 {
     /** @use HasFactory<FacilityGuideFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     /** @return array<string, string> */
     protected function casts(): array
