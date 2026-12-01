@@ -114,7 +114,7 @@ export function ActivitySessionSheet({
     onClose,
 }: {
     open: boolean;
-    /** True while the session's bookings load. */
+    /** True while the session's bookings load: shows the skeleton even over an older session. */
     loading: boolean;
     /** Null while it loads, or when the session is gone. */
     session: Session | null;
@@ -142,7 +142,7 @@ export function ActivitySessionSheet({
                             this and pick another.
                         </SheetDescription>
                     </SheetHeader>
-                ) : slot === null || session === null ? (
+                ) : loading || slot === null || session === null ? (
                     <SheetHeader>
                         <SheetTitle>Session</SheetTitle>
                         <SheetDescription>

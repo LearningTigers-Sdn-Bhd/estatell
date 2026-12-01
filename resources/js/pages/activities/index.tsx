@@ -105,7 +105,8 @@ export default function ActivityCalendar({
     session: Session | null;
 }) {
     const [openKey, setOpenKey] = useState<string | null>(sessionKey);
-    const [loadingSession, setLoadingSession] = useState(false);
+    // The sheet opens at once; until the server answers for this key, the `session` prop is null or another session's.
+    const loadingSession = openKey !== null && openKey !== sessionKey;
     const [bookingCell, setBookingCell] = useState<TimelineBookingCell | null>(
         null,
     );
@@ -170,8 +171,6 @@ export default function ActivityCalendar({
                 preserveState: true,
                 preserveScroll: true,
                 replace: key === null,
-                onStart: () => setLoadingSession(key !== null),
-                onFinish: () => setLoadingSession(false),
             },
         );
     };
