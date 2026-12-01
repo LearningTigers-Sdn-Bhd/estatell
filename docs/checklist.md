@@ -31,6 +31,16 @@ Docs: [Stay View](18-front-desk/03-stay-view.md).
 
 - [ ] `feat(front-desk): refresh the stay view when it changes` — `StayViewVersion`, the `stay-view/version` route, 15 second polling and the partial reload. Needs: the timeline view. Docs: [Liveness](18-front-desk/03-stay-view.md#liveness).
 
+### Delete and code rename
+
+Planned on 2026-12-01. Branch `feat/delete-and-code-rename`, one branch for all items. Docs: [Code rename](06-catalogues/08-code-rename.md), [Soft delete](soft-delete.md). POS is out.
+
+- [x] `docs(catalogues): plan delete and code rename` — the spec and these items.
+- [ ] `feat(catalogues): let staff change built-in, facility and fare codes` — starter charge items, the starter discount, seeded payment methods, facilities and activities, and boat fares; the "Past reports will show the new code" note; the category of a starter item stays read only. Docs: [Code rename](06-catalogues/08-code-rename.md).
+- [ ] `feat(reservations): delete booking sources and market segments` — `deleted_at`, partial unique indexes, `SoftDeletes`, `withTrashed()` on the reservation relations, the Delete actions and confirm popovers, deleted items in the list filters. Docs: [Soft delete](soft-delete.md).
+- [ ] `feat(property): delete amenities, bank accounts and guest content` — amenities, bank accounts, FAQs, info topics, nearby places and wifi networks, the same way. Docs: [Soft delete](soft-delete.md).
+- [ ] `feat(facilities): delete guides, boats, transport crew and routes` — the same way; an upcoming session, departure or leg refuses the delete. Docs: [Soft delete](soft-delete.md).
+
 ### Tanini requirements
 
 Plan: `docs/estatell/tanini/2026-11-18-tanini-system-requirements-plan.md` (outside this repo). Built one feature at a time; each waits for the owner's check.

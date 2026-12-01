@@ -78,6 +78,7 @@ URL shape, route groups and middleware are in [routing.md](routing.md). Staff UR
 - **The ledger is immutable.** Folio lines and AR entries are never edited or deleted. Corrections are reversal lines.
 - **Postings are idempotent.** Every automatic posting has a unique idempotency key.
 - **Closed business dates are immutable.**
+- **Settings items are never removed.** An item that old records point at is turned off, or soft deleted once that is built. See [Soft delete](soft-delete.md).
 
 ## What to avoid
 
@@ -218,7 +219,7 @@ The build plan, as one commit per item, is in [checklist.md](checklist.md).
 | 03  | [Staff](03-staff/)                     | Staff invitations, roles and permissions                                                                                                                     |
 | 04  | [Notifications](04-notifications/)     | Notification types and opt-out                                                                                                                               |
 | 05  | [Rooms](05-rooms/)                     | Room types, rooms, beds, groups, blocks                                                                                                                      |
-| 06  | [Catalogues](06-catalogues/)           | Transaction codes, charge items, taxes, payment methods, discounts, room revenue, bank accounts                                                              |
+| 06  | [Catalogues](06-catalogues/)           | Transaction codes, charge items, taxes, payment methods, discounts, room revenue, bank accounts, code rename                                                 |
 | 07  | [Meals](07-meals/)                     | Meal periods and entitlements                                                                                                                                |
 | 08  | [Rates](08-rates/)                     | Rate plans, daily rates, pricing strategies, derived plans, long-stay discounts                                                                              |
 | 09  | [Packages](09-packages/)               | Inclusions and package prices                                                                                                                                |
