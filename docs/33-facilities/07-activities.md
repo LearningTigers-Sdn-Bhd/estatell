@@ -151,7 +151,9 @@ Activity Calendar                         [Day | Week]   [‹] [01 Dec 2026] [�
 ```
 
 - The run sheet table from [Guides and boats](06-guides-and-boats.md#activities-run-sheet), by `kind = activity` in place of `booked_by = Person`. An Item activity (a private boat per boat) now shows too, with "items" in Booked.
-- The **Guide** Select shows only on an activity that needs a guide; other rows show "—". The same for **Boat**. A column hides when no activity on the day needs it.
+- The **Guide** Select shows only on an activity that needs a guide; other rows show "—", or the guide's name when one was picked before Needs a guide was turned off. The same for **Boat**. A column hides when no session of the day needs it or has a pick.
+- `AssignFacilitySlotCrew` refuses a facility as `no_slot`.
+- Built 2026-12-01 (`feat(facilities): build the run sheet from activities`). Until the week view, the page keeps the title Activities in the Rooms group, and ☰ still opens the Facility bookings report.
 - ☰ opens the [Session Sheet](#session-sheet) in place of the Facility bookings report.
 - Empty state: "No activity sessions on this day. Add sessions in Settings › Activities, or book one for a guest."
 - `?view=day` picks Day; no value is Week. Switching keeps the date.

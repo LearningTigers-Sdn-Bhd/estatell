@@ -15,6 +15,9 @@ use App\Models\FacilitySession;
 use App\Models\FacilitySlotCrew;
 use App\Models\Property;
 use App\Models\User;
+use App\Navigation\FrontDeskNavigation;
+use App\Services\Facilities\ActivityRunSheet;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -208,4 +211,80 @@ test('the Guides and Boats settings moved from Facilities to Activities', functi
         ->and(Route::has('settings.activities.boats.index'))->toBeTrue()
         ->and(Route::has('settings.facilities.guides.index'))->toBeFalse()
         ->and(Route::has('settings.facilities.boats.index'))->toBeFalse();
+});
+
+test('the run sheet lists activities by kind, with their crew needs, and leaves out facilities booked by person', function () {
+    $setup = activityCrewSetup();
+    $setup['safari']->update(['needs_guide' => true, 'needs_boat' => true]);
+    $charter = Facility::factory()->activity()->create(['property_id' => $setup['property']->id, 'name' => 'Private boat', 'capacity' => 3, 'position' => 3]);
+    FacilitySession::factory()->for($charter)->create(['starts_at' => '10:00', 'ends_at' => '11:00']);
+    $onsen = Facility::factory()->byPerson()->facility()->create(['property_id' => $setup['property']->id, 'name' => 'Public onsen', 'position' => 4]);
+    FacilitySession::factory()->for($onsen)->create(['starts_at' => '17:00', 'ends_at' => '18:00']);
+
+    $this->actingAs($setup['owner'])->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-15']))->assertInertia(fn (Assert $page) => $page
+        ->where('slots', fn ($slots) => collect($slots)->map(fn ($slot) => [$slot['facility'], $slot['date'], $slot['startsAt'], $slot['unit'], $slot['needsGuide'], $slot['needsBoat']])->all() === [
+            ['River Safari', '2026-10-15', '06:00', 'people', true, true],
+            ['River Safari', '2026-10-15', '16:00', 'people', true, true],
+            ['Private boat', '2026-10-15', '10:00', 'items', false, false],
+        ]));
+});
+
+test('the run sheet covers a range of dates, by date, in the same number of queries as one date', function () {
+    $setup = activityCrewSetup();
+    activityCrewBooking($setup, $setup['walk'], ['starts_at' => '20:00', 'ends_at' => '22:00', 'quantity' => 4, 'booking_date' => '2026-10-16']);
+    (new FacilitySlotCrew(['facility_id' => $setup['safari']->id, 'slot_date' => '2026-10-15', 'starts_at' => '16:00:00', 'ends_at' => '18:00:00', 'facility_guide_id' => $setup['guide']->id, 'facility_boat_id' => $setup['boat']->id]))
+        ->forceFill(['property_id' => $setup['property']->id])->save();
+    (new FacilitySlotCrew(['facility_id' => $setup['safari']->id, 'slot_date' => '2026-10-16', 'starts_at' => '06:00:00', 'ends_at' => '08:00:00', 'facility_guide_id' => $setup['guide']->id]))
+        ->forceFill(['property_id' => $setup['property']->id])->save();
+    $runSheet = app(ActivityRunSheet::class);
+    $queries = function (callable $run): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $run();
+        $count = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return $count;
+    };
+
+    $slots = $runSheet->slots($setup['property'], CarbonImmutable::parse('2026-10-15'), CarbonImmutable::parse('2026-10-16'));
+
+    expect(collect($slots)->map(fn ($slot) => [$slot->date, $slot->facility, $slot->startsAt, $slot->booked, $slot->guideId])->all())->toBe([
+        ['2026-10-15', 'River Safari', '06:00', 0, null],
+        ['2026-10-15', 'River Safari', '16:00', 0, $setup['guide']->id],
+        ['2026-10-16', 'River Safari', '06:00', 0, $setup['guide']->id],
+        ['2026-10-16', 'River Safari', '16:00', 0, null],
+        ['2026-10-16', 'Night Walk', '20:00', 4, null],
+    ])->and($queries(fn () => $runSheet->slots($setup['property'], CarbonImmutable::parse('2026-10-15'), CarbonImmutable::parse('2026-10-21'))))
+        ->toBe($queries(fn () => $runSheet->slots($setup['property'], CarbonImmutable::parse('2026-10-15'))));
+});
+
+test('a facility gets no guide or boat, even at a booked time', function () {
+    $setup = activityCrewSetup();
+    $onsen = Facility::factory()->byPerson()->facility()->create(['property_id' => $setup['property']->id, 'name' => 'Public onsen']);
+    FacilitySession::factory()->for($onsen)->create(['starts_at' => '17:00', 'ends_at' => '18:00']);
+    activityCrewBooking($setup, $onsen, ['starts_at' => '17:00', 'ends_at' => '18:00']);
+
+    $this->actingAs($setup['owner'])->put(activityCrewAssign($setup, $onsen, '17:00', '18:00', $setup['guide']->id, null))
+        ->assertSessionHas('inertia.flash_data.toast.message', 'This session is no longer on the run sheet. Reload the page.');
+
+    expect(FacilitySlotCrew::query()->count())->toBe(0)
+        ->and(Activity::query()->where('event', 'facility.slot_crew_assigned')->count())->toBe(0);
+});
+
+test('the Activities nav item shows only when the property has an activity, available or not', function () {
+    $setup = activityCrewSetup();
+    setPermissionsTeamId($setup['property']->id);
+    $titles = fn () => collect(app(FrontDeskNavigation::class)->groups($setup['property']->fresh(), $setup['owner']))
+        ->flatMap(fn ($group) => collect($group->items)->pluck('title'))
+        ->all();
+
+    expect($titles())->toContain('Activities');
+
+    $setup['safari']->update(['active' => false]);
+    $setup['walk']->update(['kind' => 'facility']);
+    expect($titles())->toContain('Activities');
+
+    $setup['safari']->update(['kind' => 'facility']);
+    expect($titles())->not->toContain('Activities');
 });

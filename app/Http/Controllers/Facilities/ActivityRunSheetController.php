@@ -22,8 +22,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Front desk › Activities: every activity session of one date with its places taken, and the guide and boat of each.
- * See docs/33-facilities/06-guides-and-boats.md#activities-run-sheet.
+ * The Activity Calendar's Day view: every activity session of one date with its places taken, and the guide and boat
+ * of each. See docs/33-facilities/07-activities.md#day-view.
  */
 class ActivityRunSheetController extends Controller
 {

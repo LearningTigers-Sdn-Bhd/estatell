@@ -4,6 +4,7 @@ namespace App\Navigation;
 
 use App\Data\Navigation\NavGroupData;
 use App\Data\Navigation\NavItemData;
+use App\Enums\FacilityKind;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
 use App\Enums\TransportMode;
@@ -71,7 +72,7 @@ class FrontDeskNavigation
                     icon: 'bus',
                     active: request()->routeIs('transfers.*'),
                 ) : null,
-                $user->can(PermissionEnum::FrontDeskView->value) && Feature::for($property)->active(Facilities::class) ? new NavItemData(
+                $user->can(PermissionEnum::FrontDeskView->value) && Feature::for($property)->active(Facilities::class) && $property->facilities()->where('kind', FacilityKind::Activity)->exists() ? new NavItemData(
                     title: __('Activities'),
                     href: route('activities.index', ['property' => $property->code], absolute: false),
                     icon: 'tent',

@@ -46,13 +46,55 @@ function pickOptions(
     ];
 }
 
+/**
+ * The Guide or Boat cell of one session. An activity that needs the crew gets the Select (or the name, without
+ * `facilities.book`). One that does not shows "—", or the name of a pick made before the need was turned off, so
+ * nothing assigned is hidden.
+ */
+function CrewCell({
+    label,
+    needed,
+    canAssign,
+    items,
+    pickedId,
+    className,
+    onPick,
+}: {
+    label: string;
+    needed: boolean;
+    canAssign: boolean;
+    items: { id: number; label: string; active: boolean }[];
+    pickedId: number | null;
+    className: string;
+    onPick: (id: number | null) => void;
+}) {
+    const name = items.find((item) => item.id === pickedId)?.label;
+
+    if (!needed || !canAssign) {
+        return <>{name ?? (needed ? 'Not set' : '—')}</>;
+    }
+
+    return (
+        <EnumSelect
+            aria-label={label}
+            className={className}
+            options={pickOptions(items, pickedId)}
+            value={pickedId === null ? NOT_SET : String(pickedId)}
+            onValueChange={(value) =>
+                onPick(value === NOT_SET ? null : Number(value))
+            }
+        />
+    );
+}
+
 const slotKey = (slot: Slot) =>
     `${slot.facilityId}|${slot.startsAt}|${slot.endsAt}`;
 
 /**
- * Front desk › Activities: every activity session of one date, by facility and start time, with the places booked and
- * the guide and boat of each. Participants opens the Facility bookings report (the participant list) for the facility
- * and date. See docs/33-facilities/06-guides-and-boats.md#activities-run-sheet.
+ * The Activity Calendar's Day view: every activity session of one date, by activity and start time, with the places
+ * booked and the guide and boat of each. The Guide and Boat picks follow each activity's Needs a guide and Needs a boat;
+ * a column hides when no session of the day needs it or has a pick. Participants opens the Facility bookings report
+ * (the participant list) for the activity and date. See docs/33-facilities/07-activities.md#day-view.
  */
 export default function ActivitiesIndex({
     date,
@@ -90,10 +132,12 @@ export default function ActivitiesIndex({
                 : `${boat.name} · ${boat.seats} seats`,
         active: boat.active,
     }));
-    const nameOf = (
-        items: { id: number; label: string }[],
-        id: number | null,
-    ) => items.find((item) => item.id === id)?.label ?? '—';
+    const showGuide = slots.some(
+        (slot) => slot.needsGuide || slot.guideId !== null,
+    );
+    const showBoat = slots.some(
+        (slot) => slot.needsBoat || slot.boatId !== null,
+    );
 
     const save = (slot: Slot, guideId: number | null, boatId: number | null) =>
         router
@@ -180,7 +224,7 @@ export default function ActivitiesIndex({
                     <EmptyState
                         icon={Tent}
                         title="No activity sessions on this day."
-                        description="Activities are Person facilities. Add sessions to them in Settings › Facilities, or book one for a guest."
+                        description="Add sessions in Settings › Activities, or book one for a guest."
                     />
                 ) : (
                     <div className="overflow-auto rounded-lg border">
@@ -192,8 +236,8 @@ export default function ActivitiesIndex({
                                     <TableHead className="text-right">
                                         Booked
                                     </TableHead>
-                                    <TableHead>Guide</TableHead>
-                                    <TableHead>Boat</TableHead>
+                                    {showGuide && <TableHead>Guide</TableHead>}
+                                    {showBoat && <TableHead>Boat</TableHead>}
                                     {canViewList && (
                                         <TableHead className="w-12">
                                             <span className="sr-only">
@@ -246,83 +290,44 @@ export default function ActivitiesIndex({
                                                     )}
                                                 </div>
                                             </TableCell>
-                                            <TableCell>
-                                                {canAssign ? (
-                                                    <EnumSelect
-                                                        aria-label={`Guide for ${slot.facility} ${slot.startsAt}`}
+                                            {showGuide && (
+                                                <TableCell>
+                                                    <CrewCell
+                                                        label={`Guide for ${slot.facility} ${slot.startsAt}`}
+                                                        needed={slot.needsGuide}
+                                                        canAssign={canAssign}
+                                                        items={guideItems}
+                                                        pickedId={slot.guideId}
                                                         className="w-44"
-                                                        options={pickOptions(
-                                                            guideItems,
-                                                            slot.guideId,
-                                                        )}
-                                                        value={
-                                                            slot.guideId ===
-                                                            null
-                                                                ? NOT_SET
-                                                                : String(
-                                                                      slot.guideId,
-                                                                  )
-                                                        }
-                                                        onValueChange={(
-                                                            value,
-                                                        ) =>
+                                                        onPick={(guideId) =>
                                                             save(
                                                                 slot,
-                                                                value ===
-                                                                    NOT_SET
-                                                                    ? null
-                                                                    : Number(
-                                                                          value,
-                                                                      ),
+                                                                guideId,
                                                                 slot.boatId,
                                                             )
                                                         }
                                                     />
-                                                ) : (
-                                                    nameOf(
-                                                        guideItems,
-                                                        slot.guideId,
-                                                    )
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {canAssign ? (
-                                                    <EnumSelect
-                                                        aria-label={`Boat for ${slot.facility} ${slot.startsAt}`}
+                                                </TableCell>
+                                            )}
+                                            {showBoat && (
+                                                <TableCell>
+                                                    <CrewCell
+                                                        label={`Boat for ${slot.facility} ${slot.startsAt}`}
+                                                        needed={slot.needsBoat}
+                                                        canAssign={canAssign}
+                                                        items={boatItems}
+                                                        pickedId={slot.boatId}
                                                         className="w-48"
-                                                        options={pickOptions(
-                                                            boatItems,
-                                                            slot.boatId,
-                                                        )}
-                                                        value={
-                                                            slot.boatId === null
-                                                                ? NOT_SET
-                                                                : String(
-                                                                      slot.boatId,
-                                                                  )
-                                                        }
-                                                        onValueChange={(
-                                                            value,
-                                                        ) =>
+                                                        onPick={(boatId) =>
                                                             save(
                                                                 slot,
                                                                 slot.guideId,
-                                                                value ===
-                                                                    NOT_SET
-                                                                    ? null
-                                                                    : Number(
-                                                                          value,
-                                                                      ),
+                                                                boatId,
                                                             )
                                                         }
                                                     />
-                                                ) : (
-                                                    nameOf(
-                                                        boatItems,
-                                                        slot.boatId,
-                                                    )
-                                                )}
-                                            </TableCell>
+                                                </TableCell>
+                                            )}
                                             {canViewList && (
                                                 <TableCell>
                                                     {slot.bookings > 0 && (

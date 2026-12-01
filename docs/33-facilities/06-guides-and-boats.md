@@ -48,18 +48,18 @@ Time         Activity                   Booked         Guide          Boat
 20:00–22:00  Night Walk  Other time      4 / 20 people [Rosli ▾]      [Not set ▾]                 ☑
 ```
 
-- **Rows** (`ActivityRunSheet`): every session of each available Person facility (planned: `kind = activity`, see [Activity Calendar](07-activities.md#day-view)), and every other time a Tentative or Confirmed booking of a Person facility takes ("Other time"). By facility order, then start time. Item facilities (halls, kayaks) are left out.
+- **Rows** (`ActivityRunSheet`): every session of each available activity (`kind = activity`, since 2026-12-01; before, every Person facility), and every other time a Tentative or Confirmed booking of an activity takes ("Other time"). By facility order, then start time. Facilities (halls, kayaks, the public onsen) are left out. The [Day view](07-activities.md#day-view) shows the Guide and Boat picks only on activities that need them.
 - **Booked** sums the Tentative and Confirmed quantities against How many, in `warning` when over. When the boat's seats are fewer than the people booked, "Boat seats 10" shows in `warning` under it.
 - **Guide** and **Boat** are Selects with **Not set**, the available guides or boats, and the current pick if it was turned off since. A change saves at once with an optimistic update (`AssignFacilitySlotCrew`).
 - The list icon opens the [Facility bookings report](05-timeline-and-report.md#facility-bookings-report) for that facility and date. That report is the participant list: each section heading ends with "Guide: Jamil · Boat: Kingfisher" when set, on screen and in the PDF, and the Dietary remarks column is on by default.
 
 `AssignFacilitySlotCrew` refuses, with an error toast and nothing written or logged:
 
-| Refusal           | When                                                                      | Toast                                                          |
-| ----------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `guide_not_found` | A new guide that is turned off or belongs to another property             | "That guide is not available. Pick another."                   |
-| `boat_not_found`  | The same for a boat                                                       | "That boat is not available. Pick another."                    |
-| `no_slot`         | The times are no session of the facility and no live booking on that date | "This session is no longer on the run sheet. Reload the page." |
+| Refusal           | When                                                                                           | Toast                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `guide_not_found` | A new guide that is turned off or belongs to another property                                  | "That guide is not available. Pick another."                   |
+| `boat_not_found`  | The same for a boat                                                                            | "That boat is not available. Pick another."                    |
+| `no_slot`         | The times are no session of the activity and no live booking on that date, or it is a facility | "This session is no longer on the run sheet. Reload the page." |
 
 A pick that changes nothing writes and logs nothing. A change logs `facility.slot_crew_assigned` on the facility.
 
