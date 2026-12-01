@@ -5,6 +5,7 @@ namespace App\Actions\Facilities;
 use App\Actions\Catalogues\CreateChargeItem;
 use App\Enums\ChargingUnit;
 use App\Enums\FacilityBookedBy;
+use App\Enums\FacilityKind;
 use App\Enums\TransactionCategory;
 use App\Models\Facility;
 use App\Models\Property;
@@ -23,9 +24,10 @@ class CreateFacility
      * Add a facility and its own charge item in one transaction, at the end of the list. The charge item takes the
      * facility's name, a code derived from it and the Facility category. It is priced per item, staff can change the
      * price, and it is never added to bookings on its own. A null `default_amount` is "Charge by hand". Logs
-     * `facility.created`. See docs/33-facilities/02-facility-settings.md.
+     * `facility.created`. Without a `kind`, one booked by person is an activity and one booked by item a facility.
+     * See docs/33-facilities/02-facility-settings.md and docs/33-facilities/07-activities.md.
      *
-     * @param  array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids?: ?list<int>, private_amount?: ?string}  $attributes
+     * @param  array{name: string, booked_by: string, kind?: ?string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids?: ?list<int>, private_amount?: ?string}  $attributes
      */
     public function __invoke(Property $property, User $actor, array $attributes): Facility
     {
@@ -45,6 +47,7 @@ class CreateFacility
             $facility = new Facility([
                 'name' => $attributes['name'],
                 'booked_by' => $attributes['booked_by'],
+                'kind' => $attributes['kind'] ?? FacilityKind::forBookedBy(FacilityBookedBy::from($attributes['booked_by']))->value,
                 'capacity' => $attributes['capacity'],
                 'rate_basis' => $attributes['rate_basis'],
                 'private_amount' => $attributes['booked_by'] === FacilityBookedBy::Person->value ? ($attributes['private_amount'] ?? null) : null,

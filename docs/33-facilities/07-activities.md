@@ -28,6 +28,7 @@ facilities   + kind (FacilityKind) not null
 
 - `FacilityKind`: Activity ("Activity"), Facility ("Facility"). `label()`, `options()`.
 - The migration fills `kind` from `booked_by`: Person → Activity, Item → Facility. Staff then move the few that are wrong (see [Move between pages](#move-between-pages)). For Sand Bay that is Public onsen and Public sauna.
+- A facility created without a kind gets one by the same rule (`FacilityKind::forBookedBy`). The Activities and Facilities settings pages always send the kind.
 - Model scopes `activities()` and `facilities()`. The name stays unique per property across both kinds, because each one owns a charge item with that name.
 
 ## Settings sidebar
