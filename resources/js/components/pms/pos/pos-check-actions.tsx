@@ -17,6 +17,7 @@ import {
     course,
     merge,
     move,
+    resendKitchen,
     split,
     table as transferTableRoute,
 } from '@/routes/pos/orders';
@@ -117,6 +118,34 @@ export function PosCheckActionsDialog({
                     </SheetDescription>
                 </SheetHeader>
                 <div className="flex flex-col gap-5 p-4">
+                    {live.some(
+                        (line) =>
+                            line.kitchenStatus === 'fired' ||
+                            line.kitchenStatus === 'preparing' ||
+                            line.kitchenStatus === 'ready',
+                    ) && (
+                        <Field>
+                            <FieldLabel>Kitchen ticket</FieldLabel>
+                            <FieldDescription>
+                                Re-route any unrouted items and refresh kitchen
+                                displays without deducting stock again.
+                            </FieldDescription>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="min-h-11 self-start"
+                                disabled={busy}
+                                onClick={() =>
+                                    post(
+                                        resendKitchen.url({ order: order.id }),
+                                        {},
+                                    )
+                                }
+                            >
+                                Resend to kitchen
+                            </Button>
+                        </Field>
+                    )}
                     {order.tableId !== null && (
                         <Field>
                             <FieldLabel>Guest ordering</FieldLabel>

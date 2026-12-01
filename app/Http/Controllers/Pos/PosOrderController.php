@@ -18,6 +18,7 @@ use App\Actions\Pos\PrintPreBill;
 use App\Actions\Pos\RefundPosOrder;
 use App\Actions\Pos\RemoveDraftLine;
 use App\Actions\Pos\RemovePosDiscount;
+use App\Actions\Pos\ResendOrderToKitchen;
 use App\Actions\Pos\ResolvePosApproval;
 use App\Actions\Pos\SettlePosOrder;
 use App\Actions\Pos\SplitOrderLineQuantity;
@@ -70,6 +71,7 @@ use App\Models\PosVoidReason;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 
@@ -174,6 +176,24 @@ class PosOrderController extends Controller
 
         if ($unrouted > 0) {
             Inertia::flash('toast', ['type' => 'warning', 'message' => __('Sent, but no kitchen screen shows :count item(s). Add a kitchen station and route the menu to it in the POS settings.', ['count' => $unrouted])]);
+        }
+
+        return $this->terminal($property, $model->shift, $model);
+    }
+
+    public function resendKitchen(Request $request, Property $property, int $order, ResendOrderToKitchen $resendOrderToKitchen): RedirectResponse
+    {
+        $model = $this->order($property, $order);
+        $worked = $this->toast($resendOrderToKitchen($this->actor($request), $property, $model)->refusal, __('Resent to the kitchen.'));
+
+        $unrouted = $worked ? $model->lines()
+            ->whereIn('kitchen_status', [PosKitchenStatus::Fired->value, PosKitchenStatus::Preparing->value, PosKitchenStatus::Ready->value])
+            ->where('line_kind', '!=', PosOrderLineKind::PackagingFee->value)
+            ->whereNull('kitchen_station_id')
+            ->count() : 0;
+
+        if ($unrouted > 0) {
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __('Resent, but no kitchen screen shows :count item(s). Add a kitchen station and route the menu to it in the POS settings.', ['count' => $unrouted])]);
         }
 
         return $this->terminal($property, $model->shift, $model);

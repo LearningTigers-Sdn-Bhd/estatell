@@ -1,0 +1,105 @@
+# Native POS Completion Roadmap (Software Waves)
+
+> **Status:** Planning. Part of [Native POS](01-overview.md). Tracks software-only features needed to bring Estatell's Native POS to full Malaysian market parity (StoreHub, FeedMe, Qashier, Slurp!, Eats365). Physical hardware (`estatell-posport`, ESC/POS printers, cash drawer, TSPL labels, USB scale, LAN ECR) is intentionally deferred to [08-posport-hardware-bridge.md](08-posport-hardware-bridge.md).
+
+---
+
+## Wave 1 — Close Phase 3 Gaps & QA Polish
+
+_Status: **Completed.** Goal: Eliminate all remaining Phase 3 deviations and deferred QA issues so existing POS workflows are rock-solid._
+
+### 1.1 QR Menu Completeness
+
+- [x] **Modifiers on Guest QR Menu** — Support optional and required modifier groups (including `min_select`, `max_select`, `max_per_option`, `free_included_count`, and modifier-level 86) on `/q/table/{token}` and `/q/room/{token}`.
+- [x] **Combos on Guest QR Menu** — Support combo slot selection (`pos_combo_slots` / `pos_combo_slot_options` with upcharges) on Table QR and Room QR menus.
+- [x] **QR Auto-Accept Toggle** — Per-outlet setting (`qr_auto_accept`) to fire incoming Table/Room QR orders straight to KDS instead of holding as `Draft` lines.
+- [x] **Room QR PIN on Welcome Slip & Guest Portal** — Surface the per-stay 4-digit Room QR PIN automatically at check-in so guests don't need Front Desk to click Regenerate.
+
+### 1.2 Kitchen & ODS Completion
+
+- [x] **Resend to Kitchen** — Allow staff to resend fired lines to KDS/stations if a station was misconfigured or a ticket was missed.
+- [x] **Public / Kiosk ODS Token** — Add a revocable per-outlet kiosk token URL for `/q/ods/{token}` so lobby/counter pickup TVs do not require a signed-in staff session with `pos.kds`.
+
+### 1.3 Offline Mode Hardening
+
+- [x] **Shift-Close Guard for Unsynced Sales** — Block `BeginCloseShift` / `FinalizeCloseShift` on a register while local IndexedDB still holds unsynced offline orders.
+- [x] **Manager PIN Override for Expired Snapshots** — Allow `pos.manage` Manager PIN approval when syncing offline batches against a snapshot older than 7 days (instead of hard-refusing `snapshot_expired`).
+- [x] **Closed-Shift Late-Sync Cash Offset** — Offset `synced_late` cash sales against `cash_variance_transaction_code_id` so late-synced cash reverses the prior shift's phantom overage instead of inflating the current shift's expected cash.
+- [x] **Offline Slip & Sync Feedback** — Show full estimated total (incl. SC/tax) and change due on provisional `OFF-*` slips, with clear per-batch sync progress and error feedback.
+
+### 1.4 Deferred UI / QA Fixes
+
+- [x] **Room Link Display** — Show `Room + Guest Name` (instead of booking ref) on the order chip, charge sheet, and receipt.
+- [x] **CFD Toast Suppression** — Ensure staff-side toasts never render on the Customer-Facing Display (`/pos/cfd/{register}`).
+- [x] **Outlet Setup Pre-Flight Checklist** — Surface a guided checklist on outlet settings before the first shift (GL codes, void reasons, kitchen routing, staff PINs, registered terminal).
+- [x] **Pay-Later Board Cleanup** — Label or remove the unlabeled number chips row above the Pay-Later table board.
+
+---
+
+## Wave 2 — Malaysian Payments, Reports & Back-of-House Operations
+
+_Goal: Deliver high-frequency daily operational tools expected by Malaysian F&B and hotel managers._
+
+### 2.1 Dynamic DuitNow QR (Cloud / API)
+
+- [ ] **Dynamic DuitNow QR Generation** — Integrate with a Malaysian payment gateway/acquirer API to generate per-bill Dynamic DuitNow QR codes with exact locked amounts on the CFD and checkout sheet.
+- [ ] **Automatic Webhook Verification** — Auto-mark `pos_order_payments.reconciliation_status = Verified` on gateway callback (eliminating manual bank-slip checks for online DuitNow sales).
+
+### 2.2 Expanded POS Reports & Exports
+
+_Extends `App\Services\Pos\PosSalesReport` (`reports/pos-sales`)._
+
+- [ ] **Item-Level Sales Report** — Quantity sold, gross/net sales, and top/bottom performers per item and variant.
+- [ ] **Food Cost (COGS) & Gross Margin Report** — Compute COGS, gross profit, and food-cost % using stamped `pos_order_lines.unit_cost`.
+- [ ] **Payment Method Breakdown Report** — Cross-shift totals by Cash, Card, DuitNow QR, E-Wallet, Payment Voucher, and Room Charge (highlighting `PendingVerification` rows).
+- [ ] **Hourly / Peak-Hour Sales Report** — Revenue, order count, and cover count by hour of day and day of week.
+- [ ] **Staff Sales Performance Report** — Sales, average check, voids, and discounts per staff actor.
+- [ ] **SST / Tax Summary Report** — RMCD-ready tax breakdown by tax code, rate, inclusive/exclusive mode, and outlet.
+- [ ] **CSV / Excel Exports** — Exportable downloads for all POS sales reports, shift Z-reports, and stocktake variance sheets.
+
+### 2.3 Digital Receipts
+
+- [ ] **WhatsApp & Email Receipts** — One-tap share/send digital receipt (with the LHDN e-Invoice self-claim QR/link) to walk-in guests from the settlement screen and Finance POS Orders view.
+
+### 2.4 Inventory & BOH Completion
+
+- [ ] **Modifier-Option Recipe Editor UI** — Expose modifier-option recipe editing in `settings/pos/inventory` (backend `PostRecipeStock` already deducts them).
+- [ ] **Low-Stock Alerts** — Scheduled/event-driven email or in-app notifications when an ingredient drops to or below `low_stock_threshold`.
+- [ ] **Supplier Directory & Purchase Orders (PO → GRN)** — Manage suppliers, issue POs, and receive deliveries directly into `ReceiveStockPurchase`.
+- [ ] **Materialized Stock Balance Cache** — Maintain an atomic `pos_outlet_ingredient_balances` table updated in-transaction alongside `pos_stock_movements`.
+- [ ] **Dedicated Printable Closing Stocktake Sheet** — Clean 80mm/A4 count sheet layout separate from the settings panel.
+
+---
+
+## Wave 3 — Guest Experience & Revenue Drivers
+
+_Goal: Unlock self-checkout, automated promotions, and multi-language hospitality UX._
+
+### 3.1 QR Order & Pay (Online Checkout)
+
+- [ ] **Guest Self-Payment on Table & Room QR** — Allow diners to settle their QR order online via FPX, DuitNow QR, Card, or Malaysian e-Wallets (Touch 'n Go, GrabPay, Boost) directly from their phone.
+- [ ] **Pay-at-Table Flow** — Let dine-in guests scan the table QR to view their open check and pay online, auto-settling the table order and revoking the table QR session.
+
+### 3.2 Automated Promotions Engine
+
+- [ ] **Happy Hour / Time-Based Pricing** — Automatic item/category price overrides or % discounts by day of week and time window.
+- [ ] **BOGO & Bundle Rules** — Buy 1 Free 1, Buy X Get Y (free or discounted), and mix-and-match category rules.
+- [ ] **Spend Threshold Promos** — Spend RM X, save RM Y or Z% automatically at checkout.
+- [ ] **Promo / Coupon Codes** — Alphanumeric promo codes with validity windows, min spend, and usage caps.
+
+### 3.3 Hospitality & Onboarding Polish
+
+- [ ] **Multi-Language Guest Menu & Staff UI (EN / BM / ZH)** — Translatable category/item/modifier names and descriptions on Table QR and Room QR.
+- [ ] **Tipping / Gratuity** — Optional tip capture on card/QR settlement with dedicated tip-pool reporting (distinct from 10% Service Charge and excluded from SST).
+- [ ] **Bulk Menu Import / Export (CSV/Excel)** — Import categories, items, variants, SKUs, barcodes, and prices in bulk for fast outlet onboarding.
+
+---
+
+## Wave 4 — Optional Standalone F&B Modules
+
+_Goal: Commercial expansion modules needed primarily if targeting standalone cafes/restaurants beyond hotel F&B._
+
+- [ ] **Delivery Aggregator Integrations** — Two-way order ingestion, centralized menu/86 sync, and commission reporting for **GrabFood**, **foodpanda**, and **ShopeeFood**.
+- [ ] **Walk-In CRM, Loyalty & Stored Value** — Phone-number customer profiles, points/cashback earning & redemption, tiered memberships, birthday vouchers, and prepaid gift card / store-credit liability ledger.
+- [ ] **Restaurant Table Reservations & Waitlist** — Online table booking and WhatsApp/SMS queue management for peak breakfast/dinner periods.
+- [ ] **Self-Ordering Kiosk Mode** — Dedicated touchscreen self-checkout flow (or integration with `estatell-kiosk`).

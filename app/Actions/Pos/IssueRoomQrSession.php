@@ -9,6 +9,7 @@ use App\Models\PosQrSession;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Services\Pos\PosPinHasher;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
@@ -23,6 +24,16 @@ class IssueRoomQrSession
 {
     public function __construct(private PosPinHasher $hasher) {}
 
+    /**
+     * Pull the one-time plain PIN issued during the current request (for example on check-in) so the response can flash it once.
+     */
+    public static function pullIssuedPin(int $reservationUnitId): ?string
+    {
+        $pin = Context::pullHidden(self::contextKey($reservationUnitId));
+
+        return is_string($pin) ? $pin : null;
+    }
+
     public function __invoke(int $propertyId, int $reservationUnitId): ?string
     {
         $property = Property::query()->find($propertyId);
@@ -31,7 +42,7 @@ class IssueRoomQrSession
             return null;
         }
 
-        return DB::transaction(function () use ($propertyId, $reservationUnitId): ?string {
+        $pin = DB::transaction(function () use ($propertyId, $reservationUnitId): ?string {
             $unit = ReservationUnit::query()->where('property_id', $propertyId)->whereKey($reservationUnitId)->lockForUpdate()->first();
 
             if ($unit === null || $unit->status !== UnitStatus::CheckedIn) {
@@ -60,5 +71,16 @@ class IssueRoomQrSession
 
             return $pin;
         });
+
+        if ($pin !== null) {
+            Context::addHidden(self::contextKey($reservationUnitId), $pin);
+        }
+
+        return $pin;
+    }
+
+    private static function contextKey(int $reservationUnitId): string
+    {
+        return 'pos.room_qr_pin.'.$reservationUnitId;
     }
 }
