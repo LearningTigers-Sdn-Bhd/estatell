@@ -284,6 +284,7 @@ export function ActivitySessionSheet({
                                     <Link
                                         href={facilityBookings.url(undefined, {
                                             query: {
+                                                tab: 'activities',
                                                 from: slot.date,
                                                 to: slot.date,
                                                 facilities: String(

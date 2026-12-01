@@ -106,6 +106,8 @@ type Props<TRow extends { key: number | string }> = {
     /** The picked facilities of Facility bookings (ids, empty for all), with their options. */
     facilities?: string[] | null;
     facilityOptions?: MultiComboboxOption[];
+    /** The Facility filter's text while nothing is picked. Default: All facilities. */
+    facilityPlaceholder?: string;
     /** The picked booking statuses of Facility bookings, with their options. */
     statuses?: string[] | null;
     statusOptions?: MultiComboboxOption[];
@@ -175,6 +177,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
     searchPlaceholder = 'e.g. guest name or booking no.',
     facilities = null,
     facilityOptions = [],
+    facilityPlaceholder = 'All facilities',
     statuses = null,
     statusOptions = [],
     sections = null,
@@ -208,6 +211,8 @@ export function ReportScreen<TRow extends { key: number | string }>({
             ...(search ? { search } : {}),
             ...(facilities?.length ? { facilities: facilities.join(',') } : {}),
             ...(statuses?.length ? { statuses: statuses.join(',') } : {}),
+            // The tab of a tabbed page, so Export and the layout preview show what the tab shows.
+            ...query,
         }),
         [
             isOneDate,
@@ -225,6 +230,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
             search,
             facilities,
             statuses,
+            query,
         ],
     );
 
@@ -622,7 +628,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
                                 onValueChange={(next) =>
                                     visit({ facilities: next.join(',') })
                                 }
-                                placeholder="All facilities"
+                                placeholder={facilityPlaceholder}
                                 emptyLabel="No matching facilities."
                                 maxChips={2}
                             />

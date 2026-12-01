@@ -301,7 +301,21 @@ The Facilities section becomes two sections, **Activities** first, then **Facili
 
 ## Facility bookings report
 
-A **Kind** filter (Activities, Facilities) joins the Facilities and Statuses filters. Empty means both. In the URL: `?kinds=activity`. The Facility filter lists only the picked kind.
+The report gets **All**, **Activities** and **Facilities** tab links (decided 2026-12-01, in place of the planned Kind filter). Every tab is the same report, `ReportKey::FacilityBookings`, so the saved column layout works on every tab.
+
+```
+Facility bookings
+ [ All ]  Activities  Facilities                       ← ?tab=activities, ?tab=facilities
+ [1 Dec – 7 Dec ▾]  [ All ▾ ]  [ Tentative, Confirmed ▾ ]              [Export]
+```
+
+- **All** is the default and has no `?tab`, so the old URL opens the same report. An unknown `?tab` means All.
+- `FacilityBookingsTab` maps the tab to a `FacilityKind`. `ReportFiltersRequest` reads it into `ReportFilters::facilityKind`, and `FacilityBookingsReport` keeps that kind. Export and the PDF send `tab` too, so they hold what the tab shows.
+- **Facility filter**: Activities and Facilities list only their own kind ("All activities", "All facilities"). All lists every one, Activities first, with the kind under each name.
+- A tab link keeps the dates and statuses and drops the facility picks.
+- The tab links show only when the property has both kinds. With one kind the page looks as before.
+- The Activity Calendar's **Open full report** opens `?tab=activities`.
+- The sidebar entry is unchanged: the report is not a `TabbedReport`, because those skip the Facilities feature check.
 
 ## Routes
 

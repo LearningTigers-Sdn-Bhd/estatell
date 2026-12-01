@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The facility bookings from `from` to `to`, for the desk and the guides: who comes, how many, and where to find them.
- * Tentative and Confirmed by default; `facilityStatuses` picks others, Cancelled included. Rows go by date, facility
+ * Tentative and Confirmed by default; `facilityStatuses` picks others, Cancelled included. `facilityKind` keeps one kind. Rows go by date, facility
  * (in its settings order) and start time. One section for each facility, date and time, with the quantity of its
  * Tentative and Confirmed bookings against the capacity. See docs/33-facilities/05-timeline-and-report.md#facility-bookings-report.
  */
@@ -44,6 +44,7 @@ class FacilityBookingsReport implements HasSections, Report
             ->where('facility_bookings.property_id', $property->id)
             ->whereBetween('facility_bookings.booking_date', [$filters->from, $filters->to])
             ->whereIn('facility_bookings.status', $statuses)
+            ->when($filters->facilityKind !== null, fn (Builder $query) => $query->where('facilities.kind', $filters->facilityKind))
             ->when($filters->facilityIds !== [], fn (Builder $query) => $query->whereIn('facility_bookings.facility_id', $filters->facilityIds))
             ->when($rowKeys !== null, fn (Builder $query) => $query->whereIn('facility_bookings.id', array_map(intval(...), $rowKeys)))
             ->with(['facility', 'folio:id,number', 'event.payerGuest', 'event.payerCompany', 'reservation.booker', 'reservation.units:id,reservation_id,status,adults,children', 'reservation.units.guests.guest', 'reservation.remarks' => fn ($query) => $query->whereIn('kind', [RemarkKind::Dietary, RemarkKind::Package])])

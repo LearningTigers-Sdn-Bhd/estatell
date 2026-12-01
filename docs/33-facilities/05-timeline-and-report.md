@@ -126,7 +126,7 @@ Date         Time          Facility     Guest / event          Room / no.      Q
 - **Filters**: a date range (up to 31 days; Today, Tomorrow, Next 7 days, This week, Next week), facilities and statuses (both multi-select). In the URL they are comma lists: `?facilities=3,5&statuses=tentative,confirmed`. No statuses means Tentative and Confirmed; Cancelled shows only when picked. Unknown values are dropped.
 - **Order**: date, facility (settings order), start time. The rows keep this order, so the headers do not sort.
 - **Sections**: one for each facility, date and time (this covers sessions and facilities without sessions). The subtotal is the quantity of the Tentative and Confirmed bookings against the capacity ("17 / 20 people", "1 / 1 item"), in warning colour when over. A picked Cancelled booking shows but does not count.
-- Planned 2026-12-01: a **Kind** filter. See [Activities and facilities](07-activities.md#facility-bookings-report).
+- **Tabs** (added 2026-12-01): **All**, **Activities** and **Facilities** tab links, shown only when the property has both kinds. See [Activities and facilities](07-activities.md#facility-bookings-report).
 - `ReportKey::FacilityBookings` (`facility-bookings`, Landscape, icon `tent`), `FacilityBookingsReport`, `FacilityBookingRow`, `reports.facility-bookings`. The PDF and the spreadsheet use the standard export routes.
 
 ## Report changes

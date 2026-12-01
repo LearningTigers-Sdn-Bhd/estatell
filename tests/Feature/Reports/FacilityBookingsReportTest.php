@@ -82,6 +82,62 @@ test('the page reads the filters from the URL, and the report is a 404 with the 
     $this->actingAs($viewer)->get($url)->assertNotFound();
 });
 
+test('the Activities and Facilities tabs keep one kind, with only that kind in the Facility filter', function () {
+    $setup = facilityReportSetup();
+    $walk = facilityReportBooking($setup, $setup['walk'], false);
+    $hall = facilityReportBooking($setup, $setup['hall'], true);
+    $viewer = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::ReportsView])->create();
+    $url = "/p/{$setup['property']->code}/reports/facility-bookings?from=2026-10-15&to=2026-10-15";
+
+    $this->actingAs($viewer)->get($url)->assertInertia(fn (Assert $page) => $page
+        ->where('tab', 'all')
+        ->where('tabs', fn ($tabs) => collect($tabs)->pluck('value')->all() === ['all', 'activities', 'facilities']
+            && str_contains($tabs[1]['href'], 'tab=activities') && str_contains($tabs[1]['href'], 'from=2026-10-15'))
+        ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->sort()->values()->all() === collect([$walk->id, $hall->id])->sort()->values()->all())
+        ->where('facilityOptions', [
+            ['value' => (string) $setup['walk']->id, 'label' => 'Night Walk', 'description' => 'Activity'],
+            ['value' => (string) $setup['hall']->id, 'label' => 'Riverside Hall', 'description' => 'Facility'],
+        ]));
+
+    $this->actingAs($viewer)->get($url.'&tab=activities')->assertInertia(fn (Assert $page) => $page
+        ->where('tab', 'activities')
+        ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === [$walk->id])
+        ->where('facilityOptions', [['value' => (string) $setup['walk']->id, 'label' => 'Night Walk']]));
+
+    $this->actingAs($viewer)->get($url.'&tab=facilities')->assertInertia(fn (Assert $page) => $page
+        ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === [$hall->id])
+        ->where('facilityOptions', [['value' => (string) $setup['hall']->id, 'label' => 'Riverside Hall']]));
+
+    $this->actingAs($viewer)->get($url.'&tab=nope')->assertInertia(fn (Assert $page) => $page
+        ->where('tab', 'all')
+        ->has('rows.data', 2));
+});
+
+test('a property with only one kind gets no tabs', function () {
+    $setup = facilityReportSetup();
+    $setup['walk']->delete();
+
+    $this->actingAs($setup['owner'])->get("/p/{$setup['property']->code}/reports/facility-bookings")
+        ->assertInertia(fn (Assert $page) => $page->where('tabs', []));
+});
+
+test('the spreadsheet of a tab keeps only its kind', function () {
+    $setup = facilityReportSetup();
+    facilityReportBooking($setup, $setup['walk'], false);
+    facilityReportBooking($setup, $setup['hall'], true);
+
+    $response = $this->actingAs($setup['owner'])->post("/p/{$setup['property']->code}/reports/facility-bookings/spreadsheet", [
+        'from' => '2026-10-15',
+        'to' => '2026-10-15',
+        'tab' => 'facilities',
+        'format' => 'csv',
+    ])->assertOk();
+    $rows = array_map('str_getcsv', array_values(array_filter(explode("\n", ltrim($response->streamedContent(), "\xEF\xBB\xBF")))));
+
+    expect($rows)->toHaveCount(2)
+        ->and($rows[1][2])->toBe('Riverside Hall');
+});
+
 test('the spreadsheet keeps the date column and the filters', function () {
     $setup = facilityReportSetup();
     facilityReportBooking($setup, $setup['walk'], false, ['quantity' => 2]);

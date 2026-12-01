@@ -3,6 +3,7 @@
 namespace App\Data\Reports;
 
 use App\Enums\ChargeBucket;
+use App\Enums\FacilityKind;
 use App\Enums\PaymentDateBasis;
 use App\Enums\ReportGroup;
 use App\Enums\TransportDirection;
@@ -18,7 +19,8 @@ use Spatie\LaravelData\Data;
  * `boatNotSet` (units with no trip in their direction) is set only for Arrivals and Departures when the property uses boats.
  * `bucket` and `search` (a booking number or guest name) are set only for Daily report › Charges.
  * `facilityIds` (empty for every facility) and `facilityStatuses` (booking status values, empty for Tentative and
- * Confirmed) are set only for Facility bookings.
+ * Confirmed) are set only for Facility bookings, with `facilityKind` (the open tab: activities or facilities, null for
+ * All).
  */
 class ReportFilters extends Data
 {
@@ -41,6 +43,7 @@ class ReportFilters extends Data
         public array $facilityIds = [],
         /** @var list<string> */
         public array $facilityStatuses = [],
+        public ?FacilityKind $facilityKind = null,
     ) {}
 
     /**

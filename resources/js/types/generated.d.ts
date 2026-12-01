@@ -5264,6 +5264,7 @@ dateBasis: App.Enums.PaymentDateBasis,
 boatGroup: string | null,
 facilityIds: number[],
 facilityStatuses: string[],
+facilityKind: App.Enums.FacilityKind | null,
 };
 export type ReportLayoutColumnData = {
 key: string,
@@ -6971,6 +6972,7 @@ export type EndedStayChoice = 'arrived_last_night' | 'arriving_today';
 export type EventStatus = 'tentative' | 'confirmed' | 'completed' | 'cancelled';
 export type FacilityBookedBy = 'item' | 'person';
 export type FacilityBookingStatus = 'tentative' | 'confirmed' | 'cancelled';
+export type FacilityBookingsTab = 'all' | 'activities' | 'facilities';
 export type FacilityKind = 'activity' | 'facility';
 export type FacilityRateBasis = 'day' | 'session' | 'hour' | 'each';
 export type FacilitySessionLength = 'whole' | '30' | '60' | '90' | '120' | '180' | '240';
