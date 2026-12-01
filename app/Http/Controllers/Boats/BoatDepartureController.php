@@ -187,12 +187,12 @@ class BoatDepartureController extends Controller
     /** @return list<MealPeriodData> */
     private function mealPeriods(Property $property): array
     {
-        return $property->mealPeriods()
+        return array_values($property->mealPeriods()
             ->active()
             ->ordered()
             ->get()
             ->map(fn (MealPeriod $mealPeriod): MealPeriodData => MealPeriodData::fromModel($mealPeriod))
-            ->all();
+            ->all());
     }
 
     /**
@@ -204,7 +204,7 @@ class BoatDepartureController extends Controller
     {
         $upcoming = $boatTripUsage->upcomingBookingCounts($property, $boatTripUsage->businessDate($property));
 
-        return $query
+        return array_values($query
             ->with(['chargeItem', 'defaultBoat', 'crew', 'route'])
             ->ordered()
             ->get()
@@ -213,8 +213,7 @@ class BoatDepartureController extends Controller
                 $upcoming[$boatDeparture->id] ?? 0,
                 $departureMeals->forDeparture($boatDeparture, $mealPeriods),
             ))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
