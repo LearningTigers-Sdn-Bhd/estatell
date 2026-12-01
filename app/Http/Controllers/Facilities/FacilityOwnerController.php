@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
 /**
  * The For step of Book facility on the Timeline View: find the reservation or event a new booking belongs to, then
  * what the Book facility Sheet needs for it. The routes need `facilities.book`.
- * See docs/33-facilities/05-timeline-and-report.md#book-facility-from-the-timeline.
+ * See docs/33-facilities/05-timeline-and-report.md#book-from-the-timeline.
  */
 class FacilityOwnerController extends Controller
 {

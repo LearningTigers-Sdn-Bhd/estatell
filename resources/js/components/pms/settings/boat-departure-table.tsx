@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { Ellipsis, ExternalLink, Info, Ship } from 'lucide-react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { Badge } from '@/components/ui/badge';
@@ -26,10 +27,12 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { mealPeriods as mealPeriodsRoute } from '@/routes/settings';
+import { schedule } from '@/routes/settings/transportation/routes';
 
 type Departure = App.Data.Boats.BoatDepartureData;
 type Fare = App.Data.Boats.BoatFareData;
 type MealPeriod = App.Data.Meals.MealPeriodData;
+type Route = App.Data.Transportation.TransportRouteData;
 
 /**
  * The Meals header with an info button. The popover lists the active meal times and the rule, and links to the meal
@@ -100,7 +103,11 @@ function MealsHeader({ mealPeriods }: { mealPeriods: MealPeriod[] }) {
 
 /** The fare's name, with its adult price when it has one. Shared with the departure form. */
 export function fareLabel(fare: Fare, money: Intl.NumberFormat): string {
-    const name = fare.active ? fare.name : `${fare.name} (unavailable)`;
+    const name = !fare.isFare
+        ? `${fare.name} (Not a fare)`
+        : fare.active
+          ? fare.name
+          : `${fare.name} (unavailable)`;
 
     return fare.amount === null
         ? name
@@ -108,13 +115,18 @@ export function fareLabel(fare: Fare, money: Intl.NumberFormat): string {
 }
 
 /**
- * One boat direction's departures, sorted by the server. Unavailable rows stay in place and are muted. With no
- * departures the table keeps its header and shows the empty state in one row.
+ * One boat direction's departures, sorted by the server: one route's on its Schedule, every route's on Boat schedules (with
+ * `showRoute`). Unavailable rows stay in place and are muted. The Pick-up point column shows only when a departure boards
+ * somewhere other than its route's place. With no departures, the header stays and an empty state fills the body.
  */
 export function BoatDepartureTable({
     departures,
-    mealPeriods,
+    directionLabel,
     emptyTitle,
+    emptyDescription,
+    routes,
+    showRoute = false,
+    mealPeriods,
     money,
     togglingIds,
     onToggleActive,
@@ -122,23 +134,58 @@ export function BoatDepartureTable({
     onDelete,
 }: {
     departures: Departure[];
+    /** "Boat in" or "Boat out", named in the empty state. */
+    directionLabel: string;
+    /** Replaces "No boat in departures yet.", for example when a search hides every row. */
+    emptyTitle?: string;
+    emptyDescription: string;
+    /** The departures' routes: a pick-up point that names the route's place is not shown. */
+    routes: Route[];
+    /** Adds the Route column, linking to the route's Schedule. */
+    showRoute?: boolean;
     mealPeriods: MealPeriod[];
-    emptyTitle: string;
     money: Intl.NumberFormat;
     togglingIds: Set<number>;
     onToggleActive: (departure: Departure, active: boolean) => void;
     onEdit: (departure: Departure) => void;
     onDelete: (departure: Departure) => void;
 }) {
+    const routePlace = (departure: Departure) =>
+        routes.find((route) => route.id === departure.routeId)?.place ?? '';
+    const ownPickup = (departure: Departure) =>
+        departure.pickupPoint !== null &&
+        departure.pickupPoint.trim().toLowerCase() !==
+            routePlace(departure).trim().toLowerCase()
+            ? departure.pickupPoint
+            : null;
+    const showPickup = departures.some(
+        (departure) => ownPickup(departure) !== null,
+    );
+    // The Route column adds 224px (w-56) and the Pick-up point column 192px (w-48).
+    const minWidth = showRoute
+        ? showPickup
+            ? 'min-w-[1564px]'
+            : 'min-w-[1374px]'
+        : showPickup
+          ? 'min-w-[1340px]'
+          : 'min-w-[1150px]';
+
     return (
         <div className="overflow-auto rounded-lg border">
-            <Table className="min-w-[1340px] table-fixed">
+            <Table className={`${minWidth} table-fixed`}>
                 <TableHeader>
                     <TableRow>
                         <TableHead className="w-28">Available</TableHead>
+                        {showRoute && (
+                            <TableHead className="w-56">Route</TableHead>
+                        )}
                         <TableHead className="w-24">Leaves</TableHead>
                         <TableHead className="w-24">Arrives</TableHead>
-                        <TableHead className="w-48">Pick-up point</TableHead>
+                        {showPickup && (
+                            <TableHead className="w-48">
+                                Pick-up point
+                            </TableHead>
+                        )}
                         <TableHead className="w-20 text-right">Seats</TableHead>
                         <TableHead className="w-48">
                             Default boat & crew
@@ -155,8 +202,21 @@ export function BoatDepartureTable({
                 <TableBody>
                     {departures.length === 0 && (
                         <TableRow className="hover:bg-transparent">
-                            <TableCell colSpan={9}>
-                                <EmptyState icon={Ship} title={emptyTitle} />
+                            <TableCell
+                                colSpan={
+                                    8 +
+                                    (showPickup ? 1 : 0) +
+                                    (showRoute ? 1 : 0)
+                                }
+                            >
+                                <EmptyState
+                                    icon={Ship}
+                                    title={
+                                        emptyTitle ??
+                                        `No ${directionLabel.toLowerCase()} departures yet.`
+                                    }
+                                    description={emptyDescription}
+                                />
                             </TableCell>
                         </TableRow>
                     )}
@@ -180,19 +240,33 @@ export function BoatDepartureTable({
                                     }
                                 />
                             </TableCell>
+                            {showRoute && (
+                                <TableCell className="font-medium">
+                                    <Link
+                                        href={schedule.url({
+                                            transportRoute: departure.routeId,
+                                        })}
+                                        className="hover:underline"
+                                    >
+                                        {departure.routeName}
+                                    </Link>
+                                </TableCell>
+                            )}
                             <TableCell className="tabular-nums">
                                 {departure.leavesAt}
                             </TableCell>
                             <TableCell className="tabular-nums">
                                 {departure.arrivesAt}
                             </TableCell>
-                            <TableCell>
-                                {departure.pickupPoint ?? (
-                                    <span className="text-muted-foreground">
-                                        —
-                                    </span>
-                                )}
-                            </TableCell>
+                            {showPickup && (
+                                <TableCell>
+                                    {ownPickup(departure) ?? (
+                                        <span className="text-muted-foreground">
+                                            —
+                                        </span>
+                                    )}
+                                </TableCell>
+                            )}
                             <TableCell className="text-right tabular-nums">
                                 {departure.seats ?? (
                                     <span className="text-muted-foreground">

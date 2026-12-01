@@ -12,6 +12,8 @@ use App\Enums\TransactionCategory;
 use App\Enums\TransactionKind;
 use App\Models\ChargeItem;
 use App\Models\ChargeItemChildPrice;
+use App\Models\Folio;
+use App\Models\FolioLine;
 use App\Models\Property;
 use App\Models\PropertyAgeGroup;
 use App\Models\PropertySetting;
@@ -205,11 +207,12 @@ test('Malaysia properties receive starter charge items that own the general char
         ->and($laundry->active)->toBeFalse();
 });
 
-test('starter items keep their system code and category but follow the item name and status', function () {
+test('starter items change their code but keep their system category, and old folio lines show the new code', function () {
     $owner = User::factory()->owner()->create();
     $property = $owner->property;
     $transactionCode = TransactionCode::factory()->for($property)->system(SystemTransactionCode::FeeRevenue)->create();
     $chargeItem = ChargeItem::factory()->for($property)->for($transactionCode)->create(['name' => 'General fee']);
+    $line = FolioLine::factory()->for(Folio::factory()->for($property))->create(['transaction_code_id' => $transactionCode->id]);
 
     $this->actingAs($owner)
         ->put(route('settings.charge-items.update', [$property->code, $chargeItem]), chargeItemPayloadFor($chargeItem, [
@@ -220,10 +223,12 @@ test('starter items keep their system code and category but follow the item name
         ]))
         ->assertSessionHasNoErrors();
 
-    expect($transactionCode->refresh()->code)->toBe('FEE')
+    expect($transactionCode->refresh()->code)->toBe('SERVICE')
+        ->and($transactionCode->system_key)->toBe(SystemTransactionCode::FeeRevenue->value)
         ->and($transactionCode->category)->toBe(TransactionCategory::Fee)
         ->and($transactionCode->name)->toBe('Service fee')
-        ->and($transactionCode->active)->toBeFalse();
+        ->and($transactionCode->active)->toBeFalse()
+        ->and($line->refresh()->transactionCode->code)->toBe('SERVICE');
 });
 
 test('new charge item fields are validated', function (array $overrides, string $field) {

@@ -3,14 +3,15 @@
 namespace App\Services\Boats;
 
 use App\Actions\Boats\SailingResult;
-use App\Services\Reservations\ReservationRefusals;
+use App\Enums\TransportMode;
+use App\Services\Transportation\TransportLegRefusals;
 
 /**
  * The words of a refused sailing change, for the error toast. Reads only.
  */
 class SailingRefusals
 {
-    public function __construct(private ReservationRefusals $refusals) {}
+    public function __construct(private TransportLegRefusals $legRefusals) {}
 
     public function message(SailingResult $result): string
     {
@@ -25,7 +26,7 @@ class SailingRefusals
             SailingResult::REFUSAL_JOB_DONE => __('This job is done. Untick Done first.'),
             SailingResult::REFUSAL_SAILING_NOT_FOUND => __('That boat is no longer there. Reload the page.'),
             default => $result->unitLabel !== null
-                ? $result->unitLabel.': '.current($this->refusals->boatTripErrors((string) $result->refusal))
+                ? $result->unitLabel.': '.$this->legRefusals->message((string) $result->refusal, TransportMode::Boat)
                 : __('The change could not be saved.'),
         };
     }

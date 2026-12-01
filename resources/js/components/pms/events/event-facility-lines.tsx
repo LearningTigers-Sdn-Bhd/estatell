@@ -2,6 +2,7 @@ import { Info, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { facilityPickerOptions } from '@/components/pms/facility-picker-options';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
 import { Button } from '@/components/ui/button';
@@ -69,7 +70,7 @@ function FacilityLinesHeader() {
         <div
             className={`hidden gap-3 border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground 2xl:grid ${LINE_COLUMNS}`}
         >
-            <span>Facility</span>
+            <span>Activity or facility</span>
             <span>Date</span>
             <span>Time</span>
             <span>Qty</span>
@@ -212,11 +213,7 @@ export function EventFacilityLines({
     errors: Partial<Record<string, string>>;
     currency: App.Data.Property.CurrencyData | null;
 }) {
-    const facilityOptions: EnumOption[] = facilities.map((one) => ({
-        value: String(one.id),
-        label: one.name,
-        description: one.capacityLabel,
-    }));
+    const facilityOptions = facilityPickerOptions(facilities);
 
     const change = (index: number, changes: Partial<FacilityLine>) =>
         onChange(
@@ -265,7 +262,7 @@ export function EventFacilityLines({
                                     htmlFor={id('facility')}
                                     className="2xl:sr-only"
                                 >
-                                    Facility
+                                    Activity or facility
                                 </FieldLabel>
                                 <EnumSelect
                                     id={id('facility')}

@@ -9,11 +9,13 @@ use App\Models\PosCashMovement;
 use App\Models\PosOutlet;
 use App\Models\PosShift;
 use App\Models\Property;
+use App\Services\Pos\PosCsvExport;
 use App\Services\Pos\PosFinanceSummary;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelData\PaginatedDataCollection;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PosShiftReportController extends Controller
 {
@@ -50,5 +52,47 @@ class PosShiftReportController extends Controller
             'shift' => PosShiftData::fromModel($model, true),
             'movements' => PosCashMovement::query()->where('pos_shift_id', $model->id)->orderBy('id')->get()->map(fn (PosCashMovement $movement): array => ['id' => $movement->id, 'kind' => $movement->kind->label(), 'amount' => $movement->amount, 'reason' => $movement->reason, 'createdAt' => $movement->created_at->toIso8601String()])->all(),
         ]);
+    }
+
+    public function export(Property $property, int $shift, PosCsvExport $csv): StreamedResponse
+    {
+        $model = PosShift::query()->where('property_id', $property->id)->with(['outlet', 'register', 'openedBy'])->findOrFail($shift);
+        $data = PosShiftData::fromModel($model, true);
+        $movements = PosCashMovement::query()->where('pos_shift_id', $model->id)->orderBy('id')->get();
+
+        $rows = [
+            ['Shift', $data->shiftNumber, ''],
+            ['Outlet', $data->outletName, ''],
+            ['Register', $data->registerName, ''],
+            ['Status', $data->statusLabel, ''],
+            ['Opened By', $data->openedBy ?? '', $data->openedAt],
+            ['Opening Cash', $data->openingCash, ''],
+            ['Expected Cash', $data->expectedCash ?? '', ''],
+            ['Counted Cash', $data->countedCash ?? '', ''],
+            ['Cash Variance', $data->cashVariance ?? '', ''],
+        ];
+
+        if (is_array($data->zReport)) {
+            $rows[] = ['', '', ''];
+            $rows[] = ['Z-Report Section', 'Label', 'Amount'];
+            foreach ((array) ($data->zReport['tenders'] ?? []) as $tender => $amount) {
+                $rows[] = ['Tender', (string) $tender, (string) $amount];
+            }
+            foreach (['gross_sales', 'discounts', 'net_sales', 'service_charge', 'tax', 'rounding', 'refunds', 'voids'] as $metric) {
+                if (array_key_exists($metric, $data->zReport)) {
+                    $rows[] = ['Summary', $metric, (string) $data->zReport[$metric]];
+                }
+            }
+        }
+
+        if ($movements->isNotEmpty()) {
+            $rows[] = ['', '', ''];
+            $rows[] = ['Cash Movement', 'Reason', 'Amount'];
+            foreach ($movements as $movement) {
+                $rows[] = [$movement->kind->label(), $movement->reason, $movement->amount];
+            }
+        }
+
+        return $csv->download("pos-shift-{$data->shiftNumber}.csv", ['Section', 'Detail', 'Value'], $rows);
     }
 }

@@ -15,8 +15,12 @@ use App\Models\FacilitySession;
 use App\Models\FacilitySlotCrew;
 use App\Models\Property;
 use App\Models\User;
+use App\Navigation\FrontDeskNavigation;
+use App\Services\Facilities\ActivityRunSheet;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
@@ -72,17 +76,17 @@ test('guides and boats are added and edited on the Facilities settings tabs, wit
     $code = $setup['property']->code;
     $this->actingAs($setup['owner']);
 
-    $this->get(route('settings.facilities.guides.index', $code))->assertInertia(fn (Assert $page) => $page
-        ->component('settings/facilities/guides')
+    $this->get(route('settings.activities.guides.index', $code))->assertInertia(fn (Assert $page) => $page
+        ->component('settings/activities/guides')
         ->has('guides', 1)
-        ->where('guides.0', ['id' => $setup['guide']->id, 'name' => 'Jamil', 'phone' => '+60111222333', 'active' => true]));
+        ->where('guides.0', ['id' => $setup['guide']->id, 'name' => 'Jamil', 'phone' => '+60111222333', 'active' => true, 'upcomingSessions' => 0]));
 
-    $this->post(route('settings.facilities.guides.store', $code), ['name' => ' Rosli ', 'phone' => ''])->assertSessionHasNoErrors();
-    $this->post(route('settings.facilities.guides.store', $code), ['name' => 'jamil'])->assertSessionHasErrors('name');
-    $this->post(route('settings.facilities.boats.store', $code), ['name' => 'Hornbill', 'seats' => '8'])->assertSessionHasNoErrors();
-    $this->post(route('settings.facilities.boats.store', $code), ['name' => 'Otter', 'seats' => '0'])->assertSessionHasErrors('seats');
-    $this->put(route('settings.facilities.boats.update', [$code, $setup['boat']->id]), ['name' => 'Kingfisher', 'seats' => '10', 'active' => false])->assertSessionHasNoErrors();
-    $this->put(route('settings.facilities.guides.update', [$code, $other['guide']->id]), ['name' => 'Stolen'])->assertNotFound();
+    $this->post(route('settings.activities.guides.store', $code), ['name' => ' Rosli ', 'phone' => ''])->assertSessionHasNoErrors();
+    $this->post(route('settings.activities.guides.store', $code), ['name' => 'jamil'])->assertSessionHasErrors('name');
+    $this->post(route('settings.activities.boats.store', $code), ['name' => 'Hornbill', 'seats' => '8'])->assertSessionHasNoErrors();
+    $this->post(route('settings.activities.boats.store', $code), ['name' => 'Otter', 'seats' => '0'])->assertSessionHasErrors('seats');
+    $this->put(route('settings.activities.boats.update', [$code, $setup['boat']->id]), ['name' => 'Kingfisher', 'seats' => '10', 'active' => false])->assertSessionHasNoErrors();
+    $this->put(route('settings.activities.guides.update', [$code, $other['guide']->id]), ['name' => 'Stolen'])->assertNotFound();
 
     expect(FacilityGuide::query()->where('property_id', $setup['property']->id)->pluck('name')->sort()->values()->all())->toBe(['Jamil', 'Rosli'])
         ->and(FacilityBoat::query()->where('property_id', $setup['property']->id)->where('name', 'Hornbill')->value('seats'))->toBe(8)
@@ -90,7 +94,7 @@ test('guides and boats are added and edited on the Facilities settings tabs, wit
         ->and(Activity::query()->where('event', 'facility_guide.created')->count())->toBe(1);
 
     $frontDesk = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::FrontDeskView])->create();
-    $this->actingAs($frontDesk)->get(route('settings.facilities.boats.index', $code))->assertForbidden();
+    $this->actingAs($frontDesk)->get(route('settings.activities.boats.index', $code))->assertForbidden();
 });
 
 test('the run sheet lists every session of the activities and the other booked times, with the places booked', function () {
@@ -105,9 +109,10 @@ test('the run sheet lists every session of the activities and the other booked t
     $this->actingAs($setup['owner'])->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-15']))->assertInertia(fn (Assert $page) => $page
         ->component('activities/index')
         ->where('canAssign', true)
+        ->where('weekendDays', $setup['property']->settings->weekend_nights->isoWeekdays())
         ->has('guides', 1)
         ->has('boats', 1)
-        ->where('slots', fn ($slots) => collect($slots)->map(fn ($slot) => [$slot['facility'], $slot['startsAt'], $slot['endsAt'], $slot['booked'], $slot['bookings'], $slot['isSession']])->all() === [
+        ->where('slots', fn ($slots) => collect($slots)->where('date', '2026-10-15')->values()->map(fn ($slot) => [$slot['facility'], $slot['startsAt'], $slot['endsAt'], $slot['booked'], $slot['bookings'], $slot['isSession']])->all() === [
             ['River Safari', '06:00', '08:00', 11, 2, true],
             ['River Safari', '16:00', '18:00', 0, 0, true],
             ['Night Walk', '20:00', '22:00', 4, 1, false],
@@ -128,8 +133,8 @@ test('staff pick the guide and boat of a session, and the participant list names
         ->and(Activity::query()->where('event', 'facility.slot_crew_assigned')->count())->toBe(1);
 
     $this->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-15']))->assertInertia(fn (Assert $page) => $page
-        ->where('slots.0.guideId', $setup['guide']->id)
-        ->where('slots.0.boatSeats', 10));
+        ->where('slots', fn ($slots) => collect($slots)->firstWhere(fn ($slot) => $slot['date'] === '2026-10-15' && $slot['startsAt'] === '06:00')['guideId'] === $setup['guide']->id
+            && collect($slots)->firstWhere(fn ($slot) => $slot['date'] === '2026-10-15' && $slot['startsAt'] === '06:00')['boatSeats'] === 10));
 
     $report = ReportKey::FacilityBookings->report();
     $filters = new ReportFilters('2026-10-15', '2026-10-15');
@@ -172,7 +177,7 @@ test('the run sheet needs front-desk.view, the pick needs facilities.book, and b
 
     Feature::for($setup['property'])->deactivate(Facilities::class);
     $this->actingAs($setup['owner'])->get(route('activities.index', $code))->assertNotFound();
-    $this->actingAs($setup['owner'])->get(route('settings.facilities.guides.index', $code))->assertNotFound();
+    $this->actingAs($setup['owner'])->get(route('settings.activities.guides.index', $code))->assertNotFound();
 });
 
 test('the run sheet costs the same number of queries however many activities and sessions it lists', function () {
@@ -200,4 +205,189 @@ test('the run sheet costs the same number of queries however many activities and
     }
 
     expect($count())->toBe($few);
+});
+
+test('the Guides and Boats settings moved from Facilities to Activities', function () {
+    expect(Route::has('settings.activities.guides.index'))->toBeTrue()
+        ->and(Route::has('settings.activities.boats.index'))->toBeTrue()
+        ->and(Route::has('settings.facilities.guides.index'))->toBeFalse()
+        ->and(Route::has('settings.facilities.boats.index'))->toBeFalse();
+});
+
+test('the run sheet lists activities by kind, with their crew needs, and leaves out facilities booked by person', function () {
+    $setup = activityCrewSetup();
+    $setup['safari']->update(['needs_guide' => true, 'needs_boat' => true]);
+    $charter = Facility::factory()->activity()->create(['property_id' => $setup['property']->id, 'name' => 'Private boat', 'capacity' => 3, 'position' => 3]);
+    FacilitySession::factory()->for($charter)->create(['starts_at' => '10:00', 'ends_at' => '11:00']);
+    $onsen = Facility::factory()->byPerson()->facility()->create(['property_id' => $setup['property']->id, 'name' => 'Public onsen', 'position' => 4]);
+    FacilitySession::factory()->for($onsen)->create(['starts_at' => '17:00', 'ends_at' => '18:00']);
+
+    $this->actingAs($setup['owner'])->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-15']))->assertInertia(fn (Assert $page) => $page
+        ->where('slots', fn ($slots) => collect($slots)->where('date', '2026-10-15')->values()->map(fn ($slot) => [$slot['facility'], $slot['date'], $slot['startsAt'], $slot['unit'], $slot['needsGuide'], $slot['needsBoat']])->all() === [
+            ['River Safari', '2026-10-15', '06:00', 'people', true, true],
+            ['River Safari', '2026-10-15', '16:00', 'people', true, true],
+            ['Private boat', '2026-10-15', '10:00', 'items', false, false],
+        ]));
+});
+
+test('the run sheet covers a range of dates, by date, in the same number of queries as one date', function () {
+    $setup = activityCrewSetup();
+    activityCrewBooking($setup, $setup['walk'], ['starts_at' => '20:00', 'ends_at' => '22:00', 'quantity' => 4, 'booking_date' => '2026-10-16']);
+    (new FacilitySlotCrew(['facility_id' => $setup['safari']->id, 'slot_date' => '2026-10-15', 'starts_at' => '16:00:00', 'ends_at' => '18:00:00', 'facility_guide_id' => $setup['guide']->id, 'facility_boat_id' => $setup['boat']->id]))
+        ->forceFill(['property_id' => $setup['property']->id])->save();
+    (new FacilitySlotCrew(['facility_id' => $setup['safari']->id, 'slot_date' => '2026-10-16', 'starts_at' => '06:00:00', 'ends_at' => '08:00:00', 'facility_guide_id' => $setup['guide']->id]))
+        ->forceFill(['property_id' => $setup['property']->id])->save();
+    $runSheet = app(ActivityRunSheet::class);
+    $queries = function (callable $run): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $run();
+        $count = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return $count;
+    };
+
+    $slots = $runSheet->slots($setup['property'], CarbonImmutable::parse('2026-10-15'), CarbonImmutable::parse('2026-10-16'));
+
+    expect(collect($slots)->map(fn ($slot) => [$slot->date, $slot->facility, $slot->startsAt, $slot->booked, $slot->guideId])->all())->toBe([
+        ['2026-10-15', 'River Safari', '06:00', 0, null],
+        ['2026-10-15', 'River Safari', '16:00', 0, $setup['guide']->id],
+        ['2026-10-16', 'River Safari', '06:00', 0, $setup['guide']->id],
+        ['2026-10-16', 'River Safari', '16:00', 0, null],
+        ['2026-10-16', 'Night Walk', '20:00', 4, null],
+    ])->and($queries(fn () => $runSheet->slots($setup['property'], CarbonImmutable::parse('2026-10-15'), CarbonImmutable::parse('2026-10-21'))))
+        ->toBe($queries(fn () => $runSheet->slots($setup['property'], CarbonImmutable::parse('2026-10-15'))));
+});
+
+test('a facility gets no guide or boat, even at a booked time', function () {
+    $setup = activityCrewSetup();
+    $onsen = Facility::factory()->byPerson()->facility()->create(['property_id' => $setup['property']->id, 'name' => 'Public onsen']);
+    FacilitySession::factory()->for($onsen)->create(['starts_at' => '17:00', 'ends_at' => '18:00']);
+    activityCrewBooking($setup, $onsen, ['starts_at' => '17:00', 'ends_at' => '18:00']);
+
+    $this->actingAs($setup['owner'])->put(activityCrewAssign($setup, $onsen, '17:00', '18:00', $setup['guide']->id, null))
+        ->assertSessionHas('inertia.flash_data.toast.message', 'This session is no longer on the run sheet. Reload the page.');
+
+    expect(FacilitySlotCrew::query()->count())->toBe(0)
+        ->and(Activity::query()->where('event', 'facility.slot_crew_assigned')->count())->toBe(0);
+});
+
+test('the Activity Calendar nav item sits in Overview after Room View, only when the property has an activity', function () {
+    $setup = activityCrewSetup();
+    setPermissionsTeamId($setup['property']->id);
+    $groups = fn () => collect(app(FrontDeskNavigation::class)->groups($setup['property']->fresh(), $setup['owner']))
+        ->mapWithKeys(fn ($group) => [$group->label => collect($group->items)->pluck('title')->all()]);
+
+    expect($groups()['Overview'])->toBe(['Dashboard', 'Timeline View', 'Room View', 'Activity Calendar'])
+        ->and($groups()['Rooms'])->not->toContain('Activities');
+
+    $setup['safari']->update(['active' => false]);
+    $setup['walk']->update(['kind' => 'facility']);
+    expect($groups()['Overview'])->toContain('Activity Calendar');
+
+    $setup['safari']->update(['kind' => 'facility']);
+    expect($groups()['Overview'])->not->toContain('Activity Calendar');
+});
+
+test('the calendar loads the Monday to Sunday week that holds the date, in Week or Day view', function () {
+    $setup = activityCrewSetup();
+    activityCrewBooking($setup, $setup['walk'], ['starts_at' => '20:00', 'ends_at' => '22:00', 'booking_date' => '2026-10-18']);
+    activityCrewBooking($setup, $setup['walk'], ['starts_at' => '20:00', 'ends_at' => '22:00', 'booking_date' => '2026-10-19']);
+    $this->actingAs($setup['owner']);
+
+    $this->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-15']))->assertInertia(fn (Assert $page) => $page
+        ->component('activities/index')
+        ->where('view', 'week')
+        ->where('from', '2026-10-12')
+        ->where('to', '2026-10-18')
+        ->where('slots', fn ($slots) => collect($slots)->pluck('date')->unique()->values()->all() === ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18']
+            && collect($slots)->where('facility', 'Night Walk')->pluck('date')->all() === ['2026-10-18']));
+
+    $this->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-18', 'view' => 'day']))->assertInertia(fn (Assert $page) => $page
+        ->where('view', 'day')
+        ->where('date', '2026-10-18')
+        ->where('from', '2026-10-12'));
+
+    $this->get(route('activities.index', [$setup['property']->code, 'view' => 'month']))->assertSessionHasErrors('view');
+});
+
+test('the calendar lists every activity for its picker, in settings order, with availability and sessions, without facilities', function () {
+    $setup = activityCrewSetup();
+    $setup['walk']->update(['active' => false]);
+    Facility::factory()->facility()->create(['property_id' => $setup['property']->id, 'name' => 'Riverside Hall', 'position' => 3]);
+    Facility::factory()->activity()->create(['name' => 'Other property tour']);
+
+    $this->actingAs($setup['owner'])->get(route('activities.index', $setup['property']->code))->assertInertia(fn (Assert $page) => $page
+        ->where('activities', fn ($activities) => collect($activities)->map(fn ($activity) => [
+            $activity['id'], $activity['name'], $activity['available'], collect($activity['sessions'])->map(fn ($session) => $session['startsAt'].'–'.$session['endsAt'])->all(),
+        ])->all() === [
+            [$setup['safari']->id, 'River Safari', true, ['06:00–08:00', '16:00–18:00']],
+            [$setup['walk']->id, 'Night Walk', false, []],
+        ]));
+});
+
+/**
+ * @param  array<string, mixed>  $setup
+ */
+function activityCrewSlot(array $setup, string $date, ?FacilityGuide $guide, ?FacilityBoat $boat): FacilitySlotCrew
+{
+    $slot = new FacilitySlotCrew(['facility_id' => $setup['safari']->id, 'slot_date' => $date, 'starts_at' => '06:00', 'ends_at' => '08:00', 'facility_guide_id' => $guide?->id, 'facility_boat_id' => $boat?->id]);
+    $slot->property_id = $setup['property']->id;
+    $slot->save();
+
+    return $slot;
+}
+
+test('a guide or boat picked only for past sessions is deleted; the sessions keep it and the name is free again', function () {
+    $setup = activityCrewSetup();
+    $slot = activityCrewSlot($setup, '2026-10-10', $setup['guide'], $setup['boat']);
+    $code = $setup['property']->code;
+
+    $this->actingAs($setup['owner'])
+        ->delete(route('settings.activities.guides.destroy', [$code, $setup['guide']]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Jamil deleted.']);
+    $this->delete(route('settings.activities.boats.destroy', [$code, $setup['boat']]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Kingfisher deleted.']);
+
+    $slot->refresh();
+    expect(FacilityGuide::query()->count())->toBe(0)
+        ->and(FacilityBoat::query()->count())->toBe(0)
+        ->and($slot->guide->name)->toBe('Jamil')
+        ->and($slot->guide->active)->toBeFalse()
+        ->and($slot->boat->name)->toBe('Kingfisher')
+        ->and(Activity::query()->whereIn('event', ['facility_guide.deleted', 'facility_boat.deleted'])->count())->toBe(2);
+
+    $this->get(route('settings.activities.guides.index', $code))->assertInertia(fn (Assert $page) => $page->has('guides', 0));
+    $this->post(route('settings.activities.guides.store', $code), ['name' => 'Jamil'])->assertSessionHasNoErrors();
+});
+
+test('a guide or boat picked for a session from the business date on cannot be deleted, and the page counts the sessions', function () {
+    $setup = activityCrewSetup();
+    activityCrewSlot($setup, '2026-10-14', $setup['guide'], $setup['boat']);
+    $code = $setup['property']->code;
+
+    $this->actingAs($setup['owner'])
+        ->delete(route('settings.activities.guides.destroy', [$code, $setup['guide']]))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Jamil is picked for upcoming sessions. Pick someone else first, or turn them off.']);
+    $this->delete(route('settings.activities.boats.destroy', [$code, $setup['boat']]))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Kingfisher is picked for upcoming sessions. Pick another boat first, or turn it off.']);
+
+    expect(FacilityGuide::query()->count())->toBe(1)->and(FacilityBoat::query()->count())->toBe(1);
+
+    $this->get(route('settings.activities.guides.index', $code))->assertInertia(fn (Assert $page) => $page->where('guides.0.upcomingSessions', 1));
+    $this->get(route('settings.activities.boats.index', $code))->assertInertia(fn (Assert $page) => $page->where('boats.0.upcomingSessions', 1));
+});
+
+test('deleting a guide or boat needs settings.manage and stays inside the property', function () {
+    $setup = activityCrewSetup();
+    $other = activityCrewSetup();
+    $frontDesk = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::FrontDeskView])->create();
+    $code = $setup['property']->code;
+
+    $this->actingAs($frontDesk)->delete(route('settings.activities.guides.destroy', [$code, $setup['guide']]))->assertForbidden();
+    $this->actingAs($setup['owner'])->delete(route('settings.activities.guides.destroy', [$code, $other['guide']]))->assertNotFound();
+    $this->delete(route('settings.activities.boats.destroy', [$code, $other['boat']]))->assertNotFound();
+
+    expect(FacilityGuide::query()->count())->toBe(2)->and(FacilityBoat::query()->count())->toBe(2);
 });

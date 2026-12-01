@@ -3,9 +3,10 @@
 namespace App\Actions\Boats;
 
 use App\Data\Boats\SailingData;
-use App\Enums\SailingKind;
-use App\Models\BoatSailing;
+use App\Enums\RunKind;
+use App\Enums\TransportMode;
 use App\Models\Property;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\SailingChoices;
@@ -24,7 +25,7 @@ class AddExtraSailing
      * Add an extra guest trip on a date: a sailing that is not on any departure. It needs a direction and both times
      * (Arrives after Leaves, `times_invalid`), and the pick-up point, boat and crew are optional. It has no fare, and its
      * seats are the boat's seats, else none. A date before the business date is read only (`date_closed`). Logs
-     * `boat_sailing.extra_added`. See docs/24-boats/04-sailings.md.
+     * `boat_sailing.extra_added`. See docs/24-transportation/07-runs.md.
      */
     public function __invoke(User $actor, Property $property, CarbonImmutable $date, SailingData $data): SailingResult
     {
@@ -47,15 +48,16 @@ class AddExtraSailing
         }
 
         return DB::transaction(function () use ($actor, $property, $date, $data, $leavesAt, $arrivesAt, $assistants): SailingResult {
-            $sailing = BoatSailing::query()->create([
+            $sailing = TransportRun::query()->create([
+                'mode' => TransportMode::Boat,
                 'property_id' => $property->id,
                 'date' => $date->toDateString(),
-                'kind' => SailingKind::Guests,
+                'kind' => RunKind::Guests,
                 'direction' => $data->direction->value,
                 'leaves_at' => $leavesAt.':00',
                 'arrives_at' => $arrivesAt.':00',
                 'pickup_point' => filled($data->pickupPoint) ? trim((string) $data->pickupPoint) : null,
-                'boat_id' => $data->boatId,
+                'vehicle_id' => $data->boatId,
             ]);
 
             ($this->syncCrew)($sailing, $data->inChargeId, $assistants);

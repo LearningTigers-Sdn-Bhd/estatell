@@ -13,10 +13,14 @@ class FacilityBoatData extends Data
         public string $name,
         public ?int $seats,
         public bool $active,
+        public int $upcomingSessions = 0,
     ) {}
 
-    public static function fromModel(FacilityBoat $boat): self
+    /**
+     * `upcomingSessions` counts the sessions from the business date on that have the boat, on Settings only. They block Delete.
+     */
+    public static function fromModel(FacilityBoat $boat, int $upcomingSessions = 0): self
     {
-        return new self(id: $boat->id, name: $boat->name, seats: $boat->seats, active: $boat->active);
+        return new self(id: $boat->id, name: $boat->name, seats: $boat->seats, active: $boat->active, upcomingSessions: $upcomingSessions);
     }
 }

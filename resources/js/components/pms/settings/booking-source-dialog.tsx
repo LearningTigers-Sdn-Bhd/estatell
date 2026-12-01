@@ -8,7 +8,6 @@ import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { useRetainedValue } from '@/components/pms/use-retained-value';
 import { BookingSourceBadgeFields } from '@/components/pms/settings/booking-source-badge-fields';
 import type { BadgeMode } from '@/components/pms/settings/booking-source-badge-fields';
-import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { store, update } from '@/routes/settings/booking-sources';
@@ -27,7 +26,6 @@ type Props = {
     icons: Option[];
     colors: Option[];
     /** Closes this Dialog and asks the page to confirm the delete, so only one overlay is open at a time. */
-    onDelete: (source: Source) => void;
 };
 
 function firstLetter(name: string): string {
@@ -42,7 +40,6 @@ function BookingSourceForm({
     channels,
     icons,
     colors,
-    onDelete,
 }: Props) {
     const locked = source !== null && (source.isSystem || source.usedCount > 0);
     const form = useForm({
@@ -334,30 +331,25 @@ function BookingSourceForm({
                 <span className="text-sm">{previewName}</span>
             </div>
 
-            {source && source.usedCount > 0 && (
+            {source && source.isSystem && source.usedCount > 0 && (
                 <p className="text-sm text-muted-foreground">
-                    {source.isSystem
-                        ? `Used by ${source.usedCount} ${source.usedCount === 1 ? 'booking' : 'bookings'}.`
-                        : `In use by ${source.usedCount} ${source.usedCount === 1 ? 'booking' : 'bookings'}. Turn it off with Available.`}
+                    {`Used by ${bookings(source.usedCount)}.`}
                 </p>
             )}
-            {source && !source.isSystem && source.usedCount === 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm text-muted-foreground">
-                        No booking uses this source.
-                    </p>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onDelete(source)}
-                    >
-                        Delete booking source
-                    </Button>
-                </div>
+            {source && !source.isSystem && source.openCount > 0 && (
+                <p className="text-sm text-muted-foreground">
+                    {`${bookings(source.openCount, 'open')} ${source.openCount === 1 ? 'uses' : 'use'} this source. Turn it off with Available.`}
+                </p>
             )}
         </FormOverlay>
     );
+}
+
+/** "1 booking", "3 open bookings". */
+function bookings(count: number, kind?: string): string {
+    const noun = count === 1 ? 'booking' : 'bookings';
+
+    return kind ? `${count} ${kind} ${noun}` : `${count} ${noun}`;
 }
 
 /**

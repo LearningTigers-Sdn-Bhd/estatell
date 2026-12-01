@@ -23,6 +23,7 @@ type Ticket = { id: number; label: string };
 type Props = {
     outlet: { id: number; name: string };
     version: string;
+    versionUrl?: string;
     board: { preparing: Ticket[]; ready: Ticket[] };
 };
 
@@ -66,7 +67,7 @@ function playReadyChime() {
  * Guest-facing pickup signage: adaptive spotlight for Ready orders on the brand-forest wall
  * paired with a calm Preparing queue. Polls outlet version and reloads only on change.
  */
-export default function PosOds({ outlet, version, board }: Props) {
+export default function PosOds({ outlet, version, versionUrl, board }: Props) {
     const latestVersion = useRef(version);
     const knownReadyIds = useRef<Set<number>>(
         new Set(board.ready.map((ticket) => ticket.id)),
@@ -110,15 +111,13 @@ export default function PosOds({ outlet, version, board }: Props) {
     }, [board.ready, muted]);
 
     useEffect(() => {
+        const pollUrl = versionUrl ?? odsVersion.url({ outlet: outlet.id });
         const timer = window.setInterval(async () => {
             try {
-                const response = await fetch(
-                    odsVersion.url({ outlet: outlet.id }),
-                    {
-                        headers: { Accept: 'application/json' },
-                        credentials: 'same-origin',
-                    },
-                );
+                const response = await fetch(pollUrl, {
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
 
                 if (!response.ok) {
                     return;
@@ -137,7 +136,7 @@ export default function PosOds({ outlet, version, board }: Props) {
         }, POLL_MS);
 
         return () => window.clearInterval(timer);
-    }, [outlet.id]);
+    }, [outlet.id, versionUrl]);
 
     const toggleFullscreen = async () => {
         try {
@@ -300,14 +299,14 @@ export default function PosOds({ outlet, version, board }: Props) {
                     ) : (
                         <ul
                             role="list"
-                            className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
+                            className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2"
                         >
                             {board.preparing.map((ticket, index) => (
                                 <li
                                     key={ticket.id}
                                     className="flex items-center justify-between gap-3 rounded-xl border bg-card px-5 py-4"
                                 >
-                                    <span className="truncate font-heading text-2xl font-semibold tracking-tight text-foreground tabular-nums sm:text-3xl">
+                                    <span className="font-heading text-2xl font-semibold tracking-tight break-words text-foreground tabular-nums">
                                         {ticket.label}
                                     </span>
                                     <span className="shrink-0 font-mono text-xs font-medium text-muted-foreground tabular-nums">

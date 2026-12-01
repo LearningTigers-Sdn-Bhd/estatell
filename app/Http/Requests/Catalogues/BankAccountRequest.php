@@ -51,6 +51,7 @@ class BankAccountRequest extends FormRequest
                 'required', 'string', 'max:34',
                 Rule::unique('property_bank_accounts', 'account_number')
                     ->where('property_id', $property->id)
+                    ->withoutTrashed()
                     ->ignore($bankAccount instanceof PropertyBankAccount ? $bankAccount->id : null),
             ],
             'swift_code' => ['nullable', 'string', 'regex:/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/'],

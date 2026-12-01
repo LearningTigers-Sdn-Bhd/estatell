@@ -179,7 +179,7 @@ test('Malaysia properties receive a starter discount that owns the DISCOUNT code
         ->and($discount->transactionCode->system_key)->toBe(SystemTransactionCode::Discount->value);
 });
 
-test('the starter discount keeps its system code but follows the discount name and status', function () {
+test('the starter discount changes its code and follows the discount name and status', function () {
     $owner = User::factory()->owner()->create();
     $property = $owner->property;
     $transactionCode = TransactionCode::factory()->for($property)->system(SystemTransactionCode::Discount)->create();
@@ -193,7 +193,8 @@ test('the starter discount keeps its system code but follows the discount name a
         ]))
         ->assertSessionHasNoErrors();
 
-    expect($transactionCode->refresh()->code)->toBe('DISCOUNT')
+    expect($transactionCode->refresh()->code)->toBe('MANAGER')
+        ->and($transactionCode->system_key)->toBe(SystemTransactionCode::Discount->value)
         ->and($transactionCode->name)->toBe('Manager discount')
         ->and($transactionCode->active)->toBeFalse();
 });

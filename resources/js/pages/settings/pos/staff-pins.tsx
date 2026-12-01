@@ -45,6 +45,7 @@ import {
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 import {
+    destroy as destroyDevice,
     revoke as revokeDevice,
     store as storeDevice,
 } from '@/routes/settings/pos/devices';
@@ -186,6 +187,8 @@ export default function PosStaffSettings({
         title: string;
         description: string;
         url: string;
+        method: 'post' | 'delete';
+        action: string;
     } | null>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
     const deviceForm = useForm({ name: '', pos_outlet_id: '' });
@@ -476,6 +479,8 @@ export default function PosStaffSettings({
                                                             title: `Revoke ${person.name}'s PIN?`,
                                                             description:
                                                                 'They will be signed out of Terminal Mode and must set a new PIN under Account.',
+                                                            method: 'post',
+                                                            action: 'Revoke',
                                                             url: revokePin.url({
                                                                 user: person.id,
                                                             }),
@@ -572,6 +577,8 @@ export default function PosStaffSettings({
                                                             title: `Revoke terminal ${row.name}?`,
                                                             description:
                                                                 'Staff will no longer be able to sign in with a PIN on this browser.',
+                                                            method: 'post',
+                                                            action: 'Revoke',
                                                             url: revokeDevice.url(
                                                                 {
                                                                     device: row.id,
@@ -581,6 +588,31 @@ export default function PosStaffSettings({
                                                     }
                                                 >
                                                     Revoke
+                                                </Button>
+                                            )}
+                                            {row.revoked && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="xs"
+                                                    className="max-sm:min-h-11"
+                                                    aria-label={`Delete terminal ${row.name}`}
+                                                    onClick={() =>
+                                                        setConfirmRevoke({
+                                                            title: `Delete terminal ${row.name}?`,
+                                                            description:
+                                                                'It is removed from this list. This cannot be undone.',
+                                                            method: 'delete',
+                                                            action: 'Delete',
+                                                            url: destroyDevice.url(
+                                                                {
+                                                                    device: row.id,
+                                                                },
+                                                            ),
+                                                        })
+                                                    }
+                                                >
+                                                    Delete
                                                 </Button>
                                             )}
                                         </div>
@@ -768,19 +800,15 @@ export default function PosStaffSettings({
                             variant="destructive"
                             onClick={() => {
                                 if (confirmRevoke !== null) {
-                                    router.post(
-                                        confirmRevoke.url,
-                                        {},
-                                        {
-                                            preserveScroll: true,
-                                            onFinish: () =>
-                                                setConfirmRevoke(null),
-                                        },
-                                    );
+                                    router.visit(confirmRevoke.url, {
+                                        method: confirmRevoke.method,
+                                        preserveScroll: true,
+                                        onFinish: () => setConfirmRevoke(null),
+                                    });
                                 }
                             }}
                         >
-                            Revoke
+                            {confirmRevoke?.action}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

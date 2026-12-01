@@ -15,7 +15,7 @@ use Brick\Math\RoundingMode;
 /**
  * The cash a shift should hold, worked out from its payments and cash movements:
  * `expected = opening cash + cash payments - cash refunds + paid in - paid out`. Cash payments and refunds count the
- * tendered amount plus the BNM rounding adjustment, captured rows only, so a swapped or voided tender never counts twice.
+ * amount applied plus the BNM rounding adjustment and any cash tip, which stays in the drawer, captured rows only, so a swapped or voided tender never counts twice.
  * Float in is paid in; safe drops and payouts are paid out; a no-sale opening moves nothing. It reads only.
  */
 class PosShiftCashTotals
@@ -31,7 +31,7 @@ class PosShiftCashTotals
             ->where('tender_type', PosTenderType::Cash->value)
             ->where('status', PosPaymentStatus::Captured->value)
             ->whereHas('order', fn ($query) => $query->where('synced_late', false))
-            ->selectRaw('coalesce(sum(amount + rounding_adjustment), 0) as total')
+            ->selectRaw('coalesce(sum(amount + rounding_adjustment + tip_amount), 0) as total')
             ->value('total'));
 
         $movement = fn (array $kinds): BigDecimal => $this->sum(PosCashMovement::query()

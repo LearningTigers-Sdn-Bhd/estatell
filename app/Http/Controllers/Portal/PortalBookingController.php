@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Portal;
 
-use App\Actions\Boats\SetBoatTrips;
 use App\Actions\Portal\AddPortalUnitGuest;
 use App\Actions\Portal\CancelPortalReservation;
 use App\Actions\Portal\PortalBookingResult;
 use App\Actions\Portal\RequestPortalCancellation;
 use App\Actions\Portal\UpdatePortalReservationGuests;
+use App\Actions\Transportation\SetTransportLegs;
 use App\Data\Portal\PortalBookingRowData;
 use App\Data\Property\CurrencyData;
 use App\Data\Reservations\AgentBillData;
@@ -28,7 +28,7 @@ use App\Services\Portal\PortalBookingMessages;
 use App\Services\Portal\PortalBookings;
 use App\Services\Portal\PortalHowToPay;
 use App\Services\Reservations\AgentBill;
-use App\Services\Reservations\ReservationRefusals;
+use App\Services\Transportation\TransportLegRefusals;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -98,7 +98,7 @@ class PortalBookingController extends Controller
     /**
      * Set the boats of the booking's rooms: Boat in until check-in, Boat out until check-out. One refusal saves nothing.
      */
-    public function updateBoats(UpdatePortalBoatsRequest $request, Property $property, int $reservation, PortalBookings $bookings, SetBoatTrips $setBoatTrips, ReservationRefusals $refusals): RedirectResponse
+    public function updateBoats(UpdatePortalBoatsRequest $request, Property $property, int $reservation, PortalBookings $bookings, SetTransportLegs $setLegs, TransportLegRefusals $legRefusals): RedirectResponse
     {
         $link = $this->link($request);
         $booking = $bookings->find($link->company, $reservation);
@@ -110,10 +110,10 @@ class PortalBookingController extends Controller
             return back(fallback: $page);
         }
 
-        $result = $setBoatTrips($request->user(), $booking, $request->changes());
+        $result = $setLegs($request->user(), $booking, $request->changes());
 
         if ($result->isRefused()) {
-            return back(fallback: $page)->withErrors($refusals->boatTripsErrors((string) $result->refusal, (string) $result->unitLabel));
+            return back(fallback: $page)->withErrors($legRefusals->batchErrors((string) $result->refusal, (string) $result->unitLabel));
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Boats saved.')]);

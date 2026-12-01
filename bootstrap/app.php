@@ -29,6 +29,7 @@ use App\Http\Middleware\EnsurePosIsActive;
 use App\Http\Middleware\EnsurePropertyAccess;
 use App\Http\Middleware\EnsurePropertyIsLive;
 use App\Http\Middleware\EnsureTransfersAreActive;
+use App\Http\Middleware\EnsureTransportationIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogoutDeactivatedUsers;
@@ -87,6 +88,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'facilities' => EnsureFacilitiesAreActive::class,
             'ai-assistant' => EnsureAiAssistantIsActive::class,
             'transfers' => EnsureTransfersAreActive::class,
+            'transportation' => EnsureTransportationIsActive::class,
             'accounting' => EnsureAccountingIsActive::class,
             'door-locks' => EnsureDoorLocksAreActive::class,
             'einvoicing' => EnsureEInvoicingIsActive::class,
@@ -173,8 +175,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            $lockedPage = $status === 403 && $exception->exception->getMessage() === 'terminal_mode_locked';
+
             // A stale intended URL (an expired link, another user's page) refused right after sign-in: go home instead.
-            if (in_array($status, [403, 404], true) && $request->isMethod('GET') && $request->hasSession()
+            if (! $lockedPage && in_array($status, [403, 404], true) && $request->isMethod('GET') && $request->hasSession()
                 && $request->session()->get(LoginResponse::LANDING_SESSION_KEY) === $request->fullUrl()) {
                 Inertia::flash('toast', ['type' => 'info', 'message' => __('You cannot open that page, so we opened your home page.')]);
 
@@ -222,6 +226,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
             $props = ['status' => $status, 'recoveryUrl' => $recoveryUrl];
 
+            $component = $concierge ? 'concierge/error' : 'errors';
+
             // Any refusal on a locked browser (back office, unregistered till, PIN actor without permission) needs a way out.
             if ($status === 403 && app(PosTerminal::class)->isLocked($request)) {
                 // `/`, `/dashboard` and `/account/*` carry no property, so fall back to the signed-in user's own.
@@ -232,7 +238,14 @@ return Application::configure(basePath: dirname(__DIR__))
                 }
             }
 
-            $response = $exception->rootView('app')->render($concierge ? 'concierge/error' : 'errors', $props)->toResponse($request);
+            // A back office page refused only because this browser is a till or in Terminal Mode: not a permission
+            // problem, so it gets its own page.
+            if ($lockedPage) {
+                $component = 'terminal-locked';
+                $props = [...$props, ...app(PosTerminal::class)->lockedPageProps($request)];
+            }
+
+            $response = $exception->rootView('app')->render($component, $props)->toResponse($request);
 
             $headers = $exception->response->headers->all();
             unset($headers['content-type'], $headers['content-length']);

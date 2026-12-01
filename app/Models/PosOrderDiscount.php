@@ -16,12 +16,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $property_id
  * @property int $pos_order_id
  * @property int|null $discount_id
+ * @property int|null $pos_promotion_id
  * @property string $name
  * @property PosDiscountType $discount_type
  * @property string $value
  * @property string $amount
  * @property string|null $reason
- * @property int $applied_by_user_id
+ * @property int|null $applied_by_user_id
  * @property int|null $approved_by_user_id
  * @property CarbonImmutable $created_at
  */

@@ -5,6 +5,7 @@ namespace App\Actions\Facilities;
 use App\Actions\Catalogues\CreateChargeItem;
 use App\Enums\ChargingUnit;
 use App\Enums\FacilityBookedBy;
+use App\Enums\FacilityKind;
 use App\Enums\TransactionCategory;
 use App\Models\Facility;
 use App\Models\Property;
@@ -23,9 +24,11 @@ class CreateFacility
      * Add a facility and its own charge item in one transaction, at the end of the list. The charge item takes the
      * facility's name, a code derived from it and the Facility category. It is priced per item, staff can change the
      * price, and it is never added to bookings on its own. A null `default_amount` is "Charge by hand". Logs
-     * `facility.created`. See docs/33-facilities/02-facility-settings.md.
+     * `facility.created`. Without a `kind`, one booked by person is an activity and one booked by item a facility.
+     * Only an activity takes `needs_guide` and `needs_boat`; a facility always starts without them.
+     * See docs/33-facilities/02-facility-settings.md and docs/33-facilities/07-activities.md.
      *
-     * @param  array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids?: ?list<int>, private_amount?: ?string}  $attributes
+     * @param  array{name: string, booked_by: string, kind?: ?string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids?: ?list<int>, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool}  $attributes
      */
     public function __invoke(Property $property, User $actor, array $attributes): Facility
     {
@@ -42,9 +45,15 @@ class CreateFacility
                 'tax_ids' => $attributes['tax_ids'] ?? [],
             ]);
 
+            $kind = $attributes['kind'] ?? FacilityKind::forBookedBy(FacilityBookedBy::from($attributes['booked_by']))->value;
+            $isActivity = $kind === FacilityKind::Activity->value;
+
             $facility = new Facility([
                 'name' => $attributes['name'],
                 'booked_by' => $attributes['booked_by'],
+                'kind' => $kind,
+                'needs_guide' => $isActivity && ($attributes['needs_guide'] ?? false),
+                'needs_boat' => $isActivity && ($attributes['needs_boat'] ?? false),
                 'capacity' => $attributes['capacity'],
                 'rate_basis' => $attributes['rate_basis'],
                 'private_amount' => $attributes['booked_by'] === FacilityBookedBy::Person->value ? ($attributes['private_amount'] ?? null) : null,

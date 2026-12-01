@@ -8,15 +8,20 @@ use App\Data\Pos\PosRefundLineInputData;
 use App\Enums\EInvoiceEnvironment;
 use App\Enums\EInvoiceScenario;
 use App\Enums\EInvoiceStatus;
+use App\Enums\PermissionEnum;
 use App\Features\EInvoicing;
 use App\Models\EInvoiceSubmission;
 use App\Models\PosItemVariant;
 use App\Models\PosOrder;
 use App\Models\PropertyEInvoiceSetting;
+use App\Notifications\PosRefundNeedsEInvoiceNote;
 use App\Services\EInvoice\PosOrderReportLines;
+use App\Services\Pos\PosRefundsNeedingEInvoiceNote;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
+use Spatie\Permission\Models\Permission;
 
 require_once __DIR__.'/../Support/PosOrderSetup.php';
 
@@ -147,4 +152,61 @@ it('separates untaxed service charge into the untaxed e-invoice subtotal when se
 
     expect($split['net']->toScale(2)->__toString())->toBe('110.00')
         ->and($split['untaxed']->toScale(2)->__toString())->toBe('10.00');
+});
+
+function posLhdnRefund(array $s, PosOrder $sale): PosOrder
+{
+    $line = $sale->lines()->where('line_kind', 'item')->firstOrFail();
+
+    return app(RefundPosOrder::class)($s['manager'], $s['property'], $sale, [new PosRefundLineInputData($line->id, 1)], 'Cold food', (string) Str::uuid(), $s['manager'])->model;
+}
+
+it('asks for a refund note when a filed sale is refunded, until someone records it', function () {
+    Notification::fake();
+    $s = posLhdnSetup();
+    setPermissionsTeamId($s['property']->id);
+    Permission::findOrCreate(PermissionEnum::EInvoiceManage->value, 'web');
+    $s['manager']->givePermissionTo(PermissionEnum::EInvoiceManage->value);
+    $sale = posLhdnSale($s, $s['steak']);
+    posLhdnConsolidate($s);
+
+    $refund = posLhdnRefund($s, $sale->fresh());
+    $needing = fn () => app(PosRefundsNeedingEInvoiceNote::class)->for($s['property']);
+
+    expect($needing())->toHaveCount(1)->and($needing()[0]['refundId'])->toBe($refund->id);
+    Notification::assertSentToTimes($s['manager'], PosRefundNeedsEInvoiceNote::class, 1);
+
+    $url = route('finance.pos-orders.einvoice-note', [$s['property']->code, $refund->id]);
+    $this->actingAs($s['manager'])->post($url, ['note_number' => ''])->assertSessionHasErrors('note_number');
+    $this->actingAs($s['manager'])->post($url, ['note_number' => 'RN-0001'])->assertRedirect();
+
+    expect($needing())->toBe([])->and($refund->fresh()->e_invoice_note_number)->toBe('RN-0001');
+});
+
+it('needs no refund note when the refund is filed with the sale, or the e-invoice is rejected', function () {
+    Notification::fake();
+    $s = posLhdnSetup();
+    $netted = posLhdnSale($s, $s['steak'], 2);
+    posLhdnRefund($s, $netted);
+    posLhdnConsolidate($s);
+    $needing = fn () => app(PosRefundsNeedingEInvoiceNote::class)->for($s['property']);
+
+    expect($needing())->toBe([]);
+    Notification::assertNothingSent();
+
+    posLhdnRefund($s, $netted->fresh());
+    expect($needing())->toHaveCount(1);
+
+    EInvoiceSubmission::query()->latest('id')->firstOrFail()->update(['status' => EInvoiceStatus::Invalid]);
+    expect($needing())->toBe([]);
+});
+
+it('asks for a note when a partly refunded sale then gets its own e-invoice', function () {
+    $s = posLhdnSetup();
+    $sale = posLhdnSale($s, $s['steak'], 2);
+    posLhdnRefund($s, $sale);
+    $buyer = ['name' => 'Acme Sdn Bhd', 'tin' => 'C9876543210', 'id_type' => 'BRN', 'id_value' => '202001012345', 'city' => 'Kuala Lumpur', 'postal_code' => '50000', 'state_code' => '14', 'country_code' => 'MYS', 'email' => 'ap@acme.my', 'phone' => '+60123456789'];
+
+    expect(app(SubmitPosWalkInEInvoice::class)($sale->fresh(), $s['manager'], $buyer)->ok)->toBeTrue()
+        ->and(app(PosRefundsNeedingEInvoiceNote::class)->for($s['property']))->toHaveCount(1);
 });

@@ -19,5 +19,6 @@ class PosTenderInputData extends Data
         public ?string $tenderedAmount = null,
         public ?int $reservationUnitId = null,
         public ?string $reference = null,
+        public ?string $tipAmount = null,
     ) {}
 }

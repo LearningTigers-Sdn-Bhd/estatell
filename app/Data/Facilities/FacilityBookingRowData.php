@@ -15,7 +15,8 @@ use Spatie\LaravelData\Data;
  * `chargeTo` is its Charge to value (`f{folio id}`) and `chargeToLabel` the folio's name with its payer. An event's
  * booking has neither (always the event folio). `posted` is true once its charge is on the folio; a posted booking
  * cannot be edited (cancel it and book again), and cancelling reverses the charge. `canPostNow` (Post now) needs a
- * Confirmed booking with a price that is not posted, and `folio.post-charge`.
+ * Confirmed booking with a price that is not posted, and `folio.post-charge`. `children` is how many of `quantity` are
+ * children (0 on an Item booking).
  */
 class FacilityBookingRowData extends Data
 {
@@ -40,6 +41,7 @@ class FacilityBookingRowData extends Data
         public ?string $chargeTo = null,
         public ?string $chargeToLabel = null,
         public bool $private = false,
+        public int $children = 0,
     ) {}
 
     /**
@@ -73,6 +75,7 @@ class FacilityBookingRowData extends Data
             chargeTo: $booking->reservation_id === null ? null : 'f'.$booking->folio_id,
             chargeToLabel: $chargeToLabel,
             private: $booking->private,
+            children: $booking->children,
         );
     }
 }

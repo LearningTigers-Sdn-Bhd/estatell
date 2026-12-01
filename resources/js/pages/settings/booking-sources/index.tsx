@@ -176,6 +176,7 @@ export default function BookingSourcesIndex({
                                 onMove={move}
                                 onToggleActive={toggleActive}
                                 onEdit={setEditing}
+                                onDelete={setDeleting}
                                 togglingIds={togglingIds}
                             />
                         ) : (
@@ -196,10 +197,6 @@ export default function BookingSourcesIndex({
                 channels={channels}
                 icons={icons}
                 colors={colors}
-                onDelete={(source) => {
-                    setEditing(null);
-                    setDeleting(source);
-                }}
             />
 
             <AlertDialog
@@ -224,9 +221,9 @@ export default function BookingSourcesIndex({
                                             Delete {deleting.badge.name}?
                                         </AlertDialogTitle>
                                         <AlertDialogDescription>
-                                            No booking uses it. It is removed
-                                            from the list and cannot be
-                                            restored.
+                                            {deleting.usedCount > 0
+                                                ? `It leaves this list and the booking form. Its ${deleting.usedCount} past ${deleting.usedCount === 1 ? 'booking keeps' : 'bookings keep'} it.`
+                                                : 'No booking uses it. It leaves this list and the booking form.'}
                                         </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>

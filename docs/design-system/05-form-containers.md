@@ -19,7 +19,7 @@ For 4–5 fields: use a Dialog when opened from a detail page, and a Sheet when 
 
 ## Always a full page, whatever the count
 
-1. Repeating rows (unit lines, age bands, inclusions). Exception: fixed age group rows (one per group, with no add or remove) may sit in a Sheet, as in the [boat fare](../24-boats/01-boat-settings.md#add-or-edit-fare) Sheet.
+1. Repeating rows (unit lines, age bands, inclusions). Exception: fixed age group rows (one per group, with no add or remove) may sit in a Sheet, as in the [boat fare](../24-transportation/04-fares.md#add-or-edit-fare) Sheet.
 2. File uploads or media (photos). The ID scan step inside the registration card is part of that full page. Exception: a small form of up to 12 fields in one section whose only uploads are one or two documents, such as the guest ID document form, may use a Sheet.
 3. Multiple steps (wizard, registration card).
 4. Needs its own URL (share, back button, bookmark).
@@ -38,6 +38,8 @@ For 4–5 fields: use a Dialog when opened from a detail page, and a Sheet when 
 | Dialog         | `sm` 400 px (1–2 fields), `md` 512 px (3–5 fields, default), `lg` 960 px (check-out and the portal Pay dialog, see below) |
 | Sheet          | `md` 480 px (default), `lg` 640 px (two sections or a table inside)                                                       |
 | Full page form | Content column max 720 px, one column. Two columns only for short paired fields (City + Postcode, Min stay + Max stay).   |
+
+One Sheet exception: the activity and facility picker (`FacilityPickerSheet`, on the Activity Calendar and the Facility bookings report) is 768 px (`max-w-3xl`, decided 2026-12-01), because it is a table with session times. No other Sheet is wider than `lg`.
 
 One exception: the [Move charges](../13-folio/07-move-charges.md) page uses the full width in two columns, **From** and **To**, because it is a worklist that shows a move before it happens. The columns stack on a narrow screen. No other full page uses two columns.
 

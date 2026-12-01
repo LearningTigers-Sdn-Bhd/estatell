@@ -3,7 +3,7 @@
 namespace App\Data\Boats;
 
 use App\Data\Shared\BadgeData;
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
 use Spatie\LaravelData\Data;
 
@@ -42,8 +42,8 @@ class BoatSetupUnitData extends Data
             departureTime: substr($unit->departure_time, 0, 5),
             canSetBoatIn: $canSetBoatIn,
             canSetBoatOut: $canSetBoatOut,
-            boatIn: UnitBoatTripData::forDirection($unit->boatTrips, BoatDirection::In, $unit),
-            boatOut: UnitBoatTripData::forDirection($unit->boatTrips, BoatDirection::Out, $unit),
+            boatIn: UnitBoatTripData::forDirection($unit->boatTrips, TransportDirection::In, $unit),
+            boatOut: UnitBoatTripData::forDirection($unit->boatTrips, TransportDirection::Out, $unit),
         );
     }
 }

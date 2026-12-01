@@ -19,8 +19,8 @@ use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\PropertyAgeGroup;
 use App\Models\Tax;
-use App\Services\Boats\BoatFareUsage;
 use App\Services\Facilities\ChargeItemFacility;
+use App\Services\Transportation\TransportFares;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -64,23 +64,23 @@ class ChargeItemController extends Controller
     }
 
     /**
-     * A facility's charge item is edited on the facility page, so its Edit link goes there.
+     * A facility's charge item is edited on the facility or activity page, so its Edit link goes there.
      */
-    public function edit(Property $property, ChargeItem $chargeItem, BoatFareUsage $boatFareUsage, ChargeItemFacility $chargeItemFacility): Response|RedirectResponse
+    public function edit(Property $property, ChargeItem $chargeItem, TransportFares $fares, ChargeItemFacility $chargeItemFacility): Response|RedirectResponse
     {
         abort_if($property->settings === null, 404);
 
-        $facilityId = $chargeItemFacility->facilityIdFor($property, $chargeItem);
+        $facility = $chargeItemFacility->facilityFor($property, $chargeItem);
 
-        if ($facilityId !== null) {
-            return to_route('settings.facilities.show', [$property, $facilityId]);
+        if ($facility !== null) {
+            return to_route($facility->kind->settingsRouteName().'.show', [$property, $facility]);
         }
 
         $prices = $chargeItem->childPrices()->get()->keyBy('property_age_group_id');
 
         return Inertia::render('settings/charge-items/edit', [
-            'chargeItem' => ChargeItemData::fromModel($chargeItem->load('transactionCode.applicableTaxes')),
-            'autoAddLocked' => $boatFareUsage->isUsedByAnyDeparture($chargeItem),
+            'chargeItem' => ChargeItemData::fromModel($chargeItem->load(['transactionCode.applicableTaxes', 'transactionCode.versions.changedBy'])),
+            'autoAddLocked' => $fares->isUsed($chargeItem),
             'childPrices' => $property->ageGroups()->ordered()->get()
                 ->map(fn (PropertyAgeGroup $ageGroup): ChargeItemChildPriceData => ChargeItemChildPriceData::forAgeGroup($chargeItem, $ageGroup, $prices->get($ageGroup->id)))
                 ->all(),

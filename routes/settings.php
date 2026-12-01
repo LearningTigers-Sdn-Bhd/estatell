@@ -1,13 +1,11 @@
 <?php
 
+use App\Enums\FacilityKind;
 use App\Enums\PermissionEnum;
 use App\Http\Controllers\Accounting\AccountingSettingsController;
 use App\Http\Controllers\AiAssistant\AiAssistantSettingsController;
 use App\Http\Controllers\ApiAccess\KioskController;
-use App\Http\Controllers\Boats\BoatController;
-use App\Http\Controllers\Boats\BoatCrewController;
 use App\Http\Controllers\Boats\BoatDepartureController;
-use App\Http\Controllers\Boats\BoatFareController;
 use App\Http\Controllers\BookingEngine\BookingApiController;
 use App\Http\Controllers\BookingEngine\BookingWebsiteController;
 use App\Http\Controllers\BookingEngine\NearbyPlaceController;
@@ -57,9 +55,10 @@ use App\Http\Controllers\Staff\StaffInvitationController;
 use App\Http\Controllers\Staff\StaffRoleController;
 use App\Http\Controllers\Staff\StaffStatusController;
 use App\Http\Controllers\Staff\StaffTemporaryPasswordController;
-use App\Http\Controllers\Transfers\TransferDriverController;
-use App\Http\Controllers\Transfers\TransferRouteController;
-use App\Http\Controllers\Transfers\TransferVehicleController;
+use App\Http\Controllers\Transportation\TransportCrewController;
+use App\Http\Controllers\Transportation\TransportFareController;
+use App\Http\Controllers\Transportation\TransportRouteController;
+use App\Http\Controllers\Transportation\TransportVehicleController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('settings')->name('settings.')->group(function () {
@@ -182,29 +181,12 @@ Route::prefix('settings')->name('settings.')->group(function () {
     });
 
     Route::middleware(['boats', 'can:'.PermissionEnum::SettingsManage->value])->scopeBindings()->group(function () {
-        Route::get('boats', [BoatDepartureController::class, 'redirectToDepartures'])->name('boats');
-        Route::prefix('boats/departures')->name('boats.departures.')->group(function () {
-            Route::get('/', [BoatDepartureController::class, 'index'])->name('index');
-            Route::post('/', [BoatDepartureController::class, 'store'])->name('store');
-            Route::put('{boatDeparture}', [BoatDepartureController::class, 'update'])->name('update');
-            Route::delete('{boatDeparture}', [BoatDepartureController::class, 'destroy'])->name('destroy');
-        });
-        Route::prefix('boats/boats')->name('boats.boats.')->group(function () {
-            Route::get('/', [BoatController::class, 'index'])->name('index');
-            Route::post('/', [BoatController::class, 'store'])->name('store');
-            Route::put('{boat}', [BoatController::class, 'update'])->name('update');
-        });
-        Route::prefix('boats/crew')->name('boats.crew.')->group(function () {
-            Route::get('/', [BoatCrewController::class, 'index'])->name('index');
-            Route::post('/', [BoatCrewController::class, 'store'])->name('store');
-            Route::put('{crewMember}', [BoatCrewController::class, 'update'])->name('update');
-        });
-        Route::put('boats/charter', [BoatFareController::class, 'charter'])->name('boats.charter');
-        Route::prefix('boats/fares')->name('boats.fares.')->group(function () {
-            Route::get('/', [BoatFareController::class, 'index'])->name('index');
-            Route::post('/', [BoatFareController::class, 'store'])->name('store');
-            Route::put('{chargeItem}', [BoatFareController::class, 'update'])->name('update');
-        });
+        // Old links: departures moved to each route's Schedule in step 9b, the boats and crew to Settings › Transportation in 9a, the fares in 9c.
+        Route::get('boats', [TransportRouteController::class, 'redirectToIndex'])->name('boats');
+        Route::get('boats/departures', [BoatDepartureController::class, 'redirectToBoatSchedules'])->name('boats.departures.index');
+        Route::get('boats/boats', [TransportVehicleController::class, 'redirectToIndex'])->name('boats.boats');
+        Route::get('boats/crew', [TransportCrewController::class, 'redirectToIndex'])->name('boats.crew');
+        Route::get('boats/fares', [TransportFareController::class, 'redirectToIndex'])->name('boats.fares.index');
     });
 
     Route::middleware(['ai-assistant', 'can:'.PermissionEnum::SettingsManage->value])->prefix('ai-assistant')->name('ai-assistant.')->group(function () {
@@ -221,45 +203,81 @@ Route::prefix('settings')->name('settings.')->group(function () {
     });
 
     Route::middleware(['transfers', 'can:'.PermissionEnum::SettingsManage->value])->scopeBindings()->group(function () {
-        Route::get('transfers', [TransferRouteController::class, 'redirectToRoutes'])->name('transfers');
-        Route::prefix('transfers/routes')->name('transfers.routes.')->group(function () {
-            Route::get('/', [TransferRouteController::class, 'index'])->name('index');
-            Route::post('/', [TransferRouteController::class, 'store'])->name('store');
-            Route::put('{transferRoute}', [TransferRouteController::class, 'update'])->name('update');
+        // Old links: the routes moved to Settings › Transportation in step 9b, the vehicles and drivers in 9a.
+        Route::get('transfers', [TransportRouteController::class, 'redirectToIndex'])->name('transfers');
+        Route::get('transfers/routes', [TransportRouteController::class, 'redirectToIndex'])->name('transfers.routes.index');
+        Route::get('transfers/vehicles', [TransportVehicleController::class, 'redirectToIndex'])->name('transfers.vehicles');
+        Route::get('transfers/drivers', [TransportCrewController::class, 'redirectToIndex'])->name('transfers.drivers');
+    });
+
+    Route::middleware(['transportation', 'can:'.PermissionEnum::SettingsManage->value])->prefix('transportation')->name('transportation')->scopeBindings()->group(function () {
+        Route::get('/', [TransportVehicleController::class, 'redirectToFirstTab']);
+        Route::prefix('routes')->name('.routes.')->group(function () {
+            Route::get('/', [TransportRouteController::class, 'index'])->name('index');
+            Route::post('/', [TransportRouteController::class, 'store'])->name('store');
+            Route::get('{transportRoute}', [TransportRouteController::class, 'show'])->name('show');
+            Route::put('{transportRoute}', [TransportRouteController::class, 'update'])->name('update');
+            Route::delete('{transportRoute}', [TransportRouteController::class, 'destroy'])->name('destroy');
+            Route::get('{transportRoute}/schedule', [BoatDepartureController::class, 'index'])->name('schedule');
+            Route::post('{transportRoute}/departures', [BoatDepartureController::class, 'store'])->name('departures.store');
+            Route::put('{transportRoute}/departures/{departure}', [BoatDepartureController::class, 'update'])->name('departures.update');
+            Route::delete('{transportRoute}/departures/{departure}', [BoatDepartureController::class, 'destroy'])->name('departures.destroy');
         });
-        Route::prefix('transfers/vehicles')->name('transfers.vehicles.')->group(function () {
-            Route::get('/', [TransferVehicleController::class, 'index'])->name('index');
-            Route::post('/', [TransferVehicleController::class, 'store'])->name('store');
-            Route::put('{transferVehicle}', [TransferVehicleController::class, 'update'])->name('update');
+        Route::get('boat-schedules', [BoatDepartureController::class, 'boatSchedules'])->name('.boat-schedules.index');
+        Route::prefix('vehicles')->name('.vehicles.')->group(function () {
+            Route::get('/', [TransportVehicleController::class, 'index'])->name('index');
+            Route::post('/', [TransportVehicleController::class, 'store'])->name('store');
+            Route::put('{vehicle}', [TransportVehicleController::class, 'update'])->name('update');
         });
-        Route::prefix('transfers/drivers')->name('transfers.drivers.')->group(function () {
-            Route::get('/', [TransferDriverController::class, 'index'])->name('index');
-            Route::post('/', [TransferDriverController::class, 'store'])->name('store');
-            Route::put('{transferDriver}', [TransferDriverController::class, 'update'])->name('update');
+        Route::prefix('fares')->name('.fares.')->group(function () {
+            Route::get('/', [TransportFareController::class, 'index'])->name('index');
+            Route::post('/', [TransportFareController::class, 'store'])->name('store');
+            Route::put('{chargeItem}', [TransportFareController::class, 'update'])->name('update');
+        });
+        Route::prefix('crew')->name('.crew.')->group(function () {
+            Route::get('/', [TransportCrewController::class, 'index'])->name('index');
+            Route::post('/', [TransportCrewController::class, 'store'])->name('store');
+            Route::put('{crewMember}', [TransportCrewController::class, 'update'])->name('update');
+            Route::delete('{crewMember}', [TransportCrewController::class, 'destroy'])->name('destroy');
         });
     });
 
-    Route::middleware(['facilities', 'can:'.PermissionEnum::SettingsManage->value])->prefix('facilities')->name('facilities.')->scopeBindings()->group(function () {
-        Route::get('/', [FacilityController::class, 'index'])->name('index');
-        Route::post('/', [FacilityController::class, 'store'])->name('store');
-        Route::put('order', [FacilityController::class, 'reorder'])->name('reorder');
+    /**
+     * Settings › Facilities and Settings › Activities share their controllers. Each route carries the page's kind as the
+     * `kind` default. See docs/33-facilities/07-activities.md#settings--activities.
+     */
+    $facilityKindRoutes = function (FacilityKind $kind): void {
+        Route::get('/', [FacilityController::class, 'index'])->defaults('kind', $kind->value)->name('index');
+        Route::post('/', [FacilityController::class, 'store'])->defaults('kind', $kind->value)->name('store');
+        Route::put('order', [FacilityController::class, 'reorder'])->defaults('kind', $kind->value)->name('reorder');
+        Route::get('{facility}', [FacilityController::class, 'show'])->whereNumber('facility')->defaults('kind', $kind->value)->name('show');
+        Route::put('{facility}', [FacilityController::class, 'update'])->whereNumber('facility')->defaults('kind', $kind->value)->name('update');
+        Route::put('{facility}/kind', [FacilityController::class, 'changeKind'])->whereNumber('facility')->defaults('kind', $kind->value)->name('kind');
+        Route::prefix('{facility}/sessions')->whereNumber('facility')->name('sessions.')->group(function () use ($kind): void {
+            Route::get('/', [FacilitySessionController::class, 'index'])->defaults('kind', $kind->value)->name('index');
+            Route::post('/', [FacilitySessionController::class, 'store'])->defaults('kind', $kind->value)->name('store');
+            Route::put('{session}', [FacilitySessionController::class, 'update'])->whereNumber('session')->defaults('kind', $kind->value)->name('update');
+            Route::delete('{session}', [FacilitySessionController::class, 'destroy'])->whereNumber('session')->defaults('kind', $kind->value)->name('destroy');
+        });
+    };
+
+    Route::middleware(['facilities', 'can:'.PermissionEnum::SettingsManage->value])->prefix('facilities')->name('facilities.')->scopeBindings()->group(function () use ($facilityKindRoutes): void {
+        $facilityKindRoutes(FacilityKind::Facility);
+    });
+
+    Route::middleware(['facilities', 'can:'.PermissionEnum::SettingsManage->value])->prefix('activities')->name('activities.')->scopeBindings()->group(function () use ($facilityKindRoutes): void {
+        $facilityKindRoutes(FacilityKind::Activity);
         Route::prefix('guides')->name('guides.')->group(function () {
             Route::get('/', [FacilityGuideController::class, 'index'])->name('index');
             Route::post('/', [FacilityGuideController::class, 'store'])->name('store');
             Route::put('{facilityGuide}', [FacilityGuideController::class, 'update'])->name('update');
+            Route::delete('{facilityGuide}', [FacilityGuideController::class, 'destroy'])->name('destroy');
         });
         Route::prefix('boats')->name('boats.')->group(function () {
             Route::get('/', [FacilityBoatController::class, 'index'])->name('index');
             Route::post('/', [FacilityBoatController::class, 'store'])->name('store');
             Route::put('{facilityBoat}', [FacilityBoatController::class, 'update'])->name('update');
-        });
-        Route::get('{facility}', [FacilityController::class, 'show'])->whereNumber('facility')->name('show');
-        Route::put('{facility}', [FacilityController::class, 'update'])->whereNumber('facility')->name('update');
-        Route::prefix('{facility}/sessions')->whereNumber('facility')->name('sessions.')->group(function () {
-            Route::get('/', [FacilitySessionController::class, 'index'])->name('index');
-            Route::post('/', [FacilitySessionController::class, 'store'])->name('store');
-            Route::put('{session}', [FacilitySessionController::class, 'update'])->whereNumber('session')->name('update');
-            Route::delete('{session}', [FacilitySessionController::class, 'destroy'])->whereNumber('session')->name('destroy');
+            Route::delete('{facilityBoat}', [FacilityBoatController::class, 'destroy'])->name('destroy');
         });
     });
 
@@ -273,6 +291,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::post('/', [BankAccountController::class, 'store'])->name('store');
         Route::put('order', [BankAccountController::class, 'reorder'])->name('reorder');
         Route::put('{bankAccount}', [BankAccountController::class, 'update'])->name('update');
+        Route::delete('{bankAccount}', [BankAccountController::class, 'destroy'])->name('destroy');
     });
 
     Route::prefix('taxes')->name('taxes.')->middleware('can:'.PermissionEnum::SettingsManage->value)->scopeBindings()->group(function () {
@@ -454,6 +473,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::get('/', [MarketSegmentController::class, 'index'])->name('index');
         Route::post('/', [MarketSegmentController::class, 'store'])->name('store');
         Route::put('{marketSegment}', [MarketSegmentController::class, 'update'])->name('update');
+        Route::delete('{marketSegment}', [MarketSegmentController::class, 'destroy'])->name('destroy');
     });
 
     Route::prefix('discounts')->name('discounts.')->middleware('can:'.PermissionEnum::SettingsManage->value)->scopeBindings()->group(function () {

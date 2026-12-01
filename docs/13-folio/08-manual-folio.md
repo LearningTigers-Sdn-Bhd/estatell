@@ -200,7 +200,7 @@ One Dialog for the line, so staff change what is wrong and do not pick between r
 
 - A new `FolioRowTag`, **Manual** (`PencilLine` icon, neutral tone, no tint), on every top-level line with a `manual_batch_id`, on the folio tab and the Posted lines tab.
 - It shows only to users with `folio.view-manual-entries`. Others see a normal line.
-- Its tooltip (the same as every other row marker): "Manual entry by {user}, {date time}. Reason: {reason}." The Activity tab always has the batch (`folio.manual_batch_posted`), whatever the permission.
+- Its tooltip (the same as every other row marker): "Manual entry by {user}, {date time}. Reason: {reason}." The Activity logs tab always has the batch (`folio.manual_batch_posted`), whatever the permission.
 
 ## Data model
 

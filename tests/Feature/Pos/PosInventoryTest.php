@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Pos\AddOrderLine;
 use App\Actions\Pos\ClosePosStocktake;
 use App\Actions\Pos\CountPosStocktakeLine;
 use App\Actions\Pos\FireOrderLines;
@@ -12,17 +13,26 @@ use App\Actions\Pos\SettlePosOrder;
 use App\Actions\Pos\StartPosStocktake;
 use App\Actions\Pos\TransferStock;
 use App\Actions\Pos\VoidOrderLine;
+use App\Data\Pos\PosOrderLineInputData;
 use App\Data\Pos\PosRefundLineInputData;
 use App\Data\Pos\PosTenderInputData;
+use App\Enums\PosPurchaseOrderStatus;
 use App\Enums\PosStockMovementKind;
 use App\Enums\PosTenderType;
 use App\Models\PosIngredient;
+use App\Models\PosModifierGroup;
+use App\Models\PosModifierOption;
 use App\Models\PosOutlet;
+use App\Models\PosPurchaseOrder;
 use App\Models\PosStockMovement;
+use App\Models\PosSupplier;
 use App\Models\PosVoidReason;
 use App\Models\User;
+use App\Notifications\PosLowStockAlert;
 use App\Services\Pos\PosStockBalances;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 
@@ -191,4 +201,103 @@ it('lets only staff with the inventory permission of this property open the stoc
             ->component('settings/pos/inventory')
             ->has('ingredients', 1)
             ->where('ingredients.0.name', 'Rice'));
+});
+
+it('keeps the materialized balance cache exact and supports modifier recipes, low-stock alerts, suppliers, PO receiving, and stocktake CSV export', function () {
+    Notification::fake();
+
+    $s = posInventorySetup();
+    $code = $s['property']->code;
+    $stockUser = User::factory()->for($s['property'])->withPermissions(['pos.inventory', 'pos.sell', 'pos.manage'])->create();
+
+    // 1. Modifier-option recipe editor + deduction on fire.
+    $group = PosModifierGroup::factory()->create(['property_id' => $s['property']->id, 'name' => 'Extras']);
+    $option = PosModifierOption::factory()->create([
+        'property_id' => $s['property']->id,
+        'pos_modifier_group_id' => $group->id,
+        'name' => 'Extra Rice',
+        'price_delta' => '3.00',
+    ]);
+    $s['steak']->item->modifierGroups()->attach($group->id);
+
+    $this->actingAs($stockUser)
+        ->put(route('settings.pos.modifier-recipes.update', [$code, $option->id]), [
+            'quantities' => [$s['rice']->id => '90'],
+        ])
+        ->assertRedirect();
+
+    // 2. Supplier CRUD + Purchase Order -> Goods Received (GRN) updates moving-average cost & cached balances.
+    $this->actingAs($stockUser)
+        ->post(route('settings.pos.suppliers.store', [$code]), [
+            'name' => 'Borneo Grain Trading',
+            'contact_name' => 'Ali',
+            'email' => 'orders@borneograin.my',
+            'phone' => '+60123456789',
+            'active' => true,
+        ])
+        ->assertRedirect();
+
+    $supplier = PosSupplier::query()->where('property_id', $s['property']->id)->sole();
+
+    $this->actingAs($stockUser)
+        ->post(route('settings.pos.purchase-orders.store', [$code, $s['outlet']->id]), [
+            'pos_supplier_id' => $supplier->id,
+            'expected_date' => '2026-10-16',
+            'lines' => [
+                ['ingredient_id' => $s['rice']->id, 'quantity_ordered' => '2', 'unit_cost' => '10.00'],
+            ],
+        ])
+        ->assertRedirect();
+
+    $po = PosPurchaseOrder::query()->where('property_id', $s['property']->id)->sole();
+    $poLine = $po->lines()->sole();
+
+    $this->actingAs($stockUser)
+        ->post(route('settings.pos.purchase-orders.receive', [$code, $po->id]), [
+            'lines' => [
+                ['line_id' => $poLine->id, 'quantity_received' => '2', 'unit_cost' => '10.00'],
+            ],
+        ])
+        ->assertRedirect();
+
+    expect($po->refresh()->status)->toBe(PosPurchaseOrderStatus::Received)
+        ->and($s['balances']->onHand($s['outlet']->id, $s['rice']->id))->toBe('2000.0000');
+
+    // Fire order with Steak (180g) + Extra Rice modifier (90g) = 270g deducted.
+    $order = posNewOrder($s);
+    app(AddOrderLine::class)(
+        $s['manager'],
+        $s['property'],
+        $order,
+        new PosOrderLineInputData($s['steak']->id, 1, [$option->id]),
+    );
+    app(FireOrderLines::class)($s['manager'], $s['property'], $order);
+
+    $ledgerSum = (string) DB::table('pos_stock_movements')
+        ->where('pos_outlet_id', $s['outlet']->id)
+        ->where('pos_ingredient_id', $s['rice']->id)
+        ->selectRaw('coalesce(sum(quantity_delta), 0)::text as total')
+        ->value('total');
+
+    expect($s['balances']->onHand($s['outlet']->id, $s['rice']->id))->toBe('1730.0000')
+        ->and($ledgerSum)->toBe('1730.0000');
+
+    // 3. Low-stock alert trigger when balance <= threshold.
+    $s['rice']->forceFill(['low_stock_threshold' => '2000.0000'])->save();
+    $this->actingAs($stockUser)
+        ->post(route('settings.pos.low-stock-alert', [$code, $s['outlet']->id]))
+        ->assertRedirect();
+
+    Notification::assertSentTo($stockUser, PosLowStockAlert::class);
+
+    // 4. Stocktake CSV export.
+    $stocktake = app(StartPosStocktake::class)($s['manager'], $s['property'], $s['outlet'])->model;
+    app(CountPosStocktakeLine::class)($s['manager'], $s['property'], $stocktake, $s['rice'], '1700', CarbonImmutable::now());
+
+    $csv = $this->actingAs($stockUser)
+        ->get(route('settings.pos.stocktakes.export', [$code, $stocktake->id]))
+        ->assertOk()
+        ->streamedContent();
+
+    expect($csv)->toContain('Rice')->toContain('1700');
 });

@@ -8,9 +8,8 @@ use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportRow;
 use App\Data\Reports\ReportSection;
 use App\Data\Reports\ReportTotals;
-use App\Features\Boats;
 use App\Features\Facilities;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\Tax;
 use App\Services\Reports\AgentPaymentsReport;
@@ -118,7 +117,7 @@ enum ReportKey: string
             self::DailyCharges => __('Daily charges'),
             self::Guests => __('Guests'),
             self::BookingPerformance => __('Booking performance'),
-            self::FacilityBookings => __('Facility bookings'),
+            self::FacilityBookings => __('Activities & facilities'),
             self::TransferManifest => __('Transfer manifest'),
             self::HistoryForecast => __('History & forecast'),
             self::OnTheBooks => __('On the books'),
@@ -330,21 +329,35 @@ enum ReportKey: string
     public function feature(): ?string
     {
         return match ($this) {
-            self::BoatManifest => Boats::class,
+            self::BoatManifest, self::TransferManifest => Transportation::class,
             self::FacilityBookings => Facilities::class,
-            self::TransferManifest => Transfers::class,
             default => null,
         };
     }
 
     /**
-     * Whether the report is on for the property: it needs no feature, or its feature is active for the property.
+     * The Transportation mode the report needs on top of its feature, or null when any mode will do.
+     */
+    public function transportMode(): ?TransportMode
+    {
+        return match ($this) {
+            self::BoatManifest => TransportMode::Boat,
+            self::TransferManifest => TransportMode::Road,
+            default => null,
+        };
+    }
+
+    /**
+     * Whether the report is on for the property: it needs no feature, or its feature (and its Transportation mode, if it
+     * names one) is active for the property.
      */
     public function isAvailable(Property $property): bool
     {
         $feature = $this->feature();
+        $mode = $this->transportMode();
 
-        return $feature === null || Feature::for($property)->active($feature);
+        return ($feature === null || Feature::for($property)->active($feature))
+            && ($mode === null || Transportation::allows($property, $mode));
     }
 
     /**
@@ -380,7 +393,8 @@ enum ReportKey: string
     {
         $columns = array_values(array_filter(
             $this->columns(),
-            fn (ReportColumn $column): bool => $column->feature === null || Feature::for($property)->active($column->feature),
+            fn (ReportColumn $column): bool => ($column->feature === null || Feature::for($property)->active($column->feature))
+                && ($column->transportMode === null || Transportation::allows($property, $column->transportMode)),
         ));
 
         $anchor = $this->taxColumnAnchor();
@@ -529,9 +543,9 @@ enum ReportKey: string
                 new ReportColumn('arrival_time', __('Arrival time'), ColumnAlign::Left, true),
                 new ReportColumn('departure', __('Departure'), ColumnAlign::Left, false),
                 new ReportColumn('departure_time', __('Departure time'), ColumnAlign::Left, false),
-                new ReportColumn('boat', __('Boat'), ColumnAlign::Left, true, Boats::class),
-                new ReportColumn('pick_up', __('Pick-up'), ColumnAlign::Left, false, Transfers::class),
-                new ReportColumn('drop_off', __('Drop-off'), ColumnAlign::Left, false, Transfers::class),
+                new ReportColumn('boat', __('Boat'), ColumnAlign::Left, true, Transportation::class, transportMode: TransportMode::Boat),
+                new ReportColumn('pick_up', __('Pick-up'), ColumnAlign::Left, false, Transportation::class, transportMode: TransportMode::Road),
+                new ReportColumn('drop_off', __('Drop-off'), ColumnAlign::Left, false, Transportation::class, transportMode: TransportMode::Road),
                 new ReportColumn('nights', __('Nights'), ColumnAlign::Right, true),
                 new ReportColumn('unit', __('Room type / room'), ColumnAlign::Left, true),
                 new ReportColumn('room_type', __('Room type'), ColumnAlign::Left, false),
@@ -562,7 +576,7 @@ enum ReportKey: string
                 new ReportColumn('phone', __('Phone'), ColumnAlign::Left, false),
                 new ReportColumn('departure', __('Departure'), ColumnAlign::Left, true),
                 new ReportColumn('departure_time', __('Departure time'), ColumnAlign::Left, true),
-                new ReportColumn('boat', __('Boat'), ColumnAlign::Left, true, Boats::class),
+                new ReportColumn('boat', __('Boat'), ColumnAlign::Left, true, Transportation::class, transportMode: TransportMode::Boat),
                 new ReportColumn('nights', __('Nights'), ColumnAlign::Right, true),
                 new ReportColumn('unit', __('Room type / room'), ColumnAlign::Left, true),
                 new ReportColumn('room_type', __('Room type'), ColumnAlign::Left, false),

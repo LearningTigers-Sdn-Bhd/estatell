@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $refund_for_order_id
  * @property int|null $parent_order_id
  * @property int|null $pos_table_id
+ * @property int|null $pay_first_qr_session_id
  * @property int $pos_dining_option_id
  * @property int|null $reservation_unit_id
  * @property int $guest_count
@@ -41,12 +42,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $tax_total
  * @property string $rounding_adjustment
  * @property string $grand_total
+ * @property string $tip_amount
  * @property bool $settled_on_folio
  * @property string $folio_posted_amount
  * @property string|null $order_note
+ * @property string|null $promo_code
  * @property int $prebill_print_count
  * @property string|null $receipt_claim_token
  * @property int|null $e_invoice_submission_id
+ * @property string|null $e_invoice_note_number
+ * @property CarbonImmutable|null $e_invoice_note_recorded_at
  * @property CarbonImmutable $opened_at
  * @property CarbonImmutable|null $settled_at
  * @property CarbonImmutable|null $voided_at
@@ -69,6 +74,7 @@ class PosOrder extends Model
     protected function casts(): array
     {
         return [
+            'e_invoice_note_recorded_at' => 'datetime',
             'business_date' => 'date',
             'synced_late' => 'boolean',
             'order_type' => PosOrderType::class,
@@ -80,6 +86,7 @@ class PosOrder extends Model
             'tax_total' => 'decimal:2',
             'rounding_adjustment' => 'decimal:2',
             'grand_total' => 'decimal:2',
+            'tip_amount' => 'decimal:2',
             'settled_on_folio' => 'boolean',
             'folio_posted_amount' => 'decimal:2',
             'opened_at' => 'datetime',
@@ -183,5 +190,13 @@ class PosOrder extends Model
     public function folioLinks(): HasMany
     {
         return $this->hasMany(PosOrderFolioLink::class, 'pos_order_id');
+    }
+
+    /**
+     * @return BelongsTo<EInvoiceSubmission, $this>
+     */
+    public function eInvoiceSubmission(): BelongsTo
+    {
+        return $this->belongsTo(EInvoiceSubmission::class, 'e_invoice_submission_id');
     }
 }

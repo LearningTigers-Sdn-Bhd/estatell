@@ -3,6 +3,7 @@ import { Clock, Ellipsis, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { facilityKindRoutes } from '@/components/pms/settings/facility-kind';
 import { FacilitySessionDialog } from '@/components/pms/settings/facility-session-dialog';
 import {
     FacilityShell,
@@ -33,7 +34,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { destroy } from '@/routes/settings/facilities/sessions';
 
 type Facility = App.Data.Facilities.FacilityData;
 type Session = App.Data.Facilities.FacilitySessionData;
@@ -169,6 +169,7 @@ export default function FacilitySessions({
                     setDialog((current) => ({ ...current, open }))
                 }
                 facilityId={facility.id}
+                kind={facility.kind}
                 session={dialog.session}
                 sessions={sessions}
                 sessionLengths={sessionLengths}
@@ -185,7 +186,9 @@ export default function FacilitySessions({
                 <AlertDialogContent>
                     {deleting && (
                         <Form
-                            {...destroy.form({
+                            {...facilityKindRoutes(
+                                facility.kind,
+                            ).sessions.destroy.form({
                                 facility: facility.id,
                                 session: deleting.id,
                             })}

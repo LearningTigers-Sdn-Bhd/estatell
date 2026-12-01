@@ -4,9 +4,15 @@ import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import {
     BookedByFields,
+    CrewNeedsFields,
     type BookedByOption,
     type RateBasesByBookedBy,
 } from '@/components/pms/settings/facility-details-form';
+import {
+    facilityKindCopy,
+    facilityKindRoutes,
+    type FacilityKind,
+} from '@/components/pms/settings/facility-kind';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
     Field,
@@ -18,11 +24,12 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { store } from '@/routes/settings/facilities';
 
 type Facility = App.Data.Facilities.FacilityData;
 
 type Props = {
+    /** The page it is added on, which decides its kind. */
+    kind: FacilityKind;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     bookedByOptions: BookedByOption[];
@@ -38,6 +45,8 @@ type FormData = {
     default_amount: string;
     rate_basis: string;
     active: boolean;
+    needs_guide?: boolean;
+    needs_boat?: boolean;
 };
 
 /** The full row, so an Available switch can save it with a new `active`. Taxes are left out, so they stay. */
@@ -54,20 +63,25 @@ export function facilityValues(facility: Facility): FormData {
 }
 
 function FacilityForm({
+    kind,
     open,
     onOpenChange,
     bookedByOptions,
     rateBases,
     currency,
 }: Props) {
+    const copy = facilityKindCopy[kind];
     const form = useForm<FormData>({
         name: '',
-        booked_by: 'item',
+        booked_by: copy.defaultBookedBy,
         capacity: '',
         charge_by_hand: false,
         default_amount: '',
         rate_basis: '',
         active: true,
+        ...(kind === 'activity'
+            ? { needs_guide: false, needs_boat: false }
+            : {}),
     });
     const { data, errors, setData } = form;
 
@@ -76,13 +90,13 @@ function FacilityForm({
             variant="sheet"
             open={open}
             onOpenChange={onOpenChange}
-            title="Add facility"
-            description="A hall, piece of equipment or activity staff can book. Add taxes and sessions on its page next."
+            title={copy.addLabel}
+            description={copy.sheetDescription}
             errors={errors}
             dirty={form.isDirty}
-            discardTitle="Discard this facility?"
-            onSubmit={() => form.post(store.url())}
-            submitLabel="Add facility"
+            discardTitle={copy.discardTitle}
+            onSubmit={() => form.post(facilityKindRoutes(kind).store.url())}
+            submitLabel={copy.addLabel}
             processing={form.processing}
         >
             <FieldGroup>
@@ -91,7 +105,7 @@ function FacilityForm({
                     <Input
                         id="facility-name"
                         maxLength={100}
-                        placeholder="e.g. Riverside Hall"
+                        placeholder={copy.namePlaceholder}
                         value={data.name}
                         onChange={(event) =>
                             setData('name', event.target.value)
@@ -110,6 +124,19 @@ function FacilityForm({
                     onCapacityChange={(value) => setData('capacity', value)}
                     errors={errors}
                 />
+
+                {kind === 'activity' && (
+                    <CrewNeedsFields
+                        needsGuide={data.needs_guide ?? false}
+                        needsBoat={data.needs_boat ?? false}
+                        onNeedsGuideChange={(checked) =>
+                            setData('needs_guide', checked)
+                        }
+                        onNeedsBoatChange={(checked) =>
+                            setData('needs_boat', checked)
+                        }
+                    />
+                )}
 
                 <Field data-invalid={!!errors.default_amount}>
                     <FieldLabel htmlFor="facility-amount">Rate</FieldLabel>
@@ -181,7 +208,7 @@ function FacilityForm({
 }
 
 /**
- * Adds a facility. Saving opens the new facility's page. Keyed on each opening, so it always starts clean.
+ * Adds an activity or a facility, by the page's kind. Saving opens the new facility's page. Keyed on each opening, so it always starts clean.
  */
 export function FacilitySheet(props: Props) {
     return <FacilityForm key={useFreshOnOpen(props.open)} {...props} />;

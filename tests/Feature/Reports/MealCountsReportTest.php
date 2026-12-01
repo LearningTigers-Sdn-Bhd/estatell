@@ -1,5 +1,7 @@
 <?php
 
+use App\Features\Transportation;
+
 require_once __DIR__.'/../Support/ReportSetup.php';
 
 use App\Enums\DefaultRoleEnum;
@@ -7,7 +9,6 @@ use App\Enums\InclusionEnd;
 use App\Enums\InclusionStart;
 use App\Enums\ReportKey;
 use App\Enums\StayType;
-use App\Features\Boats;
 use App\Models\MealPeriod;
 use App\Models\Property;
 use App\Models\RatePlan;
@@ -172,7 +173,7 @@ test('with boats on, a late arrival and an early departure trim the dinner and b
     $this->actingAs($user)->get($url)->assertInertia(fn (Assert $page) => $page
         ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === ["2026-10-11:{$dinner->id}", "2026-10-12:{$breakfast->id}"]));
 
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
 
     $this->actingAs($user)->get($url)->assertInertia(fn (Assert $page) => $page
         ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === []));

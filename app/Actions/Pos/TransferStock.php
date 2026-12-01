@@ -5,7 +5,6 @@ namespace App\Actions\Pos;
 use App\Enums\PosStockMovementKind;
 use App\Models\PosIngredient;
 use App\Models\PosOutlet;
-use App\Models\PosStockMovement;
 use App\Models\Property;
 use App\Models\User;
 use Brick\Math\BigDecimal;
@@ -17,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  */
 class TransferStock
 {
+    public function __construct(private RecordPosStockMovement $recordMovement) {}
+
     public function __invoke(User $actor, Property $property, PosIngredient $ingredient, PosOutlet $from, PosOutlet $to, string $quantity): PosActionResult
     {
         return DB::transaction(function () use ($actor, $property, $ingredient, $from, $to, $quantity): PosActionResult {
@@ -42,17 +43,17 @@ class TransferStock
             $reason = __('Transfer from :from to :to', ['from' => $from->name, 'to' => $to->name]);
 
             foreach ([[$from, PosStockMovementKind::TransferOut, BigDecimal::of($quantity)->negated()], [$to, PosStockMovementKind::TransferIn, BigDecimal::of($quantity)]] as [$outlet, $kind, $delta]) {
-                PosStockMovement::query()->create([
-                    'property_id' => $property->id,
-                    'pos_outlet_id' => $outlet->id,
-                    'pos_ingredient_id' => $ingredient->id,
-                    'kind' => $kind,
-                    'quantity_delta' => $delta->__toString(),
-                    'unit_cost' => $ingredient->unit_cost,
-                    'reason' => $reason,
-                    'acted_by_user_id' => $actor->id,
-                    'created_at' => $moment,
-                ]);
+                ($this->recordMovement)(
+                    propertyId: $property->id,
+                    outletId: $outlet->id,
+                    ingredientId: $ingredient->id,
+                    kind: $kind,
+                    quantityDelta: $delta->__toString(),
+                    unitCost: $ingredient->unit_cost,
+                    reason: $reason,
+                    actedByUserId: $actor->id,
+                    createdAt: $moment,
+                );
             }
 
             activity()->performedOn($ingredient)->causedBy($actor)->event('pos.stock_transferred')

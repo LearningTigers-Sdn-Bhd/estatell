@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pos;
 
 use App\Actions\Pos\AddOrderLine;
 use App\Actions\Pos\ApplyPosDiscount;
+use App\Actions\Pos\ApplyPosPromoCode;
 use App\Actions\Pos\AttachOrderRoom;
 use App\Actions\Pos\ChangePosDiningOption;
 use App\Actions\Pos\ChangePosPaymentMethod;
@@ -18,7 +19,9 @@ use App\Actions\Pos\PrintPreBill;
 use App\Actions\Pos\RefundPosOrder;
 use App\Actions\Pos\RemoveDraftLine;
 use App\Actions\Pos\RemovePosDiscount;
+use App\Actions\Pos\ResendOrderToKitchen;
 use App\Actions\Pos\ResolvePosApproval;
+use App\Actions\Pos\SendPosReceiptEmail;
 use App\Actions\Pos\SettlePosOrder;
 use App\Actions\Pos\SplitOrderLineQuantity;
 use App\Actions\Pos\SplitPosOrder;
@@ -40,6 +43,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Pos\Concerns\RespondsToPos;
 use App\Http\Requests\Pos\AddPosOrderLineRequest;
 use App\Http\Requests\Pos\ApplyPosDiscountRequest;
+use App\Http\Requests\Pos\ApplyPosPromoCodeRequest;
 use App\Http\Requests\Pos\AttachPosOrderRoomRequest;
 use App\Http\Requests\Pos\ChangePosDiningOptionRequest;
 use App\Http\Requests\Pos\ChangePosPaymentRequest;
@@ -50,6 +54,7 @@ use App\Http\Requests\Pos\OrderCoursePosRequest;
 use App\Http\Requests\Pos\PlacePosOrderLineRequest;
 use App\Http\Requests\Pos\PrintPreBillRequest;
 use App\Http\Requests\Pos\RefundPosOrderRequest;
+use App\Http\Requests\Pos\SendPosReceiptEmailRequest;
 use App\Http\Requests\Pos\SettlePosOrderRequest;
 use App\Http\Requests\Pos\SplitPosOrderLineRequest;
 use App\Http\Requests\Pos\SplitPosOrderRequest;
@@ -70,6 +75,7 @@ use App\Models\PosVoidReason;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 
@@ -174,6 +180,24 @@ class PosOrderController extends Controller
 
         if ($unrouted > 0) {
             Inertia::flash('toast', ['type' => 'warning', 'message' => __('Sent, but no kitchen screen shows :count item(s). Add a kitchen station and route the menu to it in the POS settings.', ['count' => $unrouted])]);
+        }
+
+        return $this->terminal($property, $model->shift, $model);
+    }
+
+    public function resendKitchen(Request $request, Property $property, int $order, ResendOrderToKitchen $resendOrderToKitchen): RedirectResponse
+    {
+        $model = $this->order($property, $order);
+        $worked = $this->toast($resendOrderToKitchen($this->actor($request), $property, $model)->refusal, __('Resent to the kitchen.'));
+
+        $unrouted = $worked ? $model->lines()
+            ->whereIn('kitchen_status', [PosKitchenStatus::Fired->value, PosKitchenStatus::Preparing->value, PosKitchenStatus::Ready->value])
+            ->where('line_kind', '!=', PosOrderLineKind::PackagingFee->value)
+            ->whereNull('kitchen_station_id')
+            ->count() : 0;
+
+        if ($unrouted > 0) {
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __('Resent, but no kitchen screen shows :count item(s). Add a kitchen station and route the menu to it in the POS settings.', ['count' => $unrouted])]);
         }
 
         return $this->terminal($property, $model->shift, $model);
@@ -394,6 +418,7 @@ class PosOrderController extends Controller
             isset($row['tendered_amount']) ? (string) $row['tendered_amount'] : null,
             isset($row['reservation_unit_id']) ? (int) $row['reservation_unit_id'] : null,
             $row['reference'] ?? null,
+            isset($row['tip_amount']) ? (string) $row['tip_amount'] : null,
         ), $request->validated('tenders')));
 
         $result = $settlePosOrder($actor, $property, $model, $tenders, $request->boolean('guest_signed'), $request->boolean('meal_confirmed'), $approval['approver']);
@@ -425,6 +450,34 @@ class PosOrderController extends Controller
         }
 
         return back();
+    }
+
+    public function emailReceipt(SendPosReceiptEmailRequest $request, Property $property, int $order, SendPosReceiptEmail $sendPosReceiptEmail): RedirectResponse
+    {
+        $model = $this->order($property, $order);
+        $result = $sendPosReceiptEmail($this->actor($request), $property, $model, (string) $request->validated('email'));
+        $this->toast($result->refusal, __('Receipt sent by email.'));
+
+        return back();
+    }
+
+    public function promoCode(ApplyPosPromoCodeRequest $request, Property $property, int $order, ApplyPosPromoCode $applyPosPromoCode, ResolvePosApproval $resolveApproval): RedirectResponse
+    {
+        $model = $this->order($property, $order);
+        $actor = $this->actor($request);
+        $approval = $resolveApproval($request, $property, $model->outlet, $actor, PermissionEnum::PosDiscount, 'promo code', ['order' => $model->id]);
+
+        if ($approval['error'] !== null) {
+            $this->error($approval['error']);
+
+            return $this->terminal($property, $model->shift, $model);
+        }
+
+        $code = $request->validated('code');
+        $result = $applyPosPromoCode($property, $model, is_string($code) ? $code : null, $actor, $approval['approver']);
+        $this->toast($result->refusal, $code !== null && trim((string) $code) !== '' ? __('Promo code applied.') : __('Promo code removed.'));
+
+        return $this->terminal($property, $model->shift, $model);
     }
 
     private function order(Property $property, int $id): PosOrder

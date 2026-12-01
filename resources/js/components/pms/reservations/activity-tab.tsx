@@ -42,6 +42,8 @@ const kindIcons: Record<string, LucideIcon> = {
     'reservation.transfer_set': Bus,
     'reservation.transfer_cleared': Bus,
     'reservation.transfer_assigned': Bus,
+    'reservation.transfer_ticked': Bus,
+    'reservation.transfer_note_set': Bus,
 };
 
 function iconFor(kind: string | null): LucideIcon {
@@ -73,7 +75,7 @@ function timeOf(createdAt: string): string {
 }
 
 /**
- * The Activity tab: the reservation's log, newest first, grouped by day with a dot on a thin line.
+ * The Activity logs tab: the reservation's log, newest first, grouped by day with a dot on a thin line.
  */
 export function ActivityTab({
     activity,
@@ -91,7 +93,7 @@ export function ActivityTab({
     return (
         <div className="flex flex-col gap-4">
             <h2 className="ps-3 pt-2 font-heading text-base font-medium">
-                Activity
+                Activity logs
             </h2>
             <div className="flex flex-col gap-5 ps-3">
                 {days.map(([day, entries]) => (

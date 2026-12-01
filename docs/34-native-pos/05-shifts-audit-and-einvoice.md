@@ -78,7 +78,7 @@ stateDiagram-v2
     - Live `expected_cash` is hidden from anyone without `pos.reports` (`pos.view` does NOT expose expected cash).
     - `cash_payments = SUM(amount + rounding_adjustment)` where `direction = In`, `tender_type = Cash`, `status = Captured`.
     - `cash_refunds = SUM(amount + rounding_adjustment)` where `direction = Out`, `tender_type = Cash`, `status = Captured`.
-    - `expected_cash = opening_cash + cash_payments - cash_refunds + paid_in - paid_out`.
+    - `expected_cash = opening_cash + cash_payments - cash_refunds + paid_in - paid_out`. `cash_payments` includes cash tips, which stay in the drawer.
     - Cashier submits `counted_cash` (`SubmitBlindCount`, `recount_count = 1`) while shift remains in `ClosingControl`. If variance exceeds tolerance, manager enters PIN (`pos.reports`) to allow one recount (`recount_count = 2`, both logged).
     - `FinalizeCloseShift` acquires **`OpenPosBusinessDate` (`status === Open`, NOT `CurrentBusinessDate::date()` which returns `Auditing`!)**, stamps `closed_business_date`, freezes `z_report_snapshot`, and moves to `Closed`.
 
@@ -150,8 +150,11 @@ Updates `App\Services\Accounting\BuildDailyJournal`:
     - **Case 1 — Same-month refund (before consolidation)**: Original sale (`+`) and refund (`-`) net cleanly inside that month's consolidated batch (full same-month refund nets to RM 0 and is omitted).
     - **Case 2 — Refund after monthly consolidation**: Original sale stays in its closed monthly batch; the later refund issues a consolidated LHDN Credit Note (`02`) / Refund Note (`04`) referencing the original monthly consolidation UUID (`EI00000000010`, code `004`).
     - **Case 3 — Refund after individual e-Invoice**: Issues an individual Credit Note (`02`) / Refund Note (`04`) referencing the original individual e-Invoice UUID & buyer snapshot (reusing `CreditNoteSplit` from Module `31-einvoice`).
+
+    > **Cases 2 and 3 are not automatic yet.** estatell sends no note to LHDN for a POS refund. It tells staff with `einvoice.manage` and platform admins, and lists the refund on Finance > POS receipts. They issue the refund note on the e-invoice's page, then record its number on that list (`pos_orders.e_invoice_note_number`). The number is not checked against LHDN. The list also takes a refund made before the sale got its own e-invoice, since that files the sale as sold. A rejected or cancelled e-invoice takes its refunds off the list.
     - Under `LockEInvoiceRecords`, inserts `e_invoice_submission_pos_orders (is_active = true)` and sets `pos_orders.e_invoice_submission_id` to the active submission. When a submission transitions to `Rejected` or `Cancelled`, its `e_invoice_submission_pos_orders` rows flip to `is_active = false` and `pos_orders.e_invoice_submission_id` clears to `null` (preserving history while allowing retry!).
     - **High-volume scale**: Confirm with LHDN preprod whether daily outlet summary lines are accepted for high-volume restaurants, and verify nett-extracted lines against LHDN's `rate × base` validation tolerance on preprod.
+
 3. **Phase-1 Staff Individual Issuance (`POST /finance/pos-orders/{order}/einvoice`)**:
     - Required from Phase 1 for walk-in bills excluded from consolidation (e.g., `> RM 10,000`) or corporate diners asking at the counter! Uses the exact same `IssueFolioEInvoiceDialog` pattern (TIN/NRIC/Passport/BRN + `TaxNumberCheck` + `SubmitPosWalkInEInvoice`).
 

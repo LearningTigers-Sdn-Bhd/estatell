@@ -4,15 +4,16 @@ namespace App\Http\Controllers\Boats;
 
 use App\Data\Boats\BoatCrewMemberData;
 use App\Data\Boats\BoatData;
-use App\Enums\BoatJobType;
 use App\Enums\PageOrientation;
 use App\Enums\PermissionEnum;
 use App\Enums\ReportKey;
+use App\Enums\RunJobType;
+use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\BoatBoardRequest;
-use App\Models\Boat;
-use App\Models\BoatCrewMember;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
+use App\Models\TransportVehicle;
 use App\Services\Boats\BoatBoard;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Reports\ReportLayoutResolver;
@@ -22,7 +23,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The Boat Trips board: the boats of one date as groups, one per sailing, for the front desk. See docs/24-boats/05-boats-board.md.
+ * The Boat Trips board: the boats of one date as groups, one per sailing, for the front desk. See docs/24-transportation/08-boat-trips-board.md.
  */
 class BoatBoardController extends Controller
 {
@@ -42,11 +43,11 @@ class BoatBoardController extends Controller
             'direction' => $request->direction(),
             'groups' => $board->groups($property, $date, $request->direction()),
             'hasDepartures' => $hasDepartures,
-            'boats' => Boat::query()->where('property_id', $property->id)->orderBy('name')->get()->map(fn (Boat $boat): BoatData => BoatData::fromModel($boat))->all(),
-            'crew' => BoatCrewMember::query()->where('property_id', $property->id)->orderBy('name')->get()->map(fn (BoatCrewMember $member): BoatCrewMemberData => BoatCrewMemberData::fromModel($member))->all(),
+            'boats' => TransportVehicle::query()->ofMode(TransportMode::Boat)->where('property_id', $property->id)->orderBy('name')->get()->map(fn (TransportVehicle $boat): BoatData => BoatData::fromModel($boat))->all(),
+            'crew' => TransportCrewMember::query()->withTrashed()->where('property_id', $property->id)->orderBy('name')->get()->map(fn (TransportCrewMember $member): BoatCrewMemberData => BoatCrewMemberData::fromModel($member))->all(),
             'boatDepartures' => Inertia::optional(fn () => $options->boatDepartures($property)),
             'boatPicks' => Inertia::optional(fn () => $board->picks($property, $date)),
-            'jobTypes' => BoatJobType::options(),
+            'jobTypes' => RunJobType::options(),
             'sailingCrews' => $hasDepartures ? $board->sailingCrews($property, $date) : [],
             'layout' => $layoutResolver->resolve($property, ReportKey::BoatManifest),
             'orientationOptions' => PageOrientation::options(),
@@ -55,7 +56,7 @@ class BoatBoardController extends Controller
                 'columns' => $canManageSettings,
             ],
             'settingsUrl' => ! $hasDepartures && $canManageSettings
-                ? route('settings.boats.departures.index', ['property' => $property->code], absolute: false)
+                ? route('settings.transportation.routes.index', ['property' => $property->code], absolute: false)
                 : null,
         ]);
     }

@@ -13,7 +13,6 @@ import type { EnumOption } from '@/components/pms/enum-select';
 import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
 import { DateText } from '@/components/pms/date-text';
 import { ReservationFacilitiesTab } from '@/components/pms/facilities/reservation-facilities-tab';
-import { ReservationTransfersTab } from '@/components/pms/transfers/reservation-transfers-tab';
 import { FolioRail } from '@/components/pms/folio/folio-rail';
 import { FolioTab } from '@/components/pms/folio/folio-tab';
 import { SettlePastStayDialog } from '@/components/pms/folio/settle-past-stay-dialog';
@@ -37,6 +36,7 @@ import { SummaryToggle } from '@/components/pms/summary-toggle';
 import { UnitsAllTable } from '@/components/pms/reservations/units-all-table';
 import type { RoomQrData } from '@/components/pms/reservations/room-qr-card';
 import { UnitsList, UnitsTab } from '@/components/pms/reservations/units-tab';
+import { TransportTab } from '@/components/pms/reservations/transport-tab';
 import { useViewChoice } from '@/components/pms/use-view-choice';
 import { ViewChoiceToggle } from '@/components/pms/view-choice-toggle';
 import { useSummaryHidden } from '@/components/pms/use-summary-hidden';
@@ -48,7 +48,7 @@ import {
     folio as folioTab,
     guests as guestsTab,
     index,
-    transfers as transfersTab,
+    transport as transportTab,
     show,
 } from '@/routes/reservations';
 import { reservationOwner } from '@/components/pms/folio/folio-owner';
@@ -58,7 +58,7 @@ type Tab =
     | 'guests'
     | 'add-ons'
     | 'facilities'
-    | 'transfers'
+    | 'transport'
     | 'folio'
     | 'activity';
 
@@ -110,10 +110,10 @@ type Props = {
     chargeToOptions?: App.Data.Facilities.ChargeToOptionData[];
     defaultChargeTo?: Record<string, string | null>;
     facilityDefaultDate?: string;
-    hasTransfers?: boolean;
-    transferRows?: App.Data.Transfers.UnitTransferRowData[];
-    transferRoutes?: App.Data.Transfers.TransferRouteData[];
-    transferModes?: EnumOption[];
+    hasTransport?: boolean;
+    legRows?: App.Data.Transportation.TransportLegRowData[];
+    transportRoutes?: App.Data.Transfers.TransferRouteData[];
+    chargeTypes?: Partial<Record<App.Enums.TransportMode, EnumOption[]>>;
     boatDepartures?: App.Data.Boats.BoatDepartureOptionData[];
     boatSetup?: App.Data.Boats.BoatSetupUnitData[];
     unit?: App.Data.Reservations.ReservationUnitData | null;
@@ -148,11 +148,11 @@ type Props = {
     >;
 };
 
-/** The tabs of the reservation page, for the tab bar and the breadcrumbs. Facilities and Transfers show when their feature is on. */
+/** The tabs of the reservation page, for the tab bar and the breadcrumbs. Activities & facilities and Transport show when their feature is on. */
 function reservationTabs(
     reservationId: number,
     hasFacilities: boolean,
-    hasTransfers: boolean,
+    hasTransport: boolean,
 ): TabLink[] {
     const key = { reservation: reservationId };
 
@@ -179,19 +179,19 @@ function reservationTabs(
             ? [
                   {
                       value: 'facilities',
-                      label: 'Facilities',
+                      label: 'Activities & facilities',
                       icon: LayoutGrid,
                       href: facilitiesTab.url(key),
                   },
               ]
             : []),
-        ...(hasTransfers
+        ...(hasTransport
             ? [
                   {
-                      value: 'transfers',
-                      label: 'Transfers',
+                      value: 'transport',
+                      label: 'Transport',
                       icon: Bus,
-                      href: transfersTab.url(key),
+                      href: transportTab.url(key),
                   },
               ]
             : []),
@@ -203,7 +203,7 @@ function reservationTabs(
         },
         {
             value: 'activity',
-            label: 'Activity',
+            label: 'Activity logs',
             icon: History,
             href: activityTab.url(key),
         },
@@ -258,10 +258,10 @@ export default function ReservationShow({
     chargeToOptions = [],
     defaultChargeTo = {},
     facilityDefaultDate = '',
-    hasTransfers = false,
-    transferRows = [],
-    transferRoutes = [],
-    transferModes = [],
+    hasTransport = false,
+    legRows = [],
+    transportRoutes = [],
+    chargeTypes = {},
     boatDepartures,
     boatSetup,
     unit = null,
@@ -292,7 +292,7 @@ export default function ReservationShow({
     voucher,
     activity,
 }: Props) {
-    const tabs = reservationTabs(reservation.id, hasFacilities, hasTransfers);
+    const tabs = reservationTabs(reservation.id, hasFacilities, hasTransport);
 
     const [summaryHidden, toggleSummary] = useSummaryHidden();
     const [guestsView, setGuestsView] = useGuestsView();
@@ -539,12 +539,14 @@ export default function ReservationShow({
                                 companies={companies}
                                 currency={currency}
                             />
-                        ) : tab === 'transfers' ? (
-                            <ReservationTransfersTab
+                        ) : tab === 'transport' ? (
+                            <TransportTab
                                 reservationId={reservation.id}
-                                rows={transferRows}
-                                routes={transferRoutes}
-                                modes={transferModes}
+                                rows={legRows}
+                                routes={transportRoutes}
+                                chargeTypes={chargeTypes}
+                                boatSetup={boatSetup ?? []}
+                                departures={boatDepartures}
                                 currency={currency}
                             />
                         ) : tab === 'folio' ? (
@@ -658,7 +660,7 @@ ReservationShow.layout = (props: {
     reservation: App.Data.Reservations.ReservationData;
     tab: Tab;
     hasFacilities?: boolean;
-    hasTransfers?: boolean;
+    hasTransport?: boolean;
 }) => ({
     variant: 'fixed',
     breadcrumbs: withTabCrumb(
@@ -672,7 +674,7 @@ ReservationShow.layout = (props: {
         reservationTabs(
             props.reservation.id,
             props.hasFacilities ?? false,
-            props.hasTransfers ?? false,
+            props.hasTransport ?? false,
         ),
         props.tab,
     ),

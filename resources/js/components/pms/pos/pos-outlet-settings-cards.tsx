@@ -1,17 +1,23 @@
-import { Form, router, useForm } from '@inertiajs/react';
+import { Form, Link, router, useForm } from '@inertiajs/react';
 import {
     Banknote,
     Check,
+    CheckCircle2,
+    Circle,
+    Copy,
     CreditCard,
+    ExternalLink,
     ImageOff,
     Monitor,
     Plus,
     QrCode,
     Receipt,
+    RotateCcw,
     ShieldCheck,
     Store,
     Ticket,
     TriangleAlert,
+    Tv,
     Upload,
     Wallet,
 } from 'lucide-react';
@@ -34,7 +40,7 @@ import {
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Field,
     FieldDescription,
@@ -44,12 +50,19 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
+import { useClipboard } from '@/hooks/use-clipboard';
 import { cn } from '@/lib/utils';
+import { index as kitchenSettingsIndex } from '@/routes/settings/pos/kitchen';
+import { index as menuSettingsIndex } from '@/routes/settings/pos/menu';
 import { update as updateOutlet } from '@/routes/settings/pos/outlets';
 import {
     destroy as destroyCfdQr,
     store as storeCfdQr,
 } from '@/routes/settings/pos/outlets/cfd-qr';
+import {
+    destroy as destroyOdsToken,
+    store as storeOdsToken,
+} from '@/routes/settings/pos/outlets/ods-token';
 import {
     destroy as destroyPaymentMethod,
     store as storePaymentMethod,
@@ -59,8 +72,21 @@ import {
     store as storeRegister,
     update as updateRegister,
 } from '@/routes/settings/pos/registers';
+import {
+    index as staffPinsSettingsIndex,
+    voidReasons as voidReasonsSettingsIndex,
+} from '@/routes/settings/pos/staff-pins';
 import { PosRemoveDialog } from './pos-remove-dialog';
 import { unlessRefused } from './pos-unless-refused';
+
+export type OutletReadinessItem = {
+    key: string;
+    label: string;
+    ready: boolean;
+    required: boolean;
+    hint: string;
+    target: string;
+};
 
 export type OutletSettingsSection = 'controls' | 'accounting' | 'display';
 
@@ -86,8 +112,14 @@ export type OutletSettingsRecord = {
     requireClockIn: boolean;
     allowAnonymousQr: boolean;
     allowQrCustomerRemark: boolean;
+    qrAutoAccept: boolean;
+    dynamicDuitnowEnabled: boolean;
+    qrOnlinePaymentEnabled: boolean;
+    tippingEnabled: boolean;
+    tipPresets: number[];
     cfdWelcomeMessage: string | null;
     cfdDuitnowQrUrl: string | null;
+    odsUrl: string | null;
 };
 
 export type OutletPaymentMethodRow = {
@@ -165,7 +197,11 @@ type SwitchFieldName =
     | 'print_drawer_slip'
     | 'require_clock_in'
     | 'allow_anonymous_qr'
-    | 'allow_qr_customer_remark';
+    | 'allow_qr_customer_remark'
+    | 'qr_auto_accept'
+    | 'dynamic_duitnow_enabled'
+    | 'qr_online_payment_enabled'
+    | 'tipping_enabled';
 
 const APPROVAL_SWITCHES: readonly [SwitchFieldName, string, string][] = [
     [
@@ -218,6 +254,26 @@ const QR_SWITCHES: readonly [SwitchFieldName, string, string][] = [
         'allow_qr_customer_remark',
         'Allow guest kitchen remarks on QR orders',
         'Show a notes box on table QR items for allergies or preparation requests.',
+    ],
+    [
+        'qr_auto_accept',
+        'Auto-send QR orders to kitchen',
+        'Send Pay later table orders and room QR orders straight to the kitchen. Pay first table orders wait for settlement.',
+    ],
+    [
+        'dynamic_duitnow_enabled',
+        'Dynamic DuitNow QR via Curlec',
+        'Generate exact-amount DuitNow QR codes at checkout and verify payments automatically via Curlec webhooks.',
+    ],
+    [
+        'qr_online_payment_enabled',
+        'QR Order & Pay (Pay-at-Table)',
+        'Allow seated Table QR and Room QR guests to pay their open bill online via FPX, DuitNow QR, Card, or e-Wallets.',
+    ],
+    [
+        'tipping_enabled',
+        'Enable tipping / gratuity',
+        'Offer optional gratuity presets at checkout and Pay-at-Table (kept separate from 10% Service Charge and excluded from SST).',
     ],
 ];
 
@@ -339,6 +395,10 @@ export function OutletSettingsForm({
         require_clock_in: outlet.requireClockIn,
         allow_anonymous_qr: outlet.allowAnonymousQr,
         allow_qr_customer_remark: outlet.allowQrCustomerRemark,
+        qr_auto_accept: outlet.qrAutoAccept,
+        dynamic_duitnow_enabled: outlet.dynamicDuitnowEnabled,
+        qr_online_payment_enabled: outlet.qrOnlinePaymentEnabled,
+        tipping_enabled: outlet.tippingEnabled,
         cfd_welcome_message: outlet.cfdWelcomeMessage ?? '',
     });
 
@@ -398,6 +458,9 @@ export function OutletSettingsForm({
                                     form.setData('operation_mode', value)
                                 }
                             />
+                            <FieldDescription>
+                                Table QR orders follow this setting.
+                            </FieldDescription>
                             <FieldError>
                                 {form.errors.operation_mode}
                             </FieldError>
@@ -669,6 +732,8 @@ export function OutletSettingsForm({
                         outletId={outlet.id}
                         qrUrl={outlet.cfdDuitnowQrUrl}
                     />
+
+                    <OdsKioskCard outletId={outlet.id} odsUrl={outlet.odsUrl} />
                 </div>
 
                 <section
@@ -1417,6 +1482,333 @@ export function OutletRegistersCard({
                     />
                 </div>
             </FormOverlay>
+        </section>
+    );
+}
+
+/**
+ * Public, token-gated pickup board (ODS) URL so a lobby or counter TV can display order status without a staff login.
+ */
+function OdsKioskCard({
+    outletId,
+    odsUrl,
+}: {
+    outletId: number;
+    odsUrl: string | null;
+}) {
+    const [copiedText, copy] = useClipboard();
+    const [busy, setBusy] = useState(false);
+    const [revokeOpen, setRevokeOpen] = useState(false);
+
+    const rotate = () => {
+        router.post(
+            storeOdsToken.url({ outlet: outletId }),
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+            },
+        );
+    };
+
+    return (
+        <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
+            <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                    <span
+                        aria-hidden="true"
+                        className="flex size-10 shrink-0 items-center justify-center rounded-xl border bg-muted/40 text-muted-foreground"
+                    >
+                        <Tv className="size-4" />
+                    </span>
+                    <div className="flex flex-col gap-0.5">
+                        <h2 className="font-heading text-sm font-semibold text-foreground">
+                            Public pickup screen (ODS)
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                            Open this link on a counter TV or tablet to show
+                            Preparing and Ready orders without signing in.
+                        </p>
+                    </div>
+                </div>
+                <Badge variant={odsUrl ? 'secondary' : 'outline'}>
+                    {odsUrl ? 'Active' : 'Off'}
+                </Badge>
+            </div>
+
+            {odsUrl !== null && (
+                <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2">
+                    <code className="min-w-0 flex-1 truncate text-xs text-foreground">
+                        {odsUrl}
+                    </code>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 max-sm:min-h-11"
+                        onClick={() => copy(odsUrl)}
+                    >
+                        {copiedText === odsUrl ? (
+                            <Check data-icon="inline-start" />
+                        ) : (
+                            <Copy data-icon="inline-start" />
+                        )}
+                        {copiedText === odsUrl ? 'Copied' : 'Copy'}
+                    </Button>
+                </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+                {odsUrl !== null && (
+                    <a
+                        href={odsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonVariants({
+                            variant: 'outline',
+                            size: 'sm',
+                            className: 'max-sm:min-h-11',
+                        })}
+                    >
+                        <ExternalLink data-icon="inline-start" />
+                        Open screen
+                    </a>
+                )}
+                <Button
+                    type="button"
+                    variant={odsUrl ? 'outline' : 'default'}
+                    size="sm"
+                    className="max-sm:min-h-11"
+                    disabled={busy}
+                    focusableWhenDisabled
+                    onClick={rotate}
+                >
+                    {busy ? (
+                        <Spinner data-icon="inline-start" />
+                    ) : (
+                        <RotateCcw data-icon="inline-start" />
+                    )}
+                    {odsUrl ? 'Rotate link' : 'Generate kiosk link'}
+                </Button>
+                {odsUrl !== null && (
+                    <AlertDialog open={revokeOpen} onOpenChange={setRevokeOpen}>
+                        <AlertDialogTrigger
+                            render={
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="max-sm:min-h-11"
+                                />
+                            }
+                        >
+                            Revoke link
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>
+                                    Revoke the pickup screen link?
+                                </AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    Any TV or tablet using this link will stop
+                                    updating immediately. You can generate a new
+                                    link anytime.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <Form
+                                {...destroyOdsToken.form({ outlet: outletId })}
+                                options={{ preserveScroll: true }}
+                                onSuccess={unlessRefused(() =>
+                                    setRevokeOpen(false),
+                                )}
+                            >
+                                {({ processing }) => (
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>
+                                            Cancel
+                                        </AlertDialogCancel>
+                                        <Button
+                                            type="submit"
+                                            variant="destructive"
+                                            disabled={processing}
+                                            focusableWhenDisabled
+                                        >
+                                            {processing && (
+                                                <Spinner data-icon="inline-start" />
+                                            )}
+                                            Revoke link
+                                        </Button>
+                                    </AlertDialogFooter>
+                                )}
+                            </Form>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                )}
+            </div>
+        </section>
+    );
+}
+
+/**
+ * Pre-flight setup checklist shown on the outlet settings page while any required or recommended POS setup step is still open.
+ */
+export function OutletReadinessChecklist({
+    outletName,
+    items,
+    onSelectTab,
+}: {
+    outletName: string;
+    items: OutletReadinessItem[];
+    onSelectTab: (tab: 'registers' | OutletSettingsSection) => void;
+}) {
+    const missingRequired = items.filter(
+        (item) => item.required && !item.ready,
+    );
+    const missingAny = items.filter((item) => !item.ready);
+
+    if (missingAny.length === 0) {
+        return null;
+    }
+
+    const doneCount = items.length - missingAny.length;
+
+    const actionFor = (item: OutletReadinessItem) => {
+        if (item.ready) {
+            return null;
+        }
+
+        if (item.target === 'tab:registers') {
+            return (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onSelectTab('registers')}
+                >
+                    Configure
+                </Button>
+            );
+        }
+
+        if (item.target === 'tab:accounting') {
+            return (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onSelectTab('accounting')}
+                >
+                    Map accounts
+                </Button>
+            );
+        }
+
+        const routeMap: Record<string, { href: string; label: string }> = {
+            'route:menu': { href: menuSettingsIndex.url(), label: 'Open menu' },
+            'route:void_reasons': {
+                href: voidReasonsSettingsIndex.url(),
+                label: 'Void reasons',
+            },
+            'route:kitchen': {
+                href: kitchenSettingsIndex.url(),
+                label: 'Kitchen stations',
+            },
+            'route:staff_pins': {
+                href: staffPinsSettingsIndex.url(),
+                label: 'Staff & terminals',
+            },
+        };
+
+        const link = routeMap[item.target];
+
+        if (!link) {
+            return null;
+        }
+
+        return (
+            <Link
+                href={link.href}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+                {link.label}
+            </Link>
+        );
+    };
+
+    return (
+        <section
+            aria-label="Outlet setup checklist"
+            className="flex flex-col gap-3 rounded-xl border bg-card p-5"
+        >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                    {missingRequired.length > 0 && (
+                        <TriangleAlert
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-warning-text"
+                        />
+                    )}
+                    <h2 className="font-heading text-sm font-semibold text-foreground">
+                        {missingRequired.length > 0
+                            ? `Finish setting up ${outletName} before opening a shift`
+                            : `Optional setup remaining for ${outletName}`}
+                    </h2>
+                </div>
+                <Badge
+                    variant={
+                        missingRequired.length > 0 ? 'outline' : 'secondary'
+                    }
+                    className="tabular-nums"
+                >
+                    {doneCount}/{items.length} ready
+                </Badge>
+            </div>
+            <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                {items.map((item) => (
+                    <li
+                        key={item.key}
+                        className="flex items-center justify-between gap-3 rounded-lg border bg-muted/20 px-3 py-2.5"
+                    >
+                        <div className="flex min-w-0 items-start gap-2.5">
+                            {item.ready ? (
+                                <CheckCircle2
+                                    aria-hidden="true"
+                                    className="text-success-text mt-0.5 size-4 shrink-0"
+                                />
+                            ) : (
+                                <Circle
+                                    aria-hidden="true"
+                                    className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                                />
+                            )}
+                            <div className="flex min-w-0 flex-col gap-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <span
+                                        className={cn(
+                                            'text-sm font-medium',
+                                            item.ready
+                                                ? 'text-muted-foreground line-through'
+                                                : 'text-foreground',
+                                        )}
+                                    >
+                                        {item.label}
+                                    </span>
+                                    {!item.ready && item.required && (
+                                        <Badge variant="outline">
+                                            Required
+                                        </Badge>
+                                    )}
+                                </div>
+                                <span className="text-xs text-muted-foreground">
+                                    {item.hint}
+                                </span>
+                            </div>
+                        </div>
+                        <div className="shrink-0">{actionFor(item)}</div>
+                    </li>
+                ))}
+            </ul>
         </section>
     );
 }

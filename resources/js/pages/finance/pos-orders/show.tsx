@@ -8,11 +8,13 @@ import { MoneyText } from '@/components/pms/money-text';
 import { PosChangeTenderDialog } from '@/components/pms/pos/pos-change-tender-dialog';
 import { PosEInvoiceDialog } from '@/components/pms/pos/pos-einvoice-dialog';
 import { PosRefundDialog } from '@/components/pms/pos/pos-refund-dialog';
+import { PosReceiptShare } from '@/components/pms/pos/pos-receipt-share';
 import { PosReceipt } from '@/components/pms/pos-receipt';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     changePayment,
+    emailReceipt,
     index,
     refund,
     show,
@@ -71,7 +73,7 @@ export default function PosOrdersShow({
                         />
                     }
                     actions={
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                             <Button
                                 variant="outline"
                                 onClick={() => window.print()}
@@ -79,6 +81,11 @@ export default function PosOrdersShow({
                                 <Printer data-icon="inline-start" />
                                 Reprint
                             </Button>
+                            <PosReceiptShare
+                                order={order}
+                                currency={currency}
+                                emailUrl={emailReceipt.url({ order: order.id })}
+                            />
                             {can.refund && settledSale && (
                                 <Button
                                     variant="outline"

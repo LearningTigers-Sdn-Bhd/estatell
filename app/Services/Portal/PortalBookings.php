@@ -6,24 +6,24 @@ use App\Data\Boats\BoatDepartureOptionData;
 use App\Data\Boats\BoatSetupUnitData;
 use App\Data\Portal\PortalBookingData;
 use App\Data\Portal\PortalBookingRowData;
-use App\Enums\BoatDirection;
 use App\Enums\CompanyStatus;
 use App\Enums\PortalCancelMode;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\Company;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
-use App\Services\Boats\BoatTripAccess;
 use App\Services\Reservations\ReservationFormOptions;
 use App\Services\Reservations\UnitCapacity;
+use App\Services\Transportation\TransportLegAccess;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Laravel\Pennant\Feature;
 
 /**
  * Reads the bookings of one company at one property for the portal. Every query is scoped by the property and the
@@ -37,7 +37,7 @@ class PortalBookings
     public function __construct(
         private PortalBookingRules $rules,
         private ReservationFormOptions $formOptions,
-        private BoatTripAccess $boatTripAccess,
+        private TransportLegAccess $legAccess,
         private UnitCapacity $capacity,
     ) {}
 
@@ -124,7 +124,7 @@ class PortalBookings
      */
     public function boatDepartures(Property $property): array
     {
-        return Feature::for($property)->active(Boats::class) ? $this->formOptions->boatDepartures($property) : [];
+        return Transportation::allows($property, TransportMode::Boat) ? $this->formOptions->boatDepartures($property) : [];
     }
 
     /**
@@ -135,7 +135,7 @@ class PortalBookings
      */
     public function boatSetup(Company $company, Reservation $reservation, Property $property): array
     {
-        if (! Feature::for($property)->active(Boats::class)) {
+        if (! Transportation::allows($property, TransportMode::Boat)) {
             return [];
         }
 
@@ -149,8 +149,8 @@ class PortalBookings
         return array_values($units->map(fn (ReservationUnit $unit): BoatSetupUnitData => BoatSetupUnitData::fromModel(
             $unit,
             trim($unit->roomType->name.' · '.($unit->guests->first()?->guest->full_name ?? ''), ' ·'),
-            $canChange && $this->boatTripAccess->refusalFor($unit, BoatDirection::In) === null,
-            $canChange && $this->boatTripAccess->refusalFor($unit, BoatDirection::Out) === null,
+            $canChange && $this->legAccess->refusalFor($unit, TransportMode::Boat, TransportDirection::In) === null,
+            $canChange && $this->legAccess->refusalFor($unit, TransportMode::Boat, TransportDirection::Out) === null,
         ))->all());
     }
 

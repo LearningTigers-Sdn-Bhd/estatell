@@ -29,7 +29,7 @@ The charge item's `ChargingUnit` decides how many rows are written and their qua
 | PerGuest      | One           | Optional                          | Adults + children |
 
 - **Split by price.** A PerGuest or PerGuestNight item with [child prices](../06-catalogues/02-charge-items.md#child-prices) writes one row per price instead of one row for everyone: adults (`property_age_group_id` null, the default amount) and one row per age group that has children and is not Free (its own amount). Example, Breakfast 30.00, Child 4–11 at 50%, Infant Free, for 2 adults, a child of 6 and a baby: adults 2 × 30.00 and Child 4–11 1 × 15.00, and no infant row. Nightly items do this for each night. A staff override of the amount applies to the adult row only.
-- The folio line of a child row reads "Breakfast · Child 4–11" (`AddOnLabel`): the scheduled rows, the Add-ons tab and the posted line all use it. A boat fare also names its direction, "Speedboat Fare · Child 4–11 · Boat out" ([Fare](../24-boats/02-boat-trips.md#fare)). Callers load `chargeItem`, `ageGroup` and `boatTripLinks.unitBoatTrip`.
+- The folio line of a child row reads "Breakfast · Child 4–11" (`AddOnLabel`): the scheduled rows, the Add-ons tab and the posted line all use it. A boat fare also names its direction, "Speedboat Fare · Child 4–11 · Boat out" ([Fare](../24-transportation/06-legs.md#charge)). Callers load `chargeItem`, `ageGroup` and `boatTripLinks.unitBoatTrip`.
 
 `ChargeQuantityResolver` (`app/Services/Catalogues/`, one `match` returning row arrays) turns a charging unit and the unit's stay into these rows. For a per-guest item, `ChargeChildPrices::split()` maps the `reservation_unit_children` ages to age groups first (an age past the last group, or a child with no recorded age, pays the adult price) and the resolver writes the adult row and one row per billable group. Each row carries `age_group_id` and its `child_price`; `ChargeChildPrices::rowAmount()` prices it. `AddUnitAddOn` and `BookingQuote` both use them, so a quote matches what is written. A child row is `unit_add_ons.property_age_group_id`; it is set null if the age group is deleted. Nightly rows let each night post under its own `addon:{id}` key, and let an early departure drop the later nights.
 
@@ -152,7 +152,7 @@ An item with **Add to every new booking** (`charge_items.auto_add`) is added to 
 - Add-ons with a `service_date` post in the night audit for that date (`PostScheduledAddOns`, `addon:{id}` idempotency key).
 - Add-ons without a date post at check-in (`CheckInUnit`). A CheckedIn unit never has undated add-ons (see above).
 - Add-ons on a Cancelled or NoShow unit stay as history and never post.
-- A [boat trip](../24-boats/02-boat-trips.md#fare) adds its fare as an undated add-on and links the rows in `boat_trip_add_ons`.
+- A [boat trip](../24-transportation/06-legs.md#charge) adds its fare as an undated add-on and links the rows in `unit_transport_leg_add_ons`.
 - Add-ons are not split out of the rate. Package inclusions are (see [Inclusions](../09-packages/01-inclusions.md)).
 - Stay changes in [module 18](../18-front-desk/01-check-in-and-check-out.md) drop unposted dated rows outside the new dates and copy nightly rows (PerNight, PerGuestNight) for new nights (`AddNightlyAddOnRows`). Undated rows do not change.
 

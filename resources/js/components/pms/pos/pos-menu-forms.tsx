@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import {
     AlertCircle,
     ChevronDown,
+    Languages,
     Plus,
     SlidersHorizontal,
     Trash2,
@@ -67,6 +68,11 @@ export type MenuVariant = {
     outletItems?: MenuOutletItem[];
 };
 
+export type MenuTranslations = {
+    ms?: { name?: string | null; description?: string | null };
+    zh?: { name?: string | null; description?: string | null };
+} | null;
+
 export type MenuItem = {
     imageUrl?: string | null;
     id: number;
@@ -75,6 +81,7 @@ export type MenuItem = {
     mealPeriodId: number | null;
     internalName: string | null;
     description: string | null;
+    translations?: MenuTranslations;
     priceIncludesTax: boolean;
     serviceChargeExempt: boolean;
     soldByWeight: boolean;
@@ -95,6 +102,7 @@ export type MenuCategory = {
     colorToken: string;
     sortOrder: number;
     active: boolean;
+    translations?: MenuTranslations;
     items: MenuItem[];
 };
 
@@ -114,7 +122,12 @@ export function PosCategoryForm({
         color_token: row?.colorToken ?? 'category-1',
         sort_order: String(row?.sortOrder ?? 0),
         active: row?.active ?? true,
+        ms_name: row?.translations?.ms?.name ?? '',
+        zh_name: row?.translations?.zh?.name ?? '',
     });
+    const [translationsOpen, setTranslationsOpen] = useState(
+        Boolean(row?.translations?.ms?.name || row?.translations?.zh?.name),
+    );
 
     return (
         <FormOverlay
@@ -127,6 +140,18 @@ export function PosCategoryForm({
             processing={form.processing}
             submitLabel={row ? 'Save category' : 'Create category'}
             onSubmit={() => {
+                form.transform((data) => ({
+                    name: data.name,
+                    transaction_code_id: data.transaction_code_id,
+                    internal_name: data.internal_name,
+                    color_token: data.color_token,
+                    sort_order: data.sort_order,
+                    active: data.active,
+                    translations: {
+                        ms: { name: data.ms_name.trim() || null },
+                        zh: { name: data.zh_name.trim() || null },
+                    },
+                }));
                 const options = {
                     preserveScroll: true,
                     onSuccess: unlessRefused(onClose),
@@ -244,6 +269,67 @@ export function PosCategoryForm({
                     </FieldDescription>
                 </FieldContent>
             </Field>
+            <Collapsible
+                open={translationsOpen}
+                onOpenChange={setTranslationsOpen}
+            >
+                <CollapsibleTrigger
+                    render={
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="flex h-auto w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
+                        />
+                    }
+                >
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                        <Languages
+                            aria-hidden
+                            className="size-4 text-muted-foreground"
+                        />
+                        Guest menu translations (BM / 中文)
+                    </span>
+                    <ChevronDown
+                        aria-hidden
+                        className={cn(
+                            'size-4 text-muted-foreground transition-transform motion-reduce:transition-none',
+                            translationsOpen && 'rotate-180',
+                        )}
+                    />
+                </CollapsibleTrigger>
+                <CollapsibleContent className="pt-3">
+                    <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/15 p-3 sm:grid-cols-2">
+                        <Field>
+                            <FieldLabel htmlFor="cat-name-ms">
+                                Bahasa Melayu
+                            </FieldLabel>
+                            <Input
+                                id="cat-name-ms"
+                                maxLength={100}
+                                placeholder="e.g. Hidangan Utama"
+                                value={form.data.ms_name}
+                                onChange={(event) =>
+                                    form.setData('ms_name', event.target.value)
+                                }
+                            />
+                        </Field>
+                        <Field>
+                            <FieldLabel htmlFor="cat-name-zh">
+                                中文 (Chinese)
+                            </FieldLabel>
+                            <Input
+                                id="cat-name-zh"
+                                maxLength={100}
+                                placeholder="e.g. 主菜"
+                                value={form.data.zh_name}
+                                onChange={(event) =>
+                                    form.setData('zh_name', event.target.value)
+                                }
+                            />
+                        </Field>
+                    </div>
+                </CollapsibleContent>
+            </Collapsible>
         </FormOverlay>
     );
 }
@@ -324,6 +410,10 @@ export function PosItemForm({
         meal_period_id: String(row?.mealPeriodId ?? ''),
         internal_name: row?.internalName ?? '',
         description: row?.description ?? '',
+        ms_name: row?.translations?.ms?.name ?? '',
+        ms_description: row?.translations?.ms?.description ?? '',
+        zh_name: row?.translations?.zh?.name ?? '',
+        zh_description: row?.translations?.zh?.description ?? '',
         price_includes_tax: row?.priceIncludesTax ?? false,
         service_charge_exempt: row?.serviceChargeExempt ?? false,
         sold_by_weight: row?.soldByWeight ?? false,
@@ -357,6 +447,14 @@ export function PosItemForm({
 
     const initialAdvancedCount = countAdvancedItemSettings(form.data);
     const [advancedOpen, setAdvancedOpen] = useState(initialAdvancedCount > 0);
+    const [translationsOpen, setTranslationsOpen] = useState(
+        Boolean(
+            row?.translations?.ms?.name ||
+            row?.translations?.ms?.description ||
+            row?.translations?.zh?.name ||
+            row?.translations?.zh?.description,
+        ),
+    );
 
     const hasAdvancedError = Boolean(
         form.errors.internal_name ||
@@ -403,6 +501,16 @@ export function PosItemForm({
                     meal_period_id: data.meal_period_id || null,
                     internal_name: data.internal_name || null,
                     description: data.description || null,
+                    translations: {
+                        ms: {
+                            name: data.ms_name.trim() || null,
+                            description: data.ms_description.trim() || null,
+                        },
+                        zh: {
+                            name: data.zh_name.trim() || null,
+                            description: data.zh_description.trim() || null,
+                        },
+                    },
                     shared_stock_count:
                         data.shared_stock_count.trim() === ''
                             ? null
@@ -497,6 +605,112 @@ export function PosItemForm({
                     />
                     <FieldError>{form.errors.description}</FieldError>
                 </Field>
+
+                <Collapsible
+                    open={translationsOpen}
+                    onOpenChange={setTranslationsOpen}
+                >
+                    <CollapsibleTrigger
+                        render={
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="flex h-auto w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
+                            />
+                        }
+                    >
+                        <span className="flex items-center gap-2 text-sm font-medium">
+                            <Languages
+                                aria-hidden
+                                className="size-4 text-muted-foreground"
+                            />
+                            Guest menu translations (BM / 中文)
+                        </span>
+                        <ChevronDown
+                            aria-hidden
+                            className={cn(
+                                'size-4 text-muted-foreground transition-transform motion-reduce:transition-none',
+                                translationsOpen && 'rotate-180',
+                            )}
+                        />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="pt-3">
+                        <div className="flex flex-col gap-3 rounded-xl border bg-muted/10 p-3.5">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <Field>
+                                    <FieldLabel htmlFor="item-name-ms">
+                                        Name (Bahasa Melayu)
+                                    </FieldLabel>
+                                    <Input
+                                        id="item-name-ms"
+                                        maxLength={140}
+                                        placeholder="e.g. Nasi Lemak Ayam Goreng"
+                                        value={form.data.ms_name}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'ms_name',
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </Field>
+                                <Field>
+                                    <FieldLabel htmlFor="item-name-zh">
+                                        Name (中文)
+                                    </FieldLabel>
+                                    <Input
+                                        id="item-name-zh"
+                                        maxLength={140}
+                                        placeholder="e.g. 炸鸡椰浆饭"
+                                        value={form.data.zh_name}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'zh_name',
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </Field>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <Field>
+                                    <FieldLabel htmlFor="item-desc-ms">
+                                        Description (Bahasa Melayu)
+                                    </FieldLabel>
+                                    <Textarea
+                                        id="item-desc-ms"
+                                        rows={2}
+                                        maxLength={500}
+                                        value={form.data.ms_description}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'ms_description',
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </Field>
+                                <Field>
+                                    <FieldLabel htmlFor="item-desc-zh">
+                                        Description (中文)
+                                    </FieldLabel>
+                                    <Textarea
+                                        id="item-desc-zh"
+                                        rows={2}
+                                        maxLength={500}
+                                        value={form.data.zh_description}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'zh_description',
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </Field>
+                            </div>
+                        </div>
+                    </CollapsibleContent>
+                </Collapsible>
 
                 <PosItemImageField
                     itemId={row?.id ?? null}

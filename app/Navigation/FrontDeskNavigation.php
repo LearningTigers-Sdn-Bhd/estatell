@@ -4,12 +4,13 @@ namespace App\Navigation;
 
 use App\Data\Navigation\NavGroupData;
 use App\Data\Navigation\NavItemData;
+use App\Enums\FacilityKind;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
+use App\Enums\TransportMode;
 use App\Features\AiAssistant;
-use App\Features\Boats;
 use App\Features\Facilities;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\User;
 use Laravel\Pennant\Feature;
@@ -45,6 +46,12 @@ class FrontDeskNavigation
                     icon: 'door-open',
                     active: request()->routeIs('front-desk.rooms'),
                 ) : null,
+                $user->can(PermissionEnum::FrontDeskView->value) && Feature::for($property)->active(Facilities::class) && $property->facilities()->where('kind', FacilityKind::Activity)->exists() ? new NavItemData(
+                    title: __('Activity Calendar'),
+                    href: route('activities.index', ['property' => $property->code], absolute: false),
+                    icon: 'calendar-range',
+                    active: request()->routeIs('activities.*'),
+                ) : null,
             ]))),
             new NavGroupData(label: __('Rooms'), items: array_values(array_filter([
                 $user->can(PermissionEnum::RoomsBlock->value) ? new NavItemData(
@@ -59,23 +66,17 @@ class FrontDeskNavigation
                     icon: 'spray-can',
                     active: request()->routeIs('housekeeping.*'),
                 ) : null,
-                $user->can(PermissionEnum::ReservationsView->value) && Feature::for($property)->active(Boats::class) ? new NavItemData(
+                $user->can(PermissionEnum::ReservationsView->value) && Transportation::allows($property, TransportMode::Boat) ? new NavItemData(
                     title: __('Boat Trips'),
                     href: route('boats.index', ['property' => $property->code], absolute: false),
                     icon: 'ship',
                     active: request()->routeIs('boats.*'),
                 ) : null,
-                $user->can(PermissionEnum::ReservationsView->value) && Feature::for($property)->active(Transfers::class) ? new NavItemData(
+                $user->can(PermissionEnum::ReservationsView->value) && Transportation::allows($property, TransportMode::Road) ? new NavItemData(
                     title: __('Transfers'),
                     href: route('transfers.index', ['property' => $property->code], absolute: false),
                     icon: 'bus',
                     active: request()->routeIs('transfers.*'),
-                ) : null,
-                $user->can(PermissionEnum::FrontDeskView->value) && Feature::for($property)->active(Facilities::class) ? new NavItemData(
-                    title: __('Activities'),
-                    href: route('activities.index', ['property' => $property->code], absolute: false),
-                    icon: 'tent',
-                    active: request()->routeIs('activities.*'),
                 ) : null,
                 $user->can(PermissionEnum::ReportsView->value) ? new NavItemData(
                     title: __('House status'),

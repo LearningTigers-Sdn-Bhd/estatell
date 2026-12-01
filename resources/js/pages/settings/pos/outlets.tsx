@@ -7,11 +7,13 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import {
     OutletPaymentMethodsCard,
+    OutletReadinessChecklist,
     OutletRegistersCard,
     OutletSettingsForm,
 } from '@/components/pms/pos/pos-outlet-settings-cards';
 import type {
     OutletPaymentMethodRow,
+    OutletReadinessItem,
     OutletSettingsRecord,
     OutletSettingsSection,
 } from '@/components/pms/pos/pos-outlet-settings-cards';
@@ -25,6 +27,7 @@ import { index as outletsIndex } from '@/routes/settings/pos/outlets';
 type Props = {
     outlets: EnumOption[];
     outlet: OutletSettingsRecord | null;
+    readiness: OutletReadinessItem[];
     registers: { id: number; name: string; active: boolean }[];
     outletPaymentMethods: OutletPaymentMethodRow[];
     paymentMethods: EnumOption[];
@@ -41,6 +44,7 @@ type PageTab = 'registers' | OutletSettingsSection;
 export default function PosOutletSettingsPage({
     outlets,
     outlet,
+    readiness,
     registers,
     outletPaymentMethods,
     paymentMethods,
@@ -62,13 +66,22 @@ export default function PosOutletSettingsPage({
         const hasActiveCash = outletPaymentMethods.some(
             (row) => row.active && row.tenderType === 'cash',
         );
+        const chargeCodeIds = new Set(chargeCodes.map((code) => code.value));
+        const allCodeIds = new Set(transactionCodes.map((code) => code.value));
         const mappedAccounts = [
-            outlet.serviceChargeTransactionCodeId,
-            outlet.packagingTransactionCodeId,
-            outlet.roundingTransactionCodeId,
-            outlet.cashVarianceTransactionCodeId,
-            outlet.safeClearingTransactionCodeId,
-        ].filter((id) => id !== null).length;
+            outlet.serviceChargeTransactionCodeId !== null &&
+                chargeCodeIds.has(
+                    String(outlet.serviceChargeTransactionCodeId),
+                ),
+            outlet.packagingTransactionCodeId !== null &&
+                chargeCodeIds.has(String(outlet.packagingTransactionCodeId)),
+            outlet.roundingTransactionCodeId !== null &&
+                allCodeIds.has(String(outlet.roundingTransactionCodeId)),
+            outlet.cashVarianceTransactionCodeId !== null &&
+                allCodeIds.has(String(outlet.cashVarianceTransactionCodeId)),
+            outlet.safeClearingTransactionCodeId !== null &&
+                allCodeIds.has(String(outlet.safeClearingTransactionCodeId)),
+        ].filter(Boolean).length;
 
         const enabledControls = [
             outlet.requireRoomChargeSignature,
@@ -80,6 +93,10 @@ export default function PosOutletSettingsPage({
             outlet.requireClockIn,
             outlet.allowAnonymousQr,
             outlet.allowQrCustomerRemark,
+            outlet.qrAutoAccept,
+            outlet.dynamicDuitnowEnabled,
+            outlet.qrOnlinePaymentEnabled,
+            outlet.tippingEnabled,
         ].filter(Boolean).length;
 
         return {
@@ -88,7 +105,13 @@ export default function PosOutletSettingsPage({
             mappedAccounts,
             enabledControls,
         };
-    }, [outlet, registers, outletPaymentMethods]);
+    }, [
+        outlet,
+        registers,
+        outletPaymentMethods,
+        chargeCodes,
+        transactionCodes,
+    ]);
 
     const navTabs: {
         value: PageTab;
@@ -110,7 +133,7 @@ export default function PosOutletSettingsPage({
                   value: 'controls',
                   label: 'Till controls & QR',
                   icon: SlidersHorizontal,
-                  badge: `${counts.enabledControls}/9`,
+                  badge: `${counts.enabledControls}/13`,
               },
               {
                   value: 'accounting',
@@ -159,6 +182,12 @@ export default function PosOutletSettingsPage({
                 </div>
             ) : (
                 <>
+                    <OutletReadinessChecklist
+                        outletName={outlet.name}
+                        items={readiness}
+                        onSelectTab={setTab}
+                    />
+
                     <nav
                         aria-label="Outlet configuration sections"
                         className="flex items-center justify-between gap-3 border-b"

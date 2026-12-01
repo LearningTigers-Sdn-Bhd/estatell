@@ -30,21 +30,27 @@ class FireOrderLines
     /**
      * @param  list<int>|null  $lineIds
      */
-    public function __invoke(User $actor, Property $property, PosOrder $order, ?array $lineIds = null): PosActionResult
+    public function __invoke(?User $actor, Property $property, PosOrder $order, ?array $lineIds = null, bool $afterSettlement = false): PosActionResult
     {
-        return DB::transaction(function () use ($actor, $property, $order, $lineIds): PosActionResult {
+        return DB::transaction(function () use ($actor, $property, $order, $lineIds, $afterSettlement): PosActionResult {
             $order = PosOrder::query()->where('property_id', $property->id)->whereKey($order->id)->lockForUpdate()->first();
 
             if ($order === null) {
                 return PosActionResult::refused('order_invalid');
             }
 
-            if ($order->status !== PosOrderStatus::Open) {
+            if ($order->status !== ($afterSettlement ? PosOrderStatus::Settled : PosOrderStatus::Open)) {
                 return PosActionResult::refused('order_not_open');
             }
 
+            if (! $afterSettlement && $order->pay_first_qr_session_id !== null) {
+                return PosActionResult::refused('qr_check_awaiting_payment');
+            }
+
             $lines = $order->lines()
-                ->where('kitchen_status', PosKitchenStatus::Draft->value)
+                ->whereIn('kitchen_status', $afterSettlement
+                    ? [PosKitchenStatus::Draft->value, PosKitchenStatus::Held->value]
+                    : [PosKitchenStatus::Draft->value])
                 ->where('line_kind', '!=', PosOrderLineKind::PackagingFee->value)
                 ->when($lineIds !== null, fn ($query) => $query->whereIn('id', $lineIds))
                 ->lockForUpdate()
@@ -64,7 +70,11 @@ class FireOrderLines
             }
 
             foreach (array_keys($stationIds) as $stationId) {
-                ($this->bumpKitchenVersion)(PosKitchenStation::query()->find($stationId));
+                if ($afterSettlement) {
+                    DB::afterCommit(fn () => ($this->bumpKitchenVersion)(PosKitchenStation::query()->find($stationId)));
+                } else {
+                    ($this->bumpKitchenVersion)(PosKitchenStation::query()->find($stationId));
+                }
             }
 
             if ($lines->isNotEmpty()) {

@@ -6,6 +6,7 @@ use App\Models\OtaChannel;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Services\Reservations\BookingSourceOptions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -203,22 +204,47 @@ test('reordering saves positions and shows an error toast on a stale list', func
     expect($b->refresh()->sort_order)->toBe(1);
 });
 
-test('delete removes an unused source and refuses a used or system one with a toast', function () {
+test('delete soft deletes an unused or past-only source, and refuses one with open bookings or a system one', function () {
     $unused = BookingSource::factory()->for($this->property)->create(['name' => 'Flyer']);
-    $used = BookingSource::factory()->for($this->property)->create(['name' => 'Phone']);
-    Reservation::factory()->for($this->property)->create(['booking_source_id' => $used->id]);
+    $past = BookingSource::factory()->for($this->property)->create(['name' => 'Phone']);
+    $pastBooking = Reservation::factory()->for($this->property)->cancelled()->create(['booking_source_id' => $past->id]);
+    $open = BookingSource::factory()->for($this->property)->create(['name' => 'Email']);
+    Reservation::factory()->for($this->property)->create(['booking_source_id' => $open->id]);
     $walkIn = BookingSource::factory()->walkIn()->for($this->property)->create();
 
     $this->actingAs($this->owner)
         ->delete(($this->url)('destroy', $unused))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Flyer deleted.']);
+    $this->delete(($this->url)('destroy', $past))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Phone deleted.']);
+    $this->delete(($this->url)('destroy', $open))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Email is used by open bookings. Turn it off with Available instead.']);
+    $this->delete(($this->url)('destroy', $walkIn))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Walk-in cannot be deleted. Turn it off with Available instead.']);
 
-    $this->delete(($this->url)('destroy', $used))
-        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Phone cannot be deleted. Turn it off with Available instead.']);
-    $this->delete(($this->url)('destroy', $walkIn))->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Walk-in cannot be deleted. Turn it off with Available instead.']);
+    expect(BookingSource::query()->whereKey([$unused->id, $past->id])->exists())->toBeFalse()
+        ->and(BookingSource::onlyTrashed()->whereKey([$unused->id, $past->id])->count())->toBe(2)
+        ->and(BookingSource::query()->whereKey([$open->id, $walkIn->id])->count())->toBe(2)
+        ->and($pastBooking->fresh()->bookingSource->name)->toBe('Phone')
+        ->and(Activity::query()->where('event', 'booking_source.deleted')->count())->toBe(2);
+});
 
-    expect(BookingSource::query()->whereKey($unused->id)->exists())->toBeFalse()
-        ->and(BookingSource::query()->whereKey([$used->id, $walkIn->id])->count())->toBe(2);
+test('a deleted source leaves the booking form, stays in the filter while a booking has it, and frees its name', function () {
+    $past = BookingSource::factory()->for($this->property)->create(['name' => 'Phone']);
+    Reservation::factory()->for($this->property)->cancelled()->create(['booking_source_id' => $past->id]);
+    $unused = BookingSource::factory()->for($this->property)->create(['name' => 'Flyer']);
+    $past->delete();
+    $unused->delete();
+    $options = app(BookingSourceOptions::class);
+
+    expect(collect($options->forBooking($this->property, walkIn: false, canUseCompany: false))->pluck('id'))->not->toContain($past->id)
+        ->and(collect($options->forFilter($this->property))->pluck('id'))->toContain($past->id)->not->toContain($unused->id);
+
+    $this->actingAs($this->owner)
+        ->post(($this->url)('store'), ($this->payload)(['name' => 'phone']))
+        ->assertSessionHasNoErrors();
+
+    expect(BookingSource::query()->where('property_id', $this->property->id)->whereRaw('lower(name) = ?', ['phone'])->count())->toBe(1);
 });
 
 test('routes need settings.manage and stay inside the property', function () {

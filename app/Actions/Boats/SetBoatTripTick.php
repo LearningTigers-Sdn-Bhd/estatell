@@ -2,21 +2,22 @@
 
 namespace App\Actions\Boats;
 
-use App\Models\UnitBoatTrip;
+use App\Enums\TransportMode;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Ticks a trip on the Boat manifest: the guests of a Boat in trip have arrived, or those of a Boat out trip have left.
  * It records who ticked and when, and does not check anyone in or out. A trip already in the wanted state is not logged
- * again. See docs/24-boats/03-boat-manifest.md#tick.
+ * again. See docs/24-transportation/10-manifests.md#tick.
  */
 class SetBoatTripTick
 {
-    public function __invoke(User $actor, UnitBoatTrip $trip, bool $ticked): void
+    public function __invoke(User $actor, UnitTransportLeg $trip, bool $ticked): void
     {
         DB::transaction(function () use ($actor, $trip, $ticked): void {
-            $locked = UnitBoatTrip::query()->with('reservationUnit.reservation')->lockForUpdate()->findOrFail($trip->id);
+            $locked = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->with('reservationUnit.reservation')->lockForUpdate()->findOrFail($trip->id);
 
             if (($locked->ticked_at !== null) === $ticked) {
                 return;

@@ -11,6 +11,7 @@ import {
     Plus,
     Printer,
     Receipt,
+    RefreshCw,
     Send,
     SlidersHorizontal,
     Store,
@@ -53,6 +54,7 @@ import type {
     PosVoidReason,
 } from '@/components/pms/pos/pos-types';
 import { PosReceipt } from '@/components/pms/pos-receipt';
+import { PosReceiptShare } from '@/components/pms/pos/pos-receipt-share';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -70,9 +72,11 @@ import { show as cfdShow, state as cfdState } from '@/routes/pos/cfd';
 import {
     changePayment,
     diningOption,
+    emailReceipt,
     fire,
     prebill as prebillRoute,
     refund,
+    resendKitchen,
     store as storeOrder,
     voidMethod as voidEmptyOrder,
 } from '@/routes/pos/orders';
@@ -105,6 +109,9 @@ type Props = {
         requireReprintPin: boolean;
         requireRoomChargeSignature: boolean;
         requireMealRedemptionConfirmation: boolean;
+        dynamicDuitnowEnabled: boolean;
+        tippingEnabled: boolean;
+        tipPresets: number[];
     };
     floors: Floor[];
     floorVersion: string | null;
@@ -124,6 +131,7 @@ type Props = {
         openedAt: string;
         source?: string;
         draftCount?: number;
+        awaitingPayment?: boolean;
     }[];
     voidReasons: PosVoidReason[];
     transactionCodes: EnumOption[];
@@ -176,7 +184,7 @@ export default function PosTerminal(props: Props) {
     const [transferring, setTransferring] = useState(false);
     const [tablesRequested, setTablesRequested] = useState(openFloorPlan);
     const [diningId, setDiningId] = useState<number>(
-        (outlet.payLater && openFloorPlan
+        (openFloorPlan
             ? menu.diningOptions.find((option) => option.kind === 'dine_in')
             : undefined
         )?.id ??
@@ -277,6 +285,9 @@ export default function PosTerminal(props: Props) {
     const draftCount =
         order?.lines.filter((row) => row.isDraft && !row.isVoided).length ?? 0;
     const hasDraft = draftCount > 0;
+    const awaitingPayment = openOrders.some(
+        (entry) => entry.id === order?.id && entry.awaitingPayment,
+    );
     const hasSent =
         order?.lines.some((row) => !row.isDraft && !row.isVoided) ?? false;
     const liveItemCount =
@@ -294,11 +305,11 @@ export default function PosTerminal(props: Props) {
         (option) => option.id === (order?.diningOptionId ?? diningId),
     );
     const showFloorBoard =
-        outlet.payLater &&
         order === null &&
         (tablesRequested ||
-            selectedDining === undefined ||
-            selectedDining.kind === 'dine_in');
+            (outlet.payLater &&
+                (selectedDining === undefined ||
+                    selectedDining.kind === 'dine_in')));
 
     function addLine(
         orderId: number,
@@ -583,6 +594,33 @@ export default function PosTerminal(props: Props) {
                 center={diningSwitcher}
                 right={
                     <>
+                        {!outlet.payLater &&
+                            menu.diningOptions.some(
+                                (option) => option.kind === 'dine_in',
+                            ) && (
+                                <Link
+                                    href={
+                                        showFloorBoard
+                                            ? terminal.url(
+                                                  { outlet: outlet.id },
+                                                  {
+                                                      query: {
+                                                          register: register.id,
+                                                      },
+                                                  },
+                                              )
+                                            : tablesUrl
+                                    }
+                                    className={buttonVariants({
+                                        variant: 'outline',
+                                        className: 'min-h-11',
+                                    })}
+                                >
+                                    {showFloorBoard
+                                        ? 'Back to menu'
+                                        : 'Table QR'}
+                                </Link>
+                            )}
                         <Link
                             href={cfdShow.url({ register: register.id })}
                             target="_blank"
@@ -698,15 +736,16 @@ export default function PosTerminal(props: Props) {
                 }
             />
 
-            {pendingQrOrders.length > 0 && (
+            {(!outlet.payLater || pendingQrOrders.length > 0) && (
                 <div
                     role="status"
                     className="flex shrink-0 flex-wrap items-center gap-2 border-b border-warning/40 bg-warning/10 px-4 py-2 text-sm sm:px-5"
                 >
-                    <span className="font-medium text-warning-text">
-                        Incoming QR orders ({pendingQrOrders.length}): review
-                        and send to kitchen.
-                    </span>
+                    {pendingQrOrders.length > 0 && (
+                        <span className="font-medium text-warning-text">
+                            Incoming QR orders ({pendingQrOrders.length})
+                        </span>
+                    )}
                     {pendingQrOrders.map((entry) => (
                         <Button
                             key={entry.id}
@@ -735,9 +774,26 @@ export default function PosTerminal(props: Props) {
                                 : entry.source === 'room_qr'
                                   ? 'Room QR'
                                   : `#${entry.id}`}{' '}
-                            · {entry.draftCount} new
+                            ·{' '}
+                            {entry.awaitingPayment
+                                ? 'Awaiting payment'
+                                : `${entry.draftCount} new`}
                         </Button>
                     ))}
+                    {!outlet.payLater && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="min-h-11"
+                            onClick={() =>
+                                router.reload({ only: ['openOrders'] })
+                            }
+                        >
+                            <RefreshCw data-icon="inline-start" aria-hidden />
+                            Refresh QR orders
+                        </Button>
+                    )}
                 </div>
             )}
 
@@ -1134,6 +1190,12 @@ export default function PosTerminal(props: Props) {
 
                     {order && (
                         <div className="flex shrink-0 flex-col gap-2.5 border-t bg-card p-3.5">
+                            {awaitingPayment && (
+                                <p className="text-sm text-muted-foreground">
+                                    Take payment to send this order to the
+                                    kitchen.
+                                </p>
+                            )}
                             <div className="grid grid-cols-2 gap-1.5">
                                 <Button
                                     type="button"
@@ -1144,11 +1206,19 @@ export default function PosTerminal(props: Props) {
                                             order.status === 'open' &&
                                             'col-span-2',
                                     )}
-                                    disabled={!hasDraft || busyAction !== null}
+                                    disabled={
+                                        (!hasDraft && !hasSent) ||
+                                        awaitingPayment ||
+                                        busyAction !== null
+                                    }
                                     focusableWhenDisabled
                                     onClick={() =>
                                         router.post(
-                                            fire.url({ order: order.id }),
+                                            hasDraft
+                                                ? fire.url({ order: order.id })
+                                                : resendKitchen.url({
+                                                      order: order.id,
+                                                  }),
                                             {},
                                             {
                                                 preserveScroll: true,
@@ -1168,7 +1238,11 @@ export default function PosTerminal(props: Props) {
                                             aria-hidden="true"
                                         />
                                     )}
-                                    {hasDraft ? `Send (${draftCount})` : 'Send'}
+                                    {hasDraft
+                                        ? `Send (${draftCount})`
+                                        : hasSent
+                                          ? 'Resend'
+                                          : 'Send'}
                                 </Button>
                                 {outlet.payLater && order.status === 'open' && (
                                     <Button
@@ -1188,7 +1262,11 @@ export default function PosTerminal(props: Props) {
                                     type="button"
                                     variant="outline"
                                     className="min-h-11"
-                                    disabled={!hasLines || busyAction !== null}
+                                    disabled={
+                                        !hasLines ||
+                                        awaitingPayment ||
+                                        busyAction !== null
+                                    }
                                     focusableWhenDisabled
                                     onClick={handlePrebill}
                                 >
@@ -1385,6 +1463,9 @@ export default function PosTerminal(props: Props) {
                             requireMealRedemptionConfirmation={
                                 outlet.requireMealRedemptionConfirmation
                             }
+                            dynamicDuitnowEnabled={outlet.dynamicDuitnowEnabled}
+                            tippingEnabled={outlet.tippingEnabled}
+                            tipPresets={outlet.tipPresets}
                             otherBills={openOrders
                                 .filter(
                                     (open) =>
@@ -1418,6 +1499,7 @@ export default function PosTerminal(props: Props) {
                         staff={staff}
                         orderId={order.id}
                         lines={order.lines}
+                        promoCode={order.promoCode}
                         discountTypes={discountTypes}
                         requiresApproval={
                             !can.discount || order.prebillPrintCount > 0
@@ -1584,6 +1666,12 @@ export default function PosTerminal(props: Props) {
                     }
                 >
                     <PosReceipt order={receipt} currency={currency} />
+                    <PosReceiptShare
+                        order={receipt}
+                        currency={currency}
+                        emailUrl={emailReceipt.url({ order: receipt.id })}
+                        compact
+                    />
                     {receipt.orderType === 'sale' && (
                         <div className="flex flex-wrap gap-2">
                             <Button

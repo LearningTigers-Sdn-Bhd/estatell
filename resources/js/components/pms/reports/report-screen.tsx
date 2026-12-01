@@ -11,6 +11,12 @@ import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FilterBar } from '@/components/pms/filter-bar';
+import {
+    hiddenFromPicked,
+    pickedFromHidden,
+} from '@/components/pms/facility-filter';
+import { FacilityFilterField } from '@/components/pms/facility-filter-field';
+import type { FacilityFilterCopy } from '@/components/pms/facility-filter-field';
 import { MultiCombobox } from '@/components/pms/multi-combobox';
 import type { MultiComboboxOption } from '@/components/pms/multi-combobox';
 import { PageHeader } from '@/components/pms/page-header';
@@ -103,9 +109,13 @@ type Props<TRow extends { key: number | string }> = {
     /** The Direction filter of the Boat manifest (`in` or `out`), with its options. */
     direction?: string | null;
     directionOptions?: EnumOption[];
-    /** The picked facilities of Facility bookings (ids, empty for all), with their options. */
+    /** The picked facilities of Facility bookings (ids, empty for all), with their options for the filter field. */
     facilities?: string[] | null;
-    facilityOptions?: MultiComboboxOption[];
+    facilityOptions?: App.Data.Facilities.FacilityFilterOptionData[];
+    /** The words of the facility filter field. */
+    facilityCopy?: FacilityFilterCopy;
+    /** Groups the facility picker by kind, for a list with both kinds. */
+    facilityGrouped?: boolean;
     /** The picked booking statuses of Facility bookings, with their options. */
     statuses?: string[] | null;
     statusOptions?: MultiComboboxOption[];
@@ -175,6 +185,13 @@ export function ReportScreen<TRow extends { key: number | string }>({
     searchPlaceholder = 'e.g. guest name or booking no.',
     facilities = null,
     facilityOptions = [],
+    facilityCopy = {
+        label: 'Facilities',
+        itemLabel: 'Facility',
+        allLabel: 'All facilities',
+        sheetDescription: 'Tick the facilities to show in the report.',
+    },
+    facilityGrouped = false,
     statuses = null,
     statusOptions = [],
     sections = null,
@@ -208,6 +225,8 @@ export function ReportScreen<TRow extends { key: number | string }>({
             ...(search ? { search } : {}),
             ...(facilities?.length ? { facilities: facilities.join(',') } : {}),
             ...(statuses?.length ? { statuses: statuses.join(',') } : {}),
+            // The tab of a tabbed page, so Export and the layout preview show what the tab shows.
+            ...query,
         }),
         [
             isOneDate,
@@ -225,6 +244,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
             search,
             facilities,
             statuses,
+            query,
         ],
     );
 
@@ -612,22 +632,6 @@ export function ReportScreen<TRow extends { key: number | string }>({
                             className="w-auto"
                         />
                     )}
-                    {facilityOptions.length > 0 && (
-                        <div className="w-56">
-                            <MultiCombobox
-                                id="report-facilities"
-                                name="facilities"
-                                items={facilityOptions}
-                                value={facilities ?? []}
-                                onValueChange={(next) =>
-                                    visit({ facilities: next.join(',') })
-                                }
-                                placeholder="All facilities"
-                                emptyLabel="No matching facilities."
-                                maxChips={2}
-                            />
-                        </div>
-                    )}
                     {statusOptions.length > 0 && (
                         <div className="w-64">
                             <MultiCombobox
@@ -727,6 +731,28 @@ export function ReportScreen<TRow extends { key: number | string }>({
                         />
                     </div>
                 </div>
+
+                {facilityOptions.length > 1 && (
+                    <FacilityFilterField
+                        id="report-facilities"
+                        items={facilityOptions}
+                        hidden={hiddenFromPicked(
+                            facilityOptions.map((option) => option.id),
+                            (facilities ?? []).map(Number),
+                        )}
+                        onHiddenChange={(hidden) =>
+                            visit({
+                                facilities: pickedFromHidden(
+                                    facilityOptions.map((option) => option.id),
+                                    hidden,
+                                ).join(','),
+                            })
+                        }
+                        copy={facilityCopy}
+                        grouped={facilityGrouped}
+                        pickUnavailable
+                    />
+                )}
 
                 {chart}
 

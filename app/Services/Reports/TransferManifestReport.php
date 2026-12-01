@@ -8,9 +8,9 @@ use App\Data\Reports\ReportTotals;
 use App\Data\Reports\TransferManifestRow;
 use App\Enums\PermissionEnum;
 use App\Enums\Tone;
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
 use App\Models\Property;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Services\Guests\GuestParty;
 use App\Services\Reservations\ReservationRoomBox;
 use App\Services\Transfers\TransferRunSheet;
@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Auth;
  * The road transfers of one date for the drivers: the run sheet's transfers (`TransferRunSheet::query()`), in pick-up
  * order, with one section per vehicle and driver and a last section for the transfers with neither set. Guest names
  * and phones need `guests.view`, as on the run sheet.
- * See docs/35-transfers/01-land-transfers.md#transfer-manifest.
+ * See docs/24-transportation/10-manifests.md#transfer-manifest.
  */
 class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
 {
@@ -39,22 +39,22 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
     {
         $transfers = $this->runSheet->query($property, CarbonImmutable::parse($filters->from))
             ->when($rowKeys !== null, fn ($query) => $query->whereIn('id', array_map(intval(...), $rowKeys)))
-            ->with(['transferRoute', 'transferVehicle', 'transferDriver', 'reservationUnit.reservation.booker', 'reservationUnit.roomType', 'reservationUnit.guests.guest'])
+            ->with(['transportRoute', 'transportRun.vehicle', 'transportRun.crew', 'reservationUnit.reservation.booker', 'reservationUnit.roomType', 'reservationUnit.guests.guest'])
             ->get();
-        $unitIds = fn (TransferDirection $direction): array => array_values(array_map(intval(...), $transfers
+        $unitIds = fn (TransportDirection $direction): array => array_values(array_map(intval(...), $transfers
             ->where('direction', $direction)
             ->pluck('reservation_unit_id')
             ->unique()
             ->all()));
         $rooms = [
-            TransferDirection::In->value => $this->roomBox->assignmentsForUnits($unitIds(TransferDirection::In)),
-            TransferDirection::Out->value => $this->roomBox->lastNightAssignmentsForUnits($unitIds(TransferDirection::Out)),
+            TransportDirection::In->value => $this->roomBox->assignmentsForUnits($unitIds(TransportDirection::In)),
+            TransportDirection::Out->value => $this->roomBox->lastNightAssignmentsForUnits($unitIds(TransportDirection::Out)),
         ];
         $canViewGuest = Auth::user()?->can(PermissionEnum::GuestsView->value) ?? false;
         $date = CarbonImmutable::parse($filters->from);
 
         return array_values($transfers
-            ->map(fn (UnitTransfer $transfer): TransferManifestRow => TransferManifestRow::fromModel(
+            ->map(fn (UnitTransportLeg $transfer): TransferManifestRow => TransferManifestRow::fromModel(
                 $transfer,
                 $transfer->reservationUnit,
                 $rooms[$transfer->direction->value][$transfer->reservation_unit_id] ?? null,

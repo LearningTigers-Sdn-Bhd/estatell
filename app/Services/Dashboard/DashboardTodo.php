@@ -7,7 +7,8 @@ use App\Data\Dashboard\DashboardTodoRowData;
 use App\Data\NightAudit\ReadinessActionData;
 use App\Enums\AuditCheck;
 use App\Enums\PermissionEnum;
-use App\Features\Boats;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Models\User;
@@ -16,7 +17,6 @@ use App\Services\NightAudit\AuditReadiness;
 use App\Services\NightAudit\ReadinessItem;
 use App\Services\Reservations\DashboardStays;
 use Carbon\CarbonImmutable;
-use Laravel\Pennant\Feature;
 
 class DashboardTodo
 {
@@ -89,7 +89,7 @@ class DashboardTodo
             );
         }
 
-        if (Feature::for($property)->active(Boats::class)) {
+        if (Transportation::allows($property, TransportMode::Boat)) {
             foreach ($this->missingBoats->forDate($property, $date)->groupBy('reservation_id') as $reservationId => $group) {
                 $unit = $group->first();
                 $rows[] = new DashboardTodoRowData(

@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Reservations;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -23,7 +23,7 @@ class BoatSeatsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'direction' => ['required', Rule::enum(BoatDirection::class)],
+            'direction' => ['required', Rule::enum(TransportDirection::class)],
             'date' => ['required', 'date_format:Y-m-d'],
         ];
     }

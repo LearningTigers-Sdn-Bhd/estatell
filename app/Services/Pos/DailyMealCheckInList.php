@@ -7,8 +7,9 @@ use App\Data\Meals\MealInclusionData;
 use App\Data\Pos\MealCheckInListData;
 use App\Data\Pos\MealCheckInRow;
 use App\Enums\StayType;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\MealPeriod;
 use App\Models\MealRedemption;
 use App\Models\Property;
@@ -17,7 +18,6 @@ use App\Models\ReservationUnit;
 use App\Services\Meals\MealEntitlementResolver;
 use App\Services\Reservations\ReservationRoomBox;
 use Carbon\CarbonImmutable;
-use Laravel\Pennant\Feature;
 
 /**
  * The rooms entitled to one meal period on one date, with how many guests already checked in. It reads only and uses
@@ -112,7 +112,7 @@ class DailyMealCheckInList
         $inclusions = $unit->ratePlan->inclusions
             ->filter(fn (RatePlanInclusion $inclusion): bool => $inclusion->meal_period_id === $period->id)
             ->map(fn (RatePlanInclusion $inclusion): MealInclusionData => MealInclusionData::fromInclusion($inclusion));
-        $trim = Feature::for($unit->property)->active(Boats::class);
+        $trim = Transportation::allows($unit->property, TransportMode::Boat);
 
         $entitlements = $this->resolver->resolve(
             CarbonImmutable::parse($unit->arrival_date->toDateString()),

@@ -2,14 +2,19 @@
 
 namespace App\Data\Transfers;
 
-use App\Enums\TransferDirection;
-use App\Enums\TransferMode;
-use App\Models\UnitTransfer;
+use App\Enums\TransportChargeType;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
+use App\Models\TransportCrewMember;
+use App\Models\UnitTransportLeg;
 use Spatie\LaravelData\Data;
 
 /**
- * One transfer on the run sheet. `guest` is the booker's name, or null when the user may not see guests. Load the
- * transfer with `transferRoute` and `reservationUnit.reservation.booker`.
+ * One transfer on the run sheet. `runId` is its stored van run, null when it has no van or driver. `guest` is the lead
+ * guest (the unit's primary guest, else its first guest, else the booker: the manifest rule), or null when the user may
+ * not see guests. `unit` is the room number or bed of the night the direction needs, else the room type. Load the
+ * transfer with `transportRoute`, `transportRun.crew` and the unit with `reservation.booker`, `roomType` and
+ * `guests.guest`.
  */
 class TransferRunRowData extends Data
 {
@@ -18,44 +23,57 @@ class TransferRunRowData extends Data
         public int $reservationId,
         public string $reference,
         public ?string $guest,
-        public TransferDirection $direction,
+        public TransportDirection $direction,
         public string $directionLabel,
-        public TransferMode $mode,
+        public TransportChargeType $mode,
         public string $modeLabel,
         public string $routeName,
         public string $place,
         public ?int $minutes,
         public string $pickupTime,
+        public string $unit,
+        public int $adults,
+        public int $children,
         public int $pax,
+        public ?int $bags,
+        public bool $ticked,
         public ?string $flightNumber,
         public ?string $note,
+        public ?int $runId,
         public ?int $vehicleId,
         public ?int $driverId,
     ) {}
 
-    public static function fromModel(UnitTransfer $transfer, bool $canViewGuest): self
+    public static function fromModel(UnitTransportLeg $transfer, ?string $room, bool $canViewGuest): self
     {
         $unit = $transfer->reservationUnit;
-        $route = $transfer->transferRoute;
+        $occupant = ($unit->guests->firstWhere('is_primary', true) ?? $unit->guests->first())->guest ?? $unit->reservation->booker;
+        $route = $transfer->transportRoute;
 
         return new self(
             id: $transfer->id,
             reservationId: $unit->reservation_id,
             reference: $unit->reservation->reference,
-            guest: $canViewGuest ? $unit->reservation->booker->full_name : null,
+            guest: $canViewGuest ? $occupant->full_name : null,
             direction: $transfer->direction,
-            directionLabel: $transfer->direction->label(),
-            mode: $transfer->mode,
-            modeLabel: $transfer->mode->label(),
+            directionLabel: $transfer->direction->label(TransportMode::Road),
+            mode: $transfer->charge_type,
+            modeLabel: $transfer->charge_type->label($transfer->mode),
             routeName: $route->name,
             place: $route->place,
             minutes: $route->minutes,
             pickupTime: substr($transfer->pickup_time, 0, 5),
+            unit: $room ?? $unit->roomType->name,
+            adults: $unit->adults,
+            children: $unit->children,
             pax: $unit->adults + $unit->children,
+            bags: $transfer->bags,
+            ticked: $transfer->ticked_at !== null,
             flightNumber: $transfer->flight_number,
             note: $transfer->note,
-            vehicleId: $transfer->transfer_vehicle_id,
-            driverId: $transfer->transfer_driver_id,
+            runId: $transfer->transport_run_id,
+            vehicleId: $transfer->transportRun?->vehicle_id,
+            driverId: $transfer->transportRun?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id,
         );
     }
 }

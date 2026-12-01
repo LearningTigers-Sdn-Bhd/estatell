@@ -43,7 +43,7 @@ The Meal counts report ([core reports](../22-reports/01-core-reports.md#built-me
 
 ## Arrival and departure times
 
-Only when the [Boats](../24-boats/02-boat-trips.md#meals) feature is on. `MealCounts` passes the unit's `arrival_time` and `departure_time`, and the resolver trims the first and last day:
+Only when the [Boats](../24-transportation/06-legs.md#meals) feature is on. `MealCounts` passes the unit's `arrival_time` and `departure_time`, and the resolver trims the first and last day:
 
 - **Arrival day:** a meal counts when `arrival_time` is before the meal's `ends_at`.
 - **Departure day:** a meal counts when `departure_time` is after the meal's `starts_at`.

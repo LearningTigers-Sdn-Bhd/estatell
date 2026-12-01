@@ -25,7 +25,7 @@ Each charge item **owns one charge transaction code**. The code gives the item i
 ## Enums
 
 - `ChargingUnit`: PerItem, PerNight, PerStay, PerGuestNight, PerGuest.
-- Item categories come from `TransactionCategory::chargeItemCases()`: FoodAndBeverage, Laundry, Minibar, Fee, Transport, Other. Transport marks a boat fare (see [Boat settings](../24-boats/01-boat-settings.md#fares-tab)).
+- Item categories come from `TransactionCategory::chargeItemCases()`: FoodAndBeverage, Laundry, Minibar, Fee, Transport, Other. Transport marks a boat fare (see [Boat settings](../24-transportation/04-fares.md#fares-tab)).
 
 ## Starter items
 
@@ -40,7 +40,7 @@ Each charge item **owns one charge transaction code**. The code gives the item i
 | Damage            | DAMAGE  | Other           |
 
 - Seeding again restores missing items and keeps property changes.
-- Staff can rename, price, reorder and deactivate starter items. The code and category of a starter item do not change.
+- Staff can rename, recode, price, reorder and deactivate starter items. The category of a starter item does not change, and its `system_key` stays ([Code rename](08-code-rename.md)).
 
 ## Lifecycle
 
@@ -81,7 +81,7 @@ A PerGuest or PerGuestNight item can charge children less than adults, by [age g
 
 - It needs a default amount (database CHECK). With **Enter when charging** the switch is disabled: "Set a fixed price first."
 - Turning it on or off never changes existing bookings.
-- On a fare that any boat departure uses, the switch is disabled with "Added by boat trips", because the boat trip adds it, and the request refuses `auto_add` on (see [Boat settings](../24-boats/01-boat-settings.md#on-the-charge-items-page)).
+- On a fare that any boat departure uses, the switch is disabled with "Added by boat trips", because the boat trip adds it, and the request refuses `auto_add` on (see [Boat settings](../24-transportation/04-fares.md#on-the-charge-items-page)).
 - Where it applies is in [Add-ons](../12-reservations/04-add-ons.md#added-automatically).
 - **Also add to channel bookings** (`auto_add_channels`, default off) adds the item to OTA bookings too, for a fee the guest pays at the property, such as a jetty fee. It needs Add to every new booking (database CHECK): the switch is disabled until that is on, and turning that off turns it off. The list badge reads "Auto, channels too".
 
@@ -130,7 +130,7 @@ Taxes          The taxes multiselect
 - **Children** shows only when Charged is Per guest or Per guest per night. It reuses the rate plan Children control, so both look and behave the same.
 - **New bookings** disables its switch with "Set a fixed price first" while the price is Enter when charging.
 - **Taxes**: an item with no taxes shows a muted note "No taxes are added to this item."
-- A starter item keeps its code and category (read only), as today.
+- A starter item keeps its category (read only). Its code is editable like any other. The code field says "Past reports will show the new code."
 - Save writes everything in one transaction (`UpdateChargeItem`, which also syncs the child prices) and returns to the list.
 
 ## Quantity resolution

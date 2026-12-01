@@ -11,7 +11,8 @@ use App\Enums\PageOrientation;
 use App\Enums\PermissionEnum;
 use App\Enums\ReportKey;
 use App\Enums\TabbedReport;
-use App\Features\Boats;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reports\ReportFiltersRequest;
 use App\Models\Property;
@@ -20,7 +21,6 @@ use App\Services\Reports\ReportLayoutResolver;
 use App\Services\Reports\ReportPage;
 use Inertia\Inertia;
 use Inertia\Response;
-use Laravel\Pennant\Feature;
 use Spatie\LaravelData\PaginatedDataCollection;
 
 class GuestListController extends Controller
@@ -68,7 +68,7 @@ class GuestListController extends Controller
             'from' => $filters->from,
             'to' => $filters->to,
             'maxRangeDays' => $key->maxRangeDays(),
-            'boatNotSet' => $key->hasBoatNotSetFilter() && Feature::for($property)->active(Boats::class) ? $filters->boatNotSet : null,
+            'boatNotSet' => $key->hasBoatNotSetFilter() && Transportation::allows($property, TransportMode::Boat) ? $filters->boatNotSet : null,
             'currency' => CurrencyData::forProperty($property),
         ]);
     }

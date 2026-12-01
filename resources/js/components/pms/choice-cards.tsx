@@ -70,8 +70,20 @@ export function ChoiceCards({
                     <FieldLabel
                         key={choice.value}
                         htmlFor={`${id}-${choice.value}`}
+                        // A disabled card is dimmed and shows it cannot be picked.
+                        className={cn(
+                            (disabled || choice.disabled) &&
+                                'cursor-not-allowed *:cursor-not-allowed',
+                        )}
                     >
-                        <Field orientation="horizontal" className="items-start">
+                        <Field
+                            orientation="horizontal"
+                            className={cn(
+                                'items-start',
+                                (disabled || choice.disabled) && 'opacity-50',
+                            )}
+                            data-disabled={disabled || choice.disabled}
+                        >
                             <RadioGroupItem
                                 id={`${id}-${choice.value}`}
                                 value={choice.value}

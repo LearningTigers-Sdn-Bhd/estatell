@@ -4,10 +4,11 @@ namespace App\Services\Reservations;
 
 use App\Data\Reservations\ReservationActivityData;
 use App\Enums\BillingMode;
-use App\Enums\BoatDirection;
-use App\Enums\BoatMode;
 use App\Enums\CollectedTaxesPayer;
 use App\Enums\RemarkKind;
+use App\Enums\TransportChargeType;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\ChargeItem;
 use App\Models\Guest;
 use App\Models\MarketSegment;
@@ -16,6 +17,7 @@ use App\Models\RoomType;
 use App\Models\User;
 use App\Services\Platform\HotelFacingCauser;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Spatie\Activitylog\Models\Activity;
@@ -132,13 +134,17 @@ class ReservationActivityLog
                 'amount' => data_get($properties->get('nights', []), '0.new_amount'),
             ]),
             'reservation.boat_trip_set' => $this->boatTripSetText($properties),
+            'reservation.transport_leg_set' => $properties->get('mode') === TransportMode::Boat->value ? $this->boatTripSetText($properties) : (string) $activity->description,
             'reservation.boat_trip_ticked' => $properties->get('ticked')
-                ? __(':direction: ticked on the manifest.', ['direction' => BoatDirection::from((string) $properties->get('direction'))->label()])
-                : __(':direction: tick removed on the manifest.', ['direction' => BoatDirection::from((string) $properties->get('direction'))->label()]),
+                ? __(':direction: ticked on the manifest.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat)])
+                : __(':direction: tick removed on the manifest.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat)]),
+            'reservation.transfer_ticked' => $properties->get('ticked')
+                ? __(':direction: ticked on the Transfers page.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Road)])
+                : __(':direction: tick removed on the Transfers page.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Road)]),
             'reservation.boat_trip_moved' => $properties->get('boat') === null
-                ? __(':direction: moved to the :time boat.', ['direction' => BoatDirection::from((string) $properties->get('direction'))->label(), 'time' => $properties->get('boat_time')])
-                : __(':direction: moved to :boat (:time).', ['direction' => BoatDirection::from((string) $properties->get('direction'))->label(), 'boat' => $properties->get('boat'), 'time' => $properties->get('boat_time')]),
-            'reservation.boat_trip_cleared' => __(':direction: not set.', ['direction' => BoatDirection::from((string) $properties->get('direction'))->label()]),
+                ? __(':direction: moved to the :time boat.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat), 'time' => $properties->get('boat_time')])
+                : __(':direction: moved to :boat (:time).', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat), 'boat' => $properties->get('boat'), 'time' => $properties->get('boat_time')]),
+            'reservation.boat_trip_cleared' => __(':direction: not set.', ['direction' => TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat)]),
             default => (string) $activity->description,
         };
 
@@ -162,22 +168,25 @@ class ReservationActivityLog
 
     /**
      * "Boat in: Scheduled boat 09:00 (Kuala Besut jetty)." for a scheduled trip, "Boat out: Own boat 11:30." otherwise.
+     * Entries from before step 11 (`reservation.boat_trip_set`) stored the old boat mode as `mode`; later ones
+     * (`reservation.transport_leg_set`) store `charge_type`.
      *
      * @param  Collection<string, mixed>  $properties
      */
     private function boatTripSetText(Collection $properties): string
     {
-        $direction = BoatDirection::from((string) $properties->get('direction'))->label();
-        $mode = BoatMode::from((string) $properties->get('mode'));
+        $direction = TransportDirection::from((string) $properties->get('direction'))->label(TransportMode::Boat);
+        $type = TransportChargeType::fromStored((string) ($properties->get('charge_type') ?? $properties->get('mode'))) ?? TransportChargeType::Own;
+        $label = $type->label(TransportMode::Boat);
         $pickup = (string) $properties->get('pickup_point');
 
-        if ($mode->needsDeparture()) {
+        if ($type === TransportChargeType::PerPerson) {
             return $pickup === ''
-                ? __(':direction: :mode :time.', ['direction' => $direction, 'mode' => $mode->label(), 'time' => $properties->get('boat_time')])
-                : __(':direction: :mode :time (:pickup).', ['direction' => $direction, 'mode' => $mode->label(), 'time' => $properties->get('boat_time'), 'pickup' => $pickup]);
+                ? __(':direction: :mode :time.', ['direction' => $direction, 'mode' => $label, 'time' => $properties->get('boat_time')])
+                : __(':direction: :mode :time (:pickup).', ['direction' => $direction, 'mode' => $label, 'time' => $properties->get('boat_time'), 'pickup' => $pickup]);
         }
 
-        return __(':direction: :mode :time.', ['direction' => $direction, 'mode' => $mode->label(), 'time' => $properties->get('unit_time')]);
+        return __(':direction: :mode :time.', ['direction' => $direction, 'mode' => $label, 'time' => $properties->get('unit_time')]);
     }
 
     /**
@@ -263,6 +272,7 @@ class ReservationActivityLog
         }
 
         return $model::query()
+            ->withoutGlobalScope(SoftDeletingScope::class)
             ->where('property_id', $reservation->property_id)
             ->whereIn('id', $ids)
             ->pluck($column, 'id')

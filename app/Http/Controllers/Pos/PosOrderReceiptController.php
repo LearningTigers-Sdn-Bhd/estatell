@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pos;
 use App\Actions\EInvoice\SubmitPosWalkInEInvoice;
 use App\Actions\Pos\ChangePosPaymentMethod;
 use App\Actions\Pos\RefundPosOrder;
+use App\Actions\Pos\SendPosReceiptEmail;
 use App\Data\Pos\PosOrderData;
 use App\Data\Pos\PosOrderRowData;
 use App\Data\Pos\PosRefundLineInputData;
@@ -12,10 +13,12 @@ use App\Data\Property\CurrencyData;
 use App\Enums\PermissionEnum;
 use App\Enums\PosOrderStatus;
 use App\Enums\PosTenderType;
+use App\Features\EInvoicing;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Pos\Concerns\RespondsToPos;
 use App\Http\Requests\Pos\ChangePosPaymentRequest;
 use App\Http\Requests\Pos\RefundPosOrderRequest;
+use App\Http\Requests\Pos\SendPosReceiptEmailRequest;
 use App\Http\Requests\Pos\SubmitPosEInvoiceRequest;
 use App\Models\PosOrder;
 use App\Models\PosOrderFolioLink;
@@ -24,12 +27,15 @@ use App\Models\PosOrderPayment;
 use App\Models\PosOutlet;
 use App\Models\Property;
 use App\Services\Pos\PosFinanceSummary;
+use App\Services\Pos\PosRefundsNeedingEInvoiceNote;
+use App\Services\Pos\UnappliedPosPayments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Pennant\Feature;
 use Spatie\LaravelData\PaginatedDataCollection;
 
 /**
@@ -55,6 +61,11 @@ class PosOrderReceiptController extends Controller
         return Inertia::render('finance/pos-orders/index', [
             'currency' => CurrencyData::forProperty($property),
             'summary' => $summary,
+            'unapplied' => app(UnappliedPosPayments::class)->for($property),
+            'canResolveUnapplied' => $request->user()->can(PermissionEnum::PosRefund->value),
+            'refundNotes' => app(PosRefundsNeedingEInvoiceNote::class)->for($property),
+            'canRecordRefundNotes' => $request->user()->can(PermissionEnum::EInvoiceManage->value) && Feature::for($property)->active(EInvoicing::class),
+            'canViewEInvoices' => $request->user()->can(PermissionEnum::EInvoiceView->value) && Feature::for($property)->active(EInvoicing::class),
             'orders' => PosOrderRowData::collect($orders->through(PosOrderRowData::fromModel(...)), PaginatedDataCollection::class),
             'outlets' => PosOutlet::query()->where('property_id', $property->id)->where('pos_enabled', true)->orderBy('name')->get(['id', 'name']),
             'filters' => $request->only(['outlet', 'status', 'from', 'to', 'q']),
@@ -90,9 +101,24 @@ class PosOrderReceiptController extends Controller
         return response()->json(['order' => PosOrderData::fromModel($model)]);
     }
 
+    public function emailReceipt(SendPosReceiptEmailRequest $request, Property $property, int $order, SendPosReceiptEmail $sendPosReceiptEmail): RedirectResponse
+    {
+        $model = PosOrder::query()->where('property_id', $property->id)->findOrFail($order);
+        $result = $sendPosReceiptEmail($request->user(), $property, $model, (string) $request->validated('email'));
+        $this->toast($result->refusal, __('Receipt sent by email.'));
+
+        return back();
+    }
+
     public function refund(RefundPosOrderRequest $request, Property $property, int $order, RefundPosOrder $refundPosOrder): RedirectResponse
     {
         $original = PosOrder::query()->where('property_id', $property->id)->findOrFail($order);
+        if ($original->outlet->require_dual_control) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('This outlet needs a second person to approve a refund. Refund it at the register with a manager PIN.')]);
+
+            return back();
+        }
+
         $lines = array_values(array_map(fn (array $row): PosRefundLineInputData => new PosRefundLineInputData((int) $row['order_line_id'], (int) $row['quantity'], (bool) ($row['return_stock'] ?? false), (bool) ($row['restore_meal_entitlement'] ?? false)), $request->validated('lines')));
         $result = $refundPosOrder($request->user(), $property, $original, $lines, (string) $request->validated('reason'), (string) ($request->validated('client_uuid') ?? Str::uuid()), $request->user());
         $this->toast($result->refusal, __('Refund recorded.'));

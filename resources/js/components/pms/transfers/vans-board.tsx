@@ -1,6 +1,8 @@
-import { Bus, TriangleAlert } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { Bus, Settings2, TriangleAlert } from 'lucide-react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { transferRuns } from '@/lib/transfer-runs';
 
@@ -11,16 +13,19 @@ type Driver = App.Data.Transfers.TransferDriverData;
 /**
  * The Vans view of the run sheet: one card per vehicle with its runs of the day (time, route, pax against seats,
  * driver), a warning when a run is over the seats or overlaps another run of the same van, and the transfers with no
- * van yet. Built from the run sheet rows; nothing is loaded. See docs/35-transfers/01-land-transfers.md#vans-board.
+ * van yet. Built from the run sheet rows; nothing is loaded. See docs/24-transportation/09-transfers-page.md#vans-board-tab.
  */
 export function VansBoard({
     rows,
     vehicles,
     drivers,
+    settingsUrl,
 }: {
     rows: Row[];
     vehicles: Vehicle[];
     drivers: Driver[];
+    /** Settings › Transportation › Vehicles, for staff who may manage settings. */
+    settingsUrl: string | null;
 }) {
     const runs = transferRuns(rows, vehicles);
     const unassigned = rows.filter((row) => row.vehicleId === null);
@@ -34,8 +39,19 @@ export function VansBoard({
         return (
             <EmptyState
                 icon={Bus}
-                title="No vehicles yet."
-                description="Add your vans in Settings › Transfers › Vehicles."
+                title="No vans yet"
+                description="Add your vans in Settings, Transportation, Vehicles."
+                action={
+                    settingsUrl ? (
+                        <Link
+                            href={settingsUrl}
+                            className={buttonVariants({ variant: 'outline' })}
+                        >
+                            <Settings2 data-icon="inline-start" />
+                            Open Vehicles settings
+                        </Link>
+                    ) : undefined
+                }
             />
         );
     }

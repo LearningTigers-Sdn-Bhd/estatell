@@ -7,14 +7,13 @@ use App\Data\Navigation\NavItemData;
 use App\Enums\PermissionEnum;
 use App\Features\AccountingIntegration;
 use App\Features\AiAssistant;
-use App\Features\Boats;
 use App\Features\BookingEngine;
 use App\Features\Concierge;
 use App\Features\DoorLocks;
 use App\Features\EInvoicing;
 use App\Features\Facilities;
 use App\Features\Kiosks;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\Notifications\GuestEmailText;
@@ -93,23 +92,23 @@ class SettingsNavigation
                     icon: 'chart-pie',
                     active: request()->routeIs('settings.market-segments.*'),
                 ) : null,
-                $user->can(PermissionEnum::SettingsManage->value) && Feature::for($property)->active(Boats::class) ? new NavItemData(
-                    title: __('Boats'),
-                    href: route('settings.boats', ['property' => $property->code], absolute: false),
+                $user->can(PermissionEnum::SettingsManage->value) && Transportation::modes($property) !== [] ? new NavItemData(
+                    title: __('Transportation'),
+                    href: route('settings.transportation', ['property' => $property->code], absolute: false),
                     icon: 'ship',
-                    active: request()->routeIs('settings.boats', 'settings.boats.*'),
-                ) : null,
-                $user->can(PermissionEnum::SettingsManage->value) && Feature::for($property)->active(Transfers::class) ? new NavItemData(
-                    title: __('Transfers'),
-                    href: route('settings.transfers', ['property' => $property->code], absolute: false),
-                    icon: 'bus',
-                    active: request()->routeIs('settings.transfers', 'settings.transfers.*'),
+                    active: request()->routeIs('settings.transportation', 'settings.transportation.*', 'settings.boats', 'settings.boats.*', 'settings.transfers', 'settings.transfers.*'),
                 ) : null,
                 $user->can(PermissionEnum::SettingsManage->value) && Feature::for($property)->active(Facilities::class) ? new NavItemData(
                     title: __('Facilities'),
                     href: route('settings.facilities.index', ['property' => $property->code], absolute: false),
                     icon: 'tent',
                     active: request()->routeIs('settings.facilities.*'),
+                ) : null,
+                $user->can(PermissionEnum::SettingsManage->value) && Feature::for($property)->active(Facilities::class) ? new NavItemData(
+                    title: __('Activities'),
+                    href: route('settings.activities.index', ['property' => $property->code], absolute: false),
+                    icon: 'map',
+                    active: request()->routeIs('settings.activities.*'),
                 ) : null,
                 $user->can(PermissionEnum::SettingsManage->value) && Feature::for($property)->active(AiAssistant::class) ? new NavItemData(
                     title: __('AI assistant'),

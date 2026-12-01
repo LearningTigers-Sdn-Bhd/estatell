@@ -6,6 +6,8 @@ use App\Actions\Folio\CreateFolio;
 use App\Actions\Folio\PostPrecalculatedCharge;
 use App\Data\Pos\PosTenderInputData;
 use App\Enums\DocumentType;
+use App\Enums\PosDynamicQrStatus;
+use App\Enums\PosKitchenStatus;
 use App\Enums\PosOrderStatus;
 use App\Enums\PosPaymentDirection;
 use App\Enums\PosPaymentStatus;
@@ -15,11 +17,13 @@ use App\Enums\PosTenderType;
 use App\Enums\UnitStatus;
 use App\Features\Pos;
 use App\Models\Folio;
+use App\Models\PosDynamicQr;
 use App\Models\PosOrder;
 use App\Models\PosOrderFolioLink;
 use App\Models\PosOrderLine;
 use App\Models\PosOrderPayment;
 use App\Models\PosOutletPaymentMethod;
+use App\Models\PosPromotion;
 use App\Models\PosRegister;
 use App\Models\PosShift;
 use App\Models\Property;
@@ -74,6 +78,7 @@ class SettlePosOrder
         private PostPrecalculatedCharge $postPrecalculatedCharge,
         private RedeemMeal $redeemMeal,
         private BumpCfdVersion $bumpCfdVersion,
+        private AlertUnappliedPosPayments $alertUnapplied,
     ) {}
 
     /**
@@ -83,6 +88,21 @@ class SettlePosOrder
     {
         try {
             $result = DB::transaction(fn (): PosActionResult => $this->settle($actor, $property, $order, $tenders, $guestSigned, $mealConfirmed, $limitApprover));
+
+            // The refusal wrote nothing, so price the check again here and the register shows what is now due.
+            if ($result->refusal === 'promo_limit_reached_repriced') {
+                DB::transaction(function () use ($property, $order): void {
+                    $open = PosOrder::query()->where('property_id', $property->id)->where('status', PosOrderStatus::Open->value)->lockForUpdate()->find($order->id);
+
+                    if ($open !== null) {
+                        ($this->recalculate)($open);
+                    }
+                });
+            }
+
+            if (! $result->isRefused() && ! $result->replayed && $result->model instanceof PosOrder) {
+                ($this->alertUnapplied)($result->model, 'duitnow');
+            }
 
             if (! $result->isRefused() && $result->model instanceof PosOrder) {
                 $registerId = $result->model->shift?->pos_register_id;
@@ -136,13 +156,26 @@ class SettlePosOrder
             return PosActionResult::refused('shift_not_open');
         }
 
+        // Locked until this sale commits, so two checks cannot both take the last use of a promotion.
+        $promotionIds = $order->discounts()->whereNotNull('pos_promotion_id')->pluck('pos_promotion_id')->all();
+
+        if (PosPromotion::query()->where('property_id', $property->id)->whereIn('id', $promotionIds)->orderBy('id')->lockForUpdate()->get()
+            ->contains(fn (PosPromotion $promotion): bool => $promotion->usage_limit !== null && $promotion->usage_count >= $promotion->usage_limit)) {
+            return PosActionResult::refused('promo_limit_reached_repriced');
+        }
+
         $priced = ($this->recalculate)($order);
 
         if ($priced->isRefused()) {
             return PosActionResult::refused((string) $priced->refusal);
         }
 
-        ($this->fireOrderLines)($actor, $property, $order);
+        if ($order->pay_first_qr_session_id === null) {
+            // A held course is paid for, so it must reach the kitchen too.
+            $order->lines()->where('kitchen_status', PosKitchenStatus::Held->value)->update(['kitchen_status' => PosKitchenStatus::Draft->value]);
+            ($this->fireOrderLines)($actor, $property, $order);
+        }
+
         $order->refresh();
 
         $outlet = $order->outlet;
@@ -181,10 +214,25 @@ class SettlePosOrder
             'settled_at' => now(),
             'closed_by_user_id' => $actor->id,
             'rounding_adjustment' => array_reduce($payments, fn (BigDecimal $sum, array $row): BigDecimal => $sum->plus($row['payment']->rounding_adjustment), BigDecimal::zero())->toScale(2)->__toString(),
+            'tip_amount' => array_reduce($payments, fn (BigDecimal $sum, array $row): BigDecimal => $sum->plus($row['payment']->tip_amount), BigDecimal::zero())->toScale(2)->__toString(),
             'folio_posted_amount' => $folioPosted->toScale(2)->__toString(),
             'settled_on_folio' => $grandTotal->isPositive() && $folioPosted->isEqualTo($grandTotal),
             'receipt_claim_token' => Str::random(32),
         ])->save();
+
+        if ($order->pay_first_qr_session_id !== null) {
+            $fired = ($this->fireOrderLines)($actor, $property, $order, afterSettlement: true);
+
+            if ($fired->isRefused()) {
+                throw new PosRefusedException((string) $fired->refusal);
+            }
+        }
+
+        $promoIds = $order->discounts()->whereNotNull('pos_promotion_id')->pluck('pos_promotion_id')->unique()->all();
+
+        if ($promoIds !== []) {
+            PosPromotion::query()->where('property_id', $property->id)->whereIn('id', $promoIds)->increment('usage_count');
+        }
 
         if ($order->pos_table_id !== null) {
             ($this->revokeTableQrSessions)($property->id, $order->pos_table_id);
@@ -247,6 +295,12 @@ class SettlePosOrder
         $rows = [];
         $adjusted = false;
 
+        $paidDynamicQrs = PosDynamicQr::query()
+            ->where('pos_order_id', $order->id)
+            ->where('status', PosDynamicQrStatus::Paid->value)
+            ->get();
+        $consumedQrIds = [];
+
         foreach ($tenders as $index => $tender) {
             $payment = new PosOrderPayment;
             $payment->property_id = $order->property_id;
@@ -256,12 +310,41 @@ class SettlePosOrder
             $payment->tender_type = $tender->tenderType;
             $payment->reconciliation_status = PosReconciliationStatus::Verified;
             $payment->amount = BigDecimal::of($tender->amount)->toScale(2)->__toString();
+            $tip = '0.00';
+
+            if ($tender->tipAmount !== null && trim($tender->tipAmount) !== '' && $tender->tenderType !== PosTenderType::RoomCharge) {
+                if (preg_match('/^\d{1,10}(\.\d{1,2})?$/', trim($tender->tipAmount)) !== 1) {
+                    throw new PosRefusedException('tip_invalid');
+                }
+
+                $tip = BigDecimal::of(trim($tender->tipAmount))->toScale(2)->__toString();
+            }
+
+            $payment->tip_amount = $tip;
             $payment->rounding_adjustment = '0.00';
             $payment->status = PosPaymentStatus::Captured;
             $payment->acted_by_user_id = $actor->id;
             $payment->reference = $tender->reference;
             $payment->paid_at = now();
             $unit = null;
+
+            if ($tender->tenderType === PosTenderType::DuitNowQr) {
+                $matchedQr = $paidDynamicQrs->first(function (PosDynamicQr $qr) use ($payment, $consumedQrIds): bool {
+                    if (in_array($qr->id, $consumedQrIds, true)) {
+                        return false;
+                    }
+
+                    return $qr->amount === $payment->amount;
+                });
+
+                if ($matchedQr !== null) {
+                    $consumedQrIds[] = $matchedQr->id;
+                    $payment->reconciliation_status = PosReconciliationStatus::Verified;
+                    $payment->reference = $payment->reference ?: ($matchedQr->gateway_payment_id ?? $matchedQr->provider_qr_id);
+                } elseif ($outlet->dynamic_duitnow_enabled) {
+                    $payment->reconciliation_status = PosReconciliationStatus::PendingVerification;
+                }
+            }
 
             if ($tender->tenderType === PosTenderType::RoomCharge) {
                 $unit = $units->get($tender->reservationUnitId);
@@ -275,7 +358,8 @@ class SettlePosOrder
                 $payment->payment_method_id = $this->paymentMethodFor($outletId, $tender);
 
                 if ($tender->tenderType === PosTenderType::Cash) {
-                    $due = BigDecimal::of($payment->amount);
+                    // A cash tip stays in the drawer, so it is taken from the cash handed over.
+                    $due = BigDecimal::of($payment->amount)->plus($tip);
 
                     if (! $adjusted) {
                         $payment->rounding_adjustment = $adjustment;

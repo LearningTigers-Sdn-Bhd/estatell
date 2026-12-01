@@ -104,11 +104,12 @@ function play(screen: HTMLElement, onDone: () => void) {
 }
 
 export function WelcomeScreen() {
-    const [active, setActive] = useState(playsWelcome);
+    // Render the curtain before the hero's first paint and keep the hydration markup identical.
+    const [active, setActive] = useState(true);
     const screenRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        if (!active || !screenRef.current) {
+        if (!active || !screenRef.current || !playsWelcome()) {
             return;
         }
 
@@ -148,8 +149,9 @@ export function WelcomeScreen() {
     return (
         <div
             ref={screenRef}
+            data-welcome-screen
             aria-hidden="true"
-            className="dark fixed inset-0 z-50 grid place-items-center overflow-hidden text-foreground"
+            className="dark fixed inset-0 z-50 grid place-items-center overflow-hidden text-foreground motion-reduce:hidden"
         >
             {Object.entries(panels).map(([name, position]) => (
                 <div

@@ -29,6 +29,8 @@ class ChargeItemData extends Data
         public bool $needsChildPriceReview,
         public bool $active,
         public array $taxIds,
+        /** @var list<TransactionCodeVersionData> */
+        public array $codeHistory = [],
     ) {}
 
     public static function fromModel(ChargeItem $chargeItem): self
@@ -53,6 +55,7 @@ class ChargeItemData extends Data
                 ->map(fn (mixed $id): int => (int) $id)
                 ->sort()
                 ->all()),
+            codeHistory: TransactionCodeVersionData::historyOf($chargeItem->transactionCode),
         );
     }
 }

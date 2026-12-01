@@ -52,4 +52,24 @@ class PosTerminalDeviceController extends Controller
 
         return back();
     }
+
+    /** Takes a revoked till off the list. Nothing links to the row; the activity log keeps the history. */
+    public function destroy(Request $request, Property $property, int $device): RedirectResponse
+    {
+        $model = PosTerminalDevice::query()->where('property_id', $property->id)->findOrFail($device);
+
+        if ($model->revoked_at === null) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Revoke the terminal first, then delete it.')]);
+
+            return back();
+        }
+
+        activity()->performedOn($model)->causedBy($request->user())->event('pos.device_removed')
+            ->withProperties(['property_id' => $property->id, 'name' => $model->name])->log('POS terminal removed from the list');
+        $model->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Terminal deleted.')]);
+
+        return back();
+    }
 }

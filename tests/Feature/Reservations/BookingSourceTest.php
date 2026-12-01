@@ -61,8 +61,8 @@ test('the same name can be used in two properties', function () {
     expect(BookingSource::query()->where('name', 'Phone')->count())->toBe(2);
 });
 
-test('a source used by a reservation cannot be deleted', function () {
+test('a source used by a reservation cannot be removed from the database', function () {
     $reservation = Reservation::factory()->create();
 
-    expect(fn () => DB::transaction(fn () => $reservation->bookingSource->delete()))->toThrow(QueryException::class);
+    expect(fn () => DB::transaction(fn () => $reservation->bookingSource->forceDelete()))->toThrow(QueryException::class);
 });

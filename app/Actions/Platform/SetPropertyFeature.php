@@ -2,7 +2,6 @@
 
 namespace App\Actions\Platform;
 
-use App\Enums\LockProvider;
 use App\Enums\PlatformFeature;
 use App\Models\Property;
 use App\Models\User;
@@ -14,8 +13,9 @@ class SetPropertyFeature
     public function __construct(private OpenPosShifts $openPosShifts) {}
 
     /**
-     * Turn a feature on or off for one property and log the change. Does nothing when the value is unchanged. Door locks also
-     * takes the providers the property uses (`ttlock`, `elock`); none given means both. Other features ignore `$providers`.
+     * Turn a feature on or off for one property and log the change. Does nothing when the value is unchanged. A feature with
+     * parts (`PlatformFeature::choiceOptions()`) also takes the ticked parts in `$providers`: lock providers for Door locks
+     * (`ttlock`, `elock`), modes for Transportation (`boat`, `road`). None given means every part. Other features ignore it.
      * Native POS cannot be turned off while the property has an unclosed register shift (`open_pos_shifts_exist`): the
      * call returns that refusal code and changes nothing. Otherwise it returns null.
      *
@@ -31,7 +31,8 @@ class SetPropertyFeature
         $current = $features->value($feature->featureClass());
         $wasActive = $current !== false;
 
-        $value = $feature === PlatformFeature::DoorLocks ? $this->providerValue($providers) : true;
+        $options = $feature->choiceOptions();
+        $value = $options === null ? true : $this->choiceValue($options, $providers);
 
         if ($active) {
             if ($current === $value) {
@@ -54,22 +55,24 @@ class SetPropertyFeature
             ->performedOn($property)
             ->causedBy($admin)
             ->event($event)
-            ->withProperties(['feature' => $feature->value] + ($active && $feature === PlatformFeature::DoorLocks ? ['providers' => $value] : []))
+            ->withProperties(['feature' => $feature->value] + ($active && $options !== null ? ['providers' => $value] : []))
             ->log("{$feature->label()} {$verb}");
 
         return null;
     }
 
     /**
-     * The providers to store, in a fixed order, never empty: an unknown or empty choice means every provider.
+     * The parts to store, in option order, never empty: an unknown or empty choice means every part.
      *
+     * @param  list<array{value: string, label: string}>  $options
      * @param  list<string>|null  $providers
      * @return list<string>
      */
-    private function providerValue(?array $providers): array
+    private function choiceValue(array $options, ?array $providers): array
     {
-        $chosen = array_values(array_filter(LockProvider::cases(), fn (LockProvider $provider): bool => in_array($provider->value, $providers ?? [], true)));
+        $values = array_column($options, 'value');
+        $chosen = array_values(array_filter($values, fn (string $value): bool => in_array($value, $providers ?? [], true)));
 
-        return array_map(fn (LockProvider $provider): string => $provider->value, $chosen === [] ? LockProvider::cases() : $chosen);
+        return $chosen === [] ? $values : $chosen;
     }
 }

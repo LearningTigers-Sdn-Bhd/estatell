@@ -108,9 +108,11 @@ OTA rows come from the onboarding [OTA lists](../17-onboarding/02-wizard-steps.m
 - An OTA booking needs `external_reference`, whether staff type it in or [ingestion](../21-channels/05-booking-ingestion.md) creates it.
 - Ingestion puts each booking on the OTA row of its channel and creates the row when it is missing. Manual and automatic bookings for the same OTA share one row.
 - Renaming an OTA channel on the admin Channels page does not rename the property's source.
-- A source used by a booking is never deleted. Staff turn it off instead. An inactive source leaves the booking form and stays on its bookings and in the list filter.
+- **Delete** is a soft delete ([Soft delete](../soft-delete.md)), from the row's ⋯ menu with a confirm. It is off while a Confirmed or In house booking has the source (`BookingSourceUsage::isUsedByOpenBooking()`); staff turn such a source off instead. A deleted source leaves Settings and the booking form, stays on its bookings (`Reservation::bookingSource()` includes deleted rows), stays in the reservations and guests list filters while a booking has it, and frees its name. An inactive source leaves the booking form and stays on its bookings and in the list filter.
+- A deleted OTA source is not found by ingestion, so the next booking from that channel makes a new row.
 - The type and OTA channel of a source are locked once a booking uses it.
 - System rows cannot be renamed, turned off, reordered or deleted. Their badge can change.
+- Each row has a ⋯ menu with **Edit** and **Delete** (not on system rows). Delete opens an AlertDialog; the edit Dialog has no Delete.
 - Names are unique within a property, ignoring case.
 
 ## Settings page

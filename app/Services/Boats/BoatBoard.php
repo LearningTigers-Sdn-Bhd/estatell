@@ -8,12 +8,13 @@ use App\Data\Boats\BoatPickData;
 use App\Data\Boats\BoatSailingCrewData;
 use App\Data\Reports\BoatManifestRow;
 use App\Data\Reports\ReportFilters;
-use App\Enums\BoatDirection;
-use App\Enums\BoatMode;
-use App\Models\BoatCrewMember;
-use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
+use App\Enums\TransportChargeType;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
+use App\Models\TransportDeparture;
+use App\Models\TransportRun;
 use App\Services\Reports\BoatManifestReport;
 use Carbon\CarbonImmutable;
 
@@ -21,7 +22,7 @@ use Carbon\CarbonImmutable;
  * The groups of the Boats board for one date and direction: one per sailing in time order, then the charter trips, the own boat
  * trips, the boat jobs, then the units with no boat set. Charter, Own boat and Boat jobs always show, even empty, unless the date has no group at all
  * (the page then shows its empty state). Boat not set shows only with rows. It reads the same rows as the Boat manifest (`BoatManifestReport`) and the same
- * sailings (`DateSailings`). Reads only. See docs/24-boats/05-boats-board.md.
+ * sailings (`DateSailings`). Reads only. See docs/24-transportation/08-boat-trips-board.md.
  */
 class BoatBoard
 {
@@ -42,7 +43,7 @@ class BoatBoard
     {
         $both = in_array($direction, ['both', 'other'], true);
         $others = $direction === 'other';
-        $directions = $both ? [BoatDirection::Out, BoatDirection::In] : [BoatDirection::from($direction)];
+        $directions = $both ? [TransportDirection::Out, TransportDirection::In] : [TransportDirection::from($direction)];
         $rows = $this->manifest->rows($property, new ReportFilters(
             from: $date->toDateString(),
             to: $date->toDateString(),
@@ -63,7 +64,7 @@ class BoatBoard
         foreach ($rows as $row) {
             match (true) {
                 $row->not_set => $notSet[] = $row,
-                $row->sailing_key === null && $row->mode === BoatMode::Charter->value => $charter[] = $row,
+                $row->sailing_key === null && $row->mode === TransportChargeType::Private->value => $charter[] = $row,
                 $row->sailing_key === null => $own[] = $row,
                 default => $bySailing[$row->sailing_key][] = $row,
             };
@@ -107,9 +108,9 @@ class BoatBoard
         $jobs = $both ? $this->dateSailings->jobs($property, $date) : collect();
 
         if ($others || ($direction === 'both' && ($groups !== [] || $charter !== [] || $own !== [] || $notSet !== [] || $jobs->isNotEmpty()))) {
-            $groups[] = $this->plainGroup('charter', 'charter', BoatMode::Charter->label(), $charter);
-            $groups[] = $this->plainGroup('own', 'own', BoatMode::Own->label(), $own);
-            $groups[] = $this->plainGroup('jobs', 'jobs', __('Boat jobs'), [], array_values($jobs->map(fn (BoatSailing $job): BoatJobData => BoatJobData::fromModel($job))->all()));
+            $groups[] = $this->plainGroup('charter', 'charter', TransportChargeType::Private->label(TransportMode::Boat), $charter);
+            $groups[] = $this->plainGroup('own', 'own', TransportChargeType::Own->label(TransportMode::Boat), $own);
+            $groups[] = $this->plainGroup('jobs', 'jobs', __('Boat jobs'), [], array_values($jobs->map(fn (TransportRun $job): BoatJobData => BoatJobData::fromModel($job))->all()));
         }
 
         if ($notSet !== []) {
@@ -160,14 +161,14 @@ class BoatBoard
             ->merge($this->dateSailings->extras($property, $date))
             ->reject(fn (DateSailing $sailing): bool => $sailing->cancelled)
             ->map(fn (DateSailing $sailing): BoatSailingCrewData => BoatSailingCrewData::fromSailing($sailing));
-        $jobs = $this->dateSailings->jobs($property, $date)->map(fn (BoatSailing $job): BoatSailingCrewData => BoatSailingCrewData::fromJob($job));
+        $jobs = $this->dateSailings->jobs($property, $date)->map(fn (TransportRun $job): BoatSailingCrewData => BoatSailingCrewData::fromJob($job));
 
         return [...array_values($sailings->all()), ...array_values($jobs->all())];
     }
 
     public function hasDepartures(Property $property): bool
     {
-        return BoatDeparture::query()->where('property_id', $property->id)->exists();
+        return TransportDeparture::query()->where('property_id', $property->id)->exists();
     }
 
     /**
@@ -181,13 +182,13 @@ class BoatBoard
             key: $sailing->key(),
             kind: 'sailing',
             direction: $sailing->direction->value,
-            directionLabel: $sailing->direction->label(),
+            directionLabel: $sailing->direction->label(TransportMode::Boat),
             time: $sailing->leavesAt,
-            title: $sailing->direction->label().' '.$sailing->leavesAt,
+            title: $sailing->direction->label(TransportMode::Boat).' '.$sailing->leavesAt,
             times: $this->labels->times($sailing),
             boat: $this->labels->boat($sailing),
             inCharge: $sailing->inCharge()?->name,
-            assistants: array_values($sailing->assistants()->map(fn (BoatCrewMember $member): string => $member->name)->all()),
+            assistants: array_values($sailing->assistants()->map(fn (TransportCrewMember $member): string => $member->name)->all()),
             taken: $taken,
             seats: $sailing->seats,
             departureId: $sailing->departure?->id,
@@ -205,7 +206,7 @@ class BoatBoard
             timeChanged: $sailing->timeChanged,
             boatId: $sailing->boat?->id,
             inChargeId: $sailing->inCharge()?->id,
-            assistantIds: array_values($sailing->assistants()->map(fn (BoatCrewMember $member): int => $member->id)->all()),
+            assistantIds: array_values($sailing->assistants()->map(fn (TransportCrewMember $member): int => $member->id)->all()),
             rows: $rows,
         );
     }

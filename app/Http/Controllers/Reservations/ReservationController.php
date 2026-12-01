@@ -19,7 +19,6 @@ use App\Data\Reservations\ReservationUnitOptionData;
 use App\Data\Reservations\UnitTaxWaiverFormData;
 use App\Data\Shared\BadgeData;
 use App\Enums\BillingMode;
-use App\Enums\BoatDirection;
 use App\Enums\CollectedTaxesPayer;
 use App\Enums\Gender;
 use App\Enums\IdentityDocumentType;
@@ -35,14 +34,15 @@ use App\Enums\ReservationStatus;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
 use App\Enums\TransactionKind;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitAction;
 use App\Enums\UnitMovement;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
 use App\Features\DoorLocks;
 use App\Features\Facilities;
 use App\Features\Pos;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Models\ArInvoice;
 use App\Models\FolioLine;
@@ -55,7 +55,6 @@ use App\Models\Tax;
 use App\Models\UnitAddOn;
 use App\Models\UnitNight;
 use App\Models\User;
-use App\Services\Boats\BoatTripAccess;
 use App\Services\Boats\ReservationBoatSummary;
 use App\Services\BookingEngine\TestBookings;
 use App\Services\Catalogues\TaxWaivers;
@@ -93,8 +92,10 @@ use App\Services\Reservations\ReservationRoomBox;
 use App\Services\Reservations\ReservationUnitRows;
 use App\Services\Reservations\SalesPeople;
 use App\Services\Reservations\UnitActionMenu;
-use App\Services\Transfers\ReservationTransfers;
+use App\Services\Transportation\ReservationTransport;
+use App\Services\Transportation\TransportLegAccess;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -115,7 +116,7 @@ class ReservationController extends Controller
         $boxes = $roomBox->forReservations($page, (bool) $settings?->auto_assign_rooms);
         $repeats = array_flip($directory->repeatReservationIds($property, $page));
         $canViewGuest = $request->user()->can(PermissionEnum::GuestsView->value);
-        $boats = Feature::for($property)->active(Boats::class) ? $boatSummary->forReservations($page) : [];
+        $boats = Transportation::allows($property, TransportMode::Boat) ? $boatSummary->forReservations($page) : [];
         $counts = $directory->statusCounts($property, $request);
         $statuses = $directory->statuses($request);
 
@@ -169,7 +170,7 @@ class ReservationController extends Controller
 
             return [
                 'unit' => $data,
-                'unitRows' => $unitRows->rows($unitModels, $units, Feature::for($property)->active(Boats::class)),
+                'unitRows' => $unitRows->rows($unitModels, $units, Transportation::allows($property, TransportMode::Boat)),
                 'canChangePrice' => $request->user()->can(PermissionEnum::ReservationsChangePrice->value),
                 'doorPins' => $this->doorPins($request->user(), $property, $selected),
                 'keyCards' => $this->keyCards($request->user(), $property, $selected),
@@ -286,7 +287,7 @@ class ReservationController extends Controller
             $labels = collect($units)->mapWithKeys(fn (ReservationUnitOptionData $unit): array => [$unit->id => $unit->label]);
             $addOns = UnitAddOn::query()
                 ->whereIn('reservation_unit_id', $labels->keys()->all())
-                ->with(['chargeItem.transactionCode', 'ageGroup', 'folioLine', 'boatTripLinks.unitBoatTrip'])
+                ->with(['chargeItem.transactionCode', 'ageGroup', 'folioLine', 'legLinks.unitTransportLeg'])
                 ->orderBy('reservation_unit_id')
                 ->orderBy('service_date')
                 ->orderBy('id')
@@ -303,7 +304,7 @@ class ReservationController extends Controller
 
     /**
      * Reservation page, Facilities tab: the facility bookings, and what the Book facility Sheet needs.
-     * See docs/33-facilities/04-facility-bookings.md#reservation-facilities-tab.
+     * See docs/33-facilities/04-facility-bookings.md#reservation-activities--facilities-tab.
      */
     public function facilities(Request $request, Property $property, Reservation $reservation, ReservationFacilityBookings $facilityBookings): Response
     {
@@ -315,16 +316,27 @@ class ReservationController extends Controller
     }
 
     /**
-     * Reservation page, Transfers tab: a row per unit and direction, and the routes for the transfer Dialog.
-     * See docs/35-transfers/01-land-transfers.md#reservation-transfers-tab.
+     * Reservation page, Transport tab: a row per unit, mode and direction in travel order, and the routes for the leg
+     * Dialog. See docs/24-transportation/06-legs.md#transport-tab.
      */
-    public function transfers(Request $request, Property $property, Reservation $reservation, ReservationTransfers $reservationTransfers): Response
+    public function transport(Request $request, Property $property, Reservation $reservation, ReservationTransport $reservationTransport): Response
     {
-        return $this->renderTab($request->user(), $property, $reservation, 'transfers', function (array $units, EloquentCollection $models) use ($request, $property, $reservationTransfers): array {
+        return $this->renderTab($request->user(), $property, $reservation, 'transport', function (array $units, EloquentCollection $models) use ($request, $property, $reservationTransport): array {
             $labels = collect($units)->mapWithKeys(fn (ReservationUnitOptionData $unit): array => [$unit->id => $unit->label])->all();
 
-            return $reservationTransfers->tabProps($request->user(), $property, $models, $labels);
+            return [
+                ...$reservationTransport->tabProps($request->user(), $property, $models, $labels),
+                'boatSetup' => Transportation::allows($property, TransportMode::Boat)
+                    ? app(ReservationBoatSetup::class)->forUnits($models, $request->user()->can(PermissionEnum::ReservationsManage->value))
+                    : [],
+            ];
         });
+    }
+
+    /** The Transfers tab became the Transport tab in step 11; old links land there. */
+    public function redirectToTransport(Property $property, Reservation $reservation): RedirectResponse
+    {
+        return to_route('reservations.transport', [$property, $reservation]);
     }
 
     /**
@@ -400,10 +412,14 @@ class ReservationController extends Controller
     private function unitData(User $user, Property $property, Reservation $reservation, ReservationUnit $unit, ReservationActivityLog $activityLog, UnitActionMenu $actionMenu): ReservationUnitData
     {
         $unit->load(['ratePlan', 'childAges', 'guests.guest', 'nights' => fn ($nights) => $nights->orderBy('date'), 'nights.room', 'nights.bed', 'nights.ratePlan']);
-        $boatsOn = Feature::for($property)->active(Boats::class);
+        $boatsOn = Transportation::allows($property, TransportMode::Boat);
 
         if ($boatsOn) {
             $unit->loadMissing('boatTrips.boatDeparture');
+        }
+
+        if (Transportation::allows($property, TransportMode::Road)) {
+            $unit->loadMissing('transfers');
         }
 
         $override = $activityLog->priceOverride($reservation, $unit->id);
@@ -416,7 +432,7 @@ class ReservationController extends Controller
             ->map(intval(...))
             ->all());
 
-        $boatAccess = app(BoatTripAccess::class);
+        $legAccess = app(TransportLegAccess::class);
         $canManageBoats = $boatsOn && $user->can(PermissionEnum::ReservationsManage->value);
 
         return ReservationUnitData::fromModel(
@@ -427,8 +443,8 @@ class ReservationController extends Controller
             $actionMenu->for($user, $unit),
             $canChangePrice,
             $charged,
-            canSetBoatIn: $canManageBoats && $boatAccess->refusalFor($unit, BoatDirection::In) === null,
-            canSetBoatOut: $canManageBoats && $boatAccess->refusalFor($unit, BoatDirection::Out) === null,
+            canSetBoatIn: $canManageBoats && $legAccess->refusalFor($unit, TransportMode::Boat, TransportDirection::In) === null,
+            canSetBoatOut: $canManageBoats && $legAccess->refusalFor($unit, TransportMode::Boat, TransportDirection::Out) === null,
             hasPriceOverride: $override !== null,
             canChangeGuests: $user->can(PermissionEnum::ReservationsManage->value)
                 && in_array($unit->status, [UnitStatus::Confirmed, UnitStatus::CheckedIn], true)
@@ -511,7 +527,7 @@ class ReservationController extends Controller
      * list. Only the open tab's own data is read and sent. The form option lists are optional props, read when an
      * overlay opens.
      *
-     * @param  'units'|'guests'|'add-ons'|'facilities'|'transfers'|'folio'|'activity'  $tab
+     * @param  'units'|'guests'|'add-ons'|'facilities'|'transport'|'folio'|'activity'  $tab
      * @param  callable(list<ReservationUnitOptionData>, EloquentCollection<int, ReservationUnit>): array<string, mixed>  $tabProps
      */
     private function renderTab(User $user, Property $property, Reservation $reservation, string $tab, callable $tabProps): Response
@@ -521,7 +537,7 @@ class ReservationController extends Controller
         $reservation->setRelation('property', $property);
         $overview = app(ReservationOverview::class)->build($reservation, $canViewGuest);
         $options = app(ReservationFormOptions::class);
-        $hasBoats = Feature::for($property)->active(Boats::class);
+        $hasBoats = Transportation::allows($property, TransportMode::Boat);
         $canManage = $user->can(PermissionEnum::ReservationsManage->value);
 
         $money = ReservationMoneyData::fromSummary(app(BookingSummary::class)->for($property, $reservation));
@@ -545,7 +561,8 @@ class ReservationController extends Controller
             'singleUnit' => $tab === 'units' ? null : $this->singleUnitData($user, $property, $reservation, $overview['models']),
             'hasBoats' => $hasBoats,
             'hasFacilities' => Feature::for($property)->active(Facilities::class),
-            'hasTransfers' => Feature::for($property)->active(Transfers::class),
+            'hasTransfers' => Transportation::allows($property, TransportMode::Road),
+            'hasTransport' => Transportation::modes($property) !== [],
             'hasUnitToCheckIn' => $overview['models']->contains(fn ($unit): bool => $unit->status === UnitStatus::Confirmed),
             'canCancelReservation' => $user->can(PermissionEnum::ReservationsManage->value) && $overview['models']->contains(fn ($unit): bool => $unit->status === UnitStatus::Confirmed),
             'canWaiveFees' => $user->can(PermissionEnum::FrontDeskWaiveFees->value),

@@ -69,11 +69,15 @@ class MovePosOrderItems
             return PosActionResult::refused('order_not_open');
         }
 
+        if ($source->pay_first_qr_session_id !== null || $target->pay_first_qr_session_id !== null) {
+            return PosActionResult::refused('qr_check_awaiting_payment');
+        }
+
         if ($source->pos_outlet_id !== $target->pos_outlet_id) {
             return PosActionResult::refused('outlet_mismatch');
         }
 
-        if ($orders->contains(fn (PosOrder $order): bool => $order->discounts()->exists())) {
+        if ($orders->contains(fn (PosOrder $order): bool => $order->discounts()->whereNull('pos_promotion_id')->exists())) {
             return PosActionResult::refused('order_has_discounts');
         }
 

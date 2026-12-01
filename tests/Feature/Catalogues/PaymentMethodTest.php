@@ -124,7 +124,7 @@ test('the page loads the bounded catalogue and surcharge picker data', function 
             ->where('navigation.contexts.3.groups.3.items.2.active', true));
 });
 
-test('owners update payment settings and synchronize the transaction code name', function () {
+test('owners update payment settings and the code of a preset method', function () {
     $owner = User::factory()->owner()->create();
     $property = $owner->property;
     app(SeedTransactionCodes::class)($property, CountryProfiles::for('MY'));
@@ -150,7 +150,8 @@ test('owners update payment settings and synchronize the transaction code name',
         ->and($card->surcharge_value)->toBe('2.50')
         ->and($card->surcharge_charge_item_id)->toBe($chargeItem->id)
         ->and($card->transactionCode->name)->toBe('Front desk terminal')
-        ->and($card->transactionCode->code)->toBe('CARD')
+        ->and($card->transactionCode->code)->toBe('TERMINAL')
+        ->and($card->transactionCode->system_key)->not->toBeNull()
         ->and(Activity::query()->where('event', 'payment_method.updated')->count())->toBe(1);
 });
 

@@ -9,6 +9,7 @@ use App\Models\PropertyOtaCredential;
 use App\Models\Reservation;
 use App\Models\User;
 use Database\Seeders\OtaChannelSeeder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -43,7 +44,8 @@ function oldReservation(Property $property, string $source, ?string $channelName
 
 function sourceOf(int $reservationId): BookingSource
 {
-    return BookingSource::query()->findOrFail(DB::table('reservations')->where('id', $reservationId)->value('booking_source_id'));
+    // The old migration runs before booking sources had deleted_at.
+    return BookingSource::query()->withoutGlobalScope(SoftDeletingScope::class)->findOrFail(DB::table('reservations')->where('id', $reservationId)->value('booking_source_id'));
 }
 
 test('the migration maps every old source, creates the Direct row only where needed, and adds the defaults everywhere', function () {
@@ -71,9 +73,9 @@ test('the migration maps every old source, creates the Direct row only where nee
         ->and(sourceOf($portal)->type)->toBe(BookingSourceType::Company)
         ->and(sourceOf($direct)->name)->toBe('Direct')
         ->and(sourceOf($secondDirect)->id)->toBe(sourceOf($direct)->id)
-        ->and($property->bookingSources()->count())->toBe(6)
-        ->and($empty->bookingSources()->pluck('name')->all())->toContain('Phone', 'WhatsApp', 'Email', 'Company / Travel agent', 'Walk-in')
-        ->and($empty->bookingSources()->count())->toBe(5);
+        ->and($property->bookingSources()->withoutGlobalScope(SoftDeletingScope::class)->count())->toBe(6)
+        ->and($empty->bookingSources()->withoutGlobalScope(SoftDeletingScope::class)->pluck('name')->all())->toContain('Phone', 'WhatsApp', 'Email', 'Company / Travel agent', 'Walk-in')
+        ->and($empty->bookingSources()->withoutGlobalScope(SoftDeletingScope::class)->count())->toBe(5);
 });
 
 test('an old channel booking goes to the matching OTA source, a real channel, or Other', function () {
@@ -107,7 +109,7 @@ test('an old channel booking goes to the matching OTA source, a real channel, or
         ->and(sourceOf($unknown)->ota_channel_id)->toBe($other->id)
         ->and(sourceOf($blank)->name)->toBe('OTA')
         ->and(sourceOf($blank)->ota_channel_id)->toBe($other->id)
-        ->and($property->bookingSources()->where('type', BookingSourceType::Ota)->count())->toBe(5);
+        ->and($property->bookingSources()->withoutGlobalScope(SoftDeletingScope::class)->where('type', BookingSourceType::Ota)->count())->toBe(5);
 });
 
 test('down maps back from the source type', function () {

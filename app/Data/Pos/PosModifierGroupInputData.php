@@ -12,6 +12,7 @@ class PosModifierGroupInputData extends Data
     /**
      * @param  list<PosModifierOptionInputData>  $options
      * @param  list<int>  $itemIds
+     * @param  array<string, array{name?: string|null}>|null  $translations
      */
     public function __construct(
         public string $name,
@@ -23,5 +24,6 @@ class PosModifierGroupInputData extends Data
         public int $freeIncludedCount = 0,
         public int $sortOrder = 0,
         public bool $active = true,
+        public ?array $translations = null,
     ) {}
 }

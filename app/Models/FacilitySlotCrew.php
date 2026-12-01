@@ -37,15 +37,23 @@ class FacilitySlotCrew extends Model
         return $this->belongsTo(Facility::class);
     }
 
-    /** @return BelongsTo<FacilityGuide, $this> */
+    /**
+     * The guide, deleted or not: a deleted guide stays on its sessions.
+     *
+     * @return BelongsTo<FacilityGuide, $this>
+     */
     public function guide(): BelongsTo
     {
-        return $this->belongsTo(FacilityGuide::class, 'facility_guide_id');
+        return $this->belongsTo(FacilityGuide::class, 'facility_guide_id')->withTrashed();
     }
 
-    /** @return BelongsTo<FacilityBoat, $this> */
+    /**
+     * The boat, deleted or not: a deleted boat stays on its sessions.
+     *
+     * @return BelongsTo<FacilityBoat, $this>
+     */
     public function boat(): BelongsTo
     {
-        return $this->belongsTo(FacilityBoat::class, 'facility_boat_id');
+        return $this->belongsTo(FacilityBoat::class, 'facility_boat_id')->withTrashed();
     }
 }

@@ -23,10 +23,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $free_included_count
  * @property int $sort_order
  * @property bool $active
+ * @property array<string, array{name?: string|null}>|null $translations
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['name', 'min_select', 'max_select', 'max_per_option', 'free_included_count', 'sort_order', 'active'])]
+#[Fillable(['name', 'min_select', 'max_select', 'max_per_option', 'free_included_count', 'sort_order', 'active', 'translations'])]
 class PosModifierGroup extends Model
 {
     /** @use HasFactory<PosModifierGroupFactory> */
@@ -39,6 +40,7 @@ class PosModifierGroup extends Model
     {
         return [
             'active' => 'boolean',
+            'translations' => 'array',
         ];
     }
 

@@ -30,6 +30,10 @@ class FireOrderCourse
                 return PosActionResult::refused('order_not_open');
             }
 
+            if ($order->pay_first_qr_session_id !== null) {
+                return PosActionResult::refused('qr_check_awaiting_payment');
+            }
+
             $ids = array_values($order->lines()->where('kitchen_status', PosKitchenStatus::Held->value)->where('course_number', $course)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
 
             if ($ids === []) {

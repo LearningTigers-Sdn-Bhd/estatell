@@ -16,14 +16,14 @@ use App\Data\Portal\NewPortalLineData;
 use App\Data\Reservations\NewBookingData;
 use App\Data\Reservations\NewBookingGuestData;
 use App\Data\Reservations\NewUnitData;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\BillingMode;
 use App\Enums\BookingSourceType;
 use App\Enums\CompanyStatus;
 use App\Enums\FolioStatus;
 use App\Enums\FolioType;
 use App\Enums\SellUnit;
-use App\Features\Boats;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\BookingSource;
 use App\Models\ChargeItem;
 use App\Models\Company;
@@ -41,7 +41,6 @@ use App\Services\Rates\RestrictionCheck;
 use App\Services\Reservations\AutoAddOns;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
-use Laravel\Pennant\Feature;
 
 class CreatePortalReservation
 {
@@ -231,7 +230,7 @@ class CreatePortalReservation
     private function bookingData(Company $company, BookingSource $source, NewPortalBookingData $data, array $roomTypes): array
     {
         $addOns = $this->autoAddOns->forUnit($company->property);
-        $boatTrips = Feature::for($company->property)->active(Boats::class) ? $data->boatTrips : [];
+        $legs = array_values(array_filter($data->legs, fn (TransportLegData $leg): bool => Transportation::allows($company->property, $leg->mode)));
         $units = [];
         $lineOfUnit = [];
         $guests = [];
@@ -249,7 +248,7 @@ class CreatePortalReservation
                     childAges: $isBed ? [] : $line->childAges,
                     beds: $isBed ? max(1, $line->beds) : 1,
                     addOns: $addOns,
-                    boatTrips: $boatTrips,
+                    legs: $legs,
                 );
                 $lineOfUnit[] = $index;
             }
@@ -273,7 +272,6 @@ class CreatePortalReservation
             externalReference: filled($data->externalReference) ? trim((string) $data->externalReference) : null,
             groupName: filled($data->groupName) ? trim((string) $data->groupName) : null,
             companyId: $company->id,
-            transfers: Feature::for($company->property)->active(Transfers::class) ? $data->transfers : [],
         ), $lineOfUnit];
     }
 
@@ -316,6 +314,6 @@ class CreatePortalReservation
             $violations = $this->restrictionCheck->violations((int) $item->ratePlanId, (int) $item->roomTypeId, $data->arrivalDate, $data->departureDate);
         }
 
-        return PortalBookingResult::refused((string) $result->refusal, $line, $result->date, $violations, $result->guestIndex);
+        return PortalBookingResult::refused((string) $result->refusal, $line, $result->date, $violations, $result->guestIndex, leg: $result->leg);
     }
 }

@@ -9,10 +9,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * A bank account the property takes transfers into. Companies see the available ones in the portal, and documents print
- * them. See docs/06-catalogues/07-bank-accounts.md.
+ * them. Turned off, or soft deleted. See docs/06-catalogues/07-bank-accounts.md.
  *
  * @property int $id
  * @property int $property_id
@@ -24,12 +25,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $active
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  */
 #[Fillable(['bank_name', 'account_name', 'account_number', 'swift_code', 'position', 'active'])]
 class PropertyBankAccount extends Model
 {
     /** @use HasFactory<PropertyBankAccountFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     /** @return array<string, string> */
     protected function casts(): array

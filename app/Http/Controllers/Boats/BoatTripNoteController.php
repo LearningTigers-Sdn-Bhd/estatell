@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Boats;
 use App\Actions\Boats\SetBoatTripNote;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
  */
 class BoatTripNoteController extends Controller
 {
-    public function __invoke(Request $request, Property $property, UnitBoatTrip $trip, SetBoatTripNote $setNote): RedirectResponse
+    public function __invoke(Request $request, Property $property, UnitTransportLeg $trip, SetBoatTripNote $setNote): RedirectResponse
     {
         abort_unless($trip->property_id === $property->id, 404);
 

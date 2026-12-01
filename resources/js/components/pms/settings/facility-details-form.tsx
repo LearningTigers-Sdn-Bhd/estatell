@@ -8,6 +8,7 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { MoneyInput } from '@/components/pms/money-input';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
+import { CodeHistory } from '@/components/pms/code-history';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -26,7 +27,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { update } from '@/routes/settings/facilities';
+import { facilityKindRoutes } from '@/components/pms/settings/facility-kind';
 
 type Facility = App.Data.Facilities.FacilityData;
 type Tax = App.Data.Catalogues.ChargeItemTaxData;
@@ -117,6 +118,57 @@ export function BookedByFields({
 }
 
 /**
+ * Needs a guide and Needs a boat, shown only on an activity. Shared by the Add activity Sheet and the Details tab. See
+ * docs/33-facilities/07-activities.md#settings--activities.
+ */
+export function CrewNeedsFields({
+    needsGuide,
+    needsBoat,
+    onNeedsGuideChange,
+    onNeedsBoatChange,
+}: {
+    needsGuide: boolean;
+    needsBoat: boolean;
+    onNeedsGuideChange: (checked: boolean) => void;
+    onNeedsBoatChange: (checked: boolean) => void;
+}) {
+    return (
+        <>
+            <Field orientation="horizontal">
+                <Switch
+                    id="facility-needs-guide"
+                    checked={needsGuide}
+                    onCheckedChange={onNeedsGuideChange}
+                />
+                <FieldContent>
+                    <FieldLabel htmlFor="facility-needs-guide">
+                        Needs a guide
+                    </FieldLabel>
+                    <FieldDescription>
+                        Warn on the calendar when a booked session has no guide.
+                    </FieldDescription>
+                </FieldContent>
+            </Field>
+            <Field orientation="horizontal">
+                <Switch
+                    id="facility-needs-boat"
+                    checked={needsBoat}
+                    onCheckedChange={onNeedsBoatChange}
+                />
+                <FieldContent>
+                    <FieldLabel htmlFor="facility-needs-boat">
+                        Needs a boat
+                    </FieldLabel>
+                    <FieldDescription>
+                        Warn on the calendar when a booked session has no boat.
+                    </FieldDescription>
+                </FieldContent>
+            </Field>
+        </>
+    );
+}
+
+/**
  * The Details tab: every field of the facility and the taxes of its charge item, saved together. Available is the
  * switch in the page header.
  */
@@ -135,6 +187,7 @@ export function FacilityDetailsForm({
 }) {
     const form = useForm({
         name: facility.name,
+        code: facility.code,
         booked_by: facility.bookedBy as string,
         capacity: String(facility.capacity),
         charge_by_hand: facility.amount === null,
@@ -142,9 +195,13 @@ export function FacilityDetailsForm({
         rate_basis: facility.rateBasis as string,
         private_amount: facility.privateAmount ?? '',
         tax_ids: facility.taxIds.map(String),
+        needs_guide: facility.needsGuide,
+        needs_boat: facility.needsBoat,
     });
     const { data, errors, setData } = form;
     const guard = useUnsavedChanges(form.isDirty);
+
+    const { update } = facilityKindRoutes(facility.kind);
 
     const save = (onSaved?: () => void) => {
         form.put(update.url({ facility: facility.id }), {
@@ -187,6 +244,28 @@ export function FacilityDetailsForm({
                         <FieldError>{errors.name}</FieldError>
                     </Field>
 
+                    <Field data-invalid={!!errors.code}>
+                        <FieldLabel htmlFor="facility-code">Code</FieldLabel>
+                        <Input
+                            id="facility-code"
+                            maxLength={20}
+                            value={data.code}
+                            onChange={(event) =>
+                                setData(
+                                    'code',
+                                    event.target.value.toUpperCase(),
+                                )
+                            }
+                            aria-invalid={!!errors.code}
+                        />
+                        <FieldDescription>
+                            Used in reports and accounting exports. Past reports
+                            will show the new code.
+                        </FieldDescription>
+                        <FieldError>{errors.code}</FieldError>
+                        <CodeHistory history={facility.codeHistory} />
+                    </Field>
+
                     <div className="flex flex-col gap-5 md:col-span-2">
                         <BookedByFields
                             bookedByOptions={bookedByOptions}
@@ -200,6 +279,18 @@ export function FacilityDetailsForm({
                             }
                             errors={errors}
                         />
+                        {facility.kind === 'activity' && (
+                            <CrewNeedsFields
+                                needsGuide={data.needs_guide}
+                                needsBoat={data.needs_boat}
+                                onNeedsGuideChange={(checked) =>
+                                    setData('needs_guide', checked)
+                                }
+                                onNeedsBoatChange={(checked) =>
+                                    setData('needs_boat', checked)
+                                }
+                            />
+                        )}
                     </div>
 
                     <Field data-invalid={!!errors.default_amount}>

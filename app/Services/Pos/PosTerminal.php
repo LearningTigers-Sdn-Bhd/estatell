@@ -2,9 +2,12 @@
 
 namespace App\Services\Pos;
 
+use App\Enums\PermissionEnum;
 use App\Features\Pos;
 use App\Models\PosTerminalDevice;
 use App\Models\Property;
+use App\Models\User;
+use App\Services\Staff\StaffProperties;
 use Illuminate\Http\Request;
 use Laravel\Pennant\Feature;
 
@@ -33,6 +36,59 @@ class PosTerminal
             ->where('device_token_hash', hash('sha256', $token))
             ->active()
             ->first();
+    }
+
+    /**
+     * What the locked page shows beside the ways out: the till (only to someone at its property or who may remove it),
+     * whether to offer removal, and the password error of a failed try, which the error renderer would otherwise drop.
+     *
+     * @return array<string, mixed>
+     */
+    public function lockedPageProps(Request $request): array
+    {
+        $user = $request->user();
+        $device = $this->device($request);
+        $canRemove = $user !== null && $device !== null && $this->canRemove($user, $device);
+        $isStaffThere = $user !== null && $device !== null && in_array($device->property_id, app(StaffProperties::class)->activePropertyIds($user), true);
+
+        $props = [
+            'canRemove' => $canRemove,
+            'terminalName' => $canRemove || $isStaffThere ? $device->name : null,
+            'errors' => (object) array_map(fn (array $messages): string => $messages[0], $request->session()->get('errors')?->getBag('default')->getMessages() ?? []),
+        ];
+
+        // The till's own POS page is where its password exit works, whichever property the URL or the user names.
+        if ($isStaffThere) {
+            $props['leaveTerminalUrl'] = route('pos.index', ['property' => $device->property], absolute: false);
+        }
+
+        return $props;
+    }
+
+    /**
+     * Whether the user may unregister this till from the locked page: a platform admin, or active staff at its property
+     * who hold `pos.manage` there. A cashier's own password must not be enough to remove the shop's till.
+     */
+    public function canRemove(User $user, PosTerminalDevice $device): bool
+    {
+        if ($user->is_admin) {
+            return true;
+        }
+
+        if (! in_array($device->property_id, app(StaffProperties::class)->activePropertyIds($user), true)) {
+            return false;
+        }
+
+        $previousTeam = getPermissionsTeamId();
+        setPermissionsTeamId($device->property_id);
+        $user->unsetRelation('roles')->unsetRelation('permissions');
+
+        try {
+            return $user->checkPermissionTo(PermissionEnum::PosManage->value);
+        } finally {
+            setPermissionsTeamId($previousTeam);
+            $user->unsetRelation('roles')->unsetRelation('permissions');
+        }
     }
 
     public function isLocked(Request $request, ?Property $property = null): bool

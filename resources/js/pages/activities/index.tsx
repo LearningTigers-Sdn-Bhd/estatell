@@ -1,82 +1,122 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, ListChecks, Tent } from 'lucide-react';
+import { Head, router } from '@inertiajs/react';
+import {
+    CalendarDays,
+    CalendarRange,
+    ChevronLeft,
+    ChevronRight,
+    Tent,
+} from 'lucide-react';
+import { useState } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EmptyState } from '@/components/pms/empty-state';
-import { EnumSelect } from '@/components/pms/enum-select';
-import type { EnumOption } from '@/components/pms/enum-select';
-import { PageHeader } from '@/components/pms/page-header';
-import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { knownHidden } from '@/components/pms/facility-filter';
+import { FacilityFilterField } from '@/components/pms/facility-filter-field';
+import { ActivityDayTable } from '@/components/pms/facilities/activity-day-table';
+import { useHiddenActivities } from '@/components/pms/facilities/activity-filter';
+import { ActivitySessionSheet } from '@/components/pms/facilities/activity-session-sheet';
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+    sessionSummary,
+    shiftDay,
+} from '@/components/pms/facilities/activity-week';
+import { ActivityWeekGrid } from '@/components/pms/facilities/activity-week-grid';
+import { TimelineBookFacility } from '@/components/pms/facilities/timeline-book-facility';
+import type { TimelineBookingCell } from '@/components/pms/facilities/timeline-book-facility';
+import { PageHeader } from '@/components/pms/page-header';
+import { Button } from '@/components/ui/button';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { assign, index } from '@/routes/activities';
-import { facilityBookings } from '@/routes/reports';
 
 type Slot = App.Data.Facilities.ActivitySlotData;
 type Guide = App.Data.Facilities.FacilityGuideData;
 type Boat = App.Data.Facilities.FacilityBoatData;
-
-/** The Select value for "Not set". */
-const NOT_SET = '';
-
-/** A `Y-m-d` date moved by whole days, in UTC so it never shifts. */
-function shiftDay(date: string, days: number): string {
-    const value = new Date(`${date}T00:00:00Z`);
-    value.setUTCDate(value.getUTCDate() + days);
-
-    return value.toISOString().slice(0, 10);
-}
-
-/** The available items, plus the one already picked when it has since been turned off. */
-function pickOptions(
-    items: { id: number; label: string; active: boolean }[],
-    pickedId: number | null,
-): EnumOption[] {
-    return [
-        { value: NOT_SET, label: 'Not set' },
-        ...items
-            .filter((item) => item.active || item.id === pickedId)
-            .map((item) => ({ value: String(item.id), label: item.label })),
-    ];
-}
+type Session = App.Data.Facilities.ActivitySessionData;
+type View = 'day' | 'week';
 
 const slotKey = (slot: Slot) =>
-    `${slot.facilityId}|${slot.startsAt}|${slot.endsAt}`;
+    `${slot.date}|${slot.facilityId}|${slot.startsAt}|${slot.endsAt}`;
+
+/** The `?session=` key of a slot: `{facility id}.{Y-m-d}.{H:i}-{H:i}`. */
+const sessionKeyOf = (slot: Slot) =>
+    `${slot.facilityId}.${slot.date}.${slot.startsAt}-${slot.endsAt}`;
+
+/** The page's URL: Week is the default and leaves `view` out. */
+const pageUrl = (date: string, view: View, session?: string | null) =>
+    index.url(undefined, {
+        query: {
+            date,
+            ...(view === 'day' ? { view } : {}),
+            ...(session ? { session } : {}),
+        },
+    });
+
+/** "30 Nov – 6 Dec 2026" for a week. */
+function weekLabel(from: string, to: string): string {
+    const format = (date: string, options: Intl.DateTimeFormatOptions) =>
+        new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
+            ...options,
+            timeZone: 'UTC',
+        });
+
+    return `${format(from, { day: 'numeric', month: 'short' })} – ${format(to, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+}
 
 /**
- * Front desk › Activities: every activity session of one date, by facility and start time, with the places booked and
- * the guide and boat of each. Participants opens the Facility bookings report (the participant list) for the facility
- * and date. See docs/33-facilities/06-guides-and-boats.md#activities-run-sheet.
+ * Front desk › Overview › Activity Calendar: the activity sessions of one week, as a Week board of cards (the default)
+ * or the Day table of one date. The server sends the whole week, so switching views, or days inside the week, is a
+ * client-side visit; moving to another week asks the server. A card or the Day view's list button opens the Session
+ * Sheet, kept in the URL as `?session=`. The activity filter hides activities in both views, remembered in this
+ * browser. See docs/33-facilities/07-activities.md#activity-calendar.
  */
-export default function ActivitiesIndex({
+export default function ActivityCalendar({
     date,
+    view,
+    from,
+    to,
     today,
+    weekendDays,
     slots,
+    activities,
     canAssign,
     canViewList,
+    canViewReservations,
+    canViewEvents,
+    canManageEvents,
+    currency,
     guides,
     boats,
+    sessionKey,
+    session,
 }: {
     date: string;
+    view: View;
+    from: string;
+    to: string;
     today: string;
+    weekendDays: number[];
     slots: Slot[];
+    activities: App.Data.Facilities.FacilityFilterOptionData[];
     canAssign: boolean;
     canViewList: boolean;
+    canViewReservations: boolean;
+    canViewEvents: boolean;
+    canManageEvents: boolean;
+    currency: App.Data.Property.CurrencyData | null;
     guides: Guide[];
     boats: Boat[];
+    sessionKey: string | null;
+    session: Session | null;
 }) {
-    const visit = (next: string) =>
-        router.get(
-            index.url(undefined, { query: { date: next } }),
-            {},
-            { preserveScroll: true },
-        );
+    const [openKey, setOpenKey] = useState<string | null>(sessionKey);
+    const openSlot =
+        openKey === null
+            ? null
+            : (slots.find((slot) => sessionKeyOf(slot) === openKey) ?? null);
+    // The sheet opens at once; until the server answers for this key, the `session` prop is null or another session's.
+    const loadingSession = openKey !== null && openKey !== sessionKey;
+    const [bookingCell, setBookingCell] = useState<TimelineBookingCell | null>(
+        null,
+    );
+    const canBook = canAssign && (canViewReservations || canViewEvents);
     const guideItems = guides.map((guide) => ({
         id: guide.id,
         label: guide.name,
@@ -87,18 +127,64 @@ export default function ActivitiesIndex({
         label:
             boat.seats === null
                 ? boat.name
-                : `${boat.name} · ${boat.seats} seats`,
+                : `${boat.name} (${boat.seats} seats)`,
         active: boat.active,
     }));
-    const nameOf = (
-        items: { id: number; label: string }[],
-        id: number | null,
-    ) => items.find((item) => item.id === id)?.label ?? '—';
+    const [storedHidden, setHidden] = useHiddenActivities();
+    const availableIds = activities
+        .filter((activity) => activity.available)
+        .map((activity) => activity.id);
+    // Only available activities can be hidden: an unavailable one shows only its live bookings, which always show.
+    const hidden = knownHidden(availableIds, storedHidden);
+    const visible = slots.filter((slot) => !hidden.includes(slot.facilityId));
+    const daySlots = visible.filter((slot) => slot.date === date);
+    const shown = view === 'day' ? daySlots : visible;
+    const summary = sessionSummary(shown);
+
+    /** Another day or view: inside the loaded week it makes no request. */
+    const go = (nextDate: string, nextView: View) => {
+        setOpenKey(null);
+
+        if (nextDate >= from && nextDate <= to) {
+            router.replace({
+                url: pageUrl(nextDate, nextView),
+                props: (current) => ({
+                    ...current,
+                    date: nextDate,
+                    view: nextView,
+                    session: null,
+                    sessionKey: null,
+                }),
+                preserveScroll: true,
+                preserveState: true,
+            });
+
+            return;
+        }
+
+        router.get(pageUrl(nextDate, nextView), {}, { preserveScroll: true });
+    };
+    const step = (direction: 1 | -1) =>
+        go(shiftDay(date, direction * (view === 'day' ? 1 : 7)), view);
+
+    const showSession = (key: string | null) => {
+        setOpenKey(key);
+        router.get(
+            pageUrl(date, view, key),
+            {},
+            {
+                only: ['session', 'sessionKey'],
+                preserveState: true,
+                preserveScroll: true,
+                replace: key === null,
+            },
+        );
+    };
 
     const save = (slot: Slot, guideId: number | null, boatId: number | null) =>
         router
-            .optimistic<{ slots: Slot[] }>((props) => ({
-                slots: props.slots.map((item) =>
+            .optimistic<{ slots: Slot[]; session: Session | null }>((props) => {
+                const picked = (item: Slot): Slot =>
                     slotKey(item) === slotKey(slot)
                         ? {
                               ...item,
@@ -108,13 +194,20 @@ export default function ActivitiesIndex({
                                   boats.find((boat) => boat.id === boatId)
                                       ?.seats ?? null,
                           }
-                        : item,
-                ),
-            }))
+                        : item;
+
+                return {
+                    slots: props.slots.map(picked),
+                    session: props.session && {
+                        ...props.session,
+                        slot: picked(props.session.slot),
+                    },
+                };
+            })
             .put(
                 assign.url({ facility: slot.facilityId }),
                 {
-                    date,
+                    date: slot.date,
                     starts_at: slot.startsAt,
                     ends_at: slot.endsAt,
                     facility_guide_id: guideId,
@@ -123,51 +216,79 @@ export default function ActivitiesIndex({
                 { preserveScroll: true },
             );
 
-    const people = slots.reduce((sum, slot) => sum + slot.booked, 0);
-    const booked = slots.filter((slot) => slot.bookings > 0).length;
+    const isDay = view === 'day';
 
     return (
         <>
-            <Head title="Activities" />
+            <Head title="Activity Calendar" />
 
-            <div className="flex flex-1 flex-col gap-4 p-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
                 <PageHeader
-                    title="Activities"
+                    title="Activity Calendar"
                     description={
-                        slots.length === 0
+                        summary ||
+                        (isDay
                             ? 'Activity sessions of the day, with their guide and boat.'
-                            : `${booked} of ${slots.length} ${slots.length === 1 ? 'session' : 'sessions'} booked · ${people} ${people === 1 ? 'person' : 'people'}`
+                            : 'Activity sessions of the week. Click a session to see who is going.')
                     }
                     actions={
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <ToggleGroup
+                                variant="outline"
+                                spacing={0}
+                                value={[view]}
+                                onValueChange={(value) =>
+                                    value[0] && go(date, value[0] as View)
+                                }
+                                aria-label="View"
+                            >
+                                <ToggleGroupItem value="day">
+                                    <CalendarDays data-icon="inline-start" />
+                                    Day
+                                </ToggleGroupItem>
+                                <ToggleGroupItem value="week">
+                                    <CalendarRange data-icon="inline-start" />
+                                    Week
+                                </ToggleGroupItem>
+                            </ToggleGroup>
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="icon"
-                                aria-label="Previous day"
-                                onClick={() => visit(shiftDay(date, -1))}
+                                aria-label={
+                                    isDay ? 'Previous day' : 'Previous week'
+                                }
+                                onClick={() => step(-1)}
                             >
                                 <ChevronLeft />
                             </Button>
-                            <DatePicker
-                                value={date}
-                                onChange={(next) => next && visit(next)}
-                                className="w-auto"
-                            />
+                            {isDay ? (
+                                <DatePicker
+                                    value={date}
+                                    onChange={(next) => next && go(next, view)}
+                                    className="w-auto"
+                                />
+                            ) : (
+                                <span className="text-sm font-medium tabular-nums">
+                                    {weekLabel(from, to)}
+                                </span>
+                            )}
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="icon"
-                                aria-label="Next day"
-                                onClick={() => visit(shiftDay(date, 1))}
+                                aria-label={isDay ? 'Next day' : 'Next week'}
+                                onClick={() => step(1)}
                             >
                                 <ChevronRight />
                             </Button>
-                            {date !== today && (
+                            {(isDay
+                                ? date !== today
+                                : today < from || today > to) && (
                                 <Button
                                     type="button"
                                     variant="ghost"
-                                    onClick={() => visit(today)}
+                                    onClick={() => go(today, view)}
                                 >
                                     Today
                                 </Button>
@@ -176,196 +297,95 @@ export default function ActivitiesIndex({
                     }
                 />
 
-                {slots.length === 0 ? (
+                {availableIds.length > 1 && (
+                    <FacilityFilterField
+                        id="activity-filter"
+                        items={activities}
+                        hidden={hidden}
+                        onHiddenChange={setHidden}
+                        copy={{
+                            label: 'Activities',
+                            itemLabel: 'Activity',
+                            allLabel: 'All activities',
+                            sheetDescription:
+                                'Tick the activities to show on the calendar. This browser remembers your choice.',
+                        }}
+                    />
+                )}
+
+                {shown.length === 0 ? (
                     <EmptyState
                         icon={Tent}
-                        title="No activity sessions on this day."
-                        description="Activities are Person facilities. Add sessions to them in Settings › Facilities, or book one for a guest."
+                        title={
+                            isDay
+                                ? 'No activity sessions on this day.'
+                                : 'No activity sessions this week.'
+                        }
+                        description="Add sessions in Settings › Activities, or book one for a guest."
                     />
-                ) : (
-                    <div className="overflow-auto rounded-lg border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Time</TableHead>
-                                    <TableHead>Activity</TableHead>
-                                    <TableHead className="text-right">
-                                        Booked
-                                    </TableHead>
-                                    <TableHead>Guide</TableHead>
-                                    <TableHead>Boat</TableHead>
-                                    {canViewList && (
-                                        <TableHead className="w-12">
-                                            <span className="sr-only">
-                                                Participants
-                                            </span>
-                                        </TableHead>
-                                    )}
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {slots.map((slot) => {
-                                    const full = slot.booked > slot.capacity;
-                                    const overBoat =
-                                        slot.boatSeats !== null &&
-                                        slot.booked > slot.boatSeats;
-
-                                    return (
-                                        <TableRow key={slotKey(slot)}>
-                                            <TableCell className="font-medium tabular-nums">
-                                                {slot.startsAt}–{slot.endsAt}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    {slot.facility}
-                                                    {!slot.isSession && (
-                                                        <Badge variant="outline">
-                                                            Other time
-                                                        </Badge>
-                                                    )}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <div className="flex flex-col items-end">
-                                                    <span
-                                                        className={
-                                                            full
-                                                                ? 'font-medium text-warning tabular-nums'
-                                                                : 'tabular-nums'
-                                                        }
-                                                    >
-                                                        {slot.booked} /{' '}
-                                                        {slot.capacity}{' '}
-                                                        {slot.unit}
-                                                    </span>
-                                                    {overBoat && (
-                                                        <span className="text-xs text-warning">
-                                                            Boat seats{' '}
-                                                            {slot.boatSeats}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                {canAssign ? (
-                                                    <EnumSelect
-                                                        aria-label={`Guide for ${slot.facility} ${slot.startsAt}`}
-                                                        className="w-44"
-                                                        options={pickOptions(
-                                                            guideItems,
-                                                            slot.guideId,
-                                                        )}
-                                                        value={
-                                                            slot.guideId ===
-                                                            null
-                                                                ? NOT_SET
-                                                                : String(
-                                                                      slot.guideId,
-                                                                  )
-                                                        }
-                                                        onValueChange={(
-                                                            value,
-                                                        ) =>
-                                                            save(
-                                                                slot,
-                                                                value ===
-                                                                    NOT_SET
-                                                                    ? null
-                                                                    : Number(
-                                                                          value,
-                                                                      ),
-                                                                slot.boatId,
-                                                            )
-                                                        }
-                                                    />
-                                                ) : (
-                                                    nameOf(
-                                                        guideItems,
-                                                        slot.guideId,
-                                                    )
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {canAssign ? (
-                                                    <EnumSelect
-                                                        aria-label={`Boat for ${slot.facility} ${slot.startsAt}`}
-                                                        className="w-48"
-                                                        options={pickOptions(
-                                                            boatItems,
-                                                            slot.boatId,
-                                                        )}
-                                                        value={
-                                                            slot.boatId === null
-                                                                ? NOT_SET
-                                                                : String(
-                                                                      slot.boatId,
-                                                                  )
-                                                        }
-                                                        onValueChange={(
-                                                            value,
-                                                        ) =>
-                                                            save(
-                                                                slot,
-                                                                slot.guideId,
-                                                                value ===
-                                                                    NOT_SET
-                                                                    ? null
-                                                                    : Number(
-                                                                          value,
-                                                                      ),
-                                                            )
-                                                        }
-                                                    />
-                                                ) : (
-                                                    nameOf(
-                                                        boatItems,
-                                                        slot.boatId,
-                                                    )
-                                                )}
-                                            </TableCell>
-                                            {canViewList && (
-                                                <TableCell>
-                                                    {slot.bookings > 0 && (
-                                                        <Link
-                                                            href={facilityBookings.url(
-                                                                undefined,
-                                                                {
-                                                                    query: {
-                                                                        from: date,
-                                                                        to: date,
-                                                                        facilities:
-                                                                            String(
-                                                                                slot.facilityId,
-                                                                            ),
-                                                                    },
-                                                                },
-                                                            )}
-                                                            className={buttonVariants(
-                                                                {
-                                                                    variant:
-                                                                        'ghost',
-                                                                    size: 'icon',
-                                                                },
-                                                            )}
-                                                            aria-label={`Participants of ${slot.facility} ${slot.startsAt}`}
-                                                        >
-                                                            <ListChecks />
-                                                        </Link>
-                                                    )}
-                                                </TableCell>
-                                            )}
-                                        </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
+                ) : isDay ? (
+                    // The page has a fixed height: the Day view scrolls in this box, with its own default table look.
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                        <ActivityDayTable
+                            slots={daySlots}
+                            guides={guideItems}
+                            boats={boatItems}
+                            canAssign={canAssign}
+                            onPick={save}
+                            onOpen={(slot) => showSession(sessionKeyOf(slot))}
+                        />
                     </div>
+                ) : (
+                    <ActivityWeekGrid
+                        from={from}
+                        today={today}
+                        weekendDays={weekendDays}
+                        slots={visible}
+                        guides={guideItems}
+                        boats={boatItems}
+                        onOpen={(slot) => showSession(sessionKeyOf(slot))}
+                    />
                 )}
             </div>
+
+            <ActivitySessionSheet
+                open={openKey !== null && bookingCell === null}
+                loading={loadingSession}
+                session={session}
+                pickedSlot={openSlot}
+                guides={guideItems}
+                boats={boatItems}
+                canAssign={canAssign}
+                canBook={canBook}
+                canViewList={canViewList}
+                onPick={save}
+                onBook={(slot) =>
+                    setBookingCell({
+                        facilityId: slot.facilityId,
+                        facilityName: slot.facility,
+                        date: slot.date,
+                        session: {
+                            startsAt: slot.startsAt,
+                            endsAt: slot.endsAt,
+                        },
+                    })
+                }
+                onClose={() => showSession(null)}
+            />
+            <TimelineBookFacility
+                cell={bookingCell}
+                onClose={() => setBookingCell(null)}
+                canViewReservations={canViewReservations}
+                canViewEvents={canViewEvents}
+                canManageEvents={canManageEvents}
+                currency={currency}
+            />
         </>
     );
 }
 
-ActivitiesIndex.layout = {
-    breadcrumbs: [{ title: 'Activities', href: index() }],
+ActivityCalendar.layout = {
+    // The header and filter stay put; only the calendar box scrolls, as on the Timeline View.
+    variant: 'fixed',
+    breadcrumbs: [{ title: 'Activity Calendar', href: index() }],
 };

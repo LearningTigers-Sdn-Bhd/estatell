@@ -44,6 +44,7 @@ use App\Enums\RoomDayState;
 use App\Enums\SignInResult;
 use App\Enums\SignInSessionStatus;
 use App\Enums\Tone;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Enums\WebhookDeliveryStatus;
 use Spatie\LaravelData\Data;
@@ -58,6 +59,11 @@ class BadgeData extends Data
         public string $label,
         public Tone $tone,
     ) {}
+
+    public static function fromTransportMode(TransportMode $mode): self
+    {
+        return new self($mode->value, $mode->label(), $mode->tone());
+    }
 
     public static function fromAiOutcome(AiOutcome $outcome): self
     {

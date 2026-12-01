@@ -4,6 +4,7 @@ namespace App\Http\Requests\Facilities;
 
 use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityRateBasis;
+use App\Http\Requests\Catalogues\ChargeItemRequest;
 use App\Models\ChargeItem;
 use App\Models\Facility;
 use App\Models\Property;
@@ -37,6 +38,10 @@ class FacilityRequest extends FormRequest
             'active' => $this->boolean('active', $facility instanceof Facility ? $facility->active : true),
         ]);
 
+        if ($this->has('code')) {
+            $this->merge(['code' => ChargeItemRequest::normalizeCode($this->input('code'))]);
+        }
+
         if (is_array($this->input('tax_ids'))) {
             $this->merge(['tax_ids' => array_values(array_map(fn (mixed $id): int => (int) $id, $this->input('tax_ids')))]);
         }
@@ -67,7 +72,7 @@ class FacilityRequest extends FormRequest
                         ->exists();
 
                     if ($facilityTaken) {
-                        $fail(__('Another facility already uses this name.'));
+                        $fail(__('Another activity or facility already uses this name.'));
 
                         return;
                     }
@@ -90,6 +95,10 @@ class FacilityRequest extends FormRequest
             'rate_basis' => ['required', Rule::enum(FacilityRateBasis::class)],
             'private_amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'active' => ['boolean'],
+            // Only the Details tab of a saved facility sends it; a new facility makes its code from the name.
+            'code' => $current === null ? ['exclude'] : ['sometimes', ...ChargeItemRequest::codeRules($property, (int) ChargeItem::query()->whereKey($current->charge_item_id)->value('transaction_code_id'))],
+            'needs_guide' => ['sometimes', 'boolean'],
+            'needs_boat' => ['sometimes', 'boolean'],
             'tax_ids' => ['sometimes', 'array'],
             'tax_ids.*' => ['integer', 'distinct', Rule::exists(Tax::class, 'id')->where('property_id', $property->id)],
         ];
@@ -107,9 +116,11 @@ class FacilityRequest extends FormRequest
 
     /**
      * `tax_ids` is null when the form sent none (the Available switch), so the charge item keeps its taxes.
+     * `code` is there only when the Details tab sent it.
      * `private_amount` is there only when the form sent it, so the Available switch keeps it; an Item facility has none.
+     * `needs_guide` and `needs_boat` are there only when the form sent them (the activity forms).
      *
-     * @return array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids: ?list<int>, private_amount?: ?string}
+     * @return array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids: ?list<int>, code?: string, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool}
      */
     public function facilityAttributes(): array
     {
@@ -123,7 +134,10 @@ class FacilityRequest extends FormRequest
             'rate_basis' => (string) $this->validated('rate_basis'),
             'active' => (bool) $this->validated('active'),
             'tax_ids' => $this->has('tax_ids') ? array_values(array_map('intval', (array) $this->validated('tax_ids', []))) : null,
+            ...($this->has('code') && $this->validated('code') !== null ? ['code' => (string) $this->validated('code')] : []),
             ...($this->has('private_amount') ? ['private_amount' => $this->validated('booked_by') === FacilityBookedBy::Person->value && filled($this->validated('private_amount')) ? (string) $this->validated('private_amount') : null] : []),
+            ...($this->has('needs_guide') ? ['needs_guide' => $this->boolean('needs_guide')] : []),
+            ...($this->has('needs_boat') ? ['needs_boat' => $this->boolean('needs_boat')] : []),
         ];
     }
 }

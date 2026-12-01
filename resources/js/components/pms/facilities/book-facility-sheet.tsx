@@ -6,6 +6,7 @@ import { CompanySelect } from '@/components/pms/company-select';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { facilityPickerOptions } from '@/components/pms/facility-picker-options';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { GuestPicker } from '@/components/pms/guest-picker';
 import { MoneyInput } from '@/components/pms/money-input';
@@ -74,6 +75,8 @@ type Props = {
     /** A new booking starts on this facility (by id) and this date, as Book facility on the Timeline does. */
     initialFacilityId?: number;
     initialDate?: string;
+    /** A new booking starts on this session of the initial facility, as Book on the Session Sheet does. */
+    initialSession?: { startsAt: string; endsAt: string };
     /** Shows "For {ownerLabel}" with **Change**, which goes back to the Timeline's For step. */
     ownerLabel?: string;
     onChangeOwner?: () => void;
@@ -84,7 +87,9 @@ type FormData = {
     booking_date: string;
     starts_at: string;
     ends_at: string;
+    /** On a Person facility, the adults; the head count is adults plus `children`. */
     quantity: string;
+    children: string;
     unit_amount: string;
     notes: string;
     charge_to: string;
@@ -107,6 +112,7 @@ function BookFacilityForm({
     currency,
     initialFacilityId,
     initialDate,
+    initialSession,
     ownerLabel,
     onChangeOwner,
 }: Props) {
@@ -124,9 +130,14 @@ function BookFacilityForm({
             booking?.bookingDate ??
             initialDate ??
             (owner.type === 'event' ? owner.startsOn : owner.defaultDate),
-        starts_at: booking?.startsAt ?? '',
-        ends_at: booking?.endsAt ?? '',
-        quantity: booking ? String(booking.quantity) : '1',
+        starts_at:
+            booking?.startsAt ??
+            (startFacility ? (initialSession?.startsAt ?? '') : ''),
+        ends_at:
+            booking?.endsAt ??
+            (startFacility ? (initialSession?.endsAt ?? '') : ''),
+        quantity: booking ? String(booking.quantity - booking.children) : '1',
+        children: booking ? String(booking.children) : '0',
         unit_amount: booking?.unitAmount ?? startFacility?.listPrice ?? '',
         notes: booking?.notes ?? '',
         private: booking?.private ?? false,
@@ -146,6 +157,10 @@ function BookFacilityForm({
         (one) => String(one.id) === data.facility_id,
     );
     const hasSessions = (facility?.sessions.length ?? 0) > 0;
+    const byPerson = facility?.bookedBy === 'person';
+    const children = byPerson ? Number(data.children || 0) : 0;
+    /** What the server counts: the adults plus the children on a Person facility. */
+    const headCount = Number(data.quantity || 0) + children;
     const listPrice = data.private
         ? (facility?.privatePrice ?? null)
         : (facility?.listPrice ?? null);
@@ -176,7 +191,7 @@ function BookFacilityForm({
                 booking_date: data.booking_date,
                 starts_at: data.starts_at,
                 ends_at: data.ends_at,
-                quantity: data.quantity === '' ? 1 : data.quantity,
+                quantity: data.quantity === '' ? 1 : headCount,
                 unit_amount: chargedByHand ? null : data.unit_amount,
                 private: data.private ? 1 : 0,
             }));
@@ -198,16 +213,13 @@ function BookFacilityForm({
         data.starts_at,
         data.ends_at,
         data.quantity,
+        data.children,
         data.unit_amount,
         data.charge_to,
         data.private,
     ]);
 
-    const facilityOptions: EnumOption[] = facilities.map((one) => ({
-        value: String(one.id),
-        label: one.name,
-        description: one.capacityLabel,
-    }));
+    const facilityOptions = facilityPickerOptions(facilities);
 
     const sessionOptions: EnumOption[] = (facility?.sessions ?? []).map(
         (session) => {
@@ -364,7 +376,8 @@ function BookFacilityForm({
             booking_date: values.booking_date,
             starts_at: values.starts_at,
             ends_at: values.ends_at,
-            quantity: values.quantity,
+            quantity: Number(values.quantity || 0) + children,
+            children,
             unit_amount: chargedByHand ? null : values.unit_amount || null,
             notes: values.notes,
             private: values.private,
@@ -491,11 +504,11 @@ function BookFacilityForm({
             variant="sheet"
             open={open}
             onOpenChange={onOpenChange}
-            title={booking ? 'Edit booking' : 'Book facility'}
+            title={booking ? 'Edit booking' : 'Book activity or facility'}
             description={
                 booking
                     ? undefined
-                    : `Book a hall, equipment or an activity for this ${isReservation ? 'reservation' : 'event'}.`
+                    : `Book an activity, a hall or equipment for this ${isReservation ? 'reservation' : 'event'}.`
             }
             errors={errors}
             dirty={form.isDirty}
@@ -508,6 +521,7 @@ function BookFacilityForm({
                 data.starts_at === '' ||
                 data.ends_at === '' ||
                 data.quantity === '' ||
+                headCount < 1 ||
                 (isReservation && data.charge_to === '') ||
                 (quote?.refusal ?? null) !== null
             }
@@ -532,14 +546,16 @@ function BookFacilityForm({
                     </Field>
                 )}
                 <Field data-invalid={!!errors.facility_id}>
-                    <FieldLabel htmlFor="booking-facility">Facility</FieldLabel>
+                    <FieldLabel htmlFor="booking-facility">
+                        Activity or facility
+                    </FieldLabel>
                     <EnumSelect
                         id="booking-facility"
                         name="facility_id"
                         options={facilityOptions}
                         value={data.facility_id}
                         onValueChange={pickFacility}
-                        placeholder="Choose a facility"
+                        placeholder="Choose an activity or facility"
                         disabled={booking !== undefined}
                         aria-invalid={!!errors.facility_id}
                     />
@@ -613,30 +629,78 @@ function BookFacilityForm({
                     </div>
                 )}
 
-                <Field data-invalid={!!errors.quantity}>
-                    <FieldLabel htmlFor="booking-quantity">Quantity</FieldLabel>
-                    <div className="flex items-center gap-2">
-                        <Input
-                            id="booking-quantity"
-                            type="number"
-                            inputMode="numeric"
-                            min={1}
-                            className="w-28"
-                            placeholder="e.g. 20"
-                            value={data.quantity}
-                            onChange={(change) =>
-                                setData('quantity', change.target.value)
-                            }
-                            aria-invalid={!!errors.quantity}
-                        />
-                        {facility && (
-                            <span className="text-sm text-muted-foreground">
-                                {facility.capacityUnitLabel}
-                            </span>
-                        )}
+                {byPerson ? (
+                    <div className="grid grid-cols-2 gap-4">
+                        <Field data-invalid={!!errors.quantity}>
+                            <FieldLabel htmlFor="booking-adults">
+                                Adults
+                            </FieldLabel>
+                            <Input
+                                id="booking-adults"
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                placeholder="e.g. 2"
+                                value={data.quantity}
+                                onChange={(change) =>
+                                    setData('quantity', change.target.value)
+                                }
+                                aria-invalid={!!errors.quantity}
+                            />
+                            <FieldError>{errors.quantity}</FieldError>
+                        </Field>
+                        <Field data-invalid={!!errors.children}>
+                            <FieldLabel htmlFor="booking-children">
+                                Children
+                            </FieldLabel>
+                            <Input
+                                id="booking-children"
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                placeholder="0"
+                                value={data.children}
+                                onChange={(change) =>
+                                    setData('children', change.target.value)
+                                }
+                                aria-invalid={!!errors.children}
+                            />
+                            <FieldError>{errors.children}</FieldError>
+                        </Field>
+                        <FieldDescription className="col-span-2">
+                            {headCount === 1
+                                ? '1 person.'
+                                : `${headCount} people.`}
+                        </FieldDescription>
                     </div>
-                    <FieldError>{errors.quantity}</FieldError>
-                </Field>
+                ) : (
+                    <Field data-invalid={!!errors.quantity}>
+                        <FieldLabel htmlFor="booking-quantity">
+                            Quantity
+                        </FieldLabel>
+                        <div className="flex items-center gap-2">
+                            <Input
+                                id="booking-quantity"
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                className="w-28"
+                                placeholder="e.g. 20"
+                                value={data.quantity}
+                                onChange={(change) =>
+                                    setData('quantity', change.target.value)
+                                }
+                                aria-invalid={!!errors.quantity}
+                            />
+                            {facility && (
+                                <span className="text-sm text-muted-foreground">
+                                    {facility.capacityUnitLabel}
+                                </span>
+                            )}
+                        </div>
+                        <FieldError>{errors.quantity}</FieldError>
+                    </Field>
+                )}
 
                 {facility?.privatePrice != null && (
                     <Field
@@ -783,11 +847,11 @@ function BookFacilityForm({
 }
 
 /**
- * Book facility and Edit booking on an event or a reservation. A reservation picks the folio in Charge to, and
+ * Book activity or facility, and Edit booking, on an event or a reservation. A reservation picks the folio in Charge to, and
  * **+ New third-party folio…** swaps the Sheet body to a payer step that creates the folio and comes back with it
  * picked (one overlay only). The server sends the price line, the clash refusal, the Tentative hold
  * warning and the places left in each session; the browser calculates none of them.
- * See docs/33-facilities/04-facility-bookings.md#book-facility-sheet.
+ * See docs/33-facilities/04-facility-bookings.md#book-activity-or-facility-sheet.
  */
 export function BookFacilitySheet(props: Props) {
     return <BookFacilityForm key={useFreshOnOpen(props.open)} {...props} />;

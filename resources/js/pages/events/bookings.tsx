@@ -21,7 +21,7 @@ type Props = EventShellProps & {
 };
 
 /**
- * Event page, Bookings tab: the event's facility bookings, with Book facility and each row's Edit and Cancel. New
+ * Event page, Bookings tab: the event's activity and facility bookings, with Book and each row's Edit and Cancel. New
  * bookings take the event's status. See docs/33-facilities/04-facility-bookings.md#event-bookings-tab.
  */
 export default function EventBookings(props: Props) {
@@ -33,7 +33,7 @@ export default function EventBookings(props: Props) {
     const bookButton = canBook && facilities.length > 0 && (
         <Button onClick={() => setBooking(true)}>
             <Plus data-icon="inline-start" />
-            Book facility
+            Book
         </Button>
     );
 

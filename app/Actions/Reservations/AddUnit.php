@@ -2,9 +2,11 @@
 
 namespace App\Actions\Reservations;
 
-use App\Actions\Boats\SetBoatTrip;
 use App\Actions\Folio\SyncRoutingRules;
+use App\Actions\Transportation\SetTransportLeg;
+use App\Actions\Transportation\SetTransportLegs;
 use App\Data\Reservations\NewUnitData;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\BookingSourceType;
 use App\Enums\CompanyAccess;
 use App\Enums\DiscountScope;
@@ -52,7 +54,7 @@ class AddUnit
         private SyncRoutingRules $syncRoutingRules,
         private AddDayUseUnit $addDayUseUnit,
         private PackagePricing $packagePricing,
-        private SetBoatTrip $setBoatTrip,
+        private SetTransportLeg $setLeg,
         private CompanyRateAccess $companyRateAccess,
     ) {}
 
@@ -289,15 +291,15 @@ class AddUnit
             }
         }
 
-        foreach ($data->boatTrips as $boatTrip) {
+        foreach ($this->inTravelOrder($data->legs) as $leg) {
             if ($actor === null) {
                 throw new ReservationRefused($refuse(ReservationResult::REFUSAL_INVALID_STAY));
             }
 
-            $tripResult = ($this->setBoatTrip)($actor, $unit, $boatTrip);
+            $legResult = ($this->setLeg)($actor, $unit, $leg);
 
-            if ($tripResult->isRefused()) {
-                throw new ReservationRefused(ReservationResult::refused((string) $tripResult->refusal, $lineIndex, null, $tripResult->detail, $boatTrip->direction->value));
+            if ($legResult->isRefused()) {
+                throw new ReservationRefused(ReservationResult::refused((string) $legResult->refusal, $lineIndex, null, $legResult->detail, $leg->mode->value.'.'.$leg->direction->value));
             }
         }
 
@@ -416,5 +418,20 @@ class AddUnit
             ->whereIn('status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory()))
             ->whereHas('roomType', fn ($roomTypes) => $roomTypes->where('sell_unit', SellUnit::Room))
             ->count() + 1;
+    }
+
+    /**
+     * The legs in the order a guest travels (`SetTransportLegs::travelOrder()`), the order Set transport uses too.
+     *
+     * @param  list<TransportLegData>  $legs
+     * @return list<TransportLegData>
+     */
+    private function inTravelOrder(array $legs): array
+    {
+        $order = array_map(fn (array $leg): string => $leg[0]->value.'.'.$leg[1]->value, SetTransportLegs::travelOrder());
+
+        usort($legs, fn (TransportLegData $a, TransportLegData $b): int => array_search($a->mode->value.'.'.$a->direction->value, $order, true) <=> array_search($b->mode->value.'.'.$b->direction->value, $order, true));
+
+        return $legs;
     }
 }

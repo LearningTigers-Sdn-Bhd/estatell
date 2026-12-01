@@ -1,8 +1,18 @@
 type Facility = App.Data.Facilities.FacilityTimelineRowData;
 type Cell = App.Data.Facilities.FacilityDayCellData;
 
-/** The key of the Facilities heading, for `toggleCollapsed`. */
+/** The keys of the Activities and Facilities headings, for `toggleCollapsed`. */
+export const ACTIVITIES_GROUP = 'activities';
 export const FACILITIES_GROUP = 'facilities';
+
+const SECTIONS: {
+    kind: App.Enums.FacilityKind;
+    groupKey: string;
+    title: string;
+}[] = [
+    { kind: 'activity', groupKey: ACTIVITIES_GROUP, title: 'Activities' },
+    { kind: 'facility', groupKey: FACILITIES_GROUP, title: 'Facilities' },
+];
 
 /** A facility row of the Timeline grid. It has no room, so the room code skips it. */
 export type FacilityRow = {
@@ -25,39 +35,44 @@ export type FacilityGroupRow = {
 };
 
 /**
- * The Facilities section under the rooms: a heading, then the facilities in the order the server sends them. A
- * collapsed section keeps its heading only. No facilities, no section.
+ * The Activities and Facilities sections under the rooms, Activities first: a heading each, then its rows in the
+ * order the server sends them. Each section folds on its own to its heading. A section with no rows is left out.
+ * See docs/33-facilities/07-activities.md#timeline-view.
  */
 export function buildFacilityRows(
     facilities: Facility[],
     collapsed: ReadonlySet<string>,
 ): (FacilityGroupRow | FacilityRow)[] {
-    if (facilities.length === 0) {
-        return [];
-    }
+    return SECTIONS.flatMap(({ kind, groupKey, title }) => {
+        const members = facilities.filter((facility) => facility.kind === kind);
 
-    const isCollapsed = collapsed.has(FACILITIES_GROUP);
-    const heading: FacilityGroupRow = {
-        key: `group-${FACILITIES_GROUP}`,
-        kind: 'group',
-        groupKey: FACILITIES_GROUP,
-        title: 'Facilities',
-        roomTypeId: null,
-        count: facilities.length,
-        collapsed: isCollapsed,
-    };
+        if (members.length === 0) {
+            return [];
+        }
 
-    return isCollapsed
-        ? [heading]
-        : [
-              heading,
-              ...facilities.map((facility): FacilityRow => ({
-                  key: `facility-${facility.id}`,
-                  kind: 'row',
-                  room: null,
-                  facility,
-              })),
-          ];
+        const isCollapsed = collapsed.has(groupKey);
+        const heading: FacilityGroupRow = {
+            key: `group-${groupKey}`,
+            kind: 'group',
+            groupKey,
+            title,
+            roomTypeId: null,
+            count: members.length,
+            collapsed: isCollapsed,
+        };
+
+        return isCollapsed
+            ? [heading]
+            : [
+                  heading,
+                  ...members.map((facility): FacilityRow => ({
+                      key: `facility-${facility.id}`,
+                      kind: 'row',
+                      room: null,
+                      facility,
+                  })),
+              ];
+    });
 }
 
 /** The key of a cell in the map from `cellsByKey`. */

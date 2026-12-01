@@ -2,11 +2,11 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\BoatDirection;
-use App\Models\Boat;
-use App\Models\BoatCrewMember;
-use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
+use App\Enums\TransportDirection;
+use App\Models\TransportCrewMember;
+use App\Models\TransportDeparture;
+use App\Models\TransportRun;
+use App\Models\TransportVehicle;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -14,21 +14,21 @@ use Illuminate\Support\Collection;
  * One sailing of a departure on a date, as the pages read it: stored (`$sailing` set) or the main sailing built in memory
  * from the timetable (`$sailing` null). Times are `HH:MM`, the sailing's own or else the timetable's. `$seats` is the
  * limit of this sailing, null for none. An extra trip has no departure (`$departure` null): it carries its own direction and
- * pick-up point. See docs/24-boats/04-sailings.md.
+ * pick-up point. See docs/24-transportation/07-runs.md.
  */
 final class DateSailing
 {
     /**
-     * @param  Collection<int, BoatCrewMember>  $crew  The one in charge (`pivot->in_charge`) first, then the assistants.
+     * @param  Collection<int, TransportCrewMember>  $crew  The one in charge (`pivot->in_charge`) first, then the assistants.
      */
     public function __construct(
-        public readonly ?BoatDeparture $departure,
-        public readonly BoatDirection $direction,
+        public readonly ?TransportDeparture $departure,
+        public readonly TransportDirection $direction,
         public readonly ?string $pickupPoint,
         public readonly CarbonImmutable $date,
-        public readonly ?BoatSailing $sailing,
+        public readonly ?TransportRun $sailing,
         public readonly bool $isMain,
-        public readonly ?Boat $boat,
+        public readonly ?TransportVehicle $boat,
         public readonly Collection $crew,
         public readonly string $leavesAt,
         public readonly string $arrivesAt,
@@ -52,7 +52,7 @@ final class DateSailing
     /** The time at the property: the arrival for Boat in, the departure for Boat out. */
     public function propertyTime(): string
     {
-        return $this->direction === BoatDirection::In ? $this->arrivesAt : $this->leavesAt;
+        return $this->direction === TransportDirection::In ? $this->arrivesAt : $this->leavesAt;
     }
 
     /** An extra trip: a guest sailing that is not on the timetable. */
@@ -61,14 +61,14 @@ final class DateSailing
         return $this->departure === null;
     }
 
-    public function inCharge(): ?BoatCrewMember
+    public function inCharge(): ?TransportCrewMember
     {
-        return $this->crew->first(fn (BoatCrewMember $member): bool => (bool) $member->pivot->in_charge);
+        return $this->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge);
     }
 
-    /** @return Collection<int, BoatCrewMember> */
+    /** @return Collection<int, TransportCrewMember> */
     public function assistants(): Collection
     {
-        return $this->crew->reject(fn (BoatCrewMember $member): bool => (bool) $member->pivot->in_charge)->values();
+        return $this->crew->reject(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)->values();
     }
 }

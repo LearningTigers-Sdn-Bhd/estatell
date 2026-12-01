@@ -10,6 +10,9 @@ use Spatie\LaravelData\Data;
  */
 class PosModifierOptionInputData extends Data
 {
+    /**
+     * @param  array<string, array{name?: string|null}>|null  $translations
+     */
     public function __construct(
         public string $name,
         public ?int $id = null,
@@ -18,5 +21,6 @@ class PosModifierOptionInputData extends Data
         public PosAvailability $availability = PosAvailability::All,
         public int $sortOrder = 0,
         public bool $active = true,
+        public ?array $translations = null,
     ) {}
 }

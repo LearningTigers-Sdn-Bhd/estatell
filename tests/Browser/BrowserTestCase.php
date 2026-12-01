@@ -3,8 +3,6 @@
 namespace Tests\Browser;
 
 use App\Actions\Boats\CreateBoatDeparture;
-use App\Actions\Boats\CreateBoatFare;
-use App\Actions\Boats\SetBoatTrip;
 use App\Actions\Boats\UpdateBoatDeparture;
 use App\Actions\CityLedger\SetCompanyPortalLogin;
 use App\Actions\Onboarding\RegisterPropertyOwner;
@@ -14,18 +12,20 @@ use App\Actions\Onboarding\SaveOnboardingRoomTypes;
 use App\Actions\Onboarding\SaveOnboardingTaxes;
 use App\Actions\Onboarding\SavePropertyBasics;
 use App\Actions\Staff\AssignStaffRole;
-use App\Data\Boats\BoatTripData;
+use App\Actions\Transportation\CreateTransportFare;
+use App\Actions\Transportation\SetTransportLeg;
 use App\Data\Onboarding\NewPropertyOwnerData;
-use App\Enums\BoatDirection;
-use App\Enums\BoatMode;
+use App\Data\Transportation\TransportLegData;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\PricingBasis;
 use App\Enums\PropertyType;
 use App\Enums\SellUnit;
+use App\Enums\TransportChargeType;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Enums\WeekendNights;
-use App\Features\Boats;
-use App\Models\BoatDeparture;
+use App\Features\Transportation;
 use App\Models\ChargeItem;
 use App\Models\Company;
 use App\Models\Property;
@@ -35,6 +35,8 @@ use App\Models\ReservationUnit;
 use App\Models\Role;
 use App\Models\RoomType;
 use App\Models\Tax;
+use App\Models\TransportDeparture;
+use App\Models\TransportRoute;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -393,38 +395,43 @@ abstract class BrowserTestCase extends TestCase
      * in departures leave the Kuala Besut jetty at 09:00, 13:00 and 16:00 (the last one turned off); the Boat out
      * departures leave the resort jetty at 08:00 and 12:00. Call it after signing in.
      *
-     * @return array{speedboat: ChargeItem, ferry: ChargeItem, in0900: BoatDeparture, in1300: BoatDeparture, in1600: BoatDeparture, out0800: BoatDeparture, out1200: BoatDeparture}
+     * @return array{speedboat: ChargeItem, ferry: ChargeItem, in0900: TransportDeparture, in1300: TransportDeparture, in1600: TransportDeparture, out0800: TransportDeparture, out1200: TransportDeparture}
      */
     protected function enableBoats(): array
     {
         $owner = User::query()->where('email', 'owner@kinabalu-hostel.test')->firstOrFail();
-        Feature::for($this->property)->activate(Boats::class);
+        Feature::for($this->property)->activate(Transportation::class, ['boat']);
 
         $ageGroups = PropertyAgeGroup::query()->where('property_id', $this->property->id)->orderBy('min_age')->get();
         $sst = Tax::query()->where('property_id', $this->property->id)->where('name', 'like', '%SST%')->firstOrFail();
 
-        $speedboat = app(CreateBoatFare::class)($this->property, $owner, [
-            'name' => 'Speedboat', 'code' => 'SPEEDBOAT', 'default_amount' => '35.00', 'allow_override' => false, 'tax_ids' => [$sst->id],
+        $speedboat = app(CreateTransportFare::class)($this->property, $owner, [
+            'name' => 'Speedboat', 'code' => 'SPEEDBOAT', 'charging_unit' => 'per_guest', 'default_amount' => '35.00', 'allow_override' => false, 'tax_ids' => [$sst->id],
             'child_prices' => [
                 ['property_age_group_id' => $ageGroups->first()->id, 'pricing' => 'free', 'value' => null],
                 ['property_age_group_id' => $ageGroups->last()->id, 'pricing' => 'percent', 'value' => '50'],
             ],
         ]);
-        $ferry = app(CreateBoatFare::class)($this->property, $owner, [
-            'name' => 'Ferry', 'code' => 'FERRY', 'default_amount' => '25.00', 'allow_override' => false, 'tax_ids' => [], 'child_prices' => null,
+        $ferry = app(CreateTransportFare::class)($this->property, $owner, [
+            'name' => 'Ferry', 'code' => 'FERRY', 'charging_unit' => 'per_guest', 'default_amount' => '25.00', 'allow_override' => false, 'tax_ids' => [], 'child_prices' => null,
         ]);
 
-        $departure = fn (BoatDirection $direction, string $leaves, string $arrives, ?int $seats, ?ChargeItem $fare): BoatDeparture => app(CreateBoatDeparture::class)($this->property, $owner, [
+        $route = fn (string $jetty): TransportRoute => TransportRoute::query()->create([
+            'property_id' => $this->property->id, 'mode' => TransportMode::Boat, 'name' => $jetty, 'place' => $jetty, 'active' => true,
+        ]);
+        $routes = ['in' => $route('Kuala Besut jetty'), 'out' => $route('Resort jetty')];
+
+        $departure = fn (TransportDirection $direction, string $leaves, string $arrives, ?int $seats, ?ChargeItem $fare): TransportDeparture => app(CreateBoatDeparture::class)($this->property, $owner, $routes[$direction->value], [
             'direction' => $direction->value, 'leaves_at' => $leaves, 'arrives_at' => $arrives,
-            'pickup_point' => $direction === BoatDirection::In ? 'Kuala Besut jetty' : 'Resort jetty',
+            'pickup_point' => $direction === TransportDirection::In ? 'Kuala Besut jetty' : 'Resort jetty',
             'seats' => $seats, 'charge_item_id' => $fare?->id,
         ]);
 
-        $in0900 = $departure(BoatDirection::In, '09:00', '09:45', 20, $speedboat);
-        $in1300 = $departure(BoatDirection::In, '13:00', '13:45', 20, $speedboat);
-        $in1600 = $departure(BoatDirection::In, '16:00', '16:45', null, null);
-        $out0800 = $departure(BoatDirection::Out, '08:00', '08:45', 20, $speedboat);
-        $out1200 = $departure(BoatDirection::Out, '12:00', '12:45', null, $ferry);
+        $in0900 = $departure(TransportDirection::In, '09:00', '09:45', 20, $speedboat);
+        $in1300 = $departure(TransportDirection::In, '13:00', '13:45', 20, $speedboat);
+        $in1600 = $departure(TransportDirection::In, '16:00', '16:45', null, null);
+        $out0800 = $departure(TransportDirection::Out, '08:00', '08:45', 20, $speedboat);
+        $out1200 = $departure(TransportDirection::Out, '12:00', '12:45', null, $ferry);
 
         $result = app(UpdateBoatDeparture::class)($owner, $in1600, [
             'direction' => 'in', 'leaves_at' => '16:00', 'arrives_at' => '16:45', 'pickup_point' => 'Kuala Besut jetty',
@@ -436,13 +443,20 @@ abstract class BrowserTestCase extends TestCase
     }
 
     /**
-     * Set one direction of a unit's boat trip through the real `SetBoatTrip` action, as the property Owner. A scheduled
+     * Set one direction of a unit's boat trip through the real `SetTransportLeg` action, as the property Owner. A scheduled
      * trip names its departure; a charter or own boat trip names its time.
      */
-    protected function setBoatTrip(ReservationUnit $unit, BoatDirection $direction, BoatMode $mode, ?BoatDeparture $departure = null, ?string $time = null, ?string $note = null): void
+    protected function setBoatTrip(ReservationUnit $unit, TransportDirection $direction, TransportChargeType $mode, ?TransportDeparture $departure = null, ?string $time = null, ?string $note = null): void
     {
         $owner = User::query()->where('email', 'owner@kinabalu-hostel.test')->firstOrFail();
-        $result = app(SetBoatTrip::class)($owner, $unit, new BoatTripData($direction, $mode, $departure?->id, $time, $note));
+        $result = app(SetTransportLeg::class)($owner, $unit, new TransportLegData(
+            mode: TransportMode::Boat,
+            direction: $direction,
+            chargeType: $mode,
+            departureId: $departure?->id,
+            time: $time,
+            note: $note,
+        ));
 
         $this->assertNull($result->refusal, "The boat trip was refused: {$result->refusal}.");
     }

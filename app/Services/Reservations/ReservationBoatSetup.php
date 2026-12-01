@@ -4,11 +4,12 @@ namespace App\Services\Reservations;
 
 use App\Data\Boats\BoatSetupUnitData;
 use App\Data\Reservations\ReservationUnitOptionData;
-use App\Enums\BoatDirection;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Models\ReservationUnit;
-use App\Services\Boats\BoatTripAccess;
+use App\Services\Transportation\TransportLegAccess;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
@@ -20,7 +21,7 @@ class ReservationBoatSetup
 {
     public function __construct(
         private ReservationRoomBox $roomBox,
-        private BoatTripAccess $boatTripAccess,
+        private TransportLegAccess $legAccess,
     ) {}
 
     /**
@@ -44,8 +45,8 @@ class ReservationBoatSetup
             ->map(fn (ReservationUnit $unit): BoatSetupUnitData => BoatSetupUnitData::fromModel(
                 $unit,
                 ReservationUnitOptionData::fromModel($unit, $assigned[$unit->id] ?? null)->label,
-                $canManage && $this->boatTripAccess->refusalFor($unit, BoatDirection::In) === null,
-                $canManage && $this->boatTripAccess->refusalFor($unit, BoatDirection::Out) === null,
+                $canManage && $this->legAccess->refusalFor($unit, TransportMode::Boat, TransportDirection::In) === null,
+                $canManage && $this->legAccess->refusalFor($unit, TransportMode::Boat, TransportDirection::Out) === null,
             ))
             ->all());
     }

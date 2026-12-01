@@ -3,10 +3,11 @@
 namespace App\Actions\Boats;
 
 use App\Data\Boats\SailingData;
-use App\Enums\SailingKind;
-use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
+use App\Enums\RunKind;
+use App\Enums\TransportMode;
 use App\Models\Property;
+use App\Models\TransportDeparture;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\SailingChoices;
@@ -25,9 +26,9 @@ class AddSailingBoat
     /**
      * Add another boat to a departure on a date. The date's main sailing is stored first when it has no rows, so the new
      * sailing is never the main one. The boat is required. Its crew starts empty unless the data names one. Locks the
-     * departure and its sailings of the date, and logs `boat_sailing.boat_added`. See docs/24-boats/04-sailings.md.
+     * departure and its sailings of the date, and logs `boat_sailing.boat_added`. See docs/24-transportation/07-runs.md.
      */
-    public function __invoke(User $actor, BoatDeparture $departure, CarbonImmutable $date, SailingData $data): SailingResult
+    public function __invoke(User $actor, TransportDeparture $departure, CarbonImmutable $date, SailingData $data): SailingResult
     {
         $property = Property::query()->findOrFail($departure->property_id);
 
@@ -45,11 +46,11 @@ class AddSailingBoat
         }
 
         return DB::transaction(function () use ($actor, $property, $departure, $date, $data, $assistants): SailingResult {
-            $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
-            $exists = BoatSailing::query()
-                ->where('boat_departure_id', $locked->id)
+            $locked = TransportDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
+            $exists = TransportRun::query()
+                ->where('transport_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
-                ->where('kind', SailingKind::Guests->value)
+                ->where('kind', RunKind::Guests->value)
                 ->lockForUpdate()
                 ->exists();
 
@@ -57,13 +58,14 @@ class AddSailingBoat
                 ($this->storeMainSailing)($locked, $date);
             }
 
-            $sailing = BoatSailing::query()->create([
+            $sailing = TransportRun::query()->create([
+                'mode' => TransportMode::Boat,
                 'property_id' => $property->id,
                 'date' => $date->toDateString(),
-                'kind' => SailingKind::Guests,
+                'kind' => RunKind::Guests,
                 'direction' => $locked->direction->value,
-                'boat_departure_id' => $locked->id,
-                'boat_id' => $data->boatId,
+                'transport_departure_id' => $locked->id,
+                'vehicle_id' => $data->boatId,
                 'leaves_at' => $data->setsTimes && $data->leavesAt !== null ? substr($data->leavesAt, 0, 5).':00' : null,
                 'arrives_at' => $data->setsTimes && $data->arrivesAt !== null ? substr($data->arrivesAt, 0, 5).':00' : null,
             ]);

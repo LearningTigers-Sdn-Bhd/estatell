@@ -6,6 +6,7 @@ use App\Http\Controllers\Pos\PosApiClientController;
 use App\Http\Controllers\Pos\PosCfdController;
 use App\Http\Controllers\Pos\PosClockController;
 use App\Http\Controllers\Pos\PosDiningOptionController;
+use App\Http\Controllers\Pos\PosDynamicQrController;
 use App\Http\Controllers\Pos\PosFloorController;
 use App\Http\Controllers\Pos\PosInventoryController;
 use App\Http\Controllers\Pos\PosKitchenController;
@@ -17,8 +18,11 @@ use App\Http\Controllers\Pos\PosOrderController;
 use App\Http\Controllers\Pos\PosOrderReceiptController;
 use App\Http\Controllers\Pos\PosOutletController;
 use App\Http\Controllers\Pos\PosOutletSettingsController;
+use App\Http\Controllers\Pos\PosPaymentVerificationController;
 use App\Http\Controllers\Pos\PosPinController;
 use App\Http\Controllers\Pos\PosPostingController;
+use App\Http\Controllers\Pos\PosPromotionController;
+use App\Http\Controllers\Pos\PosRefundEInvoiceNoteController;
 use App\Http\Controllers\Pos\PosRegisterController;
 use App\Http\Controllers\Pos\PosRoomQrController;
 use App\Http\Controllers\Pos\PosSalesReportController;
@@ -30,6 +34,7 @@ use App\Http\Controllers\Pos\PosStaffSettingsController;
 use App\Http\Controllers\Pos\PosTableQrController;
 use App\Http\Controllers\Pos\PosTerminalDeviceController;
 use App\Http\Controllers\Pos\PosTerminalModeController;
+use App\Http\Controllers\Pos\PosUnappliedPaymentController;
 use App\Http\Middleware\KeepInertiaFlash;
 use Illuminate\Support\Facades\Route;
 
@@ -88,6 +93,7 @@ Route::middleware('pos')->group(function () {
                     Route::patch('lines/{line}', [PosOrderController::class, 'updateLine'])->name('lines.update');
                     Route::post('lines/{line}/void', [PosOrderController::class, 'voidLine'])->name('lines.void');
                     Route::post('fire', [PosOrderController::class, 'fire'])->name('fire');
+                    Route::post('resend-kitchen', [PosOrderController::class, 'resendKitchen'])->name('resend-kitchen');
                     Route::post('course', [PosOrderController::class, 'course'])->name('course');
                     Route::post('lines/{line}/split', [PosOrderController::class, 'splitLine'])->name('lines.split');
                     Route::post('lines/{line}/place', [PosOrderController::class, 'placeLine'])->name('lines.place');
@@ -96,11 +102,15 @@ Route::middleware('pos')->group(function () {
                     Route::post('merge', [PosOrderController::class, 'merge'])->name('merge');
                     Route::post('void', [PosOrderController::class, 'void'])->name('void');
                     Route::post('discount', [PosOrderController::class, 'discount'])->name('discount');
+                    Route::post('promo-code', [PosOrderController::class, 'promoCode'])->name('promo-code');
                     Route::post('prebill', [PosOrderController::class, 'prebill'])->name('prebill');
                     Route::post('dining-option', [PosOrderController::class, 'diningOption'])->name('dining-option');
                     Route::post('room', [PosOrderController::class, 'attachRoom'])->name('room');
                     Route::post('table', [PosOrderController::class, 'transferTable'])->name('table');
                     Route::post('settle', [PosOrderController::class, 'settle'])->name('settle');
+                    Route::post('dynamic-qr', [PosDynamicQrController::class, 'store'])->name('dynamic-qr.store');
+                    Route::get('dynamic-qr/{qr}', [PosDynamicQrController::class, 'show'])->whereNumber('qr')->name('dynamic-qr.show');
+                    Route::post('email-receipt', [PosOrderController::class, 'emailReceipt'])->middleware('throttle:15,1')->name('email-receipt');
                     Route::post('refund', [PosOrderController::class, 'refund'])->name('refund');
                     Route::post('change-payment', [PosOrderController::class, 'changePayment'])->name('change-payment');
                 });
@@ -146,18 +156,25 @@ Route::middleware('pos')->group(function () {
         Route::get('pos-orders', [PosOrderReceiptController::class, 'index'])->middleware('can:'.PermissionEnum::PosView->value)->name('pos-orders.index');
         Route::get('pos-orders/{order}', [PosOrderReceiptController::class, 'show'])->whereNumber('order')->middleware('can:'.PermissionEnum::PosView->value)->name('pos-orders.show');
         Route::get('pos-orders/{order}/receipt', [PosOrderReceiptController::class, 'receipt'])->whereNumber('order')->middleware('can:'.PermissionEnum::PosView->value)->name('pos-orders.receipt');
+        Route::post('pos-orders/{order}/email-receipt', [PosOrderReceiptController::class, 'emailReceipt'])->whereNumber('order')->middleware(['throttle:15,1', 'can:'.PermissionEnum::PosView->value])->name('pos-orders.email-receipt');
         Route::post('pos-orders/{order}/refund', [PosOrderReceiptController::class, 'refund'])->whereNumber('order')->middleware('can:'.PermissionEnum::PosRefund->value)->name('pos-orders.refund');
         Route::post('pos-orders/{order}/change-payment', [PosOrderReceiptController::class, 'changePayment'])->whereNumber('order')->middleware('can:'.PermissionEnum::PosRefund->value)->name('pos-orders.change-payment');
         Route::post('pos-orders/{order}/einvoice', [PosOrderReceiptController::class, 'einvoice'])->whereNumber('order')->middleware(['einvoicing', 'can:'.PermissionEnum::EInvoiceManage->value])->name('pos-orders.einvoice');
+        Route::post('pos-orders/{order}/einvoice-note', PosRefundEInvoiceNoteController::class)->whereNumber('order')->middleware(['einvoicing', 'can:'.PermissionEnum::EInvoiceManage->value])->name('pos-orders.einvoice-note');
         Route::get('pos-shifts', [PosShiftReportController::class, 'index'])->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.index');
         Route::get('pos-shifts/{shift}', [PosShiftReportController::class, 'show'])->whereNumber('shift')->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.show');
+        Route::get('pos-shifts/{shift}/export', [PosShiftReportController::class, 'export'])->whereNumber('shift')->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-shifts.export');
+        Route::post('pos-unapplied/{type}/{payment}/resolve', PosUnappliedPaymentController::class)->whereIn('type', ['online', 'duitnow'])->whereNumber('payment')->middleware('can:'.PermissionEnum::PosRefund->value)->name('pos-unapplied.resolve');
+        Route::post('pos-payments/{payment}/verify', [PosPaymentVerificationController::class, 'verify'])->whereNumber('payment')->middleware('can:'.PermissionEnum::PosReports->value)->name('pos-payments.verify');
     });
 
     Route::get('reports/pos-sales', PosSalesReportController::class)->middleware('can:'.PermissionEnum::PosReports->value)->name('reports.pos-sales');
+    Route::get('reports/pos-sales/export', [PosSalesReportController::class, 'export'])->middleware('can:'.PermissionEnum::PosReports->value)->name('reports.pos-sales.export');
 
     Route::prefix('settings/pos')->name('settings.pos.')->middleware('can:'.PermissionEnum::PosManage->value)->group(function () {
         Route::post('devices', [PosTerminalDeviceController::class, 'store'])->name('devices.store');
         Route::post('devices/{device}/revoke', [PosTerminalDeviceController::class, 'revoke'])->whereNumber('device')->name('devices.revoke');
+        Route::delete('devices/{device}', [PosTerminalDeviceController::class, 'destroy'])->whereNumber('device')->name('devices.destroy');
         Route::post('staff-pins/{user}/revoke', [PosStaffPinController::class, 'revoke'])->whereNumber('user')->name('staff-pins.revoke');
         Route::post('staff-pins/{user}/invite', [PosStaffPinController::class, 'invite'])->whereNumber('user')->middleware('throttle:10,1')->name('staff-pins.invite');
         Route::get('staff-pins', [PosStaffSettingsController::class, 'index'])->name('staff-pins.index');
@@ -169,6 +186,8 @@ Route::middleware('pos')->group(function () {
         Route::put('outlets/{outlet}', [PosOutletSettingsController::class, 'update'])->whereNumber('outlet')->name('outlets.update');
         Route::post('outlets/{outlet}/cfd-qr', [PosOutletSettingsController::class, 'storeCfdQr'])->whereNumber('outlet')->name('outlets.cfd-qr.store');
         Route::delete('outlets/{outlet}/cfd-qr', [PosOutletSettingsController::class, 'destroyCfdQr'])->whereNumber('outlet')->name('outlets.cfd-qr.destroy');
+        Route::post('outlets/{outlet}/ods-token', [PosOutletSettingsController::class, 'rotateOdsToken'])->whereNumber('outlet')->name('outlets.ods-token.store');
+        Route::delete('outlets/{outlet}/ods-token', [PosOutletSettingsController::class, 'revokeOdsToken'])->whereNumber('outlet')->name('outlets.ods-token.destroy');
         Route::post('outlets/{outlet}/registers', [PosOutletSettingsController::class, 'storeRegister'])->whereNumber('outlet')->name('registers.store');
         Route::put('outlets/{outlet}/registers/{register}', [PosOutletSettingsController::class, 'updateRegister'])->whereNumber(['outlet', 'register'])->name('registers.update');
         Route::post('outlets/{outlet}/payment-methods', [PosOutletSettingsController::class, 'storePaymentMethod'])->whereNumber('outlet')->name('payment-methods.store');
@@ -181,12 +200,20 @@ Route::middleware('pos')->group(function () {
         Route::post('ingredients', [PosInventoryController::class, 'storeIngredient'])->name('ingredients.store');
         Route::put('ingredients/{ingredient}', [PosInventoryController::class, 'updateIngredient'])->whereNumber('ingredient')->name('ingredients.update');
         Route::put('variants/{variant}/recipe', [PosInventoryController::class, 'saveRecipe'])->whereNumber('variant')->name('recipes.update');
+        Route::put('modifier-options/{option}/recipe', [PosInventoryController::class, 'saveModifierRecipe'])->whereNumber('option')->name('modifier-recipes.update');
+        Route::post('outlets/{outlet}/low-stock-alert', [PosInventoryController::class, 'sendLowStockAlert'])->whereNumber('outlet')->name('low-stock-alert');
         Route::post('outlets/{outlet}/purchases', [PosInventoryController::class, 'receive'])->whereNumber('outlet')->name('purchases.store');
         Route::post('outlets/{outlet}/waste', [PosInventoryController::class, 'waste'])->whereNumber('outlet')->name('waste.store');
         Route::post('transfers', [PosInventoryController::class, 'transfer'])->name('transfers.store');
         Route::post('outlets/{outlet}/stocktakes', [PosInventoryController::class, 'startStocktake'])->whereNumber('outlet')->name('stocktakes.store');
         Route::put('stocktakes/{stocktake}/ingredients/{ingredient}', [PosInventoryController::class, 'count'])->whereNumber(['stocktake', 'ingredient'])->name('stocktakes.count');
         Route::post('stocktakes/{stocktake}/close', [PosInventoryController::class, 'closeStocktake'])->whereNumber('stocktake')->name('stocktakes.close');
+        Route::get('stocktakes/{stocktake}/export', [PosInventoryController::class, 'exportStocktake'])->whereNumber('stocktake')->name('stocktakes.export');
+        Route::post('suppliers', [PosInventoryController::class, 'storeSupplier'])->name('suppliers.store');
+        Route::put('suppliers/{supplier}', [PosInventoryController::class, 'updateSupplier'])->whereNumber('supplier')->name('suppliers.update');
+        Route::post('outlets/{outlet}/purchase-orders', [PosInventoryController::class, 'storePurchaseOrder'])->whereNumber('outlet')->name('purchase-orders.store');
+        Route::post('purchase-orders/{purchaseOrder}/receive', [PosInventoryController::class, 'receivePurchaseOrder'])->whereNumber('purchaseOrder')->name('purchase-orders.receive');
+        Route::post('purchase-orders/{purchaseOrder}/cancel', [PosInventoryController::class, 'cancelPurchaseOrder'])->whereNumber('purchaseOrder')->name('purchase-orders.cancel');
     });
 
     Route::prefix('settings/pos')->name('settings.pos.')->middleware('can:'.PermissionEnum::PosMenu->value)->group(function () {
@@ -202,6 +229,11 @@ Route::middleware('pos')->group(function () {
         Route::put('kitchen-stations/{station}', [PosKitchenSettingsController::class, 'updateStation'])->whereNumber('station')->name('kitchen-stations.update');
         Route::put('outlets/{outlet}/kitchen-routing', [PosKitchenSettingsController::class, 'updateRouting'])->whereNumber('outlet')->name('kitchen-routing.update');
         Route::get('menu', [PosMenuController::class, 'index'])->name('menu.index');
+        Route::get('menu/export', [PosMenuController::class, 'export'])->name('menu.export');
+        Route::post('menu/import', [PosMenuController::class, 'import'])->name('menu.import');
+        Route::get('promotions', [PosPromotionController::class, 'index'])->name('promotions.index');
+        Route::post('promotions', [PosPromotionController::class, 'store'])->name('promotions.store');
+        Route::put('promotions/{promotion}', [PosPromotionController::class, 'update'])->whereNumber('promotion')->name('promotions.update');
         Route::post('categories', [PosMenuController::class, 'storeCategory'])->name('categories.store');
         Route::put('categories/{category}', [PosMenuController::class, 'updateCategory'])->whereNumber('category')->name('categories.update');
         Route::post('items', [PosMenuController::class, 'storeItem'])->name('items.store');

@@ -2,12 +2,13 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Models\BoatDeparture;
 use App\Models\Property;
 use App\Models\ReservationUnit;
-use App\Models\UnitBoatTrip;
+use App\Models\TransportDeparture;
+use App\Models\UnitTransportLeg;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
 use Carbon\CarbonImmutable;
@@ -34,9 +35,9 @@ class BoatTripUsage
     }
 
     /** Whether any trip of any status uses the departure. */
-    public function isUsed(BoatDeparture $boatDeparture): bool
+    public function isUsed(TransportDeparture $boatDeparture): bool
     {
-        return UnitBoatTrip::query()->where('boat_departure_id', $boatDeparture->id)->exists();
+        return UnitTransportLeg::query()->ofMode(TransportMode::Boat)->where('transport_departure_id', $boatDeparture->id)->exists();
     }
 
     /**
@@ -46,13 +47,13 @@ class BoatTripUsage
      *
      * @return EloquentCollection<int, ReservationUnit>
      */
-    public function upcomingUnits(BoatDeparture $boatDeparture, CarbonImmutable $businessDate, bool $lock = false): Collection
+    public function upcomingUnits(TransportDeparture $boatDeparture, CarbonImmutable $businessDate, bool $lock = false): Collection
     {
         $query = ReservationUnit::query()
             ->select(['id', 'reservation_id'])
-            ->whereIn('id', UnitBoatTrip::query()
+            ->whereIn('id', UnitTransportLeg::query()->ofMode(TransportMode::Boat)
                 ->select('reservation_unit_id')
-                ->where('boat_departure_id', $boatDeparture->id)
+                ->where('transport_departure_id', $boatDeparture->id)
                 ->where('direction', $boatDeparture->direction->value)
                 ->whereNotExists($this->sailingWithOwnTime($boatDeparture)))
             ->whereIn('status', array_map(fn ($status): string => $status->value, $boatDeparture->direction->unitStatuses()))
@@ -69,33 +70,33 @@ class BoatTripUsage
     /**
      * The trips whose sailing has a time of its own keep it when the timetable changes, so they are not "upcoming" for a
      * time move. A trip is on the sailing it was moved to, else on the main sailing (the lowest id) of its departure and
-     * date. See docs/24-boats/04-sailings.md#times.
+     * date. See docs/24-transportation/07-runs.md#times.
      *
      * @return Closure(Builder): void
      */
-    private function sailingWithOwnTime(BoatDeparture $boatDeparture): Closure
+    private function sailingWithOwnTime(TransportDeparture $boatDeparture): Closure
     {
-        $timeColumn = $boatDeparture->direction === BoatDirection::In ? 'arrives_at' : 'leaves_at';
+        $timeColumn = $boatDeparture->direction === TransportDirection::In ? 'arrives_at' : 'leaves_at';
         $dateColumn = $boatDeparture->direction->tripDateColumn();
 
         return function ($query) use ($timeColumn, $dateColumn): void {
             $query->selectRaw('1')
-                ->from('boat_sailings as own_time')
-                ->whereColumn('own_time.boat_departure_id', 'unit_boat_trips.boat_departure_id')
+                ->from('transport_runs as own_time')
+                ->whereColumn('own_time.transport_departure_id', 'unit_transport_legs.transport_departure_id')
                 ->whereNotNull("own_time.{$timeColumn}")
-                ->whereRaw("own_time.date = (select unit_date.{$dateColumn} from reservation_units as unit_date where unit_date.id = unit_boat_trips.reservation_unit_id)")
+                ->whereRaw("own_time.date = (select unit_date.{$dateColumn} from reservation_units as unit_date where unit_date.id = unit_transport_legs.reservation_unit_id)")
                 ->where(function ($on) {
-                    $on->whereColumn('own_time.id', 'unit_boat_trips.boat_sailing_id')
+                    $on->whereColumn('own_time.id', 'unit_transport_legs.transport_run_id')
                         ->orWhere(function ($main) {
-                            $main->whereNull('unit_boat_trips.boat_sailing_id')
-                                ->whereRaw('own_time.id = (select min(first_sailing.id) from boat_sailings as first_sailing where first_sailing.boat_departure_id = own_time.boat_departure_id and first_sailing.date = own_time.date)');
+                            $main->whereNull('unit_transport_legs.transport_run_id')
+                                ->whereRaw('own_time.id = (select min(first_sailing.id) from transport_runs as first_sailing where first_sailing.transport_departure_id = own_time.transport_departure_id and first_sailing.date = own_time.date)');
                         });
                 });
         };
     }
 
     /** How many distinct reservations the upcoming units belong to. Used for "5 upcoming bookings". */
-    public function upcomingBookingCount(BoatDeparture $boatDeparture, CarbonImmutable $businessDate): int
+    public function upcomingBookingCount(TransportDeparture $boatDeparture, CarbonImmutable $businessDate): int
     {
         return $this->upcomingUnits($boatDeparture, $businessDate)->pluck('reservation_id')->unique()->count();
     }
@@ -111,17 +112,17 @@ class BoatTripUsage
     {
         $counts = [];
 
-        foreach (BoatDirection::cases() as $direction) {
-            $rows = DB::table('unit_boat_trips')
-                ->join('reservation_units', 'reservation_units.id', '=', 'unit_boat_trips.reservation_unit_id')
-                ->where('unit_boat_trips.property_id', $property->id)
-                ->where('unit_boat_trips.direction', $direction->value)
-                ->whereNotNull('unit_boat_trips.boat_departure_id')
+        foreach (TransportDirection::cases() as $direction) {
+            $rows = DB::table('unit_transport_legs')
+                ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')
+                ->where('unit_transport_legs.property_id', $property->id)
+                ->where('unit_transport_legs.direction', $direction->value)
+                ->whereNotNull('unit_transport_legs.transport_departure_id')
                 ->whereIn('reservation_units.status', array_map(fn (UnitStatus $status): string => $status->value, $direction->unitStatuses()))
                 ->whereDate("reservation_units.{$direction->tripDateColumn()}", '>=', $businessDate->toDateString())
-                ->groupBy('unit_boat_trips.boat_departure_id')
-                ->selectRaw('unit_boat_trips.boat_departure_id, count(distinct reservation_units.reservation_id) as bookings')
-                ->pluck('bookings', 'boat_departure_id');
+                ->groupBy('unit_transport_legs.transport_departure_id')
+                ->selectRaw('unit_transport_legs.transport_departure_id, count(distinct reservation_units.reservation_id) as bookings')
+                ->pluck('bookings', 'transport_departure_id');
 
             foreach ($rows as $departureId => $bookings) {
                 $counts[(int) $departureId] = (int) $bookings;

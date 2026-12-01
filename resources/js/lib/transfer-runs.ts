@@ -1,11 +1,12 @@
 /**
- * Groups the run sheet's transfers into van runs, for the Vans board. Display only: the server stores each transfer's
- * vehicle, driver and pick-up time, and a run is the transfers that share a vehicle, a pick-up time and a route.
- * See docs/35-transfers/01-land-transfers.md#vans-board.
+ * Groups the run sheet's transfers by their stored van run (`runId`), for the Vans board. The server stores the runs;
+ * this adds what the board shows: the end time, pax against seats and the overlaps of one van.
+ * See docs/24-transportation/09-transfers-page.md#vans-board-tab.
  */
 
 export type RunTransfer = {
     id: number;
+    runId: number | null;
     pickupTime: string;
     routeName: string;
     minutes: number | null;
@@ -45,7 +46,8 @@ const toTime = (minutes: number) => {
 };
 
 /**
- * The runs of each vehicle by pick-up time. A run's travel time is the longest route time of its transfers. Two runs of
+ * The stored runs of each vehicle by pick-up time. A run with a driver but no vehicle is left out, as a transfer with
+ * no van. A run's travel time is the longest route time of its transfers. Two runs of
  * one vehicle clash when one starts before the other ends; a run without a travel time only clashes with a run at the
  * same minute.
  */
@@ -56,11 +58,11 @@ export function transferRuns<T extends RunTransfer>(
     const groups = new Map<string, T[]>();
 
     for (const transfer of transfers) {
-        if (transfer.vehicleId === null) {
+        if (transfer.runId === null || transfer.vehicleId === null) {
             continue;
         }
 
-        const key = `${transfer.vehicleId}|${transfer.pickupTime}|${transfer.routeName}`;
+        const key = String(transfer.runId);
         groups.set(key, [...(groups.get(key) ?? []), transfer]);
     }
 

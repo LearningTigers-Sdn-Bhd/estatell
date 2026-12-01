@@ -33,6 +33,7 @@ use App\Services\Pos\CustomerDisplay;
 use App\Services\Pos\DailyMealCheckInList;
 use App\Services\Pos\InHouseGuestLookup;
 use App\Services\Pos\OutletMenuSnapshot;
+use App\Services\Pos\PosOutletReadiness;
 use App\Services\Pos\PosTerminal;
 use App\Services\Pos\TableFloorState;
 use Illuminate\Http\JsonResponse;
@@ -47,7 +48,7 @@ class PosRegisterController extends Controller
     /**
      * The launcher: outlets and registers, and the Pick-Name + PIN pad while nobody is signed in on a locked terminal.
      */
-    public function index(Request $request, Property $property, PosTerminal $terminal): Response
+    public function index(Request $request, Property $property, PosTerminal $terminal, PosOutletReadiness $readiness): Response
     {
         $actor = $request->attributes->get('pos_actor');
         $locked = $terminal->isLocked($request, $property);
@@ -82,6 +83,7 @@ class PosRegisterController extends Controller
                 'name' => $outlet->name,
                 'operationMode' => $outlet->operation_mode->label(),
                 'requireClockIn' => $outlet->require_clock_in,
+                'missingSetup' => $readiness->missingRequired($property, $outlet),
                 'registers' => $registers->get($outlet->id, collect())->map(function (PosRegister $register) use ($openShifts): array {
                     $shift = $openShifts->get($register->id);
 
@@ -106,6 +108,8 @@ class PosRegisterController extends Controller
         $shift = $register === null ? null : PosShift::query()->where('pos_register_id', $register->id)->where('status', '<>', PosShiftStatus::Closed)->with(['outlet', 'register', 'openedBy'])->first();
         $orderId = (int) $request->query('order');
         $receiptId = (int) $request->query('receipt');
+        $openFloorPlan = $request->boolean('tables');
+        $loadsFloors = $openFloorPlan || $model->operation_mode === PosOperationMode::PayLater;
 
         $order = $orderId > 0 && $shift !== null
             ? PosOrder::query()->where('property_id', $property->id)->where('pos_shift_id', $shift->id)->with($this->orderRelations())->find($orderId)
@@ -122,7 +126,7 @@ class PosRegisterController extends Controller
             'currency' => CurrencyData::forProperty($property),
             'businessDate' => $currentBusinessDate->date($property)?->toDateString(),
             'prebill' => $request->boolean('prebill'),
-            'openFloorPlan' => $request->boolean('tables'),
+            'openFloorPlan' => $openFloorPlan,
             'outlet' => [
                 'id' => $model->id,
                 'name' => $model->name,
@@ -136,17 +140,38 @@ class PosRegisterController extends Controller
                 'requireReprintPin' => $model->require_reprint_pin,
                 'requireRoomChargeSignature' => $model->require_room_charge_signature,
                 'requireMealRedemptionConfirmation' => $model->require_meal_redemption_confirmation,
+                'dynamicDuitnowEnabled' => $model->dynamic_duitnow_enabled,
+                'tippingEnabled' => $model->tipping_enabled,
+                'tipPresets' => $model->tip_presets ?? [5, 10, 15],
             ],
             'clock' => ['required' => $model->require_clock_in, 'clockedIn' => PosTimeClock::query()->where('user_id', $actor->id)->where('pos_outlet_id', $model->id)->whereNull('clocked_out_at')->exists()],
-            'floors' => $model->operation_mode === PosOperationMode::PayLater ? $floors->for($model) : [],
-            'floorVersion' => $model->operation_mode === PosOperationMode::PayLater ? $floors->version($model) : null,
+            'floors' => $loadsFloors ? $floors->for($model) : [],
+            'floorVersion' => $loadsFloors ? $floors->version($model) : null,
             'register' => $register === null ? null : ['id' => $register->id, 'name' => $register->name],
             'registers' => PosRegister::query()->where('pos_outlet_id', $model->id)->where('active', true)->orderBy('name')->get(['id', 'name']),
             'shift' => $shift === null ? null : PosShiftData::fromModel($shift),
             'menu' => $snapshot($model),
             'order' => $order === null ? null : PosOrderData::fromModel($order),
             'receipt' => $receipt === null ? null : PosOrderData::fromModel($receipt),
-            'openOrders' => $shift === null ? [] : PosOrder::query()->where('pos_shift_id', $shift->id)->where('status', 'open')->orderBy('id')->with('table:id,code')->withCount(['lines as draft_lines_count' => fn ($query) => $query->where('kitchen_status', PosKitchenStatus::Draft->value)])->get(['id', 'order_number', 'grand_total', 'pos_table_id', 'opened_at', 'source'])->map(fn (PosOrder $open): array => ['id' => $open->id, 'orderNumber' => $open->order_number, 'grandTotal' => $open->grand_total, 'tableCode' => $open->table?->code, 'tableId' => $open->pos_table_id, 'openedAt' => $open->opened_at->toIso8601String(), 'source' => $open->source->value, 'draftCount' => (int) $open->getAttribute('draft_lines_count')])->all(),
+            'openOrders' => fn (): array => $shift === null ? [] : PosOrder::query()
+                ->where('property_id', $property->id)
+                ->where('pos_shift_id', $shift->id)
+                ->where('status', PosOrderStatus::Open->value)
+                ->orderBy('id')
+                ->with('table:id,code')
+                ->withCount(['lines as draft_lines_count' => fn ($query) => $query->where('kitchen_status', PosKitchenStatus::Draft->value)])
+                ->get(['id', 'order_number', 'grand_total', 'pos_table_id', 'opened_at', 'source', 'pay_first_qr_session_id'])
+                ->map(fn (PosOrder $open): array => [
+                    'id' => $open->id,
+                    'orderNumber' => $open->order_number,
+                    'grandTotal' => $open->grand_total,
+                    'tableCode' => $open->table?->code,
+                    'tableId' => $open->pos_table_id,
+                    'openedAt' => $open->opened_at->toIso8601String(),
+                    'source' => $open->source->value,
+                    'awaitingPayment' => $open->pay_first_qr_session_id !== null,
+                    'draftCount' => (int) $open->getAttribute('draft_lines_count'),
+                ])->all(),
             'voidReasons' => PosVoidReason::query()->where('property_id', $property->id)->where('active', true)->orderBy('sort_order')->orderBy('label')->get(['id', 'label', 'requires_manager_pin']),
             'transactionCodes' => TransactionCode::query()->where('property_id', $property->id)->orderBy('name')->get(['id', 'name'])->map(fn (TransactionCode $code): array => ['value' => (string) $code->id, 'label' => $code->name])->values()->all(),
             'cashMovementKinds' => PosCashMovementKind::options(),

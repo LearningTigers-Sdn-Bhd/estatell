@@ -3,14 +3,17 @@
 namespace App\Http\Requests\Reports;
 
 use App\Data\Reports\ReportFilters;
-use App\Enums\BoatDirection;
 use App\Enums\ChargeBucket;
+use App\Enums\FacilityBookingsTab;
 use App\Enums\FacilityBookingStatus;
+use App\Enums\FacilityKind;
 use App\Enums\PaymentDateBasis;
 use App\Enums\ReportGroup;
 use App\Enums\ReportKey;
 use App\Enums\TabbedReport;
-use App\Features\Boats;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
@@ -19,7 +22,6 @@ use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Validation\Rule;
-use Laravel\Pennant\Feature;
 use LogicException;
 
 /**
@@ -78,7 +80,7 @@ class ReportFiltersRequest extends FormRequest
                 'search' => ['nullable', 'string', 'max:100'],
             ] : []),
             ...($this->reportKey()->hasDirectionFilter() ? [
-                'direction' => ['nullable', Rule::in([...array_column(BoatDirection::cases(), 'value'), 'both'])],
+                'direction' => ['nullable', Rule::in([...array_column(TransportDirection::cases(), 'value'), 'both'])],
                 'boat_group' => ['nullable', Rule::in(['scheduled', 'other'])],
             ] : []),
             ...($this->reportKey()->hasFacilityFilters() ? [
@@ -158,7 +160,7 @@ class ReportFiltersRequest extends FormRequest
             $date = $this->input('date');
             $date = is_string($date) && $date !== '' ? $date : $this->businessDate();
 
-            return new ReportFilters(from: $date, to: $date, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses());
+            return new ReportFilters(from: $date, to: $date, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses(), facilityKind: $this->facilityKind());
         }
 
         $from = $this->input('from');
@@ -180,7 +182,7 @@ class ReportFiltersRequest extends FormRequest
             $default = Date::parse($default)->addDays($forwardDays - 1)->toDateString();
         }
 
-        return new ReportFilters(from: $from ?? $to ?? $defaultFrom, to: $to ?? $from ?? $default, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses());
+        return new ReportFilters(from: $from ?? $to ?? $defaultFrom, to: $to ?? $from ?? $default, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses(), facilityKind: $this->facilityKind());
     }
 
     /**
@@ -222,6 +224,18 @@ class ReportFiltersRequest extends FormRequest
     }
 
     /**
+     * The kind of Facility bookings, from its tab: `activities` or `facilities`, or null for All.
+     */
+    private function facilityKind(): ?FacilityKind
+    {
+        if (! $this->reportKey()->hasFacilityFilters()) {
+            return null;
+        }
+
+        return FacilityBookingsTab::tryFrom($this->string('tab')->toString())?->kind();
+    }
+
+    /**
      * The charge bucket of Daily report › Charges: the `bucket` in the URL, or null for every bucket.
      */
     private function bucket(): ?ChargeBucket
@@ -248,13 +262,13 @@ class ReportFiltersRequest extends FormRequest
      * The direction of the Boat manifest: the `direction` in the URL. Null with `both`.
      * Other reports ignore it.
      */
-    private function direction(): ?BoatDirection
+    private function direction(): ?TransportDirection
     {
         if (! $this->reportKey()->hasDirectionFilter() || $this->bothDirections()) {
             return null;
         }
 
-        return BoatDirection::tryFrom($this->string('direction')->toString()) ?? BoatDirection::In;
+        return TransportDirection::tryFrom($this->string('direction')->toString()) ?? TransportDirection::In;
     }
 
     /**
@@ -277,7 +291,7 @@ class ReportFiltersRequest extends FormRequest
      */
     private function bothDirections(): bool
     {
-        return $this->reportKey()->hasDirectionFilter() && BoatDirection::tryFrom($this->string('direction')->toString()) === null;
+        return $this->reportKey()->hasDirectionFilter() && TransportDirection::tryFrom($this->string('direction')->toString()) === null;
     }
 
     /**
@@ -318,7 +332,7 @@ class ReportFiltersRequest extends FormRequest
 
     private function boatNotSet(): bool
     {
-        return $this->reportKey()->hasBoatNotSetFilter() && $this->boolean('no_boat') && Feature::for($this->property())->active(Boats::class);
+        return $this->reportKey()->hasBoatNotSetFilter() && $this->boolean('no_boat') && Transportation::allows($this->property(), TransportMode::Boat);
     }
 
     /**
