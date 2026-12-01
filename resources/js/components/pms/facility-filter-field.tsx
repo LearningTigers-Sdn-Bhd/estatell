@@ -20,11 +20,14 @@ import {
 
 type Item = App.Data.Facilities.FacilityFilterOptionData;
 
+/** How many chips show before the rest fold into +N, like the report's other multi-selects. */
+const MAX_CHIPS = 4;
+
 export type { FacilityFilterCopy };
 
 /**
  * The activity and facility filter, a multiselect like Bookinglayer's, on the Activity Calendar and the Facility bookings
- * report. The field holds the shown items as chips; clicking it opens a dropdown of the shown items, and typing filters
+ * report. The field holds the shown items as chips, at most four, then +N with the rest in its title, and no search box (only the chevron); clicking it opens a dropdown of the shown items, and typing filters
  * that list. Unticking a row or ✕ on a chip hides that item at once. The dropdown keeps the rows it opened with, so an
  * unticked row can be ticked again before it closes. **+ Add**, a button on the field's row, opens the picker Sheet with
  * every item; **Show all** beside it clears the filter. The last shown item cannot be hidden, so something always
@@ -38,7 +41,7 @@ export function FacilityFilterField({
     hidden,
     onHiddenChange,
     copy,
-    showKind = false,
+    grouped = false,
     pickUnavailable = false,
 }: {
     id: string;
@@ -46,8 +49,8 @@ export function FacilityFilterField({
     hidden: number[];
     onHiddenChange: (hidden: number[]) => void;
     copy: FacilityFilterCopy;
-    /** Shows a Kind column in the picker Sheet, for a list with both kinds. */
-    showKind?: boolean;
+    /** Groups the picker Sheet's rows by kind, for a list with both kinds. */
+    grouped?: boolean;
     /** Lets an unavailable item be picked. */
     pickUnavailable?: boolean;
 }) {
@@ -96,7 +99,7 @@ export function FacilityFilterField({
                         {(selected: Item[]) => (
                             <ComboboxChips ref={anchor} className="flex-1">
                                 {hidden.length > 0 &&
-                                    selected.map((item) => (
+                                    selected.slice(0, MAX_CHIPS).map((item) => (
                                         <ComboboxChip
                                             key={item.id}
                                             aria-label={item.name}
@@ -105,12 +108,30 @@ export function FacilityFilterField({
                                             {item.name}
                                         </ComboboxChip>
                                     ))}
+                                {hidden.length > 0 &&
+                                    selected.length > MAX_CHIPS && (
+                                        <span
+                                            className="flex h-[calc(--spacing(5.25))] items-center rounded-sm bg-muted px-1.5 text-xs font-medium text-muted-foreground tabular-nums"
+                                            title={selected
+                                                .slice(MAX_CHIPS)
+                                                .map((item) => item.name)
+                                                .join(', ')}
+                                        >
+                                            +{selected.length - MAX_CHIPS}
+                                        </span>
+                                    )}
                                 <ComboboxChipsInput
                                     id={id}
                                     placeholder={
                                         hidden.length === 0
                                             ? copy.allLabel
-                                            : 'Search'
+                                            : undefined
+                                    }
+                                    // With chips showing, the search box is hidden from view; the chevron or the label opens the list.
+                                    className={
+                                        hidden.length > 0
+                                            ? 'sr-only'
+                                            : undefined
                                     }
                                 />
                                 <ComboboxTrigger
@@ -164,7 +185,7 @@ export function FacilityFilterField({
                 hidden={hidden}
                 onHiddenChange={onHiddenChange}
                 copy={copy}
-                showKind={showKind}
+                grouped={grouped}
                 pickUnavailable={pickUnavailable}
             />
         </div>

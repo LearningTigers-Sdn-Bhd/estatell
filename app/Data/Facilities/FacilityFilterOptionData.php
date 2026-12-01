@@ -21,7 +21,6 @@ class FacilityFilterOptionData extends Data
         public int $id,
         public string $name,
         public FacilityKind $kind,
-        public string $kindLabel,
         public bool $available,
         public array $sessions,
     ) {}
@@ -35,7 +34,6 @@ class FacilityFilterOptionData extends Data
             id: $facility->id,
             name: $facility->name,
             kind: $facility->kind,
-            kindLabel: $facility->kind->label(),
             available: $facility->active,
             sessions: array_values($facility->sessions->map(fn (FacilitySession $session): FacilitySessionData => FacilitySessionData::fromModel($session))->all()),
         );

@@ -114,8 +114,8 @@ type Props<TRow extends { key: number | string }> = {
     facilityOptions?: App.Data.Facilities.FacilityFilterOptionData[];
     /** The words of the facility filter field. */
     facilityCopy?: FacilityFilterCopy;
-    /** Shows a Kind column in the facility picker, for a list with both kinds. */
-    facilityShowKind?: boolean;
+    /** Groups the facility picker by kind, for a list with both kinds. */
+    facilityGrouped?: boolean;
     /** The picked booking statuses of Facility bookings, with their options. */
     statuses?: string[] | null;
     statusOptions?: MultiComboboxOption[];
@@ -191,7 +191,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
         allLabel: 'All facilities',
         sheetDescription: 'Tick the facilities to show in the report.',
     },
-    facilityShowKind = false,
+    facilityGrouped = false,
     statuses = null,
     statusOptions = [],
     sections = null,
@@ -749,7 +749,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
                             })
                         }
                         copy={facilityCopy}
-                        showKind={facilityShowKind}
+                        grouped={facilityGrouped}
                         pickUnavailable
                     />
                 )}

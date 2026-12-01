@@ -1,5 +1,5 @@
-import { CircleOff, Search } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronRight, CircleOff, Search } from 'lucide-react';
+import { Fragment, useState } from 'react';
 import { hiddenAfter, matchesSearch } from '@/components/pms/facility-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 
 type Activity = App.Data.Facilities.FacilityFilterOptionData;
 
@@ -41,6 +42,56 @@ export type FacilityFilterCopy = {
     allLabel: string;
     sheetDescription: string;
 };
+
+/** The groups of a picker with both kinds, in order. */
+const GROUPS: { kind: App.Enums.FacilityKind; label: string }[] = [
+    { kind: 'activity', label: 'Activities' },
+    { kind: 'facility', label: 'Facilities' },
+];
+
+/**
+ * A kind's row that opens and closes its items, like the amenity picker's category row. It stays open while a search
+ * is on.
+ */
+function GroupRow({
+    name,
+    count,
+    open,
+    disabled,
+    onToggle,
+}: {
+    name: string;
+    count: string;
+    open: boolean;
+    disabled: boolean;
+    onToggle: () => void;
+}) {
+    return (
+        <TableRow className="bg-muted/50 hover:bg-muted/50">
+            <TableCell colSpan={3} className="p-0">
+                <button
+                    type="button"
+                    aria-expanded={open}
+                    disabled={disabled}
+                    onClick={onToggle}
+                    className="flex w-full items-center gap-2 p-2 text-left font-medium"
+                >
+                    <ChevronRight
+                        aria-hidden
+                        className={cn(
+                            'size-4 text-muted-foreground transition-transform',
+                            open && 'rotate-90',
+                        )}
+                    />
+                    {name}
+                    <span className="font-normal text-muted-foreground tabular-nums">
+                        ({count})
+                    </span>
+                </button>
+            </TableCell>
+        </TableRow>
+    );
+}
 
 /** How many session times show before the rest fold into +N, as on Settings › Activities. */
 const SHOWN_SESSIONS = 3;
@@ -85,7 +136,7 @@ function SessionTimes({ sessions }: { sessions: Activity['sessions'] }) {
 }
 
 /**
- * The picker of the activity and facility filter: every item in a table with a tick, its kind (`showKind`), its
+ * The picker of the activity and facility filter: every item in a table with a tick, grouped by kind (`grouped`), its
  * availability and its session start times. A tick applies at once and the page updates behind the Sheet. A change that
  * would hide every item is refused, so the last ticked row cannot be cleared. Clicking a row toggles it, and the header
  * tick covers the rows that match the search. An unavailable item cannot be ticked unless `pickUnavailable` is set: on
@@ -98,7 +149,7 @@ export function FacilityPickerSheet({
     hidden,
     onHiddenChange,
     copy,
-    showKind = false,
+    grouped = false,
     pickUnavailable = false,
 }: {
     open: boolean;
@@ -107,10 +158,11 @@ export function FacilityPickerSheet({
     hidden: number[];
     onHiddenChange: (hidden: number[]) => void;
     copy: FacilityFilterCopy;
-    showKind?: boolean;
+    grouped?: boolean;
     pickUnavailable?: boolean;
 }) {
     const [search, setSearch] = useState('');
+    const [closed, setClosed] = useState<App.Enums.FacilityKind[]>([]);
     const noun = copy.label.toLowerCase();
     const pickable = (activity: Activity) =>
         pickUnavailable || activity.available;
@@ -132,6 +184,59 @@ export function FacilityPickerSheet({
     };
     const headerBlocked =
         allRowsShown && hiddenAfter(allIds, hidden, rowIds, false) === null;
+
+    const renderRow = (activity: Activity) => {
+        const shown = pickable(activity) && !hidden.includes(activity.id);
+        const locked =
+            !pickable(activity) ||
+            (shown &&
+                hiddenAfter(allIds, hidden, [activity.id], false) === null);
+
+        return (
+            <TableRow
+                key={activity.id}
+                data-state={shown ? 'selected' : undefined}
+                className={
+                    pickable(activity)
+                        ? 'cursor-pointer'
+                        : 'text-muted-foreground'
+                }
+                onClick={() => !locked && change([activity.id], !shown)}
+            >
+                <TableCell onClick={(event) => event.stopPropagation()}>
+                    <Checkbox
+                        aria-label={`Show ${activity.name}`}
+                        checked={shown}
+                        disabled={locked}
+                        title={
+                            !pickable(activity)
+                                ? 'Unavailable: it has no sessions, and its bookings always show.'
+                                : locked
+                                  ? 'At least one stays shown.'
+                                  : undefined
+                        }
+                        onCheckedChange={(checked) =>
+                            change([activity.id], checked === true)
+                        }
+                    />
+                </TableCell>
+                <TableCell>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{activity.name}</span>
+                        {!activity.available && (
+                            <Badge variant="outline">
+                                <CircleOff data-icon="inline-start" />
+                                Unavailable
+                            </Badge>
+                        )}
+                    </div>
+                </TableCell>
+                <TableCell>
+                    <SessionTimes sessions={activity.sessions} />
+                </TableCell>
+            </TableRow>
+        );
+    };
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
@@ -181,7 +286,6 @@ export function FacilityPickerSheet({
                                         />
                                     </TableHead>
                                     <TableHead>{copy.itemLabel}</TableHead>
-                                    {showKind && <TableHead>Kind</TableHead>}
                                     <TableHead>Sessions</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -189,95 +293,60 @@ export function FacilityPickerSheet({
                                 {rows.length === 0 && (
                                     <TableRow>
                                         <TableCell
-                                            colSpan={showKind ? 4 : 3}
+                                            colSpan={3}
                                             className="py-6 text-center text-muted-foreground"
                                         >
                                             No {noun} match.
                                         </TableCell>
                                     </TableRow>
                                 )}
-                                {rows.map((activity) => {
-                                    const shown =
-                                        pickable(activity) &&
-                                        !hidden.includes(activity.id);
-                                    const locked =
-                                        !pickable(activity) ||
-                                        (shown &&
-                                            hiddenAfter(
-                                                allIds,
-                                                hidden,
-                                                [activity.id],
-                                                false,
-                                            ) === null);
+                                {grouped
+                                    ? GROUPS.map((group) => {
+                                          const members = rows.filter(
+                                              (activity) =>
+                                                  activity.kind === group.kind,
+                                          );
 
-                                    return (
-                                        <TableRow
-                                            key={activity.id}
-                                            data-state={
-                                                shown ? 'selected' : undefined
-                                            }
-                                            className={
-                                                pickable(activity)
-                                                    ? 'cursor-pointer'
-                                                    : 'text-muted-foreground'
-                                            }
-                                            onClick={() =>
-                                                !locked &&
-                                                change([activity.id], !shown)
-                                            }
-                                        >
-                                            <TableCell
-                                                onClick={(event) =>
-                                                    event.stopPropagation()
-                                                }
-                                            >
-                                                <Checkbox
-                                                    aria-label={`Show ${activity.name}`}
-                                                    checked={shown}
-                                                    disabled={locked}
-                                                    title={
-                                                        !pickable(activity)
-                                                            ? 'Unavailable: it has no sessions, and its bookings always show.'
-                                                            : locked
-                                                              ? 'At least one stays shown.'
-                                                              : undefined
-                                                    }
-                                                    onCheckedChange={(
-                                                        checked,
-                                                    ) =>
-                                                        change(
-                                                            [activity.id],
-                                                            checked === true,
-                                                        )
-                                                    }
-                                                />
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="font-medium">
-                                                        {activity.name}
-                                                    </span>
-                                                    {!activity.available && (
-                                                        <Badge variant="outline">
-                                                            <CircleOff data-icon="inline-start" />
-                                                            Unavailable
-                                                        </Badge>
-                                                    )}
-                                                </div>
-                                            </TableCell>
-                                            {showKind && (
-                                                <TableCell className="text-muted-foreground">
-                                                    {activity.kindLabel}
-                                                </TableCell>
-                                            )}
-                                            <TableCell>
-                                                <SessionTimes
-                                                    sessions={activity.sessions}
-                                                />
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })}
+                                          if (members.length === 0) {
+                                              return null;
+                                          }
+
+                                          const open =
+                                              search !== '' ||
+                                              !closed.includes(group.kind);
+
+                                          return (
+                                              <Fragment key={group.kind}>
+                                                  <GroupRow
+                                                      name={group.label}
+                                                      count={`${members.filter((activity) => pickable(activity) && !hidden.includes(activity.id)).length} of ${members.length}`}
+                                                      open={open}
+                                                      disabled={search !== ''}
+                                                      onToggle={() =>
+                                                          setClosed((current) =>
+                                                              current.includes(
+                                                                  group.kind,
+                                                              )
+                                                                  ? current.filter(
+                                                                        (
+                                                                            kind,
+                                                                        ) =>
+                                                                            kind !==
+                                                                            group.kind,
+                                                                    )
+                                                                  : [
+                                                                        ...current,
+                                                                        group.kind,
+                                                                    ],
+                                                          )
+                                                      }
+                                                  />
+                                                  {open &&
+                                                      members.map(renderRow)}
+                                              </Fragment>
+                                          );
+                                      })
+                                    : rows.map(renderRow)}
                             </TableBody>
                         </Table>
                     </div>

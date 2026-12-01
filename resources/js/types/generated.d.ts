@@ -1873,7 +1873,6 @@ export type FacilityFilterOptionData = {
 id: number,
 name: string,
 kind: App.Enums.FacilityKind,
-kindLabel: string,
 available: boolean,
 sessions: App.Data.Facilities.FacilitySessionData[],
 };

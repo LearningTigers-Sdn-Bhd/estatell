@@ -94,9 +94,9 @@ test('the Activities and Facilities tabs keep one kind, with only that kind in t
         ->where('tabs', fn ($tabs) => collect($tabs)->pluck('value')->all() === ['all', 'activities', 'facilities']
             && str_contains($tabs[1]['href'], 'tab=activities') && str_contains($tabs[1]['href'], 'from=2026-10-15'))
         ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->sort()->values()->all() === collect([$walk->id, $hall->id])->sort()->values()->all())
-        ->where('facilityOptions', fn ($options) => collect($options)->map(fn ($option) => [$option['name'], $option['kindLabel'], $option['available']])->all() === [
-            ['Night Walk', 'Activity', true],
-            ['Riverside Hall', 'Facility', true],
+        ->where('facilityOptions', fn ($options) => collect($options)->map(fn ($option) => [$option['name'], $option['kind'], $option['available']])->all() === [
+            ['Night Walk', 'activity', true],
+            ['Riverside Hall', 'facility', true],
         ]));
 
     $this->actingAs($viewer)->get($url.'&tab=activities')->assertInertia(fn (Assert $page) => $page

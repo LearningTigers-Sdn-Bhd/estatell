@@ -128,7 +128,7 @@ export default function FacilityBookingsReport({ tab, tabs, ...props }: Props) {
             title={TITLE}
             description={DESCRIPTION}
             facilityCopy={screen.copy}
-            facilityShowKind={tabs.length > 0 && tab === 'all'}
+            facilityGrouped={tabs.length > 0 && tab === 'all'}
             emptyIcon={Tent}
             emptyTitle="No bookings"
             emptyDescription={screen.emptyDescription}
