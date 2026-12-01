@@ -74,6 +74,8 @@ type Props = {
     /** A new booking starts on this facility (by id) and this date, as Book facility on the Timeline does. */
     initialFacilityId?: number;
     initialDate?: string;
+    /** A new booking starts on this session of the initial facility, as Book on the Session Sheet does. */
+    initialSession?: { startsAt: string; endsAt: string };
     /** Shows "For {ownerLabel}" with **Change**, which goes back to the Timeline's For step. */
     ownerLabel?: string;
     onChangeOwner?: () => void;
@@ -107,6 +109,7 @@ function BookFacilityForm({
     currency,
     initialFacilityId,
     initialDate,
+    initialSession,
     ownerLabel,
     onChangeOwner,
 }: Props) {
@@ -124,8 +127,12 @@ function BookFacilityForm({
             booking?.bookingDate ??
             initialDate ??
             (owner.type === 'event' ? owner.startsOn : owner.defaultDate),
-        starts_at: booking?.startsAt ?? '',
-        ends_at: booking?.endsAt ?? '',
+        starts_at:
+            booking?.startsAt ??
+            (startFacility ? (initialSession?.startsAt ?? '') : ''),
+        ends_at:
+            booking?.endsAt ??
+            (startFacility ? (initialSession?.endsAt ?? '') : ''),
         quantity: booking ? String(booking.quantity) : '1',
         unit_amount: booking?.unitAmount ?? startFacility?.listPrice ?? '',
         notes: booking?.notes ?? '',

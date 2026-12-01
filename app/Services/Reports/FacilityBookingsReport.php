@@ -46,7 +46,7 @@ class FacilityBookingsReport implements HasSections, Report
             ->whereIn('facility_bookings.status', $statuses)
             ->when($filters->facilityIds !== [], fn (Builder $query) => $query->whereIn('facility_bookings.facility_id', $filters->facilityIds))
             ->when($rowKeys !== null, fn (Builder $query) => $query->whereIn('facility_bookings.id', array_map(intval(...), $rowKeys)))
-            ->with(['facility', 'folio:id,number', 'event.payerGuest', 'event.payerCompany', 'reservation.booker', 'reservation.units:id,reservation_id,status,adults,children', 'reservation.units.guests.guest', 'reservation.remarks' => fn ($query) => $query->where('kind', RemarkKind::Dietary)])
+            ->with(['facility', 'folio:id,number', 'event.payerGuest', 'event.payerCompany', 'reservation.booker', 'reservation.units:id,reservation_id,status,adults,children', 'reservation.units.guests.guest', 'reservation.remarks' => fn ($query) => $query->whereIn('kind', [RemarkKind::Dietary, RemarkKind::Package])])
             ->orderBy('facility_bookings.booking_date')
             ->orderBy('facilities.position')
             ->orderBy('facility_bookings.starts_at')
@@ -124,7 +124,7 @@ class FacilityBookingsReport implements HasSections, Report
             folio: $booking->folio->number,
             amount: $booking->unit_amount === null ? null : (string) BigDecimal::of($booking->unit_amount)->multipliedBy($units)->toScale(2),
             notes: $booking->private ? trim(__('Private').' '.$booking->notes) : $booking->notes,
-            dietary: $reservation?->remarks->first()?->body,
+            dietary: $reservation?->remarks->firstWhere('kind', RemarkKind::Dietary)?->body,
             section: $facility->id.'|'.$booking->booking_date->toDateString().'|'.$time,
             capacity: $facility->capacity,
             unit: $facility->booked_by->unit($facility->capacity),
@@ -135,6 +135,9 @@ class FacilityBookingsReport implements HasSections, Report
                 $booking->booking_date,
                 $reservation->booker,
             ),
+            package: $reservation?->remarks->firstWhere('kind', RemarkKind::Package)?->body,
+            reservationId: $reservation?->id,
+            eventId: $event?->id,
         );
     }
 }

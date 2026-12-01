@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Facilities;
 
 use App\Actions\Facilities\AssignFacilitySlotCrew;
+use App\Data\Facilities\ActivitySessionData;
 use App\Data\Facilities\FacilityBoatData;
 use App\Data\Facilities\FacilityGuideData;
+use App\Data\Property\CurrencyData;
 use App\Enums\PermissionEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Facilities\AssignFacilitySlotCrewRequest;
@@ -13,6 +15,7 @@ use App\Models\FacilityBoat;
 use App\Models\FacilityGuide;
 use App\Models\Property;
 use App\Services\Facilities\ActivityRunSheet;
+use App\Services\Facilities\ActivitySessionBookings;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
 use Carbon\CarbonImmutable;
@@ -27,9 +30,13 @@ use Inertia\Response;
  */
 class ActivityRunSheetController extends Controller
 {
-    public function index(Request $request, Property $property, ActivityRunSheet $runSheet, CurrentBusinessDate $businessDate, PropertyToday $today): Response
+    /**
+     * `?session=` opens the Session Sheet: its `session` prop is filled only while the key is in the URL, so the page
+     * loads without guest data, and a booking that redirects back keeps the Sheet up to date.
+     */
+    public function index(Request $request, Property $property, ActivityRunSheet $runSheet, ActivitySessionBookings $sessionBookings, CurrentBusinessDate $businessDate, PropertyToday $today): Response
     {
-        $validated = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
+        $validated = $request->validate(['date' => ['nullable', 'date_format:Y-m-d'], 'session' => ['nullable', 'string', 'max:40']]);
         $businessDay = $businessDate->date($property) ?? $today->date($property);
         $date = isset($validated['date']) ? CarbonImmutable::createFromFormat('Y-m-d', $validated['date'])->startOfDay() : $businessDay;
 
@@ -39,6 +46,12 @@ class ActivityRunSheetController extends Controller
             'slots' => $runSheet->slots($property, $date),
             'canAssign' => $request->user()->can(PermissionEnum::FacilitiesBook->value),
             'canViewList' => $request->user()->can(PermissionEnum::ReportsView->value),
+            'canViewReservations' => $request->user()->can(PermissionEnum::ReservationsView->value),
+            'canViewEvents' => $request->user()->can(PermissionEnum::EventsView->value),
+            'canManageEvents' => $request->user()->can(PermissionEnum::EventsManage->value),
+            'currency' => CurrencyData::forProperty($property),
+            'sessionKey' => $validated['session'] ?? null,
+            'session' => fn (): ?ActivitySessionData => isset($validated['session']) ? $sessionBookings->forKey($property, $validated['session']) : null,
             'guides' => FacilityGuide::query()
                 ->where('property_id', $property->id)
                 ->orderBy('name')

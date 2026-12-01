@@ -51,7 +51,7 @@ Time         Activity                   Booked         Guide          Boat
 - **Rows** (`ActivityRunSheet`): every session of each available activity (`kind = activity`, since 2026-12-01; before, every Person facility), and every other time a Tentative or Confirmed booking of an activity takes ("Other time"). By facility order, then start time. Facilities (halls, kayaks, the public onsen) are left out. The [Day view](07-activities.md#day-view) shows the Guide and Boat picks only on activities that need them.
 - **Booked** sums the Tentative and Confirmed quantities against How many, in `warning` when over. When the boat's seats are fewer than the people booked, "Boat seats 10" shows in `warning` under it.
 - **Guide** and **Boat** are Selects with **Not set**, the available guides or boats, and the current pick if it was turned off since. A change saves at once with an optimistic update (`AssignFacilitySlotCrew`).
-- The list icon opens the [Facility bookings report](05-timeline-and-report.md#facility-bookings-report) for that facility and date. That report is the participant list: each section heading ends with "Guide: Jamil · Boat: Kingfisher" when set, on screen and in the PDF, and the Dietary remarks column is on by default.
+- The list icon opens the [Session Sheet](07-activities.md#session-sheet) (since 2026-12-01; before, the [Facility bookings report](05-timeline-and-report.md#facility-bookings-report) for that facility and date). That report is the participant list: each section heading ends with "Guide: Jamil · Boat: Kingfisher" when set, on screen and in the PDF, and the Dietary remarks column is on by default.
 
 `AssignFacilitySlotCrew` refuses, with an error toast and nothing written or logged:
 

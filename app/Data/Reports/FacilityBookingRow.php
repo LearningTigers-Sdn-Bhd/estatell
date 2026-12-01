@@ -12,7 +12,8 @@ use Spatie\LaravelData\Data;
  * event name or the reservation's booker, `ref` the event number, or the reservation's rooms (its reference when no
  * room is set). `amount` is the price before tax, null when charged by hand. `section` groups the rows of one facility,
  * date and time, and `capacity` and `unit` give its subtotal. `party` is everyone in the reservation's live rooms
- * (`GuestParty`); an event has none.
+ * (`GuestParty`); an event has none. `package` is the reservation's Package remark, and `reservationId` and `eventId`
+ * name the owner; none of the three is a column, the Session Sheet uses them.
  */
 class FacilityBookingRow extends Data implements ReportRow
 {
@@ -36,6 +37,9 @@ class FacilityBookingRow extends Data implements ReportRow
         public bool $counts,
         public ?string $crew = null,
         public ?string $party = null,
+        public ?string $package = null,
+        public ?int $reservationId = null,
+        public ?int $eventId = null,
     ) {}
 
     /**

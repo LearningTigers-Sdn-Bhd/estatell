@@ -153,41 +153,55 @@ Activity Calendar                         [Day | Week]   [‹] [01 Dec 2026] [�
 - The run sheet table from [Guides and boats](06-guides-and-boats.md#activities-run-sheet), by `kind = activity` in place of `booked_by = Person`. An Item activity (a private boat per boat) now shows too, with "items" in Booked.
 - The **Guide** Select shows only on an activity that needs a guide; other rows show "—", or the guide's name when one was picked before Needs a guide was turned off. The same for **Boat**. A column hides when no session of the day needs it or has a pick.
 - `AssignFacilitySlotCrew` refuses a facility as `no_slot`.
-- Built 2026-12-01 (`feat(facilities): build the run sheet from activities`). Until the week view, the page keeps the title Activities in the Rooms group, and ☰ still opens the Facility bookings report.
-- ☰ opens the [Session Sheet](#session-sheet) in place of the Facility bookings report.
+- Built 2026-12-01 (`feat(facilities): build the run sheet from activities`). Until the week view, the page keeps the title Activities in the Rooms group.
+- ☰ opens the [Session Sheet](#session-sheet) in place of the Facility bookings report, on every row, an empty session too.
 - Empty state: "No activity sessions on this day. Add sessions in Settings › Activities, or book one for a guest."
 - `?view=day` picks Day; no value is Week. Switching keeps the date.
 
 ### Session Sheet
 
-A Sheet from the right, opened from a week card or the day ☰. It is the participant list of one session.
+> **Built** 2026-12-01 (`feat(facilities): add the Session Sheet`).
+
+A Sheet from the right, opened from a week card or the Day view's list button. It is the participant list of one session.
 
 ```
 ┌ River Safari · Mon 30 Nov · 06:00–08:00 ─────────────────── ✕ ┐
-│ 11 / 12 people  ·  8 from rooms  ·  3 non-room                │
-│ Guide [Jamil ▾]    Boat [Kingfisher · 10 seats ▾]             │
+│ 11 / 12 people · 8 from rooms · 3 non-room                    │
+│ Guide  [Jamil ▾]                                              │
+│ Boat   [Kingfisher · 10 seats ▾]                              │
 │                                                               │
-│ Guest / event         Room / no.      Qty  Status     Dietary │
-│ Tan Mei Ling          12               2   Confirmed  —       │
-│ Lee Wei               7                6   Confirmed  No pork │
-│ Borneo Trails group   BSAA-26900012    3   Tentative  —       │
+│ Tan Mei Ling                                  2  Confirmed    │
+│ 12 · +60 12 345 6789                                          │
+│ 2 adults · 1 child                                            │
+│ Private · Pick up at the jetty                                │
+│ Lee Wei                                       6  Confirmed    │
+│ 7 · +60 13 222 1111                                           │
+│ Dietary: No pork · Package: TK01 - Sandakan Nature Tours      │
+│ Borneo Trails group                           3  Tentative    │
+│ BSAA-26900012                                                 │
 │                                                               │
 │ [+ Book]                         [Print]  [Open full report]  │
 └───────────────────────────────────────────────────────────────┘
 ```
 
-- **Rows** are the [Facility bookings report](05-timeline-and-report.md#facility-bookings-report) rows for this facility, date and times, Tentative and Confirmed, with the columns Guest / event, Room / no., Qty, Status, Dietary remarks and Phone. A row links to its reservation or event.
+- **Rows** are the [Facility bookings report](05-timeline-and-report.md#facility-bookings-report) rows for this activity and date, kept to the session's times, Tentative and Confirmed. Each shows the guest or event (a link to the reservation or the event), the room or number and the phone, the quantity and the status. Prices and folios are left out.
+- **Under the name**, each line only when it has text:
+    - the party line ("2 adults · 1 child");
+    - the booking's own **note** (`facility_bookings.notes`, with "Private" first on a private booking), on room and non-room rows;
+    - "Dietary: …" and "Package: …", the reservation's [remarks](../12-reservations/16-remarks.md). They cover the whole reservation and never show on a non-room (event) row. Housekeeping and Payment remarks are left out: they are not for guides (decided by the owner on 2026-12-01).
 - **The split**: "from rooms" sums the quantities booked on a reservation; "non-room" sums those booked on an event (the "All non-room reservations" list). A part that is 0 is left out.
-- **Guide** and **Boat** are the run sheet Selects, shown only when the activity needs them, saving with `AssignFacilitySlotCrew` as today.
-- **+ Book** opens the [Book Sheet](#book-sheet) with the facility, date and times set; the guest is picked there.
-- **Print** opens the report's PDF for this facility and date. **Open full report** opens the Facility bookings report filtered the same way.
-- Empty: "No one has booked this session yet."
-- The rows load with a partial reload of the optional prop `session` (`?session={facility}:{date}:{starts}`), like the Boat board's picks, so the week loads without any guest data.
+- **Guide** and **Boat** are the Day view's picks (`ActivityCrewCell`), shown when the activity needs them or has a pick, saving with `AssignFacilitySlotCrew` and an optimistic update. "Boat seats 10" warns under the boat as on the Day view.
+- **+ Book** (`facilities.book`, and `reservations.view` or `events.view`) closes the Sheet and opens the Timeline's [Book facility flow](05-timeline-and-report.md#book-facility-from-the-timeline) with the activity, date and session filled in. Closing or saving it brings the Sheet back with the new booking.
+- **Print** (`reports.view`, only when there are rows) opens the Facility bookings PDF of this session's bookings only: it posts their ids as `rowKeys`, so the report needs no time filter. **Open full report** (`reports.view`) opens the report for the activity and date.
+- Empty: "No one has booked this session yet." A key that is no longer a session shows "Session not found".
+- **URL**: `?session={facility id}.{Y-m-d}.{H:i}-{H:i}`. The `session` prop is filled only while the key is in the URL, so the page loads without guest data. Opening and closing the Sheet are partial reloads of `session`, with skeleton rows while it loads. A crew pick or a booking redirects back to the same URL, so the Sheet stays current, and a shared link opens it.
+- A key that does not parse, a date that does not exist, a time that is no slot of the date, a facility, or another property's activity gives `session = null`, never an error.
+- The Sheet needs only `front-desk.view`, like the page.
 
 ### Server
 
 - `ActivityRunSheet` takes a date range (one day or one week) and returns `ActivitySlotData` rows with `date`, `needsGuide` and `needsBoat` added. The week costs a constant number of queries, not one per day.
-- `ActivitySessionBookings` (Services) returns the Session Sheet rows and the split. It reuses the Facility bookings report's row query, filtered to one slot.
+- `ActivitySessionBookings` (Services) returns `ActivitySessionData`: the slot, the split and `ActivitySessionRowData` rows. It reuses `FacilityBookingsReport::rows()` for the activity and date, kept to the slot's times. `FacilityBookingRow` carries `package`, `reservationId` and `eventId` for it; they are not report columns.
 
 ## Book Sheet
 

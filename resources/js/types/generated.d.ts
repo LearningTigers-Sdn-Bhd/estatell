@@ -1731,6 +1731,26 @@ balance: string,
 };
 }
 namespace Facilities {
+export type ActivitySessionData = {
+slot: App.Data.Facilities.ActivitySlotData,
+fromRooms: number,
+nonRoom: number,
+rows: App.Data.Facilities.ActivitySessionRowData[],
+};
+export type ActivitySessionRowData = {
+id: number,
+owner: string,
+ref: string,
+party: string | null,
+quantity: number,
+status: App.Data.Shared.BadgeData,
+phone: string | null,
+notes: string | null,
+dietary: string | null,
+package: string | null,
+reservationId: number | null,
+eventId: number | null,
+};
 export type ActivitySlotData = {
 facilityId: number,
 facility: string,
@@ -4964,6 +4984,9 @@ unit: string,
 counts: boolean,
 crew: string | null,
 party: string | null,
+package: string | null,
+reservationId: number | null,
+eventId: number | null,
 };
 export type FolioLedgerRow = {
 key: number,

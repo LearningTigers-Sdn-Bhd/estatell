@@ -81,6 +81,8 @@ Staff with `facilities.book` see **+ Book facility** in the peek. It closes the 
 
 A choice the user lacks the permission for does not show.
 
+The Activity Calendar's [Session Sheet](07-activities.md#session-sheet) opens the same flow with the session filled in too.
+
 **Next** swaps the Sheet for the [Book facility](04-facility-bookings.md#book-facility-sheet) Sheet with the facility, date and owner filled in. A **For** row names the owner, and **Change** goes back to the For step. Book saves through `facility-bookings.store`, which checks again, and the Timeline reloads with the new cell.
 
 **Decided:** **+ New third-party folio…** is not offered from the Timeline. The Sheet's Charge to options come from one request when the reservation is picked, and a new folio would need them again. Staff make a third-party folio on the reservation's Facilities tab.
