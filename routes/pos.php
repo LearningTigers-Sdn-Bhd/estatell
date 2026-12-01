@@ -174,6 +174,7 @@ Route::middleware('pos')->group(function () {
     Route::prefix('settings/pos')->name('settings.pos.')->middleware('can:'.PermissionEnum::PosManage->value)->group(function () {
         Route::post('devices', [PosTerminalDeviceController::class, 'store'])->name('devices.store');
         Route::post('devices/{device}/revoke', [PosTerminalDeviceController::class, 'revoke'])->whereNumber('device')->name('devices.revoke');
+        Route::delete('devices/{device}', [PosTerminalDeviceController::class, 'destroy'])->whereNumber('device')->name('devices.destroy');
         Route::post('staff-pins/{user}/revoke', [PosStaffPinController::class, 'revoke'])->whereNumber('user')->name('staff-pins.revoke');
         Route::post('staff-pins/{user}/invite', [PosStaffPinController::class, 'invite'])->whereNumber('user')->middleware('throttle:10,1')->name('staff-pins.invite');
         Route::get('staff-pins', [PosStaffSettingsController::class, 'index'])->name('staff-pins.index');

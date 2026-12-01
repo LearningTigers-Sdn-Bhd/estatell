@@ -11,6 +11,7 @@ use App\Http\Controllers\Platform\CommandSearchController;
 use App\Http\Controllers\Platform\DocsAuthController;
 use App\Http\Controllers\Platform\ImpersonationController;
 use App\Http\Controllers\Platform\ViewAsController;
+use App\Http\Controllers\Pos\RemoveThisTerminalController;
 use App\Http\Controllers\Property\PropertyLogoController;
 use App\Http\Middleware\EnsureGroupAccess;
 use App\Http\Middleware\EnsurePropertyAccess;
@@ -58,6 +59,7 @@ Route::middleware('auth')->group(function () {
     Route::get('command-search', CommandSearchController::class)->middleware(['verified', 'throttle:120,1'])->name('command-search');
     Route::get('view-as/{property:code}', [ViewAsController::class, 'show'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->name('view-as.show');
     Route::post('view-as/{property:code}', [ViewAsController::class, 'store'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('view-as.store');
+    Route::delete('terminal-device', RemoveThisTerminalController::class)->middleware(['throttle:6,1', 'block.impersonation'])->name('terminal-device.destroy');
     Route::post('impersonation/stop', [ImpersonationController::class, 'stop'])->name('impersonation.stop');
 });
 

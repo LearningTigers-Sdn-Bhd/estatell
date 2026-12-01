@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * While a browser session is in POS Terminal Mode, or is a registered terminal device not yet unlocked with a password, it may only use the `/pos` routes (and sign out). Finance, settings,
+ * While a browser session is in POS Terminal Mode, or is a registered terminal device not yet unlocked with a password, it may only use the `/pos` routes (and sign out, or remove itself as a till). Finance, settings,
  * front desk, reports, admin and account pages answer 403 until a fresh password leaves Terminal Mode, so a shared till
  * never exposes the back office of whoever started it.
  */
@@ -21,7 +21,7 @@ class BlockBackOfficeInTerminalMode
      *
      * @var list<string>
      */
-    private const ALLOWED = ['logout', 'property.logo'];
+    private const ALLOWED = ['logout', 'property.logo', 'terminal-device.destroy'];
 
     /**
      * @param  Closure(Request): (Response)  $next

@@ -40,7 +40,7 @@ it('links the locked error page to the POS, with or without a property in the UR
     foreach ([route('dashboard', $code), route('home.redirect'), route('account.profile.edit')] as $url) {
         $this->actingAs($setup['manager'])->withSession(posTerminalSession())->get($url)
             ->assertForbidden()
-            ->assertInertia(fn ($page) => $page->component('errors')->where('leaveTerminalUrl', "/p/{$code}/pos"));
+            ->assertInertia(fn ($page) => $page->component('terminal-locked')->where('leaveTerminalUrl', "/p/{$code}/pos"));
     }
 });
 
@@ -73,7 +73,7 @@ it('lets a signed-out registered till reach the sign-in page, and keeps the back
 
     $till()->actingAs($setup['manager'])->get(route('dashboard', $setup['property']->code))
         ->assertForbidden()
-        ->assertInertia(fn ($page) => $page->component('errors')->where('leaveTerminalUrl', "/p/{$setup['property']->code}/pos"));
+        ->assertInertia(fn ($page) => $page->component('terminal-locked')->where('leaveTerminalUrl', "/p/{$setup['property']->code}/pos"));
 });
 
 it('does not lock a registered till while the POS of its property is off', function () {
