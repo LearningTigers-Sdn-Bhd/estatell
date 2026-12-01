@@ -2,14 +2,16 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Models\Boat;
-use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
 use App\Models\ReservationUnit;
-use App\Models\UnitBoatTrip;
+use App\Models\TransportDeparture;
+use App\Models\TransportRun;
+use App\Models\TransportVehicle;
+use App\Models\UnitTransportLeg;
+use App\Services\Transportation\DepartureValues;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,10 +20,12 @@ use Illuminate\Support\Collection;
 /**
  * The sailings of departures on one date. A departure with no stored sailing runs as the timetable: one main sailing
  * with the default boat and crew, built in memory, so a normal day needs no rows. Reads only. See
- * docs/24-boats/04-sailings.md#main-sailing.
+ * docs/24-transportation/07-runs.md#main-sailing.
  */
 class DateSailings
 {
+    public function __construct(private DepartureValues $departureValues) {}
+
     /**
      * The sailings of the departures on the date, by departure id, the main sailing first. Cancelled sailings are left
      * out unless asked for. Only guest sailings of a departure are here.
@@ -33,22 +37,22 @@ class DateSailings
     {
         $day = CarbonImmutable::parse($date->toDateString());
 
-        $departures = BoatDeparture::query()
+        $departures = TransportDeparture::query()
             ->where('property_id', $property->id)
             ->when($departureIds !== null, fn (Builder $query) => $query->whereKey($departureIds))
-            ->with(['defaultBoat', 'crew'])
+            ->with(['defaultBoat', 'route.defaultVehicle', 'crew'])
             ->orderBy('id')
             ->get();
 
-        $stored = $departures->isEmpty() ? collect() : BoatSailing::query()
+        $stored = $departures->isEmpty() ? collect() : TransportRun::query()
             ->where('property_id', $property->id)
             ->whereDate('date', $day->toDateString())
-            ->where('kind', SailingKind::Guests->value)
-            ->whereIn('boat_departure_id', $departures->modelKeys())
+            ->where('kind', RunKind::Guests->value)
+            ->whereIn('transport_departure_id', $departures->modelKeys())
             ->with(['boat', 'crew'])
             ->orderBy('id')
             ->get()
-            ->groupBy('boat_departure_id');
+            ->groupBy('transport_departure_id');
 
         $sailings = [];
 
@@ -87,52 +91,52 @@ class DateSailings
             return [];
         }
 
-        return array_values(BoatSailing::query()
-            ->whereIn('boat_departure_id', $departureIds)
+        return array_values(TransportRun::query()
+            ->whereIn('transport_departure_id', $departureIds)
             ->whereDate('date', $date->toDateString())
-            ->where('kind', SailingKind::Guests->value)
+            ->where('kind', RunKind::Guests->value)
             ->whereNotNull('cancelled_at')
             ->distinct()
-            ->pluck('boat_departure_id')
+            ->pluck('transport_departure_id')
             ->map(intval(...))
             ->all());
     }
 
     /**
-     * The trips on a sailing: its own (`boat_sailing_id`), and on the main sailing also the trips of the departure and
+     * The trips on a sailing: its own (`transport_run_id`), and on the main sailing also the trips of the departure and
      * date with no sailing. Units that hold inventory only.
      *
-     * @return Builder<UnitBoatTrip>
+     * @return Builder<UnitTransportLeg>
      */
     public function tripsOn(DateSailing $sailing): Builder
     {
         $departure = $sailing->departure;
 
         if ($departure === null) {
-            return UnitBoatTrip::query()
-                ->where('unit_boat_trips.property_id', $sailing->sailing?->property_id)
-                ->where('unit_boat_trips.direction', $sailing->direction->value)
-                ->where('unit_boat_trips.boat_sailing_id', $sailing->sailing?->id)
-                ->whereIn('unit_boat_trips.reservation_unit_id', ReservationUnit::query()
+            return UnitTransportLeg::query()->ofMode(TransportMode::Boat)
+                ->where('unit_transport_legs.property_id', $sailing->sailing?->property_id)
+                ->where('unit_transport_legs.direction', $sailing->direction->value)
+                ->where('unit_transport_legs.transport_run_id', $sailing->sailing?->id)
+                ->whereIn('unit_transport_legs.reservation_unit_id', ReservationUnit::query()
                     ->select('id')
                     ->whereDate($sailing->direction->tripDateColumn(), $sailing->date->toDateString())
                     ->whereIn('status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory())));
         }
 
-        return UnitBoatTrip::query()
-            ->where('unit_boat_trips.property_id', $departure->property_id)
-            ->where('unit_boat_trips.direction', $departure->direction->value)
-            ->where('unit_boat_trips.boat_departure_id', $departure->id)
-            ->whereIn('unit_boat_trips.reservation_unit_id', ReservationUnit::query()
+        return UnitTransportLeg::query()->ofMode(TransportMode::Boat)
+            ->where('unit_transport_legs.property_id', $departure->property_id)
+            ->where('unit_transport_legs.direction', $departure->direction->value)
+            ->where('unit_transport_legs.transport_departure_id', $departure->id)
+            ->whereIn('unit_transport_legs.reservation_unit_id', ReservationUnit::query()
                 ->select('id')
                 ->where('property_id', $departure->property_id)
                 ->whereDate($departure->direction->tripDateColumn(), $sailing->date->toDateString())
                 ->whereIn('status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory())))
             ->where(function (Builder $query) use ($sailing): void {
-                $query->where('unit_boat_trips.boat_sailing_id', $sailing->sailing?->id);
+                $query->where('unit_transport_legs.transport_run_id', $sailing->sailing?->id);
 
                 if ($sailing->isMain) {
-                    $query->orWhereNull('unit_boat_trips.boat_sailing_id');
+                    $query->orWhereNull('unit_transport_legs.transport_run_id');
                 }
             });
     }
@@ -145,16 +149,17 @@ class DateSailings
      */
     public function extras(Property $property, CarbonInterface $date): array
     {
-        return array_values(BoatSailing::query()
+        return array_values(TransportRun::query()
+            ->ofMode(TransportMode::Boat)
             ->where('property_id', $property->id)
             ->whereDate('date', $date->toDateString())
-            ->where('kind', SailingKind::Guests->value)
-            ->whereNull('boat_departure_id')
+            ->where('kind', RunKind::Guests->value)
+            ->whereNull('transport_departure_id')
             ->with(['boat', 'crew'])
             ->orderBy('leaves_at')
             ->orderBy('id')
             ->get()
-            ->map(fn (BoatSailing $sailing): DateSailing => new DateSailing(
+            ->map(fn (TransportRun $sailing): DateSailing => new DateSailing(
                 departure: null,
                 direction: $sailing->direction,
                 pickupPoint: $sailing->pickup_point,
@@ -172,16 +177,16 @@ class DateSailings
     }
 
     /**
-     * The boat jobs of the property on the date, by time, with their boat and crew. See docs/24-boats/04-sailings.md#jobs.
+     * The boat jobs of the property on the date, by time, with their boat and crew. See docs/24-transportation/07-runs.md#jobs.
      *
-     * @return Collection<int, BoatSailing>
+     * @return Collection<int, TransportRun>
      */
     public function jobs(Property $property, CarbonInterface $date): Collection
     {
-        return BoatSailing::query()
+        return TransportRun::query()
             ->where('property_id', $property->id)
             ->whereDate('date', $date->toDateString())
-            ->where('kind', SailingKind::Job->value)
+            ->where('kind', RunKind::Job->value)
             ->with(['boat', 'crew'])
             ->orderBy('leaves_at')
             ->orderBy('id')
@@ -194,21 +199,21 @@ class DateSailings
      * @param  array<int, list<DateSailing>>  $sailingsByDeparture  From `forDate()`, for the trip's date.
      * @param  list<DateSailing>  $extras  From `extras()`, for the trip's date.
      */
-    public function sailingOf(UnitBoatTrip $trip, array $sailingsByDeparture, array $extras = []): ?DateSailing
+    public function sailingOf(UnitTransportLeg $trip, array $sailingsByDeparture, array $extras = []): ?DateSailing
     {
-        if ($trip->boat_sailing_id !== null) {
+        if ($trip->transport_run_id !== null) {
             foreach ($extras as $extra) {
-                if ($extra->sailing?->id === $trip->boat_sailing_id) {
+                if ($extra->sailing?->id === $trip->transport_run_id) {
                     return $extra;
                 }
             }
         }
 
-        $list = $sailingsByDeparture[$trip->boat_departure_id] ?? [];
+        $list = $sailingsByDeparture[$trip->transport_departure_id] ?? [];
 
-        if ($trip->boat_sailing_id !== null) {
+        if ($trip->transport_run_id !== null) {
             foreach ($list as $sailing) {
-                if ($sailing->sailing?->id === $trip->boat_sailing_id) {
+                if ($sailing->sailing?->id === $trip->transport_run_id) {
                     return $sailing;
                 }
             }
@@ -217,7 +222,7 @@ class DateSailings
         return $list[0] ?? null;
     }
 
-    private function inMemory(BoatDeparture $departure, CarbonImmutable $date): DateSailing
+    private function inMemory(TransportDeparture $departure, CarbonImmutable $date): DateSailing
     {
         return new DateSailing(
             departure: $departure,
@@ -226,16 +231,16 @@ class DateSailings
             date: $date,
             sailing: null,
             isMain: true,
-            boat: $departure->defaultBoat,
+            boat: $this->departureValues->defaultVehicle($departure),
             crew: $departure->crew,
             leavesAt: substr($departure->leaves_at, 0, 5),
             arrivesAt: substr($departure->arrives_at, 0, 5),
             timeChanged: false,
-            seats: $this->limit($departure, $departure->defaultBoat, true),
+            seats: $this->limit($departure, $this->departureValues->defaultVehicle($departure), true),
         );
     }
 
-    private function stored(BoatDeparture $departure, BoatSailing $sailing, bool $isMain): DateSailing
+    private function stored(TransportDeparture $departure, TransportRun $sailing, bool $isMain): DateSailing
     {
         $leavesAt = $sailing->leaves_at === null ? substr($departure->leaves_at, 0, 5) : substr($sailing->leaves_at, 0, 5);
         $arrivesAt = $sailing->arrives_at === null ? substr($departure->arrives_at, 0, 5) : substr($sailing->arrives_at, 0, 5);
@@ -261,13 +266,13 @@ class DateSailings
      * The seat limit of one sailing: the boat's seats, else the departure's, else none. The main sailing with no boat
      * takes the departure's. Another sailing with no boat has none.
      */
-    private function limit(BoatDeparture $departure, ?Boat $boat, bool $isMain): ?int
+    private function limit(TransportDeparture $departure, ?TransportVehicle $boat, bool $isMain): ?int
     {
         if ($boat === null) {
-            return $isMain ? $departure->seats : null;
+            return $isMain ? $this->departureValues->seats($departure) : null;
         }
 
-        return $boat->seats ?? $departure->seats;
+        return $boat->seats ?? $this->departureValues->seats($departure);
     }
 
     /**

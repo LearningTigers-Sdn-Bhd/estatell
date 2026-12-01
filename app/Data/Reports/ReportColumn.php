@@ -3,11 +3,13 @@
 namespace App\Data\Reports;
 
 use App\Enums\ColumnAlign;
+use App\Enums\TransportMode;
 use Spatie\LaravelData\Data;
 
 /**
  * One column of a report. The `key` is stable: stored layouts refer to it, so renaming a key is a migration. A column
- * with a `feature` (a Pennant feature class) is left out of the layout while the feature is off for the property. A
+ * with a `feature` (a Pennant feature class) is left out of the layout while the feature is off for the property, and one
+ * with a `transportMode` while Transportation does not include that mode. A
  * `money` column shows plain amounts; its heading carries the property currency (`ADR (MYR)`).
  */
 class ReportColumn extends Data
@@ -19,5 +21,6 @@ class ReportColumn extends Data
         public bool $defaultVisible,
         public ?string $feature = null,
         public bool $money = false,
+        public ?TransportMode $transportMode = null,
     ) {}
 }

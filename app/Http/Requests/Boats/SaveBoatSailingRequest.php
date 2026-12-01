@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Boats;
 
 use App\Data\Boats\SailingData;
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -41,7 +41,7 @@ class SaveBoatSailingRequest extends FormRequest
     {
         return [
             'boat_departure_id' => ['nullable', 'integer', 'required_without:direction'],
-            'direction' => ['nullable', Rule::enum(BoatDirection::class)],
+            'direction' => ['nullable', Rule::enum(TransportDirection::class)],
             'pickup_point' => ['nullable', 'string', 'max:255'],
             'sets_times' => ['nullable', 'boolean'],
             'leaves_at' => ['nullable', 'date_format:H:i', 'required_with:direction'],
@@ -69,7 +69,7 @@ class SaveBoatSailingRequest extends FormRequest
             setsTimes: $this->boolean('sets_times') || $this->validated('direction') !== null,
             leavesAt: $this->validated('leaves_at'),
             arrivesAt: $this->validated('arrives_at'),
-            direction: $this->validated('direction') === null ? null : BoatDirection::from($this->validated('direction')),
+            direction: $this->validated('direction') === null ? null : TransportDirection::from($this->validated('direction')),
             pickupPoint: $this->validated('pickup_point'),
         );
     }

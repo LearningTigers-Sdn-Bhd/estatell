@@ -2,9 +2,9 @@
 
 namespace App\Actions\Boats;
 
-use App\Enums\SailingKind;
-use App\Models\BoatSailing;
+use App\Enums\RunKind;
 use App\Models\Property;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use Illuminate\Support\Facades\DB;
@@ -16,9 +16,9 @@ class DeleteBoatJob
     /**
      * Delete a boat job that is not done. Refused for a done job (`job_done`), a job that is gone (`sailing_not_found`) and
      * a date before the business date (`date_closed`). Its crew rows go with it. Logs `boat_job.deleted`. See
-     * docs/24-boats/04-sailings.md#jobs.
+     * docs/24-transportation/07-runs.md#jobs.
      */
-    public function __invoke(User $actor, BoatSailing $job): SailingResult
+    public function __invoke(User $actor, TransportRun $job): SailingResult
     {
         $property = Property::query()->findOrFail($job->property_id);
 
@@ -27,9 +27,9 @@ class DeleteBoatJob
         }
 
         return DB::transaction(function () use ($actor, $property, $job): SailingResult {
-            $locked = BoatSailing::query()
+            $locked = TransportRun::query()
                 ->where('property_id', $property->id)
-                ->where('kind', SailingKind::Job->value)
+                ->where('kind', RunKind::Job->value)
                 ->lockForUpdate()
                 ->find($job->id);
 
@@ -52,7 +52,7 @@ class DeleteBoatJob
                     'boat_sailing_id' => $locked->id,
                     'date' => $locked->date->toDateString(),
                     'job_type' => $locked->job_type?->value,
-                    'boat_id' => $locked->boat_id,
+                    'boat_id' => $locked->vehicle_id,
                 ])
                 ->log('Boat job deleted');
 

@@ -42,7 +42,7 @@ Activities (River Safari, Night Walk) are Person facilities with [sessions](02-f
 
 ## Feature flag
 
-Pennant feature `Facilities` (`App\Features\Facilities`, `#[Name('facilities')]`), off by default, like [Boats](../24-boats/01-boat-settings.md#feature-flag). A platform admin turns it on per property. `PlatformFeature::Facilities` lists it. With the feature off, the settings item, the Events pages, the reservation Facilities tab and the Timeline View section are hidden, and the routes return 404 through a small `facilities` middleware. Turning it off keeps all data.
+Pennant feature `Facilities` (`App\Features\Facilities`, `#[Name('facilities')]`), off by default, like [Boats](../24-transportation/01-overview.md#feature-flag). A platform admin turns it on per property. `PlatformFeature::Facilities` lists it. With the feature off, the settings item, the Events pages, the reservation Facilities tab and the Timeline View section are hidden, and the routes return 404 through a small `facilities` middleware. Turning it off keeps all data.
 
 ## Files
 

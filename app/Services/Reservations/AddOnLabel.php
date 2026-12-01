@@ -2,14 +2,14 @@
 
 namespace App\Services\Reservations;
 
-use App\Models\BoatTripAddOn;
 use App\Models\UnitAddOn;
+use App\Models\UnitTransportLegAddOn;
 
 /**
  * The name of an add-on on the folio and the Add-ons tab: the charge item name, for a child price row the age group,
- * and for a boat fare the direction of its trip, for example "Breakfast · Child 4–11" or "Speedboat Fare · Boat out".
- * The direction has no date: a posted line keeps its description, and a trip's date moves with the stay. Load
- * `chargeItem`, `ageGroup` and `boatTripLinks.unitBoatTrip` first. See docs/24-boats/02-boat-trips.md#fare.
+ * and for a transport charge the leg it pays for, for example "Breakfast · Child 4–11", "Speedboat Fare · Boat out" or
+ * "Airport van · Transfer in". The leg has no date: a posted line keeps its description, and a leg's date moves with the
+ * stay. Load `chargeItem`, `ageGroup` and `legLinks.unitTransportLeg` first. See docs/24-transportation/06-legs.md#charge.
  */
 class AddOnLabel
 {
@@ -21,10 +21,10 @@ class AddOnLabel
             $parts[] = $addOn->ageGroup->label.' '.$addOn->ageGroup->min_age.'–'.$addOn->ageGroup->max_age;
         }
 
-        $trip = $addOn->boatTripLinks->first(fn (BoatTripAddOn $link): bool => $link->unitBoatTrip !== null)?->unitBoatTrip;
+        $leg = $addOn->legLinks->first(fn (UnitTransportLegAddOn $link): bool => $link->unitTransportLeg !== null)?->unitTransportLeg;
 
-        if ($trip !== null) {
-            $parts[] = $trip->direction->label();
+        if ($leg !== null) {
+            $parts[] = $leg->direction->label($leg->mode);
         }
 
         return implode(' · ', $parts);

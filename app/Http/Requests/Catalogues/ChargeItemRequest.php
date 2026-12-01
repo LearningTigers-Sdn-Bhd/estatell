@@ -9,7 +9,7 @@ use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\Tax;
 use App\Models\TransactionCode;
-use App\Services\Boats\BoatFareUsage;
+use App\Services\Transportation\TransportFares;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Builder;
@@ -118,8 +118,8 @@ class ChargeItemRequest extends FormRequest
                         return;
                     }
 
-                    if ($current instanceof ChargeItem && app(BoatFareUsage::class)->isUsedByAnyDeparture($current)) {
-                        $fail(__('Boat trips add this fare. Turn off Add to every new booking first.'));
+                    if ($current instanceof ChargeItem && app(TransportFares::class)->isUsed($current)) {
+                        $fail(__('Transport trips add this fare. Turn off Add to every new booking first.'));
                     }
                 },
             ],
@@ -132,8 +132,8 @@ class ChargeItemRequest extends FormRequest
                         return;
                     }
 
-                    if (app(BoatFareUsage::class)->isUsedByAvailableDeparture($current)) {
-                        $fail(__('This fare is used by an available departure. Change their fare first.'));
+                    if (app(TransportFares::class)->isUsedByAvailable($current)) {
+                        $fail(__('This fare is used by an available route or departure. Change their fare first.'));
                     }
                 },
             ],

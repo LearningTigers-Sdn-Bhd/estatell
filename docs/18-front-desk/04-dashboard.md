@@ -162,7 +162,7 @@ One list of what is left to act on, with a button on each row.
 - After a Dialog closes, the list, tiles, housekeeping and alert reload through `only`.
 - A user without `front-desk.check-in` or `front-desk.check-out` gets **View booking** (the reservation page) instead. **Review folio** is a link and needs `reservations.view`.
 - The first 10 rows show. The outline badge shows the total item count. With no rows: "Nothing left for today. All arrivals are in and all departures are out."
-- With the Boats feature, a **No boat** row follows the arrivals: Confirmed units arriving today or tomorrow with no Boat in trip (see [Boat trips](../24-boats/02-boat-trips.md#dashboard)). Its button is **Set boats** (`Ship`), a link to the reservation page where the boats Dialog lives.
+- With the Boats feature, a **No boat** row follows the arrivals: Confirmed units arriving today or tomorrow with no Boat in trip (see [Boat trips](../24-transportation/06-legs.md#dashboard)). Its button is **Set boats** (`Ship`), a link to the reservation page where the boats Dialog lives.
 - Rooms to clean appear in the separate Housekeeping cell, not as guest tasks.
 
 ## Not on the dashboard

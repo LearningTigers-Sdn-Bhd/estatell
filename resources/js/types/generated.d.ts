@@ -242,7 +242,8 @@ active: boolean,
 };
 export type BoatDepartureData = {
 id: number,
-direction: App.Enums.BoatDirection,
+routeId: number,
+direction: App.Enums.TransportDirection,
 leavesAt: string,
 arrivesAt: string,
 pickupPoint: string | null,
@@ -257,6 +258,7 @@ crewNames: string[],
 active: boolean,
 upcomingBookings: number,
 meals: string[],
+routeName: string | null,
 };
 export type BoatDepartureOptionData = {
 id: number,
@@ -266,30 +268,12 @@ propertyTime: string,
 pickupPoint: string | null,
 seats: number | null,
 };
-export type BoatFareAgeGroupData = {
-ageGroupId: number,
-label: string,
-minAge: number,
-maxAge: number,
-};
 export type BoatFareData = {
 id: number,
 name: string,
 amount: string | null,
 active: boolean,
-};
-export type BoatFareRowData = {
-id: number,
-name: string,
-code: string,
-amount: string | null,
-allowOverride: boolean,
-active: boolean,
-chargingUnit: App.Enums.ChargingUnit,
-usedBy: number,
-childrenSummary: string,
-taxes: App.Data.Catalogues.ChargeItemTaxData[],
-childPrices: App.Data.Catalogues.ChargeItemChildPriceData[],
+isFare: boolean,
 };
 export type BoatJobData = {
 id: number,
@@ -334,15 +318,6 @@ canSetBoatOut: boolean,
 boatIn: App.Data.Boats.UnitBoatTripData | null,
 boatOut: App.Data.Boats.UnitBoatTripData | null,
 };
-export type BoatTripData = {
-direction: App.Enums.BoatDirection,
-mode: App.Enums.BoatMode,
-boatDepartureId: number | null,
-time: string | null,
-note: string | null,
-boatSailingId: number | null,
-pickedSailing: boolean,
-};
 export type SailingData = {
 boatId: number | null,
 inChargeId: number | null,
@@ -350,14 +325,15 @@ assistantIds: number[],
 setsTimes: boolean,
 leavesAt: string | null,
 arrivesAt: string | null,
-direction: App.Enums.BoatDirection | null,
+direction: App.Enums.TransportDirection | null,
 pickupPoint: string | null,
 };
 export type UnitBoatTripData = {
-direction: App.Enums.BoatDirection,
-mode: App.Enums.BoatMode,
+direction: App.Enums.TransportDirection,
+mode: App.Enums.TransportChargeType,
 modeLabel: string,
 boatDepartureId: number | null,
+routeId: number | null,
 departureAvailable: boolean,
 time: string | null,
 note: string | null,
@@ -3653,8 +3629,7 @@ guests: App.Data.Portal.NewPortalGuestData[],
 groupName: string | null,
 externalReference: string | null,
 expectedTotal: string,
-boatTrips: App.Data.Boats.BoatTripData[],
-transfers: App.Data.Transfers.UnitTransferInputData[],
+legs: App.Data.Transportation.TransportLegData[],
 };
 export type NewPortalGuestData = {
 fullName: string | null,
@@ -5231,6 +5206,7 @@ align: App.Enums.ColumnAlign,
 defaultVisible: boolean,
 feature: string | null,
 money: boolean,
+transportMode: App.Enums.TransportMode | null,
 };
 export type ReportFilters = {
 from: string,
@@ -5240,7 +5216,7 @@ code: string | null,
 staff: number | null,
 refundsOnly: boolean,
 foreignOnly: boolean,
-direction: App.Enums.BoatDirection | null,
+direction: App.Enums.TransportDirection | null,
 bucket: App.Enums.ChargeBucket | null,
 search: string | null,
 bothDirections: boolean,
@@ -5852,7 +5828,6 @@ creditOverrideReason: string | null,
 salesPersonId: number | null,
 marketSegmentId: number | null,
 remarks: Partial<Record<App.Enums.RemarkKind, string>>,
-transfers: App.Data.Transfers.UnitTransferInputData[],
 };
 export type NewBookingGuestData = {
 guestId: number | null,
@@ -5897,7 +5872,7 @@ startTime: string | null,
 hours: number | null,
 roomId: number | null,
 declinedAutoAddOns: number[],
-boatTrips: App.Data.Boats.BoatTripData[],
+legs: App.Data.Transportation.TransportLegData[],
 wholeRoomId: number | null,
 };
 export type NightPriceChangePreviewData = {
@@ -6132,6 +6107,8 @@ boatIn: App.Data.Boats.UnitBoatTripData | null,
 boatOut: App.Data.Boats.UnitBoatTripData | null,
 canSetBoatIn: boolean,
 canSetBoatOut: boolean,
+transferIn: string | null,
+transferOut: string | null,
 hasPriceOverride: boolean,
 canChangeGuests: boolean,
 taxWaivers: App.Data.Reservations.UnitTaxWaiverData[],
@@ -6677,8 +6654,7 @@ active: boolean,
 };
 export type TransferRouteData = {
 id: number,
-direction: App.Enums.TransferDirection,
-directionLabel: string,
+mode: App.Enums.TransportMode,
 name: string,
 place: string,
 minutes: number | null,
@@ -6695,17 +6671,23 @@ id: number,
 reservationId: number,
 reference: string,
 guest: string | null,
-direction: App.Enums.TransferDirection,
+direction: App.Enums.TransportDirection,
 directionLabel: string,
-mode: App.Enums.TransferMode,
+mode: App.Enums.TransportChargeType,
 modeLabel: string,
 routeName: string,
 place: string,
 minutes: number | null,
 pickupTime: string,
+unit: string,
+adults: number,
+children: number,
 pax: number,
+bags: number | null,
+ticked: boolean,
 flightNumber: string | null,
 note: string | null,
+runId: number | null,
 vehicleId: number | null,
 driverId: number | null,
 };
@@ -6716,32 +6698,106 @@ plate: string | null,
 seats: number | null,
 active: boolean,
 };
-export type UnitTransferInputData = {
-direction: App.Enums.TransferDirection,
-mode: App.Enums.TransferMode,
-routeId: number,
-pickupTime: string,
-flightNumber: string | null,
-note: string | null,
-bags: number | null,
+}
+namespace Transportation {
+export type TransportCrewMemberData = {
+id: number,
+name: string,
+phone: string | null,
+worksFor: string | null,
+active: boolean,
 };
-export type UnitTransferRowData = {
+export type TransportFareAgeGroupData = {
+ageGroupId: number,
+label: string,
+minAge: number,
+maxAge: number,
+};
+export type TransportFareRowData = {
+id: number,
+name: string,
+code: string,
+amount: string | null,
+allowOverride: boolean,
+active: boolean,
+chargingUnit: App.Enums.ChargingUnit,
+usedByDepartures: number,
+usedByRoutes: number,
+childrenSummary: string,
+taxes: App.Data.Catalogues.ChargeItemTaxData[],
+childPrices: App.Data.Catalogues.ChargeItemChildPriceData[],
+};
+export type TransportLegData = {
+mode: App.Enums.TransportMode,
+direction: App.Enums.TransportDirection,
+chargeType: App.Enums.TransportChargeType,
+routeId: number | null,
+departureId: number | null,
+time: string | null,
+flightNumber: string | null,
+bags: number | null,
+note: string | null,
+sailingId: number | null,
+pickedSailing: boolean,
+};
+export type TransportLegRowData = {
 unitId: number,
 unitLabel: string,
-direction: App.Enums.TransferDirection,
+mode: App.Enums.TransportMode,
+direction: App.Enums.TransportDirection,
 directionLabel: string,
 date: string,
-mode: App.Enums.TransferMode | null,
-modeLabel: string | null,
+chargeType: App.Enums.TransportChargeType | null,
+chargeTypeLabel: string | null,
 routeId: number | null,
 routeName: string | null,
-pickupTime: string | null,
+departureId: number | null,
+departureLabel: string | null,
+departureAvailable: boolean,
+time: string | null,
 flightNumber: string | null,
 bags: number | null,
 note: string | null,
-vehicle: string | null,
-driver: string | null,
+run: string | null,
+price: string | null,
+needsRoute: boolean,
 canEdit: boolean,
+};
+export type TransportRouteData = {
+id: number,
+mode: App.Enums.TransportMode,
+modeLabel: string,
+modeBadge: App.Data.Shared.BadgeData,
+name: string,
+place: string,
+minutes: number | null,
+seats: number | null,
+perPersonChargeItemId: number | null,
+perPersonChargeItemName: string | null,
+perPersonAmount: string | null,
+perPersonNotFare: string | null,
+privateChargeItemId: number | null,
+privateChargeItemName: string | null,
+privateAmount: string | null,
+privateNotFare: string | null,
+defaultVehicleId: number | null,
+defaultVehicleName: string | null,
+departureCount: number,
+active: boolean,
+};
+export type TransportRouteSwitchData = {
+id: number,
+name: string,
+mode: App.Enums.TransportMode,
+};
+export type TransportVehicleData = {
+id: number,
+mode: App.Enums.TransportMode,
+modeLabel: string,
+name: string,
+registration: string | null,
+seats: number | null,
+active: boolean,
 };
 }
 namespace Webhooks {
@@ -6822,9 +6878,6 @@ export type AuditStep = 'claim_business_date' | 'resolve_missed_arrivals' | 'res
 export type AuditStepStatus = 'running' | 'completed' | 'failed';
 export type AuditTrigger = 'scheduled' | 'manual';
 export type BillingMode = 'master_pays' | 'master_pays_all' | 'each_pays';
-export type BoatDirection = 'in' | 'out';
-export type BoatJobType = 'diesel' | 'linen' | 'supplies' | 'staff' | 'maintenance' | 'other';
-export type BoatMode = 'scheduled' | 'charter' | 'own';
 export type BookableOnlineResult = 'saved' | 'not-available' | 'last-plan';
 export type BookingChangeKind = 'new' | 'cancellation' | 'amendment' | 'no-show';
 export type BookingClientType = 'microsite' | 'api-only' | 'demo';
@@ -6955,7 +7008,7 @@ export type PdfFontSize = 'small' | 'medium' | 'large';
 export type PdfTableStyle = 'minimal' | 'lined' | 'shaded';
 export type PerformancePreset = '7d' | '30d' | 'month' | 'last-month' | '12m';
 export type PermissionEnum = 'front-desk.view' | 'front-desk.check-in' | 'front-desk.check-out' | 'front-desk.check-in-without-card' | 'front-desk.waive-fees' | 'front-desk.undo-check-in' | 'front-desk.undo-check-out' | 'registration-card.sign' | 'registration-card.send-link' | 'registration-card.void' | 'reservations.view' | 'reservations.manage' | 'reservations.change-price' | 'events.view' | 'events.manage' | 'facilities.book' | 'rates.view' | 'rates.manage' | 'rates.override-restrictions' | 'guests.view' | 'guests.manage' | 'guests.blacklist' | 'guests.view-documents' | 'guests.merge' | 'guests.anonymize' | 'guest-requests.view' | 'guest-requests.manage' | 'guest-requests.resolve' | 'ai-chats.close' | 'folio.post-charge' | 'folio.reverse' | 'folio.transfer' | 'folio.discount' | 'folio.discount-open' | 'folio.close' | 'folio.reopen' | 'folio.print-voucher' | 'folio.manual' | 'folio.view-manual-entries' | 'folio.waive-tax' | 'payment.record' | 'payment.refund' | 'payment.refund-other-method' | 'rooms.view' | 'rooms.manage' | 'rooms.block' | 'housekeeping.view' | 'housekeeping.update' | 'housekeeping.inspect' | 'housekeeping.edit-times' | 'night-audit.run' | 'night-audit.force' | 'night-audit.receive-report' | 'reports.view' | 'company.view' | 'company.manage' | 'company.credit-override' | 'city-ledger.invoice' | 'city-ledger.credit-note' | 'city-ledger.payment' | 'city-ledger.allocate' | 'einvoice.view' | 'einvoice.manage' | 'payouts.view' | 'pos.view' | 'pos.manage' | 'pos.resolve' | 'meals.redeem' | 'pos.sell' | 'pos.shift' | 'pos.void' | 'pos.discount' | 'pos.refund' | 'pos.kds' | 'pos.menu' | 'pos.inventory' | 'pos.hardware' | 'pos.reports' | 'settings.manage' | 'notification.manage' | 'registration-card.manage-terms' | 'booking-website.manage' | 'booking-website.publish' | 'booking-website.api' | 'booking-website.payment-mode' | 'staff.view' | 'staff.manage' | 'roles.manage';
-export type PlatformFeature = 'channel-manager' | 'boats' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant' | 'transfers';
+export type PlatformFeature = 'channel-manager' | 'transportation' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant';
 export type PolicyChargeMode = 'free' | 'fixed_amount' | 'percentage';
 export type PolicyRateBasis = 'booked_rate' | 'current_rate';
 export type PolicyScope = 'first_night' | 'whole_stay' | 'unused_nights' | 'one_charge';
@@ -7010,7 +7063,8 @@ export type RoomBlockReason = 'maintenance' | 'owner_use' | 'out_of_order' | 'ot
 export type RoomBlockRefusal = 'unavailable' | 'ended' | 'blocked' | 'has_stay';
 export type RoomDayState = 'arriving' | 'in_house' | 'departing' | 'vacant' | 'blocked';
 export type RoutingRuleSource = 'billing_mode' | 'manual';
-export type SailingKind = 'guests' | 'job';
+export type RunJobType = 'diesel' | 'linen' | 'supplies' | 'staff' | 'maintenance' | 'other';
+export type RunKind = 'guests' | 'job';
 export type SellUnit = 'room' | 'bed';
 export type SignInResult = 'succeeded' | 'failed' | 'two_factor_failed' | 'locked_out';
 export type SignInSessionStatus = 'active' | 'idle' | 'signed_out' | 'ended';
@@ -7033,8 +7087,9 @@ export type TermsPreset = 'standard_hotel' | 'hostel' | 'resort' | 'serviced_apa
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 export type TransactionCategory = 'room' | 'food_and_beverage' | 'laundry' | 'minibar' | 'transport' | 'facility' | 'fee' | 'tax' | 'discount' | 'cash' | 'card' | 'bank_transfer' | 'e_wallet' | 'ota_collected' | 'direct_bill' | 'deposit' | 'refund' | 'adjustment' | 'opening_balance' | 'old_system' | 'online' | 'other';
 export type TransactionKind = 'charge' | 'payment' | 'adjustment' | 'tax';
-export type TransferDirection = 'in' | 'out';
-export type TransferMode = 'shared' | 'private' | 'included';
+export type TransportChargeType = 'per_person' | 'private' | 'included' | 'own';
+export type TransportDirection = 'in' | 'out';
+export type TransportMode = 'boat' | 'road';
 export type UnitAction = 'check-in' | 'check-out' | 'check-out-as-day-use' | 'late-check-out' | 'change-dates' | 'cancel' | 'no-show' | 'reinstate' | 'move-room' | 'undo-check-in' | 'undo-check-out' | 'waive-tax';
 export type UnitMovement = 'arrivals' | 'departures';
 export type UnitStatus = 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'no_show';

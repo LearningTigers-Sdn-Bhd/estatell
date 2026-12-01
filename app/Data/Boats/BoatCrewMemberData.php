@@ -2,7 +2,7 @@
 
 namespace App\Data\Boats;
 
-use App\Models\BoatCrewMember;
+use App\Models\TransportCrewMember;
 use Spatie\LaravelData\Data;
 
 /** One crew member on the Crew tab and in the departure form's crew selects. */
@@ -15,7 +15,7 @@ class BoatCrewMemberData extends Data
         public bool $active,
     ) {}
 
-    public static function fromModel(BoatCrewMember $crewMember): self
+    public static function fromModel(TransportCrewMember $crewMember): self
     {
         return new self($crewMember->id, $crewMember->name, $crewMember->phone, $crewMember->active);
     }

@@ -24,7 +24,7 @@ facility_sessions   id, property_id, facility_id → facilities (cascade),
                     CHECK ends_at > starts_at
 ```
 
-- **The price is a charge item**, as a boat fare is ([Fares](../24-boats/01-boat-settings.md#fares-tab)). The charge item holds the amount, the taxes and the transaction code, so routing rules, tax and reports work with no new code. Its amount is the **list price**: a booking copies it and staff can change it on the booking ([Price](04-facility-bookings.md#price)). **Charge by hand** clears the charge item's amount (null): a booking then posts nothing on its own. Every facility keeps its own charge item, so switching back keeps the same code and taxes.
+- **The price is a charge item**, as a boat fare is ([Fares](../24-transportation/04-fares.md#fares-tab)). The charge item holds the amount, the taxes and the transaction code, so routing rules, tax and reports work with no new code. Its amount is the **list price**: a booking copies it and staff can change it on the booking ([Price](04-facility-bookings.md#price)). **Charge by hand** clears the charge item's amount (null): a booking then posts nothing on its own. Every facility keeps its own charge item, so switching back keeps the same code and taxes.
 - The charge item uses the new category **Facility** (`TransactionCategory::Facility`), so a routing rule can send all facility charges to one folio.
 - `capacity` is **How many**: the number of items (1 hall, 3 BBQ pits, 10 kayaks) or the number of people at once (25 in the public onsen). It is always the limit (see [Clash check](04-facility-bookings.md#clash-check)).
 - Any facility can have sessions. They are optional: a facility with no sessions (kayaks) takes any time.

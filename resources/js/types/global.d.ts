@@ -43,6 +43,8 @@ declare module '@inertiajs/core' {
             csrfToken: string;
             bookingMode?: App.Enums.BookingEngineMode;
             bookingWebsiteHeader?: App.Data.BookingEngine.BookingWebsiteHeaderData;
+            /** The property's transport modes, on Settings › Transportation pages only. */
+            transportModes?: App.Enums.TransportMode[];
             [key: string]: unknown;
         };
     }

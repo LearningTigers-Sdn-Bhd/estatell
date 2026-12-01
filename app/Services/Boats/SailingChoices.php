@@ -3,8 +3,9 @@
 namespace App\Services\Boats;
 
 use App\Actions\Boats\SailingResult;
-use App\Models\Boat;
-use App\Models\BoatCrewMember;
+use App\Enums\TransportMode;
+use App\Models\TransportCrewMember;
+use App\Models\TransportVehicle;
 
 /**
  * Checks the boat and crew picked for a sailing. A boat or crew member must be of the property and available, unless
@@ -25,14 +26,14 @@ class SailingChoices
         }
 
         if ($boatId !== null && $boatId !== $currentBoatId
-            && ! Boat::query()->where('property_id', $propertyId)->where('active', true)->whereKey($boatId)->exists()) {
+            && ! TransportVehicle::query()->ofMode(TransportMode::Boat)->where('property_id', $propertyId)->where('active', true)->whereKey($boatId)->exists()) {
             return SailingResult::REFUSAL_BOAT_UNAVAILABLE;
         }
 
         $crewIds = array_values(array_unique(array_filter([$inChargeId, ...$assistantIds])));
         $newCrewIds = array_values(array_diff($crewIds, $currentCrewIds));
 
-        if ($newCrewIds !== [] && BoatCrewMember::query()->where('property_id', $propertyId)->where('active', true)->whereKey($newCrewIds)->count() !== count($newCrewIds)) {
+        if ($newCrewIds !== [] && TransportCrewMember::query()->where('property_id', $propertyId)->where('active', true)->whereKey($newCrewIds)->count() !== count($newCrewIds)) {
             return SailingResult::REFUSAL_BOAT_UNAVAILABLE;
         }
 

@@ -98,8 +98,8 @@ class ReservationResult
         public readonly ?string $detail = null,
         /** @var array<int, string> */
         public readonly array $unitAdvances = [],
-        /** The direction (`in` or `out`) of a boat trip that refused the unit, so the form shows it on the Stay row. */
-        public readonly ?string $boatDirection = null,
+        /** The leg (`boat.in`, `road.out`) that refused the unit, so the form shows the error under it. */
+        public readonly ?string $leg = null,
         public readonly ?ReservationUnit $unit = null,
     ) {}
 
@@ -112,9 +112,9 @@ class ReservationResult
         return new self($reservation, null, null, null, $unitsWithPostedRoomLines, null, $unitAdvances, unit: $unit);
     }
 
-    public static function refused(string $refusal, ?int $lineIndex = null, ?CarbonInterface $date = null, ?string $detail = null, ?string $boatDirection = null): self
+    public static function refused(string $refusal, ?int $lineIndex = null, ?CarbonInterface $date = null, ?string $detail = null, ?string $leg = null): self
     {
-        return new self(null, $refusal, $lineIndex, $date, [], $detail, [], $boatDirection);
+        return new self(null, $refusal, $lineIndex, $date, [], $detail, [], $leg);
     }
 
     public function isRefused(): bool

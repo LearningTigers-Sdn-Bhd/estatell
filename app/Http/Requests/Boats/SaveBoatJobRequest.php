@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Boats;
 
 use App\Data\Boats\SailingData;
-use App\Enums\BoatJobType;
+use App\Enums\RunJobType;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -38,13 +38,13 @@ class SaveBoatJobRequest extends FormRequest
     {
         return [
             'date' => ['required', 'date_format:Y-m-d'],
-            'job_type' => ['required', Rule::enum(BoatJobType::class)],
+            'job_type' => ['required', Rule::enum(RunJobType::class)],
             'leaves_at' => ['required', 'date_format:H:i'],
             'boat_id' => ['nullable', 'integer'],
             'in_charge_id' => ['nullable', 'integer'],
             'assistant_ids' => ['present', 'array', 'max:20'],
             'assistant_ids.*' => ['integer'],
-            'note' => ['nullable', 'string', 'max:500', Rule::requiredIf($this->input('job_type') === BoatJobType::Other->value)],
+            'note' => ['nullable', 'string', 'max:500', Rule::requiredIf($this->input('job_type') === RunJobType::Other->value)],
         ];
     }
 
@@ -61,9 +61,9 @@ class SaveBoatJobRequest extends FormRequest
         return CarbonImmutable::createFromFormat('Y-m-d', (string) $this->validated('date'))->startOfDay();
     }
 
-    public function jobType(): BoatJobType
+    public function jobType(): RunJobType
     {
-        return BoatJobType::from((string) $this->validated('job_type'));
+        return RunJobType::from((string) $this->validated('job_type'));
     }
 
     public function crew(): SailingData

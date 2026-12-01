@@ -390,7 +390,7 @@ export default function BoatsIndex({
                     <EmptyState
                         icon={Ship}
                         title="No departures yet"
-                        description="Add departures in Settings, Boats."
+                        description="Add departures to a boat route in Settings, Transportation."
                         action={
                             settingsUrl ? (
                                 <Link
@@ -399,7 +399,7 @@ export default function BoatsIndex({
                                         variant: 'outline',
                                     })}
                                 >
-                                    Open Boats settings
+                                    Open Transportation settings
                                 </Link>
                             ) : undefined
                         }
@@ -833,8 +833,9 @@ function tripOf(
         mode: row.mode as App.Data.Boats.UnitBoatTripData['mode'],
         modeLabel: row.mode,
         boatDepartureId: row.boat_departure_id,
+        routeId: null,
         departureAvailable: true,
-        time: row.mode === 'scheduled' ? null : row.unit_time,
+        time: row.mode === 'per_person' ? null : row.unit_time,
         note: row.note,
         summary: row.departure,
         short: row.departure,

@@ -3,7 +3,7 @@
 namespace App\Actions\Transfers;
 
 /**
- * What `SetUnitTransfer`, `ClearUnitTransfer` and `AssignTransfer` return: done, or the refusal code. A refusal writes
+ * What `SetTransportLeg`, `ClearTransportLeg` and `AssignTransfer` return: done, or the refusal code. A refusal writes
  * and logs nothing. `postedChargeKept` is true when a charge row already on the folio was kept, so staff must reverse it
  * there. `TransferRefusals` has the words.
  */

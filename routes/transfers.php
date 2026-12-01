@@ -14,5 +14,8 @@ Route::prefix('transfers')->name('transfers.')->middleware('transfers')->group(f
     });
 
     Route::put('run', [TransferRunSheetController::class, 'assignRun'])->middleware('can:'.PermissionEnum::ReservationsManage->value)->name('run');
+    Route::put('tick', [TransferRunSheetController::class, 'tick'])->middleware('can:'.PermissionEnum::ReservationsManage->value)->name('tick');
+    Route::put('{transfer}/tick', [TransferRunSheetController::class, 'setTick'])->whereNumber('transfer')->middleware('can:'.PermissionEnum::ReservationsManage->value)->name('set-tick');
+    Route::put('{transfer}/note', [TransferRunSheetController::class, 'note'])->whereNumber('transfer')->middleware('can:'.PermissionEnum::ReservationsManage->value)->name('note');
     Route::put('{transfer}/assign', [TransferRunSheetController::class, 'assign'])->whereNumber('transfer')->middleware('can:'.PermissionEnum::ReservationsManage->value)->name('assign');
 });

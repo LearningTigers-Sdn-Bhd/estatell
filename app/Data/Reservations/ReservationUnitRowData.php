@@ -4,8 +4,8 @@ namespace App\Data\Reservations;
 
 use App\Data\Boats\UnitBoatTripData;
 use App\Data\Shared\BadgeData;
-use App\Enums\BoatDirection;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
 use App\Models\UnitNight;
 use App\Services\Reservations\StayLabel;
@@ -62,12 +62,12 @@ class ReservationUnitRowData extends Data
                 ->toScale(2)
                 ->__toString(),
             status: $option->status,
-            boatIn: self::boat($unit, BoatDirection::In),
-            boatOut: self::boat($unit, BoatDirection::Out),
+            boatIn: self::boat($unit, TransportDirection::In),
+            boatOut: self::boat($unit, TransportDirection::Out),
         );
     }
 
-    private static function boat(ReservationUnit $unit, BoatDirection $direction): ?string
+    private static function boat(ReservationUnit $unit, TransportDirection $direction): ?string
     {
         if (! $unit->relationLoaded('boatTrips') || $unit->stay_type === StayType::DayUse) {
             return null;

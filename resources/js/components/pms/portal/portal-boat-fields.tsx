@@ -3,7 +3,7 @@ import {
     departuresFor,
     isTimed,
     type BoatChoice,
-    type BoatDeparture,
+    type TransportDeparture,
     type BoatDirection,
 } from '@/components/pms/reservations/boat-trips';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -24,7 +24,7 @@ export function PortalBoatField({
 }: {
     id: string;
     direction: BoatDirection;
-    departures: BoatDeparture[];
+    departures: TransportDeparture[];
     choice: BoatChoice;
     time: string;
     onChange: (choice: BoatChoice, time: string) => void;

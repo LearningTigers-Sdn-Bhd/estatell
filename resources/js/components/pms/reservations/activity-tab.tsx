@@ -42,6 +42,8 @@ const kindIcons: Record<string, LucideIcon> = {
     'reservation.transfer_set': Bus,
     'reservation.transfer_cleared': Bus,
     'reservation.transfer_assigned': Bus,
+    'reservation.transfer_ticked': Bus,
+    'reservation.transfer_note_set': Bus,
 };
 
 function iconFor(kind: string | null): LucideIcon {

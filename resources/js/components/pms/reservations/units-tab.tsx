@@ -1,6 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import {
     BedDouble,
+    Bus,
     CalendarDays,
     Info,
     Pencil,
@@ -27,7 +28,7 @@ import { RoomQrCard } from '@/components/pms/reservations/room-qr-card';
 import type { RoomQrData } from '@/components/pms/reservations/room-qr-card';
 import { UnitActionsMenu } from '@/components/pms/reservations/unit-actions-menu';
 import { StatusBadge } from '@/components/pms/status-badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Table,
@@ -45,7 +46,7 @@ import {
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { show as showGuest } from '@/routes/guests';
-import { show } from '@/routes/reservations';
+import { show, transport } from '@/routes/reservations';
 
 type UnitOption = App.Data.Reservations.ReservationUnitOptionData;
 type Unit = App.Data.Reservations.ReservationUnitData;
@@ -243,7 +244,7 @@ export function UnitsTab({
     const [changingPrice, setChangingPrice] = useState(false);
     const [changingGuests, setChangingGuests] = useState(false);
     const [boatChange, setBoatChange] = useState<{
-        direction: App.Enums.BoatDirection;
+        direction: App.Enums.TransportDirection;
         open: boolean;
     }>({ direction: 'in', open: false });
 
@@ -374,6 +375,48 @@ export function UnitsTab({
                                 </span>
                             );
                         })}
+                    </Detail>
+                )}
+                {(unit.transferIn !== null || unit.transferOut !== null) && (
+                    <Detail icon={Bus} label="Transfer">
+                        <span className="flex items-center gap-1">
+                            <span className="text-muted-foreground">In</span>
+                            <span
+                                className={
+                                    unit.transferIn === null
+                                        ? 'text-muted-foreground'
+                                        : 'tabular-nums'
+                                }
+                            >
+                                {unit.transferIn ?? 'Not set'}
+                            </span>
+                            <span className="px-1 text-muted-foreground">
+                                ·
+                            </span>
+                            <span className="text-muted-foreground">Out</span>
+                            <span
+                                className={
+                                    unit.transferOut === null
+                                        ? 'text-muted-foreground'
+                                        : 'tabular-nums'
+                                }
+                            >
+                                {unit.transferOut ?? 'Not set'}
+                            </span>
+                            <Link
+                                href={transport.url({
+                                    reservation: reservationId,
+                                })}
+                                className={buttonVariants({
+                                    variant: 'ghost',
+                                    size: 'icon-xs',
+                                })}
+                                aria-label="Change transfers on the Transport tab"
+                                title="Change transfers on the Transport tab"
+                            >
+                                <Pencil />
+                            </Link>
+                        </span>
                     </Detail>
                 )}
                 <div className="flex flex-wrap gap-x-6 gap-y-2">

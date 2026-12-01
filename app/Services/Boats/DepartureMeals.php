@@ -3,8 +3,8 @@
 namespace App\Services\Boats;
 
 use App\Data\Meals\MealPeriodData;
-use App\Enums\BoatDirection;
-use App\Models\BoatDeparture;
+use App\Enums\TransportDirection;
+use App\Models\TransportDeparture;
 use App\Services\Meals\MealTimeRule;
 
 /**
@@ -17,10 +17,10 @@ class DepartureMeals
      * @param  array<int, MealPeriodData>  $mealPeriods  The active periods, in start time order.
      * @return list<string> The matching period names, in the same order.
      */
-    public function forDeparture(BoatDeparture $departure, array $mealPeriods): array
+    public function forDeparture(TransportDeparture $departure, array $mealPeriods): array
     {
         $time = $departure->direction->propertyTime($departure);
-        $matches = array_filter($mealPeriods, fn (MealPeriodData $mealPeriod): bool => $departure->direction === BoatDirection::In
+        $matches = array_filter($mealPeriods, fn (MealPeriodData $mealPeriod): bool => $departure->direction === TransportDirection::In
             ? MealTimeRule::countsOnArrival($time, $mealPeriod->endsAt)
             : MealTimeRule::countsOnDeparture($time, $mealPeriod->startsAt));
 

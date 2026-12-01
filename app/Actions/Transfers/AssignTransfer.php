@@ -2,39 +2,46 @@
 
 namespace App\Actions\Transfers;
 
-use App\Models\TransferDriver;
-use App\Models\TransferVehicle;
-use App\Models\UnitTransfer;
+use App\Enums\TransportMode;
+use App\Models\TransportCrewMember;
+use App\Models\TransportVehicle;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 class AssignTransfer
 {
+    public function __construct(private PlaceTransferOnRun $placeOnRun) {}
+
     /**
-     * Pick the vehicle and the driver of one transfer on the run sheet, or none (null). Each must be an available one of
-     * the transfer's property. The charge does not change. A pick that changes nothing writes and logs nothing. Logs
-     * `reservation.transfer_assigned`. See docs/35-transfers/01-land-transfers.md#run-sheet.
+     * Pick the vehicle and the driver of one transfer on the run sheet, or none (null), which puts it on that van run
+     * (`PlaceTransferOnRun`). Each must be an available one of the transfer's property. The charge does not change. A pick that changes nothing writes and logs nothing. Logs
+     * `reservation.transfer_assigned`. See docs/24-transportation/09-transfers-page.md#list-tab.
      */
-    public function __invoke(User $actor, UnitTransfer $transfer, ?int $vehicleId, ?int $driverId): UnitTransferResult
+    public function __invoke(User $actor, UnitTransportLeg $transfer, ?int $vehicleId, ?int $driverId): UnitTransferResult
     {
         return DB::transaction(function () use ($actor, $transfer, $vehicleId, $driverId): UnitTransferResult {
-            $locked = UnitTransfer::query()->with('reservationUnit.reservation')->lockForUpdate()->findOrFail($transfer->id);
+            $locked = UnitTransportLeg::query()->ofMode(TransportMode::Road)->with(['reservationUnit.reservation', 'transportRun.crew'])->lockForUpdate()->findOrFail($transfer->id);
+            $run = $locked->transportRun;
+            $currentVehicleId = $run?->vehicle_id;
+            $currentDriverId = $run?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id;
 
-            if ($vehicleId !== null && $vehicleId !== $locked->transfer_vehicle_id
-                && ! TransferVehicle::query()->where('property_id', $locked->property_id)->where('active', true)->whereKey($vehicleId)->exists()) {
+            if ($vehicleId !== null && $vehicleId !== $currentVehicleId
+                && ! TransportVehicle::query()->ofMode(TransportMode::Road)->where('property_id', $locked->property_id)->where('active', true)->whereKey($vehicleId)->exists()) {
                 return UnitTransferResult::refused(UnitTransferResult::REFUSAL_VEHICLE_NOT_FOUND);
             }
 
-            if ($driverId !== null && $driverId !== $locked->transfer_driver_id
-                && ! TransferDriver::query()->where('property_id', $locked->property_id)->where('active', true)->whereKey($driverId)->exists()) {
+            if ($driverId !== null && $driverId !== $currentDriverId
+                && ! TransportCrewMember::query()->where('property_id', $locked->property_id)->where('active', true)->whereKey($driverId)->exists()) {
                 return UnitTransferResult::refused(UnitTransferResult::REFUSAL_DRIVER_NOT_FOUND);
             }
 
-            if ($locked->transfer_vehicle_id === $vehicleId && $locked->transfer_driver_id === $driverId) {
+            // Always placed again: a new pick-up time puts the transfer on another run even with the same picks.
+            ($this->placeOnRun)($locked, $vehicleId, $driverId);
+
+            if ($currentVehicleId === $vehicleId && $currentDriverId === $driverId) {
                 return UnitTransferResult::done();
             }
-
-            $locked->update(['transfer_vehicle_id' => $vehicleId, 'transfer_driver_id' => $driverId]);
 
             activity()
                 ->performedOn($locked->reservationUnit->reservation)
@@ -47,7 +54,7 @@ class AssignTransfer
                     'transfer_vehicle_id' => $vehicleId,
                     'transfer_driver_id' => $driverId,
                 ])
-                ->log(__(':direction vehicle and driver set.', ['direction' => $locked->direction->label()]));
+                ->log(__(':direction vehicle and driver set.', ['direction' => $locked->direction->label(TransportMode::Road)]));
 
             return UnitTransferResult::done();
         });

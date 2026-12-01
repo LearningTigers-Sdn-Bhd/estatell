@@ -2,11 +2,11 @@
 
 namespace App\Actions\Boats;
 
-use App\Enums\SailingKind;
+use App\Enums\RunKind;
 use App\Enums\UnitStatus;
-use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
+use App\Models\TransportDeparture;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use Carbon\CarbonImmutable;
@@ -22,9 +22,9 @@ class CancelDepartureDate
      * while any trip of the departure is on that date (`sailing_has_guests`, with the guest count), whichever sailing the
      * guests are on, and for a date before the business date (`date_closed`). A cancel or undo that changes nothing writes
      * and logs nothing. Locks the departure, then the date's sailings. Logs `boat_sailing.cancelled` or
-     * `boat_sailing.restored`. See docs/24-boats/04-sailings.md#cancel.
+     * `boat_sailing.restored`. See docs/24-transportation/07-runs.md#cancel.
      */
-    public function __invoke(User $actor, BoatDeparture $departure, CarbonImmutable $date, bool $cancelled = true): SailingResult
+    public function __invoke(User $actor, TransportDeparture $departure, CarbonImmutable $date, bool $cancelled = true): SailingResult
     {
         $property = Property::query()->findOrFail($departure->property_id);
 
@@ -33,12 +33,12 @@ class CancelDepartureDate
         }
 
         return DB::transaction(function () use ($actor, $property, $departure, $date, $cancelled): SailingResult {
-            $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
-            $rows = BoatSailing::query()
+            $locked = TransportDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
+            $rows = TransportRun::query()
                 ->where('property_id', $property->id)
-                ->where('boat_departure_id', $locked->id)
+                ->where('transport_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
-                ->where('kind', SailingKind::Guests->value)
+                ->where('kind', RunKind::Guests->value)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get();
@@ -54,16 +54,16 @@ class CancelDepartureDate
                     $rows = collect([($this->storeMainSailing)($locked, $date)]);
                 }
 
-                $changing = $rows->filter(fn (BoatSailing $sailing): bool => $sailing->cancelled_at === null);
+                $changing = $rows->filter(fn (TransportRun $sailing): bool => $sailing->cancelled_at === null);
             } else {
-                $changing = $rows->filter(fn (BoatSailing $sailing): bool => $sailing->cancelled_at !== null);
+                $changing = $rows->filter(fn (TransportRun $sailing): bool => $sailing->cancelled_at !== null);
             }
 
             if ($changing->isEmpty()) {
                 return SailingResult::done($rows->first());
             }
 
-            BoatSailing::query()->whereKey($changing->pluck('id')->all())->update($cancelled
+            TransportRun::query()->whereKey($changing->pluck('id')->all())->update($cancelled
                 ? ['cancelled_at' => now(), 'cancelled_by' => $actor->id, 'updated_at' => now()]
                 : ['cancelled_at' => null, 'cancelled_by' => null, 'updated_at' => now()]);
 
@@ -84,12 +84,12 @@ class CancelDepartureDate
     }
 
     /** The guests of every trip booked on the departure on the date, on any of its sailings or on an extra trip. */
-    private function guests(BoatDeparture $departure, CarbonImmutable $date): int
+    private function guests(TransportDeparture $departure, CarbonImmutable $date): int
     {
-        return (int) DB::table('unit_boat_trips')
-            ->join('reservation_units', 'reservation_units.id', '=', 'unit_boat_trips.reservation_unit_id')
-            ->where('unit_boat_trips.boat_departure_id', $departure->id)
-            ->where('unit_boat_trips.direction', $departure->direction->value)
+        return (int) DB::table('unit_transport_legs')
+            ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')
+            ->where('unit_transport_legs.transport_departure_id', $departure->id)
+            ->where('unit_transport_legs.direction', $departure->direction->value)
             ->whereDate("reservation_units.{$departure->direction->tripDateColumn()}", $date->toDateString())
             ->whereIn('reservation_units.status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory()))
             ->sum(DB::raw('reservation_units.adults + reservation_units.children'));

@@ -6,7 +6,7 @@ import {
     isTimed,
     overSeatsMessage,
     type BoatChoice,
-    type BoatDeparture,
+    type TransportDeparture,
 } from '@/components/pms/reservations/boat-trips';
 import {
     Field,
@@ -23,7 +23,7 @@ type Props = {
     value: BoatChoice;
     onChange: (choice: BoatChoice) => void;
     /** The available departures of this direction. */
-    departures: BoatDeparture[];
+    departures: TransportDeparture[];
     /** Seats taken on each departure for the date, from the server. */
     seats: Record<string, number>;
     seatsLoaded: boolean;

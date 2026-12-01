@@ -5,7 +5,6 @@ namespace App\Enums;
 use App\Features\AccountingIntegration;
 use App\Features\AiAssistant;
 use App\Features\BedRoomTypes;
-use App\Features\Boats;
 use App\Features\BookingEngine;
 use App\Features\ChannelManager;
 use App\Features\Concierge;
@@ -14,7 +13,7 @@ use App\Features\EInvoicing;
 use App\Features\Facilities;
 use App\Features\Kiosks;
 use App\Features\Pos;
-use App\Features\Transfers;
+use App\Features\Transportation;
 
 /**
  * Per-property features that platform admins turn on or off. Each case maps to a Pennant feature class.
@@ -22,7 +21,7 @@ use App\Features\Transfers;
 enum PlatformFeature: string
 {
     case ChannelManager = 'channel-manager';
-    case Boats = 'boats';
+    case Transportation = 'transportation';
     case AccountingIntegration = 'accounting-integration';
     case DoorLocks = 'door-locks';
     case EInvoicing = 'e-invoicing';
@@ -33,13 +32,12 @@ enum PlatformFeature: string
     case Pos = 'pos';
     case Facilities = 'facilities';
     case AiAssistant = 'ai-assistant';
-    case Transfers = 'transfers';
 
     public function label(): string
     {
         return match ($this) {
             self::ChannelManager => __('Channel manager'),
-            self::Boats => __('Boats'),
+            self::Transportation => __('Transportation'),
             self::AccountingIntegration => __('Accounting integration'),
             self::DoorLocks => __('Door locks'),
             self::EInvoicing => __('E-invoicing'),
@@ -50,7 +48,6 @@ enum PlatformFeature: string
             self::Pos => __('Point of sale'),
             self::Facilities => __('Facilities and events'),
             self::AiAssistant => __('AI assistant'),
-            self::Transfers => __('Land transfers'),
         };
     }
 
@@ -58,7 +55,7 @@ enum PlatformFeature: string
     {
         return match ($this) {
             self::ChannelManager => __('Connect this property to a channel manager and sync OTAs.'),
-            self::Boats => __('Boat departures, fares and boat trips for island and jetty properties.'),
+            self::Transportation => __('How guests travel in and out: boats for island and jetty properties, and road transfers with vans and drivers. Choose which the property uses.'),
             self::AccountingIntegration => __('Push each closed business date to the property\'s accounting software.'),
             self::DoorLocks => __('Door locks for each stay: TTLock PINs and cards from the cloud, and eLock key cards written at the front desk. Choose which the property uses.'),
             self::EInvoicing => __('Submit folios, city ledger invoices and consolidated month-end e-invoices to LHDN MyInvois.'),
@@ -69,7 +66,35 @@ enum PlatformFeature: string
             self::Pos => __('Built-in point of sale (registers, shifts, menu, orders, KDS, QR ordering, inventory), restaurant meal check-in and POS API room charges.'),
             self::Facilities => __('Halls, equipment and activities staff book by date and time, and event folios for guests who do not stay.'),
             self::AiAssistant => __('A chat that answers guests and staff, and hands over to staff when it cannot help. Choose its places and capabilities below.'),
-            self::Transfers => __('Road transfers for guests: airport and jetty pick-ups, prices, vans, drivers and a daily run sheet.'),
+        };
+    }
+
+    /**
+     * The parts an admin ticks under the feature: lock providers for Door locks, modes for Transportation. Null for a
+     * feature without parts. The stored value is the list of ticked values.
+     *
+     * @return list<array{value: string, label: string}>|null
+     */
+    public function choiceOptions(): ?array
+    {
+        return match ($this) {
+            self::DoorLocks => LockProvider::options(),
+            self::Transportation => TransportMode::featureOptions(),
+            default => null,
+        };
+    }
+
+    /**
+     * The ticked values in a stored Pennant value, in option order. Empty for a feature without parts or while it is off.
+     *
+     * @return list<string>
+     */
+    public function choicesFromValue(mixed $value): array
+    {
+        return match ($this) {
+            self::DoorLocks => array_map(fn (LockProvider $provider): string => $provider->value, DoorLocks::fromValue($value)),
+            self::Transportation => array_map(fn (TransportMode $mode): string => $mode->value, Transportation::fromValue($value)),
+            default => [],
         };
     }
 
@@ -80,7 +105,7 @@ enum PlatformFeature: string
     {
         return match ($this) {
             self::ChannelManager => ChannelManager::class,
-            self::Boats => Boats::class,
+            self::Transportation => Transportation::class,
             self::AccountingIntegration => AccountingIntegration::class,
             self::DoorLocks => DoorLocks::class,
             self::EInvoicing => EInvoicing::class,
@@ -91,7 +116,6 @@ enum PlatformFeature: string
             self::Pos => Pos::class,
             self::Facilities => Facilities::class,
             self::AiAssistant => AiAssistant::class,
-            self::Transfers => Transfers::class,
         };
     }
 }

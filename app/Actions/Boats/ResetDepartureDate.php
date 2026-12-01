@@ -2,10 +2,10 @@
 
 namespace App\Actions\Boats;
 
-use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
 use App\Models\Property;
 use App\Models\ReservationUnit;
+use App\Models\TransportDeparture;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\DateSailing;
@@ -27,7 +27,7 @@ class ResetDepartureDate
      * the main sailing stay on it, and their unit times go back to the timetable when the main sailing had its own time.
      * A date with no sailings is done and logs nothing. Logs `boat_sailing.reset`.
      */
-    public function __invoke(User $actor, BoatDeparture $departure, CarbonImmutable $date): SailingResult
+    public function __invoke(User $actor, TransportDeparture $departure, CarbonImmutable $date): SailingResult
     {
         $property = Property::query()->findOrFail($departure->property_id);
 
@@ -36,10 +36,10 @@ class ResetDepartureDate
         }
 
         return DB::transaction(function () use ($actor, $property, $departure, $date): SailingResult {
-            $locked = BoatDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
-            $rows = BoatSailing::query()
+            $locked = TransportDeparture::query()->where('property_id', $property->id)->lockForUpdate()->findOrFail($departure->id);
+            $rows = TransportRun::query()
                 ->where('property_id', $property->id)
-                ->where('boat_departure_id', $locked->id)
+                ->where('transport_departure_id', $locked->id)
                 ->whereDate('date', $date->toDateString())
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -53,7 +53,7 @@ class ResetDepartureDate
 
             foreach ($views->skip(1) as $added) {
                 $guests = (int) $this->dateSailings->tripsOn($added)
-                    ->join('reservation_units', 'reservation_units.id', '=', 'unit_boat_trips.reservation_unit_id')
+                    ->join('reservation_units', 'reservation_units.id', '=', 'unit_transport_legs.reservation_unit_id')
                     ->sum(DB::raw('reservation_units.adults + reservation_units.children'));
 
                 if ($guests > 0) {
@@ -66,12 +66,12 @@ class ResetDepartureDate
             $unitsChanged = 0;
 
             if ($main->timeChanged) {
-                $units = ReservationUnit::query()->whereIn('id', $this->dateSailings->tripsOn($main)->select('unit_boat_trips.reservation_unit_id'));
+                $units = ReservationUnit::query()->whereIn('id', $this->dateSailings->tripsOn($main)->select('unit_transport_legs.reservation_unit_id'));
                 $timetable = substr($locked->direction->propertyTime($locked), 0, 5);
                 $unitsChanged = count(($this->setUnitTimes)($units, $locked->direction, $timetable));
             }
 
-            BoatSailing::query()->whereKey($rows->modelKeys())->delete();
+            TransportRun::query()->whereKey($rows->modelKeys())->delete();
 
             activity()
                 ->performedOn($property)

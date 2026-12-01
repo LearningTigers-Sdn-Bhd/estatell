@@ -8,27 +8,27 @@ use App\Data\Reports\HouseStatusRow;
 use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportSection;
 use App\Data\Reports\ReportTotals;
-use App\Enums\BoatDirection;
-use App\Enums\BoatMode;
 use App\Enums\PermissionEnum;
 use App\Enums\RoomBlockReason;
 use App\Enums\StayType;
 use App\Enums\Tone;
+use App\Enums\TransportChargeType;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Models\Room;
 use App\Models\RoomBlock;
 use App\Models\RoomStatus;
 use App\Models\RoomType;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use App\Services\Housekeeping\RoomCleanings;
 use App\Services\Reservations\ReservationRoomBox;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Laravel\Pennant\Feature;
 
 /**
  * Every room that needs housekeeping on one date, as Sand Bay's House status sheet: rooms leaving and arriving by boat
@@ -56,7 +56,7 @@ class HouseStatusReport implements HasPrintView, HasSections, HasTotals, Report
         $date = CarbonImmutable::parse($filters->from)->startOfDay();
         $today = $date->toDateString();
         $yesterday = $date->subDay()->toDateString();
-        $boatsOn = Feature::for($property)->active(Boats::class);
+        $boatsOn = Transportation::allows($property, TransportMode::Boat);
 
         $units = ReservationUnit::query()
             ->where('property_id', $property->id)
@@ -74,7 +74,7 @@ class HouseStatusReport implements HasPrintView, HasSections, HasTotals, Report
         $rooms = Room::query()->where('property_id', $property->id)->with(['roomType', 'status'])->get();
         $roomByNumber = $rooms->whereNull('archived_at')->keyBy('number');
         $remarks = RoomStatus::query()->whereIn('room_id', $rooms->modelKeys())->whereNotNull('remark')->pluck('remark', 'room_id');
-        $trips = $boatsOn ? UnitBoatTrip::query()->whereIn('reservation_unit_id', $unitIds)->with('boatDeparture')->get()->groupBy('reservation_unit_id') : collect();
+        $trips = $boatsOn ? UnitTransportLeg::query()->ofMode(TransportMode::Boat)->whereIn('reservation_unit_id', $unitIds)->with('boatDeparture')->get()->groupBy('reservation_unit_id') : collect();
         $items = $this->itemsByUnit($property, $filters);
         $rows = [];
         $cleanings = $this->roomCleanings->latestByRoom($property, $today);
@@ -109,13 +109,13 @@ class HouseStatusReport implements HasPrintView, HasSections, HasTotals, Report
             };
 
             if ($unit->departure_date->toDateString() === $today) {
-                $rows[] = $tile('out', $lastNight[$unit->id] ?? null, $this->movementGroup($unit, BoatDirection::Out, $boatsOn, $trips->get($unit->id)));
+                $rows[] = $tile('out', $lastNight[$unit->id] ?? null, $this->movementGroup($unit, TransportDirection::Out, $boatsOn, $trips->get($unit->id)));
 
                 continue;
             }
 
             if ($unit->arrival_date->toDateString() === $today) {
-                $rows[] = $tile('in', $roomsToday[$unit->id] ?? null, $this->movementGroup($unit, BoatDirection::In, $boatsOn, $trips->get($unit->id)));
+                $rows[] = $tile('in', $roomsToday[$unit->id] ?? null, $this->movementGroup($unit, TransportDirection::In, $boatsOn, $trips->get($unit->id)));
 
                 continue;
             }
@@ -251,13 +251,13 @@ class HouseStatusReport implements HasPrintView, HasSections, HasTotals, Report
      * The group of a room that leaves or arrives on the date: its scheduled boat by time, a charter or own boat, or
      * Not set. Without the Boats feature, the unit's expected time.
      *
-     * @param  Collection<int, UnitBoatTrip>|null  $trips
+     * @param  Collection<int, UnitTransportLeg>|null  $trips
      * @return array{key: string, label: string, order: array{int, string, string}, warning?: bool}
      */
-    private function movementGroup(ReservationUnit $unit, BoatDirection $direction, bool $boatsOn, ?Collection $trips): array
+    private function movementGroup(ReservationUnit $unit, TransportDirection $direction, bool $boatsOn, ?Collection $trips): array
     {
-        $time = substr($direction === BoatDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
-        $word = $direction === BoatDirection::In ? __('In') : __('Out');
+        $time = substr($direction === TransportDirection::In ? $unit->arrival_time : $unit->departure_time, 0, 5);
+        $word = $direction === TransportDirection::In ? __('In') : __('Out');
 
         if (! $boatsOn) {
             return ['key' => $direction->value.':'.$time, 'label' => $word.' · '.$time, 'order' => [0, $time, $direction->value]];
@@ -269,15 +269,15 @@ class HouseStatusReport implements HasPrintView, HasSections, HasTotals, Report
             return ['key' => 'not-set', 'label' => __('Boat not set'), 'order' => [2, '', ''], 'warning' => true];
         }
 
-        if ($trip->mode === BoatMode::Scheduled && $trip->boatDeparture !== null) {
+        if ($trip->charge_type === TransportChargeType::PerPerson && $trip->boatDeparture !== null) {
             $leaves = substr($trip->boatDeparture->leaves_at, 0, 5);
 
-            return ['key' => 'departure:'.$trip->boatDeparture->id, 'label' => $direction->label().' · '.$leaves, 'order' => [0, $leaves, $direction->value]];
+            return ['key' => 'departure:'.$trip->boatDeparture->id, 'label' => $direction->label(TransportMode::Boat).' · '.$leaves, 'order' => [0, $leaves, $direction->value]];
         }
 
-        $mode = $trip->mode === BoatMode::Charter ? __('Charter') : __('Own boat');
+        $mode = $trip->charge_type === TransportChargeType::Private ? __('Charter') : __('Own boat');
 
-        return ['key' => $trip->mode->value.':'.$direction->value, 'label' => $mode.' · '.mb_strtolower($word), 'order' => [1, $direction->value, $trip->mode->value]];
+        return ['key' => $trip->charge_type->value.':'.$direction->value, 'label' => $mode.' · '.mb_strtolower($word), 'order' => [1, $direction->value, $trip->charge_type->value]];
     }
 
     private function label(?Room $room, RoomType $roomType): string

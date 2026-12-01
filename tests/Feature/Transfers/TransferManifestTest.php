@@ -8,10 +8,10 @@ use App\Enums\Tone;
 use App\Enums\UnitStatus;
 use App\Models\Guest;
 use App\Models\ReservationUnit;
-use App\Models\TransferDriver;
-use App\Models\TransferVehicle;
+use App\Models\TransportCrewMember;
+use App\Models\TransportVehicle;
 use App\Models\UnitGuest;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -30,26 +30,26 @@ function transferManifestFixture(): array
     $fixture = transferFixture();
     $property = $fixture['property'];
     $fixture['reservation']->booker->update(['full_name' => 'Tan Wei Ling', 'phone' => '+60123456789']);
-    $vehicle = TransferVehicle::factory()->for($property)->create(['name' => 'Van 1', 'plate' => 'SA 1234 B']);
-    $driver = TransferDriver::factory()->for($property)->create(['name' => 'Ali', 'subcontractor' => null]);
+    $vehicle = TransportVehicle::factory()->road()->for($property)->create(['name' => 'Van 1', 'registration' => 'SA 1234 B']);
+    $driver = TransportCrewMember::factory()->driver()->for($property)->create(['name' => 'Ali', 'works_for' => null]);
     $unit = fn (array $attributes): ReservationUnit => ReservationUnit::factory()->for($fixture['reservation'])->create([
         'property_id' => $property->id,
         'status' => UnitStatus::Confirmed,
         'children' => 0,
         ...$attributes,
     ]);
-    $transfer = fn (ReservationUnit $unit, array $attributes): UnitTransfer => UnitTransfer::factory()->create([
+    $transfer = fn (ReservationUnit $unit, array $attributes, ?int $vehicleId = null, ?int $driverId = null): UnitTransportLeg => putOnVanRun(UnitTransportLeg::factory()->road()->create([
         'property_id' => $property->id,
         'reservation_unit_id' => $unit->id,
-        'transfer_route_id' => $fixture['in']->id,
+        'transport_route_id' => $fixture['in']->id,
         ...$attributes,
-    ]);
+    ]), $vehicleId, $driverId);
 
-    $fixture['afternoon'] = $transfer($fixture['unit'], ['pickup_time' => '14:00', 'transfer_vehicle_id' => $vehicle->id, 'transfer_driver_id' => $driver->id, 'flight_number' => 'AK 6231']);
-    $fixture['leaving'] = $transfer($unit(['arrival_date' => '2026-10-18', 'departure_date' => '2026-10-20', 'adults' => 4]), ['direction' => 'out', 'transfer_route_id' => $fixture['out']->id, 'pickup_time' => '11:00', 'transfer_vehicle_id' => $vehicle->id, 'transfer_driver_id' => $driver->id]);
+    $fixture['afternoon'] = $transfer($fixture['unit'], ['pickup_time' => '14:00', 'flight_number' => 'AK 6231'], $vehicle->id, $driver->id);
+    $fixture['leaving'] = $transfer($unit(['arrival_date' => '2026-10-18', 'departure_date' => '2026-10-20', 'adults' => 4]), ['direction' => 'out', 'transport_route_id' => $fixture['out']->id, 'pickup_time' => '11:00'], $vehicle->id, $driver->id);
     $fixture['morning'] = $transfer($unit(['arrival_date' => '2026-10-20', 'departure_date' => '2026-10-22', 'adults' => 1]), ['pickup_time' => '09:00']);
     $transfer($unit(['arrival_date' => '2026-10-20', 'departure_date' => '2026-10-22', 'adults' => 2, 'status' => UnitStatus::Cancelled]), ['pickup_time' => '08:00']);
-    $transfer($fixture['unit'], ['direction' => 'out', 'transfer_route_id' => $fixture['out']->id, 'pickup_time' => '07:00']);
+    $transfer($fixture['unit'], ['direction' => 'out', 'transport_route_id' => $fixture['out']->id, 'pickup_time' => '07:00']);
 
     return $fixture;
 }
@@ -160,7 +160,7 @@ test('the export query count does not grow with the number of transfers', functi
 
     foreach (range(1, 5) as $index) {
         $unit = ReservationUnit::factory()->for($fixture['reservation'])->create(['property_id' => $fixture['property']->id, 'arrival_date' => '2026-10-20', 'departure_date' => '2026-10-21', 'status' => UnitStatus::Confirmed]);
-        UnitTransfer::factory()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $unit->id, 'transfer_route_id' => $fixture['in']->id, 'transfer_driver_id' => TransferDriver::factory()->for($fixture['property'])->create()->id]);
+        putOnVanRun(UnitTransportLeg::factory()->road()->create(['property_id' => $fixture['property']->id, 'reservation_unit_id' => $unit->id, 'transport_route_id' => $fixture['in']->id]), null, TransportCrewMember::factory()->driver()->for($fixture['property'])->create()->id);
     }
 
     expect($count())->toBe($few);

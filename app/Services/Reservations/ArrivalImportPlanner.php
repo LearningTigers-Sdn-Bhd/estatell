@@ -5,17 +5,18 @@ namespace App\Services\Reservations;
 use App\Data\Reservations\ArrivalImportRowData;
 use App\Data\Shared\BadgeData;
 use App\Enums\ArrivalImportOutcome;
-use App\Enums\BoatDirection;
 use App\Enums\BookingSourceType;
 use App\Enums\CompanyStatus;
-use App\Features\Boats;
-use App\Models\BoatDeparture;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Models\BookingSource;
 use App\Models\Company;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\RoomType;
+use App\Models\TransportDeparture;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\NightAudit\FirstBusinessDate;
 use App\Services\Property\MigrationWindow;
@@ -23,7 +24,6 @@ use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
-use Laravel\Pennant\Feature;
 use Throwable;
 
 /**
@@ -57,8 +57,8 @@ class ArrivalImportPlanner
         $planIds = $this->formOptions->enteredPlanIds($property);
         $companies = Company::query()->where('property_id', $property->id)->where('status', CompanyStatus::Active)->get()->keyBy(fn (Company $company): string => Str::lower(Str::squish($company->name)));
         $sources = BookingSource::query()->where('property_id', $property->id)->where('is_active', true)->where('type', '!=', BookingSourceType::BookingEngine)->get();
-        $departures = Feature::for($property)->active(Boats::class)
-            ? BoatDeparture::query()->where('property_id', $property->id)->where('active', true)->get()
+        $departures = Transportation::allows($property, TransportMode::Boat)
+            ? TransportDeparture::query()->where('property_id', $property->id)->where('active', true)->get()
             : null;
 
         $resNos = array_map(fn (array $row): string => Str::upper((string) $row['res_no']), $rawRows);
@@ -195,8 +195,8 @@ class ArrivalImportPlanner
             $problems[] = __(':source needs a company.', ['source' => $source->name]);
         }
 
-        [$boatInId, $boatInProblem] = $this->departure($context['departures'], BoatDirection::In, $value('boat_in'));
-        [$boatOutId, $boatOutProblem] = $this->departure($context['departures'], BoatDirection::Out, $value('boat_out'));
+        [$boatInId, $boatInProblem] = $this->departure($context['departures'], TransportDirection::In, $value('boat_in'));
+        [$boatOutId, $boatOutProblem] = $this->departure($context['departures'], TransportDirection::Out, $value('boat_out'));
         array_push($problems, ...array_filter([$boatInProblem, $boatOutProblem]));
 
         if ($outcome->isPastStay()) {
@@ -375,10 +375,10 @@ class ArrivalImportPlanner
      * A time is matched to an active departure of the direction by its boat time or its property time. `OWN BOAT`
      * needs no departure, and a value that is not a time (`TBA`) sets no trip.
      *
-     * @param  Collection<int, BoatDeparture>|null  $departures  Null when the property has no boats.
+     * @param  Collection<int, TransportDeparture>|null  $departures  Null when the property has no boats.
      * @return array{0: ?int, 1: ?string} The departure id and a problem.
      */
-    private function departure(?Collection $departures, BoatDirection $direction, string $value): array
+    private function departure(?Collection $departures, TransportDirection $direction, string $value): array
     {
         if ($value === '' || $departures === null || str_contains($value, 'OWN')) {
             return [null, null];
@@ -393,11 +393,11 @@ class ArrivalImportPlanner
         $time = strlen($digits) === 3 ? '0'.$digits : $digits;
         $time = substr($time, 0, 2).':'.substr($time, 2, 2);
 
-        $match = $departures->first(fn (BoatDeparture $departure): bool => $departure->direction === $direction
+        $match = $departures->first(fn (TransportDeparture $departure): bool => $departure->direction === $direction
             && (substr((string) $departure->leaves_at, 0, 5) === $time || substr($direction->propertyTime($departure), 0, 5) === $time));
 
         if ($match === null) {
-            return [null, __('No :direction departure at :time.', ['direction' => $direction->label(), 'time' => $time])];
+            return [null, __('No :direction departure at :time.', ['direction' => $direction->label(TransportMode::Boat), 'time' => $time])];
         }
 
         return [$match->id, null];

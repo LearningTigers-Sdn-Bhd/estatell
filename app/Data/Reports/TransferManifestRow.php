@@ -2,8 +2,10 @@
 
 namespace App\Data\Reports;
 
+use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
-use App\Models\UnitTransfer;
+use App\Models\TransportCrewMember;
+use App\Models\UnitTransportLeg;
 use Spatie\LaravelData\Data;
 
 /**
@@ -40,22 +42,22 @@ class TransferManifestRow extends Data implements ReportRow
 
     /**
      * The row of one transfer. The lead guest is the unit's primary guest, else its first guest, else the booker (the
-     * Boat manifest rule). Load the transfer with `transferRoute`, `transferVehicle` and `transferDriver`, and the unit
+     * Boat manifest rule). Load the transfer with `transportRoute`, `transportRun.vehicle` and `transportRun.crew`, and the unit
      * with `reservation.booker`, `roomType` and `guests.guest`.
      *
      * @param  string|null  $room  The room number or bed label of the night the direction needs, when one is assigned.
      */
-    public static function fromModel(UnitTransfer $transfer, ReservationUnit $unit, ?string $room, bool $canViewGuest, ?string $party = null): self
+    public static function fromModel(UnitTransportLeg $transfer, ReservationUnit $unit, ?string $room, bool $canViewGuest, ?string $party = null): self
     {
         $occupant = ($unit->guests->firstWhere('is_primary', true) ?? $unit->guests->first())->guest ?? $unit->reservation->booker;
-        $route = $transfer->transferRoute;
-        $vehicle = $transfer->transferVehicle;
-        $driver = $transfer->transferDriver;
+        $route = $transfer->transportRoute;
+        $vehicle = $transfer->transportRun?->vehicle;
+        $driver = $transfer->transportRun?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge);
 
         return new self(
             key: $transfer->id,
             pickup: substr($transfer->pickup_time, 0, 5),
-            direction: $transfer->direction->label(),
+            direction: $transfer->direction->label(TransportMode::Road),
             route: $route->name,
             place: $route->place,
             unit: $room ?? $unit->roomType->name,
@@ -67,9 +69,9 @@ class TransferManifestRow extends Data implements ReportRow
             total: $unit->adults + $unit->children,
             bags: $transfer->bags,
             flight: $transfer->flight_number,
-            mode: $transfer->mode->label(),
-            vehicle: $vehicle === null ? null : ($vehicle->plate === null ? $vehicle->name : "{$vehicle->name} · {$vehicle->plate}"),
-            driver: $driver === null ? null : ($driver->subcontractor === null ? $driver->name : "{$driver->name} ({$driver->subcontractor})"),
+            mode: $transfer->charge_type->label($transfer->mode),
+            vehicle: $vehicle === null ? null : ($vehicle->registration === null ? $vehicle->name : "{$vehicle->name} · {$vehicle->registration}"),
+            driver: $driver === null ? null : ($driver->works_for === null ? $driver->name : "{$driver->name} ({$driver->works_for})"),
             reservation: $unit->reservation->reference,
             note: $transfer->note,
             vehicle_id: $vehicle?->id,

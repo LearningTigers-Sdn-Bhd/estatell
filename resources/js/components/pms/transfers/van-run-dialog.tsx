@@ -13,7 +13,8 @@ import { run } from '@/routes/transfers';
 
 /**
  * Put on a van: the picked transfers get one vehicle and driver and, when a time is given, one pick-up time, so they
- * show as one run on the Vans board. See docs/35-transfers/01-land-transfers.md#vans-board.
+ * show as one run on the Vans board. A run's ⋯ menu opens it as Change van run, filled with the run's van, driver and
+ * time. See docs/24-transportation/09-transfers-page.md#vans-board-tab.
  */
 export function VanRunDialog({
     open,
@@ -24,6 +25,9 @@ export function VanRunDialog({
     vehicleOptions,
     driverOptions,
     onDone,
+    title = 'Put on a van',
+    submitLabel = 'Put on van',
+    initial,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -33,12 +37,22 @@ export function VanRunDialog({
     vehicleOptions: EnumOption[];
     driverOptions: EnumOption[];
     onDone: () => void;
+    title?: string;
+    submitLabel?: string;
+    /** The run's van, driver and time, when changing a run. */
+    initial?: {
+        vehicleId: number | null;
+        driverId: number | null;
+        pickupTime: string;
+    };
 }) {
     const form = useForm({
         transfer_ids: transferIds,
-        transfer_vehicle_id: '',
-        transfer_driver_id: '',
-        pickup_time: '',
+        transfer_vehicle_id:
+            initial?.vehicleId == null ? '' : String(initial.vehicleId),
+        transfer_driver_id:
+            initial?.driverId == null ? '' : String(initial.driverId),
+        pickup_time: initial?.pickupTime ?? '',
     });
     const seats =
         form.data.transfer_vehicle_id === ''
@@ -73,12 +87,12 @@ export function VanRunDialog({
             size="sm"
             open={open}
             onOpenChange={onOpenChange}
-            title="Put on a van"
+            title={title}
             description={`${transferIds.length} ${transferIds.length === 1 ? 'transfer' : 'transfers'} · ${pax} pax`}
             errors={form.errors}
             dirty={form.isDirty}
             onSubmit={submit}
-            submitLabel="Put on van"
+            submitLabel={submitLabel}
             processing={form.processing}
         >
             <Field data-invalid={!!form.errors.transfer_vehicle_id}>

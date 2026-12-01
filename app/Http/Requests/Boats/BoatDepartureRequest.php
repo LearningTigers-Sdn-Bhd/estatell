@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests\Boats;
 
-use App\Enums\BoatDirection;
+use App\Enums\ChargingUnit;
 use App\Enums\TransactionCategory;
-use App\Models\BoatCrewMember;
-use App\Models\BoatDeparture;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\ChargeItem;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
+use App\Models\TransportDeparture;
+use App\Models\TransportRoute;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Builder;
@@ -49,31 +52,36 @@ class BoatDepartureRequest extends FormRequest
             throw new LogicException('The property route binding is missing.');
         }
 
-        $current = $this->route('boatDeparture');
-        if (! $current instanceof BoatDeparture) {
+        $route = $this->route('transportRoute');
+        if (! $route instanceof TransportRoute) {
+            throw new LogicException('The route binding is missing.');
+        }
+
+        $current = $this->route('departure');
+        if (! $current instanceof TransportDeparture) {
             $current = null;
         }
 
         return [
-            'direction' => ['required', Rule::enum(BoatDirection::class)],
+            'direction' => ['required', Rule::enum(TransportDirection::class)],
             'leaves_at' => [
                 'bail', 'required', 'date_format:H:i',
-                function (string $attribute, mixed $value, Closure $fail) use ($property, $current): void {
-                    $direction = BoatDirection::tryFrom((string) $this->input('direction'));
+                function (string $attribute, mixed $value, Closure $fail) use ($route, $current): void {
+                    $direction = TransportDirection::tryFrom((string) $this->input('direction'));
 
                     if ($direction === null) {
                         return;
                     }
 
-                    $taken = BoatDeparture::query()
-                        ->where('property_id', $property->id)
+                    $taken = TransportDeparture::query()
+                        ->where('transport_route_id', $route->id)
                         ->where('direction', $direction)
                         ->where('leaves_at', $value)
-                        ->when($current instanceof BoatDeparture, fn (Builder $query) => $query->whereKeyNot($current->id))
+                        ->when($current instanceof TransportDeparture, fn (Builder $query) => $query->whereKeyNot($current->id))
                         ->exists();
 
                     if ($taken) {
-                        $fail(__('A :direction already leaves at :time.', ['direction' => Str::lower($direction->label()), 'time' => $value]));
+                        $fail(__('A :direction already leaves at :time.', ['direction' => Str::lower($direction->label(TransportMode::Boat)), 'time' => $value]));
                     }
                 },
             ],
@@ -91,6 +99,13 @@ class BoatDepartureRequest extends FormRequest
 
                     if ($fare === null) {
                         $fail(__('Choose a fare from this property.'));
+
+                        return;
+                    }
+
+                    // A departure's fare is charged per guest. One it already has that is not stays until staff change it.
+                    if ($fare->charging_unit !== ChargingUnit::PerGuest && (int) $value !== $current?->charge_item_id) {
+                        $fail(__('Pick an available fare charged per guest.'));
 
                         return;
                     }
@@ -113,7 +128,7 @@ class BoatDepartureRequest extends FormRequest
             ],
             'default_boat_id' => [
                 'nullable', 'integer',
-                Rule::exists('boats', 'id')->where('property_id', $property->id)->where('active', true),
+                Rule::exists('transport_vehicles', 'id')->where('property_id', $property->id)->where('mode', TransportMode::Boat->value)->where('active', true),
             ],
             'in_charge_id' => ['nullable', 'integer', Rule::in($this->pickableCrewIds($property, $current))],
             'assistant_ids' => [
@@ -159,19 +174,19 @@ class BoatDepartureRequest extends FormRequest
      *
      * @return list<int>
      */
-    private function pickableCrewIds(Property $property, ?BoatDeparture $current): array
+    private function pickableCrewIds(Property $property, ?TransportDeparture $current): array
     {
-        return array_values(BoatCrewMember::query()
+        return array_values(TransportCrewMember::query()
             ->where('property_id', $property->id)
             ->where(function (Builder $query) use ($current): void {
                 $query->where('active', true);
 
-                if ($current instanceof BoatDeparture) {
-                    $query->orWhereIn('id', $current->crew()->pluck('boat_crew_members.id'));
+                if ($current instanceof TransportDeparture) {
+                    $query->orWhereIn('id', $current->crew()->pluck('transport_crew.id'));
                 }
             })
             ->get(['id'])
-            ->map(fn (BoatCrewMember $member): int => $member->id)
+            ->map(fn (TransportCrewMember $member): int => $member->id)
             ->all());
     }
 
@@ -189,7 +204,7 @@ class BoatDepartureRequest extends FormRequest
      * Whether this save makes the departure available: a create always does, an edit does when `active` is sent true,
      * and an edit without `active` keeps the departure's own state.
      */
-    private function savesAvailable(?BoatDeparture $current): bool
+    private function savesAvailable(?TransportDeparture $current): bool
     {
         if ($this->has('active')) {
             return filter_var($this->input('active'), FILTER_VALIDATE_BOOLEAN);

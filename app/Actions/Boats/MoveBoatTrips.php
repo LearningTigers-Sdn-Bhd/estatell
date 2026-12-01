@@ -2,16 +2,19 @@
 
 namespace App\Actions\Boats;
 
-use App\Data\Boats\BoatTripData;
+use App\Actions\Transportation\SetTransportLeg;
+use App\Actions\Transportation\TransportLegRefused;
 use App\Data\Reservations\ReservationUnitOptionData;
-use App\Enums\BoatDirection;
-use App\Enums\BoatMode;
-use App\Enums\SailingKind;
-use App\Models\BoatDeparture;
-use App\Models\BoatSailing;
+use App\Data\Transportation\TransportLegData;
+use App\Enums\RunKind;
+use App\Enums\TransportChargeType;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Models\Property;
 use App\Models\ReservationUnit;
-use App\Models\UnitBoatTrip;
+use App\Models\TransportDeparture;
+use App\Models\TransportRun;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\DateSailing;
@@ -23,7 +26,7 @@ use Illuminate\Support\Facades\DB;
 class MoveBoatTrips
 {
     public function __construct(
-        private SetBoatTrip $setBoatTrip,
+        private SetTransportLeg $setLeg,
         private DateSailings $dateSailings,
         private BoatTripUsage $boatTripUsage,
         private ReservationRoomBox $roomBox,
@@ -33,21 +36,21 @@ class MoveBoatTrips
      * Move trips to another sailing of the same date and direction, as one change. The target is a stored sailing
      * (`$sailingId`), or the main sailing of a departure (`$departureId`, for a date that has no rows yet).
      *
-     * - Another boat of the same departure: `boat_sailing_id` is set (null for the main sailing). The booked departure and
+     * - Another boat of the same departure: `transport_run_id` is set (null for the main sailing). The booked departure and
      *   the fare stay.
-     * - Another departure: `SetBoatTrip` runs with that departure, so the fare changes as for any departure change.
+     * - Another departure: `SetTransportLeg` runs with that departure, so the fare changes as for any departure change.
      * - The unit time follows the target sailing, and the tick clears, because the guests are now on another boat.
      *
-     * Lock order is the departures (by id), then the units (by id), as `SetBoatTrips`. All or nothing: the first refusal
+     * Lock order is the departures (by id), then the units (by id), as `SetTransportLegs`. All or nothing: the first refusal
      * rolls everything back and names the room. Logs `reservation.boat_trip_moved` on each reservation. See
-     * docs/24-boats/04-sailings.md#move-guests.
+     * docs/24-transportation/07-runs.md#move-guests.
      *
      * @param  list<int>  $tripIds
      */
     public function __invoke(User $actor, Property $property, array $tripIds, ?int $sailingId = null, ?int $departureId = null): SailingResult
     {
         $ids = collect($tripIds)->map(intval(...))->unique()->sort()->values();
-        $trips = UnitBoatTrip::query()->where('property_id', $property->id)->whereKey($ids->all())->with('reservationUnit')->orderBy('id')->get();
+        $trips = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->where('property_id', $property->id)->whereKey($ids->all())->with('reservationUnit')->orderBy('id')->get();
 
         if ($ids->isEmpty() || $trips->count() !== $ids->count()) {
             return SailingResult::refused(SailingResult::REFUSAL_SAILING_NOT_FOUND);
@@ -56,16 +59,17 @@ class MoveBoatTrips
         $targetSailing = null;
 
         if ($sailingId !== null) {
-            $targetSailing = BoatSailing::query()
+            $targetSailing = TransportRun::query()
+                ->ofMode(TransportMode::Boat)
                 ->where('property_id', $property->id)
-                ->where('kind', SailingKind::Guests->value)
+                ->where('kind', RunKind::Guests->value)
                 ->whereNull('cancelled_at')
                 ->find($sailingId);
-            $departureId = $targetSailing?->boat_departure_id;
+            $departureId = $targetSailing?->transport_departure_id;
         }
 
-        $toExtra = $targetSailing !== null && $targetSailing->boat_departure_id === null;
-        $departure = $departureId === null ? null : BoatDeparture::query()->where('property_id', $property->id)->find($departureId);
+        $toExtra = $targetSailing !== null && $targetSailing->transport_departure_id === null;
+        $departure = $departureId === null ? null : TransportDeparture::query()->where('property_id', $property->id)->find($departureId);
 
         if ($departure === null && ! $toExtra) {
             return SailingResult::refused(SailingResult::REFUSAL_SAILING_NOT_FOUND);
@@ -73,12 +77,12 @@ class MoveBoatTrips
 
         $direction = $toExtra ? $targetSailing->direction : $departure->direction;
 
-        $dates = $trips->map(fn (UnitBoatTrip $trip): string => $trip->reservationUnit->{$trip->direction->tripDateColumn()}->toDateString())->unique();
+        $dates = $trips->map(fn (UnitTransportLeg $trip): string => $trip->reservationUnit->{$trip->direction->tripDateColumn()}->toDateString())->unique();
         $date = $targetSailing->date ?? CarbonImmutable::parse((string) $dates->first());
 
         if ($dates->count() !== 1 || $dates->first() !== $date->toDateString()
-            || $trips->contains(fn (UnitBoatTrip $trip): bool => $trip->direction !== $direction)
-            || ($toExtra && $trips->contains(fn (UnitBoatTrip $trip): bool => $trip->boat_departure_id === null))) {
+            || $trips->contains(fn (UnitTransportLeg $trip): bool => $trip->direction !== $direction)
+            || ($toExtra && $trips->contains(fn (UnitTransportLeg $trip): bool => $trip->transport_departure_id === null))) {
             return SailingResult::refused(SailingResult::REFUSAL_TARGET_MISMATCH);
         }
 
@@ -90,13 +94,13 @@ class MoveBoatTrips
 
         try {
             return DB::transaction(function () use ($actor, $property, $trips, $departure, $direction, $date, $targetSailing, $toExtra, &$failedUnit): SailingResult {
-                $departureIds = array_values($trips->pluck('boat_departure_id')->push($departure?->id)->filter()->map(intval(...))->unique()->sort()->all());
-                BoatDeparture::query()->where('property_id', $property->id)->whereKey($departureIds)->orderBy('id')->lockForUpdate()->get();
-                BoatSailing::query()->where('property_id', $property->id)->whereIn('boat_departure_id', $departureIds)->whereDate('date', $date->toDateString())->orderBy('id')->lockForUpdate()->get();
+                $departureIds = array_values($trips->pluck('transport_departure_id')->push($departure?->id)->filter()->map(intval(...))->unique()->sort()->all());
+                TransportDeparture::query()->where('property_id', $property->id)->whereKey($departureIds)->orderBy('id')->lockForUpdate()->get();
+                TransportRun::query()->where('property_id', $property->id)->whereIn('transport_departure_id', $departureIds)->whereDate('date', $date->toDateString())->orderBy('id')->lockForUpdate()->get();
                 $units = ReservationUnit::query()->with('reservation')->whereKey($trips->pluck('reservation_unit_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
                 if ($toExtra) {
-                    BoatSailing::query()->where('property_id', $property->id)->whereKey($targetSailing->id)->lockForUpdate()->get();
+                    TransportRun::query()->where('property_id', $property->id)->whereKey($targetSailing->id)->lockForUpdate()->get();
                 }
 
                 $views = $this->dateSailings->forDate($property, $date, $departureIds, true);
@@ -109,38 +113,39 @@ class MoveBoatTrips
                     return SailingResult::refused(SailingResult::REFUSAL_SAILING_NOT_FOUND);
                 }
 
-                $timeColumn = $direction === BoatDirection::In ? 'arrival_time' : 'departure_time';
+                $timeColumn = $direction === TransportDirection::In ? 'arrival_time' : 'departure_time';
                 $postedFareKept = false;
 
                 foreach ($trips as $listed) {
-                    $trip = UnitBoatTrip::query()->lockForUpdate()->findOrFail($listed->id);
+                    $trip = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->lockForUpdate()->findOrFail($listed->id);
                     $unit = $units[$trip->reservation_unit_id];
                     $from = $this->dateSailings->sailingOf($trip, $views, $extras);
 
-                    if (($toExtra || $trip->boat_departure_id === $departure->id) && $from?->key() === $target->key()) {
+                    if (($toExtra || $trip->transport_departure_id === $departure->id) && $from?->key() === $target->key()) {
                         continue;
                     }
 
                     if ($toExtra) {
-                        $trip->forceFill(['boat_sailing_id' => $target->sailing->id, 'ticked_at' => null, 'ticked_by' => null])->save();
-                    } elseif ($trip->boat_departure_id === $departure->id) {
-                        $trip->forceFill(['boat_sailing_id' => $target->isMain ? null : $target->sailing->id, 'ticked_at' => null, 'ticked_by' => null])->save();
+                        $trip->forceFill(['transport_run_id' => $target->sailing->id, 'ticked_at' => null, 'ticked_by' => null])->save();
+                    } elseif ($trip->transport_departure_id === $departure->id) {
+                        $trip->forceFill(['transport_run_id' => $target->isMain ? null : $target->sailing->id, 'ticked_at' => null, 'ticked_by' => null])->save();
                     } else {
-                        $set = ($this->setBoatTrip)($actor, $unit, new BoatTripData(
+                        $set = ($this->setLeg)($actor, $unit, new TransportLegData(
+                            mode: TransportMode::Boat,
                             direction: $trip->direction,
-                            mode: BoatMode::Scheduled,
-                            boatDepartureId: $departure->id,
+                            chargeType: TransportChargeType::PerPerson,
+                            departureId: $departure->id,
                             note: $trip->note,
                         ));
 
                         if ($set->isRefused()) {
                             $failedUnit = $unit;
 
-                            throw new BoatTripRefused((string) $set->refusal);
+                            throw new TransportLegRefused((string) $set->refusal);
                         }
 
-                        $postedFareKept = $postedFareKept || $set->postedFareKept;
-                        $trip->refresh()->forceFill(['boat_sailing_id' => $target->isMain ? null : $target->sailing->id])->save();
+                        $postedFareKept = $postedFareKept || $set->postedChargeKept;
+                        $trip->refresh()->forceFill(['transport_run_id' => $target->isMain ? null : $target->sailing->id])->save();
                     }
 
                     if (substr((string) $unit->refresh()->{$timeColumn}, 0, 5) !== $target->propertyTime()) {
@@ -155,7 +160,7 @@ class MoveBoatTrips
                             'property_id' => $property->id,
                             'reservation_unit_id' => $unit->id,
                             'direction' => $trip->direction->value,
-                            'from_boat_departure_id' => $listed->boat_departure_id,
+                            'from_boat_departure_id' => $listed->transport_departure_id,
                             'to_boat_departure_id' => $departure?->id,
                             'from_boat_sailing_id' => $from?->sailing?->id,
                             'to_boat_sailing_id' => $target->sailing?->id,
@@ -168,7 +173,7 @@ class MoveBoatTrips
 
                 return SailingResult::done($target->sailing, $postedFareKept);
             });
-        } catch (BoatTripRefused $refused) {
+        } catch (TransportLegRefused $refused) {
             return SailingResult::refused($refused->refusal, unitLabel: $failedUnit === null ? null : $this->label($failedUnit));
         }
     }

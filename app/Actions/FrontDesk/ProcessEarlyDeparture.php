@@ -3,6 +3,7 @@
 namespace App\Actions\FrontDesk;
 
 use App\Actions\Boats\SyncBoatTripsToStay;
+use App\Actions\Transfers\SyncTransfersToStay;
 use App\Enums\SystemTransactionCode;
 use App\Events\ReservationChanged;
 use App\Models\ReservationUnit;
@@ -23,6 +24,7 @@ class ProcessEarlyDeparture
         private PostUnitPolicyFee $postUnitPolicyFee,
         private UnpostedAddOnsAfter $unpostedAddOnsAfter,
         private SyncBoatTripsToStay $syncBoatTripsToStay,
+        private SyncTransfersToStay $syncTransfersToStay,
     ) {}
 
     /**
@@ -102,6 +104,7 @@ class ProcessEarlyDeparture
 
             $unit->save();
             ($this->syncBoatTripsToStay)($unit, $previousArrival, $previousDeparture);
+            ($this->syncTransfersToStay)($unit);
             event(ReservationChanged::forUnit($unit, $previousArrival, $previousDeparture));
 
             return StayDatesResult::done($unit, $fee, $postsFee);

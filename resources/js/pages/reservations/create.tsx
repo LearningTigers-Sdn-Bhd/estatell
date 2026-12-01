@@ -75,17 +75,15 @@ import {
 import type { BookingTab } from '@/components/pms/reservations/booking-tabs';
 import { announceFormError, FormError } from '@/components/pms/form-error';
 import { StayDateTime } from '@/components/pms/reservations/stay-date-time';
-import { BookingBoatSelect } from '@/components/pms/reservations/booking-boat-select';
-import { TransferPickField } from '@/components/pms/transfer-pick-field';
-import { NO_TRANSFER } from '@/components/pms/transfer-picks';
 import {
-    departuresFor,
     isScheduled,
-    NOT_SET,
     pickedTime,
-    type BoatChoice,
-    type BoatDirection,
 } from '@/components/pms/reservations/boat-trips';
+import { TransportLegsField } from '@/components/pms/reservations/transport-legs-field';
+import {
+    NO_LEGS,
+    type LegChoices,
+} from '@/components/pms/reservations/transport-legs';
 import { useBoatSeats } from '@/components/pms/reservations/use-boat-seats';
 import {
     DayUseLineRow,
@@ -222,12 +220,12 @@ type Props = {
     paymentOptions?: App.Data.Payments.PaymentFormOptionsData | null;
     /** Whether the property has an active Day use plan: it turns the Stay type switch on. */
     hasDayUse: boolean;
-    /** Whether the Boats feature is on: it shows the Boat in and Boat out picks on the Stay row. */
+    /** Whether the property uses boats: it shows the boat legs of the Transport block. */
     hasBoats: boolean;
     /** The available boat departures, both directions. Each pick filters them by direction. */
     boatDepartures: App.Data.Boats.BoatDepartureOptionData[];
-    /** The available road transfer routes, both directions; empty while the Transfers feature is off. */
-    transferRoutes: App.Data.Transfers.TransferRouteData[];
+    /** The active routes of every mode the property uses: road routes show the transfer legs, boat routes a charter's. */
+    transportRoutes: App.Data.Transfers.TransferRouteData[];
     countries: EnumOption[];
     /** The property's country code: the nationality a new guest starts with. */
     defaultNationalityCode: string;
@@ -302,7 +300,7 @@ export default function ReservationCreate({
     hasDayUse,
     hasBoats,
     boatDepartures,
-    transferRoutes,
+    transportRoutes,
     countries,
     defaultNationalityCode,
     genders,
@@ -362,10 +360,7 @@ export default function ReservationCreate({
         notes: '',
         guests: [emptyGuest('', defaultNationalityCode)],
         lines: [prefilledLine()],
-        boat_in: NOT_SET,
-        boat_out: NOT_SET,
-        transfer_in: NO_TRANSFER,
-        transfer_out: NO_TRANSFER,
+        legs: NO_LEGS,
         without_card: false,
         collect_room_charges: true,
         collect_deposit: true,
@@ -677,25 +672,18 @@ export default function ReservationCreate({
     );
     const party = bookingSeats(data.lines, roomTypes);
 
-    /** A Boat in or Boat out pick. A scheduled departure also sets the Stay row time, which then locks. */
-    const setBoat = (direction: BoatDirection, choice: BoatChoice) =>
-        form.setData((current) => {
-            const next = {
-                ...current,
-                ...(direction === 'in'
-                    ? { boat_in: choice }
-                    : { boat_out: choice }),
-            };
-            const time = pickedTime(choice, boatDepartures);
-
-            if (time === null) {
-                return next;
-            }
-
-            return direction === 'in'
-                ? { ...next, arrival_time: time }
-                : { ...next, departure_time: time };
-        });
+    /** The Transport block's legs. A scheduled boat also sets the Stay row time, which then locks. */
+    const setLegs = (legs: LegChoices) =>
+        form.setData((current) => ({
+            ...current,
+            legs,
+            arrival_time:
+                pickedTime(legs.boat.in, boatDepartures) ??
+                current.arrival_time,
+            departure_time:
+                pickedTime(legs.boat.out, boatDepartures) ??
+                current.departure_time,
+        }));
 
     const setLine = (position: number, patch: Partial<BookingLine>) =>
         form.setData(
@@ -994,7 +982,7 @@ export default function ReservationCreate({
                                                     time={data.arrival_time}
                                                     timeLabel="Arrival time"
                                                     timeLocked={isScheduled(
-                                                        data.boat_in,
+                                                        data.legs.boat.in,
                                                     )}
                                                     dateLocked={isWalkIn}
                                                     min={
@@ -1095,7 +1083,7 @@ export default function ReservationCreate({
                                                     time={data.departure_time}
                                                     timeLabel="Departure time"
                                                     timeLocked={isScheduled(
-                                                        data.boat_out,
+                                                        data.legs.boat.out,
                                                     )}
                                                     dateLocked={
                                                         lockedNights !== null
@@ -1533,95 +1521,37 @@ export default function ReservationCreate({
                                             </FieldError>
                                         </Field>
                                     )}
-                                    {!isDayUse && hasBoats && !isPastStay && (
-                                        <div className="grid gap-4 sm:grid-cols-2">
-                                            <BookingBoatSelect
-                                                id="booking-boat-in"
-                                                label="Boat in"
-                                                value={data.boat_in}
-                                                onChange={(choice) =>
-                                                    setBoat('in', choice)
-                                                }
-                                                departures={departuresFor(
-                                                    boatDepartures,
-                                                    'in',
-                                                )}
-                                                seats={boatInSeats.seats}
-                                                seatsLoaded={boatInSeats.loaded}
-                                                cancelled={
-                                                    boatInSeats.cancelled
-                                                }
-                                                bookingSeats={party}
-                                                error={errors.boat_in}
-                                            />
-                                            <BookingBoatSelect
-                                                id="booking-boat-out"
-                                                label="Boat out"
-                                                value={data.boat_out}
-                                                onChange={(choice) =>
-                                                    setBoat('out', choice)
-                                                }
-                                                departures={departuresFor(
-                                                    boatDepartures,
-                                                    'out',
-                                                )}
-                                                seats={boatOutSeats.seats}
-                                                seatsLoaded={
-                                                    boatOutSeats.loaded
-                                                }
-                                                cancelled={
-                                                    boatOutSeats.cancelled
-                                                }
-                                                bookingSeats={party}
-                                                error={errors.boat_out}
-                                            />
-                                        </div>
-                                    )}
                                     {!isDayUse &&
-                                        transferRoutes.length > 0 &&
-                                        !isPastStay && (
-                                            <div className="grid gap-4 sm:grid-cols-2">
-                                                <TransferPickField
-                                                    id="booking-transfer-in"
-                                                    direction="in"
-                                                    value={
-                                                        data.transfer_in ??
-                                                        NO_TRANSFER
-                                                    }
-                                                    onChange={(choice) =>
-                                                        form.setData(
-                                                            'transfer_in',
-                                                            choice,
-                                                        )
-                                                    }
-                                                    routes={transferRoutes}
-                                                    currency={currency}
-                                                    stayTime={data.arrival_time}
-                                                    rooms={units}
-                                                    errors={errors}
-                                                />
-                                                <TransferPickField
-                                                    id="booking-transfer-out"
-                                                    direction="out"
-                                                    value={
-                                                        data.transfer_out ??
-                                                        NO_TRANSFER
-                                                    }
-                                                    onChange={(choice) =>
-                                                        form.setData(
-                                                            'transfer_out',
-                                                            choice,
-                                                        )
-                                                    }
-                                                    routes={transferRoutes}
-                                                    currency={currency}
-                                                    stayTime={
-                                                        data.departure_time
-                                                    }
-                                                    rooms={units}
-                                                    errors={errors}
-                                                />
-                                            </div>
+                                        !isPastStay &&
+                                        (hasBoats ||
+                                            transportRoutes.some(
+                                                (route) =>
+                                                    route.mode === 'road',
+                                            )) && (
+                                            <TransportLegsField
+                                                id="booking-legs"
+                                                legs={data.legs}
+                                                onChange={setLegs}
+                                                hasBoats={hasBoats}
+                                                departures={boatDepartures}
+                                                routes={transportRoutes}
+                                                currency={currency}
+                                                stayTimes={{
+                                                    in: data.arrival_time,
+                                                    out: data.departure_time,
+                                                }}
+                                                stayDates={{
+                                                    in: data.arrival_date,
+                                                    out: data.departure_date,
+                                                }}
+                                                seats={{
+                                                    in: boatInSeats,
+                                                    out: boatOutSeats,
+                                                }}
+                                                bookingSeats={party}
+                                                rooms={units}
+                                                errors={errors}
+                                            />
                                         )}
                                     <div
                                         className={cn(

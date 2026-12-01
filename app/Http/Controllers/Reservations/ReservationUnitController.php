@@ -21,10 +21,10 @@ use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
-use App\Services\Boats\CopyableBoatTrips;
 use App\Services\Reservations\AutoAddOns;
 use App\Services\Reservations\ReservationRefusals;
 use App\Services\Reservations\RoutingChangeNotice;
+use App\Services\Transportation\CopyableLegs;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -35,13 +35,13 @@ class ReservationUnitController extends Controller
     /**
      * Add one unit. A refusal goes back to the Sheet as an error on the matching field. A second unit that starts sending room charges to the Master folio saves with a warning toast when a unit's own folio keeps room lines or an advance.
      */
-    public function store(AddUnitRequest $request, Property $property, Reservation $reservation, AddUnit $addUnit, ReservationRefusals $refusals, RoutingChangeNotice $notice, AutoAddOns $autoAddOns, CopyableBoatTrips $copyableBoatTrips, AutoAssignBookedUnit $autoAssignBookedUnit): RedirectResponse
+    public function store(AddUnitRequest $request, Property $property, Reservation $reservation, AddUnit $addUnit, ReservationRefusals $refusals, RoutingChangeNotice $notice, AutoAddOns $autoAddOns, CopyableLegs $copyableLegs, AutoAssignBookedUnit $autoAssignBookedUnit): RedirectResponse
     {
         $data = $request->toUnitData();
         $autoItems = $autoAddOns->items($property, $data->stayType);
         $data->addOns = array_map(fn (ChargeItem $item): NewAddOnData => new NewAddOnData($item->id), $autoItems);
-        $boatTrips = $data->stayType === StayType::Overnight ? $copyableBoatTrips->forNewUnit($reservation, $property) : ['trips' => [], 'skipped' => []];
-        $data->boatTrips = $boatTrips['trips'];
+        $copied = $data->stayType === StayType::Overnight ? $copyableLegs->forNewUnit($reservation, $property) : ['legs' => [], 'skipped' => []];
+        $data->legs = $copied['legs'];
 
         $result = $addUnit($request->user(), $reservation, $data);
 
@@ -59,8 +59,8 @@ class ReservationUnitController extends Controller
             ? __('Unit added.')
             : __('Unit added with :items.', ['items' => implode(', ', array_map(fn (ChargeItem $item): string => $item->name, $autoItems))]);
 
-        foreach ($boatTrips['skipped'] as $skipped) {
-            $message .= ' '.__(':boat was skipped. It is no longer available.', ['boat' => $skipped]);
+        foreach ($copied['skipped'] as $skipped) {
+            $message .= ' '.__(':leg was skipped. It is no longer available.', ['leg' => $skipped]);
         }
 
         Inertia::flash('toast', $notice->toast($message, $reservation, $result->unitsWithPostedRoomLines, $result->unitAdvances));

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\StayType;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\ReservationUnitFactory;
@@ -166,18 +167,22 @@ class ReservationUnit extends Model
         return $this->hasMany(ReservationUnitChild::class);
     }
 
-    /**
-     * @return HasMany<UnitBoatTrip, $this>
-     */
-    public function boatTrips(): HasMany
+    /** @return HasMany<UnitTransportLeg, $this> Every leg, both modes. */
+    public function transportLegs(): HasMany
     {
-        return $this->hasMany(UnitBoatTrip::class);
+        return $this->hasMany(UnitTransportLeg::class);
     }
 
-    /** @return HasMany<UnitTransfer, $this> The land transfers, at most one per direction. */
+    /** @return HasMany<UnitTransportLeg, $this> The boat legs, at most one per direction. */
+    public function boatTrips(): HasMany
+    {
+        return $this->hasMany(UnitTransportLeg::class)->where('unit_transport_legs.mode', TransportMode::Boat->value);
+    }
+
+    /** @return HasMany<UnitTransportLeg, $this> The road legs, at most one per direction. */
     public function transfers(): HasMany
     {
-        return $this->hasMany(UnitTransfer::class);
+        return $this->hasMany(UnitTransportLeg::class)->where('unit_transport_legs.mode', TransportMode::Road->value);
     }
 
     /**

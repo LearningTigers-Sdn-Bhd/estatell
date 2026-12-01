@@ -3,7 +3,6 @@ import {
     AppWindow,
     BedSingle,
     Bot,
-    Bus,
     Cable,
     Calculator,
     CircleCheck,
@@ -62,7 +61,7 @@ type AiScope = App.Data.AiAssistant.AiScopeData;
 /** Each feature's icon: the one its module uses in the staff Settings menu (Channels tab for the channel manager). */
 const featureIcons: Record<App.Enums.PlatformFeature, LucideIcon> = {
     'channel-manager': Cable,
-    boats: Ship,
+    transportation: Ship,
     'accounting-integration': Calculator,
     'door-locks': Lock,
     kiosks: Tablet,
@@ -73,7 +72,6 @@ const featureIcons: Record<App.Enums.PlatformFeature, LucideIcon> = {
     pos: Utensils,
     facilities: Tent,
     'ai-assistant': Bot,
-    transfers: Bus,
 };
 
 /** On and Off for the partner's read-only rows. */
@@ -88,10 +86,12 @@ const offStatus: App.Data.Shared.BadgeData = {
     tone: 'neutral',
 };
 
-/** What each lock provider is, shown under its switch. */
+/** What each part of a feature is (a lock provider, a transport mode), shown under its switch. */
 const providerNotes: Record<string, string> = {
     ttlock: 'PINs and cards from the TTLock cloud.',
     elock: 'Key cards written at the front desk with Estatell Keyport.',
+    boat: 'Boat departures, fares and boat trips for island and jetty properties.',
+    road: 'Road transfers: airport and jetty pick-ups, vans, drivers and a daily run sheet.',
 };
 
 /** Each booking engine mode's icon, shown before its label. */
@@ -230,7 +230,7 @@ function GroupRow({ label }: { label: string }) {
 }
 
 /**
- * One row of the features table. A child row (a lock provider, the booking engine mode) starts with a corner arrow.
+ * One row of the features table. A child row (a lock provider, a transport mode, the booking engine mode) starts with a corner arrow.
  * `onChange` missing means the switch is on and disabled: the setting is on while its parent is on.
  */
 function FeatureRow({
@@ -317,7 +317,7 @@ export function PropertyFeatures({
         providers?: string[],
     ) => {
         const item = features.find((entry) => entry.feature === feature);
-        // Turning Door locks on starts with every provider. The admin then narrows it.
+        // Turning on a feature with parts (Door locks, Transportation) starts with every part. The admin then narrows it.
         const next =
             providers ??
             (item?.providerOptions
@@ -348,7 +348,7 @@ export function PropertyFeatures({
 
         return item.providerOptions.map((option) => {
             const enabled = on.includes(option.value);
-            // The last provider on stays on. Turn Door locks off to stop using both.
+            // The last part on stays on. Turn the feature off to stop using all of them.
             const last = enabled && on.length === 1;
 
             return (
@@ -359,13 +359,13 @@ export function PropertyFeatures({
                     label={option.label}
                     description={`${providerNotes[option.value] ?? ''}${
                         !readOnly && last
-                            ? ' At least one provider must stay on. Turn Door locks off to stop using both.'
+                            ? ` At least one must stay on. Turn ${item.label} off to stop using all of them.`
                             : ''
                     }`}
                     checked={enabled}
                     switchLabel={
                         last
-                            ? `${option.label} stays on while Door locks is on`
+                            ? `${option.label} stays on while ${item.label} is on`
                             : `Turn ${option.label} ${enabled ? 'off' : 'on'}`
                     }
                     onChange={

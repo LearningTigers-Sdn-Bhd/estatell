@@ -22,7 +22,7 @@ type Props = {
     dateLabel: string;
     boats: Boat[];
     crew: CrewMember[];
-    /** From `BoatJobType::options()`. */
+    /** From `RunJobType::options()`. */
     jobTypes: EnumOption[];
     /** The job to edit. Without it the Dialog adds an extra trip or a job. */
     job?: Job | null;
@@ -38,7 +38,7 @@ const DIRECTION_OPTIONS: EnumOption[] = [
 /**
  * Add trip or job: an extra guest trip (`AddExtraSailing`) or a boat job (`SaveBoatJob`), picked with Type. Edit a job opens
  * the same Dialog with the job's values and no Type choice. A job has a Job type, Leaves and a Note, and no Direction,
- * Arrives or Pick-up point. See docs/24-boats/05-boats-board.md#trip-or-job.
+ * Arrives or Pick-up point. See docs/24-transportation/08-boat-trips-board.md#trip-or-job.
  */
 export function BoatTripDialog(props: Props) {
     return <BoatTripForm key={useFreshOnOpen(props.open)} {...props} />;
@@ -324,7 +324,7 @@ function BoatTripForm({
                     placeholder="Choose assistants, e.g. Razak"
                     emptyLabel={
                         crew.length === 0
-                            ? 'No crew yet. Add one in Settings, Boats, Crew.'
+                            ? 'No crew yet. Add one in Settings, Transportation, Crew.'
                             : 'No matching crew.'
                     }
                     invalid={!!form.errors.assistant_ids}

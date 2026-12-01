@@ -19,7 +19,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { departureMeals } from '@/lib/departure-meals';
-import { store, update } from '@/routes/settings/boats/departures';
+import {
+    store,
+    update,
+} from '@/routes/settings/transportation/routes/departures';
 
 type Departure = App.Data.Boats.BoatDepartureData;
 type Fare = App.Data.Boats.BoatFareData;
@@ -28,6 +31,8 @@ type CrewMember = App.Data.Boats.BoatCrewMemberData;
 type Option = { value: string; label: string };
 
 type Props = {
+    /** The boat route whose schedule this is. An empty seats, fare or boat field takes the route's. */
+    route: App.Data.Transportation.TransportRouteData;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     /** The departure being edited, or null to add one. */
@@ -103,6 +108,7 @@ function toFormData(
 }
 
 function BoatDepartureForm({
+    route,
     open,
     onOpenChange,
     departure,
@@ -151,7 +157,10 @@ function BoatDepartureForm({
     }
 
     const fareOptions: EnumOption[] = [
-        { value: NO_FARE, label: 'No fare' },
+        {
+            value: NO_FARE,
+            label: `Route's (${route.perPersonChargeItemName ?? 'no fare'})`,
+        },
         ...offeredFares.map((fare) => ({
             value: String(fare.id),
             label: fareLabel(fare, money),
@@ -159,7 +168,10 @@ function BoatDepartureForm({
     ];
 
     const boatOptions: EnumOption[] = [
-        { value: NO_DEFAULT_BOAT, label: 'No default boat' },
+        {
+            value: NO_DEFAULT_BOAT,
+            label: `Route's (${route.defaultVehicleName ?? 'none'})`,
+        },
         ...boats.map((boat) => ({
             value: String(boat.id),
             label: boat.name,
@@ -199,9 +211,15 @@ function BoatDepartureForm({
         };
 
         if (departure) {
-            form.put(update.url({ boatDeparture: departure.id }), options);
+            form.put(
+                update.url({
+                    transportRoute: route.id,
+                    departure: departure.id,
+                }),
+                options,
+            );
         } else {
-            form.post(store.url(), options);
+            form.post(store.url({ transportRoute: route.id }), options);
         }
     };
 
@@ -337,7 +355,9 @@ function BoatDepartureForm({
                         aria-invalid={!!errors.seats}
                     />
                     <FieldDescription>
-                        Leave empty for no limit.
+                        {route.seats === null
+                            ? 'Leave empty to use the route’s: no limit.'
+                            : `Leave empty to use the route’s: ${route.seats}.`}
                     </FieldDescription>
                     <FieldError>{errors.seats}</FieldError>
                 </Field>

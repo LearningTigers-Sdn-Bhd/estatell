@@ -1,17 +1,17 @@
 import type { EnumOption } from '@/components/pms/enum-select';
 
-export type BoatDeparture = App.Data.Boats.BoatDepartureOptionData;
+export type TransportDeparture = App.Data.Boats.BoatDepartureOptionData;
 
 export type BoatDirection = 'in' | 'out';
 
 /**
  * One Boat in or Boat out pick. `value` is '' for Not set, 'charter' or 'own', or the id of an available departure as
- * text. `note` is kept only for a charter or own boat.
+ * text. The request sends the charge type: per_person, private (charter) or own. `note` is kept only for a charter or own boat.
  */
 export type BoatChoice = { value: string; note: string };
 
 export type BoatTripPayload = {
-    mode: 'scheduled' | 'charter' | 'own';
+    mode: App.Enums.TransportChargeType;
     boat_departure_id: number | null;
     /** Only from the Boat Trips board: the boat picked, null for the main sailing. */
     boat_sailing_id?: number | null;
@@ -60,7 +60,7 @@ export function boatPickPayload(
     return pick === undefined
         ? null
         : {
-              mode: 'scheduled',
+              mode: 'per_person',
               boat_departure_id: pick.departureId,
               boat_sailing_id: pick.sailingId,
               time: null,
@@ -91,9 +91,9 @@ export function isTimed(choice: BoatChoice): boolean {
 
 /** The departures of one direction, in the order the server sent them (leave time). */
 export function departuresFor(
-    departures: BoatDeparture[],
+    departures: TransportDeparture[],
     direction: BoatDirection,
-): BoatDeparture[] {
+): TransportDeparture[] {
     return departures.filter((departure) => departure.direction === direction);
 }
 
@@ -102,7 +102,7 @@ export function departuresFor(
  * without one or while the seats load. Charter and Own boat come last.
  */
 export function boatOptions(
-    departures: BoatDeparture[],
+    departures: TransportDeparture[],
     seats: Record<string, number>,
     loaded: boolean,
 ): EnumOption[] {
@@ -125,7 +125,7 @@ export function boatOptions(
  * booking's guests, in the browser only: the server never refuses a full boat.
  */
 export function overSeatsMessage(
-    departure: BoatDeparture,
+    departure: TransportDeparture,
     seats: Record<string, number>,
     bookingSeats: number,
 ): string | null {
@@ -146,7 +146,7 @@ export function overSeatsMessage(
  */
 export function pickedTime(
     choice: BoatChoice,
-    departures: BoatDeparture[],
+    departures: TransportDeparture[],
 ): string | null {
     if (!isScheduled(choice)) {
         return null;
@@ -174,7 +174,7 @@ export function boatTripPayload(
 
     if (isScheduled(choice)) {
         return {
-            mode: 'scheduled',
+            mode: 'per_person',
             boat_departure_id: Number(choice.value),
             time: null,
             note: null,
@@ -182,7 +182,7 @@ export function boatTripPayload(
     }
 
     return {
-        mode: choice.value === 'own' ? 'own' : 'charter',
+        mode: choice.value === 'own' ? 'own' : 'private',
         boat_departure_id: null,
         time: stayTime,
         note,
@@ -197,11 +197,11 @@ export function choiceFromTrip(
         return NOT_SET;
     }
 
-    if (trip.mode === 'scheduled') {
+    if (trip.mode === 'per_person') {
         return choiceOf(String(trip.boatDepartureId ?? ''), '');
     }
 
-    return choiceOf(trip.mode, trip.note ?? '');
+    return choiceOf(trip.mode === 'own' ? 'own' : 'charter', trip.note ?? '');
 }
 
 /** One unit of the Set boats Dialog: the choices of the directions the staff may change, and each unit's Stay row times. */

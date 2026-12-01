@@ -3,11 +3,12 @@
 namespace App\Actions\Boats;
 
 use App\Data\Boats\SailingData;
-use App\Enums\BoatJobType;
-use App\Enums\SailingKind;
-use App\Models\BoatCrewMember;
-use App\Models\BoatSailing;
+use App\Enums\RunJobType;
+use App\Enums\RunKind;
+use App\Enums\TransportMode;
 use App\Models\Property;
+use App\Models\TransportCrewMember;
+use App\Models\TransportRun;
 use App\Models\User;
 use App\Services\Boats\BoatTripUsage;
 use App\Services\Boats\SailingChoices;
@@ -27,9 +28,9 @@ class SaveBoatJob
      * A job carries no guests: no direction, no arrive time, no seats and no fare. A changed job keeps its date. Refused for a
      * date before the business date (`date_closed`), a done job (`job_done`), a job that is gone (`sailing_not_found`) and
      * a boat or crew member that cannot be picked (`boat_unavailable`, `in_charge_required`). The request requires the note
-     * for Other. Logs `boat_job.saved`. See docs/24-boats/04-sailings.md#jobs.
+     * for Other. Logs `boat_job.saved`. See docs/24-transportation/07-runs.md#jobs.
      */
-    public function __invoke(User $actor, Property $property, CarbonImmutable $date, BoatJobType $type, string $leavesAt, ?string $note, SailingData $crew, ?BoatSailing $job = null): SailingResult
+    public function __invoke(User $actor, Property $property, CarbonImmutable $date, RunJobType $type, string $leavesAt, ?string $note, SailingData $crew, ?TransportRun $job = null): SailingResult
     {
         $date = $job->date ?? $date;
 
@@ -43,9 +44,9 @@ class SaveBoatJob
             $locked = null;
 
             if ($job !== null) {
-                $locked = BoatSailing::query()
+                $locked = TransportRun::query()
                     ->where('property_id', $property->id)
-                    ->where('kind', SailingKind::Job->value)
+                    ->where('kind', RunKind::Job->value)
                     ->with('crew')
                     ->lockForUpdate()
                     ->find($job->id);
@@ -64,8 +65,8 @@ class SaveBoatJob
                 $crew->boatId,
                 $crew->inChargeId,
                 $assistants,
-                $locked?->boat_id,
-                $locked === null ? [] : array_values($locked->crew->map(fn (BoatCrewMember $member): int => $member->id)->all()),
+                $locked?->vehicle_id,
+                $locked === null ? [] : array_values($locked->crew->map(fn (TransportCrewMember $member): int => $member->id)->all()),
             );
 
             if ($refusal !== null) {
@@ -75,14 +76,15 @@ class SaveBoatJob
             $attributes = [
                 'job_type' => $type->value,
                 'leaves_at' => substr($leavesAt, 0, 5).':00',
-                'boat_id' => $crew->boatId,
+                'vehicle_id' => $crew->boatId,
                 'note' => filled($note) ? trim((string) $note) : null,
             ];
 
-            $sailing = $locked ?? new BoatSailing([
+            $sailing = $locked ?? new TransportRun([
+                'mode' => TransportMode::Boat,
                 'property_id' => $property->id,
                 'date' => $date->toDateString(),
-                'kind' => SailingKind::Job,
+                'kind' => RunKind::Job,
             ]);
             $sailing->fill($attributes)->save();
 

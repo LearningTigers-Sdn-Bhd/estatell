@@ -77,20 +77,12 @@ class UnitAddOn extends Model
     }
 
     /**
-     * The links to the boat trips whose fare this add-on is.
+     * The links to the transport legs whose charge this add-on is.
      *
-     * @return HasMany<BoatTripAddOn, $this>
+     * @return HasMany<UnitTransportLegAddOn, $this>
      */
-    public function boatTripLinks(): HasMany
+    public function legLinks(): HasMany
     {
-        return $this->hasMany(BoatTripAddOn::class);
-    }
-
-    /**
-     * @return HasMany<UnitTransferAddOn, $this>
-     */
-    public function transferLinks(): HasMany
-    {
-        return $this->hasMany(UnitTransferAddOn::class);
+        return $this->hasMany(UnitTransportLegAddOn::class);
     }
 }

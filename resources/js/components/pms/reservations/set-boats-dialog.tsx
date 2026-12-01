@@ -8,7 +8,7 @@ import {
     choiceFromTrip,
     departuresFor,
     type BoatChoice,
-    type BoatDeparture,
+    type TransportDeparture,
     type BoatSetRow,
     type BoatSetUnitPayload,
 } from '@/components/pms/reservations/boat-trips';
@@ -18,7 +18,7 @@ import {
     KEEP_OPTIONS,
     useFormOptions,
 } from '@/components/pms/use-form-options';
-import { setMany } from '@/routes/reservations/boat-trips';
+import { setMany } from '@/routes/reservations/transport';
 
 type SetupUnit = App.Data.Boats.BoatSetupUnitData;
 
@@ -29,7 +29,7 @@ type Props = {
     /** The open units, or undefined while they load on open. */
     units: SetupUnit[] | undefined;
     /** The available departures, or undefined while they load on open. */
-    departures: BoatDeparture[] | undefined;
+    departures: TransportDeparture[] | undefined;
 };
 
 /**
@@ -80,7 +80,7 @@ function SetBoatsForm({
     departures,
 }: Omit<Props, 'units' | 'departures'> & {
     units: SetupUnit[];
-    departures: BoatDeparture[];
+    departures: TransportDeparture[];
 }) {
     const [choices, setChoices] = useState<
         Record<number, { in: BoatChoice; out: BoatChoice }>
@@ -157,7 +157,7 @@ function SetBoatsRow({
     onChange,
 }: {
     unit: SetupUnit;
-    departures: BoatDeparture[];
+    departures: TransportDeparture[];
     choice: { in: BoatChoice; out: BoatChoice };
     onChange: (next: { in: BoatChoice; out: BoatChoice }) => void;
 }) {

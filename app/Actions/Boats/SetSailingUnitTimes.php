@@ -2,7 +2,7 @@
 
 namespace App\Actions\Boats;
 
-use App\Enums\BoatDirection;
+use App\Enums\TransportDirection;
 use App\Models\ReservationUnit;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -18,9 +18,9 @@ class SetSailingUnitTimes
      * @param  string  $time  `HH:MM`.
      * @return list<int>
      */
-    public function __invoke(Builder $units, BoatDirection $direction, string $time): array
+    public function __invoke(Builder $units, TransportDirection $direction, string $time): array
     {
-        $column = $direction === BoatDirection::In ? 'arrival_time' : 'departure_time';
+        $column = $direction === TransportDirection::In ? 'arrival_time' : 'departure_time';
         $changed = $units
             ->whereIn('status', array_map(fn ($status): string => $status->value, $direction->unitStatuses()))
             ->orderBy('id')

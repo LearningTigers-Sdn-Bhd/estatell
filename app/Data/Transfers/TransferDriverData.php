@@ -2,7 +2,7 @@
 
 namespace App\Data\Transfers;
 
-use App\Models\TransferDriver;
+use App\Models\TransportCrewMember;
 use Spatie\LaravelData\Data;
 
 /**
@@ -20,14 +20,14 @@ class TransferDriverData extends Data
         public bool $active,
     ) {}
 
-    public static function fromModel(TransferDriver $driver): self
+    public static function fromModel(TransportCrewMember $driver): self
     {
         return new self(
             id: $driver->id,
             name: $driver->name,
-            label: $driver->subcontractor === null ? $driver->name : "{$driver->name} ({$driver->subcontractor})",
+            label: $driver->works_for === null ? $driver->name : "{$driver->name} ({$driver->works_for})",
             phone: $driver->phone,
-            subcontractor: $driver->subcontractor,
+            subcontractor: $driver->works_for,
             active: $driver->active,
         );
     }

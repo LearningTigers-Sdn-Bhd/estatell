@@ -1,15 +1,9 @@
 import type { BookingGuest } from '@/components/pms/reservations/booking-guests';
 import { guestsPayload } from '@/components/pms/reservations/booking-guests';
 import {
-    boatTripPayload,
-    NOT_SET,
-    type BoatChoice,
-} from '@/components/pms/reservations/boat-trips';
-import {
-    NO_TRANSFER,
-    transferPayload,
-    type TransferChoice,
-} from '@/components/pms/transfer-picks';
+    legsPayload,
+    type LegChoices,
+} from '@/components/pms/reservations/transport-legs';
 
 /** One booking line of the form: a room type and rate plan, the party, and what is picked for it. */
 export type BookingAddOn = {
@@ -90,12 +84,8 @@ export type BookingForm = {
     legacy_number?: string;
     guests: BookingGuest[];
     lines: BookingLine[];
-    /** Overnight only: the Boat in and Boat out picks, applied to every line. A day use block takes none. */
-    boat_in: BoatChoice;
-    boat_out: BoatChoice;
-    /** Overnight only, with the Transfers feature: the road transfers, set on every room. */
-    transfer_in?: TransferChoice;
-    transfer_out?: TransferChoice;
+    /** Overnight only: the boat and road legs of the Transport block, set on every room. A day use block takes none. */
+    legs: LegChoices;
     /** Walk-in only, with `payment.record`: the Payment section. The server answers every amount; `expected_total` is the total the rail showed. */
     collect_room_charges?: boolean;
     collect_deposit?: boolean;
@@ -468,10 +458,7 @@ export function bookingPayload(data: BookingForm, roomTypes: RoomTypeOption[]) {
         return {
             ...data,
             departure_date: data.arrival_date,
-            boat_in: null,
-            boat_out: null,
-            transfer_in: null,
-            transfer_out: null,
+            legs: null,
             guests: guestsPayload(data.guests),
             lines: data.lines.map((line) => {
                 const { key: _key, ...rest } = line;
@@ -491,13 +478,10 @@ export function bookingPayload(data: BookingForm, roomTypes: RoomTypeOption[]) {
     return {
         ...data,
         start_time: '',
-        boat_in: boatTripPayload(data.boat_in ?? NOT_SET, data.arrival_time),
-        boat_out: boatTripPayload(
-            data.boat_out ?? NOT_SET,
-            data.departure_time,
-        ),
-        transfer_in: transferPayload(data.transfer_in ?? NO_TRANSFER),
-        transfer_out: transferPayload(data.transfer_out ?? NO_TRANSFER),
+        legs: legsPayload(data.legs, {
+            in: data.arrival_time,
+            out: data.departure_time,
+        }),
         guests: guestsPayload(data.guests),
         lines: data.lines.map((line) => {
             const isBed = roomTypeOf(line, roomTypes)?.isBed === true;

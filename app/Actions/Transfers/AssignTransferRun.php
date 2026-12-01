@@ -2,8 +2,9 @@
 
 namespace App\Actions\Transfers;
 
+use App\Enums\TransportMode;
 use App\Models\Property;
-use App\Models\UnitTransfer;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +17,7 @@ class AssignTransferRun
      * `$pickupTime` (`H:i`) is given, the same pick-up time. Each transfer goes through `AssignTransfer`, so the same
      * checks and log apply; a new pick-up time keeps the charge and logs `reservation.transfer_time_changed`. A refusal
      * on any transfer rolls every change back. Ids of another property are refused as `transfer_not_found`.
-     * See docs/35-transfers/01-land-transfers.md#vans-board.
+     * See docs/24-transportation/09-transfers-page.md#vans-board-tab.
      *
      * @param  list<int>  $transferIds
      */
@@ -24,7 +25,7 @@ class AssignTransferRun
     {
         try {
             return DB::transaction(function () use ($actor, $property, $transferIds, $vehicleId, $driverId, $pickupTime): UnitTransferResult {
-                $transfers = UnitTransfer::query()
+                $transfers = UnitTransportLeg::query()->ofMode(TransportMode::Road)
                     ->where('property_id', $property->id)
                     ->whereKey($transferIds)
                     ->with('reservationUnit.reservation')
@@ -37,15 +38,10 @@ class AssignTransferRun
                 }
 
                 foreach ($transfers as $transfer) {
-                    $result = ($this->assign)($actor, $transfer, $vehicleId, $driverId);
-
-                    if ($result->isRefused()) {
-                        throw new TransferRunRefused((string) $result->refusal);
-                    }
-
+                    // The time first, so the transfer lands on the run of its new time.
                     if ($pickupTime !== null && substr($transfer->pickup_time, 0, 5) !== $pickupTime) {
                         $from = substr($transfer->pickup_time, 0, 5);
-                        $transfer->update(['pickup_time' => $pickupTime]);
+                        $transfer->update(['pickup_time' => $pickupTime.':00']);
 
                         activity()
                             ->performedOn($transfer->reservationUnit->reservation)
@@ -58,7 +54,13 @@ class AssignTransferRun
                                 'from' => $from,
                                 'to' => $pickupTime,
                             ])
-                            ->log(__(':direction pick-up time :from → :to.', ['direction' => $transfer->direction->label(), 'from' => $from, 'to' => $pickupTime]));
+                            ->log(__(':direction pick-up time :from → :to.', ['direction' => $transfer->direction->label(TransportMode::Road), 'from' => $from, 'to' => $pickupTime]));
+                    }
+
+                    $result = ($this->assign)($actor, $transfer, $vehicleId, $driverId);
+
+                    if ($result->isRefused()) {
+                        throw new TransferRunRefused((string) $result->refusal);
                     }
                 }
 

@@ -5,19 +5,17 @@ namespace App\Services\Reports;
 use App\Data\Reports\ArrivalRow;
 use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportTotals;
-use App\Enums\BoatDirection;
 use App\Enums\StayType;
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Boats;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Services\Boats\BoatTimeLabel;
 use App\Services\Reservations\ReservationRoomBox;
 use App\Services\Transfers\TransferLabel;
 use Illuminate\Database\Eloquent\Builder;
-use Laravel\Pennant\Feature;
 
 /**
  * The reservation units that arrive in the date range, by arrival date. Units that hold inventory count: Confirmed
@@ -45,7 +43,7 @@ class ArrivalsReport implements HasTotals, Report
             ->whereIn('status', UnitStatus::holdingInventory())
             ->when($filters->boatNotSet, fn (Builder $query) => $query
                 ->where('stay_type', StayType::Overnight->value)
-                ->whereDoesntHave('boatTrips', fn (Builder $trips) => $trips->where('direction', BoatDirection::In->value)));
+                ->whereDoesntHave('boatTrips', fn (Builder $trips) => $trips->where('direction', TransportDirection::In->value)));
     }
 
     /**
@@ -54,15 +52,15 @@ class ArrivalsReport implements HasTotals, Report
      */
     public function rows(Property $property, ReportFilters $filters, ?array $rowKeys = null): array
     {
-        $boats = Feature::for($property)->active(Boats::class);
-        $transfers = Feature::for($property)->active(Transfers::class);
+        $boats = Transportation::allows($property, TransportMode::Boat);
+        $transfers = Transportation::allows($property, TransportMode::Road);
 
         return $this->unitRows->rows(
             $this->query($property, $filters)
                 ->orderBy('arrival_date')
                 ->orderBy('arrival_time')
                 ->when($boats, fn ($query) => $query->with('boatTrips'))
-                ->when($transfers, fn ($query) => $query->with('transfers.transferRoute'))
+                ->when($transfers, fn ($query) => $query->with('transfers.transportRoute'))
                 ->with([
                     'reservation.creator', 'reservation.salesPerson', 'reservation.marketSegment', 'reservation.remarks',
                     'ratePlan.inclusions' => fn ($inclusions) => $inclusions->whereNotNull('meal_period_id')->with('mealPeriod'),
@@ -76,9 +74,9 @@ class ArrivalsReport implements HasTotals, Report
                 $unit,
                 $room,
                 $money,
-                $boats ? $this->boatTimes->forUnit($unit, BoatDirection::In) : null,
-                $transfers ? $this->transferLabel->forUnit($unit, TransferDirection::In) : null,
-                $transfers ? $this->transferLabel->forUnit($unit, TransferDirection::Out) : null,
+                $boats ? $this->boatTimes->forUnit($unit, TransportDirection::In) : null,
+                $transfers ? $this->transferLabel->forUnit($unit, TransportDirection::In) : null,
+                $transfers ? $this->transferLabel->forUnit($unit, TransportDirection::Out) : null,
             ),
         );
     }

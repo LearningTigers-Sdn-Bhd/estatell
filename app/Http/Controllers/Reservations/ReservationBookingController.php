@@ -11,7 +11,6 @@ use App\Actions\Reservations\CreatePastStay;
 use App\Data\Property\CurrencyData;
 use App\Data\Reservations\WalkInPaymentData;
 use App\Enums\BillingMode;
-use App\Enums\BoatDirection;
 use App\Enums\CollectedTaxesPayer;
 use App\Enums\Gender;
 use App\Enums\IdentityDocumentType;
@@ -20,8 +19,9 @@ use App\Enums\OldFolioMode;
 use App\Enums\PermissionEnum;
 use App\Enums\RemarkKind;
 use App\Enums\SellUnit;
-use App\Features\Boats;
-use App\Features\Transfers;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservations\BoatSeatsRequest;
 use App\Http\Requests\Reservations\DayUseOffersRequest;
@@ -56,14 +56,13 @@ use App\Services\Reservations\ReservationFormOptions;
 use App\Services\Reservations\ReservationRefusals;
 use App\Services\Reservations\SalesPeople;
 use App\Services\Reservations\WalkInOutcome;
-use App\Services\Transfers\ReservationTransfers;
+use App\Services\Transportation\ReservationTransport;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use Laravel\Pennant\Feature;
 
 class ReservationBookingController extends Controller
 {
@@ -374,7 +373,7 @@ class ReservationBookingController extends Controller
      */
     public function boatSeats(BoatSeatsRequest $request, Property $property, BoatSeats $boatSeats): JsonResponse
     {
-        $direction = BoatDirection::from($request->string('direction')->toString());
+        $direction = TransportDirection::from($request->string('direction')->toString());
         $departureIds = array_values($property->boatDepartures()
             ->where('direction', $direction->value)
             ->where('active', true)
@@ -426,9 +425,9 @@ class ReservationBookingController extends Controller
             'marketSegments' => app(MarketSegments::class)->options($property),
             'remarkKinds' => RemarkKind::options(),
             'hasDayUse' => $property->roomTypes()->active()->where('sell_unit', SellUnit::Room)->exists(),
-            'hasBoats' => Feature::for($property)->active(Boats::class),
-            'boatDepartures' => Feature::for($property)->active(Boats::class) ? $options->boatDepartures($property) : [],
-            'transferRoutes' => Feature::for($property)->active(Transfers::class) ? app(ReservationTransfers::class)->routes($property) : [],
+            'hasBoats' => Transportation::allows($property, TransportMode::Boat),
+            'boatDepartures' => Transportation::allows($property, TransportMode::Boat) ? $options->boatDepartures($property) : [],
+            'transportRoutes' => app(ReservationTransport::class)->routes($property, array_values(array_filter(TransportMode::cases(), fn (TransportMode $mode): bool => Transportation::allows($property, $mode)))),
             'autoAssignRooms' => (bool) $property->settings?->auto_assign_rooms,
             'currency' => CurrencyData::forProperty($property),
             'canOverrideRestrictions' => $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value),

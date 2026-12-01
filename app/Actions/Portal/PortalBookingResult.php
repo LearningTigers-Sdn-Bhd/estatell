@@ -7,7 +7,7 @@ use Carbon\CarbonInterface;
 
 /**
  * What the portal Actions return: the reservation, or the refusal code. `lineIndex` points at the booking line that
- * caused it, `guestIndex` at the guest (one for each unit), `date` at the night, and `violations` holds the restriction texts of a `restricted` refusal. Codes that
+ * caused it, `guestIndex` at the guest (one for each unit), `leg` at the refused leg (`boat.in`), `date` at the night, and `violations` holds the restriction texts of a `restricted` refusal. Codes that
  * come from the shared booking Actions pass through as they are; `PortalBookingMessages` words them for the portal.
  */
 class PortalBookingResult
@@ -49,6 +49,7 @@ class PortalBookingResult
         public readonly array $violations,
         public readonly ?int $guestIndex,
         public readonly ?int $left,
+        public readonly ?string $leg = null,
     ) {}
 
     public static function done(Reservation $reservation): self
@@ -59,9 +60,9 @@ class PortalBookingResult
     /**
      * @param  list<string>  $violations
      */
-    public static function refused(string $refusal, ?int $lineIndex = null, ?CarbonInterface $date = null, array $violations = [], ?int $guestIndex = null, ?int $left = null): self
+    public static function refused(string $refusal, ?int $lineIndex = null, ?CarbonInterface $date = null, array $violations = [], ?int $guestIndex = null, ?int $left = null, ?string $leg = null): self
     {
-        return new self(null, $refusal, $lineIndex, $date, $violations, $guestIndex, $left);
+        return new self(null, $refusal, $lineIndex, $date, $violations, $guestIndex, $left, $leg);
     }
 
     public function isRefused(): bool

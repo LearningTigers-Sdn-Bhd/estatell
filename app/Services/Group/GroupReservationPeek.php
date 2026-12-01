@@ -7,9 +7,10 @@ use App\Data\Group\GroupPeekUnitData;
 use App\Data\Property\CurrencyData;
 use App\Data\Shared\BadgeData;
 use App\Enums\PermissionEnum;
-use App\Enums\TransferDirection;
+use App\Enums\TransportDirection;
+use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationRemark;
@@ -22,7 +23,6 @@ use App\Services\Staff\GroupProperties;
 use App\Services\Transfers\TransferLabel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
-use Laravel\Pennant\Feature;
 
 /**
  * Reads one reservation of a group property for the group side panel. Only a property of the group the user may open
@@ -57,14 +57,14 @@ class GroupReservationPeek
         }
 
         $canViewGuest = in_array(PermissionEnum::GuestsView->value, $permissions, true);
-        $transfers = Feature::for($property)->active(Transfers::class);
+        $transfers = Transportation::allows($property, TransportMode::Road);
         $reservation = Reservation::query()
             ->where('property_id', $property->id)
             ->with([
                 'booker', 'company', 'bookingSource', 'remarks',
                 'units' => fn ($units) => $units->orderBy('arrival_date')->orderBy('id'),
                 'units.roomType', 'units.guests.guest',
-                ...($transfers ? ['units.transfers.transferRoute'] : []),
+                ...($transfers ? ['units.transfers.transportRoute'] : []),
             ])
             ->find($reservationId);
 
@@ -106,8 +106,8 @@ class GroupReservationPeek
                 adults: $unit->adults,
                 children: $unit->children,
                 party: $canViewGuest ? $this->guestParty->line([$unit], $unit->arrival_date, $booker) : null,
-                transferIn: $transfers ? $this->transferLabel->forUnit($unit, TransferDirection::In) : null,
-                transferOut: $transfers ? $this->transferLabel->forUnit($unit, TransferDirection::Out) : null,
+                transferIn: $transfers ? $this->transferLabel->forUnit($unit, TransportDirection::In) : null,
+                transferOut: $transfers ? $this->transferLabel->forUnit($unit, TransportDirection::Out) : null,
             ))->all()),
             remarks: $reservation->remarks->mapWithKeys(fn (ReservationRemark $remark): array => [$remark->kind->label() => $remark->body])->all(),
             total: $money['total'],

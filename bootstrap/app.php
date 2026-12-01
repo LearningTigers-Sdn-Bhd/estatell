@@ -29,6 +29,7 @@ use App\Http\Middleware\EnsurePosIsActive;
 use App\Http\Middleware\EnsurePropertyAccess;
 use App\Http\Middleware\EnsurePropertyIsLive;
 use App\Http\Middleware\EnsureTransfersAreActive;
+use App\Http\Middleware\EnsureTransportationIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogoutDeactivatedUsers;
@@ -87,6 +88,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'facilities' => EnsureFacilitiesAreActive::class,
             'ai-assistant' => EnsureAiAssistantIsActive::class,
             'transfers' => EnsureTransfersAreActive::class,
+            'transportation' => EnsureTransportationIsActive::class,
             'accounting' => EnsureAccountingIsActive::class,
             'door-locks' => EnsureDoorLocksAreActive::class,
             'einvoicing' => EnsureEInvoicingIsActive::class,

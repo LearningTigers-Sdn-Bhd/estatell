@@ -4,10 +4,11 @@ namespace App\Http\Controllers\Boats;
 
 use App\Actions\Boats\MoveBoatTrips;
 use App\Actions\Boats\SetBoatTripTick;
+use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\BoatBoardTripsRequest;
 use App\Models\Property;
-use App\Models\UnitBoatTrip;
+use App\Models\UnitTransportLeg;
 use App\Services\Boats\SailingRefusals;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
@@ -15,7 +16,7 @@ use Inertia\Inertia;
 
 /**
  * The ticked rows of the Boats board: Move to, and the Arrived or Left tick. A trip of another property is a 404. See
- * docs/24-boats/05-boats-board.md#bulk-bar.
+ * docs/24-transportation/08-boat-trips-board.md#bulk-bar.
  */
 class BoatBoardTripController extends Controller
 {
@@ -67,11 +68,11 @@ class BoatBoardTripController extends Controller
 
     /**
      * @param  list<int>  $ids
-     * @return Collection<int, UnitBoatTrip>
+     * @return Collection<int, UnitTransportLeg>
      */
     private function trips(Property $property, array $ids): Collection
     {
-        $trips = UnitBoatTrip::query()->where('property_id', $property->id)->whereKey($ids)->orderBy('id')->get();
+        $trips = UnitTransportLeg::query()->ofMode(TransportMode::Boat)->where('property_id', $property->id)->whereKey($ids)->orderBy('id')->get();
 
         abort_unless($trips->count() === count($ids), 404);
 

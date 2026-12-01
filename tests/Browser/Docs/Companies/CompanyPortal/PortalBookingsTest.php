@@ -5,7 +5,7 @@ use App\Actions\Portal\RequestPortalCancellation;
 use App\Data\Portal\NewPortalBookingData;
 use App\Data\Portal\NewPortalGuestData;
 use App\Data\Portal\NewPortalLineData;
-use App\Features\Boats;
+use App\Features\Transportation;
 use App\Models\Company;
 use App\Models\CompanyUser;
 use App\Models\RatePlan;
@@ -137,7 +137,7 @@ test('a portal booking at the front desk', function () {
 });
 
 test('the boats dialog can cancel save and reopen without blocking the booking', function () {
-    Feature::for($this->property)->activate(Boats::class);
+    Feature::for($this->property)->activate(Transportation::class, ['boat']);
     $reservation = portalBookingsBook($this->company, $this->link, '2026-10-28', 2, 'BOAT-CLOSE', 'Boat Dialog Guest');
 
     $page = $this->open(route('portal.bookings.show', [$this->property->code, $reservation]))

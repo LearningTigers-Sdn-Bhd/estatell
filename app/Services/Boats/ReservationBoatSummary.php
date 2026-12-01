@@ -2,8 +2,8 @@
 
 namespace App\Services\Boats;
 
-use App\Enums\BoatDirection;
 use App\Enums\StayType;
+use App\Enums\TransportDirection;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -37,8 +37,8 @@ class ReservationBoatSummary
             }
 
             $summaries[$reservation->id] = [
-                'in' => $this->summarise($units, BoatDirection::In),
-                'out' => $this->summarise($units, BoatDirection::Out),
+                'in' => $this->summarise($units, TransportDirection::In),
+                'out' => $this->summarise($units, TransportDirection::Out),
             ];
         }
 
@@ -48,7 +48,7 @@ class ReservationBoatSummary
     /**
      * @param  EloquentCollection<int, ReservationUnit>  $units
      */
-    private function summarise(Collection $units, BoatDirection $direction): string
+    private function summarise(Collection $units, TransportDirection $direction): string
     {
         $labels = $units->map(fn (ReservationUnit $unit): string => $this->labels->forUnit($unit, $direction))->unique();
 

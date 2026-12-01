@@ -2,7 +2,6 @@
 
 namespace App\Services\Reservations;
 
-use App\Actions\Boats\BoatTripResult;
 use App\Actions\Folio\FolioStatusResult;
 use App\Actions\Folio\PostingResult;
 use App\Actions\FrontDesk\UnitStayResult;
@@ -143,39 +142,6 @@ class ReservationRefusals
             UnitPartyChangePreview::REFUSAL_NOTHING_CHANGED => __('The guests are the same as now.'),
             default => (string) array_values($this->unitErrors($code))[0],
         };
-    }
-
-    /**
-     * The errors of the boat trip Dialog, keyed by field. `unit_not_open` is shared with other Actions, so the boat
-     * trip messages stay here and do not change the shared list.
-     *
-     * @return array<string, string>
-     */
-    public function boatTripErrors(string $code, ?string $detail = null): array
-    {
-        [$field, $message] = match ($code) {
-            BoatTripResult::REFUSAL_BOATS_OFF => [self::FORM, __('Boats is not on for this property.')],
-            BoatTripResult::REFUSAL_UNIT_NOT_OPEN => [self::FORM, __('This unit cannot take a boat trip in its current status.')],
-            BoatTripResult::REFUSAL_DEPARTURE_NOT_FOUND => ['boat_departure_id', __('This boat is not available for this direction. Choose another.')],
-            BoatTripResult::REFUSAL_TIME_REQUIRED => ['time', __('Enter the time.')],
-            BoatTripResult::REFUSAL_DAY_USE => [self::FORM, __('Day use bookings have no boat trips.')],
-            BoatTripResult::REFUSAL_DEPARTURE_CANCELLED => ['boat_departure_id', $detail ?? __('This boat does not run on that date. Choose another.')],
-            BoatTripResult::REFUSAL_FARE_NOT_FOUND => ['boat_departure_id', __("This boat's fare is not available. Turn it on or change the departure's fare.")],
-            default => [self::FORM, __('This change was refused.')],
-        };
-
-        return [$field => $message];
-    }
-
-    /**
-     * The error of a refused batch of boat trips, on the form, naming the unit: "Double · 104: This unit cannot take a boat
-     * trip in its current status."
-     *
-     * @return array<string, string>
-     */
-    public function boatTripsErrors(string $code, string $unitLabel, ?string $detail = null): array
-    {
-        return [self::FORM => $unitLabel.': '.current($this->boatTripErrors($code, $detail))];
     }
 
     /**

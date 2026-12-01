@@ -6,9 +6,9 @@ use App\Enums\ChargingUnit;
 use App\Models\FolioLine;
 use App\Models\ReservationUnit;
 use App\Models\UnitAddOn;
-use App\Services\Boats\BoatFareAddOns;
 use App\Services\Catalogues\ChargeChildPrices;
 use App\Services\Catalogues\ChargeQuantityResolver;
+use App\Services\Transportation\LegChargeAddOns;
 use Brick\Math\BigDecimal;
 use Brick\Money\Money;
 use Carbon\CarbonImmutable;
@@ -21,7 +21,7 @@ use Carbon\CarbonImmutable;
  * - Fewer guests in any group: reverse the charged lines and charge the new party again.
  *
  * The price of each row comes from the charged row of the same age group, so a price the hotel typed is kept. A new
- * age group takes its child price of the charged adult amount. Boat fares are left out (`ResyncBoatFares`), and so are
+ * age group takes its child price of the charged adult amount. Boat fares are left out (`ResyncLegCharges`), and so are
  * per-guest-per-night items, whose charged nights are past. It writes nothing. See
  * docs/12-reservations/14-change-guests.md#charged-add-ons.
  */
@@ -30,7 +30,7 @@ class PostedAddOnAdjustments
     public function __construct(
         private ChargeChildPrices $childPrices,
         private ChargeQuantityResolver $quantityResolver,
-        private BoatFareAddOns $boatFareAddOns,
+        private LegChargeAddOns $legChargeAddOns,
     ) {}
 
     /**
@@ -39,7 +39,7 @@ class PostedAddOnAdjustments
      */
     public function plan(ReservationUnit $unit, int $adults, array $childAges, CarbonImmutable $businessDate): array
     {
-        $fareIds = $this->boatFareAddOns->idsFor($unit);
+        $fareIds = $this->legChargeAddOns->idsFor($unit);
         $posted = $unit->addOns()
             ->whereNotNull('folio_line_id')
             ->whereNotIn('id', $fareIds)

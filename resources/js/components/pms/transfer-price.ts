@@ -4,7 +4,7 @@ type Route = App.Data.Transfers.TransferRouteData;
 
 /**
  * What a transfer type adds on a route, for the second line of a Type option: "RM 35.00 · Airport shuttle", "No charge"
- * for In package, or "No price set: charge by hand". Used by the reservation Transfers tab and the booking form.
+ * for In package, or "No price set: charge by hand". Used by the reservation Transport tab and the booking form.
  */
 export function transferPrice(
     route: Route | undefined,
@@ -15,12 +15,12 @@ export function transferPrice(
         return undefined;
     }
 
-    if (mode === 'included') {
+    if (mode === 'included' || mode === 'own') {
         return 'No charge';
     }
 
     const amount =
-        mode === 'shared'
+        mode === 'per_person'
             ? route.sharedAmount
             : mode === 'private'
               ? route.privateAmount
@@ -28,5 +28,5 @@ export function transferPrice(
 
     return amount === null
         ? 'No price set: charge by hand'
-        : `${formatMoney(amount, currency)} · ${mode === 'shared' ? route.sharedChargeItemName : route.privateChargeItemName}`;
+        : `${formatMoney(amount, currency)} · ${mode === 'per_person' ? route.sharedChargeItemName : route.privateChargeItemName}`;
 }

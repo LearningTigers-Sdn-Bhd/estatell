@@ -2,7 +2,7 @@
 
 namespace App\Actions\Boats;
 
-use App\Models\BoatDeparture;
+use App\Models\TransportDeparture;
 
 class SyncBoatDepartureCrew
 {
@@ -12,7 +12,7 @@ class SyncBoatDepartureCrew
      *
      * @param  list<int>  $assistantIds
      */
-    public function __invoke(BoatDeparture $boatDeparture, ?int $inChargeId, array $assistantIds): void
+    public function __invoke(TransportDeparture $boatDeparture, ?int $inChargeId, array $assistantIds): void
     {
         $rows = [];
 

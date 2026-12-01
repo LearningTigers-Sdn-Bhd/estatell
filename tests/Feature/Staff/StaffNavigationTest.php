@@ -1,8 +1,8 @@
 <?php
 
 use App\Features\AiAssistant;
-use App\Features\Boats;
 use App\Features\Facilities;
+use App\Features\Transportation;
 use App\Models\BusinessDate;
 use App\Models\Property;
 use App\Models\PropertySetting;
@@ -93,7 +93,7 @@ test('front desk navigation puts house status and Boat Trips under rooms, reques
                 ->and(collect($guests['items'])->pluck('title')->all())->toBe(['Guests', 'Requests']);
         });
 
-    Feature::for($staff->property)->activate(Boats::class);
+    Feature::for($staff->property)->activate(Transportation::class, ['boat']);
 
     $this->actingAs($staff)
         ->get(route('dashboard', $code))
@@ -135,7 +135,7 @@ test('house status and Boat Trips keep front-desk navigation context and mark th
     $property = $staff->property;
     PropertySetting::factory()->for($property)->create();
     BusinessDate::factory()->create(['property_id' => $property->id, 'date' => '2026-10-20']);
-    Feature::for($property)->activate(Boats::class);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
     $code = $property->code;
 
     $this->actingAs($staff)
