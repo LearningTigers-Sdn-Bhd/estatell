@@ -38,6 +38,7 @@ The [Timeline View](../18-front-desk/03-stay-view.md#timeline-view-screen) gets 
 - **Available** counts rooms only.
 - The server sends `facilities` (`FacilityTimelineRowData`, null when the feature is off) and `facilityCells` (`FacilityDayCellData`, only for dates with a live booking; a date with none is 0 booked). Both come from `FacilityTimeline`, a Service in this module. The Timeline only draws them, so the stay view module does not read `facility_bookings`.
 - Room View is not changed.
+- Planned 2026-12-01: the section splits into **Activities** and **Facilities**. See [Activities and facilities](07-activities.md#timeline-view).
 
 ## Facility day peek
 
@@ -123,6 +124,7 @@ Date         Time          Facility     Guest / event          Room / no.      Q
 - **Filters**: a date range (up to 31 days; Today, Tomorrow, Next 7 days, This week, Next week), facilities and statuses (both multi-select). In the URL they are comma lists: `?facilities=3,5&statuses=tentative,confirmed`. No statuses means Tentative and Confirmed; Cancelled shows only when picked. Unknown values are dropped.
 - **Order**: date, facility (settings order), start time. The rows keep this order, so the headers do not sort.
 - **Sections**: one for each facility, date and time (this covers sessions and facilities without sessions). The subtotal is the quantity of the Tentative and Confirmed bookings against the capacity ("17 / 20 people", "1 / 1 item"), in warning colour when over. A picked Cancelled booking shows but does not count.
+- Planned 2026-12-01: a **Kind** filter. See [Activities and facilities](07-activities.md#facility-bookings-report).
 - `ReportKey::FacilityBookings` (`facility-bookings`, Landscape, icon `tent`), `FacilityBookingsReport`, `FacilityBookingRow`, `reports.facility-bookings`. The PDF and the spreadsheet use the standard export routes.
 
 ## Report changes

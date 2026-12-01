@@ -61,6 +61,8 @@ A Person facility can also be booked **privately**: one group takes the whole fa
 
 Settings sidebar, **Property** group, after Boats: **Facilities** (icon `tent`). Only when the feature is on and the user has `settings.manage`. A Settings page with one table.
 
+**Split planned 2026-12-01:** this page will list only `kind = facility`. Activities move to their own page, Settings › Activities, with the same Sheet and facility page. See [Activities and facilities](07-activities.md).
+
 ```
 Facilities                                                    [+ Add facility]
 Halls, equipment and activities guests can book.

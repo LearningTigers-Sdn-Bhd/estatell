@@ -8,12 +8,12 @@ An activity session (River Safari 06:00, Night Walk 20:00) needs a guide and, on
 
 ## Decided
 
-| #   | Decision                                                                                                                                                                                   |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Guides and boats are lists of the Facilities module (Settings › Facilities), not the island Boats module's boats and crew. Activities work without the Boats feature (decided 2026-11-25). |
-| 2   | The pick belongs to a **slot**: one facility on one date at one time. All the bookings of a session share its guide and boat.                                                              |
-| 3   | One guide and one boat per slot. A second boat for a big group is a second session.                                                                                                        |
-| 4   | A boat's seats only warn. The facility's How many stays the limit of the clash check.                                                                                                      |
+| #   | Decision                                                                                                                                                                                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Guides and boats are lists of the Facilities module (Settings › Facilities), not the island Boats module's boats and crew. Activities work without the Boats feature (decided 2026-11-25). From 2026-12-01 they move to Settings › Activities: see [Activities and facilities](07-activities.md). |
+| 2   | The pick belongs to a **slot**: one facility on one date at one time. All the bookings of a session share its guide and boat.                                                                                                                                                                     |
+| 3   | One guide and one boat per slot. A second boat for a big group is a second session.                                                                                                                                                                                                               |
+| 4   | A boat's seats only warn. The facility's How many stays the limit of the clash check.                                                                                                                                                                                                             |
 
 ## Data model
 
@@ -46,7 +46,7 @@ Time         Activity                   Booked         Guide          Boat
 20:00–22:00  Night Walk  Other time      4 / 20 people [Rosli ▾]      [Not set ▾]                 ☑
 ```
 
-- **Rows** (`ActivityRunSheet`): every session of each available Person facility, and every other time a Tentative or Confirmed booking of a Person facility takes ("Other time"). By facility order, then start time. Item facilities (halls, kayaks) are left out.
+- **Rows** (`ActivityRunSheet`): every session of each available Person facility (planned: `kind = activity`, see [Activities and facilities](07-activities.md#front-desk--activities)), and every other time a Tentative or Confirmed booking of a Person facility takes ("Other time"). By facility order, then start time. Item facilities (halls, kayaks) are left out.
 - **Booked** sums the Tentative and Confirmed quantities against How many, in `warning` when over. When the boat's seats are fewer than the people booked, "Boat seats 10" shows in `warning` under it.
 - **Guide** and **Boat** are Selects with **Not set**, the available guides or boats, and the current pick if it was turned off since. A change saves at once with an optimistic update (`AssignFacilitySlotCrew`).
 - The list icon opens the [Facility bookings report](05-timeline-and-report.md#facility-bookings-report) for that facility and date. That report is the participant list: each section heading ends with "Guide: Jamil · Boat: Kingfisher" when set, on screen and in the PDF, and the Dietary remarks column is on by default.
