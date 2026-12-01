@@ -510,6 +510,7 @@ accountName: string,
 accountNumber: string,
 swiftCode: string | null,
 active: boolean,
+openProofs: number,
 };
 export type ChargeItemChildPriceData = {
 ageGroupId: number,

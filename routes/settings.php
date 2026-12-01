@@ -287,6 +287,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::post('/', [BankAccountController::class, 'store'])->name('store');
         Route::put('order', [BankAccountController::class, 'reorder'])->name('reorder');
         Route::put('{bankAccount}', [BankAccountController::class, 'update'])->name('update');
+        Route::delete('{bankAccount}', [BankAccountController::class, 'destroy'])->name('destroy');
     });
 
     Route::prefix('taxes')->name('taxes.')->middleware('can:'.PermissionEnum::SettingsManage->value)->scopeBindings()->group(function () {

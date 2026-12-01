@@ -179,7 +179,10 @@ export function BookingSourceTable({
                                             >
                                                 <MoreHorizontal />
                                             </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
+                                            <DropdownMenuContent
+                                                align="end"
+                                                className="w-auto"
+                                            >
                                                 <DropdownMenuItem
                                                     onClick={() =>
                                                         onEdit(source)
@@ -189,18 +192,30 @@ export function BookingSourceTable({
                                                     Edit
                                                 </DropdownMenuItem>
                                                 {!source.isSystem && (
-                                                    <DropdownMenuItem
-                                                        variant="destructive"
-                                                        disabled={
-                                                            source.openCount > 0
-                                                        }
-                                                        onClick={() =>
-                                                            onDelete(source)
-                                                        }
-                                                    >
-                                                        <Trash2 />
-                                                        Delete
-                                                    </DropdownMenuItem>
+                                                    <>
+                                                        <DropdownMenuItem
+                                                            variant="destructive"
+                                                            disabled={
+                                                                source.openCount >
+                                                                0
+                                                            }
+                                                            onClick={() =>
+                                                                onDelete(source)
+                                                            }
+                                                        >
+                                                            <Trash2 />
+                                                            Delete
+                                                        </DropdownMenuItem>
+                                                        {source.openCount >
+                                                            0 && (
+                                                            <p className="w-64 px-1.5 py-1 text-xs text-muted-foreground">
+                                                                Open bookings
+                                                                use this source.
+                                                                Turn it off
+                                                                instead.
+                                                            </p>
+                                                        )}
+                                                    </>
                                                 )}
                                             </DropdownMenuContent>
                                         </DropdownMenu>

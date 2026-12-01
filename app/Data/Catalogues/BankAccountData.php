@@ -15,9 +15,13 @@ class BankAccountData extends Data
         public string $accountNumber,
         public ?string $swiftCode,
         public bool $active,
+        public int $openProofs = 0,
     ) {}
 
-    public static function fromModel(PropertyBankAccount $bankAccount): self
+    /**
+     * `openProofs` counts the Submitted proofs that name the account. They block Delete.
+     */
+    public static function fromModel(PropertyBankAccount $bankAccount, int $openProofs = 0): self
     {
         return new self(
             id: $bankAccount->id,
@@ -26,6 +30,7 @@ class BankAccountData extends Data
             accountNumber: $bankAccount->account_number,
             swiftCode: $bankAccount->swift_code,
             active: $bankAccount->active,
+            openProofs: $openProofs,
         );
     }
 }

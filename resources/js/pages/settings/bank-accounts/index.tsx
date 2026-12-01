@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Form, Head, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/pms/page-header';
@@ -7,6 +7,15 @@ import {
     bankAccountFormValues,
 } from '@/components/pms/settings/bank-account-form';
 import { BankAccountTable } from '@/components/pms/settings/bank-account-table';
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
     Sheet,
@@ -15,7 +24,13 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import { index, reorder, update } from '@/routes/settings/bank-accounts';
+import { Spinner } from '@/components/ui/spinner';
+import {
+    destroy,
+    index,
+    reorder,
+    update,
+} from '@/routes/settings/bank-accounts';
 
 type BankAccount = App.Data.Catalogues.BankAccountData;
 
@@ -28,6 +43,7 @@ export default function BankAccountsIndex({
         undefined,
     );
     const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
+    const [deleting, setDeleting] = useState<BankAccount | null>(null);
     const sorted = [...bankAccounts].sort(
         (first, second) => Number(second.active) - Number(first.active),
     );
@@ -99,6 +115,7 @@ export default function BankAccountsIndex({
                 <BankAccountTable
                     bankAccounts={sorted}
                     onEdit={setEditing}
+                    onDelete={setDeleting}
                     onMove={move}
                     onToggleActive={toggleActive}
                     togglingIds={togglingIds}
@@ -129,6 +146,57 @@ export default function BankAccountsIndex({
                     )}
                 </SheetContent>
             </Sheet>
+
+            <AlertDialog
+                open={deleting !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDeleting(null);
+                    }
+                }}
+            >
+                <AlertDialogContent>
+                    {deleting && (
+                        <Form
+                            {...destroy.form({ bankAccount: deleting.id })}
+                            options={{ preserveScroll: true }}
+                            onSuccess={() => setDeleting(null)}
+                        >
+                            {({ processing }) => (
+                                <>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>
+                                            Delete {deleting.bankName}{' '}
+                                            {deleting.accountNumber}?
+                                        </AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            It leaves this list, the portal and
+                                            printed documents. Payment proofs
+                                            that name it keep it.
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>
+                                            Cancel
+                                        </AlertDialogCancel>
+                                        <Button
+                                            type="submit"
+                                            variant="destructive"
+                                            disabled={processing}
+                                            focusableWhenDisabled
+                                        >
+                                            {processing && (
+                                                <Spinner data-icon="inline-start" />
+                                            )}
+                                            Delete bank account
+                                        </Button>
+                                    </AlertDialogFooter>
+                                </>
+                            )}
+                        </Form>
+                    )}
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     );
 }

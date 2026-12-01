@@ -9,14 +9,15 @@ The bank accounts a property takes transfers into. Companies see them in the por
 ```
 property_bank_accounts   id, property_id (FK), bank_name (varchar 100), account_name (varchar 150),
                          account_number (varchar 34), swift_code (varchar 11, nullable),
-                         position, active (default true), timestamps
-                         UNIQUE (property_id, account_number)
+                         position, active (default true), timestamps, deleted_at
+                         UNIQUE (property_id, account_number) WHERE deleted_at IS NULL
                          CHECK swift_code IS NULL OR char_length(swift_code) IN (8, 11)
 payment_proofs           + bank_account_id (nullable, FK property_bank_accounts, restrict)
 ```
 
 - The text fields are trimmed. `account_number` keeps the spaces staff type ("5123 4567 8901"), and the unique check compares it as saved. `swift_code` is saved in upper case; an empty one is stored as null.
-- Accounts are never deleted. A proof keeps the account it names. Turning an account off hides it everywhere below.
+- An account is turned off, or soft deleted ([Soft delete](../soft-delete.md)). A proof keeps the account it names either way (`PaymentProof::bankAccount()` includes deleted rows). Turning an account off hides it everywhere below; deleting it also removes it from Settings and frees its number.
+- **Delete** is off while a Submitted proof (sent, not yet accepted or rejected) names the account (`BankAccountUsage`). The menu says why. `DeleteBankAccount` logs `bank_account.deleted`.
 - `SeedPropertyDefaults` adds no accounts. A new property has none until staff add one.
 
 ## Rules
@@ -45,13 +46,14 @@ Bank accounts                                                     [+ Add account
 Agents see available accounts in the portal.
 
 Available  Bank        Account name              Number · SWIFT
-  [on]     Maybank     Sand Bay Resort Sdn Bhd   5123 4567 8901 · MBBEMYKL   ↑ ↓  Edit
-  [on]     CIMB Bank   Sand Bay Resort Sdn Bhd   8001 2233 44 · CIBBMYKL     ↑ ↓  Edit
-  [off]    RHB Bank    Sand Bay Resort Sdn Bhd   2140 5566 7788        Inactive   Edit
+  [on]     Maybank     Sand Bay Resort Sdn Bhd   5123 4567 8901 · MBBEMYKL   ↑ ↓  ⋯
+  [on]     CIMB Bank   Sand Bay Resort Sdn Bhd   8001 2233 44 · CIBBMYKL     ↑ ↓  ⋯
+  [off]    RHB Bank    Sand Bay Resort Sdn Bhd   2140 5566 7788        Inactive   ⋯
 ```
 
 - **Available** is a Switch in the first column and saves at once.
 - Up and down arrow buttons move available accounts.
+- The ⋯ menu has **Edit** and **Delete**. Delete opens an AlertDialog. A disabled Delete shows the reason under it.
 - **Add account** and **Edit** open a Sheet: Bank name, Account name, Account number, SWIFT code (optional, "For agents paying from abroad").
 - An empty list keeps the table header and shows "No bank accounts yet. Add the accounts companies transfer to." in one row, like Boat fares.
 

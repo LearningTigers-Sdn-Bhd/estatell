@@ -91,10 +91,14 @@ class PaymentProof extends Model implements HasMedia
         return $this->belongsTo(User::class, 'uploaded_by');
     }
 
-    /** @return BelongsTo<PropertyBankAccount, $this> */
+    /**
+     * The account the company paid into, deleted or not: a deleted account stays on its proofs.
+     *
+     * @return BelongsTo<PropertyBankAccount, $this>
+     */
     public function bankAccount(): BelongsTo
     {
-        return $this->belongsTo(PropertyBankAccount::class, 'bank_account_id');
+        return $this->belongsTo(PropertyBankAccount::class, 'bank_account_id')->withTrashed();
     }
 
     /** @return BelongsTo<Payment, $this> */

@@ -1,7 +1,20 @@
-import { ArrowDown, ArrowUp, Banknote } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    Banknote,
+    MoreHorizontal,
+    Pencil,
+    Trash2,
+} from 'lucide-react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Switch } from '@/components/ui/switch';
 import {
     Table,
@@ -14,16 +27,19 @@ import {
 
 type BankAccount = App.Data.Catalogues.BankAccountData;
 
-/** The bank account list: the Available switch first, arrows for the available accounts, then Edit. */
+/** The bank account list: the Available switch first, arrows for the available accounts, then a ⋯ menu with Edit and Delete. */
 export function BankAccountTable({
     bankAccounts,
     onEdit,
+    onDelete,
     onMove,
     onToggleActive,
     togglingIds,
 }: {
     bankAccounts: BankAccount[];
     onEdit: (bankAccount: BankAccount) => void;
+    /** Opens the delete confirm. Off while a Submitted proof names the account. */
+    onDelete: (bankAccount: BankAccount) => void;
     onMove: (from: number, to: number) => void;
     onToggleActive: (bankAccount: BankAccount, active: boolean) => void;
     togglingIds: Set<number>;
@@ -145,13 +161,55 @@ export function BankAccountTable({
                                                 Inactive
                                             </Badge>
                                         )}
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => onEdit(bankAccount)}
-                                        >
-                                            Edit
-                                        </Button>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger
+                                                render={
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        aria-label={`Actions for ${bankAccount.bankName}`}
+                                                    />
+                                                }
+                                            >
+                                                <MoreHorizontal />
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent
+                                                align="end"
+                                                className="w-auto"
+                                            >
+                                                <DropdownMenuItem
+                                                    onClick={() =>
+                                                        onEdit(bankAccount)
+                                                    }
+                                                >
+                                                    <Pencil />
+                                                    Edit
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem
+                                                    variant="destructive"
+                                                    disabled={
+                                                        bankAccount.openProofs >
+                                                        0
+                                                    }
+                                                    onClick={() =>
+                                                        onDelete(bankAccount)
+                                                    }
+                                                >
+                                                    <Trash2 />
+                                                    Delete
+                                                </DropdownMenuItem>
+                                                {bankAccount.openProofs > 0 && (
+                                                    <p className="w-64 px-1.5 py-1 text-xs text-muted-foreground">
+                                                        A payment proof waiting
+                                                        for review names this
+                                                        account. Accept or
+                                                        reject it first, or turn
+                                                        the account off.
+                                                    </p>
+                                                )}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
                                     </div>
                                 </TableCell>
                             </TableRow>

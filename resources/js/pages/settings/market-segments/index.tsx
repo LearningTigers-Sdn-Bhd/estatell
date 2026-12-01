@@ -156,7 +156,10 @@ export default function MarketSegmentsIndex({
                                                 >
                                                     <MoreHorizontal />
                                                 </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
+                                                <DropdownMenuContent
+                                                    align="end"
+                                                    className="w-auto"
+                                                >
                                                     <DropdownMenuItem
                                                         onClick={() =>
                                                             setEditing(segment)
@@ -178,6 +181,14 @@ export default function MarketSegmentsIndex({
                                                         <Trash2 />
                                                         Delete
                                                     </DropdownMenuItem>
+                                                    {segment.openBookings >
+                                                        0 && (
+                                                        <p className="w-64 px-1.5 py-1 text-xs text-muted-foreground">
+                                                            Open bookings use
+                                                            this segment. Turn
+                                                            it off instead.
+                                                        </p>
+                                                    )}
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         </div>
