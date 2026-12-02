@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\DefaultRoleEnum;
+use App\Enums\DocumentDetailLevel;
 use App\Models\Property;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -41,7 +42,7 @@ test('staff save the invoice switches, the booking summary keeps its own, and on
 
     expect($settings->nightly_breakdown)->toBeTrue()
         ->and($settings->show_signature_lines)->toBeTrue()
-        ->and($property->bookingSummarySetting->refresh()->nightly_breakdown)->toBeFalse()
+        ->and($property->bookingSummarySetting->refresh()->detail_level)->toBe(DocumentDetailLevel::Standard)
         ->and(Activity::query()->where('event', 'print_settings.updated')->sole()->properties['changed'])->toBe(['nightly_breakdown', 'show_signature_lines']);
 
     $this->actingAs($owner)->put(printSettingsUrl($property, 'invoices'), invoiceSwitches(['nightly_breakdown' => true, 'show_signature_lines' => true]))->assertSessionHasNoErrors();

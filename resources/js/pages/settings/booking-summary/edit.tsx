@@ -35,9 +35,9 @@ import {
 
 type Settings = App.Data.Property.BookingSummarySettingsData;
 type Tab = 'general' | 'details';
-type SwitchKey = Exclude<keyof Settings, 'title'>;
-/** A title from `BookingSummaryTitle::options()`. */
-type TitleOption = EnumOption & { description: string };
+type SwitchKey = Exclude<keyof Settings, 'title' | 'detailLevel'>;
+/** An option from `BookingSummaryTitle::options()` or `DocumentDetailLevel::options()`. */
+type ChoiceOption = EnumOption & { description: string };
 
 const billToSwitches: DocumentSwitchOption<SwitchKey>[] = [
     {
@@ -77,11 +77,6 @@ const lineSwitches: DocumentSwitchOption<SwitchKey>[] = [
             'Groups charges under the room and guest. Off: one list by date with a Room column.',
     },
     {
-        key: 'nightlyBreakdown',
-        label: 'Nightly breakdown',
-        description: 'One row per night instead of "3 nights × 250.00".',
-    },
-    {
         key: 'taxBreakdown',
         label: 'Tax breakdown',
         description: 'Shows each tax on its own line instead of one tax total.',
@@ -100,12 +95,7 @@ const tabSwitches: Record<Tab, SwitchKey[]> = {
         'showCancellationPolicy',
         'showPaymentDetails',
     ],
-    details: [
-        'showUnitOnLines',
-        'nightlyBreakdown',
-        'taxBreakdown',
-        'showAmountInWords',
-    ],
+    details: ['showUnitOnLines', 'taxBreakdown', 'showAmountInWords'],
 };
 
 const snake = (key: string) =>
@@ -115,7 +105,9 @@ const snake = (key: string) =>
 const request = (tab: Tab) => (value: Settings) => ({
     url: update.url(),
     data: {
-        ...(tab === 'general' ? { title: value.title } : {}),
+        ...(tab === 'general'
+            ? { title: value.title }
+            : { detail_level: value.detailLevel }),
         ...Object.fromEntries(
             tabSwitches[tab].map((key) => [snake(key), value[key]]),
         ),
@@ -169,6 +161,7 @@ export default function BookingSummarySettings({
     bankAccounts,
     fonts,
     titles,
+    detailLevels,
 }: {
     tab: Tab;
     settings: Settings;
@@ -177,7 +170,8 @@ export default function BookingSummarySettings({
     bankAccounts: string[];
     fonts: FontStyleOption[];
     /** Both tabs: the preview prints the chosen title. */
-    titles: TitleOption[];
+    titles: ChoiceOption[];
+    detailLevels: ChoiceOption[];
 }) {
     const form = useAutoSave(settings, request(tab));
     const toggle = (key: SwitchKey, checked: boolean) =>
@@ -185,6 +179,15 @@ export default function BookingSummarySettings({
     const titleLabel =
         titles.find((option) => option.value === form.value.title)?.label ??
         'Booking summary';
+    const isSummary = form.value.detailLevel === 'summary';
+    const detailSwitches = lineSwitches.map((option) =>
+        option.key === 'showUnitOnLines' && isSummary
+            ? {
+                  ...option,
+                  disabledReason: 'Summary always prints one row per room.',
+              }
+            : option,
+    );
 
     return (
         <>
@@ -215,7 +218,13 @@ export default function BookingSummarySettings({
                                 <DocumentSamplePreview
                                     title={titleLabel}
                                     look={print}
-                                    settings={form.value}
+                                    settings={{
+                                        ...form.value,
+                                        nightlyBreakdown:
+                                            form.value.detailLevel ===
+                                            'detailed',
+                                        oneRowPerUnit: isSummary,
+                                    }}
                                     fonts={fonts}
                                     propertyName={propertyName}
                                     showCancellationPolicy={
@@ -266,40 +275,17 @@ export default function BookingSummarySettings({
                                             under the title. The print menu and
                                             the file name follow it.
                                         </FieldDescription>
-                                        <RadioGroup
+                                        <ChoiceCards
+                                            name="title"
+                                            options={titles}
                                             value={form.value.title}
-                                            onValueChange={(title) =>
+                                            onChange={(title) =>
                                                 form.change({
                                                     ...form.value,
                                                     title: title as Settings['title'],
                                                 })
                                             }
-                                            className="grid gap-3 sm:grid-cols-3"
-                                        >
-                                            {titles.map((option) => (
-                                                <FieldLabel
-                                                    key={option.value}
-                                                    htmlFor={`title-${option.value}`}
-                                                >
-                                                    <Field orientation="horizontal">
-                                                        <RadioGroupItem
-                                                            id={`title-${option.value}`}
-                                                            value={option.value}
-                                                        />
-                                                        <FieldContent>
-                                                            <FieldTitle>
-                                                                {option.label}
-                                                            </FieldTitle>
-                                                            <FieldDescription>
-                                                                {
-                                                                    option.description
-                                                                }
-                                                            </FieldDescription>
-                                                        </FieldContent>
-                                                    </Field>
-                                                </FieldLabel>
-                                            ))}
-                                        </RadioGroup>
+                                        />
                                     </FieldSet>
                                     <DocumentSwitchList
                                         legend="Bill to"
@@ -319,18 +305,83 @@ export default function BookingSummarySettings({
                                     />
                                 </div>
                             ) : (
-                                <DocumentSwitchList
-                                    legend="Lines"
-                                    options={lineSwitches}
-                                    value={form.value}
-                                    onToggle={toggle}
-                                />
+                                <div className="flex flex-col gap-6">
+                                    <FieldSet>
+                                        <FieldLegend variant="label">
+                                            Detail level
+                                        </FieldLegend>
+                                        <FieldDescription>
+                                            How much each room's charges are
+                                            broken down. The taxes and the total
+                                            stay the same.
+                                        </FieldDescription>
+                                        <ChoiceCards
+                                            name="detail-level"
+                                            options={detailLevels}
+                                            value={form.value.detailLevel}
+                                            onChange={(detailLevel) =>
+                                                form.change({
+                                                    ...form.value,
+                                                    detailLevel:
+                                                        detailLevel as Settings['detailLevel'],
+                                                })
+                                            }
+                                        />
+                                    </FieldSet>
+                                    <DocumentSwitchList
+                                        legend="Lines"
+                                        options={detailSwitches}
+                                        value={form.value}
+                                        onToggle={toggle}
+                                    />
+                                </div>
                             )}
                         </section>
                     </Workspace>
                 </TabLinks>
             </div>
         </>
+    );
+}
+
+/** Radio cards in a row: a label and a description each. Every change saves by itself. */
+function ChoiceCards({
+    name,
+    options,
+    value,
+    onChange,
+}: {
+    name: string;
+    options: ChoiceOption[];
+    value: string;
+    onChange: (value: string) => void;
+}) {
+    return (
+        <RadioGroup
+            value={value}
+            onValueChange={(next) => onChange(next as string)}
+            className="grid gap-3 sm:grid-cols-3"
+        >
+            {options.map((option) => (
+                <FieldLabel
+                    key={option.value}
+                    htmlFor={`${name}-${option.value}`}
+                >
+                    <Field orientation="horizontal">
+                        <RadioGroupItem
+                            id={`${name}-${option.value}`}
+                            value={option.value}
+                        />
+                        <FieldContent>
+                            <FieldTitle>{option.label}</FieldTitle>
+                            <FieldDescription>
+                                {option.description}
+                            </FieldDescription>
+                        </FieldContent>
+                    </Field>
+                </FieldLabel>
+            ))}
+        </RadioGroup>
     );
 }
 

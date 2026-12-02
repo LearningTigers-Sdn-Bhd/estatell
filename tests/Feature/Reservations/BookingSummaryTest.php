@@ -494,11 +494,27 @@ test('the booking summary reads its own switches, not the invoice ones', functio
         ->and($summary->lines->taxBreakdown)->toBeTrue()
         ->and($summary->balanceInWords)->toBeNull();
 
-    $setup['property']->bookingSummarySetting->forceFill(['nightly_breakdown' => true, 'tax_breakdown' => false])->save();
+    $setup['property']->bookingSummarySetting->forceFill(['detail_level' => 'detailed', 'tax_breakdown' => false])->save();
     $summary = bsSummary($setup);
 
     expect($summary->lines->groups[0]->rows)->toHaveCount(3)
         ->and($summary->lines->taxBreakdown)->toBeFalse();
+});
+
+test('the Summary level prints one row per unit with its room type and nights', function () {
+    $setup = bsSetup();
+    $unit = bsUnit($setup['reservation'], 3, '100.00', '103', true);
+    app(CreateFolio::class)($setup['reservation'], $unit);
+    bsCharge($setup, $unit, '40.00', 'Laundry');
+    $setup['property']->bookingSummarySetting->forceFill(['detail_level' => 'summary'])->save();
+    $summary = bsSummary($setup);
+    $row = $summary->lines->groups[0]->rows[0];
+
+    expect($summary->lines->groups)->toHaveCount(1)
+        ->and($summary->lines->groups[0]->heading)->toBeNull()
+        ->and($summary->lines->groups[0]->rows)->toHaveCount(1)
+        ->and($row->text())->toBe('Room 103 · '.$unit->roomType->name.' · 3 nights')
+        ->and($row->amount)->toBe('340.00');
 });
 
 test('a balance below zero is a credit', function () {

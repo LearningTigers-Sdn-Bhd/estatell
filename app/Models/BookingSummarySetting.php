@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\BookingSummaryTitle;
+use App\Enums\DocumentDetailLevel;
 use Database\Factories\BookingSummarySettingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $property_id
  * @property BookingSummaryTitle $title
  * @property bool $show_unit_on_lines
- * @property bool $nightly_breakdown
+ * @property DocumentDetailLevel $detail_level
  * @property bool $tax_breakdown
  * @property bool $show_amount_in_words
  * @property bool $show_cancellation_policy
@@ -26,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $show_company_tax_numbers
  */
 #[Fillable([
-    'title', 'show_unit_on_lines', 'nightly_breakdown', 'tax_breakdown', 'show_amount_in_words', 'show_cancellation_policy',
+    'title', 'detail_level', 'show_unit_on_lines', 'tax_breakdown', 'show_amount_in_words', 'show_cancellation_policy',
     'show_payment_details', 'show_bill_to_address', 'show_company_tax_numbers',
 ])]
 class BookingSummarySetting extends Model
@@ -41,8 +42,8 @@ class BookingSummarySetting extends Model
     {
         return [
             'title' => BookingSummaryTitle::class,
+            'detail_level' => DocumentDetailLevel::class,
             'show_unit_on_lines' => 'boolean',
-            'nightly_breakdown' => 'boolean',
             'tax_breakdown' => 'boolean',
             'show_amount_in_words' => 'boolean',
             'show_cancellation_policy' => 'boolean',

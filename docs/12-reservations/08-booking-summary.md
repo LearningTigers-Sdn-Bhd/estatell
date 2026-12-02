@@ -208,24 +208,29 @@ booking_summary_settings      one row per property
   timestamps
 ```
 
-- **Built so far** (`feat(settings): split document settings into their own pages`): the table with `show_unit_on_lines`, `nightly_breakdown`, `tax_breakdown`, `show_amount_in_words`, `show_cancellation_policy` and `show_payment_details`, all copied from `print_settings` by the migration (`show_payment_details` on for everyone). Until the detail level item, the Details tab has a **Nightly breakdown** switch in place of the level. `title` came with the title item, `show_bill_to_address` and `show_company_tax_numbers` with the bill-to item, and `detail_level` comes with its item.
+- **Built so far** (`feat(settings): split document settings into their own pages`): the table with `show_unit_on_lines`, `nightly_breakdown`, `tax_breakdown`, `show_amount_in_words`, `show_cancellation_policy` and `show_payment_details`, all copied from `print_settings` by the migration (`show_payment_details` on for everyone). `title` came with the title item, `show_bill_to_address` and `show_company_tax_numbers` with the bill-to item, and `detail_level` with its item, which drops `nightly_breakdown`.
 - `BookingSummaryTitle`: BookingSummary, ProformaInvoice, ReservationSummary, with `label()`.
 - `DocumentDetailLevel`: Summary, Standard, Detailed, with `label()` and `description()`.
-- A migration creates the row for every property from its `print_settings`: `detail_level` is Detailed when `nightly_breakdown` was on, else Standard; the other switches copy across. So every booking summary prints as before. `SeedPropertyDefaults` and `PropertyFactory` create it.
+- A migration created the row for every property from its `print_settings`, and the detail level migration set `detail_level` to Detailed where `nightly_breakdown` was on, else Standard, then dropped `nightly_breakdown`. So every booking summary prints as before. `detail_level` has a CHECK on the three values. `SeedPropertyDefaults` and `PropertyFactory` create it.
 - `show_cancellation_policy` leaves `print_settings`: only the booking summary used it.
 
 ### Detail level
 
 The grouper reads a `DocumentLineOptions` (unit on lines, nightly breakdown, tax breakdown, one row per unit) instead of `PrintSetting`, so the booking summary and the invoices can pass different options.
 
-| Level             | Charge rows                                                                                                                                  |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Summary           | One row per unit: "Deluxe King · 3 nights" with its date range and the sum of its charges and discounts, before tax. "Other charges" one row |
-| Standard, default | Grouped by unit, equal room nights merged ("Room, 3 nights × 250.00"), every other charge its own row                                        |
-| Detailed          | Grouped by unit, one row per night                                                                                                           |
+| Level             | Charge rows                                                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Summary           | One row per unit: "Room 103 · Deluxe King · 3 nights" with its date range and the sum of its charges and discounts, before tax. "Other charges" one row |
+| Standard, default | Grouped by unit, equal room nights merged ("Room, 3 nights × 250.00"), every other charge its own row                                                   |
+| Detailed          | Grouped by unit, one row per night                                                                                                                      |
 
 - The taxes print under the rows at every level, per tax or as one "Tax" total by **Tax breakdown**.
 - Total and Balance due are the same at every level: only the rows change.
+- Built 2026-12-03. The Details tab shows the three levels as radio cards (`DocumentDetailLevel::options()`), like the Title cards. **Room and guest on lines** is disabled at Summary, and its saved value stays.
+- **Summary row text**: the room (when one is assigned) and the room type, then the nights, for example "Room 103 · Deluxe King · 3 nights", or "Deluxe King · 3 nights" before a room is assigned. Two units of one type stay apart this way. A unit that is not live keeps its status, for example "Deluxe King (Cancelled)". The nights are the unit's nightly dates; a unit with none (a fee only) prints no nights.
+- **Other charges** prints only when a line has no unit. It has no nights.
+- `DocumentLineOptions::forBookingSummary()` maps the level: Summary sets `oneRowPerUnit`, Detailed sets `nightlyBreakdown`. `FolioDocumentRows::places()` adds the `summary` text, which reaches the grouper as `DocumentRow::$unitSummary`.
+- **Events**: an event has no units, so Summary would print one Other charges row. The [event booking summary](../33-facilities/03-events-and-event-folios.md#booking-summary) prints as Standard at Summary (`DocumentLineOptions::forEventBookingSummary()`); Detailed still breaks down nightly lines.
 
 ## Route and entry
 

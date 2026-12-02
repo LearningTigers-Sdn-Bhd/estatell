@@ -20,6 +20,8 @@ final readonly class DocumentRow
      *                             name when no room is assigned yet. Null for a line with no unit.
      * @param  int|null  $lineId  The folio line id, null for a Scheduled row.
      * @param  int|null  $reversalOfId  The line this row reverses.
+     * @param  string|null  $unitSummary  The unit's row at the Summary detail level, without the nights: "Room 103 · Deluxe King",
+     *                                    or "Deluxe King" when no room is assigned yet.
      * @param  string|null  $taxNumber  On a tax row, the registration number of its tax as the letterhead prints it ("SST W10-1808-32000123"). Null when the tax has none or the document prints none.
      */
     public function __construct(
@@ -36,5 +38,6 @@ final readonly class DocumentRow
         public bool $nightly = false,
         public ?string $room = null,
         public ?string $taxNumber = null,
+        public ?string $unitSummary = null,
     ) {}
 }

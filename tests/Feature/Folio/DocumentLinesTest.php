@@ -206,3 +206,28 @@ test('with the tax breakdown off the one Tax line holds every distinct number', 
         ->and($groups->taxes[0]->amount)->toBe('34.00')
         ->and($groups->taxes[0]->numbers)->toBe(['SST W10-1', 'TTX 77']);
 });
+
+test('the Summary level prints one row per unit before tax and one Other charges row', function () {
+    $discount = documentRow(TransactionKind::Adjustment, 'Promo', '2026-10-13', '-50.00', 1);
+    $groups = app(DocumentLines::class)->group([
+        new DocumentRow(TransactionKind::Charge, 'Room', CarbonImmutable::parse('2026-10-12'), 1, '250.00', '250.00', 1, 'Unit 1', nightly: true, unitSummary: 'Room 103 · Deluxe King'),
+        new DocumentRow(TransactionKind::Charge, 'Room', CarbonImmutable::parse('2026-10-13'), 1, '250.00', '250.00', 1, 'Unit 1', nightly: true, unitSummary: 'Room 103 · Deluxe King'),
+        new DocumentRow(TransactionKind::Charge, 'Breakfast', CarbonImmutable::parse('2026-10-13'), 1, '30.00', '30.00', 1, 'Unit 1', nightly: true, unitSummary: 'Room 103 · Deluxe King'),
+        new DocumentRow(TransactionKind::Charge, 'Island trip', CarbonImmutable::parse('2026-10-14'), 1, '360.00', '360.00', 1, 'Unit 1', unitSummary: 'Room 103 · Deluxe King'),
+        $discount,
+        room('2026-10-12', '200.00', unit: 2),
+        documentRow(TransactionKind::Charge, 'Airport transfer', '2026-10-12', '120.00'),
+        documentRow(TransactionKind::Tax, 'Service tax 8%', '2026-10-12', '96.00'),
+    ], new DocumentLineOptions(unitOnLines: false, nightlyBreakdown: true, oneRowPerUnit: true));
+    $rows = $groups->groups[0]->rows;
+
+    expect($groups->groups)->toHaveCount(1)
+        ->and($groups->groups[0]->heading)->toBeNull()
+        ->and($groups->showRoomColumn)->toBeFalse()
+        ->and(collect($rows)->map->text()->all())->toBe(['Room 103 · Deluxe King · 2 nights', 'Unit 2 · 1 night', 'Other charges'])
+        ->and(collect($rows)->map->amount->all())->toBe(['840.00', '200.00', '120.00'])
+        ->and($rows[0]->dateFrom->toDateString())->toBe('2026-10-12')
+        ->and($rows[0]->dateTo->toDateString())->toBe('2026-10-14')
+        ->and($groups->taxes)->toHaveCount(1)
+        ->and($groups->total)->toBe('1256.00');
+});

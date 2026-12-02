@@ -2,6 +2,7 @@
 
 use App\Enums\BookingSummaryTitle;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\DocumentDetailLevel;
 use App\Models\Property;
 use App\Models\PropertyBankAccount;
 use App\Models\User;
@@ -21,7 +22,7 @@ test('new properties get the booking summary settings with their defaults', func
     $settings = $property->bookingSummarySetting->refresh();
 
     expect($settings->show_unit_on_lines)->toBeTrue()
-        ->and($settings->nightly_breakdown)->toBeFalse()
+        ->and($settings->detail_level)->toBe(DocumentDetailLevel::Standard)
         ->and($settings->tax_breakdown)->toBeTrue()
         ->and($settings->show_amount_in_words)->toBeFalse()
         ->and($settings->show_cancellation_policy)->toBeTrue()
@@ -53,6 +54,21 @@ test('the migration copies the switches the booking summary shared with the invo
         ->and(Schema::hasColumn('print_settings', 'show_cancellation_policy'))->toBeFalse();
 });
 
+test('the detail level migration keeps every booking summary as it printed', function () {
+    $nightly = Property::factory()->create();
+    $merged = Property::factory()->create();
+    $migration = require database_path('migrations/2026_12_02_203859_replace_nightly_breakdown_with_detail_level_on_booking_summary_settings_table.php');
+    $migration->down();
+
+    DB::table('booking_summary_settings')->where('property_id', $nightly->id)->update(['nightly_breakdown' => true]);
+
+    $migration->up();
+
+    expect($nightly->bookingSummarySetting()->sole()->detail_level)->toBe(DocumentDetailLevel::Detailed)
+        ->and($merged->bookingSummarySetting()->sole()->detail_level)->toBe(DocumentDetailLevel::Standard)
+        ->and(Schema::hasColumn('booking_summary_settings', 'nightly_breakdown'))->toBeFalse();
+});
+
 test('each tab saves only its own switches and the change logs the changed fields', function () {
     [$owner, $property] = printingProperty();
 
@@ -62,7 +78,7 @@ test('each tab saves only its own switches and the change logs the changed field
         ->assertSessionHasNoErrors();
 
     $this->actingAs($owner)
-        ->put(printSettingsUrl($property, 'booking-summary'), ['show_unit_on_lines' => true, 'nightly_breakdown' => true, 'tax_breakdown' => true, 'show_amount_in_words' => false])
+        ->put(printSettingsUrl($property, 'booking-summary'), ['detail_level' => 'summary', 'show_unit_on_lines' => true, 'tax_breakdown' => true, 'show_amount_in_words' => false])
         ->assertSessionHasNoErrors();
 
     $settings = $property->bookingSummarySetting->refresh();
@@ -70,11 +86,11 @@ test('each tab saves only its own switches and the change logs the changed field
 
     expect($settings->show_cancellation_policy)->toBeFalse()
         ->and($settings->show_company_tax_numbers)->toBeFalse()
-        ->and($settings->nightly_breakdown)->toBeTrue()
+        ->and($settings->detail_level)->toBe(DocumentDetailLevel::Summary)
         ->and($property->printSetting->refresh()->nightly_breakdown)->toBeFalse()
-        ->and($changes)->toBe([['show_cancellation_policy', 'show_company_tax_numbers'], ['nightly_breakdown']]);
+        ->and($changes)->toBe([['show_cancellation_policy', 'show_company_tax_numbers'], ['detail_level']]);
 
-    $this->actingAs($owner)->put(printSettingsUrl($property, 'booking-summary'), ['nightly_breakdown' => true])->assertSessionHasNoErrors();
+    $this->actingAs($owner)->put(printSettingsUrl($property, 'booking-summary'), ['detail_level' => 'summary'])->assertSessionHasNoErrors();
 
     expect(Activity::query()->where('event', 'booking_summary_settings.updated')->count())->toBe(2);
 });
@@ -100,8 +116,8 @@ test('the switches are validated', function () {
     [$owner, $property] = printingProperty();
 
     $this->actingAs($owner)
-        ->put(printSettingsUrl($property, 'booking-summary'), ['nightly_breakdown' => 'maybe', 'show_payment_details' => 'yes please'])
-        ->assertSessionHasErrors(['nightly_breakdown', 'show_payment_details']);
+        ->put(printSettingsUrl($property, 'booking-summary'), ['detail_level' => 'per_guest', 'tax_breakdown' => 'maybe', 'show_payment_details' => 'yes please'])
+        ->assertSessionHasErrors(['detail_level', 'tax_breakdown', 'show_payment_details']);
 });
 
 test('the booking summary routes need settings.manage, the property and Basics', function () {
@@ -110,13 +126,13 @@ test('the booking summary routes need settings.manage, the property and Basics',
     $other = Property::factory()->create();
 
     $this->actingAs($frontDesk)->get(printSettingsUrl($property, 'booking-summary'))->assertForbidden();
-    $this->actingAs($frontDesk)->put(printSettingsUrl($property, 'booking-summary'), ['nightly_breakdown' => true])->assertForbidden();
+    $this->actingAs($frontDesk)->put(printSettingsUrl($property, 'booking-summary'), ['tax_breakdown' => true])->assertForbidden();
     $this->actingAs($owner)->get(printSettingsUrl($other, 'booking-summary'))->assertNotFound();
 
     $property->bookingSummarySetting()->delete();
 
     $this->actingAs($owner)->get(printSettingsUrl($property, 'booking-summary/details'))->assertRedirect(route('settings.edit', $property->code));
-    $this->actingAs($owner)->put(printSettingsUrl($property->refresh(), 'booking-summary'), ['nightly_breakdown' => true])->assertNotFound();
+    $this->actingAs($owner)->put(printSettingsUrl($property->refresh(), 'booking-summary'), ['tax_breakdown' => true])->assertNotFound();
     $this->actingAs($owner)->get(printSettingsUrl($property, 'booking-summary/sample'))->assertNotFound();
 });
 

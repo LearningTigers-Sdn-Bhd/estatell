@@ -123,7 +123,7 @@ class BookingSummary
 
     /**
      * @param  EloquentCollection<int, ReservationUnit>  $units
-     * @param  array<int, array{place: ?string, room: string, heading: string}>  $places
+     * @param  array<int, array{place: ?string, room: string, heading: string, summary: string}>  $places
      * @return list<DocumentRow>
      */
     private function rows(Property $property, Reservation $reservation, Collection $units, array $places): array
@@ -162,6 +162,7 @@ class BookingSummary
                         $places[$unitId]['heading'] ?? null,
                         nightly: $nightly,
                         room: $places[$unitId]['room'] ?? null,
+                        unitSummary: $places[$unitId]['summary'] ?? null,
                     ),
                 ];
             }

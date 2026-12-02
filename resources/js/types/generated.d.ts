@@ -4521,7 +4521,7 @@ namespace Property {
 export type BookingSummarySettingsData = {
 title: App.Enums.BookingSummaryTitle,
 showUnitOnLines: boolean,
-nightlyBreakdown: boolean,
+detailLevel: App.Enums.DocumentDetailLevel,
 taxBreakdown: boolean,
 showAmountInWords: boolean,
 showCancellationPolicy: boolean,
@@ -7480,6 +7480,7 @@ export type DefaultMealPeriod = 'breakfast' | 'lunch' | 'dinner';
 export type DefaultRoleEnum = 'owner' | 'manager' | 'front_desk' | 'housekeeping' | 'finance';
 export type DiscountScope = 'room_only' | 'all_charges' | 'selected';
 export type DiscountType = 'percent' | 'fixed' | 'open';
+export type DocumentDetailLevel = 'summary' | 'standard' | 'detailed';
 export type DocumentType = 'reservation' | 'folio' | 'invoice' | 'credit_note' | 'receipt' | 'registration_card' | 'event' | 'pos_order' | 'pos_shift';
 export type DormStrategy = 'bed_as_unit' | 'native_dorm';
 export type EInvoiceDocumentType = '01' | '02' | '03' | '04' | '11';

@@ -9,12 +9,16 @@ import { cn } from '@/lib/utils';
 export type DocumentLineSwitches = {
     showUnitOnLines: boolean;
     nightlyBreakdown: boolean;
+    /** The booking summary's Summary detail level: one row per unit with its total. */
+    oneRowPerUnit?: boolean;
     taxBreakdown: boolean;
     showAmountInWords: boolean;
 };
 
 type Night = {
     unit: string;
+    /** The unit's row at the Summary detail level. */
+    summary: string;
     room: string;
     day: number;
     text: string;
@@ -33,6 +37,7 @@ const money = (amount: number) =>
 const sampleNights: Night[] = [
     ...[12, 13, 14].map((day) => ({
         unit: 'Room 103 · Tan Wei Ming',
+        summary: 'Room 103 · Deluxe King',
         room: '103',
         day,
         text: 'Room',
@@ -42,6 +47,7 @@ const sampleNights: Night[] = [
     })),
     {
         unit: 'Room 103 · Tan Wei Ming',
+        summary: 'Room 103 · Deluxe King',
         room: '103',
         day: 13,
         text: 'Island hopping trip',
@@ -51,6 +57,7 @@ const sampleNights: Night[] = [
     },
     ...[12, 13, 14].map((day) => ({
         unit: 'Room 104 · Lee Mei Ling',
+        summary: 'Room 104 · Twin',
         room: '104',
         day,
         text: 'Room',
@@ -109,6 +116,23 @@ function rowsFor(nights: Night[], nightly: boolean): Row[] {
     }));
 }
 
+/** One row per unit with the sum of its charges, like the PDF line grouper at the Summary detail level. */
+function summaryRowFor(nights: Night[]): Row {
+    const days = nights.map((night) => night.day);
+    const first = Math.min(...days);
+    const last = Math.max(...days);
+    const count = new Set(
+        nights.filter((night) => night.nightly).map((night) => night.day),
+    ).size;
+
+    return {
+        room: nights[0].room,
+        dates: first === last ? `${first} Oct` : `${first}–${last} Oct`,
+        text: `${nights[0].summary} · ${count} ${count === 1 ? 'night' : 'nights'}`,
+        amount: nights.reduce((sum, night) => sum + night.amount, 0),
+    };
+}
+
 /**
  * A browser drawing of a sample document from the form state: a booking summary or an invoice. Browser fonts differ
  * from dompdf fonts, so it is close but not exact; Open sample PDF shows the real output of the saved settings.
@@ -145,7 +169,7 @@ export function DocumentSamplePreview({
         (a, b) => a.day - b.day || a.room.localeCompare(b.room),
     );
     // Two units in the sample, so the Room column shows whenever the lines are one list.
-    const showRoom = !settings.showUnitOnLines;
+    const showRoom = !settings.oneRowPerUnit && !settings.showUnitOnLines;
     const taxLines = settings.taxBreakdown
         ? taxes
         : [
@@ -192,24 +216,39 @@ export function DocumentSamplePreview({
                     showHead={showRoom}
                     columns={lineColumns(showRoom)}
                     groups={
-                        settings.showUnitOnLines
-                            ? units.map((unit) => ({
-                                  heading: unit,
-                                  rows: rowsFor(
-                                      sampleNights.filter(
-                                          (night) => night.unit === unit,
-                                      ),
-                                      settings.nightlyBreakdown,
-                                  ).map(lineCells),
-                              }))
-                            : [
+                        settings.oneRowPerUnit
+                            ? [
                                   {
-                                      rows: rowsFor(
-                                          flat,
-                                          settings.nightlyBreakdown,
-                                      ).map(lineCells),
+                                      rows: units
+                                          .map((unit) =>
+                                              summaryRowFor(
+                                                  sampleNights.filter(
+                                                      (night) =>
+                                                          night.unit === unit,
+                                                  ),
+                                              ),
+                                          )
+                                          .map(lineCells),
                                   },
                               ]
+                            : settings.showUnitOnLines
+                              ? units.map((unit) => ({
+                                    heading: unit,
+                                    rows: rowsFor(
+                                        sampleNights.filter(
+                                            (night) => night.unit === unit,
+                                        ),
+                                        settings.nightlyBreakdown,
+                                    ).map(lineCells),
+                                }))
+                              : [
+                                    {
+                                        rows: rowsFor(
+                                            flat,
+                                            settings.nightlyBreakdown,
+                                        ).map(lineCells),
+                                    },
+                                ]
                     }
                     summaryAlign="right"
                     summary={taxLines.map((tax) => ({

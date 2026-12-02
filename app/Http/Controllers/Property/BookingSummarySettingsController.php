@@ -6,6 +6,7 @@ use App\Actions\Property\UpdateBookingSummarySettings;
 use App\Data\Property\BookingSummarySettingsData;
 use App\Data\Property\PrintSettingsData;
 use App\Enums\BookingSummaryTitle;
+use App\Enums\DocumentDetailLevel;
 use App\Enums\PdfFont;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Property\UpdateBookingSummarySettingsRequest;
@@ -102,6 +103,7 @@ class BookingSummarySettingsController extends Controller
             'bankAccounts' => $bankAccountLines->for($property),
             'fonts' => PdfFont::options(),
             'titles' => BookingSummaryTitle::options(),
+            'detailLevels' => DocumentDetailLevel::options(),
         ]);
     }
 }

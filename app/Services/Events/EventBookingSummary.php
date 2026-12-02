@@ -63,7 +63,7 @@ class EventBookingSummary
         $paid = $billed = $balance = $words = null;
 
         if ($showPrices) {
-            $lines = $this->withoutHeadings($this->documentLines->group($this->rows($property, $folios), DocumentLineOptions::forBookingSummary($settings)));
+            $lines = $this->withoutHeadings($this->documentLines->group($this->rows($property, $folios), DocumentLineOptions::forEventBookingSummary($settings)));
             [$payments, $paid, $billed] = $this->paymentRows->for($property, $folios, $event->payerCompany?->name);
 
             if ($lines->groups !== [] || $lines->taxes !== [] || $payments !== []) {
