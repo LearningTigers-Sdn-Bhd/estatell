@@ -63,7 +63,7 @@ export function StatementList({
                                 />
                             )}
                             <MoneyText
-                                amount={item.ownerAmount}
+                                amount={item.ownerAmount.replace(/^-/, '')}
                                 currency={currency}
                             />
                         </span>

@@ -92,10 +92,14 @@ export default function OwnerStatement({
                     </dl>
                 </CardContent>
                 <CardFooter className="flex-wrap justify-between gap-x-4 gap-y-2 font-semibold">
-                    <span>Amount due to you</span>
+                    <span>
+                        {totals.ownerAmount.startsWith('-')
+                            ? 'Due from you'
+                            : 'Amount due to you'}
+                    </span>
                     <span className="font-heading text-2xl">
                         <MoneyText
-                            amount={totals.ownerAmount}
+                            amount={totals.ownerAmount.replace(/^-/, '')}
                             currency={currency}
                         />
                     </span>
