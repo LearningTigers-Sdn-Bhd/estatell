@@ -11,8 +11,18 @@ users                     + is_unit_owner (bool, default false)
                                 + is_company_user::int + is_unit_owner::int = 1
                             (admin, staff, partner user, company user or unit owner login)
 
-unit_owners               id, property_id, name (string 120), phone (string 40, nullable),
-                          notes (string 500, nullable), archived_at (nullable), timestamps
+unit_owners               id, property_id, kind (UnitOwnerKind: individual | company, default individual),
+                          name (string 120: the person, or the company name),
+                          identity_number (IC, 30), gender (Gender), phone (WhatsApp, 40), email (255),
+                          address (500), notes (500), archived_at, timestamps. All nullable except kind and name.
+                          Company only: registration_number (40), pic_name (120), pic_identity_number (30),
+                            pic_gender (Gender), pic_phone (WhatsApp, 40), pic_email (255)
+                          An individual uses identity_number, gender, phone, email, address.
+                          A company uses email and address for the company, registration_number, and the pic_*
+                          fields for its person in charge. The form requires every field of the chosen kind
+                          (notes stay optional); the columns stay nullable so older rows load.
+                          CHECK kind IN ('individual', 'company')
+                          CHECK kind = 'company' OR all company-only columns IS NULL
                           CHECK name = btrim(name) AND name <> ''
                           UNIQUE (property_id, lower(name)) WHERE archived_at IS NULL
 

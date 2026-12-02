@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\Gender;
 use App\Enums\PermissionEnum;
+use App\Enums\UnitOwnerKind;
 use App\Enums\UnitOwnerLinkStatus;
 use App\Features\DoorLocks;
 use App\Features\UnitOwners;
@@ -23,18 +25,18 @@ beforeEach(function () {
 });
 
 test('staff can add, edit and archive a unit owner and archiving revokes the login', function () {
-    $this->post($this->url, ['name' => ' Maple Holdings ', 'login_email' => 'unit-owner@example.com'])
+    $this->post($this->url, unitOwnerPayload(['name' => ' Maple Holdings ', 'login_email' => 'unit-owner@example.com']))
         ->assertSessionHasNoErrors()->assertRedirect($this->url);
     $unitOwner = $this->property->unitOwners()->sole();
     $link = $unitOwner->openLink()->sole();
     expect($unitOwner->name)->toBe('Maple Holdings');
 
-    $this->put("$this->url/$unitOwner->id", [
+    $this->put("$this->url/$unitOwner->id", unitOwnerPayload([
         'name' => 'Maple Suites',
         'phone' => '0123456789',
         'notes' => 'An office number',
         'login_email' => 'unit-owner@example.com',
-    ])->assertSessionHasNoErrors()->assertRedirect($this->url);
+    ]))->assertSessionHasNoErrors()->assertRedirect($this->url);
     expect($unitOwner->refresh()->only(['name', 'phone', 'notes']))->toBe([
         'name' => 'Maple Suites', 'phone' => '0123456789', 'notes' => 'An office number',
     ]);
@@ -82,7 +84,7 @@ test('staff can archive a unit owner whose last ownership ended before the busin
 test('active unit owner names are unique within a property regardless of case', function () {
     makeUnitOwner($this->property, ['name' => 'Maple Suites']);
 
-    $this->post($this->url, ['name' => 'maple suites'])->assertSessionHasErrors('name');
+    $this->post($this->url, unitOwnerPayload(['name' => 'maple suites']))->assertSessionHasErrors('name');
     expect(UnitOwner::query()->where('property_id', $this->property->id)->count())->toBe(1);
 });
 
@@ -116,7 +118,7 @@ test('staff routes and navigation require permission and the feature', function 
 
     $withoutPermission = User::factory()->for($this->property)->withPermissions([PermissionEnum::RoomsView])->create();
     $this->actingAs($withoutPermission)->get($this->url)->assertForbidden();
-    $this->post($this->url, ['name' => 'Maple Suites'])->assertForbidden();
+    $this->post($this->url, unitOwnerPayload(['name' => 'Maple Suites']))->assertForbidden();
     expect($nav($withoutPermission))->not->toContain('Unit owners');
 
     Feature::for($this->property)->deactivate(UnitOwners::class);
@@ -129,7 +131,7 @@ test('another property and its unit owner ids return 404', function () {
     $otherProperty = unitOwnerProperty();
     $unitOwner = makeUnitOwner($otherProperty);
     $this->get(route('settings.unit-owners.index', ['property' => $otherProperty]))->assertNotFound();
-    $this->put("$this->url/$unitOwner->id", ['name' => 'Maple'])->assertNotFound();
+    $this->put("$this->url/$unitOwner->id", unitOwnerPayload(['name' => 'Maple']))->assertNotFound();
     $this->delete("$this->url/$unitOwner->id")->assertNotFound();
     $this->postJson("$this->url/$unitOwner->id/login/message")->assertNotFound();
 });
@@ -142,4 +144,54 @@ test('staff without the permission get 404 while the feature is off, and 403 onc
 
     Feature::for($this->property)->activate(UnitOwners::class);
     $this->actingAs($frontDesk)->get($this->url)->assertForbidden();
+});
+
+test('staff can add a company unit owner with a person in charge', function () {
+    $this->post($this->url, companyOwnerPayload(['login_email' => 'aisha@maple.example.com']))
+        ->assertSessionHasNoErrors()->assertRedirect($this->url);
+
+    $unitOwner = $this->property->unitOwners()->sole();
+    expect($unitOwner->kind)->toBe(UnitOwnerKind::Company)
+        ->and($unitOwner->registration_number)->toBe('202001012345')
+        ->and($unitOwner->pic_name)->toBe('Aisha Rahman')
+        ->and($unitOwner->pic_gender)->toBe(Gender::Female)
+        ->and($unitOwner->identity_number)->toBeNull()
+        ->and($unitOwner->phone)->toBeNull();
+
+    $this->get($this->url)->assertInertia(fn (Assert $page) => $page
+        ->where('owners.0.kind', 'company')
+        ->where('owners.0.registrationNumber', '202001012345')
+        ->where('owners.0.picEmail', 'aisha@maple.example.com'));
+});
+
+test('an individual needs a name, IC, address, gender, phone and email', function (string $field) {
+    $payload = unitOwnerPayload();
+    unset($payload[$field]);
+
+    $this->post($this->url, $payload)->assertSessionHasErrors($field);
+    expect($this->property->unitOwners()->count())->toBe(0);
+})->with(['name', 'identity_number', 'address', 'gender', 'phone', 'email']);
+
+test('a company needs its registration number, address, email and every person in charge detail', function (string $field) {
+    $payload = companyOwnerPayload();
+    unset($payload[$field]);
+
+    $this->post($this->url, $payload)->assertSessionHasErrors($field);
+    expect($this->property->unitOwners()->count())->toBe(0);
+})->with(['name', 'registration_number', 'address', 'email', 'pic_name', 'pic_identity_number', 'pic_gender', 'pic_phone', 'pic_email']);
+
+test('an unknown kind or gender is refused', function () {
+    $this->post($this->url, unitOwnerPayload(['kind' => 'trust']))->assertSessionHasErrors('kind');
+    $this->post($this->url, unitOwnerPayload(['gender' => 'other']))->assertSessionHasErrors('gender');
+});
+
+test('changing a company to an individual clears the company fields', function () {
+    $unitOwner = UnitOwner::factory()->company()->create(['property_id' => $this->property->id]);
+
+    $this->put("$this->url/$unitOwner->id", unitOwnerPayload(['name' => $unitOwner->name]))
+        ->assertSessionHasNoErrors();
+
+    expect($unitOwner->refresh()->kind)->toBe(UnitOwnerKind::Individual)
+        ->and($unitOwner->only(['registration_number', 'pic_name', 'pic_identity_number', 'pic_gender', 'pic_phone', 'pic_email']))
+        ->each->toBeNull();
 });

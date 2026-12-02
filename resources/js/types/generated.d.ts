@@ -6961,8 +6961,19 @@ roomTypeName: string,
 };
 export type UnitOwnerRowData = {
 id: number,
+kind: App.Enums.UnitOwnerKind,
 name: string,
+identityNumber: string | null,
+gender: App.Enums.Gender | null,
 phone: string | null,
+email: string | null,
+address: string | null,
+registrationNumber: string | null,
+picName: string | null,
+picIdentityNumber: string | null,
+picGender: App.Enums.Gender | null,
+picPhone: string | null,
+picEmail: string | null,
 notes: string | null,
 loginEmail: string | null,
 loginStatus: App.Data.Shared.BadgeData | null,
@@ -7279,6 +7290,7 @@ export type TransportDirection = 'in' | 'out';
 export type TransportMode = 'boat' | 'road';
 export type UnitAction = 'check-in' | 'check-out' | 'check-out-as-day-use' | 'late-check-out' | 'change-dates' | 'cancel' | 'no-show' | 'reinstate' | 'move-room' | 'undo-check-in' | 'undo-check-out' | 'waive-tax';
 export type UnitMovement = 'arrivals' | 'departures';
+export type UnitOwnerKind = 'individual' | 'company';
 export type UnitOwnerLinkStatus = 'pending' | 'active' | 'revoked';
 export type UnitOwnerLoginOutcome = 'unchanged' | 'removed' | 'created' | 'invited' | 'refused';
 export type UnitOwnerLoginRefusal = 'other_kind_of_account' | 'taken_by_other_owner' | 'not_available' | 'owner_archived';

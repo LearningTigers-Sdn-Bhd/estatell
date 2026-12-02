@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { MoreHorizontal, Plus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
+import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import {
     AddUnitForm,
@@ -38,11 +39,15 @@ type Overlay =
 export default function UnitOwnersIndex({
     owners,
     rooms,
+    kinds,
+    genders,
     showAmounts,
     today,
 }: {
     owners: UnitOwner[];
     rooms: App.Data.UnitOwners.UnitOwnerRoomOptionData[];
+    kinds: EnumOption[];
+    genders: EnumOption[];
     showAmounts: boolean;
     today: string;
 }) {
@@ -55,6 +60,7 @@ export default function UnitOwnersIndex({
         (unitOwner) =>
             needle === '' ||
             unitOwner.name.toLowerCase().includes(needle) ||
+            (unitOwner.picName ?? '').toLowerCase().includes(needle) ||
             unitOwner.units.some((unit) =>
                 unit.roomNumber.toLowerCase().includes(needle),
             ),
@@ -275,7 +281,12 @@ export default function UnitOwnersIndex({
                 </>
             )}
             {overlay?.kind === 'edit' && (
-                <UnitOwnerForm unitOwner={overlay.unitOwner} onClose={close} />
+                <UnitOwnerForm
+                    unitOwner={overlay.unitOwner}
+                    kinds={kinds}
+                    genders={genders}
+                    onClose={close}
+                />
             )}
             {overlay?.kind === 'add-unit' && (
                 <AddUnitForm

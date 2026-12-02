@@ -11,12 +11,15 @@ class CreateUnitOwner
 {
     public function __construct(private SetUnitOwnerLogin $setLogin) {}
 
-    public function __invoke(User $actor, Property $property, string $name, ?string $phone, ?string $notes, ?string $email): UnitOwnerLoginResult
+    /**
+     * @param  array<string, mixed>  $details  The columns of the unit owner, see UnitOwnerRequest::details().
+     */
+    public function __invoke(User $actor, Property $property, array $details, ?string $email): UnitOwnerLoginResult
     {
         DB::beginTransaction();
 
         try {
-            $unitOwner = $property->unitOwners()->create(['name' => $name, 'phone' => $phone, 'notes' => $notes]);
+            $unitOwner = $property->unitOwners()->create($details);
             $result = ($this->setLogin)($actor, $unitOwner, $email);
 
             if ($result->refusal !== null) {

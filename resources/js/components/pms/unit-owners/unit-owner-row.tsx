@@ -1,4 +1,10 @@
-import { ChevronDown, MoreHorizontal, Plus } from 'lucide-react';
+import {
+    Building2,
+    ChevronDown,
+    MoreHorizontal,
+    Plus,
+    User,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatDate } from '@/components/pms/date-text';
@@ -18,6 +24,84 @@ type UnitOwner = App.Data.UnitOwners.UnitOwnerRowData;
 type Unit = App.Data.UnitOwners.UnitOwnerUnitData;
 
 const PREVIEW = 3;
+
+type Detail = [label: string, value: string | null];
+
+const capitalise = (value: string | null) =>
+    value ? value.charAt(0).toUpperCase() + value.slice(1) : null;
+
+function DetailList({ title, items }: { title?: string; items: Detail[] }) {
+    const shown = items.filter(([, value]) => value);
+
+    if (shown.length === 0) {
+        return null;
+    }
+
+    return (
+        <div className="flex flex-col gap-2">
+            {title && (
+                <h3 className="text-xs font-medium text-muted-foreground">
+                    {title}
+                </h3>
+            )}
+            <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-2 text-sm">
+                {shown.map(([label, value]) => (
+                    <div
+                        key={label}
+                        className={cn(
+                            'flex min-w-0 flex-col',
+                            label.endsWith('ddress') && 'col-span-full',
+                        )}
+                    >
+                        <dt className="text-xs text-muted-foreground">
+                            {label}
+                        </dt>
+                        <dd className="break-words">{value}</dd>
+                    </div>
+                ))}
+            </dl>
+        </div>
+    );
+}
+
+/** What the owner gave the property: a person's own details, or a company's details and its person in charge. */
+function OwnerDetails({ unitOwner }: { unitOwner: UnitOwner }) {
+    if (unitOwner.kind === 'company') {
+        return (
+            <div className="flex flex-col gap-4">
+                <DetailList
+                    items={[
+                        ['Registration no.', unitOwner.registrationNumber],
+                        ['Company email', unitOwner.email],
+                        ['Company address', unitOwner.address],
+                    ]}
+                />
+                <DetailList
+                    title="Person in charge"
+                    items={[
+                        ['Name', unitOwner.picName],
+                        ['IC number', unitOwner.picIdentityNumber],
+                        ['Gender', capitalise(unitOwner.picGender)],
+                        ['Phone (WhatsApp)', unitOwner.picPhone],
+                        ['Email', unitOwner.picEmail],
+                    ]}
+                />
+            </div>
+        );
+    }
+
+    return (
+        <DetailList
+            items={[
+                ['IC number', unitOwner.identityNumber],
+                ['Gender', capitalise(unitOwner.gender)],
+                ['Phone (WhatsApp)', unitOwner.phone],
+                ['Email', unitOwner.email],
+                ['Address', unitOwner.address],
+            ]}
+        />
+    );
+}
 
 /**
  * One unit owner as a collapsible row. Collapsed it shows the login and a count of units with the first few room
@@ -68,8 +152,20 @@ export function UnitOwnerRow({
                         {getInitials(unitOwner.name)}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate font-medium">
-                            {unitOwner.name}
+                        <span className="flex min-w-0 items-center gap-2">
+                            <span className="truncate font-medium">
+                                {unitOwner.name}
+                            </span>
+                            <Badge variant="outline" className="shrink-0">
+                                {unitOwner.kind === 'company' ? (
+                                    <Building2 data-icon="inline-start" />
+                                ) : (
+                                    <User data-icon="inline-start" />
+                                )}
+                                {unitOwner.kind === 'company'
+                                    ? 'Company'
+                                    : 'Individual'}
+                            </Badge>
                         </span>
                         <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                             {unitOwner.loginStatus ? (
@@ -117,7 +213,11 @@ export function UnitOwnerRow({
                 {menu}
             </div>
             {open && (
-                <div id={panelId} className="border-t bg-muted/30 p-3">
+                <div
+                    id={panelId}
+                    className="flex flex-col gap-4 border-t bg-muted/30 p-3"
+                >
+                    <OwnerDetails unitOwner={unitOwner} />
                     <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
                         {units.map((unit) => {
                             const ended = isEnded(unit);

@@ -31,6 +31,49 @@ function unitOwnerProperty(): Property
 }
 
 /**
+ * A complete, valid staff form payload for an individual unit owner.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function unitOwnerPayload(array $overrides = []): array
+{
+    return [
+        'kind' => 'individual',
+        'name' => 'Maple Suites',
+        'identity_number' => '900101-14-5566',
+        'gender' => 'female',
+        'phone' => '+60123456789',
+        'email' => 'maple@example.com',
+        'address' => '12 Jalan Pantai, Langkawi',
+        ...$overrides,
+    ];
+}
+
+/**
+ * A complete, valid staff form payload for a company unit owner.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function companyOwnerPayload(array $overrides = []): array
+{
+    return [
+        'kind' => 'company',
+        'name' => 'Maple Holdings Sdn Bhd',
+        'registration_number' => '202001012345',
+        'address' => 'Level 5, Menara Maple, Kuala Lumpur',
+        'email' => 'office@maple.example.com',
+        'pic_name' => 'Aisha Rahman',
+        'pic_identity_number' => '850505-10-1234',
+        'pic_gender' => 'female',
+        'pic_phone' => '+60111222333',
+        'pic_email' => 'aisha@maple.example.com',
+        ...$overrides,
+    ];
+}
+
+/**
  * @param  array<string, mixed>  $attributes
  */
 function makeUnitOwner(Property $property, array $attributes = []): UnitOwner

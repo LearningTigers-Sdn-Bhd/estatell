@@ -27,7 +27,7 @@ beforeEach(function () {
 });
 
 test('a new email creates a verified unit owner login and the password is available only in the recent sign-in message', function () {
-    $this->post($this->url, ['name' => 'Maple Suites', 'login_email' => ' Maple@Example.com '])
+    $this->post($this->url, unitOwnerPayload(['name' => 'Maple Suites', 'login_email' => ' Maple@Example.com ']))
         ->assertRedirect($this->url)->assertSessionHasNoErrors();
 
     $unitOwner = $this->property->unitOwners()->sole();
@@ -62,13 +62,13 @@ test('a new email creates a verified unit owner login and the password is availa
 
 test('a newly created login on edit uses the updated unit owner name', function () {
     $unitOwner = makeUnitOwner($this->property);
-    $this->put("$this->url/$unitOwner->id", ['name' => 'Maple Suites', 'login_email' => 'maple@example.com'])
+    $this->put("$this->url/$unitOwner->id", unitOwnerPayload(['name' => 'Maple Suites', 'login_email' => 'maple@example.com']))
         ->assertRedirect($this->url)->assertSessionHasNoErrors();
     expect($unitOwner->refresh()->openLink->user->name)->toBe('Maple Suites');
 });
 
 test('the sign-in message is withheld when the temporary password has expired', function () {
-    $this->post($this->url, ['name' => 'Maple Suites', 'login_email' => 'maple@example.com'])->assertRedirect($this->url);
+    $this->post($this->url, unitOwnerPayload(['name' => 'Maple Suites', 'login_email' => 'maple@example.com']))->assertRedirect($this->url);
     $unitOwner = $this->property->unitOwners()->sole();
     $unitOwner->openLink->user->forceFill(['temporary_password_expires_at' => now()->subMinute()])->save();
 
@@ -77,18 +77,18 @@ test('the sign-in message is withheld when the temporary password has expired', 
 });
 
 test('an empty login is allowed, an unchanged email preserves its link and clearing it revokes only that link', function () {
-    $this->post($this->url, ['name' => 'Maple Suites'])->assertRedirect($this->url);
+    $this->post($this->url, unitOwnerPayload(['name' => 'Maple Suites']))->assertRedirect($this->url);
     $unitOwner = $this->property->unitOwners()->sole();
     expect($unitOwner->openLink)->toBeNull();
 
     $user = unitOwnerLogin($unitOwner);
     $link = $unitOwner->openLink()->sole();
 
-    $this->put("$this->url/$unitOwner->id", ['name' => $unitOwner->name, 'login_email' => strtoupper($user->email)])
+    $this->put("$this->url/$unitOwner->id", unitOwnerPayload(['name' => $unitOwner->name, 'login_email' => strtoupper($user->email)]))
         ->assertRedirect($this->url)->assertSessionHasNoErrors();
     expect($unitOwner->links()->sole()->id)->toBe($link->id)
         ->and(Activity::forSubject($unitOwner)->where('event', 'unit-owner.login-set')->exists())->toBeFalse();
-    $this->put("$this->url/$unitOwner->id", ['name' => $unitOwner->name, 'login_email' => ''])
+    $this->put("$this->url/$unitOwner->id", unitOwnerPayload(['name' => $unitOwner->name, 'login_email' => '']))
         ->assertRedirect($this->url)->assertSessionHasNoErrors();
 
     expect($link->refresh()->status)->toBe(UnitOwnerLinkStatus::Revoked)
@@ -102,7 +102,7 @@ test('an existing unit owner login receives a pending link and resend has a five
     $otherProperty = unitOwnerProperty();
     $user = unitOwnerLogin(makeUnitOwner($otherProperty));
 
-    $this->post($this->url, ['name' => 'Maple Suites', 'login_email' => $user->email])->assertRedirect($this->url);
+    $this->post($this->url, unitOwnerPayload(['name' => 'Maple Suites', 'login_email' => $user->email]))->assertRedirect($this->url);
     $unitOwner = $this->property->unitOwners()->sole();
     $link = $unitOwner->openLink()->sole();
     expect($link->status)->toBe(UnitOwnerLinkStatus::Pending)
@@ -143,10 +143,10 @@ test('forbidden emails reject creation and direct invocation also rolls back', f
     $numUsers = User::query()->count();
     $numLogs = Activity::query()->count();
 
-    $response = $this->from($this->url)->post($this->url, ['name' => 'Maple Suites', 'login_email' => $email]);
+    $response = $this->from($this->url)->post($this->url, unitOwnerPayload(['name' => 'Maple Suites', 'login_email' => $email]));
     $response->assertSessionHasErrors(['login_email' => $refusal->message()])->assertInertiaFlash('toast.type', 'error');
 
-    $result = app(CreateUnitOwner::class)($this->staff, $this->property, 'Maple Suites', null, null, $email);
+    $result = app(CreateUnitOwner::class)($this->staff, $this->property, unitOwnerPayload(), $email);
     expect($result->refusal)->toBe($refusal)
         ->and($this->property->unitOwners()->count())->toBe($numUnitOwners)
         ->and(UnitOwnerUser::query()->count())->toBe($numLinks)
@@ -167,7 +167,7 @@ test('an archived unit owner refuses a login change and keeps the record intact'
     $unitOwner = makeUnitOwner($this->property, ['archived_at' => now()]);
     $refusal = UnitOwnerLoginRefusal::OwnerArchived;
 
-    $this->put("$this->url/$unitOwner->id", ['name' => 'Maple Suites', 'login_email' => 'maple@example.com'])
+    $this->put("$this->url/$unitOwner->id", unitOwnerPayload(['name' => 'Maple Suites', 'login_email' => 'maple@example.com']))
         ->assertSessionHasErrors(['login_email' => $refusal->message()])
         ->assertInertiaFlash('toast.type', 'error');
 
@@ -178,7 +178,7 @@ test('an archived unit owner refuses a login change and keeps the record intact'
 });
 
 test('reset makes a new temp password for an unused login, logs it without the password, and refuses a used login', function () {
-    $this->post($this->url, ['name' => 'Maple Suites', 'login_email' => 'maple@example.com'])->assertRedirect($this->url);
+    $this->post($this->url, unitOwnerPayload(['name' => 'Maple Suites', 'login_email' => 'maple@example.com']))->assertRedirect($this->url);
     $unitOwner = $this->property->unitOwners()->sole();
     $user = $unitOwner->openLink()->sole()->user;
     $old = $user->temporary_password;
@@ -212,7 +212,7 @@ test('reset refuses a login that has only a pending link at this property', func
 });
 
 test('the row offers a reset only for an active login that still has its temp password', function () {
-    $this->post($this->url, ['name' => 'Maple Suites', 'login_email' => 'maple@example.com'])->assertRedirect($this->url);
+    $this->post($this->url, unitOwnerPayload(['name' => 'Maple Suites', 'login_email' => 'maple@example.com']))->assertRedirect($this->url);
     $user = $this->property->unitOwners()->sole()->openLink()->sole()->user;
 
     $this->get($this->url)->assertInertia(fn (Assert $page) => $page->where('owners.0.canReset', true));

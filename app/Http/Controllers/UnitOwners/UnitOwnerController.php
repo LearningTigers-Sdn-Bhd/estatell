@@ -9,6 +9,8 @@ use App\Actions\UnitOwners\UnitOwnerLoginResult;
 use App\Actions\UnitOwners\UpdateUnitOwner;
 use App\Data\UnitOwners\UnitOwnerRoomOptionData;
 use App\Data\UnitOwners\UnitOwnerRowData;
+use App\Enums\Gender;
+use App\Enums\UnitOwnerKind;
 use App\Enums\UnitOwnerLoginOutcome;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UnitOwners\UnitOwnerAmountsRequest;
@@ -34,6 +36,8 @@ class UnitOwnerController extends Controller
         return Inertia::render('settings/unit-owners/index', [
             'owners' => fn () => UnitOwnerRowData::forProperty($property, $check, $recentLinkId),
             'rooms' => fn () => UnitOwnerRoomOptionData::forProperty($property, $today),
+            'kinds' => UnitOwnerKind::options(),
+            'genders' => Gender::options(),
             'showAmounts' => $property->settings->unit_owner_show_amounts ?? false,
             'today' => $today->toDateString(),
         ]);
@@ -42,7 +46,7 @@ class UnitOwnerController extends Controller
     public function store(UnitOwnerRequest $request, Property $property, CreateUnitOwner $create): RedirectResponse
     {
         try {
-            $result = $create($request->user(), $property, $request->validated('name'), $request->validated('phone'), $request->validated('notes'), $request->validated('login_email'));
+            $result = $create($request->user(), $property, $request->details(), $request->validated('login_email'));
         } catch (UniqueConstraintViolationException $exception) {
             $this->handleNameConflict($exception);
         }
@@ -53,7 +57,7 @@ class UnitOwnerController extends Controller
     public function update(UnitOwnerRequest $request, Property $property, UnitOwner $unitOwner, UpdateUnitOwner $update): RedirectResponse
     {
         try {
-            $result = $update($request->user(), $unitOwner, $request->validated('name'), $request->validated('phone'), $request->validated('notes'), $request->validated('login_email'));
+            $result = $update($request->user(), $unitOwner, $request->details(), $request->validated('login_email'));
         } catch (UniqueConstraintViolationException $exception) {
             $this->handleNameConflict($exception);
         }

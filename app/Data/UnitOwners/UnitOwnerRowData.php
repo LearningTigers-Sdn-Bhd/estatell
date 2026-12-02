@@ -3,6 +3,8 @@
 namespace App\Data\UnitOwners;
 
 use App\Data\Shared\BadgeData;
+use App\Enums\Gender;
+use App\Enums\UnitOwnerKind;
 use App\Enums\UnitOwnerLinkStatus;
 use App\Models\Property;
 use App\Models\UnitOwner;
@@ -19,8 +21,19 @@ class UnitOwnerRowData extends Data
      */
     public function __construct(
         public int $id,
+        public UnitOwnerKind $kind,
         public string $name,
+        public ?string $identityNumber,
+        public ?Gender $gender,
         public ?string $phone,
+        public ?string $email,
+        public ?string $address,
+        public ?string $registrationNumber,
+        public ?string $picName,
+        public ?string $picIdentityNumber,
+        public ?Gender $picGender,
+        public ?string $picPhone,
+        public ?string $picEmail,
         public ?string $notes,
         public ?string $loginEmail,
         public ?BadgeData $loginStatus,
@@ -51,8 +64,19 @@ class UnitOwnerRowData extends Data
 
         return new self(
             id: $unitOwner->id,
+            kind: $unitOwner->kind,
             name: $unitOwner->name,
+            identityNumber: $unitOwner->identity_number,
+            gender: $unitOwner->gender,
             phone: $unitOwner->phone,
+            email: $unitOwner->email,
+            address: $unitOwner->address,
+            registrationNumber: $unitOwner->registration_number,
+            picName: $unitOwner->pic_name,
+            picIdentityNumber: $unitOwner->pic_identity_number,
+            picGender: $unitOwner->pic_gender,
+            picPhone: $unitOwner->pic_phone,
+            picEmail: $unitOwner->pic_email,
             notes: $unitOwner->notes,
             loginEmail: $link?->user->email,
             loginStatus: $link === null ? null : BadgeData::fromUnitOwnerLinkStatus($link->status),
