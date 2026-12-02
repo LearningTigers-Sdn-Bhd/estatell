@@ -218,7 +218,9 @@ export function NightlyRateHoverCard({
     children: ReactNode;
 }) {
     return (
-        <HoverCard>
+        // A new card when the trigger turns into a button or back: Base UI keeps the trigger element it first saw, so
+        // swapping it in place (Edit rates turned on or off) leaves the card with no hover.
+        <HoverCard key={onEdit ? 'edit' : 'view'}>
             <HoverCardTrigger
                 delay={200}
                 render={
