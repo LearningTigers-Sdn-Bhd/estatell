@@ -115,6 +115,7 @@ export function UnitOwnerRow({
     defaultOpen = false,
     onAddUnit,
     onEndUnit,
+    onEditShare,
 }: {
     unitOwner: UnitOwner;
     today: string;
@@ -122,6 +123,7 @@ export function UnitOwnerRow({
     defaultOpen?: boolean;
     onAddUnit: () => void;
     onEndUnit: (unit: Unit) => void;
+    onEditShare: (unit: Unit) => void;
 }) {
     const [open, setOpen] = useState(defaultOpen);
     const getInitials = useInitials();
@@ -255,20 +257,27 @@ export function UnitOwnerRow({
                                                 {unit.roomTypeName}
                                             </span>
                                         </div>
-                                        {!ended && (
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger
-                                                    render={
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon-xs"
-                                                            aria-label={`Actions for unit ${unit.roomNumber}`}
-                                                        />
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger
+                                                render={
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-xs"
+                                                        aria-label={`Actions for unit ${unit.roomNumber}`}
+                                                    />
+                                                }
+                                            >
+                                                <MoreHorizontal />
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem
+                                                    onClick={() =>
+                                                        onEditShare(unit)
                                                     }
                                                 >
-                                                    <MoreHorizontal />
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
+                                                    Edit share…
+                                                </DropdownMenuItem>
+                                                {!ended && (
                                                     <DropdownMenuItem
                                                         variant="destructive"
                                                         onClick={() =>
@@ -277,9 +286,9 @@ export function UnitOwnerRow({
                                                     >
                                                         End ownership…
                                                     </DropdownMenuItem>
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        )}
+                                                )}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
                                     </div>
 
                                     <span
@@ -301,6 +310,11 @@ export function UnitOwnerRow({
                                             : unit.endsOn
                                               ? `Ends ${formatDate(unit.endsOn)}`
                                               : `Owned since ${formatDate(unit.startsOn)}`}
+                                        {' · '}
+                                        {unit.sharePercent
+                                            .replace(/\.00$/, '')
+                                            .replace(/(\.\d)0$/, '$1')}
+                                        %
                                     </span>
                                 </li>
                             );

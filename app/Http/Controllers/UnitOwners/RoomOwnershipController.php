@@ -4,7 +4,9 @@ namespace App\Http\Controllers\UnitOwners;
 
 use App\Actions\UnitOwners\AssignRoomOwner;
 use App\Actions\UnitOwners\EndRoomOwnerContract;
+use App\Actions\UnitOwners\SetOwnershipShare;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\OwnerStatements\OwnershipShareRequest;
 use App\Http\Requests\UnitOwners\AssignRoomOwnerRequest;
 use App\Http\Requests\UnitOwners\EndRoomOwnerContractRequest;
 use App\Models\Property;
@@ -17,7 +19,7 @@ class RoomOwnershipController extends Controller
 {
     public function store(AssignRoomOwnerRequest $request, Property $property, UnitOwner $unitOwner, AssignRoomOwner $assign): RedirectResponse
     {
-        $result = $assign($request->user(), $property, $unitOwner, $request->room($property), $request->validated('starts_on'));
+        $result = $assign($request->user(), $property, $unitOwner, $request->room($property), $request->validated('starts_on'), $request->validated('share'));
 
         Inertia::flash('toast', $result->refusal === null
             ? ['type' => 'success', 'message' => __('Unit added.')]
@@ -26,9 +28,20 @@ class RoomOwnershipController extends Controller
         return to_route('settings.unit-owners.index', ['property' => $property]);
     }
 
-    public function share(Property $property, UnitOwner $unitOwner, RoomOwnerContract $contract): never
+    public function share(OwnershipShareRequest $request, Property $property, UnitOwner $unitOwner, RoomOwnerContract $contract, SetOwnershipShare $setShare): RedirectResponse
     {
-        abort(501);
+        abort_unless($contract->property_id === $property->id, 404);
+
+        if (! $setShare($request->user(), $contract, $request->validated('share'))) {
+            $message = __('A statement already uses this share. End the ownership and add the unit again with the new share.');
+            Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
+
+            return to_route('settings.unit-owners.index', ['property' => $property])->withErrors(['share' => $message]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Owner share saved.')]);
+
+        return to_route('settings.unit-owners.index', ['property' => $property]);
     }
 
     public function end(EndRoomOwnerContractRequest $request, Property $property, UnitOwner $unitOwner, RoomOwnerContract $contract, EndRoomOwnerContract $end): RedirectResponse

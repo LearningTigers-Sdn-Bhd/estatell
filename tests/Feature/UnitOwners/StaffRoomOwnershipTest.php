@@ -27,14 +27,18 @@ test('staff can assign a unit, end ownership and hand it over on the following d
     $room = Room::factory()->for($this->property)->create(['number' => 'A-12']);
     $this->get($this->url)->assertInertia(fn (Assert $page) => $page->where('rooms.0.id', $room->id));
 
-    $this->post($this->unitsUrl, ['room_id' => $room->id, 'starts_on' => '2026-10-01'])
+    $this->post($this->unitsUrl, ['room_id' => $room->id, 'starts_on' => '2026-10-01', 'share' => '62.50'])
         ->assertRedirect($this->url)->assertInertiaFlash('toast.type', 'success');
     $contract = $room->ownerContracts()->sole();
+    expect($contract->owner_share_percent)->toBe('62.50');
+    expect(Activity::forSubject($this->unitOwner)->where('event', 'unit-owner.room-assigned')->sole()->getProperty('owner_share_percent'))
+        ->toBe('62.50');
 
     $this->get($this->url)->assertInertia(fn (Assert $page) => $page
         ->has('rooms', 0)
         ->where('owners.0.units.0.roomNumber', 'A-12')
         ->where('owners.0.units.0.startsOn', '2026-10-01')
+        ->where('owners.0.units.0.sharePercent', '62.50')
         ->where('owners.0.units.0.endsOn', null));
 
     $this->post("$this->unitsUrl/$contract->id/end", ['ends_on' => '2026-10-10'])
@@ -43,9 +47,9 @@ test('staff can assign a unit, end ownership and hand it over on the following d
 
     $nextUnitOwner = makeUnitOwner($this->property);
     $nextUrl = "$this->url/$nextUnitOwner->id/units";
-    $this->post($nextUrl, ['room_id' => $room->id, 'starts_on' => '2026-10-10'])
+    $this->post($nextUrl, ['room_id' => $room->id, 'starts_on' => '2026-10-10', 'share' => '62.50'])
         ->assertInertiaFlash('toast.type', 'error');
-    $this->post($nextUrl, ['room_id' => $room->id, 'starts_on' => '2026-10-11'])
+    $this->post($nextUrl, ['room_id' => $room->id, 'starts_on' => '2026-10-11', 'share' => '62.50'])
         ->assertInertiaFlash('toast.type', 'success');
 
     expect($room->ownerContracts()->orderBy('starts_on')->pluck('unit_owner_id')->all())
@@ -71,8 +75,8 @@ test('another property room is refused by the action and is a 404 over HTTP', fu
     $otherProperty = unitOwnerProperty();
     $room = Room::factory()->for($otherProperty)->create();
 
-    $this->post($this->unitsUrl, ['room_id' => $room->id, 'starts_on' => '2026-10-14'])->assertNotFound();
-    $result = app(AssignRoomOwner::class)($this->staff, $this->property, $this->unitOwner, $room, '2026-10-14');
+    $this->post($this->unitsUrl, ['room_id' => $room->id, 'starts_on' => '2026-10-14', 'share' => '62.50'])->assertNotFound();
+    $result = app(AssignRoomOwner::class)($this->staff, $this->property, $this->unitOwner, $room, '2026-10-14', '62.50');
 
     expect($result->refusal)->not->toBeNull()->and($room->ownerContracts()->exists())->toBeFalse();
 });
@@ -89,7 +93,7 @@ test('staff cannot assign a bed room, an archived room or a room to an archived 
         $this->unitOwner->update(['archived_at' => now()]);
     }
 
-    $this->post($this->unitsUrl, ['room_id' => $room->id, 'starts_on' => '2026-10-14'])
+    $this->post($this->unitsUrl, ['room_id' => $room->id, 'starts_on' => '2026-10-14', 'share' => '62.50'])
         ->assertRedirect($this->url)->assertInertiaFlash('toast.type', 'error');
 
     expect($room->ownerContracts()->exists())->toBeFalse()

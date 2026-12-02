@@ -2,17 +2,26 @@
 
 namespace App\Http\Controllers\UnitOwners;
 
+use App\Actions\OwnerStatements\SetOtaCommission;
+use App\Actions\OwnerStatements\SetOwnerDefaultShare;
+use App\Actions\OwnerStatements\SetOwnerRevenueBase;
 use App\Actions\UnitOwners\ArchiveUnitOwner;
 use App\Actions\UnitOwners\CreateUnitOwner;
 use App\Actions\UnitOwners\SetUnitOwnerAmountsVisible;
 use App\Actions\UnitOwners\UnitOwnerLoginResult;
 use App\Actions\UnitOwners\UpdateUnitOwner;
+use App\Data\OwnerStatements\OtaCommissionRowData;
+use App\Data\OwnerStatements\StatementSettingsData;
 use App\Data\UnitOwners\UnitOwnerRoomOptionData;
 use App\Data\UnitOwners\UnitOwnerRowData;
+use App\Enums\BookingSourceType;
 use App\Enums\Gender;
+use App\Enums\OwnerRevenueBase;
 use App\Enums\UnitOwnerKind;
 use App\Enums\UnitOwnerLoginOutcome;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\OwnerStatements\OtaCommissionRequest;
+use App\Http\Requests\OwnerStatements\StatementSettingsRequest;
 use App\Http\Requests\UnitOwners\UnitOwnerAmountsRequest;
 use App\Http\Requests\UnitOwners\UnitOwnerRequest;
 use App\Models\BookingSource;
@@ -23,6 +32,7 @@ use App\Services\UnitOwners\UnitOwnerLoginCheck;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,8 +50,26 @@ class UnitOwnerController extends Controller
             'kinds' => UnitOwnerKind::options(),
             'genders' => Gender::options(),
             'showAmounts' => $property->settings->unit_owner_show_amounts ?? false,
+            'settings' => fn () => $this->statementSettings($property),
+            'revenueBases' => OwnerRevenueBase::options(),
             'today' => $today->toDateString(),
         ]);
+    }
+
+    private function statementSettings(Property $property): StatementSettingsData
+    {
+        $sources = $property->bookingSources()->where('type', BookingSourceType::Ota)
+            ->orderBy('name')->orderBy('id')
+            ->get(['id', 'name', 'ota_commission_percent'])
+            ->map(fn (BookingSource $source): OtaCommissionRowData => new OtaCommissionRowData(
+                $source->id, $source->name, $source->ota_commission_percent,
+            ));
+
+        return new StatementSettingsData(
+            $property->settings->owner_revenue_base ?? OwnerRevenueBase::BeforeOta,
+            $property->settings->owner_default_share_percent ?? '70.00',
+            array_values($sources->all()),
+        );
     }
 
     public function store(UnitOwnerRequest $request, Property $property, CreateUnitOwner $create): RedirectResponse
@@ -75,14 +103,38 @@ class UnitOwnerController extends Controller
         return to_route('settings.unit-owners.index', ['property' => $property]);
     }
 
-    public function statements(Property $property): never
+    public function statements(StatementSettingsRequest $request, Property $property, SetOwnerRevenueBase $setBase, SetOwnerDefaultShare $setShare): RedirectResponse
     {
-        abort(501);
+        $base = $request->enum('revenue_base', OwnerRevenueBase::class);
+        $share = $request->validated('default_share_percent');
+
+        DB::transaction(function () use ($request, $property, $setBase, $setShare, $base, $share): void {
+            if ($base !== null) {
+                $setBase($request->user(), $property, $base);
+            }
+
+            if ($share !== null && ! $setShare($request->user(), $property, $share)) {
+                throw ValidationException::withMessages(['default_share_percent' => __('Enter a share from 0 to 100 with up to two decimal places.')]);
+            }
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Owner statement settings saved.')]);
+
+        return to_route('settings.unit-owners.index', ['property' => $property]);
     }
 
-    public function otaCommission(Property $property, BookingSource $bookingSource): never
+    public function otaCommission(OtaCommissionRequest $request, Property $property, BookingSource $bookingSource, SetOtaCommission $setCommission): RedirectResponse
     {
-        abort(501);
+        if (! $setCommission($request->user(), $property, $bookingSource, $request->validated('percent'))) {
+            $message = __('Only OTA booking sources can have a commission.');
+            Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
+
+            return to_route('settings.unit-owners.index', ['property' => $property])->withErrors(['percent' => $message]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('OTA commission saved.')]);
+
+        return to_route('settings.unit-owners.index', ['property' => $property]);
     }
 
     public function amounts(UnitOwnerAmountsRequest $request, Property $property, SetUnitOwnerAmountsVisible $setVisibility): RedirectResponse

@@ -14,6 +14,7 @@ class AssignRoomOwnerRequest extends FormRequest
         return [
             'room_id' => ['required', 'integer', 'min:1'],
             'starts_on' => ['required', 'date_format:Y-m-d'],
+            'share' => ['required', 'string', 'decimal:0,2', 'min:0', 'max:100'],
         ];
     }
 

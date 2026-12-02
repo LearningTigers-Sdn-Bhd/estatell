@@ -6,8 +6,10 @@ import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import {
     AddUnitForm,
+    EditOwnershipShareForm,
     EndOwnershipForm,
 } from '@/components/pms/unit-owners/ownership-forms';
+import { StatementSettingsCard } from '@/components/pms/unit-owners/statement-settings-card';
 import {
     ArchiveUnitOwnerDialog,
     SignInMessageDialog,
@@ -34,7 +36,7 @@ type Unit = App.Data.UnitOwners.UnitOwnerUnitData;
 type Overlay =
     | { kind: 'edit'; unitOwner: UnitOwner | null }
     | { kind: 'add-unit' | 'archive' | 'message'; unitOwner: UnitOwner }
-    | { kind: 'end'; unitOwner: UnitOwner; unit: Unit };
+    | { kind: 'end' | 'share'; unitOwner: UnitOwner; unit: Unit };
 
 export default function UnitOwnersIndex({
     owners,
@@ -42,6 +44,8 @@ export default function UnitOwnersIndex({
     kinds,
     genders,
     showAmounts,
+    settings,
+    revenueBases,
     today,
 }: {
     owners: UnitOwner[];
@@ -49,6 +53,8 @@ export default function UnitOwnersIndex({
     kinds: EnumOption[];
     genders: EnumOption[];
     showAmounts: boolean;
+    settings: App.Data.OwnerStatements.StatementSettingsData;
+    revenueBases: EnumOption[];
     today: string;
 }) {
     const [overlay, setOverlay] = useState<Overlay | null>(null);
@@ -151,6 +157,10 @@ export default function UnitOwnersIndex({
                     />
                 </div>
             </div>
+            <StatementSettingsCard
+                settings={settings}
+                revenueBases={revenueBases}
+            />
             {owners.length === 0 ? (
                 <EmptyState
                     icon={Users}
@@ -185,6 +195,13 @@ export default function UnitOwnersIndex({
                                 }
                                 onEndUnit={(unit) =>
                                     setOverlay({ kind: 'end', unitOwner, unit })
+                                }
+                                onEditShare={(unit) =>
+                                    setOverlay({
+                                        kind: 'share',
+                                        unitOwner,
+                                        unit,
+                                    })
                                 }
                                 menu={
                                     <DropdownMenu>
@@ -299,6 +316,14 @@ export default function UnitOwnersIndex({
                     unitOwner={overlay.unitOwner}
                     rooms={rooms}
                     today={today}
+                    defaultShare={settings.defaultSharePercent}
+                    onClose={close}
+                />
+            )}
+            {overlay?.kind === 'share' && (
+                <EditOwnershipShareForm
+                    unitOwner={overlay.unitOwner}
+                    unit={overlay.unit}
                     onClose={close}
                 />
             )}

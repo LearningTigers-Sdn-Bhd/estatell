@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class AssignRoomOwner
 {
-    public function __invoke(User $actor, Property $property, UnitOwner $unitOwner, Room $room, string $startsOn, ?string $share = null): RoomOwnerResult
+    public function __invoke(User $actor, Property $property, UnitOwner $unitOwner, Room $room, string $startsOn, string $share): RoomOwnerResult
     {
         if ($unitOwner->property_id !== $property->id || $room->property_id !== $property->id) {
             return new RoomOwnerResult(refusal: __('This unit or unit owner is unavailable.'));
@@ -39,7 +39,7 @@ class AssignRoomOwner
                     'property_id' => $property->id,
                     'unit_owner_id' => $unitOwner->id,
                     'starts_on' => $startsOn,
-                    'owner_share_percent' => $share ?? $property->settings()->first()->owner_default_share_percent ?? '70.00',
+                    'owner_share_percent' => $share,
                 ]);
 
                 activity()->performedOn($unitOwner)->causedBy($actor)->event('unit-owner.room-assigned')

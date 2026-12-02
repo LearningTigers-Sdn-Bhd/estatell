@@ -36,14 +36,14 @@ test('PostgreSQL rejects invalid owner statement foundation records', function (
         ->toThrow(QueryException::class, 'owner_statements_month_check');
 });
 
-test('a new ownership uses the property default and an unused source can still change to Direct', function () {
+test('a new ownership uses the submitted share and an unused source can still change to Direct', function () {
     $property = statementProperty();
     $property->settings()->firstOrFail()->update(['owner_default_share_percent' => '62.50']);
     $actor = User::factory()->for($property)->create();
     $room = Room::factory()->for($property)->for($property->roomTypes()->firstOrFail())->create();
 
-    $result = app(AssignRoomOwner::class)($actor, $property, makeUnitOwner($property), $room, '2026-09-01');
-    expect($result->contract?->owner_share_percent)->toBe('62.50');
+    $result = app(AssignRoomOwner::class)($actor, $property, makeUnitOwner($property), $room, '2026-09-01', '90.00');
+    expect($result->contract?->owner_share_percent)->toBe('90.00');
 
     $source = makeOtaSource($property, '15.00');
     expect(app(UpdateBookingSource::class)($actor, $source, ['type' => BookingSourceType::Direct]))->toBeTrue()
@@ -85,10 +85,7 @@ test('the owner reader returns issued revisions for the scoped owner and omits t
 test('owner statement route stubs return 501 when enabled and 404 when disabled', function () {
     $property = statementProperty();
     $owner = makeUnitOwner($property);
-    $room = makeOwnedRoom($property, $owner, 'A-1');
     $cost = makePropertyCost($property);
-    $source = makeOtaSource($property, '15.00');
-    $contract = $room->ownerContracts()->sole();
     $staff = User::factory()->for($property)->withPermissions([
         PermissionEnum::OwnerStatementsView, PermissionEnum::OwnerStatementsManage, PermissionEnum::SettingsManage,
     ])->create();
@@ -109,9 +106,6 @@ test('owner statement route stubs return 501 when enabled and 404 when disabled'
         ['PUT', 'finance.property-costs.update', $costParams],
         ['POST', 'finance.property-costs.stop', $costParams],
         ['DELETE', 'finance.property-costs.destroy', $costParams],
-        ['PUT', 'settings.unit-owners.statements.update', $propertyParams],
-        ['PUT', 'settings.unit-owners.ota-commission.update', [...$propertyParams, 'bookingSource' => $source]],
-        ['PUT', 'settings.unit-owners.units.share', [...$propertyParams, 'unitOwner' => $owner, 'contract' => $contract]],
     ];
     $ownerRoutes = [
         ['GET', 'owner.statements', $propertyParams],
