@@ -66,6 +66,7 @@ class StayViewController extends Controller
             'canOverrideRestrictions' => $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value),
             'canWaiveFees' => $request->user()->can(PermissionEnum::FrontDeskWaiveFees->value),
             'canBlockRooms' => $request->user()->can(PermissionEnum::RoomsBlock->value),
+            'canEditRates' => $request->user()->can(PermissionEnum::RatesManage->value),
             'canViewReports' => $request->user()->can(PermissionEnum::ReportsView->value),
             'canViewSessionGuests' => $hasFacilities && $request->user()->can('viewSessionGuests'),
             'blockReasons' => RoomBlockReason::options(),

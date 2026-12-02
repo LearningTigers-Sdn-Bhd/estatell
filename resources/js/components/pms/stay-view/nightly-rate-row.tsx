@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
     HoverCard,
@@ -78,7 +79,8 @@ export function NightlyRateCell({
 
 /**
  * Hover on a price to see every rate plan of the room type for that night, not only the chosen plan. The chosen
- * plan is marked, a night with no price shows a dash and a stop sell night is struck through.
+ * plan is marked, a night with no price shows a dash and a stop sell night is struck through. With `onEdit`, the price
+ * is a button that opens its edit sheet, with a pencil on hover.
  */
 export function NightlyRateHoverCard({
     roomTypeName,
@@ -86,6 +88,7 @@ export function NightlyRateHoverCard({
     plans,
     chosenPlanId,
     currency,
+    onEdit,
     children,
 }: {
     roomTypeName: string;
@@ -93,15 +96,34 @@ export function NightlyRateHoverCard({
     plans: { id: number; name: string; day: Day | undefined }[];
     chosenPlanId: number | null;
     currency: App.Data.Property.CurrencyData | null;
+    /** Opens the edit sheet of the chosen plan's price. Left out when prices cannot be edited. */
+    onEdit?: () => void;
     children: ReactNode;
 }) {
     return (
         <HoverCard>
             <HoverCardTrigger
                 delay={200}
-                render={<div className="h-full w-full cursor-default" />}
+                render={
+                    onEdit ? (
+                        <button
+                            type="button"
+                            aria-label={`Edit the rate of ${roomTypeName} on ${dayLabel(date)}`}
+                            className="group/rate relative h-full w-full cursor-pointer outline-none hover:bg-grid-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                            onClick={onEdit}
+                        />
+                    ) : (
+                        <div className="h-full w-full cursor-default" />
+                    )
+                }
             >
                 {children}
+                {onEdit && (
+                    <Pencil
+                        aria-hidden
+                        className="absolute top-1 right-1 size-3 text-grid-muted-foreground opacity-0 group-hover/rate:opacity-100 group-focus-visible/rate:opacity-100"
+                    />
+                )}
             </HoverCardTrigger>
             <HoverCardContent className="flex w-60 flex-col gap-2">
                 <div className="flex flex-col">

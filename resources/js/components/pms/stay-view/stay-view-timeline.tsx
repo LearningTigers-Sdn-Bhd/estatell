@@ -155,6 +155,7 @@ export function StayViewTimeline({
     canBlockRooms,
     onOpenStay,
     onBlockRoom,
+    onEditRate,
     density = 'default',
     showRoomStatus = true,
     renderAfterDates,
@@ -197,6 +198,12 @@ export function StayViewTimeline({
     canBlockRooms: boolean;
     onOpenStay: (unitId: number) => void;
     onBlockRoom: (cell: BlockCell) => void;
+    /** Opens the edit sheet of a price in the rate row. Left out when prices cannot be edited. */
+    onEditRate?: (night: {
+        ratePlanId: number;
+        roomTypeId: number;
+        date: string;
+    }) => void;
     /** Compact rows and narrow nights, to see a month at once. */
     density?: keyof typeof SIZES;
     /** Whether room rows show their housekeeping and do-not-disturb icons. */
@@ -601,6 +608,19 @@ export function StayViewTimeline({
             plans={plansOnDate(rates, roomTypeId, date)}
             chosenPlanId={choice.ratePlanId}
             currency={currency}
+            onEdit={
+                // Only a room type the plan sells has a price to set.
+                onEditRate &&
+                choice.ratePlanId !== null &&
+                pricesByType.has(roomTypeId)
+                    ? () =>
+                          onEditRate({
+                              ratePlanId: choice.ratePlanId as number,
+                              roomTypeId,
+                              date,
+                          })
+                    : undefined
+            }
         >
             <NightlyRateCell
                 day={pricesByType.get(roomTypeId)?.get(date)}

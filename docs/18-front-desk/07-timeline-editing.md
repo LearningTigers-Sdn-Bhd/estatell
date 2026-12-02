@@ -263,7 +263,7 @@ Several blocks (`bulkUnblockPlan()`): each is unblocked whole, from today. Start
 
 ## Rate editing
 
-> **Planned** (decided 2026-12-02). Asked for by a new client: "Able to change room rates from timeline view. Currently, can view only." Not built.
+> **Built** (decided 2026-12-02), except the plan menu and the hint in [Which prices](#which-prices), which are planned. Asked for by a new client: "Able to change room rates from timeline view. Currently, can view only."
 
 Staff with `rates.manage` can change a price and its restrictions by clicking it in the [rate row](03-stay-view.md#timeline-view-screen). It is the rate calendar's edit sheet, saving one night at once. Bulk changes stay in the rate calendar's Bulk edit.
 
@@ -300,7 +300,7 @@ Some clients do not want rates changed from the Timeline, so it is off until a s
 
 ### The sheet
 
-Clicking a price, or focusing it and pressing Enter, opens `RateCellSheet` from the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md#the-rate-calendar) in a **save now** mode.
+Clicking a price, or focusing it and pressing Enter, opens `RateNightSheet` (`components/pms/rate-calendar/`). It is `RateCellSheet` from the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md#the-rate-calendar) in its **save now** mode (`saveNow`). The page composes it, because `stay-view/` must not import `rate-calendar/`.
 
 ```
 ┌ Edit rate ─────────────────── ✕ ┐
@@ -326,14 +326,15 @@ Clicking a price, or focusing it and pressing Enter, opens `RateCellSheet` from 
 - A derived plan shows its calculated price read-only, and only its restrictions change, as in the rate calendar.
 - **Save** sends one change to `rates.calendar.changes`, the route the rate calendar uses, with `only: ['rates']`. It redirects back, the toast reads "Saved 1 change.", the sheet closes and the rate row reloads. The bars do not reload.
 - There is no staging and no save bar on the Timeline.
-- A refusal keeps the sheet open and shows the error on the field.
+- A refusal keeps the sheet open and lists the server's messages above the buttons.
 - **Open in rate calendar** links to `rates.calendar` on that date.
 
 ### Data
 
 - The rate row's `rates` prop stays small: a price per room type, plan and night.
 - The sheet's data (`RateCalendarCellData`, with the room type's `baseOccupancy` and `maxAdults` and the plan) is read when the sheet opens, for that one plan, room type and night. This keeps the page payload in its [budget](03-stay-view.md#budgets).
-- The read reuses `RateCalendarService`, so the numbers match the rate calendar. It needs `rates.manage`. To decide in the build: a small JSON route, or an optional Inertia prop.
+- The read is `rates.calendar.night` (`GET /rates/calendar/night/{ratePlan}?date=`, `rates.manage`, scoped to the property). It returns `RateCalendarService::forPlan()` for that one date (`RatePlanSavedPricesData`), so the numbers match the rate calendar. `editingFromNight()` in `rate-night.ts` (unit tested) picks the room type and cell. A plan that no longer sells the room type closes the sheet with a toast.
+- Only a room type the chosen plan sells has a clickable price. A "–" for a room type the plan does not sell stays plain.
 - The save fires the same rate event as the rate calendar, so the channel manager gets the change in the same way.
 
 ## Window edge

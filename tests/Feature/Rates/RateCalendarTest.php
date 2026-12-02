@@ -1040,3 +1040,72 @@ test('only staff who manage settings get the link to manage inclusions', functio
 
     calendarPage($this, $owner, $property)->assertInertia(fn (Assert $page) => $page->where('canManageInclusions', true));
 });
+
+test('the night of a plan sends one date with its price, prices by adults and restrictions', function () {
+    [$owner, $property, $plan, $roomType] = calendarSetup();
+    $rate = calendarRate($plan, $roomType, '2026-10-15', ['stop_sell' => true, 'min_stay' => 2]);
+    $rate->occupancyPrices()->create(['adults' => 1, 'amount' => '180.00']);
+    calendarRate($plan, $roomType, '2026-10-16', ['amount' => '999.00']);
+
+    $this->actingAs($owner)
+        ->getJson(route('rates.calendar.night', [$property->code, $plan, 'date' => '2026-10-15']))
+        ->assertOk()
+        ->assertJsonPath('dates', ['2026-10-15'])
+        ->assertJsonPath('roomTypes.0.id', $roomType->id)
+        ->assertJsonPath('roomTypes.0.maxAdults', $roomType->max_adults)
+        ->assertJsonPath('roomTypes.0.plans.0.id', $plan->id)
+        ->assertJsonCount(1, 'roomTypes.0.plans.0.cells')
+        ->assertJsonPath('roomTypes.0.plans.0.cells.0.amount', '200.00')
+        ->assertJsonPath('roomTypes.0.plans.0.cells.0.stopSell', true)
+        ->assertJsonPath('roomTypes.0.plans.0.cells.0.minStay', 2)
+        ->assertJsonPath('roomTypes.0.plans.0.cells.0.occupancy.0.amount', '180.00');
+});
+
+test('the night of a derived plan sends the calculated price', function () {
+    [$owner, $property, $plan, $roomType] = calendarSetup();
+    $derived = RatePlan::factory()->for($property)->create([
+        'name' => 'Promo', 'pricing_basis' => $plan->pricing_basis, 'parent_rate_plan_id' => $plan->id,
+        'derivation' => RateDerivation::Percent, 'derivation_value' => '-10',
+    ]);
+    $derived->roomTypes()->attach($roomType);
+    calendarRate($plan, $roomType, '2026-10-15');
+
+    $this->actingAs($owner)
+        ->getJson(route('rates.calendar.night', [$property->code, $derived, 'date' => '2026-10-15']))
+        ->assertOk()
+        ->assertJsonPath('roomTypes.0.plans.0.derived', true)
+        ->assertJsonPath('roomTypes.0.plans.0.cells.0.amount', '180.00');
+});
+
+test('the night needs rates.manage, a date and a plan of the property', function () {
+    [$owner, $property, $plan] = calendarSetup();
+    $viewer = User::factory()->for($property)->withPermissions([PermissionEnum::RatesView])->create();
+    $other = RatePlan::factory()->create();
+
+    $this->actingAs($viewer)
+        ->getJson(route('rates.calendar.night', [$property->code, $plan, 'date' => '2026-10-15']))
+        ->assertForbidden();
+
+    $this->actingAs($owner)
+        ->getJson(route('rates.calendar.night', [$property->code, $other, 'date' => '2026-10-15']))
+        ->assertNotFound();
+
+    $this->actingAs($owner)
+        ->getJson(route('rates.calendar.night', [$property->code, $plan, 'date' => '15/10/2026']))
+        ->assertJsonValidationErrors('date');
+});
+
+test('a change saved from the timeline returns to the timeline', function () {
+    [$owner, $property, $plan, $roomType] = calendarSetup();
+    $timeline = route('front-desk.timeline', $property->code);
+
+    $this->actingAs($owner)
+        ->from($timeline)
+        ->put(route('rates.calendar.changes', $property->code), calendarChanges([calendarChange($plan, $roomType, '2026-10-15', [
+            'amount' => '220.00',
+            'restrictions' => ['stop_sell' => false],
+        ])]))
+        ->assertRedirect($timeline);
+
+    expect(Rate::query()->where('rate_plan_id', $plan->id)->whereDate('date', '2026-10-15')->value('amount'))->toBe('220.00');
+});

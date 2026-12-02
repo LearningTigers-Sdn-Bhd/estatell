@@ -156,6 +156,19 @@ test('the timeline carries the block room props, and canBlockRooms needs rooms.b
         ->assertInertia(fn (Assert $page) => $page->where('canBlockRooms', false));
 });
 
+test('canEditRates needs rates.manage', function () {
+    [$owner, $property] = timelineSetup();
+    $viewer = User::factory()->for($property)->withPermissions(['front-desk.view', 'rates.view'])->create();
+
+    $this->actingAs($owner)
+        ->get(route('front-desk.timeline', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('canEditRates', true));
+
+    $this->actingAs($viewer)
+        ->get(route('front-desk.timeline', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('canEditRates', false));
+});
+
 test('block notes go only to staff with rooms.block', function () {
     [$owner, $property] = timelineSetup();
     $viewer = User::factory()->for($property)->withPermissions(['front-desk.view'])->create();
