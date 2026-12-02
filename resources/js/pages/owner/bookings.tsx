@@ -2,7 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { addDays, format, parseISO } from 'date-fns';
 import { CalendarDays } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import { DataTable, dataTableColumns } from '@/components/pms/data-table';
 import { DateText } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
@@ -20,7 +20,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import OwnerLayout from '@/layouts/owner-layout';
 import { bookings as bookingsRoute } from '@/routes/owner';
 
 type Stay = App.Data.UnitOwners.OwnerStayRowData;
@@ -144,11 +143,14 @@ export default function OwnerBookings({
     };
 
     return (
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4">
             <Head title="Bookings" />
-            <PageHeader title="Bookings" />
-            <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-                <div className="flex flex-col gap-2">
+            <PageHeader
+                title="Bookings"
+                description="Stays with at least one night in a unit you own."
+            />
+            <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+                <div className="flex flex-col gap-1.5">
                     <Label htmlFor="booking-from">From</Label>
                     <Input
                         id="booking-from"
@@ -159,7 +161,7 @@ export default function OwnerBookings({
                         onChange={(event) => setFrom(event.target.value)}
                     />
                 </div>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
                     <Label htmlFor="booking-to">To</Label>
                     <Input
                         id="booking-to"
@@ -178,7 +180,7 @@ export default function OwnerBookings({
                         }
                     />
                 </div>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
                     <Label htmlFor="booking-room">Unit</Label>
                     <Select
                         items={units}
@@ -221,4 +223,11 @@ export default function OwnerBookings({
     );
 }
 
-OwnerBookings.layout = (page: ReactNode) => <OwnerLayout>{page}</OwnerLayout>;
+OwnerBookings.layout = (props: { propertyCode: string }) => ({
+    breadcrumbs: [
+        {
+            title: 'Bookings',
+            href: bookingsRoute({ property: props.propertyCode }),
+        },
+    ],
+});

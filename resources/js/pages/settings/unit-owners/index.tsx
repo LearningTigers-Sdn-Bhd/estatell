@@ -32,6 +32,8 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { profile } from '@/routes/settings';
+import { index } from '@/routes/settings/unit-owners';
 import { update as updateAmounts } from '@/routes/settings/unit-owners/amounts';
 import { reset, resend } from '@/routes/settings/unit-owners/login';
 
@@ -104,13 +106,14 @@ export default function UnitOwnersIndex({
     }
 
     return (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-1 flex-col gap-4 p-4">
             <Head title="Unit owners" />
             <PageHeader
                 title="Unit owners"
+                description="People who own units you run. Each gets a read-only portal login for their own units."
                 actions={owners.length > 0 ? add : undefined}
             />
-            <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
+            <div className="flex items-center justify-between gap-4 rounded-lg border bg-card px-4 py-3">
                 <div className="flex flex-col gap-1">
                     <label
                         htmlFor="unit-owner-show-amounts"
@@ -150,7 +153,7 @@ export default function UnitOwnersIndex({
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Name</TableHead>
+                                <TableHead>Owner</TableHead>
                                 <TableHead>Units</TableHead>
                                 <TableHead>Portal login</TableHead>
                                 <TableHead>
@@ -194,17 +197,23 @@ export default function UnitOwnersIndex({
                                                                     size="xs"
                                                                     variant="outline"
                                                                     className="tabular-nums"
+                                                                    title={`Owned since ${formatDate(unit.startsOn)}`}
                                                                 />
                                                             }
                                                         >
-                                                            {unit.roomNumber} ·
-                                                            from{' '}
-                                                            {formatDate(
-                                                                unit.startsOn,
-                                                            )}{' '}
+                                                            {unit.roomNumber}
                                                             <ChevronDown data-icon="inline-end" />
                                                         </DropdownMenuTrigger>
                                                         <DropdownMenuContent align="start">
+                                                            <DropdownMenuItem
+                                                                disabled
+                                                                className="tabular-nums"
+                                                            >
+                                                                Owned since{' '}
+                                                                {formatDate(
+                                                                    unit.startsOn,
+                                                                )}
+                                                            </DropdownMenuItem>
                                                             <DropdownMenuItem
                                                                 onClick={() =>
                                                                     setOverlay({
@@ -224,7 +233,7 @@ export default function UnitOwnersIndex({
                                     </TableCell>
                                     <TableCell>
                                         {unitOwner.loginStatus ? (
-                                            <div className="flex flex-wrap items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
                                                 {unitOwner.loginEmail}
                                                 <StatusBadge
                                                     status={
@@ -370,3 +379,10 @@ export default function UnitOwnersIndex({
         </div>
     );
 }
+
+UnitOwnersIndex.layout = {
+    breadcrumbs: [
+        { title: 'Settings', href: profile() },
+        { title: 'Unit owners', href: index() },
+    ],
+};

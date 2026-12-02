@@ -66,7 +66,7 @@ export default function OwnerLayout({
                     <AppContent
                         variant="sidebar"
                         className={cn(
-                            'min-h-0 min-w-0 gap-6 overscroll-none p-4',
+                            'min-h-0 min-w-0 overscroll-none',
                             variant === 'fixed'
                                 ? 'overflow-hidden'
                                 : 'overflow-x-clip overflow-y-auto',

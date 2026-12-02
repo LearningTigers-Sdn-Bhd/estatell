@@ -7,7 +7,7 @@ import {
     ChartColumn,
     Wallet,
 } from 'lucide-react';
-import { DateText } from '@/components/pms/date-text';
+import { DateText, formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import { MoneyText } from '@/components/pms/money-text';
 import { OwnerStatTile } from '@/components/pms/owner/owner-stat-tile';
@@ -16,13 +16,6 @@ import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import {
-    Card,
-    CardAction,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import {
     Table,
     TableBody,
     TableCell,
@@ -30,9 +23,8 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import OwnerLayout from '@/layouts/owner-layout';
 import { cn } from '@/lib/utils';
-import { bookings } from '@/routes/owner';
+import { bookings, show } from '@/routes/owner';
 
 export default function OwnerShow({
     propertyName,
@@ -53,15 +45,19 @@ export default function OwnerShow({
     showAmounts: boolean;
     currency: App.Data.Property.CurrencyData | null;
 }) {
+    const tileGrid = showAmounts
+        ? 'grid-cols-2 lg:grid-cols-4'
+        : 'grid-cols-1 sm:grid-cols-3';
+
     return (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-1 flex-col gap-4 p-4">
             <Head title={propertyName} />
             <PageHeader title={propertyName} description={ownerName} />
 
             <div
                 className={cn(
-                    'grid gap-4 sm:grid-cols-2',
-                    showAmounts ? 'xl:grid-cols-4' : 'lg:grid-cols-3',
+                    'grid gap-px overflow-hidden rounded-lg border bg-border',
+                    tileGrid,
                 )}
             >
                 <OwnerStatTile
@@ -101,18 +97,16 @@ export default function OwnerShow({
                 )}
             </div>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Your units</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    {units.length === 0 ? (
-                        <EmptyState
-                            icon={BedDouble}
-                            title="No units assigned"
-                            description="Your units and ownership dates appear here once the property assigns them."
-                        />
-                    ) : (
+            <section className="flex flex-col gap-2">
+                <h2 className="text-sm font-medium">Your units</h2>
+                {units.length === 0 ? (
+                    <EmptyState
+                        icon={BedDouble}
+                        title="No units assigned"
+                        description="Your units and ownership dates appear here once the property assigns them."
+                    />
+                ) : (
+                    <div className="rounded-lg border">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -151,43 +145,37 @@ export default function OwnerShow({
                                 ))}
                             </TableBody>
                         </Table>
-                    )}
-                </CardContent>
-            </Card>
+                    </div>
+                )}
+            </section>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Next stays</CardTitle>
-                    <CardAction>
-                        <Link
-                            href={bookings(propertyCode)}
-                            className={buttonVariants({
-                                variant: 'outline',
-                                size: 'sm',
-                            })}
-                        >
-                            View bookings
-                            <ArrowRight data-icon="inline-end" />
-                        </Link>
-                    </CardAction>
-                </CardHeader>
-                <CardContent>
-                    {upcoming.length === 0 ? (
-                        <EmptyState
-                            icon={CalendarDays}
-                            title="No upcoming stays"
-                            description="The next stays booked in your units appear here."
-                        />
-                    ) : (
+            <section className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-3">
+                    <h2 className="text-sm font-medium">Next stays</h2>
+                    <Link
+                        href={bookings(propertyCode)}
+                        className={buttonVariants({
+                            variant: 'ghost',
+                            size: 'sm',
+                        })}
+                    >
+                        View bookings
+                        <ArrowRight data-icon="inline-end" />
+                    </Link>
+                </div>
+                {upcoming.length === 0 ? (
+                    <EmptyState
+                        icon={CalendarDays}
+                        title="No upcoming stays"
+                        description="The next stays booked in your units appear here."
+                    />
+                ) : (
+                    <div className="rounded-lg border">
                         <Table>
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Unit</TableHead>
-                                    <TableHead>First night</TableHead>
-                                    <TableHead>Last night</TableHead>
-                                    <TableHead className="text-right">
-                                        Nights
-                                    </TableHead>
+                                    <TableHead>Stay</TableHead>
                                     <TableHead>Guests</TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead>Source</TableHead>
@@ -213,13 +201,16 @@ export default function OwnerShow({
                                             </span>
                                         </TableCell>
                                         <TableCell>
-                                            <DateText date={stay.firstNight} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <DateText date={stay.lastNight} />
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {stay.nights}
+                                            <span className="tabular-nums">
+                                                {formatDate(stay.firstNight)} –{' '}
+                                                {formatDate(stay.lastNight)}
+                                            </span>
+                                            <span className="block text-xs text-muted-foreground tabular-nums">
+                                                {stay.nights}{' '}
+                                                {stay.nights === 1
+                                                    ? 'night'
+                                                    : 'nights'}
+                                            </span>
                                         </TableCell>
                                         <TableCell>{stay.guests}</TableCell>
                                         <TableCell>
@@ -245,11 +236,15 @@ export default function OwnerShow({
                                 ))}
                             </TableBody>
                         </Table>
-                    )}
-                </CardContent>
-            </Card>
+                    </div>
+                )}
+            </section>
         </div>
     );
 }
 
-OwnerShow.layout = OwnerLayout;
+OwnerShow.layout = (props: { propertyCode: string; propertyName: string }) => ({
+    breadcrumbs: [
+        { title: props.propertyName, href: show(props.propertyCode) },
+    ],
+});

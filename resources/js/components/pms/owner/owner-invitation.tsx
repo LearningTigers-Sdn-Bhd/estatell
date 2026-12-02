@@ -15,7 +15,7 @@ export function OwnerInvitation({
     ] as const;
 
     return (
-        <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+        <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
             <div className="flex min-w-0 flex-col gap-1">
                 <span className="truncate font-medium">
                     {invitation.propertyName}

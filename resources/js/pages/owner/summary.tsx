@@ -1,5 +1,4 @@
 import { Head, Link } from '@inertiajs/react';
-import type { ReactNode } from 'react';
 import { MoneyText } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -12,7 +11,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import OwnerLayout from '@/layouts/owner-layout';
 import { summary } from '@/routes/owner';
 
 type Month = App.Data.UnitOwners.OwnerMonthSummaryData;
@@ -49,7 +47,7 @@ export default function OwnerSummary({
     bookedSoFarLabel,
 }: Props) {
     return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-1 flex-col gap-4 p-4">
             <Head title="Summary" />
             <PageHeader
                 title="Summary"
@@ -67,6 +65,7 @@ export default function OwnerSummary({
                                     option === year ? 'page' : undefined
                                 }
                                 className={buttonVariants({
+                                    size: 'sm',
                                     variant:
                                         option === year
                                             ? 'secondary'
@@ -174,4 +173,8 @@ export default function OwnerSummary({
     );
 }
 
-OwnerSummary.layout = (page: ReactNode) => <OwnerLayout>{page}</OwnerLayout>;
+OwnerSummary.layout = (props: { propertyCode: string }) => ({
+    breadcrumbs: [
+        { title: 'Summary', href: summary({ property: props.propertyCode }) },
+    ],
+});
