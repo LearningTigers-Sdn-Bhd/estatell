@@ -14,7 +14,7 @@ It is not a tax invoice. The tax invoice of a stay is the [folio invoice](../13-
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Number      | None. The reservation `reference` identifies it, with "As at {date}, {time}" in the property time zone. Each print shows the current state, so a number of its own would either change on every print or stay the same while the content changes. A binding quote is a later feature. |
 | Stored      | Nothing. No table, no snapshot, no activity log. The route is a read-only GET, like the [voucher](../13-folio/05-folio-page.md#print-voucher).                                                                                                                                        |
-| Title       | "Booking summary", with "Not a tax invoice" under it.                                                                                                                                                                                                                                 |
+| Title       | Chosen per property on [Settings › Booking summary](#settings): "Booking summary" (default), "Proforma invoice" or "Reservation summary". "Not a tax invoice" always prints under it. Free text is not offered, so the document can never be titled "Invoice" or "Tax invoice".       |
 | Permission  | `reservations.view`. It shows nothing the reservation page does not. No new permission.                                                                                                                                                                                               |
 | Scope       | The whole reservation: every unit, every folio that is not Voided. A group prints as one document.                                                                                                                                                                                    |
 | Server-made | `BookingSummary` (service, `app/Services/Reservations/`) returns one readonly `BookingSummaryDocument` with every figure. The view only prints. See [How the rows are built](#how-the-rows-are-built).                                                                                |
@@ -61,18 +61,28 @@ It is not a tax invoice. The tax invoice of a stay is the [folio invoice](../13-
 
 ### Header
 
-The [letterhead](../02-property/05-printing-settings.md#letterhead-and-footer). Its right slot holds "Booking summary", the reservation `reference`, "As at {date}, {time}" (now, in the property time zone) and "Not a tax invoice".
+The [letterhead](../02-property/05-printing-settings.md#letterhead-and-footer). Its right slot holds the chosen title, the reservation `reference`, "As at {date}, {time}" (now, in the property time zone) and "Not a tax invoice".
 
 ### Info strip
 
 One row of cells. A cell with no value is left out, and the others share the width, so the strip has 2 to 4 cells. There is no column setting.
 
-| Cell      | Value                                                                                       |
-| --------- | ------------------------------------------------------------------------------------------- |
-| Bill to   | The company (`company_id`), else the booker                                                 |
-| Stay      | Earliest arrival to latest departure of the live units, and the nights between them         |
-| Booked on | `created_at`, as a date in the property time zone                                           |
-| Your ref  | `external_reference` (the OTA booking number or the company reference), only when it is set |
+| Cell      | Value                                                                                                                   |
+| --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Bill to   | The company (`company_id`), else the booker. With **Bill-to address** on, the address prints under the name (see below) |
+| Stay      | Earliest arrival to latest departure of the live units, and the nights between them                                     |
+| Booked on | `created_at`, as a date in the property time zone                                                                       |
+| Your ref  | `external_reference` (the OTA booking number or the company reference), only when it is set                             |
+
+**Bill-to address** (General tab, default off):
+
+| Bill to    | Address lines                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A company  | `companies.billing_address_line1`, `billing_address_line2`, `billing_postal_code`, `billing_city`, `billing_state_code`, the country name of `billing_country_code` |
+| The booker | `guests.address_line1`, `address_line2`, `postal_code`, `city`, `state`, the country name of `country_code`                                                         |
+
+- Empty lines never print, and a country alone does not print.
+- The print without prices shows the address too: it is the payer's, not a price.
 
 ### Rooms
 
@@ -86,8 +96,8 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 
 - **Rows.** Every charge line of every folio that is not Voided, plus the Scheduled rows. This is the same set the [folio tab](../13-folio/05-folio-page.md) shows, so Total equals the sum of the folios' Projected totals minus their payments.
 - **Left out.** Payment lines, and a line together with its reversal (a pair nets to 0). A transfer is a reversal plus a copy, so a transferred charge shows once.
-- **Grouped by unit**, through the line source (a child takes its parent's), with the room and the primary guest as the group heading. Lines with no unit come last under "Other charges". The [document switch](../02-property/05-printing-settings.md#documents-tab) **Room and guest on lines** turns the grouping off: then the rows are one list by date with a [Room column](../02-property/05-printing-settings.md#room-column) when the reservation has more than one unit.
-- **Room nights.** With **Nightly breakdown** off (default), the room lines of one unit with the same description and amount collapse into one row: "Room, 3 nights × 250.00" with the date range. Inclusions and discounts collapse the same way. With it on, one row per night.
+- **Grouped by unit**, through the line source (a child takes its parent's), with the room and the primary guest as the group heading. Lines with no unit come last under "Other charges". The [Details tab](#settings) switch **Room and guest on lines** turns the grouping off: then the rows are one list by date with a [Room column](../02-property/05-printing-settings.md#room-column) when the reservation has more than one unit.
+- **Room nights.** At the **Standard** detail level (default), the room lines of one unit with the same description and amount collapse into one row: "Room, 3 nights × 250.00" with the date range. Inclusions and discounts collapse the same way. At **Detailed**, one row per night. At **Summary**, see [Detail level](#detail-level).
 - **Taxes.** Tax lines are summed per tax under the rows ("Service tax 8%", "Tourism tax"). With **Tax breakdown** off, one "Tax" total.
 - **A Cancelled or NoShow unit** shows only when it has posted lines (its fee), with its status after the room name.
 - **Total** is the sum of all charge, discount and tax rows.
@@ -122,8 +132,8 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 
 ### Footer blocks
 
-- **Cancellation policy**: the `CANCEL` and `NO_SHOW` [room revenue policy](../06-catalogues/06-room-revenue.md#policies) texts in `property_settings.default_locale` (`text_ms` for Malay, else `text_en`; an empty Malay text falls back to English). Left out when the switch is off or both texts are empty.
-- **Payment details**: the available [bank accounts](../06-catalogues/07-bank-accounts.md), one per line (bank, account name, number, SWIFT when set), then the **Payment notes** text from the Documents tab, through the `pdf.partials.payment-details` partial. Left out when both are empty. `BookingSummary::for(..., forPrint: true)` reads the accounts, so the reservation page, which reads the same summary for its money, runs no extra query.
+- **Cancellation policy**: the `CANCEL` and `NO_SHOW` [room revenue policy](../06-catalogues/06-room-revenue.md#policies) texts in `property_settings.default_locale` (`text_ms` for Malay, else `text_en`; an empty Malay text falls back to English). Left out when the General tab switch is off or both texts are empty.
+- **Payment details** (when its General tab switch is on): the available [bank accounts](../06-catalogues/07-bank-accounts.md), one per line (bank, account name, number, SWIFT when set), then the **Payment notes** text from Settings › Printing › General, through the `pdf.partials.payment-details` partial. Left out when both are empty. `BookingSummary::for(..., forPrint: true)` reads the accounts, so the reservation page, which reads the same summary for its money, runs no extra query.
 - **Amount in words** under Balance due, when the switch is on.
 - The property `footer_text` on every page, as on every PDF.
 
@@ -134,6 +144,76 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 - **Outcome stamp** under "Not a tax invoice": CANCELLED when the reservation is Cancelled, NO-SHOW when every unit is NoShow. A mixed reservation gets no stamp; each unit shows its own status in Rooms. Either way it prints the fees and payments it holds.
 - **Totals differ from the money strip.** The [money strip](06-reservation-page.md#money-strip) shows **Room total** (room nights only, without tax and add-ons, labelled so). The booking summary Total includes everything that will be charged, and the reservation page [summary card](06-reservation-page.md#summary-card) shows the same Total from `BookingSummary`. This is the wastays lesson: a summary that missed extra charges showed a false credit.
 - **Currency** is the property currency, printed once in the Total and Balance due labels.
+
+## Settings
+
+Planned on 2026-12-02 (branch `feat/document-settings`). **Booking summary** is a Settings sidebar item in the **Documents** group (`settings.manage`). Before, its switches were shared with the invoices on the Printing › Documents tab. Two tabs with their own URLs:
+
+| Tab     | URL                                  | Content                                                               |
+| ------- | ------------------------------------ | --------------------------------------------------------------------- |
+| General | `/p/{code}/settings/booking-summary` | Title, Bill-to address, Cancellation policy, Payment details          |
+| Details | `…/booking-summary/details`          | Detail level, Room and guest on lines, Tax breakdown, Amount in words |
+
+```
+┌ General ─────────────────────────────────────┬ Preview (rail) ─────────┐
+│ Title                                        │ PROFORMA INVOICE        │
+│ ( ) Booking summary                          │ Not a tax invoice       │
+│ (•) Proforma invoice                         │ BILL TO                 │
+│ ( ) Reservation summary                      │ Tan Wei Ming            │
+│ "Not a tax invoice" always prints.           │ 12 Jalan Bunga, 88000   │
+│ ● Bill-to address                            │ Kota Kinabalu, Malaysia │
+│ ● Cancellation policy                        │ …                       │
+│ ○ Payment details                            │ [Open sample PDF ↗]     │
+└──────────────────────────────────────────────┴─────────────────────────┘
+┌ Details ─────────────────────────────────────┬ Preview (rail) ─────────┐
+│ Detail level                                 │ Room 103 · Tan Wei Ming │
+│ ┌ Summary ( )┐ ┌ Standard (•)┐ ┌ Detailed ( )┐│  Room, 3 nights  750.00 │
+│ │ one row per│ │ nights      │ │ one row per ││  Island trip     360.00 │
+│ │ room       │ │ merged      │ │ night       ││  Service tax 8%  144.00 │
+│ └────────────┘ └─────────────┘ └─────────────┘│  Total MYR     2,004.00 │
+│ ● Room and guest on lines                    │                         │
+│ ● Tax breakdown                              │                         │
+│ ○ Amount in words                            │                         │
+└──────────────────────────────────────────────┴─────────────────────────┘
+```
+
+- The Title is radio cards. Every change saves by itself (`use-auto-save`), as on the Printing page.
+- **Payment details** is a new switch, default on. It still prints only when there is an account or a Payment notes text, so existing summaries do not change. The bank accounts stay in Settings › Bank accounts and the Payment notes text moves to Printing › General.
+- **Room and guest on lines** is disabled at the Summary level, which always prints one row per room.
+
+### Data model
+
+```
+booking_summary_settings      one row per property
+  id, property_id (unique FK)
+  title                     BookingSummaryTitle, default booking_summary
+  detail_level              DocumentDetailLevel, default standard
+  show_unit_on_lines        bool, default true
+  tax_breakdown             bool, default true
+  show_amount_in_words      bool, default false
+  show_bill_to_address      bool, default false
+  show_cancellation_policy  bool, default true
+  show_payment_details      bool, default true
+  timestamps
+```
+
+- `BookingSummaryTitle`: BookingSummary, ProformaInvoice, ReservationSummary, with `label()`.
+- `DocumentDetailLevel`: Summary, Standard, Detailed, with `label()` and `description()`.
+- A migration creates the row for every property from its `print_settings`: `detail_level` is Detailed when `nightly_breakdown` was on, else Standard; the other switches copy across. So every booking summary prints as before. `SeedPropertyDefaults` and `PropertyFactory` create it.
+- `show_cancellation_policy` leaves `print_settings`: only the booking summary used it.
+
+### Detail level
+
+The grouper reads a `DocumentLineOptions` (unit on lines, nightly breakdown, tax breakdown, one row per unit) instead of `PrintSetting`, so the booking summary and the invoices can pass different options.
+
+| Level             | Charge rows                                                                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Summary           | One row per unit: "Deluxe King · 3 nights" with its date range and the sum of its charges and discounts, before tax. "Other charges" one row |
+| Standard, default | Grouped by unit, equal room nights merged ("Room, 3 nights × 250.00"), every other charge its own row                                        |
+| Detailed          | Grouped by unit, one row per night                                                                                                           |
+
+- The taxes print under the rows at every level, per tax or as one "Tax" total by **Tax breakdown**.
+- Total and Balance due are the same at every level: only the rows change.
 
 ## Route and entry
 

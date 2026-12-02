@@ -2,7 +2,9 @@
 
 ## Purpose
 
-How every PDF of a property looks: the letterhead, the font style, the font size, the table style and the footer. Reports, receipts, AR invoices, AR statements and the aging report all use it. The Documents tab also chooses what the booking summary, the folio invoice and the AR invoice show.
+How every PDF of a property looks: the letterhead, the font style, the font size, the table style and the footer. Reports, receipts, AR invoices, AR statements and the aging report all use it.
+
+**Documents settings split (planned 2026-12-02, branch `feat/document-settings`).** Each customer document gets its own Settings page in a new **Documents** sidebar group: Printing, Registration card, [Booking summary](../12-reservations/08-booking-summary.md#settings), [Confirmation letter](../12-reservations/17-confirmation-letter.md#settings-ui) and Invoices. Printing keeps only the shared look. The Documents tab becomes the **Invoices** page (folio invoice and AR invoice), and the booking summary moves to its own table. See [Invoices page](#invoices-page).
 
 ## Data model
 
@@ -18,13 +20,12 @@ print_settings              one row per property
   show_registration_number  bool, default true
   show_tin                  bool, default false
   footer_text               varchar(500), null
-  show_unit_on_lines        bool, default true    (Documents tab)
-  nightly_breakdown         bool, default false   (Documents tab)
-  tax_breakdown             bool, default true    (Documents tab)
-  show_amount_in_words      bool, default false   (Documents tab)
-  show_cancellation_policy  bool, default true    (Documents tab)
-  show_signature_lines      bool, default false   (Documents tab)
-  bank_details              varchar(500), null    (Documents tab)
+  show_unit_on_lines        bool, default true    (Invoices page)
+  nightly_breakdown         bool, default false   (Invoices page)
+  tax_breakdown             bool, default true    (Invoices page)
+  show_amount_in_words      bool, default false   (Invoices page)
+  show_signature_lines      bool, default false   (Invoices page)
+  bank_details              varchar(500), null    (General tab, Payment notes)
   timestamps
 
 print_setting_taxes         the tax numbers the header shows
@@ -128,7 +129,9 @@ The Header switches control only the letterhead, and the Documents switches only
     - The registration card keeps its own font choice. It does not use the letterhead.
     - The temporary password slips are cut out and handed to staff, so a letterhead and a footer do not fit.
 
-## Documents tab
+## Invoices page
+
+Planned on 2026-12-02: this was the Documents tab of Printing. It is now **Settings › Invoices** (`/p/{code}/settings/invoices`), in the Documents group, and it sets only the folio invoice and the AR invoice. The booking summary has its own [settings](../12-reservations/08-booking-summary.md#settings), and `show_cancellation_policy` moved there. Invoice titles are fixed (see [Legal fields](#legal-fields)). The table below is the state before the split.
 
 What the customer documents show. One set of switches: each applies to every document where it fits. There is no column-count setting: a document's info strip leaves out empty cells and shares the width between the rest (2 to 4 cells).
 
@@ -146,7 +149,7 @@ What the customer documents show. One set of switches: each applies to every doc
 - **Nightly breakdown**: off collapses a unit's room lines with the same description and amount into "Room, 3 nights × 250.00" with the date range (inclusions and discounts the same way). On: one row per night.
 - **Tax breakdown**: on sums the tax lines per tax ("Service tax 8%", "Tourism tax"). Off: one "Tax" total. The tax registration number still prints next to the tax total (see [Legal fields](#legal-fields)).
 - **Amount in words**: English words under the total, for example "Ringgit Malaysia one thousand five hundred and four only", or "… and fifty sen only" when there are cents. See [Amount in words](#amount-in-words).
-- **Payment notes**: the booking summary and the AR invoice print the available [bank accounts](../06-catalogues/07-bank-accounts.md) (bank, account name, number, SWIFT), then this text. Accounts are set in Settings › Bank accounts, not here. The tab lists them read only above the Payment notes field ("Not set" when there are none), with a **Manage bank accounts** link, and the preview prints them. The controller sends them as `bankAccounts` (`BankAccountLines`) on the Documents tab only.
+- **Payment notes** (moves to the General tab, under Footer text, because the booking summary, the AR invoice and the confirmation letter all print it): the booking summary and the AR invoice print the available [bank accounts](../06-catalogues/07-bank-accounts.md) (bank, account name, number, SWIFT), then this text. Accounts are set in Settings › Bank accounts, not here. The tab lists them read only above the Payment notes field ("Not set" when there are none), with a **Manage bank accounts** link, and the preview prints them. The controller sends them as `bankAccounts` (`BankAccountLines`) on the Documents tab only.
 - **Empty values never print**, whatever the switches: no "-", no "0.00" payment line, no country-only address, no empty strip cell.
 - The voucher, the receipts, the AR statement and the reports do not read these switches.
 
@@ -176,6 +179,7 @@ What the customer documents show. One set of switches: each applies to every doc
 
 `DocumentLines` (`app/Services/Folio/`) turns folio rows into what a customer document prints. The booking summary, the folio invoice and the AR invoice all use it, so the three print the same lines the same way.
 
+- **Options**: `DocumentLines::group(rows, DocumentLineOptions)`. The options (unit on lines, nightly breakdown, tax breakdown, one row per unit) replace the `PrintSetting` argument, so the booking summary and the invoices can pass their own. `DocumentLineOptions::forInvoices(PrintSetting)` and `::forBookingSummary(BookingSummarySetting)` build them.
 - **Input**: plain `DocumentRow` objects, not models. The booking summary sends posted lines and Scheduled rows; the folio invoice and the AR invoice send posted lines only. Each row carries its kind, description, date, quantity, unit amount, amount, unit id, line id, reversal link, nightly flag, room label and, on a tax row, the tax registration number (`taxNumber`).
 - **Posted rows**: `FolioDocumentRows` (`app/Services/Folio/`) turns posted folio lines into `DocumentRow`s: the unit through `LineSourceUnits`, a child line taking its parent's unit and nightly flag, the room label, the heading and the tax number (the tax whose transaction code the line uses). The booking summary, the folio invoice and the AR invoice all use it, so the three cannot drift apart.
 - **Output**: `DocumentLineGroups`: the groups (heading and rows), the tax summary, the charges subtotal and the total. A tax summary line carries the registration numbers of its taxes. An invoice prints them next to the tax ("Service tax 8% · SST W10-1808-32000123"); with **Tax breakdown** off, the one "Tax" line lists them under it. The booking summary sends no tax numbers, so it prints none. It reads nothing from the database and computes nothing a folio does not already hold.
@@ -229,7 +233,7 @@ The booking summary always has a Rooms section. The folio invoice and the AR inv
 
 ## UI
 
-**Printing** is its own Settings sidebar item (`settings.manage`, icon `printer`), below Registration card. It has three tabs with their own URLs:
+**Printing** is its own Settings sidebar item (`settings.manage`, icon `printer`). After the split it is the first item of the **Documents** group, which moves Registration card and Printing out of the Property group and adds Booking summary, Confirmation letter and Invoices. Printing then has two tabs (General with Payment notes, and Header); the Documents tab below becomes the Invoices page. Before the split it has three tabs with their own URLs:
 
 | Tab       | URL                                     | Content                                         |
 | --------- | --------------------------------------- | ----------------------------------------------- |
@@ -285,7 +289,7 @@ The page uses a fixed-height `Workspace`, like Settings › Property and Registr
 
 - `UpdatePrintSettings`: font style, font size, table style and footer text.
 - `UpdatePrintHeader`: the five switches and the tax list, synced in one transaction. Refuses a tax of another property.
-- `UpdatePrintDocuments`: the six document switches and `bank_details` (trimmed, empty stored as null). `UpdatePrintDocumentsRequest` validates six booleans and `bank_details` as nullable text of 500 characters at most.
+- `UpdatePrintDocuments`: the six document switches and `bank_details` (trimmed, empty stored as null). `UpdatePrintDocumentsRequest` validates six booleans and `bank_details` as nullable text of 500 characters at most. After the split: `UpdateInvoiceSettings` takes the five invoice switches, `UpdatePrintSettings` also takes `bank_details`, and `UpdateBookingSummarySettings` saves the booking summary table.
 
 Each logs `print_settings.updated` when something changed, with the changed fields.
 
