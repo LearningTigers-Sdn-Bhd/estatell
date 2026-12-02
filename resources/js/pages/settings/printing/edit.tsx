@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Eye, FileText, PanelTop, Type } from 'lucide-react';
+import { Eye, PanelTop, Type } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
@@ -9,8 +9,6 @@ import type {
     FontStyleOption,
     TableStyleOption,
 } from '@/components/pms/settings/print-general-form';
-import { PrintDocumentsForm } from '@/components/pms/settings/print-documents-form';
-import { PrintDocumentsPreview } from '@/components/pms/settings/print-documents-preview';
 import { PrintGeneralForm } from '@/components/pms/settings/print-general-form';
 import { PrintHeaderForm } from '@/components/pms/settings/print-header-form';
 import { PrintPreview } from '@/components/pms/settings/print-preview';
@@ -18,12 +16,11 @@ import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { Workspace } from '@/components/pms/workspace';
 import { useAutoSave } from '@/hooks/use-auto-save';
-import { documents, general, header, update } from '@/routes/settings/printing';
-import { update as updateDocuments } from '@/routes/settings/printing/documents';
+import { general, header, update } from '@/routes/settings/printing';
 import { update as updateHeader } from '@/routes/settings/printing/header';
 
 type Settings = App.Data.Property.PrintSettingsData;
-type Tab = 'general' | 'header' | 'documents';
+type Tab = 'general' | 'header';
 
 const request = (tab: Tab) => (value: Settings) =>
     tab === 'general'
@@ -34,32 +31,20 @@ const request = (tab: Tab) => (value: Settings) =>
                   font_size: value.fontSize,
                   table_style: value.tableStyle,
                   footer_text: value.footerText,
+                  bank_details: value.bankDetails,
               },
           }
-        : tab === 'header'
-          ? {
-                url: updateHeader.url(),
-                data: {
-                    show_logo: value.showLogo,
-                    show_address: value.showAddress,
-                    show_contact: value.showContact,
-                    show_registration_number: value.showRegistrationNumber,
-                    show_tin: value.showTin,
-                    tax_ids: value.taxIds,
-                },
-            }
-          : {
-                url: updateDocuments.url(),
-                data: {
-                    show_unit_on_lines: value.showUnitOnLines,
-                    nightly_breakdown: value.nightlyBreakdown,
-                    tax_breakdown: value.taxBreakdown,
-                    show_amount_in_words: value.showAmountInWords,
-                    show_cancellation_policy: value.showCancellationPolicy,
-                    show_signature_lines: value.showSignatureLines,
-                    bank_details: value.bankDetails,
-                },
-            };
+        : {
+              url: updateHeader.url(),
+              data: {
+                  show_logo: value.showLogo,
+                  show_address: value.showAddress,
+                  show_contact: value.showContact,
+                  show_registration_number: value.showRegistrationNumber,
+                  show_tin: value.showTin,
+                  tax_ids: value.taxIds,
+              },
+          };
 
 /** The Printing tabs, for the tab bar and the breadcrumbs. */
 function printingTabs(): TabLink[] {
@@ -76,12 +61,6 @@ function printingTabs(): TabLink[] {
             icon: PanelTop,
             href: header(),
         },
-        {
-            value: 'documents',
-            label: 'Documents',
-            icon: FileText,
-            href: documents(),
-        },
     ];
 }
 
@@ -93,19 +72,14 @@ const tabHeadings: Record<
     general: {
         icon: Type,
         title: 'General',
-        description: 'Font, text size, table style and the footer line.',
+        description:
+            'Font, text size, table style, the footer line and payment notes.',
     },
     header: {
         icon: PanelTop,
         title: 'Header',
         description:
             'The property details printed at the top of every document.',
-    },
-    documents: {
-        icon: FileText,
-        title: 'Documents',
-        description:
-            'The lines and sections on invoices, receipts and the booking summary.',
     },
 };
 
@@ -122,7 +96,6 @@ export default function PrintingSettings({
     fonts = [],
     fontSizes = [],
     tableStyles = [],
-    bankAccounts = [],
 }: {
     tab: Tab;
     settings: Settings;
@@ -133,8 +106,6 @@ export default function PrintingSettings({
     fontSizes?: FontSizeOption[];
     /** General tab only. */
     tableStyles?: TableStyleOption[];
-    /** Documents tab only. */
-    bankAccounts?: string[];
 }) {
     const form = useAutoSave(settings, request(tab));
 
@@ -164,21 +135,12 @@ export default function PrintingSettings({
                                     title="Preview"
                                     description="A sample document with your settings."
                                 />
-                                {tab === 'documents' ? (
-                                    <PrintDocumentsPreview
-                                        settings={form.value}
-                                        fonts={fonts}
-                                        propertyName={profile.name}
-                                        bankAccounts={bankAccounts}
-                                    />
-                                ) : (
-                                    <PrintPreview
-                                        settings={form.value}
-                                        profile={profile}
-                                        taxes={taxes}
-                                        fonts={fonts}
-                                    />
-                                )}
+                                <PrintPreview
+                                    settings={form.value}
+                                    profile={profile}
+                                    taxes={taxes}
+                                    fonts={fonts}
+                                />
                             </section>
                         }
                     >
@@ -199,19 +161,12 @@ export default function PrintingSettings({
                                     onChange={form.change}
                                     onDraft={form.draft}
                                 />
-                            ) : tab === 'header' ? (
+                            ) : (
                                 <PrintHeaderForm
                                     value={form.value}
                                     profile={profile}
                                     taxes={taxes}
                                     onChange={form.change}
-                                />
-                            ) : (
-                                <PrintDocumentsForm
-                                    value={form.value}
-                                    onChange={form.change}
-                                    onDraft={form.draft}
-                                    bankAccounts={bankAccounts}
                                 />
                             )}
                         </section>

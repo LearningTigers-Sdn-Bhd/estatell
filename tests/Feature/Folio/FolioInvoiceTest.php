@@ -128,7 +128,6 @@ function fiHtml(array $setup, Folio $folio): string
 {
     return view('pdf.folio-invoice', [
         'invoice' => fiInvoice($folio),
-        'settings' => $setup['property']->fresh()->printSetting,
         'print' => app(PrintProfile::class)->for($setup['property']->fresh()),
     ])->render();
 }

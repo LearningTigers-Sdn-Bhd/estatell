@@ -19,6 +19,7 @@ use App\Models\UnitAddOn;
 use App\Services\Catalogues\BankAccountLines;
 use App\Services\Catalogues\TaxWaiverNotes;
 use App\Services\Folio\DateRange;
+use App\Services\Folio\DocumentLineOptions;
 use App\Services\Folio\DocumentLines;
 use App\Services\Folio\DocumentRow;
 use App\Services\Folio\FolioDocumentRows;
@@ -56,9 +57,9 @@ class BookingSummary
      */
     public function for(Property $property, Reservation $reservation, bool $withPrices = true, bool $forPrint = false): BookingSummaryDocument
     {
-        $property->loadMissing(['settings', 'printSetting']);
+        $property->loadMissing(['settings', 'printSetting', 'bookingSummarySetting']);
         $reservation->loadMissing(['booker', 'company']);
-        $settings = $property->printSetting;
+        $settings = $property->bookingSummarySetting;
         $timeZone = $property->settings->time_zone;
         $showPrices = $withPrices || $reservation->company_id === null;
 
@@ -74,7 +75,7 @@ class BookingSummary
         $paid = $billed = $balance = $words = null;
 
         if ($showPrices) {
-            $lines = $this->documentLines->group($this->rows($property, $reservation, $units, $places), $settings);
+            $lines = $this->documentLines->group($this->rows($property, $reservation, $units, $places), DocumentLineOptions::forBookingSummary($settings));
             [$payments, $paid, $billed] = $this->paymentRows->for($property, $this->folios($property, $reservation), $reservation->company?->name);
 
             if ($lines->groups !== [] || $lines->taxes !== [] || $payments !== []) {
@@ -98,8 +99,8 @@ class BookingSummary
             balanceDue: $balance,
             balanceInWords: $words,
             cancellationPolicy: $settings->show_cancellation_policy ? $this->policyTexts($property) : [],
-            paymentDetails: $showPrices && filled($settings->bank_details) ? $settings->bank_details : null,
-            bankAccounts: $showPrices && $forPrint ? $this->bankAccountLines->for($property) : [],
+            paymentDetails: $showPrices && $settings->show_payment_details && filled($property->printSetting->bank_details) ? $property->printSetting->bank_details : null,
+            bankAccounts: $showPrices && $settings->show_payment_details && $forPrint ? $this->bankAccountLines->for($property) : [],
             taxNotes: $showPrices && $forPrint ? $this->taxWaiverNotes->for($units) : [],
         );
     }

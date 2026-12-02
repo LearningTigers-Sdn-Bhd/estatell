@@ -157,7 +157,7 @@ Events › Lim & Tan wedding dinner › Folio ▾
 
 ## Booking summary
 
-**Decided 2026-11-23.** The same proforma as the [reservation booking summary](../12-reservations/08-booking-summary.md), for an event. `EventBookingSummary` (`app/Services/Events/`) returns the same `BookingSummaryDocument`, and the PDF uses the same view.
+**Decided 2026-11-23.** The same proforma as the [reservation booking summary](../12-reservations/08-booking-summary.md), for an event. `EventBookingSummary` (`app/Services/Events/`) returns the same `BookingSummaryDocument`, and the PDF uses the same view. It reads the same [Booking summary settings](../12-reservations/08-booking-summary.md#settings) (from 2026-12-02; before, the shared Printing Documents tab).
 
 | Part                | For an event                                                                                                                                                |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |

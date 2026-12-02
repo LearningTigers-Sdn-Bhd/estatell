@@ -2,7 +2,6 @@
 
 @php
     /** @var \App\Services\Folio\FolioInvoiceDocument $invoice */
-    /** @var \App\Models\PrintSetting $settings */
     $money = fn (string $amount): string => number_format((float) $amount, 2);
     $cells = count($invoice->strip);
 @endphp
@@ -36,10 +35,10 @@
     @if ($invoice->hasCharges())
         @if ($invoice->oldSystem !== null)
             <div class="heading gap-16">{{ strtoupper($invoice->oldTitle) }}</div>
-            @include('pdf.partials.document-lines', ['groups' => $invoice->oldSystem, 'currency' => $invoice->currency, 'settings' => $settings, 'words' => false, 'totalLabel' => __('Old system subtotal :currency', ['currency' => $invoice->currency->getCurrencyCode()])])
+            @include('pdf.partials.document-lines', ['groups' => $invoice->oldSystem, 'currency' => $invoice->currency, 'totalLabel' => __('Old system subtotal :currency', ['currency' => $invoice->currency->getCurrencyCode()])])
         @endif
         @if ($invoice->lines->groups !== [] || $invoice->lines->taxes !== [])
-            @include('pdf.partials.document-lines', ['groups' => $invoice->lines, 'currency' => $invoice->currency, 'settings' => $settings, 'words' => false])
+            @include('pdf.partials.document-lines', ['groups' => $invoice->lines, 'currency' => $invoice->currency])
         @endif
         @if ($invoice->oldSystem !== null)
             <table class="gap-8">

@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Textarea } from '@/components/ui/textarea';
 
 type Settings = App.Data.Property.PrintSettingsData;
 
@@ -36,7 +37,8 @@ export type FontStyleOption = EnumOption & {
 };
 
 /**
- * Font style, font size, table style and footer text. Each change saves by itself; the footer saves on blur.
+ * Font style, font size, table style, footer text and payment notes. Each change saves by itself; the texts save on
+ * blur.
  */
 export function PrintGeneralForm({
     value,
@@ -228,6 +230,27 @@ export function PrintGeneralForm({
                 <FieldDescription>
                     Printed at the foot of every page. Saves when you leave the
                     field.
+                </FieldDescription>
+            </Field>
+            <Field>
+                <FieldLabel htmlFor="bank_details">
+                    Payment notes <OptionalBadge />
+                </FieldLabel>
+                <Textarea
+                    id="bank_details"
+                    maxLength={500}
+                    rows={3}
+                    value={value.bankDetails ?? ''}
+                    placeholder="e.g. DuitNow QR at the front desk"
+                    onChange={(event) =>
+                        onDraft({ ...value, bankDetails: event.target.value })
+                    }
+                    onBlur={() => onChange(value, { delay: 0 })}
+                />
+                <FieldDescription>
+                    Other payment instructions, printed after the bank accounts
+                    under Payment details. Booking summary and AR invoice. Saves
+                    when you leave the field.
                 </FieldDescription>
             </Field>
         </div>

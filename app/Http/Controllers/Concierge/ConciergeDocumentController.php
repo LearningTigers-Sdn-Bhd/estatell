@@ -23,13 +23,12 @@ class ConciergeDocumentController extends Controller
     public function summary(Request $request, string $token, BookingSummary $bookingSummary, PrintedPdf $printedPdf): Response
     {
         $stay = $this->stay($request);
-        $property = $stay->property()->with('printSetting')->firstOrFail();
+        $property = $stay->property()->firstOrFail();
         $reservation = $stay->reservation()->firstOrFail();
 
         return $printedPdf->make($property, 'pdf.booking-summary', [
             'guestDocument' => true,
             'summary' => $bookingSummary->for($property, $reservation, true),
-            'settings' => $property->printSetting,
         ])->stream('booking-summary-'.$reservation->reference.'.pdf');
     }
 
@@ -53,12 +52,11 @@ class ConciergeDocumentController extends Controller
 
         abort_if($folio === null, 404);
 
-        $property = $stay->property()->with('printSetting')->firstOrFail();
+        $property = $stay->property()->firstOrFail();
 
         return $printedPdf->make($property, 'pdf.folio-invoice', [
             'guestDocument' => true,
             'invoice' => $folioInvoice->for($folio),
-            'settings' => $property->printSetting,
         ])->stream('invoice-'.$folio->invoice_number.'.pdf');
     }
 

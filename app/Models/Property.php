@@ -692,6 +692,12 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasOne(PrintSetting::class);
     }
 
+    /** @return HasOne<BookingSummarySetting, $this> */
+    public function bookingSummarySetting(): HasOne
+    {
+        return $this->hasOne(BookingSummarySetting::class);
+    }
+
     /** @return HasOne<PropertyEInvoiceSetting, $this> */
     public function eInvoiceSetting(): HasOne
     {

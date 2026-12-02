@@ -3,21 +3,21 @@
 namespace App\Services\Property;
 
 use App\Enums\TransactionKind;
-use App\Models\PrintSetting;
 use App\Services\Folio\DocumentLineGroups;
+use App\Services\Folio\DocumentLineOptions;
 use App\Services\Folio\DocumentLines;
 use App\Services\Folio\DocumentRow;
 use Carbon\CarbonImmutable;
 
 /**
- * The sample lines of the sample PDF on the Documents tab. They go through the same line grouper as the real
- * documents, so the switches change the sample the way they change a real booking summary.
+ * The sample lines of the sample PDFs on the Booking summary and Invoices pages. They go through the same line grouper
+ * as the real documents, so the switches change the sample the way they change a real document.
  */
 class SampleDocument
 {
     public function __construct(private DocumentLines $documentLines) {}
 
-    public function groups(PrintSetting $settings): DocumentLineGroups
+    public function groups(DocumentLineOptions $options): DocumentLineGroups
     {
         $start = CarbonImmutable::parse('2026-10-12');
         $rows = [];
@@ -32,6 +32,6 @@ class SampleDocument
         $rows[] = new DocumentRow(TransactionKind::Tax, 'Service tax 8%', $start, 1, '144.00', '144.00');
         $rows[] = new DocumentRow(TransactionKind::Tax, 'Tourism tax', $start, 1, '60.00', '60.00');
 
-        return $this->documentLines->group($rows, $settings);
+        return $this->documentLines->group($rows, $options);
     }
 }

@@ -54,6 +54,7 @@ class SeedPropertyDefaults
             ($this->seedDefaultRoles)($property);
             $property->settings()->firstOrCreate([], $settings);
             $property->printSetting()->firstOrCreate();
+            $property->bookingSummarySetting()->firstOrCreate();
             ($this->seedTransactionCodes)($property, $profile);
             ($this->seedChargeItems)($property);
             ($this->seedPaymentMethods)($property, $profile);

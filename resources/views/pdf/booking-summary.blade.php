@@ -3,7 +3,6 @@
 @php
     /** @var \App\Services\Property\PrintLayout $print */
     /** @var \App\Services\Reservations\BookingSummaryDocument $summary */
-    /** @var \App\Models\PrintSetting $settings */
     $money = fn (string $amount): string => number_format((float) $amount, 2);
     $cells = count($summary->strip);
     $credit = $summary->balanceDue !== null && \Brick\Math\BigDecimal::of($summary->balanceDue)->isNegative();
@@ -47,7 +46,7 @@
     @if ($summary->showPrices)
         <div class="heading gap-16">{{ __('Charges') }}</div>
         @if ($summary->hasCharges())
-            @include('pdf.partials.document-lines', ['groups' => $summary->lines, 'currency' => $summary->currency, 'settings' => $settings, 'words' => false])
+            @include('pdf.partials.document-lines', ['groups' => $summary->lines, 'currency' => $summary->currency])
         @else
             <div class="small muted">{{ __('No charges') }}</div>
         @endif

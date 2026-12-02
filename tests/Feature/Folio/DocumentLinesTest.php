@@ -3,6 +3,7 @@
 use App\Enums\TransactionKind;
 use App\Models\PrintSetting;
 use App\Services\Folio\DocumentLineGroups;
+use App\Services\Folio\DocumentLineOptions;
 use App\Services\Folio\DocumentLines;
 use App\Services\Folio\DocumentRow;
 use Carbon\CarbonImmutable;
@@ -19,12 +20,12 @@ function room(string $date, string $amount = '250.00', int $unit = 1, ?int $line
 
 function printSettings(array $attributes = []): PrintSetting
 {
-    return new PrintSetting(['show_unit_on_lines' => true, 'nightly_breakdown' => false, 'tax_breakdown' => true, ...$attributes]);
+    return new PrintSetting(['show_unit_on_lines' => true, 'nightly_breakdown' => false, 'tax_breakdown' => true, 'show_amount_in_words' => false, ...$attributes]);
 }
 
 function group(array $rows, array $settings = []): DocumentLineGroups
 {
-    return app(DocumentLines::class)->group($rows, printSettings($settings));
+    return app(DocumentLines::class)->group($rows, DocumentLineOptions::forInvoices(printSettings($settings)));
 }
 
 test('a line and its reversal are dropped together and a transfer shows once', function () {

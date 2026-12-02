@@ -1,0 +1,157 @@
+<?php
+
+use App\Enums\DefaultRoleEnum;
+use App\Models\Property;
+use App\Models\PropertyBankAccount;
+use App\Models\User;
+use App\Services\Folio\DocumentLineOptions;
+use App\Services\Property\PrintProfile;
+use App\Services\Property\SampleDocument;
+use Brick\Money\Currency;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Activitylog\Models\Activity;
+
+require_once __DIR__.'/../Support/PrintingSetup.php';
+
+test('new properties get the booking summary settings with their defaults', function () {
+    [, $property] = printingProperty();
+    $settings = $property->bookingSummarySetting->refresh();
+
+    expect($settings->show_unit_on_lines)->toBeTrue()
+        ->and($settings->nightly_breakdown)->toBeFalse()
+        ->and($settings->tax_breakdown)->toBeTrue()
+        ->and($settings->show_amount_in_words)->toBeFalse()
+        ->and($settings->show_cancellation_policy)->toBeTrue()
+        ->and($settings->show_payment_details)->toBeTrue();
+});
+
+test('the migration copies the switches the booking summary shared with the invoices', function () {
+    $property = Property::factory()->create();
+    $migration = require database_path('migrations/2026_12_02_082140_create_booking_summary_settings_table.php');
+    $migration->down();
+
+    DB::table('print_settings')->where('property_id', $property->id)->update([
+        'show_unit_on_lines' => false, 'nightly_breakdown' => true, 'tax_breakdown' => false,
+        'show_amount_in_words' => true, 'show_cancellation_policy' => false,
+    ]);
+
+    $migration->up();
+
+    $settings = $property->bookingSummarySetting()->sole();
+
+    expect($settings->show_unit_on_lines)->toBeFalse()
+        ->and($settings->nightly_breakdown)->toBeTrue()
+        ->and($settings->tax_breakdown)->toBeFalse()
+        ->and($settings->show_amount_in_words)->toBeTrue()
+        ->and($settings->show_cancellation_policy)->toBeFalse()
+        ->and($settings->show_payment_details)->toBeTrue()
+        ->and(Schema::hasColumn('print_settings', 'show_cancellation_policy'))->toBeFalse();
+});
+
+test('each tab saves only its own switches and the change logs the changed fields', function () {
+    [$owner, $property] = printingProperty();
+
+    $this->actingAs($owner)
+        ->put(printSettingsUrl($property, 'booking-summary'), ['show_cancellation_policy' => false, 'show_payment_details' => true])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($owner)
+        ->put(printSettingsUrl($property, 'booking-summary'), ['show_unit_on_lines' => true, 'nightly_breakdown' => true, 'tax_breakdown' => true, 'show_amount_in_words' => false])
+        ->assertSessionHasNoErrors();
+
+    $settings = $property->bookingSummarySetting->refresh();
+    $changes = Activity::query()->where('event', 'booking_summary_settings.updated')->orderBy('id')->get()->map(fn (Activity $activity) => $activity->properties['changed'])->all();
+
+    expect($settings->show_cancellation_policy)->toBeFalse()
+        ->and($settings->nightly_breakdown)->toBeTrue()
+        ->and($property->printSetting->refresh()->nightly_breakdown)->toBeFalse()
+        ->and($changes)->toBe([['show_cancellation_policy'], ['nightly_breakdown']]);
+
+    $this->actingAs($owner)->put(printSettingsUrl($property, 'booking-summary'), ['nightly_breakdown' => true])->assertSessionHasNoErrors();
+
+    expect(Activity::query()->where('event', 'booking_summary_settings.updated')->count())->toBe(2);
+});
+
+test('the switches are validated', function () {
+    [$owner, $property] = printingProperty();
+
+    $this->actingAs($owner)
+        ->put(printSettingsUrl($property, 'booking-summary'), ['nightly_breakdown' => 'maybe', 'show_payment_details' => 'yes please'])
+        ->assertSessionHasErrors(['nightly_breakdown', 'show_payment_details']);
+});
+
+test('the booking summary routes need settings.manage, the property and Basics', function () {
+    [$owner, $property] = printingProperty();
+    $frontDesk = User::factory()->withRole(DefaultRoleEnum::FrontDesk)->create(['property_id' => $property->id]);
+    $other = Property::factory()->create();
+
+    $this->actingAs($frontDesk)->get(printSettingsUrl($property, 'booking-summary'))->assertForbidden();
+    $this->actingAs($frontDesk)->put(printSettingsUrl($property, 'booking-summary'), ['nightly_breakdown' => true])->assertForbidden();
+    $this->actingAs($owner)->get(printSettingsUrl($other, 'booking-summary'))->assertNotFound();
+
+    $property->bookingSummarySetting()->delete();
+
+    $this->actingAs($owner)->get(printSettingsUrl($property, 'booking-summary/details'))->assertRedirect(route('settings.edit', $property->code));
+    $this->actingAs($owner)->put(printSettingsUrl($property->refresh(), 'booking-summary'), ['nightly_breakdown' => true])->assertNotFound();
+    $this->actingAs($owner)->get(printSettingsUrl($property, 'booking-summary/sample'))->assertNotFound();
+});
+
+test('both tabs send the switches, the print look, the bank accounts and the menu item', function (string $path, string $tab) {
+    [$owner, $property] = printingProperty();
+    $property->printSetting->update(['bank_details' => 'Maybank 5141', 'table_style' => 'shaded']);
+    $property->bookingSummarySetting->update(['show_amount_in_words' => true]);
+    PropertyBankAccount::factory()->for($property)->create(['bank_name' => 'Maybank', 'account_name' => 'Seaview Hospitality Sdn Bhd', 'account_number' => '5123 4567 8901']);
+    PropertyBankAccount::factory()->for($property)->inactive()->create();
+
+    $this->actingAs($owner)
+        ->get(printSettingsUrl($property, $path))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/booking-summary/edit')
+            ->where('tab', $tab)
+            ->where('settings.showAmountInWords', true)
+            ->where('settings.showPaymentDetails', true)
+            ->where('print.tableStyle', 'shaded')
+            ->where('print.bankDetails', 'Maybank 5141')
+            ->where('bankAccounts', ['Maybank · Seaview Hospitality Sdn Bhd · 5123 4567 8901'])
+            ->has('fonts', 4)
+            ->where('navigation.contexts.3.groups.4.items.2.title', 'Booking summary')
+            ->where('navigation.contexts.3.groups.4.items.2.active', true));
+})->with([['booking-summary', 'general'], ['booking-summary/details', 'details']]);
+
+test('the sample booking summary is a PDF that reads the booking summary switches', function () {
+    [$owner, $property] = printingProperty();
+    $property->printSetting->update(['bank_details' => 'Maybank 5141']);
+    $property->bookingSummarySetting->update(['show_amount_in_words' => true]);
+
+    $this->actingAs($owner)
+        ->get(printSettingsUrl($property, 'booking-summary/sample'))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+
+    $render = fn (array $data) => view('pdf.document-sample', [
+        'print' => app(PrintProfile::class)->for($property->refresh()),
+        'currency' => Currency::of('MYR'),
+        'groups' => app(SampleDocument::class)->groups(DocumentLineOptions::forBookingSummary($property->bookingSummarySetting)),
+        'title' => 'Booking summary',
+        'notTaxInvoice' => true,
+        'bankAccounts' => [],
+        ...$data,
+    ])->render();
+
+    $html = $render(['words' => true, 'showCancellationPolicy' => true, 'paymentNotes' => 'Maybank 5141']);
+
+    expect($html)->toContain('Room, 3 nights × 250.00')
+        ->and($html)->toContain('Not a tax invoice')
+        ->and($html)->toContain('Ringgit Malaysia two thousand and four only')
+        ->and($html)->toContain('Maybank 5141')
+        ->and($html)->toContain('Cancellation policy');
+
+    $html = $render(['words' => false, 'showCancellationPolicy' => false, 'paymentNotes' => null]);
+
+    expect($html)->not->toContain('Cancellation policy')
+        ->not->toContain('Payment details')
+        ->not->toContain('only');
+});

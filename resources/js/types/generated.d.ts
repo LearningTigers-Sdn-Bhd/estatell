@@ -4518,6 +4518,14 @@ note: string | null,
 };
 }
 namespace Property {
+export type BookingSummarySettingsData = {
+showUnitOnLines: boolean,
+nightlyBreakdown: boolean,
+taxBreakdown: boolean,
+showAmountInWords: boolean,
+showCancellationPolicy: boolean,
+showPaymentDetails: boolean,
+};
 export type CountryChangeCountsData = {
 taxes: number,
 paymentMethods: number,
@@ -4560,7 +4568,6 @@ showUnitOnLines: boolean,
 nightlyBreakdown: boolean,
 taxBreakdown: boolean,
 showAmountInWords: boolean,
-showCancellationPolicy: boolean,
 showSignatureLines: boolean,
 bankDetails: string | null,
 taxIds: number[],

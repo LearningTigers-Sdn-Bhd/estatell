@@ -191,7 +191,6 @@ class EventController extends Controller
     {
         return $printedPdf->make($property, 'pdf.booking-summary', [
             'summary' => $summary->for($property, $event, $request->boolean('prices', true)),
-            'settings' => $property->printSetting,
         ])->stream('booking-summary-'.$event->number.'.pdf');
     }
 

@@ -3,7 +3,6 @@
 namespace App\Services\Folio;
 
 use App\Enums\TransactionKind;
-use App\Models\PrintSetting;
 use Brick\Math\BigDecimal;
 
 /**
@@ -16,7 +15,7 @@ class DocumentLines
     /**
      * @param  list<DocumentRow>  $rows  In the order the document prints them. Units keep the order they first appear in.
      */
-    public function group(array $rows, PrintSetting $settings): DocumentLineGroups
+    public function group(array $rows, DocumentLineOptions $options): DocumentLineGroups
     {
         $rows = $this->withoutPaymentsAndReversals($rows);
 
@@ -24,17 +23,18 @@ class DocumentLines
         $chargeRows = array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->kind !== TransactionKind::Tax));
 
         $subtotal = $this->sum($chargeRows);
-        $taxes = $this->taxes($taxRows, $settings->tax_breakdown);
+        $taxes = $this->taxes($taxRows, $options->taxBreakdown);
         $total = $subtotal->plus($this->sum($taxRows));
 
         return new DocumentLineGroups(
-            groups: $settings->show_unit_on_lines
-                ? $this->byUnit($chargeRows, $settings->nightly_breakdown)
-                : $this->byDate($chargeRows, $settings->nightly_breakdown),
+            groups: $options->unitOnLines
+                ? $this->byUnit($chargeRows, $options->nightlyBreakdown)
+                : $this->byDate($chargeRows, $options->nightlyBreakdown),
             taxes: $taxes,
             chargesSubtotal: (string) $subtotal->toScale(2),
             total: (string) $total->toScale(2),
-            showRoomColumn: ! $settings->show_unit_on_lines && count(array_unique(array_filter(array_map(fn (DocumentRow $row): ?int => $row->unitId, $chargeRows)))) > 1,
+            taxBreakdown: $options->taxBreakdown,
+            showRoomColumn: ! $options->unitOnLines && count(array_unique(array_filter(array_map(fn (DocumentRow $row): ?int => $row->unitId, $chargeRows)))) > 1,
         );
     }
 

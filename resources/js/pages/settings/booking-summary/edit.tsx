@@ -1,0 +1,240 @@
+import { Head } from '@inertiajs/react';
+import { Eye, List, SlidersHorizontal } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { PageHeader } from '@/components/pms/page-header';
+import { PanelHeading } from '@/components/pms/panel-heading';
+import { AutoSaveStatus } from '@/components/pms/settings/auto-save-status';
+import { DocumentSamplePreview } from '@/components/pms/settings/document-sample-preview';
+import {
+    BankAccountsField,
+    DocumentSwitchList,
+} from '@/components/pms/settings/document-switches';
+import type { DocumentSwitchOption } from '@/components/pms/settings/document-switches';
+import type { FontStyleOption } from '@/components/pms/settings/print-general-form';
+import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
+import type { TabLink } from '@/components/pms/tab-links';
+import { Workspace } from '@/components/pms/workspace';
+import { useAutoSave } from '@/hooks/use-auto-save';
+import {
+    details,
+    general,
+    sample,
+    update,
+} from '@/routes/settings/booking-summary';
+
+type Settings = App.Data.Property.BookingSummarySettingsData;
+type Tab = 'general' | 'details';
+type SwitchKey = keyof Settings;
+
+const generalSwitches: DocumentSwitchOption<SwitchKey>[] = [
+    {
+        key: 'showCancellationPolicy',
+        label: 'Cancellation policy',
+        description:
+            'Prints the cancellation and no-show policy texts at the end.',
+    },
+    {
+        key: 'showPaymentDetails',
+        label: 'Payment details',
+        description:
+            'Prints the bank accounts and the payment notes from Printing. Left out of the print without prices.',
+    },
+];
+
+const lineSwitches: DocumentSwitchOption<SwitchKey>[] = [
+    {
+        key: 'showUnitOnLines',
+        label: 'Room and guest on lines',
+        description:
+            'Groups charges under the room and guest. Off: one list by date with a Room column.',
+    },
+    {
+        key: 'nightlyBreakdown',
+        label: 'Nightly breakdown',
+        description: 'One row per night instead of "3 nights × 250.00".',
+    },
+    {
+        key: 'taxBreakdown',
+        label: 'Tax breakdown',
+        description: 'Shows each tax on its own line instead of one tax total.',
+    },
+    {
+        key: 'showAmountInWords',
+        label: 'Amount in words',
+        description: 'Prints the balance due in English words.',
+    },
+];
+
+const tabSwitches: Record<Tab, SwitchKey[]> = {
+    general: ['showCancellationPolicy', 'showPaymentDetails'],
+    details: [
+        'showUnitOnLines',
+        'nightlyBreakdown',
+        'taxBreakdown',
+        'showAmountInWords',
+    ],
+};
+
+const snake = (key: string) =>
+    key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+
+/** Each tab sends only its own switches. */
+const request = (tab: Tab) => (value: Settings) => ({
+    url: update.url(),
+    data: Object.fromEntries(
+        tabSwitches[tab].map((key) => [snake(key), value[key]]),
+    ),
+});
+
+/** The Booking summary tabs, for the tab bar and the breadcrumbs. */
+function bookingSummaryTabs(): TabLink[] {
+    return [
+        {
+            value: 'general',
+            label: 'General',
+            icon: SlidersHorizontal,
+            href: general(),
+        },
+        {
+            value: 'details',
+            label: 'Details',
+            icon: List,
+            href: details(),
+        },
+    ];
+}
+
+/** The heading of each tab's main panel. */
+const tabHeadings: Record<
+    Tab,
+    { icon: LucideIcon; title: string; description: string }
+> = {
+    general: {
+        icon: SlidersHorizontal,
+        title: 'General',
+        description: 'The sections printed after the charges.',
+    },
+    details: {
+        icon: List,
+        title: 'Details',
+        description: 'How the charge lines print.',
+    },
+};
+
+/**
+ * Settings › Booking summary. What the booking summary of a reservation or an event shows. Each tab is its own URL,
+ * in a fixed-height `Workspace` with the live preview in a 28rem right rail. Every change saves by itself.
+ */
+export default function BookingSummarySettings({
+    tab,
+    settings,
+    print,
+    propertyName,
+    bankAccounts,
+    fonts,
+}: {
+    tab: Tab;
+    settings: Settings;
+    print: App.Data.Property.PrintSettingsData;
+    propertyName: string;
+    bankAccounts: string[];
+    fonts: FontStyleOption[];
+}) {
+    const form = useAutoSave(settings, request(tab));
+    const toggle = (key: SwitchKey, checked: boolean) =>
+        form.change({ ...form.value, [key]: checked });
+
+    return (
+        <>
+            <Head title="Booking summary" />
+            <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 lg:overflow-hidden">
+                <PageHeader
+                    title="Booking summary"
+                    description="The proforma of a reservation or an event: every charge, the payments and the balance due. Not a tax invoice."
+                />
+                <TabLinks
+                    activeTab={tab}
+                    tabs={bookingSummaryTabs()}
+                    triggerClassName="md:min-w-0"
+                    panelWidth="full"
+                    className="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
+                    panelClassName="flex flex-col lg:min-h-0 lg:flex-1"
+                >
+                    <Workspace
+                        asideLabel="Preview"
+                        asideWidth="wide"
+                        aside={
+                            <section className="flex flex-col gap-4">
+                                <PanelHeading
+                                    icon={Eye}
+                                    title="Preview"
+                                    description="A sample booking summary with your settings."
+                                />
+                                <DocumentSamplePreview
+                                    title="Booking summary"
+                                    look={print}
+                                    settings={form.value}
+                                    fonts={fonts}
+                                    propertyName={propertyName}
+                                    showCancellationPolicy={
+                                        form.value.showCancellationPolicy
+                                    }
+                                    bankAccounts={
+                                        form.value.showPaymentDetails
+                                            ? bankAccounts
+                                            : []
+                                    }
+                                    paymentNotes={
+                                        form.value.showPaymentDetails
+                                            ? print.bankDetails
+                                            : null
+                                    }
+                                    sampleHref={sample.url()}
+                                />
+                            </section>
+                        }
+                    >
+                        <section className="flex flex-col gap-5 pb-6">
+                            <PanelHeading
+                                {...tabHeadings[tab]}
+                                actions={
+                                    <AutoSaveStatus saving={form.saving} />
+                                }
+                            />
+                            {tab === 'general' ? (
+                                <div className="flex flex-col gap-6">
+                                    <DocumentSwitchList
+                                        legend="Sections"
+                                        options={generalSwitches}
+                                        value={form.value}
+                                        onToggle={toggle}
+                                    />
+                                    <BankAccountsField
+                                        bankAccounts={bankAccounts}
+                                        description="The available accounts print under Payment details."
+                                    />
+                                </div>
+                            ) : (
+                                <DocumentSwitchList
+                                    legend="Lines"
+                                    options={lineSwitches}
+                                    value={form.value}
+                                    onToggle={toggle}
+                                />
+                            )}
+                        </section>
+                    </Workspace>
+                </TabLinks>
+            </div>
+        </>
+    );
+}
+
+BookingSummarySettings.layout = (props: { tab: Tab }) => ({
+    variant: 'fixed',
+    breadcrumbs: withTabCrumb(
+        [{ title: 'Booking summary', href: general() }],
+        bookingSummaryTabs(),
+        props.tab,
+    ),
+});

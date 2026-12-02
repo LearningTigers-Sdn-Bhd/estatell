@@ -5,7 +5,7 @@ namespace App\Services\Folio;
 /**
  * What a customer document prints for its lines: the groups, the tax summary, the charges subtotal (charges and
  * discounts, without tax) and the total. `showRoomColumn` is true when the lines are one list by date and the document
- * has more than one unit. Amounts are decimal strings with two decimals.
+ * has more than one unit. `taxBreakdown` says whether the taxes are per tax or one "Tax" total. Amounts are decimal strings with two decimals.
  */
 final readonly class DocumentLineGroups
 {
@@ -18,6 +18,7 @@ final readonly class DocumentLineGroups
         public array $taxes,
         public string $chargesSubtotal,
         public string $total,
+        public bool $taxBreakdown = true,
         public bool $showRoomColumn = false,
     ) {}
 }

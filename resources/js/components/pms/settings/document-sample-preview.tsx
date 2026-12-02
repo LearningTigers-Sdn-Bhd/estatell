@@ -4,9 +4,14 @@ import type { PrintSampleColumn } from '@/components/pms/settings/print-sample-t
 import { PrintSampleTable } from '@/components/pms/settings/print-sample-table';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { sample } from '@/routes/settings/printing';
 
-type Settings = App.Data.Property.PrintSettingsData;
+/** The switches that change the sample lines. */
+export type DocumentLineSwitches = {
+    showUnitOnLines: boolean;
+    nightlyBreakdown: boolean;
+    taxBreakdown: boolean;
+    showAmountInWords: boolean;
+};
 
 type Night = {
     unit: string;
@@ -105,21 +110,33 @@ function rowsFor(nights: Night[], nightly: boolean): Row[] {
 }
 
 /**
- * A browser drawing of a sample booking summary from the form state. Browser fonts differ from dompdf fonts, so it is
- * close but not exact; Open sample PDF shows the real output of the saved settings.
+ * A browser drawing of a sample document from the form state: a booking summary or an invoice. Browser fonts differ
+ * from dompdf fonts, so it is close but not exact; Open sample PDF shows the real output of the saved settings.
  */
-export function PrintDocumentsPreview({
+export function DocumentSamplePreview({
+    title,
+    look,
     settings,
     fonts,
     propertyName,
+    showCancellationPolicy,
     bankAccounts,
+    paymentNotes,
+    sampleHref,
 }: {
-    settings: Settings;
+    title: string;
+    /** The Printing look: font and table style. */
+    look: Pick<App.Data.Property.PrintSettingsData, 'font' | 'tableStyle'>;
+    settings: DocumentLineSwitches;
     fonts: FontStyleOption[];
     propertyName: string;
+    showCancellationPolicy: boolean;
+    /** Empty when the document prints no bank accounts. */
     bankAccounts: string[];
+    paymentNotes: string | null;
+    sampleHref: string;
 }) {
-    const font = fonts.find((option) => option.value === settings.font);
+    const font = fonts.find((option) => option.value === look.font);
     const units = [...new Set(sampleNights.map((night) => night.unit))];
     const flat = [...sampleNights].sort(
         (a, b) => a.day - b.day || a.room.localeCompare(b.room),
@@ -149,7 +166,7 @@ export function PrintDocumentsPreview({
                     {propertyName}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                    Booking summary · Sample
+                    {title} · Sample
                 </p>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                     <div>
@@ -162,7 +179,7 @@ export function PrintDocumentsPreview({
                     </div>
                 </div>
                 <PrintSampleTable
-                    tableStyle={settings.tableStyle}
+                    tableStyle={look.tableStyle}
                     className="text-sm"
                     showHead={showRoom}
                     columns={lineColumns(showRoom)}
@@ -198,7 +215,7 @@ export function PrintDocumentsPreview({
                         Ringgit Malaysia two thousand and four only
                     </p>
                 )}
-                {settings.showCancellationPolicy && (
+                {showCancellationPolicy && (
                     <div className="border-t pt-2">
                         <p className="font-bold">Cancellation policy</p>
                         <p className="text-xs text-muted-foreground">
@@ -207,11 +224,11 @@ export function PrintDocumentsPreview({
                         </p>
                     </div>
                 )}
-                {(bankAccounts.length > 0 || settings.bankDetails) && (
+                {(bankAccounts.length > 0 || paymentNotes) && (
                     <div
                         className={cn(
                             'pt-2',
-                            !settings.showCancellationPolicy && 'border-t',
+                            !showCancellationPolicy && 'border-t',
                         )}
                     >
                         <p className="font-bold">Payment details</p>
@@ -223,18 +240,16 @@ export function PrintDocumentsPreview({
                                 {line}
                             </p>
                         ))}
-                        {settings.bankDetails && (
+                        {paymentNotes && (
                             <p className="text-xs whitespace-pre-line text-muted-foreground">
-                                {settings.bankDetails}
+                                {paymentNotes}
                             </p>
                         )}
                     </div>
                 )}
             </div>
             <a
-                href={sample.url(undefined, {
-                    query: { document: 'booking-summary' },
-                })}
+                href={sampleHref}
                 target="_blank"
                 rel="noreferrer"
                 className={buttonVariants({

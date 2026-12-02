@@ -177,6 +177,8 @@ Planned on 2026-12-02 (branch `feat/document-settings`). **Booking summary** is 
 └──────────────────────────────────────────────┴─────────────────────────┘
 ```
 
+- Routes (`settings.manage`, `BookingSummarySettingsController`): `settings.booking-summary.general` and `.details` (GET), `.update` (PUT, each tab sends only its own switches, so every field is `sometimes`), `.sample` (the sample PDF). `UpdateBookingSummarySettings` logs `booking_summary_settings.updated` with the changed fields. The sidebar item is Settings › Documents › Booking summary.
+- The [event booking summary](../33-facilities/03-events-and-event-folios.md#booking-summary) is the same document, so it reads these settings too.
 - The Title is radio cards. Every change saves by itself (`use-auto-save`), as on the Printing page.
 - **Payment details** is a new switch, default on. It still prints only when there is an account or a Payment notes text, so existing summaries do not change. The bank accounts stay in Settings › Bank accounts and the Payment notes text moves to Printing › General.
 - **Room and guest on lines** is disabled at the Summary level, which always prints one row per room.
@@ -197,6 +199,7 @@ booking_summary_settings      one row per property
   timestamps
 ```
 
+- **Built so far** (`feat(settings): split document settings into their own pages`): the table with `show_unit_on_lines`, `nightly_breakdown`, `tax_breakdown`, `show_amount_in_words`, `show_cancellation_policy` and `show_payment_details`, all copied from `print_settings` by the migration (`show_payment_details` on for everyone). Until the detail level item, the Details tab has a **Nightly breakdown** switch in place of the level. `title`, `detail_level` and `show_bill_to_address` come with their items.
 - `BookingSummaryTitle`: BookingSummary, ProformaInvoice, ReservationSummary, with `label()`.
 - `DocumentDetailLevel`: Summary, Standard, Detailed, with `label()` and `description()`.
 - A migration creates the row for every property from its `print_settings`: `detail_level` is Detailed when `nightly_breakdown` was on, else Standard; the other switches copy across. So every booking summary prints as before. `SeedPropertyDefaults` and `PropertyFactory` create it.

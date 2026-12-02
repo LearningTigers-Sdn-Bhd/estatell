@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Data\Property;
+
+use App\Models\BookingSummarySetting;
+use Spatie\LaravelData\Data;
+
+/**
+ * The Booking summary settings page. See docs/12-reservations/08-booking-summary.md#settings.
+ */
+class BookingSummarySettingsData extends Data
+{
+    public function __construct(
+        public bool $showUnitOnLines,
+        public bool $nightlyBreakdown,
+        public bool $taxBreakdown,
+        public bool $showAmountInWords,
+        public bool $showCancellationPolicy,
+        public bool $showPaymentDetails,
+    ) {}
+
+    public static function fromModel(BookingSummarySetting $settings): self
+    {
+        return new self(
+            showUnitOnLines: $settings->show_unit_on_lines,
+            nightlyBreakdown: $settings->nightly_breakdown,
+            taxBreakdown: $settings->tax_breakdown,
+            showAmountInWords: $settings->show_amount_in_words,
+            showCancellationPolicy: $settings->show_cancellation_policy,
+            showPaymentDetails: $settings->show_payment_details,
+        );
+    }
+}

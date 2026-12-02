@@ -28,8 +28,10 @@ use App\Http\Controllers\Facilities\FacilitySessionController;
 use App\Http\Controllers\Meals\MealPeriodController;
 use App\Http\Controllers\Onboarding\RecommendedItemDismissalController;
 use App\Http\Controllers\Property\AgeGroupController;
+use App\Http\Controllers\Property\BookingSummarySettingsController;
 use App\Http\Controllers\Property\EInvoiceSettingsController;
 use App\Http\Controllers\Property\GuestEmailController;
+use App\Http\Controllers\Property\InvoiceSettingsController;
 use App\Http\Controllers\Property\NotificationSettingController;
 use App\Http\Controllers\Property\PrintSettingsController;
 use App\Http\Controllers\Property\PropertyLogoController;
@@ -97,7 +99,17 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('header', 'header')->name('header');
             Route::put('header', 'updateHeader')->name('header.update');
             Route::get('documents', 'documents')->name('documents');
-            Route::put('documents', 'updateDocuments')->name('documents.update');
+            Route::get('sample', 'sample')->name('sample');
+        });
+        Route::prefix('booking-summary')->name('booking-summary.')->controller(BookingSummarySettingsController::class)->group(function () {
+            Route::get('/', 'general')->name('general');
+            Route::get('details', 'details')->name('details');
+            Route::put('/', 'update')->name('update');
+            Route::get('sample', 'sample')->name('sample');
+        });
+        Route::prefix('invoices')->name('invoices.')->controller(InvoiceSettingsController::class)->group(function () {
+            Route::get('/', 'edit')->name('edit');
+            Route::put('/', 'update')->name('update');
             Route::get('sample', 'sample')->name('sample');
         });
         Route::controller(PropertyLogoController::class)->group(function () {

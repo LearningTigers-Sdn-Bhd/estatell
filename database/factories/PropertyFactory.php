@@ -35,13 +35,14 @@ class PropertyFactory extends Factory
 
     /**
      * Issue the document prefix and load the row after it is inserted. Every property has its
-     * print settings row, as the back-fill and SeedPropertyDefaults give it.
+     * print settings and booking summary settings rows, as the back-fills and SeedPropertyDefaults give them.
      */
     public function configure(): static
     {
         return $this->afterCreating(function (Property $property): void {
             app(GenerateDocumentPrefix::class)($property);
             $property->printSetting()->firstOrCreate();
+            $property->bookingSummarySetting()->firstOrCreate();
             $property->refresh();
         });
     }

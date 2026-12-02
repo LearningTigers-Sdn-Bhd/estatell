@@ -4,7 +4,7 @@
 
 How every PDF of a property looks: the letterhead, the font style, the font size, the table style and the footer. Reports, receipts, AR invoices, AR statements and the aging report all use it.
 
-**Documents settings split (planned 2026-12-02, branch `feat/document-settings`).** Each customer document gets its own Settings page in a new **Documents** sidebar group: Printing, Registration card, [Booking summary](../12-reservations/08-booking-summary.md#settings), [Confirmation letter](../12-reservations/17-confirmation-letter.md#settings-ui) and Invoices. Printing keeps only the shared look. The Documents tab becomes the **Invoices** page (folio invoice and AR invoice), and the booking summary moves to its own table. See [Invoices page](#invoices-page).
+**Documents settings split (2026-12-02, branch `feat/document-settings`).** Each customer document gets its own Settings page in a new **Documents** sidebar group: Printing, Registration card, [Booking summary](../12-reservations/08-booking-summary.md#settings), [Confirmation letter](../12-reservations/17-confirmation-letter.md#settings-ui) and Invoices. Printing keeps only the shared look. The Documents tab becomes the **Invoices** page (folio invoice and AR invoice), and the booking summary moves to its own table. See [Invoices page](#invoices-page).
 
 ## Data model
 
@@ -131,7 +131,7 @@ The Header switches control only the letterhead, and the Documents switches only
 
 ## Invoices page
 
-Planned on 2026-12-02: this was the Documents tab of Printing. It is now **Settings › Invoices** (`/p/{code}/settings/invoices`), in the Documents group, and it sets only the folio invoice and the AR invoice. The booking summary has its own [settings](../12-reservations/08-booking-summary.md#settings), and `show_cancellation_policy` moved there. Invoice titles are fixed (see [Legal fields](#legal-fields)). The table below is the state before the split.
+Built 2026-12-02: this was the Documents tab of Printing. It is now **Settings › Invoices** (`/p/{code}/settings/invoices`, `InvoiceSettingsController`: `settings.invoices.edit`, `.update`, `.sample`), in the Documents group, and it sets only the folio invoice and the AR invoice: Room and guest on lines, Nightly breakdown, Tax breakdown, Amount in words and Signature lines, with the bank accounts read only. `UpdateInvoiceSettings` (was `UpdatePrintDocuments`) saves them and logs `print_settings.updated`. The old `…/printing/documents` URL redirects to it. The booking summary has its own [settings](../12-reservations/08-booking-summary.md#settings), and `show_cancellation_policy` moved there. Invoice titles are fixed (see [Legal fields](#legal-fields)). The table below is the state before the split. The sample PDF view `pdf/document-sample.blade.php` takes a title, the options, the cancellation flag and the payment notes, so both pages use it.
 
 What the customer documents show. One set of switches: each applies to every document where it fits. There is no column-count setting: a document's info strip leaves out empty cells and shares the width between the rest (2 to 4 cells).
 

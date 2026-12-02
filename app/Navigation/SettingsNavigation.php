@@ -39,18 +39,6 @@ class SettingsNavigation
                     icon: 'building',
                     active: request()->routeIs('settings.profile', 'settings.business', 'settings.photos', 'settings.edit', 'settings.operations', 'settings.support', 'settings.age-groups', 'settings.meal-periods'),
                 ) : null,
-                $user->can(PermissionEnum::SettingsManage->value) ? new NavItemData(
-                    title: __('Registration card'),
-                    href: route('settings.registration-card.general', ['property' => $property->code], absolute: false),
-                    icon: 'id-card',
-                    active: request()->routeIs('settings.registration-card.*'),
-                ) : null,
-                $user->can(PermissionEnum::SettingsManage->value) ? new NavItemData(
-                    title: __('Printing'),
-                    href: route('settings.printing.general', ['property' => $property->code], absolute: false),
-                    icon: 'printer',
-                    active: request()->routeIs('settings.printing.*'),
-                ) : null,
                 $user->can(PermissionEnum::SettingsManage->value) && Feature::for($property)->active(AccountingIntegration::class) ? new NavItemData(
                     title: __('Accounting'),
                     href: route('settings.accounting.edit', ['property' => $property->code], absolute: false),
@@ -196,6 +184,32 @@ class SettingsNavigation
                     active: request()->routeIs('settings.e-invoice.*'),
                 ) : null,
             ]))),
+            new NavGroupData(label: __('Documents'), items: $user->can(PermissionEnum::SettingsManage->value) ? [
+                new NavItemData(
+                    title: __('Printing'),
+                    href: route('settings.printing.general', ['property' => $property->code], absolute: false),
+                    icon: 'printer',
+                    active: request()->routeIs('settings.printing.*'),
+                ),
+                new NavItemData(
+                    title: __('Registration card'),
+                    href: route('settings.registration-card.general', ['property' => $property->code], absolute: false),
+                    icon: 'id-card',
+                    active: request()->routeIs('settings.registration-card.*'),
+                ),
+                new NavItemData(
+                    title: __('Booking summary'),
+                    href: route('settings.booking-summary.general', ['property' => $property->code], absolute: false),
+                    icon: 'file-text',
+                    active: request()->routeIs('settings.booking-summary.*'),
+                ),
+                new NavItemData(
+                    title: __('Invoices'),
+                    href: route('settings.invoices.edit', ['property' => $property->code], absolute: false),
+                    icon: 'receipt',
+                    active: request()->routeIs('settings.invoices.*'),
+                ),
+            ] : []),
             new NavGroupData(label: __('Team'), items: array_values(array_filter([
                 $user->can(PermissionEnum::StaffView->value) ? new NavItemData(
                     title: __('Staff'),

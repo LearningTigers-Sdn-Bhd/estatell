@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Property;
 
-use App\Actions\Property\UpdatePrintDocuments;
 use App\Actions\Property\UpdatePrintHeader;
 use App\Actions\Property\UpdatePrintSettings;
 use App\Data\Property\PrintSettingsData;
@@ -12,17 +11,12 @@ use App\Enums\PdfFont;
 use App\Enums\PdfFontSize;
 use App\Enums\PdfTableStyle;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Property\UpdatePrintDocumentsRequest;
 use App\Http\Requests\Property\UpdatePrintHeaderRequest;
 use App\Http\Requests\Property\UpdatePrintSettingsRequest;
 use App\Models\Property;
 use App\Models\Tax;
-use App\Services\Catalogues\BankAccountLines;
 use App\Services\Property\PrintedPdf;
-use App\Services\Property\SampleDocument;
-use Brick\Money\Currency;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -35,7 +29,7 @@ use Inertia\Response as InertiaResponse;
 class PrintSettingsController extends Controller
 {
     /**
-     * Printing page, General tab: font, font size, table style and footer.
+     * Printing page, General tab: font, font size, table style, footer and payment notes.
      */
     public function general(Property $property): InertiaResponse|RedirectResponse
     {
@@ -62,15 +56,12 @@ class PrintSettingsController extends Controller
     }
 
     /**
-     * Printing page, Documents tab: the switches the booking summary, the folio invoice and the AR invoice read.
+     * The old Documents tab. Its switches moved to the Booking summary and Invoices pages, so a bookmark lands on
+     * Invoices.
      */
-    public function documents(Property $property, BankAccountLines $bankAccountLines): InertiaResponse|RedirectResponse
+    public function documents(Property $property): RedirectResponse
     {
-        if ($property->printSetting === null) {
-            return to_route('settings.edit', $property);
-        }
-
-        return $this->renderTab($property, 'documents', ['bankAccounts' => $bankAccountLines->for($property)]);
+        return to_route('settings.invoices.edit', $property);
     }
 
     public function update(UpdatePrintSettingsRequest $request, Property $property, UpdatePrintSettings $updatePrintSettings): RedirectResponse
@@ -93,31 +84,13 @@ class PrintSettingsController extends Controller
         return back();
     }
 
-    public function updateDocuments(UpdatePrintDocumentsRequest $request, Property $property, UpdatePrintDocuments $updatePrintDocuments): RedirectResponse
-    {
-        abort_if($property->printSetting === null, 404);
-
-        $updatePrintDocuments($request->user(), $property, $request->validated());
-
-        return back();
-    }
-
     /**
-     * The real dompdf output of the saved settings, shown inline: a sample report table, or with
-     * `?document=booking-summary` a sample booking summary that reads the document switches.
+     * The real dompdf output of the saved settings, shown inline, with a sample report table. The documents have their
+     * own samples on their pages.
      */
-    public function sample(Request $request, Property $property, PrintedPdf $printedPdf, SampleDocument $sampleDocument, BankAccountLines $bankAccountLines): Response
+    public function sample(Property $property, PrintedPdf $printedPdf): Response
     {
         abort_if($property->printSetting === null, 404);
-
-        if ($request->query('document') === 'booking-summary') {
-            return $printedPdf->make($property, 'pdf.document-sample', [
-                'currency' => $property->settings->currency ?? Currency::of('MYR'),
-                'groups' => $sampleDocument->groups($property->printSetting),
-                'settings' => $property->printSetting,
-                'bankAccounts' => $bankAccountLines->for($property),
-            ])->stream('sample-booking-summary.pdf');
-        }
 
         return $printedPdf->make($property, 'pdf.print-sample', [
             'currency' => $property->settings?->currency->getCurrencyCode() ?? '',
@@ -128,7 +101,7 @@ class PrintSettingsController extends Controller
      * Each tab has its own URL. All tabs draw the same preview, so both get the settings, the profile, the taxes and
      * the font styles.
      *
-     * @param  'general'|'header'|'documents'  $tab
+     * @param  'general'|'header'  $tab
      * @param  array<string, mixed>  $tabProps
      */
     private function renderTab(Property $property, string $tab, array $tabProps = []): InertiaResponse

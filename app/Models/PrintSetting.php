@@ -13,8 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
- * How the property's PDFs look. It stores switches, never values: the header reads the values from the property,
- * its logo and its taxes. See docs/02-property/05-printing-settings.md.
+ * How the property's PDFs look, and the line switches of the folio invoice and the AR invoice (the Invoices page). It
+ * stores switches and the payment notes, never other values: the header reads the values from the property, its logo
+ * and its taxes. The booking summary has its own BookingSummarySetting. See docs/02-property/05-printing-settings.md.
  *
  * @property int $id
  * @property int $property_id
@@ -31,13 +32,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property bool $nightly_breakdown
  * @property bool $tax_breakdown
  * @property bool $show_amount_in_words
- * @property bool $show_cancellation_policy
  * @property bool $show_signature_lines
  * @property string|null $bank_details
  */
 #[Fillable([
     'font', 'font_size', 'table_style', 'show_logo', 'show_address', 'show_contact', 'show_registration_number', 'show_tin', 'footer_text',
-    'show_unit_on_lines', 'nightly_breakdown', 'tax_breakdown', 'show_amount_in_words', 'show_cancellation_policy',
+    'show_unit_on_lines', 'nightly_breakdown', 'tax_breakdown', 'show_amount_in_words',
     'show_signature_lines', 'bank_details',
 ])]
 class PrintSetting extends Model
@@ -63,7 +63,6 @@ class PrintSetting extends Model
             'nightly_breakdown' => 'boolean',
             'tax_breakdown' => 'boolean',
             'show_amount_in_words' => 'boolean',
-            'show_cancellation_policy' => 'boolean',
             'show_signature_lines' => 'boolean',
         ];
     }

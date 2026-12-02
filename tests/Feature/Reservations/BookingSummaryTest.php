@@ -350,7 +350,7 @@ test('a posted night and scheduled nights at the same price merge into one row',
 
 test('the room column shows for two units and not for one when the grouping is off', function () {
     $setup = bsSetup();
-    $setup['property']->printSetting->forceFill(['show_unit_on_lines' => false])->save();
+    $setup['property']->bookingSummarySetting->forceFill(['show_unit_on_lines' => false])->save();
     $one = bsUnit($setup['reservation'], 2, '100.00', '103');
     $summary = bsSummary($setup);
 
@@ -408,7 +408,7 @@ test('the cancellation policy follows the language and falls back to English', f
 
     expect(bsSummary($setup)->cancellationPolicy)->toBe(['Percuma sehingga 2 hari.', 'No-show pays one night.']);
 
-    $setup['property']->printSetting->forceFill(['show_cancellation_policy' => false])->save();
+    $setup['property']->bookingSummarySetting->forceFill(['show_cancellation_policy' => false])->save();
 
     expect(bsSummary($setup)->cancellationPolicy)->toBe([]);
 });
@@ -420,7 +420,8 @@ test('payment details and the amount in words print under the balance when switc
     expect(bsSummary($setup)->paymentDetails)->toBeNull()
         ->and(bsSummary($setup)->balanceInWords)->toBeNull();
 
-    $setup['property']->printSetting->forceFill(['bank_details' => 'Maybank 5141 2233 4455', 'show_amount_in_words' => true])->save();
+    $setup['property']->printSetting->forceFill(['bank_details' => 'Maybank 5141 2233 4455'])->save();
+    $setup['property']->bookingSummarySetting->forceFill(['show_amount_in_words' => true])->save();
     $summary = bsSummary($setup);
 
     expect($summary->paymentDetails)->toBe('Maybank 5141 2233 4455')
@@ -431,6 +432,30 @@ test('payment details and the amount in words print under the balance when switc
 
     expect(bsSummary($setup, forPrint: true)->bankAccounts)->toBe(['CIMB Bank · Seaview Hospitality Sdn Bhd · 8001 2233 44 · SWIFT CIBBMYKL'])
         ->and(bsSummary($setup)->bankAccounts)->toBe([]);
+
+    $setup['property']->bookingSummarySetting->forceFill(['show_payment_details' => false])->save();
+    $hidden = bsSummary($setup, forPrint: true);
+
+    expect($hidden->paymentDetails)->toBeNull()
+        ->and($hidden->bankAccounts)->toBe([])
+        ->and($hidden->balanceInWords)->toBe('Ringgit Malaysia one hundred and eight only');
+});
+
+test('the booking summary reads its own switches, not the invoice ones', function () {
+    $setup = bsSetup();
+    bsUnit($setup['reservation'], 3, '100.00', '103');
+    $setup['property']->printSetting->forceFill(['nightly_breakdown' => true, 'tax_breakdown' => false, 'show_amount_in_words' => true])->save();
+    $summary = bsSummary($setup);
+
+    expect($summary->lines->groups[0]->rows)->toHaveCount(1)
+        ->and($summary->lines->taxBreakdown)->toBeTrue()
+        ->and($summary->balanceInWords)->toBeNull();
+
+    $setup['property']->bookingSummarySetting->forceFill(['nightly_breakdown' => true, 'tax_breakdown' => false])->save();
+    $summary = bsSummary($setup);
+
+    expect($summary->lines->groups[0]->rows)->toHaveCount(3)
+        ->and($summary->lines->taxBreakdown)->toBeFalse();
 });
 
 test('a balance below zero is a credit', function () {
@@ -504,7 +529,8 @@ test('the PDF prints with every section filled', function () {
     $setup = bsSetup();
     $company = Company::factory()->for($setup['property'])->create();
     $setup['reservation']->forceFill(['company_id' => $company->id, 'external_reference' => 'PO-1', 'status' => 'cancelled'])->save();
-    $setup['property']->printSetting->forceFill(['bank_details' => 'Maybank', 'show_amount_in_words' => true])->save();
+    $setup['property']->printSetting->forceFill(['bank_details' => 'Maybank'])->save();
+    $setup['property']->bookingSummarySetting->forceFill(['show_amount_in_words' => true])->save();
     PropertyBankAccount::factory()->for($setup['property'])->create(['swift_code' => 'MBBEMYKL']);
     $unit = bsUnit($setup['reservation'], 2, '100.00', '103');
     bsGuest($unit, 'Tan Wei Ming');

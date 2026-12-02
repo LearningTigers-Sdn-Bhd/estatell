@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\BookingSummarySettingFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * What the booking summary shows. Its own switches, apart from the invoices' ones on PrintSetting.
+ * See docs/12-reservations/08-booking-summary.md#settings.
+ *
+ * @property int $id
+ * @property int $property_id
+ * @property bool $show_unit_on_lines
+ * @property bool $nightly_breakdown
+ * @property bool $tax_breakdown
+ * @property bool $show_amount_in_words
+ * @property bool $show_cancellation_policy
+ * @property bool $show_payment_details
+ */
+#[Fillable([
+    'show_unit_on_lines', 'nightly_breakdown', 'tax_breakdown', 'show_amount_in_words', 'show_cancellation_policy',
+    'show_payment_details',
+])]
+class BookingSummarySetting extends Model
+{
+    /** @use HasFactory<BookingSummarySettingFactory> */
+    use HasFactory;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'show_unit_on_lines' => 'boolean',
+            'nightly_breakdown' => 'boolean',
+            'tax_breakdown' => 'boolean',
+            'show_amount_in_words' => 'boolean',
+            'show_cancellation_policy' => 'boolean',
+            'show_payment_details' => 'boolean',
+        ];
+    }
+
+    /** @return BelongsTo<Property, $this> */
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(Property::class);
+    }
+}
