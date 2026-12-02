@@ -306,9 +306,9 @@ Hovering a price shows every plan of that room type for the night (`NightlyRateH
 ```
 ┌ Garden Room ─────────────────────┐
 │ Wed, Dec 2 · MYR                 │
-│ ● Room Only             200      │  ← dot and bold: the plan the row shows
-│   Bed & Breakfast       240   ✎  │  ← soft grey row and ✎ on hover; click opens its sheet
-│   Half Board −10% 🔗    315      │  ← derived: price read-only in the sheet
+│ Room Only (Current)     200      │  ← Current badge: the plan the row shows
+│ Bed & Breakfast         240   ✎  │  ← soft grey row and ✎ on hover; click opens its sheet
+│ Half Board −10% 🔗      315      │  ← derived: price read-only in the sheet
 │ ──────────────────────────────── │
 │ Click a plan to edit its rate.   │
 └──────────────────────────────────┘

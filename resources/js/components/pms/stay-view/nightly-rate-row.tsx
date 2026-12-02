@@ -5,6 +5,7 @@ import {
     HoverCardContent,
     HoverCardTrigger,
 } from '@/components/ui/hover-card';
+import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -296,7 +297,7 @@ export function NightlyRateHoverCard({
 }
 
 /**
- * One plan's name and price in the hover card. The plan the rate row shows has a dot, and a derived plan has a link
+ * One plan's name and price in the hover card. The plan the rate row shows has a Current badge, and a derived plan has a link
  * icon after its name: its price follows another plan.
  */
 function PlanPrice({
@@ -310,18 +311,11 @@ function PlanPrice({
 }) {
     return (
         <>
-            <span
-                aria-hidden
-                className={cn(
-                    'size-1.5 shrink-0 rounded-full',
-                    chosen ? 'bg-primary' : 'bg-transparent',
-                )}
-            />
             <span className="flex min-w-0 flex-1 items-center gap-1.5">
                 <span className={cn('truncate', chosen && 'font-medium')}>
                     {plan.name}
                 </span>
-                {chosen && <span className="sr-only"> (shown)</span>}
+                {chosen && <Badge variant="secondary">Current</Badge>}
                 {plan.derived && (
                     <Link2
                         aria-label="Follows another plan"
