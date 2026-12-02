@@ -2,10 +2,8 @@ import { Link } from '@inertiajs/react';
 import { ListChecks, Plus, Printer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ActivityCrewCell } from '@/components/pms/facilities/activity-crew-cell';
-import {
-    placesLine,
-    SessionBookingsTable,
-} from '@/components/pms/facilities/session-bookings-table';
+import { SessionBookingsTable } from '@/components/pms/facilities/session-bookings-table';
+import { placesLine } from '@/components/pms/facilities/session-groups';
 import type { CrewItem } from '@/components/pms/facilities/activity-crew-cell';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {

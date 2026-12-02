@@ -1,10 +1,8 @@
 import { Link, useHttp } from '@inertiajs/react';
 import { ListChecks, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import {
-    placesLine,
-    SessionBookingsTable,
-} from '@/components/pms/facilities/session-bookings-table';
+import { SessionBookingsTable } from '@/components/pms/facilities/session-bookings-table';
+import { sessionGroups } from '@/components/pms/facilities/session-groups';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Sheet,
@@ -39,18 +37,10 @@ function dayLabel(date: string): string {
     });
 }
 
-/** The heading of one table: "06:00–08:00 · 4 of 25 people booked, …", or the booking count of a facility. */
-function sessionHeading(session: Session): string {
-    if (session.startsAt === null || session.booked === null) {
-        return `${session.rows.length} ${session.rows.length === 1 ? 'booking' : 'bookings'}, by start time.`;
-    }
-
-    return `${session.startsAt}–${session.endsAt} · ${placesLine({ booked: session.booked, capacity: session.capacity, unit: session.unit }, session)}`;
-}
-
 /**
- * The Timeline's day Sheet: who is booked on one activity or facility on one date. An activity shows one table for
- * each session of the day, a facility one table of the day by start time, with the Session Sheet's columns. The rows
+ * The Timeline's day Sheet: who is booked on one activity or facility on one date. An activity shows one table with a
+ * group row for each session of the day, a facility one table of the day by start time, with the Session Sheet's
+ * columns. The rows
  * load when the Sheet opens. Read only: the guide and boat stay on the Activity Calendar.
  * See docs/33-facilities/05-timeline-and-report.md#day-sheet.
  */
@@ -90,7 +80,7 @@ export function FacilityDaySheet({
                                     : 'Who is booked on this day.'}
                             </SheetDescription>
                         </SheetHeader>
-                        <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-4">
+                        <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4">
                             <DaySessions
                                 key={`${shown.facility.id}|${shown.date}`}
                                 facilityId={shown.facility.id}
@@ -213,27 +203,23 @@ function DaySessions({
         );
     }
 
-    return state.sessions.map((session) => (
-        <section
-            key={session.startsAt ?? 'day'}
-            className="flex flex-col gap-2"
-        >
-            <h3
-                className={
-                    session.booked !== null && session.booked > session.capacity
-                        ? 'text-sm font-medium text-warning tabular-nums'
-                        : 'text-sm font-medium tabular-nums'
-                }
-            >
-                {sessionHeading(session)}
-            </h3>
-            {session.rows.length === 0 ? (
+    const [first] = state.sessions;
+
+    // A facility has no sessions: one plain table of the day, by start time.
+    if (first.startsAt === null) {
+        return first.rows.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+                No one has booked this day.
+            </p>
+        ) : (
+            <div className="flex flex-col gap-2">
                 <p className="text-sm text-muted-foreground">
-                    No one has booked this session yet.
+                    {sessionGroups(state.sessions)[0].heading}
                 </p>
-            ) : (
-                <SessionBookingsTable rows={session.rows} />
-            )}
-        </section>
-    ));
+                <SessionBookingsTable rows={first.rows} />
+            </div>
+        );
+    }
+
+    return <SessionBookingsTable groups={sessionGroups(state.sessions)} />;
 }

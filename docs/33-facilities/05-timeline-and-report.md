@@ -72,23 +72,24 @@ A click on an activity or facility cell, in any Cell value, opens a menu at the 
 A Sheet from the right (`sm:max-w-3xl`): who is booked on one activity or facility on one date.
 
 ```
-┌ Night Walk · Thu 3 Dec ─────────────────────────────────── ✕ ┐
-│ Who is booked on each session of the day.                    │
-│ 06:00–08:00 · No one booked yet. 20 places open.             │
-│ No one has booked this session yet.                          │
-│ 20:00–22:00 · 5 of 20 people booked, 2 from rooms and 3      │
-│ non-room.                                                    │
-│ Booking   Type      Pax     Phone   Stay   Remarks   Status  │
-│ Tan …     Room 12   👤1 🧒1  …                                │
-│ Borneo …  Non-room  👤3 🧒0  …                                │
-│ Total               👤4 🧒1                                   │
-│ [+ New booking]                          [Open full report]  │
-└──────────────────────────────────────────────────────────────┘
+┌ Night Walk · Thu 3 Dec ───────────────────────────────────────────── ✕ ┐
+│ Who is booked on each session of the day.                              │
+│ Booking        Type      Pax      Phone   Stay       Remarks   Status  │
+│   06:00–08:00   No one booked yet. 20 places open.                     │  ← empty: no chevron, no rows
+│ ⌄ 20:00–22:00   5 of 20 people booked, 2 from rooms and 3 non-room.    │  ← open at first
+│   Tan …        Room 12   👤1 🧒1   …                                    │
+│   Borneo …     Non-room  👤3 🧒0   …                                    │
+│ › 22:00–23:00   2 of 20 people booked, all from rooms.   👤2 🧒0       │  ← folded: its pax
+│ Total                    👤6 🧒1                                        │
+│ [+ New booking]                                  [Open full report]    │
+└────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **An activity** gets one table for each session of the day, in time order, including sessions no one has booked. Its heading is the session's times and the [Session Sheet](07-activities.md#session-sheet)'s sentence.
-- **A facility** has no sessions, so it gets one table of the day's bookings by start time, headed "{n} bookings, by start time."
-- The tables are the Session Sheet's table (`SessionBookingsTable`, shared): the same seven columns and the Total row. The rows are the [Facility bookings report](#facility-bookings-report)'s Tentative and Confirmed rows, so the Sheet, the Session Sheet and the report never differ.
+- **An activity** gets one table (changed 2026-12-02; it was one table per session) with a group row for each session of the day, in time order, including sessions no one has booked. The group row shows the session's times, then (set apart by space, no middle dot) the [Session Sheet](07-activities.md#session-sheet)'s sentence, in the warning tone when it is over How many.
+- A session with bookings has a chevron and starts open; a click on its group row folds it, and the folded row shows its adults and children. A session with none has a muted group row with no chevron and no rows. Folding is not remembered.
+- One **Total** row sums the adults and children of the whole day.
+- **A facility** has no sessions, so it gets one plain table of the day's bookings by start time, under "{n} bookings, by start time."
+- The table is the Session Sheet's table (`SessionBookingsTable`, shared; the groups come from `sessionGroups()`, unit tested): the same seven columns and the Total row. The rows are the [Facility bookings report](#facility-bookings-report)'s Tentative and Confirmed rows, so the Sheet, the Session Sheet and the report never differ.
 - Read only. The guide and boat pickers stay on the Activity Calendar.
 - **+ New booking** (`facilities.book`) closes the Sheet and opens the Book flow. Closing or saving it brings the Sheet back, and it loads the rows again. **Open full report** (`reports.view`) opens the report for the facility's tab and the date.
 - The rows load when the Sheet opens from `GET front-desk/facilities/{facility}/days/{date}` (`front-desk.facilities.day`, a list of `FacilityDaySessionData`, from `FacilityDayBookings`), with skeleton rows after 200 ms and a Try again on failure. The page props carry no guest data.

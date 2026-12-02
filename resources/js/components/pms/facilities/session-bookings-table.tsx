@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
-import { Baby, UserRound } from 'lucide-react';
+import { Baby, ChevronDown, ChevronRight, UserRound } from 'lucide-react';
+import { useState } from 'react';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -12,45 +13,12 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { show as eventShow } from '@/routes/events';
+import { cn } from '@/lib/utils';
 import { show as reservationShow } from '@/routes/reservations';
+import { paxOf } from './session-groups';
+import type { SessionGroup } from './session-groups';
 
 type Row = App.Data.Facilities.ActivitySessionRowData;
-/** The places of a session: how many are booked of how many. */
-type Places = { booked: number; capacity: number; unit: string };
-
-/**
- * "4 of 25 people booked, 3 from rooms and 1 non-room." as a plain sentence, with no middle dots. Without the split
- * (while the bookings load) it stops after the places: "4 of 25 people booked."
- */
-export function placesLine(
-    slot: Places,
-    split: { fromRooms: number; nonRoom: number } | null,
-): string {
-    if (slot.booked === 0) {
-        return `No one booked yet. ${slot.capacity} places open.`;
-    }
-
-    const booked = `${slot.booked} of ${slot.capacity} ${slot.unit} booked`;
-
-    if (slot.booked > slot.capacity) {
-        return `${booked}, ${slot.booked - slot.capacity} over.`;
-    }
-
-    if (split === null) {
-        return `${booked}.`;
-    }
-
-    if (split.nonRoom === 0) {
-        return `${booked}, all from rooms.`;
-    }
-
-    if (split.fromRooms === 0) {
-        return `${booked}, all non-room.`;
-    }
-
-    return `${booked}, ${split.fromRooms} from rooms and ${split.nonRoom} non-room.`;
-}
-
 /** "29 Nov – 3 Dec", or "1 – 2 Dec" inside one month, for `Y-m-d` dates. */
 function stayLabel(from: string, to: string): string {
     const format = (date: string, options: Intl.DateTimeFormatOptions) =>
@@ -163,10 +131,34 @@ function BookingRow({ row }: { row: Row }) {
 
 /**
  * Who is booked on a session, room and non-room bookings alike, with the same columns on every row and a Total of
- * adults and children. Used by the Activity Calendar's Session Sheet and the Timeline's day Sheet.
- * See docs/33-facilities/07-activities.md#session-sheet.
+ * adults and children. Used by the Activity Calendar's Session Sheet (`rows`, one session) and the Timeline's day
+ * Sheet (`groups`, one group row for each session). A group with bookings folds from its row, open at first; a group
+ * with none has no chevron and no rows. Folding is not remembered.
+ * See docs/33-facilities/07-activities.md#session-sheet and docs/33-facilities/05-timeline-and-report.md#day-sheet.
  */
-export function SessionBookingsTable({ rows }: { rows: Row[] }) {
+export function SessionBookingsTable({
+    rows,
+    groups,
+}: {
+    rows?: Row[];
+    groups?: SessionGroup[];
+}) {
+    const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+    const allRows = groups
+        ? groups.flatMap((group) => group.rows)
+        : (rows ?? []);
+    const total = paxOf(allRows);
+    const toggle = (key: string) =>
+        setFolded((current) => {
+            const next = new Set(current);
+
+            if (!next.delete(key)) {
+                next.add(key);
+            }
+
+            return next;
+        });
+
     return (
         <div className="rounded-lg border">
             {/* Each column keeps a minimum width; the table scrolls sideways instead of squeezing. */}
@@ -183,9 +175,18 @@ export function SessionBookingsTable({ rows }: { rows: Row[] }) {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {rows.map((row) => (
-                        <BookingRow key={row.id} row={row} />
-                    ))}
+                    {groups
+                        ? groups.map((group) => (
+                              <SessionGroupRows
+                                  key={group.key}
+                                  group={group}
+                                  folded={folded.has(group.key)}
+                                  onToggle={() => toggle(group.key)}
+                              />
+                          ))
+                        : allRows.map((row) => (
+                              <BookingRow key={row.id} row={row} />
+                          ))}
                 </TableBody>
                 <TableFooter>
                     <TableRow>
@@ -194,19 +195,72 @@ export function SessionBookingsTable({ rows }: { rows: Row[] }) {
                         </TableCell>
                         <TableCell colSpan={5}>
                             <Pax
-                                adults={rows.reduce(
-                                    (sum, row) => sum + row.adults,
-                                    0,
-                                )}
-                                children={rows.reduce(
-                                    (sum, row) => sum + row.children,
-                                    0,
-                                )}
+                                adults={total.adults}
+                                children={total.children}
                             />
                         </TableCell>
                     </TableRow>
                 </TableFooter>
             </Table>
         </div>
+    );
+}
+
+/** A session's group row, then its bookings unless it is folded. */
+function SessionGroupRows({
+    group,
+    folded,
+    onToggle,
+}: {
+    group: SessionGroup;
+    folded: boolean;
+    onToggle: () => void;
+}) {
+    const foldable = group.rows.length > 0;
+    const Chevron = folded ? ChevronRight : ChevronDown;
+    const heading = (
+        <span
+            className={cn(
+                'flex min-w-0 flex-1 items-center gap-4',
+                group.over && 'text-warning',
+            )}
+        >
+            {group.time && (
+                <span className="shrink-0 tabular-nums">{group.time}</span>
+            )}
+            <span className="truncate font-normal">{group.heading}</span>
+        </span>
+    );
+
+    return (
+        <>
+            <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableCell colSpan={7} className="p-0">
+                    {foldable ? (
+                        <button
+                            type="button"
+                            aria-expanded={!folded}
+                            className="flex w-full items-center gap-2 px-2 py-2 text-left font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                            onClick={onToggle}
+                        >
+                            <Chevron aria-hidden className="size-4 shrink-0" />
+                            {heading}
+                            {folded && (
+                                <Pax
+                                    adults={group.adults}
+                                    children={group.children}
+                                />
+                            )}
+                        </button>
+                    ) : (
+                        <div className="flex items-center gap-2 py-2 pr-2 pl-8 text-muted-foreground">
+                            {heading}
+                        </div>
+                    )}
+                </TableCell>
+            </TableRow>
+            {!folded &&
+                group.rows.map((row) => <BookingRow key={row.id} row={row} />)}
+        </>
     );
 }
