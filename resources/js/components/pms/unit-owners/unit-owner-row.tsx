@@ -1,6 +1,7 @@
 import {
     Building2,
     ChevronDown,
+    DoorOpen,
     MoreHorizontal,
     Plus,
     User,
@@ -136,14 +137,14 @@ export function UnitOwnerRow({
     const panelId = `unit-owner-${unitOwner.id}-units`;
 
     return (
-        <li className="rounded-lg border bg-card">
-            <div className="flex items-center gap-2 p-2 pr-3">
+        <li>
+            <div className="flex items-center gap-1 px-2 py-1.5 transition-colors hover:bg-muted/30 sm:px-3">
                 <button
                     type="button"
                     aria-expanded={open}
                     aria-controls={panelId}
                     onClick={() => setOpen((value) => !value)}
-                    className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                     <span
                         aria-hidden
@@ -151,9 +152,9 @@ export function UnitOwnerRow({
                     >
                         {getInitials(unitOwner.name)}
                     </span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="flex min-w-0 items-center gap-2">
-                            <span className="truncate font-medium">
+                    <span className="flex min-w-0 flex-1 flex-col gap-1 lg:grid lg:grid-cols-2 lg:items-center lg:gap-4">
+                        <span className="flex min-w-0 items-center gap-2 lg:flex-col lg:items-start lg:gap-1">
+                            <span className="max-w-full truncate font-heading font-semibold">
                                 {unitOwner.name}
                             </span>
                             <Badge variant="outline" className="shrink-0">
@@ -167,10 +168,10 @@ export function UnitOwnerRow({
                                     : 'Individual'}
                             </Badge>
                         </span>
-                        <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                        <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground lg:flex-col lg:items-start lg:gap-1">
                             {unitOwner.loginStatus ? (
                                 <>
-                                    <span className="truncate">
+                                    <span className="max-w-full truncate">
                                         {unitOwner.loginEmail}
                                     </span>
                                     <StatusBadge
@@ -182,8 +183,8 @@ export function UnitOwnerRow({
                             )}
                         </span>
                     </span>
-                    <span className="ml-auto hidden shrink-0 items-center gap-1.5 sm:flex">
-                        <span className="mr-1 text-sm text-muted-foreground tabular-nums">
+                    <span className="ml-auto hidden shrink-0 flex-wrap items-center gap-1.5 sm:flex lg:w-48">
+                        <span className="mr-1 text-xs text-muted-foreground tabular-nums lg:w-full">
                             {current.length}{' '}
                             {current.length === 1 ? 'unit' : 'units'}
                         </span>
@@ -215,10 +216,13 @@ export function UnitOwnerRow({
             {open && (
                 <div
                     id={panelId}
-                    className="flex flex-col gap-4 border-t bg-muted/30 p-3"
+                    className="flex flex-col gap-3 border-t bg-muted/30 p-3"
                 >
                     <OwnerDetails unitOwner={unitOwner} />
-                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
+                    <ul
+                        aria-label="Assigned units"
+                        className="flex flex-wrap gap-2"
+                    >
                         {units.map((unit) => {
                             const ended = isEnded(unit);
 
@@ -226,20 +230,31 @@ export function UnitOwnerRow({
                                 <li
                                     key={unit.contractId}
                                     className={cn(
-                                        'flex flex-col gap-1 rounded-md border bg-card p-3',
+                                        'flex w-full min-w-0 flex-col gap-2 rounded-lg border bg-card px-3 py-2 sm:w-48',
                                         ended && 'bg-muted/40',
                                     )}
                                 >
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span
-                                            className={cn(
-                                                'font-heading text-base font-semibold tabular-nums',
-                                                ended &&
-                                                    'text-muted-foreground',
-                                            )}
-                                        >
-                                            {unit.roomNumber}
+                                    <div className="flex items-center gap-3">
+                                        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                                            <DoorOpen
+                                                aria-hidden
+                                                className="size-4"
+                                            />
                                         </span>
+                                        <div className="flex min-w-0 flex-1 flex-col">
+                                            <span
+                                                className={cn(
+                                                    'truncate font-heading text-base font-semibold tabular-nums',
+                                                    ended &&
+                                                        'text-muted-foreground',
+                                                )}
+                                            >
+                                                {unit.roomNumber}
+                                            </span>
+                                            <span className="truncate text-xs text-muted-foreground">
+                                                {unit.roomTypeName}
+                                            </span>
+                                        </div>
                                         {!ended && (
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger
@@ -266,12 +281,10 @@ export function UnitOwnerRow({
                                             </DropdownMenu>
                                         )}
                                     </div>
-                                    <span className="truncate text-xs text-muted-foreground">
-                                        {unit.roomTypeName}
-                                    </span>
+
                                     <span
                                         className={cn(
-                                            'mt-1 flex items-center gap-1.5 text-xs font-medium tabular-nums',
+                                            'flex items-center gap-1.5 text-xs font-medium tabular-nums',
                                             ended
                                                 ? 'text-muted-foreground'
                                                 : unit.endsOn
@@ -281,7 +294,7 @@ export function UnitOwnerRow({
                                     >
                                         <span
                                             aria-hidden
-                                            className="size-1.5 rounded-full bg-current"
+                                            className="size-1.5 shrink-0 rounded-full bg-current"
                                         />
                                         {ended
                                             ? `Ended ${formatDate(unit.endsOn!)}`
@@ -292,15 +305,15 @@ export function UnitOwnerRow({
                                 </li>
                             );
                         })}
-                        <li>
-                            <button
+                        <li className="w-full sm:w-48">
+                            <Button
                                 type="button"
+                                variant="outline"
                                 onClick={onAddUnit}
-                                className="flex h-full min-h-[4.5rem] w-full items-center justify-center gap-1.5 rounded-md border border-dashed text-sm text-muted-foreground transition-colors outline-none hover:bg-card hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                                className="h-full min-h-10 w-full border-dashed"
                             >
-                                <Plus aria-hidden className="size-4" />
-                                Add unit
-                            </button>
+                                <Plus aria-hidden /> Add unit
+                            </Button>
                         </li>
                     </ul>
                 </div>

@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { Building2, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
@@ -52,6 +53,7 @@ function TextField({
         placeholder,
         required,
         'aria-invalid': !!error,
+        'aria-describedby': description ? `${id}-hint` : undefined,
     };
 
     return (
@@ -70,7 +72,11 @@ function TextField({
                     onChange={(event) => onChange(event.target.value)}
                 />
             )}
-            {description && <FieldDescription>{description}</FieldDescription>}
+            {description && (
+                <FieldDescription id={`${id}-hint`}>
+                    {description}
+                </FieldDescription>
+            )}
             <FieldError>{error}</FieldError>
         </Field>
     );
@@ -121,6 +127,7 @@ export function UnitOwnerForm({
             <FieldLabel htmlFor={`unit-owner-${field}`}>Gender</FieldLabel>
             <EnumSelect
                 id={`unit-owner-${field}`}
+                name={field}
                 options={genders}
                 value={data[field]}
                 placeholder="Select gender"
@@ -135,6 +142,7 @@ export function UnitOwnerForm({
     return (
         <FormOverlay
             variant="sheet"
+            size="lg"
             open
             onOpenChange={(open) => {
                 if (!open) onClose();
@@ -160,6 +168,7 @@ export function UnitOwnerForm({
                 <ToggleGroup
                     variant="outline"
                     spacing={0}
+                    className="w-full"
                     value={[data.kind]}
                     onValueChange={(value) => {
                         if (value[0]) setData('kind', value[0] as Kind);
@@ -170,39 +179,68 @@ export function UnitOwnerForm({
                         <ToggleGroupItem
                             key={kind.value}
                             value={kind.value}
-                            className="px-4 aria-pressed:bg-primary aria-pressed:text-primary-foreground data-pressed:bg-primary data-pressed:text-primary-foreground"
+                            className="h-10 flex-1 px-4 aria-pressed:bg-primary aria-pressed:text-primary-foreground data-pressed:bg-primary data-pressed:text-primary-foreground"
                         >
+                            {kind.value === 'company' ? (
+                                <Building2 />
+                            ) : (
+                                <UserRound />
+                            )}
                             {kind.label}
                         </ToggleGroupItem>
                     ))}
                 </ToggleGroup>
-                <FieldDescription>
-                    {company
-                        ? 'A company owns the units. Add the person in charge below.'
-                        : 'A person owns the units.'}
-                </FieldDescription>
                 <FieldError>{errors.kind}</FieldError>
             </Field>
 
-            {company ? (
-                <>
-                    {text('name', 'Company name')}
-                    {text('registration_number', 'Business registration no.', {
+            <FieldSet className="border-t pt-5">
+                <FieldLegend>
+                    {company ? 'Company details' : 'Owner details'}
+                </FieldLegend>
+                {text('name', company ? 'Company name' : 'Full name')}
+                {company ? (
+                    text('registration_number', 'Business registration no.', {
                         maxLength: 40,
-                    })}
-                    {text('address', 'Company address', {
-                        multiline: true,
-                        maxLength: 500,
-                    })}
-                    {text('email', 'Company email', {
+                    })
+                ) : (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {text('identity_number', 'IC number', {
+                            maxLength: 30,
+                        })}
+                        {gender('gender')}
+                    </div>
+                )}
+            </FieldSet>
+
+            <FieldSet className="border-t pt-5">
+                <FieldLegend>Contact details</FieldLegend>
+                <div
+                    className={
+                        company ? undefined : 'grid gap-4 sm:grid-cols-2'
+                    }
+                >
+                    {!company &&
+                        text('phone', 'Phone (WhatsApp)', {
+                            type: 'tel',
+                            maxLength: 40,
+                            placeholder: '+60 12 345 6789',
+                        })}
+                    {text('email', company ? 'Company email' : 'Email', {
                         type: 'email',
                         maxLength: 255,
                     })}
-                    <FieldSet>
-                        <FieldLegend variant="label">
-                            Person in charge
-                        </FieldLegend>
-                        {text('pic_name', 'Name')}
+                </div>
+                {text('address', company ? 'Company address' : 'Address', {
+                    multiline: true,
+                    maxLength: 500,
+                })}
+            </FieldSet>
+
+            {company && (
+                <FieldSet className="border-t pt-5">
+                    <FieldLegend>Person in charge</FieldLegend>
+                    {text('pic_name', 'Full name')}
+                    <div className="grid gap-4 sm:grid-cols-2">
                         {text('pic_identity_number', 'IC number', {
                             maxLength: 30,
                         })}
@@ -216,39 +254,21 @@ export function UnitOwnerForm({
                             type: 'email',
                             maxLength: 255,
                         })}
-                    </FieldSet>
-                </>
-            ) : (
-                <>
-                    {text('name', 'Name')}
-                    {text('identity_number', 'IC number', { maxLength: 30 })}
-                    {gender('gender')}
-                    {text('phone', 'Phone (WhatsApp)', {
-                        type: 'tel',
-                        maxLength: 40,
-                        placeholder: '+60 12 345 6789',
-                    })}
-                    {text('email', 'Email', {
-                        type: 'email',
-                        maxLength: 255,
-                    })}
-                    {text('address', 'Address', {
-                        multiline: true,
-                        maxLength: 500,
-                    })}
-                </>
+                    </div>
+                </FieldSet>
             )}
 
-            <FieldSet>
-                <FieldLegend variant="label">Portal access</FieldLegend>
+            <FieldSet className="rounded-xl border bg-muted/30 p-4">
+                <FieldLegend>Portal access</FieldLegend>
                 {text('login_email', 'Portal login email', {
                     type: 'email',
                     maxLength: 255,
                     required: false,
                     description: (
                         <>
-                            Optional. The owner signs in here to see their own
-                            units.
+                            {unitOwner?.loginEmail
+                                ? 'Clearing this email removes the owner’s portal access to this property when you save.'
+                                : 'Optional. Add an email to give this owner portal access.'}
                             {loginSuggestion &&
                                 data.login_email !== loginSuggestion && (
                                     <Button
@@ -268,12 +288,12 @@ export function UnitOwnerForm({
                         </>
                     ),
                 })}
-                {text('notes', 'Notes', {
-                    multiline: true,
-                    maxLength: 500,
-                    required: false,
-                })}
             </FieldSet>
+            {text('notes', 'Notes (optional)', {
+                multiline: true,
+                maxLength: 500,
+                required: false,
+            })}
         </FormOverlay>
     );
 }

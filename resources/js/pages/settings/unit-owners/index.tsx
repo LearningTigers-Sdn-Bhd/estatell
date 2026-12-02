@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { MoreHorizontal, Plus, Users } from 'lucide-react';
+import { Eye, MoreHorizontal, Plus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import type { EnumOption } from '@/components/pms/enum-select';
@@ -120,8 +120,11 @@ export default function UnitOwnersIndex({
                 description="People who own units you run. Each gets a read-only portal login for their own units."
                 actions={owners.length > 0 ? add : undefined}
             />
-            <div className="flex items-center justify-between gap-4 rounded-lg border bg-card px-4 py-3">
-                <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-3 rounded-lg border bg-muted/40 px-4 py-3">
+                <span className="hidden size-9 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground sm:flex">
+                    <Eye aria-hidden className="size-4" />
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <label
                         htmlFor="unit-owner-show-amounts"
                         className="text-sm font-medium"
@@ -167,7 +170,10 @@ export default function UnitOwnersIndex({
                             className="max-w-xs"
                         />
                     )}
-                    <ul className="flex flex-col gap-2">
+                    <ul
+                        aria-label="Unit owners"
+                        className="divide-y overflow-hidden rounded-lg border bg-card"
+                    >
                         {visible.map((unitOwner) => (
                             <UnitOwnerRow
                                 key={unitOwner.id}
@@ -273,7 +279,7 @@ export default function UnitOwnersIndex({
                             />
                         ))}
                         {visible.length === 0 && (
-                            <li className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                            <li className="p-6 text-center text-sm text-muted-foreground">
                                 No unit owner matches “{query}”.
                             </li>
                         )}
