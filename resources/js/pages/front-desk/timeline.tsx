@@ -16,6 +16,10 @@ import {
     StayViewFiltersToggle,
 } from '@/components/pms/stay-view/stay-view-filters';
 import { StayViewSettings } from '@/components/pms/stay-view/stay-view-settings';
+import {
+    CellValueMenu,
+    GroupByMenu,
+} from '@/components/pms/stay-view/view-menus';
 import { StayViewTimeline } from '@/components/pms/stay-view/stay-view-timeline';
 import {
     ExtendDaysMenu,
@@ -162,11 +166,26 @@ export default function Timeline({
                                     open={preferences.filtersOpen}
                                 />
                             }
+                            viewMenus={
+                                <>
+                                    <GroupByMenu
+                                        filters={filters}
+                                        onFiltersChange={setFilters}
+                                        groupingOptions={groupingOptions}
+                                    />
+                                    <CellValueMenu
+                                        cellValue={preferences.cellValue}
+                                        onCellValueChange={(cellValue) =>
+                                            updatePreferences({
+                                                cellValue,
+                                                folds: NO_FOLDS,
+                                            })
+                                        }
+                                    />
+                                </>
+                            }
                             settingsButton={
                                 <StayViewSettings
-                                    filters={filters}
-                                    onFiltersChange={setFilters}
-                                    groupingOptions={groupingOptions}
                                     layout={preferences.layout}
                                     onLayoutChange={(layout) =>
                                         updatePreferences({ layout })
@@ -174,13 +193,6 @@ export default function Timeline({
                                     showRoomStatus={preferences.showRoomStatus}
                                     onShowRoomStatusChange={(showRoomStatus) =>
                                         updatePreferences({ showRoomStatus })
-                                    }
-                                    cellValue={preferences.cellValue}
-                                    onCellValueChange={(cellValue) =>
-                                        updatePreferences({
-                                            cellValue,
-                                            folds: NO_FOLDS,
-                                        })
                                     }
                                     onFoldAll={(all) =>
                                         updatePreferences({

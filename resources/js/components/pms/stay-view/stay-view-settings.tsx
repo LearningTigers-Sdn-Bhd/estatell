@@ -1,4 +1,11 @@
-import { ChevronsDownUp, ChevronsUpDown, Settings2 } from 'lucide-react';
+import {
+    ChevronsDownUp,
+    ChevronsUpDown,
+    Rows3,
+    Rows4,
+    Settings2,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,30 +28,26 @@ import {
 } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { CELL_VALUE_OPTIONS } from './cell-values';
-import type { CellValue } from './cell-values';
-import { GroupingToggle } from './grouping-toggle';
 import { LAYOUT_OPTIONS } from './row-label';
 import type { TimelineLayout } from './row-label';
 
-type Filters = App.Data.StayView.StayViewFiltersData;
 type Option = { value: string; label: string };
 
+/** The icon of each Layout choice: fewer, taller rows for Normal and more, shorter rows for Compact. */
+const LAYOUT_ICONS: Record<TimelineLayout, LucideIcon> = {
+    normal: Rows3,
+    compact: Rows4,
+};
+
 /**
- * The Timeline's Settings button and Sheet: Layout, Group by, Cell value, Show room status, Show rates with the rate
- * plan, Show activities & facilities, and Collapse all / Expand all.
+ * The Timeline's Settings button and Sheet: Layout, Show room status, Show rates with Prices from (the rate plan) in the same card, Show activities & facilities, and Collapse all / Expand all.
  * They change how the grid looks, never which rooms show, so none is a filter. Changes apply as they are made and make
- * no request. Group by is saved with the Room View's choice and in the URL; the rest are saved in this browser.
+ * no request and are saved in this browser. Group by and Cell value are menus in the toolbar (`view-menus.tsx`).
  * See docs/18-front-desk/03-stay-view.md#timeline-settings.
  */
 export function StayViewSettings({
-    filters,
-    onFiltersChange,
-    groupingOptions,
     layout,
     onLayoutChange,
-    cellValue,
-    onCellValueChange,
     showRoomStatus,
     onShowRoomStatusChange,
     showRates,
@@ -56,13 +59,8 @@ export function StayViewSettings({
     onShowFacilitiesChange,
     onFoldAll,
 }: {
-    filters: Filters;
-    onFiltersChange: (filters: Filters) => void;
-    groupingOptions: Option[];
     layout: TimelineLayout;
     onLayoutChange: (layout: TimelineLayout) => void;
-    cellValue: CellValue;
-    onCellValueChange: (value: CellValue) => void;
     showRoomStatus: boolean;
     onShowRoomStatusChange: (show: boolean) => void;
     showRates: boolean;
@@ -113,51 +111,20 @@ export function StayViewSettings({
                             }
                             aria-label="Layout"
                         >
-                            {LAYOUT_OPTIONS.map((option) => (
-                                <ToggleGroupItem
-                                    key={option.value}
-                                    value={option.value}
-                                >
-                                    {option.label}
-                                </ToggleGroupItem>
-                            ))}
+                            {LAYOUT_OPTIONS.map((option) => {
+                                const Icon = LAYOUT_ICONS[option.value];
+
+                                return (
+                                    <ToggleGroupItem
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        <Icon aria-hidden />
+                                        {option.label}
+                                    </ToggleGroupItem>
+                                );
+                            })}
                         </ToggleGroup>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <Label>Group by</Label>
-                        <GroupingToggle
-                            filters={filters}
-                            onFiltersChange={onFiltersChange}
-                            groupingOptions={groupingOptions}
-                            className="w-full *:flex-1"
-                        />
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <Label>Cell value</Label>
-                        <ToggleGroup
-                            variant="outline"
-                            spacing={0}
-                            className="w-full *:flex-1"
-                            value={[cellValue]}
-                            onValueChange={(value) =>
-                                value[0] &&
-                                onCellValueChange(value[0] as CellValue)
-                            }
-                            aria-label="Cell value"
-                        >
-                            {CELL_VALUE_OPTIONS.map((option) => (
-                                <ToggleGroupItem
-                                    key={option.value}
-                                    value={option.value}
-                                >
-                                    {option.label}
-                                </ToggleGroupItem>
-                            ))}
-                        </ToggleGroup>
-                        <p className="text-sm text-muted-foreground">
-                            Occupancy and Availability fold each row to its
-                            count per night. Open a row to see its bars.
-                        </p>
                     </div>
                     <FieldLabel htmlFor="stay-view-show-room-status">
                         <Field orientation="horizontal">
@@ -175,8 +142,11 @@ export function StayViewSettings({
                             </FieldContent>
                         </Field>
                     </FieldLabel>
-                    <FieldLabel htmlFor="stay-view-show-rates">
-                        <Field orientation="horizontal">
+                    <div className="flex flex-col rounded-lg border transition-colors has-data-checked:border-primary/30 has-data-checked:bg-primary/5 has-[[data-slot=switch]:focus-visible]:border-ring has-[[data-slot=switch]:focus-visible]:ring-3 has-[[data-slot=switch]:focus-visible]:ring-ring/50">
+                        <FieldLabel
+                            htmlFor="stay-view-show-rates"
+                            className="w-full cursor-pointer items-start p-2.5 has-data-checked:bg-transparent dark:has-data-checked:bg-transparent"
+                        >
                             <Switch
                                 id="stay-view-show-rates"
                                 checked={showRates}
@@ -189,24 +159,24 @@ export function StayViewSettings({
                                     under the dates.
                                 </FieldDescription>
                             </FieldContent>
-                        </Field>
-                    </FieldLabel>
-                    {showRates && planOptions.length > 0 && (
-                        <div className="flex flex-col gap-2">
-                            <Label htmlFor="stay-view-rate-plan">
-                                Rate plan
-                            </Label>
-                            <EnumSelect
-                                id="stay-view-rate-plan"
-                                className="w-full"
-                                options={planOptions}
-                                value={ratePlanId}
-                                onValueChange={(value) =>
-                                    onRatePlanChange(Number(value))
-                                }
-                            />
-                        </div>
-                    )}
+                        </FieldLabel>
+                        {showRates && planOptions.length > 0 && (
+                            <div className="flex flex-col gap-2 border-t border-primary/30 p-2.5">
+                                <Label htmlFor="stay-view-rate-plan">
+                                    Prices from
+                                </Label>
+                                <EnumSelect
+                                    id="stay-view-rate-plan"
+                                    className="w-full"
+                                    options={planOptions}
+                                    value={ratePlanId}
+                                    onValueChange={(value) =>
+                                        onRatePlanChange(Number(value))
+                                    }
+                                />
+                            </div>
+                        )}
+                    </div>
                     {onShowFacilitiesChange && (
                         <FieldLabel htmlFor="stay-view-show-facilities">
                             <Field orientation="horizontal">

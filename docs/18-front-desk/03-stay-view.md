@@ -30,7 +30,7 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 | Search         | Text                                             | Guest, reference or room. Placeholder "e.g. Ahmad or 201"                                 |
 
 - On narrow screens the toolbar scrolls sideways, as the rate calendar toolbar does.
-- **Timeline** (decided 2026-12-02, see [Timeline toolbar](#timeline-toolbar)): the toolbar holds the date controls, **Today** and a **Filters** toggle on the left, and **Settings** and the legend on the right. The filters are in a filter row under the toolbar. Group by, Show rates, the rate plan and the other view choices are in the [Settings sheet](#timeline-settings).
+- **Timeline** (decided 2026-12-02, see [Timeline toolbar](#timeline-toolbar)): the toolbar holds the date controls, **Today** and a **Filters** toggle on the left, and **Group by**, **Cell value**, **Settings** and the legend on the right. The filters are in a filter row under the toolbar. Show rates, the rate plan and the other view choices are in the [Settings sheet](#timeline-settings).
 
 ### Timeline toolbar
 
@@ -38,7 +38,7 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│ ◀ [ 23 Nov – 2 Dec 2026 ▾ ] ▶  [Today]  [⚲ Filters 2]▴                             ⚙  ⓘ │  toolbar
+│ ◀ [23 Nov – 2 Dec ▾] ▶ [Today] [⚲ Filters 2]▴  Group by: ≋ Room group ▾  Cell value: ▤ Bars ▾  ⚙ ⓘ │  toolbar
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
 │ [🔍 e.g. Ahmad or 201 ] [Room group ▾] [Room type ▾] [Status ▾]  Clear filters           │  filter row (open)
 ├──────────────────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬──────────┤
@@ -50,11 +50,14 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 | Left  | Previous, date range, next   | As before                                                                                                                         |
 | Left  | **Today**                    | As before                                                                                                                         |
 | Left  | **Filters** toggle           | Opens and closes the filter row. Funnel icon while closed, funnel with a cross while open. Its badge is the number of filters set |
+| Right | **Group by** menu            | None, Room group, Room type. See [Toolbar menus](#toolbar-menus)                                                                  |
+| Right | **Cell value** menu          | Bars, Occupancy, Availability. See [Toolbar menus](#toolbar-menus)                                                                |
 | Right | **Settings** (⚙ icon button) | Opens the [Settings sheet](#timeline-settings)                                                                                    |
 | Right | Legend (ⓘ icon button)       | `StatusLegend`, as before. The rightmost control                                                                                  |
 
-- The right side reads, from right to left: legend, Settings.
-- **Filter row.** A collapsible row under the toolbar, closed by default. It holds Search, Room group, Room type and Status side by side, each with its label above it. Search takes the space left over. Room group, Room type and Status each show one badge for what is picked, "Selected (2)", with the names in its tooltip (`summarize` on `MultiCombobox`). **Clear filters** (outline) shows only while a filter is set. The row slides open and closed (a 200 ms height transition on the `Collapsible` panel, none with reduced motion). Group by is in Settings, because it changes the headings, not which rooms show. Changes apply as they are made, with no request, as in the sheet before. The row's open or closed state is remembered in the browser (`filtersOpen`). The toggle and the row are one `Collapsible` (`StayViewFiltersToggle`, `StayViewFilterRow`); the fields are `StayViewFilterFields`, shared with the Room View's sheet.
+- The right side reads, from right to left: legend, Settings, Cell value, Group by.
+- <a id="toolbar-menus"></a>**Toolbar menus** (decided 2026-12-02, moved out of Settings). Group by and Cell value are dropdown menus, not selects (`GroupByMenu`, `CellValueMenu` in `view-menus.tsx`). The trigger is an outline button that reads `{label}: {icon} {choice}` with a chevron, for example "Group by: ≋ Room group ▾". It is the same size as the other toolbar buttons. On mobile (below `sm`) the label is hidden and kept for screen readers, so it reads "≋ Room group ▾". The menu lists each choice with its icon and a check on the current one. Icons: None `List`, Room group `Layers`, Room type `BedDouble`; Bars `ChartGantt`, Occupancy `Users`, Availability `DoorOpen`. The Cell value menu ends with the note "Occupancy and Availability fold each row to its count per night. Open a row to see its bars." Where each choice is saved does not change.
+- **Filter row.** A collapsible row under the toolbar, closed by default. It holds Search, Room group, Room type and Status side by side, each with its label above it. Search takes the space left over. Room group, Room type and Status each show one badge for what is picked, "Selected (2)", with the names in its tooltip (`summarize` on `MultiCombobox`). **Clear filters** (outline) shows only while a filter is set. The row slides open and closed (a 200 ms height transition on the `Collapsible` panel, none with reduced motion). Group by is a toolbar menu, not in this row, because it changes the headings, not which rooms show. Changes apply as they are made, with no request, as in the sheet before. The row's open or closed state is remembered in the browser (`filtersOpen`). The toggle and the row are one `Collapsible` (`StayViewFiltersToggle`, `StayViewFilterRow`); the fields are `StayViewFilterFields`, shared with the Room View's sheet.
 - The **Filters** badge counts each picked room group, room type and status, plus one for a search with text (`activeFilterCount()`). Group by is not counted. The badge shows while the row is closed, so a hidden filter is never forgotten.
 - The Filters sheet and its button in the corner of the date header are removed. The corner is empty.
 - **Past the range** (decided 2026-12-02). When the nights do not fill the width, the space after the last night is hatched faintly, with no cells, so it does not read as empty nights. Its header holds an **Extend days** menu (calendar icon and label) with **7 days**, **14 days** and **21 days**. A choice keeps the start and moves the end later (`extendWindow()`, unit tested) and reloads only the window's data. A choice that would pass 30 days is disabled, and the menu hides at 30 days. The space comes from `DateGrid`'s `renderAfter`; without it a grid ends at its last night.
@@ -64,22 +67,17 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 
 > **Built** (decided 2026-12-02).
 
-The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid looks, never which rooms show, so nothing in it is a filter. Every setting is remembered in the browser (`estatell:stay-view:timeline`, `useStayViewPreferences`), never in the URL. Blocked storage falls back to the defaults. Group by is the exception: it keeps its own key and its `group_by` URL value, shared with the Room View (`useStayViewGrouping`).
+The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid looks, never which rooms show, so nothing in it is a filter. Every setting is remembered in the browser (`estatell:stay-view:timeline`, `useStayViewPreferences`), never in the URL. Blocked storage falls back to the defaults. Group by and Cell value are [toolbar menus](#toolbar-menus), not in the sheet. Cell value is saved with these settings. Group by keeps its own key and its `group_by` URL value, shared with the Room View (`useStayViewGrouping`).
 
 ```
 ┌ Timeline settings ─────────────── ✕ ┐
 │ Layout                              │
-│ [ Normal | Compact ]                │
-│                                     │
-│ Group by                            │
-│ [None | Room group | Room type]     │
-│                                     │
-│ Cell value                          │
-│ [ Bars | Occupancy | Availability ] │
+│ [ ☰ Normal | ☷ Compact ]            │
 │                                     │
 │ Show room status             [●  ]  │
-│ Show rates                   [●  ]  │
-│ Rate plan  [ Standard rate      ▾ ] │
+│ ┌ Show rates                 [●  ]┐│
+│ │ Prices from [ Room Only     ▾ ] ││
+│ └─────────────────────────────────┘│
 │                                     │
 │ Show activities & facilities [●  ]  │
 │                                     │
@@ -87,16 +85,14 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 └─────────────────────────────────────┘
 ```
 
-| Setting                          | Options                       | Default    | Notes                                                                           |
-| -------------------------------- | ----------------------------- | ---------- | ------------------------------------------------------------------------------- |
-| **Layout**                       | Normal, Compact               | Normal     | A toggle group. See [Compact layout](#compact-layout)                           |
-| **Group by**                     | None, Room group, Room type   | Room group | Moved from the toolbar. A toggle group. Same rules as before (see below)        |
-| **Cell value**                   | Bars, Occupancy, Availability | Bars       | A toggle group. See [Cell values](#cell-values)                                 |
-| **Show room status**             | Switch                        | On         | Shows or hides the housekeeping and do-not-disturb icons in the row labels      |
-| **Show rates**                   | Switch                        | On         | Moved from the Filters sheet. Shows or hides the rate row                       |
-| **Rate plan**                    | The property's rate plans     | First plan | Moved from the Filters sheet. Shows only while Show rates is on                 |
-| **Show activities & facilities** | Switch                        | On         | Moved from the Filters sheet. Shows only when the Facilities feature is on      |
-| **Collapse all / Expand all**    | Two buttons                   | —          | Folds or opens every row and heading. See [Collapsible rows](#collapsible-rows) |
+| Setting                          | Options                   | Default    | Notes                                                                                                              |
+| -------------------------------- | ------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Layout**                       | Normal, Compact           | Normal     | A toggle group, each choice with an icon (`Rows3`, `Rows4`). See [Compact layout](#compact-layout)                 |
+| **Show room status**             | Switch                    | On         | Shows or hides the housekeeping and do-not-disturb icons in the row labels                                         |
+| **Show rates**                   | Switch                    | On         | Moved from the Filters sheet. Shows or hides the rate row                                                          |
+| **Prices from**                  | The property's rate plans | First plan | The rate plan the prices come from. Inside the Show rates card, under a divider. Shows only while Show rates is on |
+| **Show activities & facilities** | Switch                    | On         | Moved from the Filters sheet. Shows only when the Facilities feature is on                                         |
+| **Collapse all / Expand all**    | Two buttons               | —          | Folds or opens every row and heading. See [Collapsible rows](#collapsible-rows)                                    |
 
 - The Sheet makes no request. Changes apply as they are made.
 - These are per browser, not per user. A per-user setting on the server is out of scope for now.
@@ -241,7 +237,7 @@ The page is a Grid calendar: no `PageHeader`, the toolbar on top and the grid fi
 - **Group bookings.** One bar per unit, each in its own room or bed. Every bar of a group has the `◆` marker and the group name. A label reads `ABC Corp · Tan Mei`, or `ABC Corp · Unit 2` with no named guest. Hovering a bar softly highlights the other bars with the same `reservationId`. A group booking is a reservation with a group name, so there is no separate group id. Status is per unit. The balance-due flag is the reservation's.
 - **Sticky group heading.** While the rooms of a group scroll, its heading stays under the date header, with its price cells, and the next heading pushes it up. `DateGrid` has an optional `stickyGroups` prop for this; the Timeline View turns it on.
 - The footer counts only the visible rows, so it matches the screen.
-- **Nightly rates.** A price is shown only next to the rooms it is for. A **rate plan** select sits in the [Settings sheet](#timeline-settings) under **Show rates** (default: the first plan in the property's plan order). Each price is that plan's price for a room type and night, or "–" when the plan has no price, does not sell that room type, or is closed that night. Derived plans use the same calculation as the rate calendar, so the numbers match. Package and day use plans are not listed: their price is not for one night.
+- **Nightly rates.** A price is shown only next to the rooms it is for. A **Prices from** select (the rate plan) sits inside the **Show rates** card in the [Settings sheet](#timeline-settings) (default: the first plan in the property's plan order). Each price is that plan's price for a room type and night, or "–" when the plan has no price, does not sell that room type, or is closed that night. Derived plans use the same calculation as the rate calendar, so the numbers match. Package and day use plans are not listed: their price is not for one night.
     - **Group by Room type:** each group heading shows its own room type's prices in its date cells.
     - **Other grouping, with all rooms on screen of one room type** (for example a Room type filter with one type): one row under the date header. Its label reads "Nightly rate · {currency}" over the room type and plan.
     - **Other grouping, with several room types on screen:** no price is shown, because one price would not be right for every room.
@@ -414,6 +410,7 @@ resources/js/
         ├── stay-view-toolbar.tsx           shared by both views
         ├── stay-view-filters.tsx           the filter fields; a Sheet on the Room View, the filter row on the Timeline
         ├── stay-view-settings.tsx          the Timeline Settings sheet
+        ├── view-menus.tsx                  the Timeline Group by and Cell value menus
         ├── cell-values.ts                  Occupancy and Availability per row and heading, tested
         ├── fold-rows.ts                    count rows, folded rows and headings, tested
         ├── stay-view-url.ts                window and filter query, tested

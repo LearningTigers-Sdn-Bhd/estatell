@@ -5,15 +5,16 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 type Filters = App.Data.StayView.StayViewFiltersData;
 type Option = { value: string; label: string };
 
-const GROUPING_ICONS: Record<App.Enums.StayViewGrouping, LucideIcon> = {
+/** The icon of each Group by choice, shared with the Timeline's Group by menu. */
+export const GROUPING_ICONS: Record<App.Enums.StayViewGrouping, LucideIcon> = {
     none: List,
     room_group: Layers,
     room_type: BedDouble,
 };
 
 /**
- * The Group by toggle group: None, Room group and Room type, each with its icon. The Room View has it in the toolbar
- * and the Timeline in its Settings sheet. Picking one changes only the headings, so it makes no request.
+ * The Group by toggle group: None, Room group and Room type, each with its icon. The Room View has it in the toolbar; the
+ * Timeline uses `GroupByMenu` instead. Picking one changes only the headings, so it makes no request.
  */
 export function GroupingToggle({
     filters,
