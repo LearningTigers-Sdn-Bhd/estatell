@@ -4,23 +4,24 @@ namespace App\Services\UnitOwners;
 
 use App\Data\UnitOwners\OwnerDashboardStatsData;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
-/**
- * The four dashboard figures for this month, read through `UnitOwnerScope`. Stream S4 builds it.
- * See docs/36-unit-owners/04-owner-portal.md#dashboard-stats-ownerdashboardstatsdata.
- */
 class OwnerDashboardStats
 {
-    /**
-     * Stub from the foundation: returns zeros until stream S4 replaces it.
-     */
+    public function __construct(private OwnerSummary $summary) {}
+
     public function for(UnitOwnerScope $scope, CarbonImmutable $today, bool $showAmounts): OwnerDashboardStatsData
     {
-        return new OwnerDashboardStatsData(
-            nightsBookedThisMonth: 0,
-            occupancyPercentThisMonth: null,
-            arrivalsNext7Days: 0,
-            amountThisMonth: $showAmounts ? '0.00' : null,
-        );
+        $month = $this->summary->month($scope, $today, $showAmounts);
+        $roomIds = $this->summary->roomContracts($scope)->pluck('room_id')->unique()->all();
+
+        $arrivals = $scope->nights()
+            ->whereIntegerInRaw('unit_nights.room_id', $roomIds)
+            ->where('unit_nights.date', '<=', $today->addDays(6)->toDateString())
+            ->select('unit_nights.reservation_unit_id', 'unit_nights.room_id')
+            ->groupBy('unit_nights.reservation_unit_id', 'unit_nights.room_id')
+            ->havingRaw('min(unit_nights.date) >= ?', [$today->toDateString()]);
+
+        return OwnerDashboardStatsData::fromMonth($month, DB::query()->fromSub($arrivals, 'arrivals')->count());
     }
 }

@@ -17,4 +17,19 @@ class OwnerMonthSummaryData extends Data
         public ?int $occupancyPercent,
         public ?string $amount,
     ) {}
+
+    public static function fromCounts(string $month, int $nightsOwned, int $nightsBlocked, int $nightsBooked, ?string $amount): self
+    {
+        $available = $nightsOwned - $nightsBlocked;
+        $data = new self(
+            month: $month,
+            nightsOwned: $nightsOwned,
+            nightsBlocked: $nightsBlocked,
+            nightsBooked: $nightsBooked,
+            occupancyPercent: $available === 0 ? null : (int) round(100 * $nightsBooked / $available),
+            amount: $amount,
+        );
+
+        return $amount === null ? $data->exceptPermanently('amount') : $data;
+    }
 }

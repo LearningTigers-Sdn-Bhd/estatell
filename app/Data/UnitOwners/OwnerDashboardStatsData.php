@@ -15,4 +15,16 @@ class OwnerDashboardStatsData extends Data
         public int $arrivalsNext7Days,
         public ?string $amountThisMonth,
     ) {}
+
+    public static function fromMonth(OwnerMonthSummaryData $month, int $arrivalsNext7Days): self
+    {
+        $data = new self(
+            nightsBookedThisMonth: $month->nightsBooked,
+            occupancyPercentThisMonth: $month->occupancyPercent,
+            arrivalsNext7Days: $arrivalsNext7Days,
+            amountThisMonth: $month->amount,
+        );
+
+        return $month->amount === null ? $data->exceptPermanently('amountThisMonth') : $data;
+    }
 }
