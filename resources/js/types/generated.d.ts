@@ -6968,6 +6968,7 @@ loginEmail: string | null,
 loginStatus: App.Data.Shared.BadgeData | null,
 canCopyMessage: boolean,
 canResend: boolean,
+canReset: boolean,
 units: App.Data.UnitOwners.UnitOwnerUnitData[],
 };
 export type UnitOwnerUnitData = {

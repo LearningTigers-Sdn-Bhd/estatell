@@ -17,7 +17,7 @@ export default function OwnerIndex({
     properties: App.Data.UnitOwners.OwnerPropertyData[];
 }) {
     return (
-        <>
+        <div className="flex flex-col gap-6">
             <Head title="Unit owner dashboard" />
             <PageHeader title="Dashboard" />
 
@@ -103,7 +103,7 @@ export default function OwnerIndex({
                     </ul>
                 )}
             </section>
-        </>
+        </div>
     );
 }
 

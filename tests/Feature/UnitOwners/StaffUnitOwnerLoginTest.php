@@ -210,3 +210,14 @@ test('reset refuses a login that has only a pending link at this property', func
 
     expect($user->refresh()->temporary_password)->toBe('old-pass');
 });
+
+test('the row offers a reset only for an active login that still has its temp password', function () {
+    $this->post($this->url, ['name' => 'Maple Suites', 'login_email' => 'maple@example.com'])->assertRedirect($this->url);
+    $user = $this->property->unitOwners()->sole()->openLink()->sole()->user;
+
+    $this->get($this->url)->assertInertia(fn (Assert $page) => $page->where('owners.0.canReset', true));
+
+    $user->forceFill(['must_change_password' => false])->save();
+
+    $this->get($this->url)->assertInertia(fn (Assert $page) => $page->where('owners.0.canReset', false));
+});

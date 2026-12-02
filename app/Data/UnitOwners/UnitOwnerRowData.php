@@ -26,6 +26,7 @@ class UnitOwnerRowData extends Data
         public ?BadgeData $loginStatus,
         public bool $canCopyMessage,
         public bool $canResend,
+        public bool $canReset,
         public array $units,
     ) {}
 
@@ -57,6 +58,7 @@ class UnitOwnerRowData extends Data
             loginStatus: $link === null ? null : BadgeData::fromUnitOwnerLinkStatus($link->status),
             canCopyMessage: $check->canCopyMessage($link, $recentLinkId),
             canResend: $link?->status === UnitOwnerLinkStatus::Pending && $link->user->deactivated_at === null,
+            canReset: $link?->status === UnitOwnerLinkStatus::Active && $link->user->deactivated_at === null && $link->user->must_change_password,
             units: array_values($unitOwner->contracts->map(UnitOwnerUnitData::fromModel(...))->all()),
         );
     }

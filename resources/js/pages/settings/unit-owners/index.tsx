@@ -33,7 +33,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { update as updateAmounts } from '@/routes/settings/unit-owners/amounts';
-import { resend } from '@/routes/settings/unit-owners/login';
+import { reset, resend } from '@/routes/settings/unit-owners/login';
 
 type UnitOwner = App.Data.UnitOwners.UnitOwnerRowData;
 type Unit = App.Data.UnitOwners.UnitOwnerUnitData;
@@ -81,6 +81,19 @@ export default function UnitOwnersIndex({
         setResending(unitOwner.id);
         router.post(
             resend.url({ unitOwner: unitOwner.id }),
+            {},
+            {
+                only: ['owners'],
+                preserveScroll: true,
+                onFinish: () => setResending(null),
+            },
+        );
+    }
+
+    function resetPassword(unitOwner: UnitOwner) {
+        setResending(unitOwner.id);
+        router.post(
+            reset.url({ unitOwner: unitOwner.id }),
             {},
             {
                 only: ['owners'],
@@ -287,6 +300,20 @@ export default function UnitOwnersIndex({
                                                         }
                                                     >
                                                         Resend invitation
+                                                    </DropdownMenuItem>
+                                                )}
+                                                {unitOwner.canReset && (
+                                                    <DropdownMenuItem
+                                                        disabled={
+                                                            resending !== null
+                                                        }
+                                                        onClick={() =>
+                                                            resetPassword(
+                                                                unitOwner,
+                                                            )
+                                                        }
+                                                    >
+                                                        Reset temp password
                                                     </DropdownMenuItem>
                                                 )}
                                                 <DropdownMenuItem

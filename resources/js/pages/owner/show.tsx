@@ -54,7 +54,7 @@ export default function OwnerShow({
     currency: App.Data.Property.CurrencyData | null;
 }) {
     return (
-        <>
+        <div className="flex flex-col gap-6">
             <Head title={propertyName} />
             <PageHeader title={propertyName} description={ownerName} />
 
@@ -248,7 +248,7 @@ export default function OwnerShow({
                     )}
                 </CardContent>
             </Card>
-        </>
+        </div>
     );
 }
 
