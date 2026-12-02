@@ -1012,7 +1012,9 @@ export function StayViewTimeline({
                     )
                 }
                 renderCorner={
-                    (showsPrices || ratesHint) && onRatePlanChange
+                    (showsPrices || ratesHint) &&
+                    onRatePlanChange &&
+                    choice.ratePlanId !== null
                         ? () => (
                               <RatePlanMenu
                                   plans={planChoices(rates)}

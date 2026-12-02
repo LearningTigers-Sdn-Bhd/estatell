@@ -41,6 +41,9 @@ export function RateNightSheet({
                   { ratePlan: target.ratePlanId },
                   { query: { date: target.date } },
               );
+    // The room type is not in the url (the night has every room type), but the sheet edits one, so a change of it
+    // must load again too.
+    const loadKey = target === null ? '' : `${url}#${target.roomTypeId}`;
     const http = useHttp<Record<string, never>, SavedPrices>({});
     const [editing, setEditing] = useState<EditingCell | null>(null);
     const [processing, setProcessing] = useState(false);
@@ -90,9 +93,9 @@ export function RateNightSheet({
         return () => {
             current = false;
         };
-        // The request depends only on the url.
+        // The request depends only on the url and the room type.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [url]);
+    }, [loadKey]);
 
     const save = (change: PendingChange) => {
         router.put(
@@ -112,10 +115,15 @@ export function RateNightSheet({
                 preserveScroll: true,
                 preserveState: true,
                 only: reload,
-                onStart: () => setProcessing(true),
+                onStart: () => {
+                    setProcessing(true);
+                    setErrors([]);
+                },
                 onFinish: () => setProcessing(false),
                 onSuccess: onClose,
-                onError: (failed) => setErrors(Object.values(failed)),
+                // The same message can come for several fields: show it once.
+                onError: (failed) =>
+                    setErrors([...new Set(Object.values(failed))]),
             },
         );
     };
