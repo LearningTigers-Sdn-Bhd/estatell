@@ -1,13 +1,24 @@
 import { DndContext, DragOverlay } from '@dnd-kit/core';
-import { useMemo, useState } from 'react';
-import type { ReactNode, Ref } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { PointerEvent, ReactNode, Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
 import { cellActions, takenNights } from './bookable-cell';
+import type { CellAction } from './bookable-cell';
 import { BlockBar } from './block-bar';
-import { EmptyCell } from './cell-actions';
+import { cellName, openBooking, PickMenu } from './cell-actions';
 import type { BlockCell } from './cell-actions';
+import {
+    pickActions,
+    pickLabel,
+    pickLimit,
+    pickNights,
+    rowIndexAt,
+} from './pick-nights';
+import type { NightPick } from './pick-nights';
+import { cellValues, facilityUnitKey, headingTotals } from './cell-values';
+import type { CellValue } from './cell-values';
 import { DayUseBar } from './day-use-bar';
 import { rowOnNight, rowTakesDrop } from './drop-target';
 import { FacilityDayCell, FacilityLabel } from './facility-row';
@@ -18,7 +29,9 @@ import {
     facilityCellView,
 } from './facility-rows';
 import { filterStays } from './filter-stays';
-import { buildRows, toggleCollapsed } from './group-rows';
+import { foldedHeadings, foldRows, NO_FOLDS, toggleFold } from './fold-rows';
+import type { Folds } from './fold-rows';
+import { buildRows } from './group-rows';
 import { InventoryFooterCell, InventoryFooterLabel } from './inventory-footer';
 import {
     NightlyRateCell,
@@ -41,26 +54,63 @@ import {
     projectBars,
     stayBarInputs,
 } from './project-bars';
-import { GroupLabel, LaneLabel, RoomLabel } from './room-row';
-import { placeLabel } from './stay-places';
+import {
+    BedOnlyLabel,
+    CountCell,
+    FoldLabel,
+    GroupLabel,
+    LaneLabel,
+    RoomLabel,
+} from './room-row';
+import { PickCell } from './pick-cell';
+import { dayAfter, dayLabel, placeLabel } from './stay-places';
+import type { TimelineLayout } from './row-label';
 import { StayBar } from './stay-bar';
 import { summarizeInventory } from './summarize-inventory';
 import { TimelineDatesDialog } from './timeline-dates-dialog';
 import { TimelineMoveDialog } from './timeline-move-dialog';
 import { TimelineMoveStayDialog } from './timeline-move-stay-dialog';
 import { unassignedLanes } from './unassigned-lane';
+import { UnblockDialog } from './unblock-dialog';
+import { nightsIn, nightsRange } from './unblock-plan';
+import { useUnblockPick } from './use-unblock-pick';
+import type { UnblockOutline } from './use-unblock-pick';
 import { useEdgeDrag } from './use-edge-drag';
 import { lockToVerticalAxis, useTimelineDrag } from './use-timeline-drag';
 
 type Filters = App.Data.StayView.StayViewFiltersData;
+type Room = App.Data.StayView.RoomRowData;
 
-/** The grid sizes: default for the property's own Timeline View, compact to fit a month on screen (group mode). */
+/**
+ * Nights picked on empty cells: the pressed row and column, the pressed cell's top left corner on screen, the rooms and
+ * beds of the rows picked so far, and the nights. `released` once the press ends, while the cell menu is open.
+ */
+type Pick = {
+    startRow: number;
+    start: number;
+    left: number;
+    top: number;
+    rooms: Room[];
+    nights: NightPick;
+    released: boolean;
+};
+
+/**
+ * The grid sizes: default for the property's own Timeline View, oneLine for its Compact layout (one-line labels and
+ * bars, more rooms on screen), and compact to fit a month on screen (group mode).
+ */
 const SIZES = {
     default: {
         rowHeight: 48,
         labelWidth: 288,
         columnWidth: 88,
         groupHeight: 56,
+    },
+    oneLine: {
+        rowHeight: 36,
+        labelWidth: 224,
+        columnWidth: 64,
+        groupHeight: 36,
     },
     compact: {
         rowHeight: 36,
@@ -74,7 +124,9 @@ const SIZES = {
  * The Timeline View grid: rooms and beds by night, with stay and block bars drawn over the cells. Filtering, grouping,
  * the bar positions, the footer counts and the rate row are all worked out here from the loaded props. A stay bar can
  * be dragged to another room or bed: rows that cannot take it are greyed out, the drop shows where the unit goes, and
- * a confirm Dialog saves it. Dragging the edge of a bar changes the arrival or the departure the same way.
+ * a confirm Dialog saves it. Dragging the edge of a bar changes the arrival or the departure the same way. A click on
+ * an empty cell, or a drag along empty cells of a row, picks nights and opens the cell menu for them. A click or drag on
+ * a block bar unblocks it, after a confirm Dialog.
  */
 export function StayViewTimeline({
     gridRef,
@@ -89,19 +141,23 @@ export function StayViewTimeline({
     facilityCells,
     filters,
     showRates,
+    cellValue = 'bars',
+    folds,
+    onFoldsChange,
     rateChoice,
     currency,
     canViewReservations,
-    canViewEvents,
     onBookFacility,
+    onViewFacilityDay,
     canManageReservations,
     canOverrideRestrictions,
     canWaiveFees,
     canBlockRooms,
     onOpenStay,
     onBlockRoom,
-    corner,
     density = 'default',
+    showRoomStatus = true,
+    renderAfterDates,
     columnWidth,
 }: {
     gridRef: Ref<DateGridHandle>;
@@ -117,12 +173,21 @@ export function StayViewTimeline({
     facilityCells: App.Data.Facilities.FacilityDayCellData[];
     filters: Filters;
     showRates: boolean;
+    /** What a folded row shows. Bars folds only dorms. */
+    cellValue?: CellValue;
+    /** Which headings and rows are folded, when the page saves them. Left out, the grid keeps them itself. */
+    folds?: Folds;
+    onFoldsChange?: (folds: Folds) => void;
     rateChoice: RateChoice;
     currency: App.Data.Property.CurrencyData | null;
     canViewReservations: boolean;
-    canViewEvents: boolean;
     /** Opens Book facility for a facility and date. Left out without `facilities.book`. */
     onBookFacility?: (
+        facility: App.Data.Facilities.FacilityTimelineRowData,
+        date: string,
+    ) => void;
+    /** Opens the day Sheet of an activity or facility. */
+    onViewFacilityDay?: (
         facility: App.Data.Facilities.FacilityTimelineRowData,
         date: string,
     ) => void;
@@ -132,10 +197,12 @@ export function StayViewTimeline({
     canBlockRooms: boolean;
     onOpenStay: (unitId: number) => void;
     onBlockRoom: (cell: BlockCell) => void;
-    /** The control in the top-left corner of the date header. */
-    corner?: ReactNode;
     /** Compact rows and narrow nights, to see a month at once. */
     density?: keyof typeof SIZES;
+    /** Whether room rows show their housekeeping and do-not-disturb icons. */
+    showRoomStatus?: boolean;
+    /** The links after the last night, shown when the nights leave space on the right. */
+    renderAfterDates?: () => ReactNode;
     /** A night's width in pixels in place of the density's, for a view fitted to the screen (the group 2 weeks). */
     columnWidth?: number;
 }) {
@@ -145,7 +212,17 @@ export function StayViewTimeline({
         groupHeight: GROUP_HEIGHT,
     } = SIZES[density];
     const COLUMN_WIDTH = columnWidth ?? SIZES[density].columnWidth;
-    const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+    const layout: TimelineLayout = density === 'oneLine' ? 'compact' : 'normal';
+    const labelOptions = {
+        layout,
+        groupBy: filters.groupBy,
+        showStatus: showRoomStatus,
+    };
+    const [ownFolds, setOwnFolds] = useState<Folds>(NO_FOLDS);
+    const activeFolds = folds ?? ownFolds;
+    const changeFolds = onFoldsChange ?? setOwnFolds;
+    const toggle = (key: string) => changeFolds(toggleFold(activeFolds, key));
+    const numbers = cellValue !== 'bars';
     const [hoveredReservation, setHoveredReservation] = useState<number | null>(
         null,
     );
@@ -182,24 +259,47 @@ export function StayViewTimeline({
         () => unassignedLanes(visible.stays, rooms),
         [visible.stays, rooms],
     );
-    // The Activities and Facilities sections come after the rooms, above the sticky Available footer.
-    const rows = useMemo(
+    // The Activities and Facilities sections come after the rooms, above the sticky Available footer. Every heading
+    // open first, for the heading totals and to know which headings Collapse all folds.
+    const unfolded = useMemo(
         () => [
             ...buildRows(
                 visible.rooms,
                 filters.groupBy,
-                collapsed,
+                new Set(),
                 unassigned.lanes,
             ),
-            ...buildFacilityRows(facilities, collapsed),
+            ...buildFacilityRows(facilities, new Set()),
         ],
-        [
-            visible.rooms,
-            filters.groupBy,
-            collapsed,
-            unassigned.lanes,
-            facilities,
-        ],
+        [visible.rooms, filters.groupBy, unassigned.lanes, facilities],
+    );
+    const rows = useMemo(() => {
+        const folded = foldedHeadings(unfolded, activeFolds);
+
+        return foldRows(
+            [
+                ...buildRows(
+                    visible.rooms,
+                    filters.groupBy,
+                    folded,
+                    unassigned.lanes,
+                ),
+                ...buildFacilityRows(facilities, folded),
+            ],
+            { numbers, folds: activeFolds },
+        );
+    }, [
+        unfolded,
+        activeFolds,
+        visible.rooms,
+        filters.groupBy,
+        unassigned.lanes,
+        facilities,
+        numbers,
+    ]);
+    const rowIndexOf = useMemo(
+        () => new Map(rows.map((row, index) => [row.key, index])),
+        [rows],
     );
     const facilityCellMap = useMemo(
         () => cellsByKey(facilityCells),
@@ -260,10 +360,224 @@ export function StayViewTimeline({
         [visible.rooms, visible.stays, blocks, dates],
     );
 
+    const dateIndex = useMemo(
+        () => new Map(dates.map((date, index) => [date, index])),
+        [dates],
+    );
+    const counts = useMemo(
+        () =>
+            cellValues({
+                rooms: visible.rooms,
+                stays: visible.stays,
+                blocks,
+                facilities,
+                facilityCells,
+                dates,
+            }),
+        [
+            visible.rooms,
+            visible.stays,
+            blocks,
+            facilities,
+            facilityCells,
+            dates,
+        ],
+    );
+    const totals = useMemo(
+        () => (numbers ? headingTotals(unfolded, counts, dates) : new Map()),
+        [numbers, unfolded, counts, dates],
+    );
+
     const taken = useMemo(
         () => takenNights(visible.rooms, visible.stays, blocks, dates),
         [visible.rooms, visible.stays, blocks, dates],
     );
+
+    const limit = pickLimit({
+        canManageReservations,
+        businessDate: window.businessDate,
+        today: window.today,
+    });
+    const [pick, setPick] = useState<Pick | null>(null);
+    const dragging = pick !== null && !pick.released;
+
+    // Esc drops a drag in progress. An open cell menu closes on Esc by itself.
+    useEffect(() => {
+        if (!dragging) {
+            return;
+        }
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setPick(null);
+            }
+        };
+
+        document.addEventListener('keydown', onKeyDown);
+
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [dragging]);
+
+    /** What a click on one empty cell would offer. An empty list means the cell takes no press. */
+    const actionsFor = (rowKey: string, date: string): CellAction[] =>
+        cellActions({
+            canManageReservations,
+            canBlockRooms,
+            rowKey,
+            date,
+            businessDate: window.businessDate,
+            today: window.today,
+            taken,
+        });
+    const actionsOf = (current: Pick): CellAction[] =>
+        pickActions({
+            rooms: current.rooms,
+            pick: current.nights,
+            canManageReservations,
+            canBlockRooms,
+            today: window.today,
+        });
+    // The pick only fills the form or the Dialog: booking and blocking keep their own checks.
+    const runAction = (action: CellAction, current: Pick) => {
+        setPick(null);
+
+        if (action === 'booking') {
+            openBooking(
+                current.rooms,
+                current.nights.firstNight,
+                dayAfter(current.nights.lastNight),
+            );
+        } else {
+            onBlockRoom({
+                rooms: current.rooms,
+                date: current.nights.firstNight,
+                lastNight: current.nights.lastNight,
+            });
+        }
+    };
+    // With one action the release runs it at once; with two the cell menu opens on the pick.
+    const finishPick = (current: Pick) => {
+        const actions = actionsOf(current);
+
+        if (actions.length === 1) {
+            runAction(actions[0], current);
+        } else if (actions.length > 1) {
+            setPick({ ...current, released: true });
+        } else {
+            setPick(null);
+        }
+    };
+    // Rows have fixed heights, so the row under the pointer is found by walking them from the pressed row.
+    const rowHeights = useMemo(
+        () =>
+            rows.map((row) =>
+                row.kind === 'group' ? GROUP_HEIGHT : ROW_HEIGHT,
+            ),
+        [rows, GROUP_HEIGHT, ROW_HEIGHT],
+    );
+    const unblock = useUnblockPick({
+        enabled: canBlockRooms,
+        rows,
+        rowHeights,
+        rowIndexOf,
+        dates,
+        blocks,
+        rooms: visible.rooms,
+        today: window.today,
+        columnWidth: COLUMN_WIDTH,
+    });
+    const pickRoomOf = (index: number): Room | null => {
+        const row = rows[index];
+
+        return row.kind === 'row' &&
+            row.room !== null &&
+            !row.facility &&
+            !('tally' in row)
+            ? row.room
+            : null;
+    };
+    /** The pick from the pressed cell to the row and column under the pointer. */
+    const pickTo = (
+        current: Omit<Pick, 'rooms' | 'nights' | 'released'>,
+        targetRow: number,
+        targetColumn: number,
+    ): Pick | null => {
+        const step = targetRow < current.startRow ? -1 : 1;
+        const walked: { key: string; room: Room; index: number }[] = [];
+
+        for (
+            let index = current.startRow;
+            index !== targetRow + step;
+            index += step
+        ) {
+            const room = pickRoomOf(index);
+
+            if (room) {
+                walked.push({ key: rows[index].key, room, index });
+            }
+        }
+
+        const nights = pickNights({
+            rowKeys: walked.map((row) => row.key),
+            from: dates[current.start],
+            to: dates[Math.min(Math.max(targetColumn, 0), dates.length - 1)],
+            dates,
+            taken,
+            limit,
+        });
+
+        if (nights === null) {
+            return null;
+        }
+
+        const picked = walked
+            .slice(0, nights.rowKeys.length)
+            .sort((first, second) => first.index - second.index);
+
+        return {
+            ...current,
+            rooms: picked.map((row) => row.room),
+            nights: { ...nights, rowKeys: picked.map((row) => row.key) },
+            released: false,
+        };
+    };
+    const startPick = (
+        rowIndex: number,
+        date: string,
+        corner: { left: number; top: number },
+    ): Pick | null => {
+        const start = dates.indexOf(date);
+
+        if (rowIndex < 0 || start < 0) {
+            return null;
+        }
+
+        return pickTo(
+            { startRow: rowIndex, start, ...corner },
+            rowIndex,
+            start,
+        );
+    };
+    const movePick = (event: PointerEvent<HTMLButtonElement>) => {
+        if (pick === null || pick.released) {
+            return;
+        }
+
+        const next = pickTo(
+            pick,
+            rowIndexAt(rowHeights, pick.startRow, event.clientY - pick.top),
+            pick.start + Math.floor((event.clientX - pick.left) / COLUMN_WIDTH),
+        );
+
+        if (
+            next !== null &&
+            (next.nights.firstNight !== pick.nights.firstNight ||
+                next.nights.lastNight !== pick.nights.lastNight ||
+                next.nights.rowKeys.join() !== pick.nights.rowKeys.join())
+        ) {
+            setPick(next);
+        }
+    };
 
     const choice = useMemo(
         () => resolveChoice(rates, rateChoice),
@@ -396,36 +710,63 @@ export function StayViewTimeline({
                 ref={gridRef}
                 fill
                 stickyGroups
+                animateRows
+                renderAfter={renderAfterDates}
                 aria-label="Timeline View"
                 className="rounded-none border-x-0"
                 labelWidth={LABEL_WIDTH}
                 columnWidth={COLUMN_WIDTH}
-                renderCorner={() => corner}
                 groupHeight={GROUP_HEIGHT}
                 footerHeight={64}
                 rows={rows}
+                rowClassName={(row) =>
+                    row.kind === 'row' && row.sameUnitBelow
+                        ? 'border-dashed'
+                        : undefined
+                }
                 columns={columns}
                 rowHeight={ROW_HEIGHT}
                 renderLabel={(row) =>
                     row.kind === 'group' ? (
-                        <GroupLabel
-                            row={row}
-                            onToggle={(key) =>
-                                setCollapsed((current) =>
-                                    toggleCollapsed(current, key),
-                                )
-                            }
+                        <GroupLabel row={row} onToggle={toggle} />
+                    ) : 'tally' in row ? (
+                        <FoldLabel
+                            fold={row.tally}
+                            onToggle={toggle}
+                            {...labelOptions}
+                        />
+                    ) : row.fold ? (
+                        <FoldLabel
+                            fold={row.fold}
+                            room={row.room ?? undefined}
+                            onToggle={toggle}
+                            {...labelOptions}
+                        />
+                    ) : row.bedOnly && row.room ? (
+                        <BedOnlyLabel
+                            room={row.room}
+                            showStatus={showRoomStatus}
                         />
                     ) : row.facility ? (
-                        <FacilityLabel facility={row.facility} />
+                        <FacilityLabel
+                            facility={row.facility}
+                            layout={layout}
+                        />
                     ) : row.room === null ? (
-                        <LaneLabel lane={row.lane} />
+                        <LaneLabel lane={row.lane} layout={layout} />
                     ) : (
-                        <RoomLabel room={row.room} />
+                        <RoomLabel room={row.room} {...labelOptions} />
                     )
                 }
                 renderCell={(row, column) =>
-                    row.kind === 'row' && row.facility ? (
+                    'tally' in row ? (
+                        <CountCell
+                            night={counts
+                                .get(row.tally.unitKey)
+                                ?.at(dateIndex.get(column.date) ?? -1)}
+                            value={cellValue}
+                        />
+                    ) : row.kind === 'row' && row.facility ? (
                         <FacilityDayCell
                             facility={row.facility}
                             date={column.date}
@@ -438,12 +779,12 @@ export function StayViewTimeline({
                                     ),
                                 ),
                             )}
-                            hasBookings={facilityCellMap.has(
-                                facilityCellKey(row.facility.id, column.date),
-                            )}
-                            canViewReservations={canViewReservations}
-                            canViewEvents={canViewEvents}
+                            value={cellValue}
+                            night={counts
+                                .get(facilityUnitKey(row.facility.id))
+                                ?.at(dateIndex.get(column.date) ?? -1)}
                             onBook={onBookFacility}
+                            onViewDay={onViewFacilityDay}
                         />
                     ) : row.kind === 'row' &&
                       row.room !== null &&
@@ -453,25 +794,43 @@ export function StayViewTimeline({
                             className="pointer-events-none absolute inset-0 bg-muted/50"
                         />
                     ) : row.kind === 'row' && row.room !== null ? (
-                        <EmptyCell
-                            room={row.room}
-                            date={column.date}
-                            actions={cellActions({
-                                canManageReservations,
-                                canBlockRooms,
-                                rowKey: row.key,
-                                date: column.date,
-                                businessDate: window.businessDate,
-                                today: window.today,
-                                taken,
-                            })}
-                            onBlock={onBlockRoom}
-                        />
+                        actionsFor(row.key, column.date).length > 0 && (
+                            <PickCell
+                                label={`${cellLabel(actionsFor(row.key, column.date))}, ${cellName(row.room)}, ${dayLabel(column.date)}`}
+                                onPress={(event) => {
+                                    const box =
+                                        event.currentTarget.getBoundingClientRect();
+
+                                    setPick(
+                                        startPick(
+                                            rowIndexOf.get(row.key) ?? -1,
+                                            column.date,
+                                            { left: box.left, top: box.top },
+                                        ),
+                                    );
+                                }}
+                                onMove={movePick}
+                                onRelease={() => pick && finishPick(pick)}
+                                onCancel={() => setPick(null)}
+                                onTap={() => {
+                                    const tapped = startPick(
+                                        rowIndexOf.get(row.key) ?? -1,
+                                        column.date,
+                                        { left: 0, top: 0 },
+                                    );
+
+                                    if (tapped) {
+                                        finishPick(tapped);
+                                    }
+                                }}
+                            />
+                        )
                     ) : null
                 }
                 renderRowOverlay={(row, { labelWidth, columnWidth }) =>
                     row.kind === 'row' &&
-                    !row.facility && (
+                    !row.facility &&
+                    !('tally' in row) && (
                         <>
                             {drag?.targets &&
                                 drag.shift === 0 &&
@@ -487,6 +846,30 @@ export function StayViewTimeline({
                                         style={{ left: labelWidth }}
                                     />
                                 )}
+                            {pick?.nights.rowKeys.includes(row.key) && (
+                                <PickOutline
+                                    pick={pick}
+                                    first={pick.nights.rowKeys[0] === row.key}
+                                    dates={dates}
+                                    labelWidth={labelWidth}
+                                    columnWidth={columnWidth}
+                                >
+                                    {pick.released &&
+                                        pick.nights.rowKeys[0] === row.key && (
+                                            <PickMenu
+                                                title={pickLabel(
+                                                    pick.rooms,
+                                                    pick.nights,
+                                                )}
+                                                actions={actionsOf(pick)}
+                                                onAction={(action) =>
+                                                    runAction(action, pick)
+                                                }
+                                                onClose={() => setPick(null)}
+                                            />
+                                        )}
+                                </PickOutline>
+                            )}
                             {dropBar?.rowKey === row.key && (
                                 <div
                                     aria-hidden
@@ -509,6 +892,25 @@ export function StayViewTimeline({
                                         reason={block?.reasonLabel ?? 'Blocked'}
                                         labelWidth={labelWidth}
                                         columnWidth={columnWidth}
+                                        dragging={unblock.dragging}
+                                        pick={
+                                            unblock.enabled && block
+                                                ? {
+                                                      onPress: (event) =>
+                                                          unblock.press(
+                                                              block,
+                                                              bar,
+                                                              event,
+                                                          ),
+                                                      onMove: unblock.move,
+                                                      onRelease:
+                                                          unblock.release,
+                                                      onCancel: unblock.cancel,
+                                                      onTap: () =>
+                                                          unblock.tap(block),
+                                                  }
+                                                : undefined
+                                        }
                                     />
                                 ))}
                             {bars.stayBars
@@ -523,6 +925,7 @@ export function StayViewTimeline({
                                             dates={dates}
                                             labelWidth={labelWidth}
                                             columnWidth={columnWidth}
+                                            oneLine={layout === 'compact'}
                                             highlighted={
                                                 hoveredReservation !== null &&
                                                 stay.groupName !== null &&
@@ -553,6 +956,25 @@ export function StayViewTimeline({
                                         }
                                     />
                                 ))}
+                            {unblock.outlines
+                                .filter((outline) => outline.rowKey === row.key)
+                                .map((outline) => (
+                                    <UnblockOutlineBox
+                                        key={`${outline.rowKey}|${outline.firstNight}`}
+                                        outline={outline}
+                                        label={
+                                            unblock.outlines[0] === outline
+                                                ? unblockLabel(
+                                                      unblock.label,
+                                                      visible.rooms,
+                                                  )
+                                                : null
+                                        }
+                                        dates={dates}
+                                        labelWidth={labelWidth}
+                                        columnWidth={columnWidth}
+                                    />
+                                ))}
                         </>
                     )
                 }
@@ -579,20 +1001,62 @@ export function StayViewTimeline({
                         : undefined
                 }
                 renderGroupCell={
-                    priceInGroups
-                        ? (row, column) =>
-                              row.kind === 'group' && row.roomTypeId !== null
-                                  ? priceCell(
-                                        row.roomTypeId,
-                                        row.title,
-                                        column.date,
-                                    )
-                                  : null
+                    numbers || priceInGroups
+                        ? (row, column) => {
+                              const price =
+                                  priceInGroups &&
+                                  row.kind === 'group' &&
+                                  row.roomTypeId !== null
+                                      ? priceCell(
+                                            row.roomTypeId,
+                                            row.title,
+                                            column.date,
+                                        )
+                                      : null;
+                              const total =
+                                  numbers && row.kind === 'group'
+                                      ? totals
+                                            .get(row.groupKey)
+                                            ?.at(
+                                                dateIndex.get(column.date) ??
+                                                    -1,
+                                            )
+                                      : undefined;
+
+                              if (!total) {
+                                  return price;
+                              }
+
+                              // The heading total on top, with the price under it when both show.
+                              return price ? (
+                                  <div className="flex h-full flex-col">
+                                      <div className="min-h-0 flex-1">
+                                          <CountCell
+                                              night={total}
+                                              value={cellValue}
+                                              strong
+                                          />
+                                      </div>
+                                      <div className="min-h-0 flex-1 text-xs">
+                                          {price}
+                                      </div>
+                                  </div>
+                              ) : (
+                                  <CountCell
+                                      night={total}
+                                      value={cellValue}
+                                      strong
+                                  />
+                              );
+                          }
                         : undefined
                 }
                 renderFooterLabel={() => <InventoryFooterLabel />}
                 renderFooterCell={(column) => (
-                    <InventoryFooterCell day={inventory.get(column.date)} />
+                    <InventoryFooterCell
+                        day={inventory.get(column.date)}
+                        compact={layout === 'compact'}
+                    />
                 )}
             />
             <DragOverlay
@@ -624,6 +1088,12 @@ export function StayViewTimeline({
                 canOverrideRestrictions={canOverrideRestrictions}
                 onClose={timelineDrag.closeStayMove}
             />
+            <UnblockDialog
+                request={unblock.request}
+                rooms={visible.rooms}
+                today={window.today}
+                onClose={unblock.close}
+            />
             <TimelineDatesDialog
                 change={edgeDrag.change}
                 currency={currency}
@@ -632,5 +1102,123 @@ export function StayViewTimeline({
                 onClose={edgeDrag.closeChange}
             />
         </DndContext>
+    );
+}
+
+/** What a screen reader hears for an empty cell: its one action, or "Actions" when the menu will open. */
+function cellLabel(actions: CellAction[]): string {
+    if (actions.length > 1) {
+        return 'Actions';
+    }
+
+    return actions[0] === 'booking' ? 'New booking' : 'Block room';
+}
+
+/**
+ * The dashed outline of picked nights in one row of the pick. In the first row, while the drag goes on, it carries the
+ * pick's label; once released it holds the cell menu, which shows the label as its title.
+ */
+function PickOutline({
+    pick,
+    first,
+    dates,
+    labelWidth,
+    columnWidth,
+    children,
+}: {
+    pick: Pick;
+    first: boolean;
+    dates: string[];
+    labelWidth: number;
+    columnWidth: number;
+    children?: ReactNode;
+}) {
+    const start = dates.indexOf(pick.nights.firstNight);
+    const span = dates.indexOf(pick.nights.lastNight) - start + 1;
+
+    return (
+        <div
+            aria-hidden={!pick.released}
+            className="absolute inset-y-1 rounded-sm border-2 border-dashed border-ring bg-ring/10"
+            style={{
+                left: labelWidth + start * columnWidth,
+                width: span * columnWidth,
+            }}
+        >
+            {first && !pick.released && (
+                <span className="absolute top-1/2 left-1 -translate-y-1/2 rounded-sm bg-background px-1 text-xs whitespace-nowrap shadow-sm">
+                    {pickLabel(pick.rooms, pick.nights)}
+                </span>
+            )}
+            {children}
+        </div>
+    );
+}
+
+/**
+ * The label on the first Unblock outline: "203 · Unblock 29 – 30 Oct · 2 nights" (both nights included, as the Unblock
+ * Dialog and the Room blocks page read a block), or "Unblock 3 blocks".
+ */
+function unblockLabel(
+    request: ReturnType<typeof useUnblockPick>['label'],
+    rooms: Room[],
+): string | null {
+    if (request === null) {
+        return null;
+    }
+
+    if (request.kind === 'many') {
+        return `Unblock ${request.blocks.length} blocks`;
+    }
+
+    const row =
+        request.block.bedId === null
+            ? rooms.find((room) => room.roomId === request.block.roomId)
+            : rooms.find((room) => room.bedId === request.block.bedId);
+
+    if (!row) {
+        return null;
+    }
+
+    // A whole-room block on a dorm is named by its room, not by the bed row it was found on.
+    const place = request.block.bedId === null ? { ...row, bedId: null } : row;
+    const name = place.bedId === null ? place.roomNumber : placeLabel(place);
+    const nights = nightsIn(request.nights);
+
+    return `${name} · Unblock ${nightsRange(request.nights)} · ${nights} ${nights === 1 ? 'night' : 'nights'}`;
+}
+
+/** A dashed outline of nights to unblock in one row, drawn over the block bar, with the label on the first one. */
+function UnblockOutlineBox({
+    outline,
+    label,
+    dates,
+    labelWidth,
+    columnWidth,
+}: {
+    outline: UnblockOutline;
+    label: string | null;
+    dates: string[];
+    labelWidth: number;
+    columnWidth: number;
+}) {
+    const bar = projectBars([{ id: 'unblock', ...outline }], dates)[0];
+
+    if (!bar) {
+        return null;
+    }
+
+    return (
+        <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-1 rounded-sm border-2 border-dashed border-ring bg-ring/10"
+            style={barBox(bar, labelWidth, columnWidth)}
+        >
+            {label && (
+                <span className="absolute top-1/2 left-1 -translate-y-1/2 rounded-sm bg-background px-1 text-xs whitespace-nowrap shadow-sm">
+                    {label}
+                </span>
+            )}
+        </div>
     );
 }

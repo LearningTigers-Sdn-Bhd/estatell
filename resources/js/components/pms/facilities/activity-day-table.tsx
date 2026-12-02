@@ -33,7 +33,8 @@ export function ActivityDayTable({
     boats: CrewItem[];
     canAssign: boolean;
     onPick: (slot: Slot, guideId: number | null, boatId: number | null) => void;
-    onOpen: (slot: Slot) => void;
+    /** Opens the Session Sheet. Left out without `viewSessionGuests`, with the list button. */
+    onOpen?: (slot: Slot) => void;
 }) {
     const showGuide = slots.some(
         (slot) => slot.needsGuide || slot.guideId !== null,
@@ -52,9 +53,11 @@ export function ActivityDayTable({
                         <TableHead className="text-right">Booked</TableHead>
                         {showGuide && <TableHead>Guide</TableHead>}
                         {showBoat && <TableHead>Boat</TableHead>}
-                        <TableHead className="w-12">
-                            <span className="sr-only">Who is on it</span>
-                        </TableHead>
+                        {onOpen && (
+                            <TableHead className="w-12">
+                                <span className="sr-only">Who is on it</span>
+                            </TableHead>
+                        )}
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -125,17 +128,19 @@ export function ActivityDayTable({
                                     />
                                 </TableCell>
                             )}
-                            <TableCell>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={`Who is on ${slot.facility} ${slot.startsAt}`}
-                                    onClick={() => onOpen(slot)}
-                                >
-                                    <ListChecks />
-                                </Button>
-                            </TableCell>
+                            {onOpen && (
+                                <TableCell>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`Who is on ${slot.facility} ${slot.startsAt}`}
+                                        onClick={() => onOpen(slot)}
+                                    >
+                                        <ListChecks />
+                                    </Button>
+                                </TableCell>
+                            )}
                         </TableRow>
                     ))}
                 </TableBody>

@@ -8,6 +8,7 @@ use App\Models\RatePlan;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Room;
+use App\Models\RoomBlock;
 use App\Models\RoomType;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -153,6 +154,21 @@ test('the timeline carries the block room props, and canBlockRooms needs rooms.b
     $this->actingAs($viewer)
         ->get(route('front-desk.timeline', $property->code))
         ->assertInertia(fn (Assert $page) => $page->where('canBlockRooms', false));
+});
+
+test('block notes go only to staff with rooms.block', function () {
+    [$owner, $property] = timelineSetup();
+    $viewer = User::factory()->for($property)->withPermissions(['front-desk.view'])->create();
+    $room = Room::factory()->for($property)->create(['room_type_id' => RoomType::factory()->for($property)->create()->id]);
+    RoomBlock::factory()->create(['property_id' => $property->id, 'room_id' => $room->id, 'starts_on' => '2026-10-15', 'ends_on' => '2026-10-16', 'notes' => 'Leaking pipe']);
+
+    $this->actingAs($owner)
+        ->get(route('front-desk.timeline', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('blocks.0.notes', 'Leaking pipe'));
+
+    $this->actingAs($viewer)
+        ->get(route('front-desk.timeline', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('blocks.0.notes', null));
 });
 
 test('staff without front-desk.view cannot open the timeline', function () {

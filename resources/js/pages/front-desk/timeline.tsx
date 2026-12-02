@@ -2,15 +2,29 @@ import { Head } from '@inertiajs/react';
 import { ChartGantt } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
+import { FacilityDaySheet } from '@/components/pms/facilities/facility-day-sheet';
+import type { FacilityDayCell } from '@/components/pms/facilities/facility-day-sheet';
 import { TimelineBookFacility } from '@/components/pms/facilities/timeline-book-facility';
 import type { TimelineBookingCell } from '@/components/pms/facilities/timeline-book-facility';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
 import { BlockRoomDialog } from '@/components/pms/stay-view/cell-actions';
 import type { BlockCell } from '@/components/pms/stay-view/cell-actions';
+import { NO_FOLDS } from '@/components/pms/stay-view/fold-rows';
 import { StayPeekSheet } from '@/components/pms/stay-view/stay-peek-sheet';
-import { StayViewFilters } from '@/components/pms/stay-view/stay-view-filters';
+import {
+    StayViewFilterRow,
+    StayViewFiltersToggle,
+} from '@/components/pms/stay-view/stay-view-filters';
+import { StayViewSettings } from '@/components/pms/stay-view/stay-view-settings';
+import {
+    CellValueMenu,
+    GroupByMenu,
+} from '@/components/pms/stay-view/view-menus';
 import { StayViewTimeline } from '@/components/pms/stay-view/stay-view-timeline';
-import { StayViewToolbar } from '@/components/pms/stay-view/stay-view-toolbar';
+import {
+    ExtendDaysMenu,
+    StayViewToolbar,
+} from '@/components/pms/stay-view/stay-view-toolbar';
 import {
     queryString,
     viewQuery,
@@ -22,6 +36,7 @@ import {
 } from '@/components/pms/stay-view/nightly-rate';
 import { useStayViewGrouping } from '@/components/pms/stay-view/use-stay-view-grouping';
 import { useStayViewPreferences } from '@/components/pms/stay-view/use-stay-view-preferences';
+import { Collapsible } from '@/components/ui/collapsible';
 import { timeline } from '@/routes/front-desk';
 
 /**
@@ -49,6 +64,8 @@ export default function Timeline({
     canOverrideRestrictions,
     canWaiveFees,
     canBlockRooms,
+    canViewReports,
+    canViewSessionGuests,
     blockReasons,
     maxBlockNights,
 }: {
@@ -75,6 +92,10 @@ export default function Timeline({
     canOverrideRestrictions: boolean;
     canWaiveFees: boolean;
     canBlockRooms: boolean;
+    /** `reports.view`: the day Sheet links to the Facility bookings report. */
+    canViewReports: boolean;
+    /** `reservations.view` or `events.view`: the cell menu offers View sessions. */
+    canViewSessionGuests: boolean;
     blockReasons: { value: string; label: string }[];
     maxBlockNights: number;
 }) {
@@ -85,7 +106,20 @@ export default function Timeline({
     const [bookingCell, setBookingCell] = useState<TimelineBookingCell | null>(
         null,
     );
+    const [dayCell, setDayCell] = useState<FacilityDayCell | null>(null);
     const [preferences, updatePreferences] = useStayViewPreferences();
+    const bookFacility =
+        canBookFacility && (canViewReservations || canViewEvents)
+            ? (
+                  facility: App.Data.Facilities.FacilityTimelineRowData,
+                  date: string,
+              ) =>
+                  setBookingCell({
+                      facilityId: facility.id,
+                      facilityName: facility.name,
+                      date,
+                  })
+            : undefined;
     const ratePlanId = resolveChoice(rates, preferences.rateChoice).ratePlanId;
     const range: DateWindow = { from: stayWindow.from, to: stayWindow.to };
 
@@ -109,7 +143,13 @@ export default function Timeline({
                 />
             ) : (
                 <>
-                    <div className="px-4">
+                    <Collapsible
+                        className="px-4"
+                        open={preferences.filtersOpen}
+                        onOpenChange={(filtersOpen) =>
+                            updatePreferences({ filtersOpen })
+                        }
+                    >
                         <StayViewToolbar
                             window={range}
                             today={stayWindow.today}
@@ -120,54 +160,45 @@ export default function Timeline({
                             onScrollToToday={() =>
                                 gridRef.current?.scrollToDate(stayWindow.today)
                             }
-                        />
-                    </div>
-                    <div className="relative flex min-h-0 flex-1 flex-col">
-                        <StayViewTimeline
-                            gridRef={gridRef}
-                            window={stayWindow}
-                            weekendDays={weekendDays}
-                            rooms={rooms}
-                            stays={stays}
-                            blocks={blocks}
-                            dayUses={dayUses}
-                            rates={rates}
-                            facilities={
-                                facilities !== null &&
-                                preferences.showFacilities
-                                    ? facilities
-                                    : []
-                            }
-                            facilityCells={facilityCells}
-                            filters={filters}
-                            showRates={preferences.showRates}
-                            rateChoice={preferences.rateChoice}
-                            currency={currency}
-                            canViewReservations={canViewReservations}
-                            canViewEvents={canViewEvents}
-                            onBookFacility={
-                                canBookFacility &&
-                                (canViewReservations || canViewEvents)
-                                    ? (facility, date) =>
-                                          setBookingCell({
-                                              facilityId: facility.id,
-                                              facilityName: facility.name,
-                                              date,
-                                          })
-                                    : undefined
-                            }
-                            canManageReservations={canManageReservations}
-                            canOverrideRestrictions={canOverrideRestrictions}
-                            canWaiveFees={canWaiveFees}
-                            canBlockRooms={canBlockRooms}
-                            onOpenStay={setPeekUnitId}
-                            onBlockRoom={setBlockCell}
-                            corner={
-                                <StayViewFilters
-                                    rooms={rooms}
+                            filtersButton={
+                                <StayViewFiltersToggle
                                     filters={filters}
-                                    onFiltersChange={setFilters}
-                                    statusOptions={statusOptions}
+                                    open={preferences.filtersOpen}
+                                />
+                            }
+                            viewMenus={
+                                <>
+                                    <GroupByMenu
+                                        filters={filters}
+                                        onFiltersChange={setFilters}
+                                        groupingOptions={groupingOptions}
+                                    />
+                                    <CellValueMenu
+                                        cellValue={preferences.cellValue}
+                                        onCellValueChange={(cellValue) =>
+                                            updatePreferences({
+                                                cellValue,
+                                                folds: NO_FOLDS,
+                                            })
+                                        }
+                                    />
+                                </>
+                            }
+                            settingsButton={
+                                <StayViewSettings
+                                    layout={preferences.layout}
+                                    onLayoutChange={(layout) =>
+                                        updatePreferences({ layout })
+                                    }
+                                    showRoomStatus={preferences.showRoomStatus}
+                                    onShowRoomStatusChange={(showRoomStatus) =>
+                                        updatePreferences({ showRoomStatus })
+                                    }
+                                    onFoldAll={(all) =>
+                                        updatePreferences({
+                                            folds: { all, flipped: [] },
+                                        })
+                                    }
                                     showRates={preferences.showRates}
                                     onShowRatesChange={(showRates) =>
                                         updatePreferences({ showRates })
@@ -200,6 +231,66 @@ export default function Timeline({
                                 />
                             }
                         />
+                        <StayViewFilterRow
+                            rooms={rooms}
+                            filters={filters}
+                            onFiltersChange={setFilters}
+                            statusOptions={statusOptions}
+                        />
+                    </Collapsible>
+                    <div className="relative flex min-h-0 flex-1 flex-col">
+                        <StayViewTimeline
+                            gridRef={gridRef}
+                            window={stayWindow}
+                            weekendDays={weekendDays}
+                            rooms={rooms}
+                            stays={stays}
+                            blocks={blocks}
+                            dayUses={dayUses}
+                            rates={rates}
+                            facilities={
+                                facilities !== null &&
+                                preferences.showFacilities
+                                    ? facilities
+                                    : []
+                            }
+                            facilityCells={facilityCells}
+                            filters={filters}
+                            showRates={preferences.showRates}
+                            cellValue={preferences.cellValue}
+                            density={
+                                preferences.layout === 'compact'
+                                    ? 'oneLine'
+                                    : 'default'
+                            }
+                            showRoomStatus={preferences.showRoomStatus}
+                            renderAfterDates={() => (
+                                <ExtendDaysMenu
+                                    window={range}
+                                    hrefFor={hrefFor}
+                                />
+                            )}
+                            folds={preferences.folds}
+                            onFoldsChange={(folds) =>
+                                updatePreferences({ folds })
+                            }
+                            rateChoice={preferences.rateChoice}
+                            currency={currency}
+                            canViewReservations={canViewReservations}
+                            onBookFacility={bookFacility}
+                            onViewFacilityDay={
+                                canViewSessionGuests
+                                    ? (facility, date) =>
+                                          setDayCell({ facility, date })
+                                    : undefined
+                            }
+                            canManageReservations={canManageReservations}
+                            canOverrideRestrictions={canOverrideRestrictions}
+                            canWaiveFees={canWaiveFees}
+                            canBlockRooms={canBlockRooms}
+                            onOpenStay={setPeekUnitId}
+                            onBlockRoom={setBlockCell}
+                        />
                     </div>
                     <StayPeekSheet
                         stay={
@@ -212,6 +303,12 @@ export default function Timeline({
                         canViewReservations={canViewReservations}
                         onSelect={setPeekUnitId}
                         onClose={() => setPeekUnitId(null)}
+                    />
+                    <FacilityDaySheet
+                        cell={bookingCell === null ? dayCell : null}
+                        canViewReports={canViewReports}
+                        onBook={bookFacility}
+                        onClose={() => setDayCell(null)}
                     />
                     <TimelineBookFacility
                         cell={bookingCell}

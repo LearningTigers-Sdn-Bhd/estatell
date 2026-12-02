@@ -130,18 +130,23 @@ test('a key that does not parse, a time that is no slot, a facility or another p
     }
 });
 
-test('the Session Sheet needs front-desk.view, and only the buttons need more', function () {
+test('the Session Sheet needs reservations.view or events.view on top of front-desk.view, and the buttons need more', function () {
     $setup = activitySessionSetup();
     facilityReportBooking($setup, $setup['walk'], false);
-    $frontDesk = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::FrontDeskView])->create();
+    $key = "{$setup['walk']->id}.2026-10-15.20:00-22:00";
 
-    $this->actingAs($frontDesk);
-    expect(activitySessionProp($setup, "{$setup['walk']->id}.2026-10-15.20:00-22:00")['rows'])->toHaveCount(1);
-    $this->get(activitySessionUrl($setup, "{$setup['walk']->id}.2026-10-15.20:00-22:00"))
-        ->assertInertia(fn (Assert $page) => $page->where('canAssign', false)->where('canViewList', false)->where('canViewReservations', false));
+    $this->actingAs(User::factory()->for($setup['property'])->withPermissions([PermissionEnum::FrontDeskView, PermissionEnum::EventsView])->create());
+    expect(activitySessionProp($setup, $key)['rows'])->toHaveCount(1);
+    $this->get(activitySessionUrl($setup, $key))
+        ->assertInertia(fn (Assert $page) => $page->where('canViewSessionGuests', true)->where('canAssign', false)->where('canViewList', false)->where('canViewReservations', false));
+
+    $this->actingAs(User::factory()->for($setup['property'])->withPermissions([PermissionEnum::FrontDeskView])->create());
+    expect(activitySessionProp($setup, $key))->toBeNull();
+    $this->get(activitySessionUrl($setup, $key))
+        ->assertInertia(fn (Assert $page) => $page->where('canViewSessionGuests', false)->has('slots'));
 
     $this->actingAs(User::factory()->for($setup['property'])->withPermissions([PermissionEnum::GuestsView])->create())
-        ->get(activitySessionUrl($setup, "{$setup['walk']->id}.2026-10-15.20:00-22:00"))
+        ->get(activitySessionUrl($setup, $key))
         ->assertForbidden();
 });
 
@@ -187,6 +192,12 @@ test('Print gives the session as a PDF, with reports.view, and a key that is no 
     $this->actingAs(User::factory()->for($setup['property'])->withPermissions([PermissionEnum::FrontDeskView])->create())
         ->get($url($key))
         ->assertForbidden();
+    $this->actingAs(User::factory()->for($setup['property'])->withPermissions([PermissionEnum::FrontDeskView, PermissionEnum::ReportsView])->create())
+        ->get($url($key))
+        ->assertForbidden();
+    $this->actingAs(User::factory()->for($setup['property'])->withPermissions([PermissionEnum::FrontDeskView, PermissionEnum::ReportsView, PermissionEnum::ReservationsView])->create())
+        ->get($url($key))
+        ->assertOk();
 });
 
 test('the printed session has the Sheet columns, the crew, the sentence and the pax totals', function () {

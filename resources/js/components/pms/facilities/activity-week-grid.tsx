@@ -41,7 +41,8 @@ export function ActivityWeekGrid({
     slots: Slot[];
     guides: CrewItem[];
     boats: CrewItem[];
-    onOpen: (slot: Slot) => void;
+    /** Opens the Session Sheet. Left out without `viewSessionGuests`. */
+    onOpen?: (slot: Slot) => void;
 }) {
     const days = weekDays(from);
     /** How many cards the fullest day of an hour stacks: the number of grid rows the hour takes. */
@@ -55,7 +56,7 @@ export function ActivityWeekGrid({
             slot={slot}
             guides={guides}
             boats={boats}
-            onOpen={() => onOpen(slot)}
+            onOpen={onOpen && (() => onOpen(slot))}
         />
     );
 

@@ -30,6 +30,7 @@ export function MultiCombobox({
     invalid,
     disabled,
     maxChips,
+    summarize = false,
 }: {
     id: string;
     name: string;
@@ -42,6 +43,8 @@ export function MultiCombobox({
     disabled?: boolean;
     /** Show only this many chips, then a "+N" badge for the rest, so a narrow cell stays on one line. */
     maxChips?: number;
+    /** Show one badge in place of the chips, "Selected (2)", with the picked names in its tooltip. Wins over `maxChips`. */
+    summarize?: boolean;
 }) {
     const anchor = useComboboxAnchor();
     const selected = items.filter((item) => value.includes(item.value));
@@ -64,18 +67,30 @@ export function MultiCombobox({
             <ComboboxValue>
                 {(selectedItems: MultiComboboxOption[]) => (
                     <ComboboxChips ref={anchor} aria-invalid={invalid}>
-                        {(maxChips === undefined
-                            ? selectedItems
-                            : selectedItems.slice(0, maxChips)
-                        ).map((item) => (
-                            <ComboboxChip
-                                key={item.value}
-                                aria-label={item.label}
+                        {summarize && selectedItems.length > 0 && (
+                            <span
+                                className="flex h-[calc(--spacing(5.25))] items-center rounded-sm bg-muted px-1.5 text-xs font-medium whitespace-nowrap text-foreground"
+                                title={selectedItems
+                                    .map((item) => item.label)
+                                    .join(', ')}
                             >
-                                {item.label}
-                            </ComboboxChip>
-                        ))}
-                        {maxChips !== undefined &&
+                                {`Selected (${selectedItems.length})`}
+                            </span>
+                        )}
+                        {!summarize &&
+                            (maxChips === undefined
+                                ? selectedItems
+                                : selectedItems.slice(0, maxChips)
+                            ).map((item) => (
+                                <ComboboxChip
+                                    key={item.value}
+                                    aria-label={item.label}
+                                >
+                                    {item.label}
+                                </ComboboxChip>
+                            ))}
+                        {!summarize &&
+                            maxChips !== undefined &&
                             selectedItems.length > maxChips && (
                                 <span
                                     className="flex h-[calc(--spacing(5.25))] items-center rounded-sm bg-muted px-1.5 text-xs font-medium text-muted-foreground"

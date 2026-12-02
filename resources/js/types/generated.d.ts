@@ -1876,18 +1876,16 @@ booked: number,
 full: boolean,
 bookings: number,
 tentative: number,
-label: string | null,
 };
-export type FacilityDayLineData = {
-id: number,
-startsAt: string,
-endsAt: string,
-name: string,
-eventId: number | null,
-reservationId: number | null,
-quantity: number,
-quantityUnit: string,
-status: App.Data.Shared.BadgeData,
+export type FacilityDaySessionData = {
+startsAt: string | null,
+endsAt: string | null,
+booked: number | null,
+capacity: number,
+unit: string,
+fromRooms: number,
+nonRoom: number,
+rows: App.Data.Facilities.ActivitySessionRowData[],
 };
 export type FacilityFilterOptionData = {
 id: number,
@@ -1951,6 +1949,7 @@ kind: App.Enums.FacilityKind,
 capacity: number,
 single: boolean,
 unit: string,
+bookedBy: App.Enums.FacilityBookedBy,
 };
 }
 namespace Folio {
@@ -6643,6 +6642,7 @@ firstNight: string,
 lastNight: string,
 reason: string,
 reasonLabel: string,
+notes: string | null,
 };
 export type DateRateData = {
 date: string,

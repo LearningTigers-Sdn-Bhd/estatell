@@ -1,5 +1,9 @@
 import { expect, test } from 'vite-plus/test';
-import { buildFacilityRows, facilityCellView } from './facility-rows';
+import {
+    buildFacilityRows,
+    facilityCellNumber,
+    facilityCellView,
+} from './facility-rows';
 
 type Facility = App.Data.Facilities.FacilityTimelineRowData;
 type Cell = App.Data.Facilities.FacilityDayCellData;
@@ -11,6 +15,7 @@ const hall: Facility = {
     capacity: 1,
     single: true,
     unit: 'item',
+    bookedBy: 'item',
 };
 const walk: Facility = {
     id: 2,
@@ -19,6 +24,7 @@ const walk: Facility = {
     capacity: 20,
     single: false,
     unit: 'people',
+    bookedBy: 'person',
 };
 
 const cell = (over: Partial<Cell> = {}): Cell => ({
@@ -28,45 +34,40 @@ const cell = (over: Partial<Cell> = {}): Cell => ({
     full: false,
     bookings: 1,
     tentative: 0,
-    label: 'WWF lunch',
     ...over,
 });
 
-test('a facility with 1 item names its booking, or counts them when there are more', () => {
-    expect(facilityCellView(hall, undefined).text).toBe('');
-    expect(facilityCellView(hall, cell()).text).toBe('WWF lunch');
+test('a day with no booking has no bar', () => {
+    expect(facilityCellView(hall, undefined).count).toBeNull();
     expect(
-        facilityCellView(hall, cell({ bookings: 2, label: null })).text,
-    ).toBe('2 booked');
+        facilityCellView(walk, cell({ bookings: 0, booked: 0 })).count,
+    ).toBeNull();
 });
 
-test('any other facility shows the most booked at once of How many, and Full', () => {
-    expect(facilityCellView(walk, undefined).text).toBe('0/20');
-    expect(facilityCellView(walk, cell({ booked: 12, label: null })).text).toBe(
-        '12/20',
-    );
+test('a bar counts the most booked at one time, and says Full when it reaches How many', () => {
+    const view = facilityCellView(walk, cell({ booked: 12, bookings: 3 }));
 
-    const full = facilityCellView(
+    expect(view.count).toBe(12);
+    expect(view.full).toBe(false);
+    expect(view.title).toBe('12 of 20 people booked at the busiest time');
+    expect(facilityCellView(hall, cell({ full: true })).full).toBe(true);
+});
+
+test('a day with only Tentative bookings is hatched and counts them; a mixed day says how many are tentative', () => {
+    const held = facilityCellView(
         walk,
-        cell({ booked: 20, full: true, label: null }),
+        cell({ booked: 0, bookings: 2, tentative: 2 }),
     );
 
-    expect(full.text).toBe('20/20 Full');
-    expect(full.full).toBe(true);
-});
-
-test('a day with only Tentative bookings is hatched; a mixed day says how many are tentative', () => {
-    expect(
-        facilityCellView(walk, cell({ booked: 0, bookings: 1, tentative: 1 }))
-            .tentative,
-    ).toBe(true);
+    expect(held).toMatchObject({ count: 2, tentative: true });
+    expect(held.title).toBe('2 tentative bookings');
 
     const mixed = facilityCellView(
         walk,
         cell({ booked: 5, bookings: 2, tentative: 1 }),
     );
 
-    expect(mixed.tentative).toBe(false);
+    expect(mixed).toMatchObject({ count: 5, tentative: false });
     expect(mixed.title).toContain('1 tentative');
 });
 
@@ -100,4 +101,21 @@ test('a section with no rows is left out', () => {
         'group-facilities',
         'facility-1',
     ]);
+});
+
+test('Occupancy is blank when no one is booked, and Availability warns when nothing is left', () => {
+    expect(
+        facilityCellNumber('occupancy', { used: 0, free: 5, blocked: false }),
+    ).toEqual({ text: '', warning: false });
+    expect(
+        facilityCellNumber('occupancy', { used: 2, free: 3, blocked: false })
+            .text,
+    ).toBe('2');
+    expect(
+        facilityCellNumber('availability', {
+            used: 5,
+            free: 0,
+            blocked: false,
+        }),
+    ).toEqual({ text: '0', warning: true });
 });

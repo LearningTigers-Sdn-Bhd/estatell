@@ -5,7 +5,7 @@ type Stay = App.Data.StayView.StayData;
 type Block = App.Data.StayView.BlockData;
 
 /** The key of a night in `takenNights`: a row and a date. */
-function nightKey(rowKey: string, date: string): string {
+export function nightKey(rowKey: string, date: string): string {
     return `${rowKey}|${date}`;
 }
 

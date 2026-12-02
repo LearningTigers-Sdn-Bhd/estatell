@@ -20,6 +20,7 @@ use App\Actions\Pos\RevokeRoomQrSessions;
 use App\Actions\Webhooks\TriggerWebhook;
 use App\Enums\MailStatus;
 use App\Enums\PartnerStatus;
+use App\Enums\PermissionEnum;
 use App\Enums\SignInResult;
 use App\Events\ChannelStructureChanged;
 use App\Events\ConciergeQuoteBooked;
@@ -443,9 +444,16 @@ class AppServiceProvider extends ServiceProvider
      * Define the platform admin and partner gates. Admins are users with is_admin set. Others get a 404, so /admin
      * stays hidden (see docs/01-platform/01-platform-admins.md). Both gates check the signed-in user only, so a support
      * session (signed in as staff) never reaches /admin or /partner.
+     *
+     * `viewSessionGuests` guards who is booked on an activity session or a facility day (phones, notes, dietary
+     * remarks, stays): the Session Sheet, its PDF and the Timeline's day Sheet. It needs `reservations.view` or
+     * `events.view`, the permissions that already guard the same guest data on the booking pages.
+     * See docs/33-facilities/07-activities.md#session-sheet.
      */
     protected function configureGates(): void
     {
+        Gate::define('viewSessionGuests', fn (User $user): bool => $user->can(PermissionEnum::ReservationsView->value)
+            || $user->can(PermissionEnum::EventsView->value));
         Gate::define('partner', fn (User $user): Response => $user->partner_id !== null && $user->partner?->status === PartnerStatus::Active
             ? Response::allow()
             : Response::denyAsNotFound());
