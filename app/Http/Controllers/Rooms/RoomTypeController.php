@@ -18,6 +18,7 @@ use App\Data\Rooms\RoomTypeSwitchData;
 use App\Enums\ChannelRemovalKind;
 use App\Enums\PermissionEnum;
 use App\Enums\SellUnit;
+use App\Enums\TermsDocumentKind;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Rooms\AssignRoomTypeRoomsRequest;
 use App\Http\Requests\Rooms\ReorderRoomTypesRequest;
@@ -187,7 +188,7 @@ class RoomTypeController extends Controller
      */
     private function termsDocumentOptions(Property $property): array
     {
-        $documents = $property->termsDocuments()->orderByDesc('is_default')->orderBy('name')->get();
+        $documents = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->orderByDesc('is_default')->orderBy('name')->get();
 
         if ($documents->count() < 2) {
             return [];

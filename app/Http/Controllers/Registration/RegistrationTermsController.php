@@ -11,6 +11,7 @@ use App\Data\Registration\TermsDocumentData;
 use App\Data\Registration\TermsEditorData;
 use App\Enums\Locale;
 use App\Enums\PropertyType;
+use App\Enums\TermsDocumentKind;
 use App\Enums\TermsPreset;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registration\CreateTermsDocumentRequest;
@@ -37,6 +38,7 @@ class RegistrationTermsController extends Controller
         }
 
         $documents = $property->termsDocuments()
+            ->ofKind(TermsDocumentKind::RegistrationTerms)
             ->withCount('roomTypes')
             ->with('versions:id,terms_document_id,locale,version,published_at')
             ->orderByDesc('is_default')
@@ -63,6 +65,7 @@ class RegistrationTermsController extends Controller
             return to_route('settings.edit', $property);
         }
 
+        $this->ensureRegistrationTerms($termsDocument);
         $locale = Locale::tryFrom((string) $request->query('locale')) ?? $property->settings->default_locale;
         $termsDocument->loadCount('roomTypes')->load('versions:id,terms_document_id,locale,version,published_at');
 
@@ -83,6 +86,8 @@ class RegistrationTermsController extends Controller
 
     public function destroyDocument(Request $request, Property $property, TermsDocument $termsDocument, DeleteTermsDocument $deleteTermsDocument): RedirectResponse
     {
+        $this->ensureRegistrationTerms($termsDocument);
+
         if (! $deleteTermsDocument($termsDocument, $request->user())) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __(':name is the default or a room type uses it, so it cannot be deleted.', ['name' => $termsDocument->name])]);
 
@@ -96,6 +101,7 @@ class RegistrationTermsController extends Controller
 
     public function storeVersion(PublishRegistrationTermsRequest $request, Property $property, TermsDocument $termsDocument, PublishRegistrationTerms $publishRegistrationTerms): RedirectResponse
     {
+        $this->ensureRegistrationTerms($termsDocument);
         $terms = $publishRegistrationTerms($termsDocument, $request->locale(), $request->user(), $request->validated('body'));
 
         Inertia::flash('toast', $terms === null
@@ -107,6 +113,7 @@ class RegistrationTermsController extends Controller
 
     public function applyPreset(Request $request, Property $property, TermsDocument $termsDocument, ApplyTermsPreset $applyTermsPreset): RedirectResponse
     {
+        $this->ensureRegistrationTerms($termsDocument);
         $locale = Locale::from($request->validate(['locale' => ['required', Rule::enum(Locale::class)]])['locale']);
         $terms = $applyTermsPreset($termsDocument, $locale, $request->user());
 
@@ -130,6 +137,12 @@ class RegistrationTermsController extends Controller
             TermsPreset::forPropertyType($property->type ?? PropertyType::Hotel),
             $renderer->valuesFor($property),
         );
+    }
+
+    /** These routes serve registration terms only. A confirmation letter is not found here. */
+    private function ensureRegistrationTerms(TermsDocument $document): void
+    {
+        abort_unless($document->kind === TermsDocumentKind::RegistrationTerms, 404);
     }
 
     private function back(Property $property, TermsDocument $document, Locale $locale): RedirectResponse

@@ -3,6 +3,7 @@
 namespace App\Actions\Registration;
 
 use App\Enums\Locale;
+use App\Enums\TermsDocumentKind;
 use App\Enums\TermsPreset;
 use App\Models\Property;
 use App\Models\TermsDocument;
@@ -21,7 +22,7 @@ class CreateTermsDocument
         return DB::transaction(function () use ($property, $actor, $name, $preset): TermsDocument {
             Property::query()->lockForUpdate()->findOrFail($property->id);
 
-            $document = $property->termsDocuments()->create(['name' => $name, 'is_default' => false]);
+            $document = $property->termsDocuments()->create(['kind' => TermsDocumentKind::RegistrationTerms, 'name' => $name, 'is_default' => false]);
 
             foreach (Locale::cases() as $locale) {
                 ($this->applyTermsPreset)($document, $locale, null, $preset);

@@ -4,6 +4,7 @@ namespace App\Services\Registration;
 
 use App\Enums\SystemTransactionCode;
 use App\Enums\TaxRateType;
+use App\Enums\TermsDocumentKind;
 use App\Enums\TermsPlaceholder;
 use App\Models\Property;
 use Illuminate\Support\Carbon;
@@ -104,15 +105,15 @@ class TermsRenderer
     }
 
     /**
-     * The placeholder names in a terms text that are not in `TermsPlaceholder`.
+     * The placeholder names in a text that a document of this kind may not use.
      *
      * @return list<string>
      */
-    public function unknownPlaceholders(string $body): array
+    public function unknownPlaceholders(string $body, TermsDocumentKind $kind = TermsDocumentKind::RegistrationTerms): array
     {
         preg_match_all(self::PLACEHOLDER_PATTERN, $body, $matches);
 
-        $known = array_column(TermsPlaceholder::cases(), 'value');
+        $known = array_column(TermsPlaceholder::forKind($kind), 'value');
 
         return array_values(array_unique(array_diff($matches[1], $known)));
     }

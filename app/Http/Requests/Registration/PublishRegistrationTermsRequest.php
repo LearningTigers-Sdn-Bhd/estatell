@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Registration;
 
 use App\Enums\Locale;
+use App\Models\TermsDocument;
 use App\Services\Registration\TermsRenderer;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -31,7 +32,7 @@ class PublishRegistrationTermsRequest extends FormRequest
             'body' => [
                 'required', 'string', 'max:30000',
                 function (string $attribute, mixed $value, Closure $fail) use ($renderer): void {
-                    $unknown = $renderer->unknownPlaceholders((string) $value);
+                    $unknown = $renderer->unknownPlaceholders((string) $value, $this->termsDocument()->kind);
 
                     if ($unknown !== []) {
                         $fail(__('Unknown placeholder: :names.', ['names' => implode(', ', array_map(fn (string $name): string => '{{'.$name.'}}', $unknown))]));
@@ -48,5 +49,13 @@ class PublishRegistrationTermsRequest extends FormRequest
     public function locale(): Locale
     {
         return Locale::from($this->validated('locale'));
+    }
+
+    private function termsDocument(): TermsDocument
+    {
+        /** @var TermsDocument $document */
+        $document = $this->route('termsDocument');
+
+        return $document;
     }
 }

@@ -14,10 +14,12 @@ use App\Enums\TermsPlaceholder;
 use App\Enums\TermsPreset;
 use App\Models\Property;
 use App\Models\PropertySetting;
+use App\Models\RegistrationCardTerms;
 use App\Models\RoomType;
 use App\Models\TermsDocument;
 use App\Models\User;
 use App\Services\Registration\TermsRenderer;
+use Illuminate\Database\QueryException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
@@ -134,6 +136,35 @@ test('property defaults seed one default terms document with version 1 in both l
         ->and($versions->pluck('version')->unique()->all())->toBe([1])
         ->and($versions->pluck('preset')->unique()->all())->toBe([TermsPreset::Hostel])
         ->and($versions->first()->body)->toBe(TermsPreset::Hostel->body(Locale::English));
+});
+
+test('each kind has its own default document', function () {
+    [, $property] = termsProperty();
+
+    $letter = TermsDocument::factory()->for($property)->letter()->default()->create();
+
+    expect($letter->is_default)->toBeTrue()
+        ->and($property->termsDocuments()->where('is_default', true)->count())->toBe(2);
+
+    TermsDocument::factory()->for($property)->default()->create();
+})->throws(QueryException::class, 'terms_documents_one_default_per_kind');
+
+test('a confirmation letter is not listed or opened on the registration terms pages', function () {
+    [$owner, $property, $document] = termsProperty();
+    $letter = TermsDocument::factory()->for($property)->letter()->create(['name' => 'Welcome letter']);
+    RegistrationCardTerms::factory()->for($letter, 'document')->create();
+
+    $this->actingAs($owner)
+        ->get(termsUrl($property))
+        ->assertInertia(fn (Assert $page) => $page->has('termsDocuments', 1)->where('termsDocuments.0.id', $document->id));
+
+    $this->get(termsUrl($property, 'settings.registration-card.terms.documents.edit', [$letter->id]))->assertNotFound();
+    $this->post(termsUrl($property, 'settings.registration-card.terms.versions.store', [$letter->id]), ['locale' => 'en', 'body' => 'New text'])->assertNotFound();
+    $this->post(termsUrl($property, 'settings.registration-card.terms.preset.apply', [$letter->id]), ['locale' => 'en'])->assertNotFound();
+    $this->delete(termsUrl($property, 'settings.registration-card.terms.documents.destroy', [$letter->id]))->assertNotFound();
+
+    expect($letter->versions()->count())->toBe(1)
+        ->and(TermsDocument::query()->whereKey($letter->id)->exists())->toBeTrue();
 });
 
 test('a property without a type gets no document', function () {
@@ -386,7 +417,7 @@ test('the card tabs tell the page whether the user may manage terms', function (
         ->assertInertia(fn (Assert $page) => $page->where('canManageTerms', true));
 });
 
-test('a room type can use a terms document of its own property only', function () {
+test('a room type can use a registration terms document of its own property only', function () {
     [$owner, $property, $document] = termsProperty();
     [, , $foreign] = termsProperty();
     $roomType = RoomType::factory()->for($property)->create();
@@ -397,7 +428,10 @@ test('a room type can use a terms document of its own property only', function (
     $extra = app(CreateTermsDocument::class)($property, $owner, 'Long stay');
     $url = route('settings.room-types.update', [$property->code, $roomType->id]);
 
+    $letter = TermsDocument::factory()->for($property)->letter()->create();
+
     $this->actingAs($owner)->put($url, $payload($foreign->id))->assertSessionHasErrors('terms_document_id');
+    $this->put($url, $payload($letter->id))->assertSessionHasErrors('terms_document_id');
     $this->put($url, $payload($extra->id))->assertSessionHasNoErrors();
     expect($roomType->refresh()->terms_document_id)->toBe($extra->id);
 

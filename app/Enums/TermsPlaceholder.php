@@ -30,6 +30,18 @@ enum TermsPlaceholder: string
     }
 
     /**
+     * The placeholders a document of this kind may use.
+     *
+     * @return list<self>
+     */
+    public static function forKind(TermsDocumentKind $kind): array
+    {
+        return match ($kind) {
+            TermsDocumentKind::RegistrationTerms, TermsDocumentKind::ConfirmationLetter => self::cases(),
+        };
+    }
+
+    /**
      * @return list<array{value: string, label: string}>
      */
     public static function options(): array

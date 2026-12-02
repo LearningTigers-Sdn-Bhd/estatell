@@ -8,7 +8,9 @@ use App\Enums\PropertyType;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Models\PropertySetting;
+use App\Models\RegistrationCardTerms;
 use App\Models\RoomType;
+use App\Models\TermsDocument;
 use App\Models\User;
 use App\Services\Registration\RegistrationTermsResolver;
 
@@ -113,4 +115,14 @@ test('a property without published terms resolves to nothing', function () {
     $property = Property::factory()->create();
 
     expect(app(RegistrationTermsResolver::class)->resolve($property))->toBeNull();
+});
+
+test('a confirmation letter never becomes the terms a guest signs', function () {
+    $property = Property::factory()->create();
+    $letter = TermsDocument::factory()->for($property)->letter()->default()->create();
+    RegistrationCardTerms::factory()->for($letter, 'document')->create();
+    $roomType = RoomType::factory()->for($property)->create();
+    $roomType->forceFill(['terms_document_id' => $letter->id])->save();
+
+    expect(app(RegistrationTermsResolver::class)->resolve($property, $roomType))->toBeNull();
 });

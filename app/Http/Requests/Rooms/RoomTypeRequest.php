@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Rooms;
 
 use App\Enums\SellUnit;
+use App\Enums\TermsDocumentKind;
 use App\Models\Property;
 use App\Models\RoomType;
 use Closure;
@@ -87,7 +88,7 @@ class RoomTypeRequest extends FormRequest
             'base_occupancy' => ['required', 'integer', 'min:1'],
             'smoking_allowed' => ['boolean'],
             'pets_allowed' => ['boolean'],
-            'terms_document_id' => ['nullable', 'integer', Rule::exists('terms_documents', 'id')->where('property_id', $property->id)],
+            'terms_document_id' => ['nullable', 'integer', Rule::exists('terms_documents', 'id')->where('property_id', $property->id)->where('kind', TermsDocumentKind::RegistrationTerms->value)],
         ];
     }
 
