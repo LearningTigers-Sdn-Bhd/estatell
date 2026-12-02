@@ -75,6 +75,16 @@ test('a blocked room shows a dash in both modes', () => {
     expect(cellText(night, 'availability')).toBe('–');
 });
 
+test('Occupancy leaves 0 blank, and Availability keeps it', () => {
+    const empty = { used: 0, free: 1, blocked: false };
+    const full = { used: 1, free: 0, blocked: false };
+
+    expect(cellText(empty, 'occupancy')).toBe('');
+    expect(cellText(empty, 'bars')).toBe('');
+    expect(cellText(full, 'occupancy')).toBe('1');
+    expect(cellText(full, 'availability')).toBe('0');
+});
+
 test('units with no room are not counted', () => {
     const counts = values([stay('unassigned-1-0', '2026-11-27', '2026-11-28')]);
 

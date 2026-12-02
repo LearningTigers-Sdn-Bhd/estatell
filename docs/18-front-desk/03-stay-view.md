@@ -110,7 +110,7 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 
 | Row                        | (n) after the name | Occupancy                                          | Availability                                |
 | -------------------------- | ------------------ | -------------------------------------------------- | ------------------------------------------- |
-| Room sold by room          | 1                  | 1 when a stay holds the night, else 0              | 1 when free, else 0                         |
+| Room sold by room          | 1                  | 1 when a stay holds the night, else blank          | 1 when free, else 0                         |
 | Dorm (room sold by bed)    | Beds               | Beds a stay holds                                  | Beds with no stay and no block              |
 | Activity                   | No (n)             | The most Confirmed seats at one time; blank when 0 | How many − Occupancy; 0 in the warning tone |
 | Facility                   | No (n)             | The most Confirmed items at one time; blank when 0 | How many − Occupancy; 0 in the warning tone |
@@ -120,6 +120,7 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 - **A room counts as a room, not as guests.** A room with 2 guests of 4 is sold, so it shows 1 used and 0 free. (Sandbay: room 101 on Fri 27 Nov has 2 guests.)
 - **Activities and facilities use the busiest time**, the number the facility cell already shows (see [Facilities section](../33-facilities/05-timeline-and-report.md#facilities-section-on-the-timeline-view)). Only Confirmed bookings count. So Occupancy + Availability is always How many. (Sandbay: Meeting Room on Mon 23 Nov has 3 bookings, two of them at 07:00, so 2 used and 3 free.)
 - A night counts when a stay holds it in `unit_nights`, the same rule as the footer. A day use holds no night, so it does not count.
+- **0 is blank in Occupancy** (decided 2026-12-02), for rooms, dorms and headings, so the nights in use stand out. A folded dorm with Bars shows beds used the same way. Availability keeps its 0.
 - **Blocks.** A row blocked on a night shows `–` there, in both modes. A block is never counted as used, and a blocked bed is not free. A dorm with some beds blocked shows its numbers for the other beds.
 - Units with no room (the Unassigned lane) are not counted in any row or heading. The footer still counts them, as before.
 - A heading shows its total only when Cell value is Occupancy or Availability, and also while it is folded. With Bars it shows its name and row count, as before.
@@ -131,11 +132,11 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 Occupancy, Group by Room type (Sandbay local data)
                            │Mon│Tue│Wed│Thu│Fri│Sat│Sun│Mon│Tue│Wed│
                            │ 23│ 24│ 25│ 26│ 27│ 28│ 29│ 30│  1│  2│
-▾ Garden Room        (10)  │ 0 │ 0 │ 0 │ 0 │ 1 │ 1 │ 0 │ 0 │ 0 │ 0 │  heading total
-  › 101              (1)   │ 0 │ 0 │ 0 │ 0 │ 1 │ 1 │ 0 │ 0 │ 0 │ 0 │
-▾ Water Villa         (4)  │ 0 │ 0 │ 1 │ 1 │ 0 │ 0 │ 0 │ 0 │ 1 │ 1 │
-  › V1               (1)   │ 0 │ 0 │ 1 │ 1 │ 0 │ 0 │ 0 │ 0 │ 1 │ 1 │
-▾ Aquapolis Dorm (36 beds) │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │
+▾ Garden Room        (10)  │   │   │   │   │ 1 │ 1 │   │   │   │   │  heading total
+  › 101              (1)   │   │   │   │   │ 1 │ 1 │   │   │   │   │
+▾ Water Villa         (4)  │   │   │ 1 │ 1 │   │   │   │   │ 1 │ 1 │
+  › V1               (1)   │   │   │ 1 │ 1 │   │   │   │   │ 1 │ 1 │
+▾ Aquapolis Dorm (36 beds) │   │   │   │   │   │   │   │   │   │   │
   ⌄ 600 (6)          A     │   bars of bed A on the same row       │  open: bars, no numbers
                      B … F │   bars, one short row per bed         │
 ▾ Activities               │                                       │  no total

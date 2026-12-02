@@ -196,11 +196,18 @@ export function headingTotals(
     return totals;
 }
 
-/** The text of a count cell: the used or free number, or a dash when the row is blocked that night. */
+/**
+ * The text of a count cell: the used or free number, or a dash when the row is blocked that night. A used count of 0
+ * (Occupancy, or a folded dorm with Bars) is left blank, so the nights in use stand out. Availability keeps its 0.
+ */
 export function cellText(night: NightCount, value: CellValue): string {
     if (night.blocked) {
         return '–';
     }
 
-    return String(value === 'availability' ? night.free : night.used);
+    if (value === 'availability') {
+        return String(night.free);
+    }
+
+    return night.used === 0 ? '' : String(night.used);
 }
