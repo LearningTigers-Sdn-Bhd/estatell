@@ -1,17 +1,12 @@
 import { Head } from '@inertiajs/react';
-import { FileText } from 'lucide-react';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import { RegistrationCardTermsList } from '@/components/pms/registration-card/registration-card-terms-list';
-import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
-import type { TabLink } from '@/components/pms/tab-links';
-import { edit as settingsEdit } from '@/routes/settings';
-import { letters } from '@/routes/settings/confirmation-letter';
-
-/** The Confirmation letter tabs. The Layout tab comes with printing the letter. */
-const confirmationLetterTabs: TabLink[] = [
-    { value: 'letters', label: 'Letters', icon: FileText, href: letters() },
-];
+import {
+    confirmationLetterBreadcrumbs,
+    confirmationLetterTabs,
+} from '@/components/pms/settings/confirmation-letter-tabs';
+import { TabLinks } from '@/components/pms/tab-links';
 
 /**
  * Settings › Confirmation letter › Letters: the letter texts, built on the terms engine. Each row opens its own
@@ -36,7 +31,7 @@ export default function ConfirmationLetterLetters({
                 />
                 <TabLinks
                     activeTab="letters"
-                    tabs={confirmationLetterTabs}
+                    tabs={confirmationLetterTabs()}
                     triggerClassName="md:min-w-0"
                     panelWidth="full"
                     className="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
@@ -56,12 +51,5 @@ export default function ConfirmationLetterLetters({
 
 ConfirmationLetterLetters.layout = () => ({
     variant: 'fixed',
-    breadcrumbs: withTabCrumb(
-        [
-            { title: 'Settings', href: settingsEdit() },
-            { title: 'Confirmation letter', href: letters() },
-        ],
-        confirmationLetterTabs,
-        'letters',
-    ),
+    breadcrumbs: confirmationLetterBreadcrumbs('letters'),
 });

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Locale;
+use App\Enums\TermsDocumentKind;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\UnitGuest;
@@ -26,7 +27,7 @@ if (! function_exists('registrationCardsSign')) {
      */
     function registrationCardsSign($test, Property $property, UnitGuest $unitGuest, string $name): void
     {
-        $body = $property->termsDocuments()->where('is_default', true)->firstOrFail()->versions()->forLocale(Locale::English)->orderByDesc('version')->firstOrFail()->body;
+        $body = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->where('is_default', true)->firstOrFail()->versions()->forLocale(Locale::English)->orderByDesc('version')->firstOrFail()->body;
 
         $test->post(route('registration.sign', [$property->code, $unitGuest]), [
             'full_name' => $name,

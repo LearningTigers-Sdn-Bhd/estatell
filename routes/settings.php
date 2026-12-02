@@ -30,6 +30,7 @@ use App\Http\Controllers\Onboarding\RecommendedItemDismissalController;
 use App\Http\Controllers\Property\AgeGroupController;
 use App\Http\Controllers\Property\BookingSummarySettingsController;
 use App\Http\Controllers\Property\ConfirmationLetterLettersController;
+use App\Http\Controllers\Property\ConfirmationLetterSettingsController;
 use App\Http\Controllers\Property\EInvoiceSettingsController;
 use App\Http\Controllers\Property\GuestEmailController;
 use App\Http\Controllers\Property\InvoiceSettingsController;
@@ -107,6 +108,10 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('details', 'details')->name('details');
             Route::put('/', 'update')->name('update');
             Route::get('sample', 'sample')->name('sample');
+        });
+        Route::prefix('confirmation-letter')->name('confirmation-letter.')->controller(ConfirmationLetterSettingsController::class)->group(function () {
+            Route::get('/', 'layout')->name('layout');
+            Route::put('/', 'update')->name('update');
         });
         Route::prefix('invoices')->name('invoices.')->controller(InvoiceSettingsController::class)->group(function () {
             Route::get('/', 'edit')->name('edit');

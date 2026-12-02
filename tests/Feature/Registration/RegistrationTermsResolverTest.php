@@ -48,7 +48,7 @@ test('the guest\'s preferred language wins over the property default, and an exp
 
 test('the latest published version is returned', function () {
     [$property, $owner] = resolverProperty();
-    $document = $property->termsDocuments()->sole();
+    $document = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole();
     app(PublishRegistrationTerms::class)($document, Locale::English, $owner, 'Second text');
     app(PublishRegistrationTerms::class)($document, Locale::English, $owner, 'Third text');
 
@@ -83,7 +83,7 @@ test('a room type document without the guest\'s language falls back to the defau
 
 test('when neither the guest nor the property language exists the first available language is used', function () {
     [$property] = resolverProperty(Locale::Malay);
-    $property->termsDocuments()->sole()->versions()->forLocale(Locale::Malay)->delete();
+    $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole()->versions()->forLocale(Locale::Malay)->delete();
 
     expect(app(RegistrationTermsResolver::class)->resolve($property)->locale)->toBe(Locale::English);
 });
@@ -103,7 +103,7 @@ test('a room type without a document, or with an empty one, uses the property de
 test('another property\'s document is never used', function () {
     [$property] = resolverProperty();
     [$other] = resolverProperty();
-    $foreign = $other->termsDocuments()->sole();
+    $foreign = $other->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole();
     $roomType = RoomType::factory()->for($property)->create();
     $roomType->forceFill(['terms_document_id' => $foreign->id])->save();
 

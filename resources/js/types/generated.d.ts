@@ -4529,6 +4529,17 @@ showPaymentDetails: boolean,
 showBillToAddress: boolean,
 showCompanyTaxNumbers: boolean,
 };
+export type ConfirmationLetterBlockData = {
+block: App.Enums.ConfirmationLetterBlock,
+label: string,
+description: string,
+section: App.Enums.ConfirmationLetterSection,
+sectionLabel: string,
+parent: App.Enums.ConfirmationLetterBlock | null,
+visible: boolean,
+locked: boolean,
+price: boolean,
+};
 export type CountryChangeCountsData = {
 taxes: number,
 paymentMethods: number,
@@ -7475,6 +7486,9 @@ export type CompanyType = 'corporate' | 'travel_agent' | 'government';
 export type CompanyUserStatus = 'pending' | 'active' | 'revoked';
 export type ConciergeEInvoiceState = 'after_check_out' | 'unavailable' | 'window_closed' | 'in_summary' | 'open' | 'processing' | 'valid';
 export type ConciergeStep = 'identity' | 'card' | 'payment' | 'check_in' | 'key' | 'home' | 'checked_out' | 'not_open' | 'hold_expired' | 'desk';
+export type ConfirmationLetterBlock = 'recipient' | 'stay_dates' | 'check_in_out_times' | 'rooms' | 'rate_plan' | 'inclusions' | 'external_reference' | 'total_price' | 'deposit_paid' | 'balance_due' | 'cancellation_policy' | 'payment_details';
+export type ConfirmationLetterSection = 'recipient' | 'booking' | 'footer';
+export type ConfirmationLetterTitle = 'booking_confirmation' | 'confirmation_letter' | 'reservation_confirmation';
 export type ContactEnquiryStatus = 'new' | 'contacted' | 'closed';
 export type CostAllocation = 'equally' | 'by_nights';
 export type CostRecurrence = 'once' | 'monthly';

@@ -13,16 +13,21 @@ use Illuminate\Support\Facades\DB;
 
 class SeedConfirmationLetter
 {
-    public function __construct(private ApplyTermsPreset $applyTermsPreset) {}
+    public function __construct(
+        private ApplyTermsPreset $applyTermsPreset,
+        private SeedConfirmationLetterLayout $seedConfirmationLetterLayout,
+    ) {}
 
     /**
-     * Give a property its default "Standard" confirmation letter, version 1 in every language, from the letter
-     * template for its type. A property that already has a default letter, or no type, is left alone.
+     * Give a property its confirmation letter settings, all 12 blocks with their defaults, and its default
+     * "Standard" letter, version 1 in every language, from the letter template for its type. Rows that exist are
+     * left alone, so it can run again. A property with no type gets no letter yet.
      * The type defaults to the property's own, for a property that is not created yet.
      * The languages come from the country profile, or every language when there is none.
      */
     public function __invoke(Property $property, ?PropertyType $type = null, ?CountryProfile $profile = null): void
     {
+        ($this->seedConfirmationLetterLayout)($property);
         $type ??= $property->type;
 
         if ($type === null) {

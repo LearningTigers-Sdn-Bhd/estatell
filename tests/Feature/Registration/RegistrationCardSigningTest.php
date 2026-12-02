@@ -13,6 +13,7 @@ use App\Enums\Locale;
 use App\Enums\PropertyType;
 use App\Enums\RegistrationCardScope;
 use App\Enums\RegistrationCardStatus;
+use App\Enums\TermsDocumentKind;
 use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
 use App\Models\Property;
@@ -53,7 +54,7 @@ function cardSetup(?User $user = null): array
 /** @return list<int> */
 function cardTicks(Property $property, Locale $locale = Locale::English): array
 {
-    $body = $property->termsDocuments()->where('is_default', true)->firstOrFail()->versions()->forLocale($locale)->orderByDesc('version')->firstOrFail()->body;
+    $body = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->where('is_default', true)->firstOrFail()->versions()->forLocale($locale)->orderByDesc('version')->firstOrFail()->body;
 
     return array_keys(app(TermsRenderer::class)->items($body));
 }
@@ -206,7 +207,7 @@ test('signing is refused unless every checklist item is ticked', function () {
 
 test('ticks for a version with no checklist items are not needed', function () {
     $setup = cardSetup();
-    $document = $setup['property']->termsDocuments()->sole();
+    $document = $setup['property']->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole();
     $document->versions()->create(['locale' => 'en', 'version' => 2, 'body' => 'No boxes here.', 'published_at' => now()]);
 
     $this->actingAs($setup['owner'])
@@ -228,7 +229,7 @@ test('a signature that is not a PNG is refused', function () {
 test('a language with no published terms is refused', function () {
     $setup = cardSetup();
     $payload = cardPayload($setup, ['locale' => 'ms']);
-    $setup['property']->termsDocuments()->sole()->versions()->forLocale(Locale::Malay)->delete();
+    $setup['property']->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole()->versions()->forLocale(Locale::Malay)->delete();
 
     $this->actingAs($setup['owner'])
         ->post(signUrl($setup), $payload)
@@ -341,7 +342,7 @@ test('the requirement follows the card scope and leaves out signed guests and mi
         'unit_guest_id' => $adult->id,
         'status' => 'signed',
         'signed_at' => now(),
-        'terms_id' => $property->termsDocuments()->sole()->versions()->value('id'),
+        'terms_id' => $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole()->versions()->value('id'),
         'snapshot' => [],
         'number' => 'RC-TEST-1',
     ]);

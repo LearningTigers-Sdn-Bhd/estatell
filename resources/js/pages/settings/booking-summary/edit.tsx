@@ -4,27 +4,19 @@ import type { LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
 import { AutoSaveStatus } from '@/components/pms/settings/auto-save-status';
+import { ChoiceCards } from '@/components/pms/settings/choice-cards';
+import type { ChoiceOption } from '@/components/pms/settings/choice-cards';
 import { DocumentSamplePreview } from '@/components/pms/settings/document-sample-preview';
 import {
     BankAccountsField,
     DocumentSwitchList,
 } from '@/components/pms/settings/document-switches';
 import type { DocumentSwitchOption } from '@/components/pms/settings/document-switches';
-import type { EnumOption } from '@/components/pms/enum-select';
 import type { FontStyleOption } from '@/components/pms/settings/print-general-form';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { Workspace } from '@/components/pms/workspace';
-import {
-    Field,
-    FieldContent,
-    FieldDescription,
-    FieldLabel,
-    FieldLegend,
-    FieldSet,
-    FieldTitle,
-} from '@/components/ui/field';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { FieldDescription, FieldLegend, FieldSet } from '@/components/ui/field';
 import { useAutoSave } from '@/hooks/use-auto-save';
 import {
     details,
@@ -36,8 +28,6 @@ import {
 type Settings = App.Data.Property.BookingSummarySettingsData;
 type Tab = 'general' | 'details';
 type SwitchKey = Exclude<keyof Settings, 'title' | 'detailLevel'>;
-/** An option from `BookingSummaryTitle::options()` or `DocumentDetailLevel::options()`. */
-type ChoiceOption = EnumOption & { description: string };
 
 const billToSwitches: DocumentSwitchOption<SwitchKey>[] = [
     {
@@ -341,47 +331,6 @@ export default function BookingSummarySettings({
                 </TabLinks>
             </div>
         </>
-    );
-}
-
-/** Radio cards in a row: a label and a description each. Every change saves by itself. */
-function ChoiceCards({
-    name,
-    options,
-    value,
-    onChange,
-}: {
-    name: string;
-    options: ChoiceOption[];
-    value: string;
-    onChange: (value: string) => void;
-}) {
-    return (
-        <RadioGroup
-            value={value}
-            onValueChange={(next) => onChange(next as string)}
-            className="grid gap-3 sm:grid-cols-3"
-        >
-            {options.map((option) => (
-                <FieldLabel
-                    key={option.value}
-                    htmlFor={`${name}-${option.value}`}
-                >
-                    <Field orientation="horizontal">
-                        <RadioGroupItem
-                            id={`${name}-${option.value}`}
-                            value={option.value}
-                        />
-                        <FieldContent>
-                            <FieldTitle>{option.label}</FieldTitle>
-                            <FieldDescription>
-                                {option.description}
-                            </FieldDescription>
-                        </FieldContent>
-                    </Field>
-                </FieldLabel>
-            ))}
-        </RadioGroup>
     );
 }
 

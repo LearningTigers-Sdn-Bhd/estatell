@@ -1,5 +1,5 @@
 import { edit as settingsEdit } from '@/routes/settings';
-import { letters } from '@/routes/settings/confirmation-letter';
+import { layout, letters } from '@/routes/settings/confirmation-letter';
 import {
     destroy as destroyLetter,
     edit as editLetter,
@@ -86,7 +86,7 @@ export const termsDocumentKinds: Record<Kind, TermsDocumentKindConfig> = {
         applyPreset: applyLetterPreset,
         crumbs: () => [
             { title: 'Settings', href: settingsEdit() },
-            { title: 'Confirmation letter', href: letters() },
+            { title: 'Confirmation letter', href: layout() },
             { title: 'Letters', href: letters() },
         ],
         words: {

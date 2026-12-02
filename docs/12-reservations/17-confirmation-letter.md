@@ -98,7 +98,7 @@ room_types.letter_document_id  nullable FK to terms_documents, null on delete
 ```
 
 - `ConfirmationLetterTitle`: BookingConfirmation ("Booking confirmation"), ConfirmationLetter ("Confirmation letter"), ReservationConfirmation ("Reservation confirmation").
-- `SeedConfirmationLetter` creates the settings row, the 12 block rows and the "Standard" letter document from the property type's preset. A back-fill migration runs it for existing properties. `PropertyFactory` creates them in tests.
+- `SeedConfirmationLetterLayout` creates the settings row and the 12 block rows, and adds a missing block at the end. `SeedConfirmationLetter` runs it, then creates the "Standard" letter document from the property type's preset. A back-fill migration runs it for existing properties. `PropertyFactory` runs only the layout seeder in tests.
 - The letter documents and versions live in `terms_documents` and `registration_card_terms` with `kind = confirmation_letter`. See [Kinds](../16-registration/02-terms-documents-and-presets.md#kinds).
 
 ## Letter resolution
@@ -134,19 +134,19 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 
 **Confirmation letter** is a Settings sidebar item in the **Documents** group (`settings.manage`). Two tabs with their own URLs, built like the registration card tabs:
 
-- **Built so far (2026-12-03):** the Letters tab only, and the sidebar item opens it. The Layout tab comes with printing the letter, and the sidebar item then opens Layout.
+- **Built so far (2026-12-03):** the Layout tab and the Letters tab. The sidebar item opens Layout. The sample PDF comes with printing the letter.
 - `TermsDocumentController` (abstract) holds the list and editor routes of both kinds. `RegistrationTermsController` and `ConfirmationLetterLettersController` name the kind, the route names and the editor page.
 - On the frontend, `terms-document-kinds.ts` gives each kind its routes and words.
 - The list, the editor and `TermsDocumentPage` take the kind from the data.
 
 | Tab     | URL                                      | Content                                                      |
 | ------- | ---------------------------------------- | ------------------------------------------------------------ |
-| Layout  | `/p/{code}/settings/confirmation-letter` | Title select, the blocks table, live preview in the rail     |
+| Layout  | `/p/{code}/settings/confirmation-letter` | Title cards, the blocks table, live preview in the rail      |
 | Letters | `…/confirmation-letter/letters`          | The letter documents list; each opens the shared editor page |
 
 ```
 ┌ Layout ──────────────────────────────────────┬ Preview (rail) ──────────┐
-│ Title  [ Booking confirmation          ▾ ]   │ Booking confirmation     │
+│ Title  (●) Booking confirmation  ( ) …       │ Booking confirmation     │
 │                                              │ WA1-0142 · 2 Dec 2026    │
 │ Visibility │ Block                 │ Order   │ Tan Wei Ming             │
 │ ●          │ Recipient             │ ↑ ↓     │ Dear Tan Wei Ming, …     │
@@ -158,8 +158,11 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 └──────────────────────────────────────────────┴──────────────────────────┘
 ```
 
+- The title is three radio cards (`ChoiceCards`), as on Booking summary › General.
 - The table follows the registration card Layout table: Visibility switch first, then the block name, then up and down arrows. A locked block shows its switch disabled with the reason. A price block says "Hidden for company bookings" in its description.
-- Every change saves by itself 300 ms after the last click (`use-auto-save`), as on the registration card Layout tab.
+- The rows sit under three section rows: Above the letter (Recipient), Your booking box, and After the letter (Cancellation policy, Payment details). A block moves only inside its section (`ConfirmationLetterSection`).
+- A block that adds to another block's line has a `parent()`: Check-in and check-out times on Stay dates, and Rate plan and Inclusions on Rooms. It shows indented under its parent with no arrows, and moves with it.
+- Every change saves by itself 300 ms after the last click (`use-auto-save`). One `PUT /settings/confirmation-letter` sends the title, every block's visibility and the order. `SaveConfirmationLetterLayout` refuses, without writing, a hidden Stay dates, a block out of its section, or a child away from its parent. A CHECK in the database also keeps Stay dates visible.
 - The Letters tab is the terms documents list and editor with `kind = confirmation_letter`: the same table, **New letter** dialog, language tabs, Publish in the Save bar, Version history and Delete. The editor preview draws the Your booking box with sample data where `{{booking_details}}` is.
 - The room type form shows a **Confirmation letter** Select only when a second letter document exists, like its Terms document Select.
 

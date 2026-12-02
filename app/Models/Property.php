@@ -698,6 +698,18 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasOne(BookingSummarySetting::class);
     }
 
+    /** @return HasOne<ConfirmationLetterSetting, $this> */
+    public function confirmationLetterSetting(): HasOne
+    {
+        return $this->hasOne(ConfirmationLetterSetting::class);
+    }
+
+    /** @return HasMany<ConfirmationLetterBlockSetting, $this> */
+    public function confirmationLetterBlocks(): HasMany
+    {
+        return $this->hasMany(ConfirmationLetterBlockSetting::class);
+    }
+
     /** @return HasOne<PropertyEInvoiceSetting, $this> */
     public function eInvoiceSetting(): HasOne
     {

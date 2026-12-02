@@ -205,7 +205,7 @@ class SettingsNavigation
                 ),
                 new NavItemData(
                     title: __('Confirmation letter'),
-                    href: route('settings.confirmation-letter.letters', ['property' => $property->code], absolute: false),
+                    href: route('settings.confirmation-letter.layout', ['property' => $property->code], absolute: false),
                     icon: 'file-check',
                     active: request()->routeIs('settings.confirmation-letter.*'),
                 ),
