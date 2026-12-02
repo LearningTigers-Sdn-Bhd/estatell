@@ -45,7 +45,7 @@ class EnsureUnitOwnerAccess
             ->where('user_id', $user->id)
             ->where('property_id', $property->id)
             ->where('status', UnitOwnerLinkStatus::Active->value)
-            ->whereHas('unitOwner', fn ($owners) => $owners->whereNull('archived_at'))
+            ->whereHas('unitOwner', fn ($owners) => $owners->whereNull('archived_at')->where('property_id', $property->id))
             ->with('unitOwner', 'property')
             ->first();
 

@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Room;
 use App\Models\RoomBlock;
 use App\Models\RoomOwnerContract;
+use App\Models\RoomType;
 use App\Models\User;
 use App\Services\UnitOwners\UnitOwnerScope;
 use Illuminate\Database\QueryException;
@@ -94,4 +96,20 @@ test('blocks are read for the owner rooms only', function () {
     }
 
     expect(UnitOwnerScope::forOwner($this->tan)->blocks()->pluck('room_blocks.room_id')->all())->toBe([$mine->id]);
+});
+
+test('a bed room type is never part of the scope', function () {
+    $property = unitOwnerProperty();
+    $owner = makeUnitOwner($property);
+    $bedType = RoomType::factory()->for($property)->bed()->create(['name' => 'Dorm']);
+    $room = Room::factory()->create(['property_id' => $property->id, 'room_type_id' => $bedType->id, 'number' => 'D1']);
+    RoomOwnerContract::factory()->create([
+        'property_id' => $property->id, 'room_id' => $room->id, 'unit_owner_id' => $owner->id, 'starts_on' => '2026-01-01', 'ends_on' => null,
+    ]);
+    bookRoomNights($room, '2026-03-01', '2026-03-03');
+
+    $scope = UnitOwnerScope::forOwner($owner);
+
+    expect($scope->roomIds())->toBe([])
+        ->and($scope->nights()->count())->toBe(0);
 });

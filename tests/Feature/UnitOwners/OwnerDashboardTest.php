@@ -28,7 +28,7 @@ test('the property dashboard shows only the linked unit owner’s ownerships, cu
             ->where('ownerName', 'Linked Unit Owner')
             ->where('propertyCode', $property->code)
             ->where('showAmounts', false)
-            ->where('stats.amountThisMonth', null)
+            ->missing('stats.amountThisMonth')
             ->has('upcoming', 0)
             ->has('units', 3)
             ->where('units.0.roomId', $current->id)

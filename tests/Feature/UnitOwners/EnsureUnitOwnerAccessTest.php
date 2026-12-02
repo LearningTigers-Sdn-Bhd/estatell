@@ -2,6 +2,7 @@
 
 use App\Features\UnitOwners;
 use App\Models\Partner;
+use App\Models\UnitOwnerUser;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Laravel\Pennant\Feature;
@@ -59,4 +60,13 @@ test('a link at one property does not open another property', function () {
 
 test('a user cannot be two kinds at once', function () {
     expect(fn () => User::factory()->unitOwner()->companyUser()->create())->toThrow(QueryException::class);
+});
+
+test('a link whose unit owner belongs to another property gets a 404', function () {
+    $other = unitOwnerProperty();
+    $foreignOwner = makeUnitOwner($other);
+    $user = User::factory()->unitOwner()->create();
+    UnitOwnerUser::factory()->for($foreignOwner)->state(['property_id' => $this->property->id, 'user_id' => $user->id])->create();
+
+    $this->actingAs($user)->get(($this->url)())->assertNotFound();
 });

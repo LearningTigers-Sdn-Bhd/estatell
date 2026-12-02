@@ -2,6 +2,7 @@
 
 namespace App\Services\UnitOwners;
 
+use App\Enums\SellUnit;
 use App\Enums\UnitStatus;
 use App\Models\RoomOwnerContract;
 use App\Models\UnitOwner;
@@ -66,7 +67,11 @@ class UnitOwnerScope
         return $this->contracts ??= RoomOwnerContract::query()
             ->where('property_id', $this->owner->property_id)
             ->where('unit_owner_id', $this->owner->id)
-            ->with('room.roomType')
+            ->whereHas('room.roomType', fn ($types) => $types->where('sell_unit', SellUnit::Room->value))
+            ->with([
+                'room:id,property_id,room_type_id,number,archived_at',
+                'room.roomType:id,property_id,name,sell_unit',
+            ])
             ->orderBy('starts_on')
             ->orderBy('id')
             ->get();
@@ -103,7 +108,8 @@ class UnitOwnerScope
                 ->whereColumn('unit_nights.date', '>=', 'room_owner_contracts.starts_on')
                 ->where(fn ($ends) => $ends->whereNull('room_owner_contracts.ends_on')->orWhereColumn('unit_nights.date', '<=', 'room_owner_contracts.ends_on')))
             ->where('reservation_units.property_id', $this->owner->property_id)
-            ->whereIn('reservation_units.status', self::VISIBLE_STATUSES);
+            ->whereIn('reservation_units.status', self::VISIBLE_STATUSES)
+            ->whereIn('unit_nights.room_id', $this->roomIdsSoldAsRoom());
     }
 
     /**
@@ -120,8 +126,21 @@ class UnitOwnerScope
                 ->whereColumn('room_blocks.ends_on', '>=', 'room_owner_contracts.starts_on')
                 ->where(fn ($ends) => $ends->whereNull('room_owner_contracts.ends_on')->orWhereColumn('room_blocks.starts_on', '<=', 'room_owner_contracts.ends_on')))
             ->where('room_blocks.property_id', $this->owner->property_id)
+            ->whereIn('room_blocks.room_id', $this->roomIdsSoldAsRoom())
             ->whereNull('room_blocks.bed_id')
             ->whereNull('room_blocks.completed_at');
+    }
+
+    /**
+     * Subquery of the rooms whose room type sells the whole room. Bed room types are never shown to an owner.
+     */
+    private function roomIdsSoldAsRoom(): Builder
+    {
+        return DB::table('rooms')
+            ->join('room_types', 'room_types.id', '=', 'rooms.room_type_id')
+            ->where('rooms.property_id', $this->owner->property_id)
+            ->where('room_types.sell_unit', SellUnit::Room->value)
+            ->select('rooms.id');
     }
 
     /**

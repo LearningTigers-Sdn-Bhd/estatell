@@ -159,15 +159,15 @@ Guest self check-in on the guest's own phone. Docs: [Concierge page](30-concierg
 
 ### 36 Unit owners
 
-Planned on 2026-12-02. One operator, many strata units with different owners in one building; each owner sees only their own units. Built by parallel streams, see the [build plan](36-unit-owners/05-build-plan.md). Docs: [Unit owners](36-unit-owners/01-overview.md).
+Built on 2026-12-02 (isolation review pending). One operator, many strata units with different owners in one building; each owner sees only their own units. Built by parallel streams, see the [build plan](36-unit-owners/05-build-plan.md). Docs: [Unit owners](36-unit-owners/01-overview.md).
 
 - [x] `docs(unit-owners): plan unit owners and the owner portal`
-- [ ] `feat(unit-owners): add unit owners, ownership dates and the owner scope` — the fifth user kind, `unit_owners`, `unit_owner_users`, `room_owner_contracts` with the no-overlap constraint, `property_settings.unit_owner_show_amounts`, the `UnitOwners` flag and its admin switch, the `unit-owners` and `unit-owner` middleware, `UnitOwnerScope`, route files, Data class shapes. Docs: [Data model](36-unit-owners/02-data-model.md).
-- [ ] `feat(unit-owners): add the Settings Unit owners page` — owners, units, ownership dates, portal login, the amounts switch. Needs: the item above. Docs: [Staff pages](36-unit-owners/03-staff-pages.md).
-- [ ] `feat(unit-owners): add the owner portal shell and dashboard` — `/owner`, invitations, `owner.show`, layout and navigation. Needs: the foundation item. Docs: [Owner portal](36-unit-owners/04-owner-portal.md).
-- [ ] `feat(unit-owners): add the owner calendar and bookings` — `OwnerCalendar`, `OwnerStays`, two pages and the isolation tests. Needs: the foundation item.
-- [ ] `feat(unit-owners): add the owner summary` — `OwnerSummary`, `OwnerDashboardStats`, the summary page. Needs: the foundation item.
-- [ ] `feat(unit-owners): open the owner portal at sign-in and refuse mixed accounts` — sign-in landing, cross-kind refusals, no-leak tests. Needs: the foundation item.
+- [x] `feat(unit-owners): add unit owners, ownership dates and the owner scope` — the fifth user kind, `unit_owners`, `unit_owner_users`, `room_owner_contracts` with the no-overlap constraint, `property_settings.unit_owner_show_amounts`, the `UnitOwners` flag and its admin switch, the `unit-owners` and `unit-owner` middleware, `UnitOwnerScope`, route files, Data class shapes. Docs: [Data model](36-unit-owners/02-data-model.md).
+- [x] `feat(unit-owners): add the Settings Unit owners page` — owners, units, ownership dates, portal login, the amounts switch. Needs: the item above. Docs: [Staff pages](36-unit-owners/03-staff-pages.md).
+- [x] `feat(unit-owners): add the owner portal shell and dashboard` — `/owner`, invitations, `owner.show`, layout and navigation. Needs: the foundation item. Docs: [Owner portal](36-unit-owners/04-owner-portal.md).
+- [x] `feat(unit-owners): add the owner calendar and bookings` — `OwnerCalendar`, `OwnerStays`, two pages and the isolation tests. Needs: the foundation item.
+- [x] `feat(unit-owners): add the owner summary` — `OwnerSummary`, `OwnerDashboardStats`, the summary page. Needs: the foundation item.
+- [x] `feat(unit-owners): open the owner portal at sign-in and refuse mixed accounts` — sign-in landing, cross-kind refusals, no-leak tests. Needs: the foundation item.
 
 ### 33 Facilities
 

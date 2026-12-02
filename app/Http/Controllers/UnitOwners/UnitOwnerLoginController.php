@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\UnitOwners;
 
 use App\Actions\UnitOwners\ResendUnitOwnerLinkInvitation;
+use App\Actions\UnitOwners\ResetUnitOwnerTemporaryPassword;
 use App\Data\Staff\TemporaryPasswordMessageData;
 use App\Data\Staff\TemporaryPasswordSlipData;
 use App\Http\Controllers\Controller;
@@ -26,9 +27,18 @@ class UnitOwnerLoginController extends Controller
         return to_route('settings.unit-owners.index', ['property' => $property]);
     }
 
-    public function reset(Request $request, Property $property, UnitOwner $unitOwner): RedirectResponse
+    public function reset(Request $request, Property $property, UnitOwner $unitOwner, ResetUnitOwnerTemporaryPassword $resetPassword): RedirectResponse
     {
-        Inertia::flash('toast', ['type' => 'error', 'message' => __('Password reset is unavailable for this unit owner login.')]);
+        if ($resetPassword($request->user(), $unitOwner)) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('New temp password made. Use Copy message to share it.')]);
+            $request->session()->put('new_unit_owner_login', [
+                'link_id' => $unitOwner->openLink()->value('id'),
+                'staff_id' => $request->user()->id,
+                'expires_at' => now()->addMinutes(5)->getTimestamp(),
+            ]);
+        } else {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('The temp password cannot be reset. The login already has its own password, or it also works at another property.')]);
+        }
 
         return to_route('settings.unit-owners.index', ['property' => $property]);
     }

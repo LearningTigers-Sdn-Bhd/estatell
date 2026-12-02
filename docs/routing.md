@@ -231,13 +231,16 @@ import { timeline } from '@/routes/front-desk';
 
 Unit owner logins use `/owner`, not `/p/{code}`. The full table, with names and middleware, is in [Owner portal](36-unit-owners/04-owner-portal.md#routes).
 
-| URL                          | Name             |
-| ---------------------------- | ---------------- |
-| `GET /owner`                 | `owner.index`    |
-| `GET /owner/{code}`          | `owner.show`     |
-| `GET /owner/{code}/calendar` | `owner.calendar` |
-| `GET /owner/{code}/bookings` | `owner.bookings` |
-| `GET /owner/{code}/summary`  | `owner.summary`  |
+| URL                                   | Name                  |
+| ------------------------------------- | --------------------- |
+| `GET /owner`                          | `owner.index`         |
+| `POST /owner/links/{link}/accept`     | `owner.links.accept`  |
+| `POST /owner/links/{link}/decline`    | `owner.links.decline` |
+| `GET /owner/{code}`                   | `owner.show`          |
+| `GET /owner/{code}/logo`              | `owner.logo`          |
+| `GET /owner/{code}/calendar`          | `owner.calendar`      |
+| `GET /owner/{code}/bookings`          | `owner.bookings`      |
+| `GET /owner/{code}/summary`           | `owner.summary`       |
 
 Staff set unit owners up under `/p/{code}/settings/unit-owners` (`settings.unit-owners.*`, see [Staff pages](36-unit-owners/03-staff-pages.md#routes)).
 

@@ -22,7 +22,7 @@ class UnitOwnerUserFactory extends Factory
     {
         return [
             'unit_owner_id' => UnitOwner::factory(),
-            'property_id' => fn (array $attributes): int => UnitOwner::query()->findOrFail($attributes['unit_owner_id'])->property_id,
+            'property_id' => fn (array $attributes): int => (int) UnitOwner::query()->whereKey($attributes['unit_owner_id'])->value('property_id'),
             'user_id' => User::factory()->unitOwner(),
             'status' => UnitOwnerLinkStatus::Active,
             'accepted_at' => now(),

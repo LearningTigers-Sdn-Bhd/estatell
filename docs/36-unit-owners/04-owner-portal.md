@@ -159,7 +159,7 @@ In `tests/Feature/UnitOwners/`. Isolation tests are the most important:
 - The response never contains a guest name, phone, email, reservation code or note. Assert on the raw Inertia props.
 - Amounts are null and absent from the props while the setting is off, and equal `unit_nights.amount` sums while on. Tax never appears.
 - Cancelled and No-show units are not shown. Unassigned units are not shown. Bed room types are not shown.
-- A revoked link, an archived owner, a Suspended or not Live property, a feature turned off, a deactivated user: each answers 404 at once.
+- A revoked link, an archived owner, a Suspended or not Live property, a feature turned off: each answers 404 at once. A deactivated user is signed out and sent to the sign-in page by the global logout middleware, as for every other account kind.
 - A staff user, a partner, an admin and a company user get 404 on `/owner`. A unit owner gets 404 on `/p/{code}/...` and `/portal`.
 - A Pending link cannot open the property pages. Accept makes them work. Another user's link id answers 404.
 - Query count of each page stays flat as units and bookings grow (lazy loading prevented).

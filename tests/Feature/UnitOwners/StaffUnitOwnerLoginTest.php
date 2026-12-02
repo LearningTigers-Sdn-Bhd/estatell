@@ -176,3 +176,24 @@ test('an archived unit owner refuses a login change and keeps the record intact'
         ->and($unitOwner->links()->exists())->toBeFalse()
         ->and(Activity::forSubject($unitOwner)->exists())->toBeFalse();
 });
+
+test('reset makes a new temp password for an unused login, logs it without the password, and refuses a used login', function () {
+    $this->post($this->url, ['name' => 'Maple Suites', 'login_email' => 'maple@example.com'])->assertRedirect($this->url);
+    $unitOwner = $this->property->unitOwners()->sole();
+    $user = $unitOwner->openLink()->sole()->user;
+    $old = $user->temporary_password;
+
+    $this->post("$this->url/$unitOwner->id/login/reset")->assertRedirect($this->url);
+
+    $user->refresh();
+    expect($user->temporary_password)->not->toBe($old)
+        ->and(Hash::check($user->temporary_password, $user->password))->toBeTrue();
+    $this->postJson("$this->url/$unitOwner->id/login/message")->assertOk()->assertJsonPath('count', 1);
+
+    $log = Activity::query()->where('event', 'unit-owner.temp-password-reset')->sole();
+    expect($log->properties->toJson())->not->toContain($user->temporary_password);
+
+    $user->forceFill(['must_change_password' => false])->save();
+    $this->post("$this->url/$unitOwner->id/login/reset")->assertRedirect($this->url);
+    expect(Activity::query()->where('event', 'unit-owner.temp-password-reset')->count())->toBe(1);
+});
