@@ -71,6 +71,9 @@ import { TimelineDatesDialog } from './timeline-dates-dialog';
 import { TimelineMoveDialog } from './timeline-move-dialog';
 import { TimelineMoveStayDialog } from './timeline-move-stay-dialog';
 import { unassignedLanes } from './unassigned-lane';
+import { UnblockDialog } from './unblock-dialog';
+import { useUnblockPick } from './use-unblock-pick';
+import type { UnblockOutline } from './use-unblock-pick';
 import { useEdgeDrag } from './use-edge-drag';
 import { lockToVerticalAxis, useTimelineDrag } from './use-timeline-drag';
 
@@ -121,7 +124,8 @@ const SIZES = {
  * the bar positions, the footer counts and the rate row are all worked out here from the loaded props. A stay bar can
  * be dragged to another room or bed: rows that cannot take it are greyed out, the drop shows where the unit goes, and
  * a confirm Dialog saves it. Dragging the edge of a bar changes the arrival or the departure the same way. A click on
- * an empty cell, or a drag along empty cells of a row, picks nights and opens the cell menu for them.
+ * an empty cell, or a drag along empty cells of a row, picks nights and opens the cell menu for them. A click or drag on
+ * a block bar unblocks it, after a confirm Dialog.
  */
 export function StayViewTimeline({
     gridRef,
@@ -470,6 +474,17 @@ export function StayViewTimeline({
             ),
         [rows, GROUP_HEIGHT, ROW_HEIGHT],
     );
+    const unblock = useUnblockPick({
+        enabled: canBlockRooms,
+        rows,
+        rowHeights,
+        rowIndexOf,
+        dates,
+        blocks,
+        rooms: visible.rooms,
+        today: window.today,
+        columnWidth: COLUMN_WIDTH,
+    });
     const pickRoomOf = (index: number): Room | null => {
         const row = rows[index];
 
@@ -876,6 +891,25 @@ export function StayViewTimeline({
                                         reason={block?.reasonLabel ?? 'Blocked'}
                                         labelWidth={labelWidth}
                                         columnWidth={columnWidth}
+                                        dragging={unblock.dragging}
+                                        pick={
+                                            unblock.enabled && block
+                                                ? {
+                                                      onPress: (event) =>
+                                                          unblock.press(
+                                                              block,
+                                                              bar,
+                                                              event,
+                                                          ),
+                                                      onMove: unblock.move,
+                                                      onRelease:
+                                                          unblock.release,
+                                                      onCancel: unblock.cancel,
+                                                      onTap: () =>
+                                                          unblock.tap(block),
+                                                  }
+                                                : undefined
+                                        }
                                     />
                                 ))}
                             {bars.stayBars
@@ -919,6 +953,25 @@ export function StayViewTimeline({
                                         canViewReservations={
                                             canViewReservations
                                         }
+                                    />
+                                ))}
+                            {unblock.outlines
+                                .filter((outline) => outline.rowKey === row.key)
+                                .map((outline) => (
+                                    <UnblockOutlineBox
+                                        key={`${outline.rowKey}|${outline.firstNight}`}
+                                        outline={outline}
+                                        label={
+                                            unblock.outlines[0] === outline
+                                                ? unblockLabel(
+                                                      unblock.label,
+                                                      visible.rooms,
+                                                  )
+                                                : null
+                                        }
+                                        dates={dates}
+                                        labelWidth={labelWidth}
+                                        columnWidth={columnWidth}
                                     />
                                 ))}
                         </>
@@ -1034,6 +1087,12 @@ export function StayViewTimeline({
                 canOverrideRestrictions={canOverrideRestrictions}
                 onClose={timelineDrag.closeStayMove}
             />
+            <UnblockDialog
+                request={unblock.request}
+                rooms={visible.rooms}
+                today={window.today}
+                onClose={unblock.close}
+            />
             <TimelineDatesDialog
                 change={edgeDrag.change}
                 currency={currency}
@@ -1091,6 +1150,74 @@ function PickOutline({
                 </span>
             )}
             {children}
+        </div>
+    );
+}
+
+/** The label on the first Unblock outline: "203 · Unblock 29 – 31 Oct · 2 nights", or "Unblock 3 blocks". */
+function unblockLabel(
+    request: ReturnType<typeof useUnblockPick>['label'],
+    rooms: Room[],
+): string | null {
+    if (request === null) {
+        return null;
+    }
+
+    if (request.kind === 'many') {
+        return `Unblock ${request.blocks.length} blocks`;
+    }
+
+    const row =
+        request.block.bedId === null
+            ? rooms.find((room) => room.roomId === request.block.roomId)
+            : rooms.find((room) => room.bedId === request.block.bedId);
+
+    if (!row) {
+        return null;
+    }
+
+    // A whole-room block on a dorm is named by its room, not by the bed row it was found on.
+    const place = request.block.bedId === null ? { ...row, bedId: null } : row;
+    const label = pickLabel([place], {
+        rowKeys: [row.key],
+        ...request.nights,
+    });
+    const name = place.bedId === null ? place.roomNumber : placeLabel(place);
+
+    return `${name} · Unblock ${label.slice(name.length + 3)}`;
+}
+
+/** A dashed outline of nights to unblock in one row, drawn over the block bar, with the label on the first one. */
+function UnblockOutlineBox({
+    outline,
+    label,
+    dates,
+    labelWidth,
+    columnWidth,
+}: {
+    outline: UnblockOutline;
+    label: string | null;
+    dates: string[];
+    labelWidth: number;
+    columnWidth: number;
+}) {
+    const bar = projectBars([{ id: 'unblock', ...outline }], dates)[0];
+
+    if (!bar) {
+        return null;
+    }
+
+    return (
+        <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-1 rounded-sm border-2 border-dashed border-ring bg-ring/10"
+            style={barBox(bar, labelWidth, columnWidth)}
+        >
+            {label && (
+                <span className="absolute top-1/2 left-1 -translate-y-1/2 rounded-sm bg-background px-1 text-xs whitespace-nowrap shadow-sm">
+                    {label}
+                </span>
+            )}
         </div>
     );
 }

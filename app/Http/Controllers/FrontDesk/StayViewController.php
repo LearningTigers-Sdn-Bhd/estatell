@@ -49,7 +49,7 @@ class StayViewController extends Controller
             'rooms' => $query->rows($property, $from),
             'stays' => $query->stays($property, $from, $to),
             'dayUses' => $query->dayUses($property, $from, $to),
-            'blocks' => $query->blocks($property, $from, $to),
+            'blocks' => $query->blocks($property, $from, $to, withNotes: $request->user()->can(PermissionEnum::RoomsBlock->value)),
             'rates' => $query->rates($property, $from, $to),
             'facilities' => $hasFacilities ? $facilities->rows($property, $from, $to) : null,
             'facilityCells' => $hasFacilities ? $facilities->cells($property, $from, $to) : [],

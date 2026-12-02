@@ -173,7 +173,7 @@ A unit can have no room: auto-assign is off, nothing was free when it was booked
 
 ## Cursor modes
 
-> **Decided 2026-12-02, changed the same day:** there are no Book and Block modes. A drag along empty cells in the normal cursor picks nights and opens `CellActions`, so no mode buttons are needed for booking or blocking. How Unblock starts (a mode, or a drag along a block bar) is decided with its build step.
+> **Decided 2026-12-02, changed the same day:** there are no cursor modes and no toolbar toggle. A click or drag on empty cells picks nights and opens `CellActions` ([Pick nights](#pick-nights)); a click or drag on a block bar unblocks it ([Unblock](#unblock)).
 
 ### Pick nights
 
@@ -202,19 +202,36 @@ D1 Bed 2   │░░░░░░░░░░░░░░░░░░░░░░
 
 ### Unblock
 
+> **Built** (decided 2026-12-02): a gesture on a block bar, with no mode.
+
 ```
-            Mon 26  Tue 27  Wed 28  Thu 29  Fri 30
-203 Deluxe │░░░░░░░░ Maintenance ░░░░░░░░░░░░░░░│       drag over Thu 29 – Fri 30
-                            ┌ Unblock 203 ──────────────────┐
-                            │ Maintenance · 26 – 30 Oct     │
-                            │ Unblock Thu 29 – Fri 30       │
-                            │ The block will end on Wed 28. │
-                            │            [Cancel] [Unblock] │
-                            └───────────────────────────────┘
+            Mon 26  Tue 27  Wed 28  Thu 29  Fri 30  Sat 31
+203 Deluxe │░░░░░░░░░ Maintenance ░░░░░░░░░░░░░░░░░░░░░░│       drag Thu 29 → Fri 30 (today Tue 27)
+                            ┌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┐
+                            └ 203 · Unblock 29 – 31 Oct · 2 nights
+
+┌ Unblock Room 203? ────────────────────────────────────┐
+│ Maintenance · Mon 26 Oct – Fri 30 Oct (5 nights).     │
+│ Unblock Thu 29 Oct – Fri 30 Oct (2 nights).           │
+│ Left: Mon 26 Oct – Wed 28 Oct (3 nights).             │
+│ The block will end on Wed 28 Oct.                     │
+│                           [Keep blocked] [Unblock]    │
+└───────────────────────────────────────────────────────┘
 ```
 
-- Press on a block bar and drag along it. The pick stays inside that block and stops at `window.today`.
-- On release a confirm Dialog opens. It names the block, the nights to unblock and what is left. Nothing saves until **Unblock**.
+| Gesture on a block bar          | Picks                                                                                        | Then                                    |
+| ------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Click (a touch tap)             | The whole block from today, or from its first night when that is later                       | The confirm Dialog                      |
+| Drag along it (mouse)           | The nights dragged over, inside that block, from today on                                    | The confirm Dialog, or the middle toast |
+| Drag down or up over other bars | Every open block on those rows that shares a night with the box, each once, whole from today | One confirm Dialog for all of them      |
+
+- Needs `rooms.block`. Without it the bar keeps only its hover card. The hover card stays closed during a drag.
+- A drag keeps to the pressed block while the box is one row, or while the rows hold only that block (a whole-room block on the bed rows of a dorm). It stops at `window.today`. A drag to the edge of the loaded dates takes the rest of the block that way, so a block that runs past the window can be unblocked to its end.
+- A dashed outline over the bar shows the nights, with a label "{room or bed} · Unblock {first night} – {last night + 1} · {n} nights", or "Unblock {n} blocks".
+- The confirm Dialog (an AlertDialog, like the [Room blocks page](../05-rooms/04-room-blocks-and-statuses.md#ui)) names the block, the nights to unblock and what is left. Nothing saves until **Unblock**. **Keep blocked** closes it. The Unblock button is destructive when a block ends or is deleted.
+- Ending a whole-room block asks how the room was left, **Dirty** (default) or **Clean**, as the Room blocks page's End does. A bed block asks nothing.
+
+One block (`unblockPlan()`). A block has started when its first night is today or earlier.
 
 | Pick                                            | Block not started                                                          | Block started                                                  |
 | ----------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -224,8 +241,12 @@ D1 Bed 2   │░░░░░░░░░░░░░░░░░░░░░░
 | The first night to an earlier night (the start) | `UpdateRoomBlock`: later start                                             | Not possible: the start is past                                |
 | Nights in the middle                            | Toast "Unblock the start or the end of a block, not the middle." No Dialog | The same toast                                                 |
 
-- These are the routes the [Room blocks page](../05-rooms/04-room-blocks-and-statuses.md#ui) uses (`front-desk.room-blocks.update`, `.end`, `.destroy`). A refusal shows as a toast and the grid reloads. On success the props `stays`, `blocks` and `rooms` reload.
-- Splitting a block in two is out of scope for now.
+- `UpdateRoomBlock` gets the block's reason and notes back unchanged, so `BlockData` carries `notes`.
+
+Several blocks (`bulkUnblockPlan()`): each is unblocked whole, from today. Started blocks end through `front-desk.room-blocks.bulk-end` (one Clean or Dirty for the whole rooms), then the rest are deleted through `.bulk-cancel`. The box's columns only choose which blocks; they do not trim nights, because each block would need its own dates.
+
+- These are the routes the [Room blocks page](../05-rooms/04-room-blocks-and-statuses.md#ui) uses (`front-desk.room-blocks.update`, `.end`, `.destroy`, `.bulk-end`, `.bulk-cancel`). Each redirects back with a toast, which reloads the grid; a refusal is that toast.
+- Splitting a block in two, and trimming the nights of several blocks at once, are out of scope for now.
 
 ## Window edge
 
@@ -252,8 +273,9 @@ resources/js/components/pms/stay-view/
 ├── cell-actions.tsx         openBooking(), the CellActions menu (PickMenu) and the Block room Dialog
 ├── pick-nights.ts           pickLimit(), rowIndexAt(), pickNights() (a box; stops at taken nights and the date limit), pickActions(), pickLabel(); tested
 ├── pick-cell.tsx            an empty room or bed cell: mouse press, drag with pointer capture, release; touch tap
-├── cursor-mode.ts           unblockPlan(); tested (planned)
-└── unblock-dialog.tsx       the confirm Dialog for Unblock (planned)
+├── unblock-plan.ts          unblockSpan(), unblockNights(), unblockPlan(), blocksInBox(), bulkUnblockPlan(); tested
+├── use-unblock-pick.ts      press, drag, release and tap on a block bar; the outlines; the Dialog's request
+└── unblock-dialog.tsx       the confirm Dialog for Unblock
 
 resources/js/components/pms/room-block-form.tsx  the block form, shared with the Room blocks page
 
@@ -271,7 +293,7 @@ UnitActionPreview::moveStay()                  the read-only preview (UnitMoveSt
 - Browser unit tests (`vp test`): `isCellBookable()` with only `rooms.block`, with neither permission, and `cellActions()` (which actions a cell offers), `drop-target.ts` (half-cell snap, business date stop, in-house rules, Confirmed starts on the first movable night), `resize-target.ts` (handles, clamp rules, `clampShift()`) and `packUnassigned()`.
 - Browser unit tests (`pick-nights.test.ts`): the date limit per permission, the row under the pointer from row heights, a box that stops at the first night taken in any row and at the first row whose pressed night is taken, Block room for one row or whole rooms only, the label counts, and `pickNights()` (drag right and left, one-night click, stops at a taken night, the date limit and the loaded dates, no pick from a taken or early night).
 - Pest (`BookingPrefillTest`): rooms give a line each and beds of one room type share a line; foreign, archived and dorm rooms are left out; at most 20 lines; a good `departure` prefills the form; one on or before the arrival, more than 365 nights after it, not a date, or without a good arrival is ignored.
-- Planned: `unblockPlan()` (each row of the Unblock table).
+- Browser unit tests (`unblock-plan.test.ts`): the nights to unblock start today or at a later first night; a drag stays inside its block and a drag to the window edge takes the rest; each row of the one-block table; the middle; a box takes each open block on its rows once; several blocks end or are cancelled by whether they started.
 
 ## Build order
 
@@ -281,6 +303,6 @@ UnitActionPreview::moveStay()                  the read-only preview (UnitMoveSt
 4. Drag edges to change dates.
 5. Sideways and diagonal drag.
 6. Pick nights with a drag in the normal cursor.
-7. Unblock mode (planned).
+7. Unblock from a block bar.
 
 The no-fee rule before arrival lands first, on its own, because it also changes Change dates on the reservation page.

@@ -6642,6 +6642,7 @@ firstNight: string,
 lastNight: string,
 reason: string,
 reasonLabel: string,
+notes: string | null,
 };
 export type DateRateData = {
 date: string,
