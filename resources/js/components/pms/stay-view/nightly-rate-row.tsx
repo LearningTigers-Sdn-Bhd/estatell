@@ -223,53 +223,52 @@ export function NightlyRateHoverCard({
                     />
                 )}
             </HoverCardTrigger>
-            <HoverCardContent className="flex w-60 flex-col gap-2">
-                <div className="flex flex-col">
+            <HoverCardContent className="flex w-64 flex-col gap-2 p-2">
+                <div className="flex flex-col px-2 pt-1">
                     <span className="text-sm font-medium">{roomTypeName}</span>
                     <span className="text-xs text-muted-foreground">
                         {dayLabel(date)}
                         {currency ? ` · ${currency.code}` : ''}
                     </span>
                 </div>
-                <ul
-                    className={cn(
-                        'flex flex-col text-sm tabular-nums',
-                        onEditPlan ? '-mx-2' : 'gap-1',
-                    )}
-                >
-                    {plans.map((plan) => (
-                        <li key={plan.id}>
-                            {onEditPlan ? (
-                                <button
-                                    type="button"
-                                    aria-label={`Edit the ${plan.name} rate of ${roomTypeName} on ${dayLabel(date)}`}
-                                    className="group/plan flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
-                                    onClick={() => onEditPlan(plan.id)}
-                                >
-                                    <PlanPrice
-                                        plan={plan}
-                                        chosen={plan.id === chosenPlanId}
-                                        currency={currency}
-                                    />
-                                    <Pencil
-                                        aria-hidden
-                                        className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover/plan:opacity-100 group-focus-visible/plan:opacity-100"
-                                    />
-                                </button>
-                            ) : (
-                                <span className="flex items-center justify-between gap-3">
-                                    <PlanPrice
-                                        plan={plan}
-                                        chosen={plan.id === chosenPlanId}
-                                        currency={currency}
-                                    />
-                                </span>
-                            )}
-                        </li>
-                    ))}
+                <ul className="flex flex-col text-sm tabular-nums">
+                    {plans.map((plan) => {
+                        const chosen = plan.id === chosenPlanId;
+
+                        return (
+                            <li key={plan.id}>
+                                {onEditPlan ? (
+                                    <button
+                                        type="button"
+                                        aria-label={`Edit the ${plan.name} rate of ${roomTypeName} on ${dayLabel(date)}`}
+                                        className="group/plan flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                                        onClick={() => onEditPlan(plan.id)}
+                                    >
+                                        <PlanPrice
+                                            plan={plan}
+                                            chosen={chosen}
+                                            currency={currency}
+                                        />
+                                        <Pencil
+                                            aria-hidden
+                                            className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/plan:opacity-100 group-focus-visible/plan:opacity-100"
+                                        />
+                                    </button>
+                                ) : (
+                                    <span className="flex h-7 items-center gap-2 px-2">
+                                        <PlanPrice
+                                            plan={plan}
+                                            chosen={chosen}
+                                            currency={currency}
+                                        />
+                                    </span>
+                                )}
+                            </li>
+                        );
+                    })}
                 </ul>
                 {onEditPlan && (
-                    <p className="border-t pt-2 text-xs text-muted-foreground">
+                    <p className="border-t px-2 pt-2 pb-1 text-xs text-muted-foreground">
                         Click a plan to edit its rate.
                     </p>
                 )}
@@ -278,7 +277,10 @@ export function NightlyRateHoverCard({
     );
 }
 
-/** One plan's name and price in the hover card. A derived plan shows a link icon: its price follows another plan. */
+/**
+ * One plan's name and price in the hover card. The plan the rate row shows has a dot, and a derived plan has a link
+ * icon after its name: its price follows another plan.
+ */
 function PlanPrice({
     plan,
     chosen,
@@ -291,21 +293,28 @@ function PlanPrice({
     return (
         <>
             <span
+                aria-hidden
                 className={cn(
-                    'min-w-0 flex-1 truncate',
-                    chosen && 'font-medium',
+                    'size-1.5 shrink-0 rounded-full',
+                    chosen ? 'bg-primary' : 'bg-transparent',
                 )}
-            >
-                {plan.name}
+            />
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                <span className={cn('truncate', chosen && 'font-medium')}>
+                    {plan.name}
+                </span>
+                {chosen && <span className="sr-only"> (shown)</span>}
+                {plan.derived && (
+                    <Link2
+                        aria-label="Follows another plan"
+                        className="size-3.5 shrink-0 text-muted-foreground"
+                    />
+                )}
             </span>
-            {plan.derived && (
-                <Link2
-                    aria-label="Follows another plan"
-                    className="size-3 shrink-0 text-muted-foreground"
-                />
-            )}
             <span
                 className={cn(
+                    'shrink-0 text-right',
+                    chosen && 'font-medium',
                     plan.day?.closed && 'text-muted-foreground line-through',
                 )}
             >
