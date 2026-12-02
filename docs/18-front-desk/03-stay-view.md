@@ -388,12 +388,12 @@ The server sends compact, normalized data. The browser derives everything it sho
 
 ## Liveness
 
-| Mechanism         | When                                                    | How                                                                                                               |
-| ----------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Version polling   | Every 15 seconds while the tab is visible               | `useHttp` GET `stay-view/version?from=…&to=…`. If the hash changed, partial reload of `stays`, `blocks`, `rooms`. |
-| After an Action   | Block, room status change from the Sheet or card        | The Action redirects back; partial reload of `stays`, `blocks`, `rooms`                                           |
-| Optimistic update | Quick changes (mark room clean, do-not-disturb)         | Inertia 3 optimistic update, rolled back if the server rejects                                                    |
-| Conflict          | Two staff assign the same room or bed on the same night | Database constraint rejects; `toast` "Bed A1 was just taken"; partial reload                                      |
+| Mechanism         | When                                                          | How                                                                                                               |
+| ----------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Version polling   | Planned, not built. Every 15 seconds while the tab is visible | `useHttp` GET `stay-view/version?from=…&to=…`. If the hash changed, partial reload of `stays`, `blocks`, `rooms`. |
+| After an Action   | Block, room status change from the Sheet or card              | The Action redirects back; partial reload of `stays`, `blocks`, `rooms`                                           |
+| Optimistic update | Quick changes (mark room clean, do-not-disturb)               | Inertia 3 optimistic update, rolled back if the server rejects                                                    |
+| Conflict          | Two staff assign the same room or bed on the same night       | Database constraint rejects; `toast` "Bed A1 was just taken"; partial reload                                      |
 
 Future, only if 15-second polling is not enough: a `StayViewChanged` broadcast per property channel that triggers the same partial reload. Needs Laravel Reverb and Echo (new dependencies).
 
