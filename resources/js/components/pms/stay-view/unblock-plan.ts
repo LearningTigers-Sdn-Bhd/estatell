@@ -23,6 +23,68 @@ function dayBefore(date: string): string {
     return previous.toISOString().slice(0, 10);
 }
 
+function format(date: string, options: Intl.DateTimeFormatOptions): string {
+    return new Intl.DateTimeFormat('en-GB', {
+        ...options,
+        timeZone: 'UTC',
+    }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/**
+ * Nights as a person reads them, both ends included, in the app's `en-GB` dates: "7 – 11 Dec", "30 Nov – 2 Dec" or
+ * "7 Dec". With `weekday`: "Mon 7 – Thu 10 Dec".
+ */
+export function nightsRange(
+    { firstNight, lastNight }: NightSpan,
+    weekday = false,
+): string {
+    const day = weekday
+        ? ({ weekday: 'short', day: 'numeric' } as const)
+        : ({ day: 'numeric' } as const);
+    const last = format(lastNight, { ...day, month: 'short' });
+
+    if (firstNight === lastNight) {
+        return last;
+    }
+
+    const sameMonth = firstNight.slice(0, 7) === lastNight.slice(0, 7);
+
+    return `${format(firstNight, sameMonth ? day : { ...day, month: 'short' })} – ${last}`;
+}
+
+/** How many nights a span holds, both ends included. */
+export function nightsIn({ firstNight, lastNight }: NightSpan): number {
+    return (
+        Math.round(
+            (Date.parse(`${lastNight}T00:00:00Z`) -
+                Date.parse(`${firstNight}T00:00:00Z`)) /
+                86_400_000,
+        ) + 1
+    );
+}
+
+/**
+ * The nights a block keeps after an Unblock, or null when none are left (a cancel, or an end on its first night).
+ */
+export function nightsLeft(
+    block: Block,
+    plan: UnblockPlan,
+    today: string,
+): NightSpan | null {
+    switch (plan.kind) {
+        case 'end-earlier':
+            return { firstNight: block.firstNight, lastNight: plan.endsOn };
+        case 'start-later':
+            return { firstNight: plan.startsOn, lastNight: block.lastNight };
+        case 'end':
+            return block.firstNight < today
+                ? { firstNight: block.firstNight, lastNight: dayBefore(today) }
+                : null;
+        default:
+            return null;
+    }
+}
+
 /** Whether a block has begun: its first night is today or earlier. A begun block ends; one not begun is cancelled. */
 export function hasStarted(block: Block, today: string): boolean {
     return block.firstNight <= today;

@@ -72,6 +72,7 @@ import { TimelineMoveDialog } from './timeline-move-dialog';
 import { TimelineMoveStayDialog } from './timeline-move-stay-dialog';
 import { unassignedLanes } from './unassigned-lane';
 import { UnblockDialog } from './unblock-dialog';
+import { nightsIn, nightsRange } from './unblock-plan';
 import { useUnblockPick } from './use-unblock-pick';
 import type { UnblockOutline } from './use-unblock-pick';
 import { useEdgeDrag } from './use-edge-drag';
@@ -1154,7 +1155,10 @@ function PickOutline({
     );
 }
 
-/** The label on the first Unblock outline: "203 · Unblock 29 – 31 Oct · 2 nights", or "Unblock 3 blocks". */
+/**
+ * The label on the first Unblock outline: "203 · Unblock 29 – 30 Oct · 2 nights" (both nights included, as the Unblock
+ * Dialog and the Room blocks page read a block), or "Unblock 3 blocks".
+ */
 function unblockLabel(
     request: ReturnType<typeof useUnblockPick>['label'],
     rooms: Room[],
@@ -1178,13 +1182,10 @@ function unblockLabel(
 
     // A whole-room block on a dorm is named by its room, not by the bed row it was found on.
     const place = request.block.bedId === null ? { ...row, bedId: null } : row;
-    const label = pickLabel([place], {
-        rowKeys: [row.key],
-        ...request.nights,
-    });
     const name = place.bedId === null ? place.roomNumber : placeLabel(place);
+    const nights = nightsIn(request.nights);
 
-    return `${name} · Unblock ${label.slice(name.length + 3)}`;
+    return `${name} · Unblock ${nightsRange(request.nights)} · ${nights} ${nights === 1 ? 'night' : 'nights'}`;
 }
 
 /** A dashed outline of nights to unblock in one row, drawn over the block bar, with the label on the first one. */

@@ -8,6 +8,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -27,9 +28,15 @@ import {
     end,
     update,
 } from '@/routes/front-desk/room-blocks';
-import { dayLabel, nightCount, placeLabel } from './stay-places';
-import { bulkUnblockPlan, unblockPlan } from './unblock-plan';
-import type { NightSpan } from './unblock-plan';
+import { placeLabel } from './stay-places';
+import {
+    bulkUnblockPlan,
+    nightsIn,
+    nightsLeft,
+    nightsRange,
+    unblockPlan,
+} from './unblock-plan';
+import type { NightSpan, UnblockPlan } from './unblock-plan';
 
 type Block = App.Data.StayView.BlockData;
 type Room = App.Data.StayView.RoomRowData;
@@ -64,19 +71,10 @@ export function blockUnitName(block: Block, rooms: Room[]): string {
     return `Room ${room?.roomNumber ?? block.roomId}`;
 }
 
-function rangeText({ firstNight, lastNight }: NightSpan): string {
-    const nights = nightCount(firstNight, lastNight) + 1;
-    const days =
-        firstNight === lastNight
-            ? dayLabel(firstNight)
-            : `${dayLabel(firstNight)} – ${dayLabel(lastNight)}`;
-
-    return `${days} (${nights} ${nights === 1 ? 'night' : 'nights'})`;
-}
-
 /**
- * The confirm Dialog of an Unblock on the Timeline. One block: it names the block, the nights to unblock and what is
- * left, then cancels, ends or moves a date of the block. Several blocks: it lists them and ends the begun ones and
+ * The confirm Dialog of an Unblock on the Timeline. One block: a line says what happens, and rows show the block, its
+ * nights before → after and the nights to unblock, as the dates Dialog of a stay does; the button names the action
+ * (Shorten, End or Delete block). Several blocks: it lists them and ends the begun ones and
  * cancels the rest, as the Room blocks page's bulk actions do. Ending a whole room asks Clean or Dirty. Nothing saves
  * until **Unblock**. Each route redirects back with a toast, which reloads the grid.
  */
@@ -109,6 +107,7 @@ export function UnblockDialog({
     const asksStatus = ending.some((block) => block.bedId === null);
     const destructive =
         plan?.kind === 'cancel' || plan?.kind === 'end' || bulk !== null;
+    const roomEnding = ending.some((block) => block.bedId === null);
 
     const close = () => {
         form.reset();
@@ -194,27 +193,40 @@ export function UnblockDialog({
                     <AlertDialogTitle>{title}</AlertDialogTitle>
                     <AlertDialogDescription>
                         {request?.kind === 'one' && plan
-                            ? describeOne(request.block, request.nights, plan)
-                            : 'Each block is unblocked whole, from today. A block that has started ends today; one that has not is deleted.'}
+                            ? outcome(plan, request.block, roomEnding)
+                            : 'Each block is unblocked whole, from today.'}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <form onSubmit={submit} className="flex flex-col gap-4">
+                    {request?.kind === 'one' && plan && (
+                        <OneBlockRows
+                            block={request.block}
+                            nights={request.nights}
+                            plan={plan}
+                            today={today}
+                        />
+                    )}
                     {request?.kind === 'many' && bulk && (
-                        <ul className="flex flex-col gap-1 text-sm">
+                        <ul className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
                             {request.blocks.map((block) => (
                                 <li
                                     key={block.id}
-                                    className="flex justify-between gap-4"
+                                    className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-3"
                                 >
-                                    <span>
-                                        {blockUnitName(block, rooms)} ·{' '}
+                                    <span className="font-medium">
+                                        {blockUnitName(block, rooms)}
+                                    </span>
+                                    <span className="truncate text-muted-foreground">
                                         {block.reasonLabel}
                                     </span>
-                                    <span className="text-muted-foreground">
+                                    <span className="tabular-nums">
+                                        {nightsRange(block)}
+                                    </span>
+                                    <Badge variant="outline">
                                         {bulk.end.includes(block)
                                             ? 'Ends today'
                                             : 'Deleted'}
-                                    </span>
+                                    </Badge>
                                 </li>
                             ))}
                         </ul>
@@ -270,8 +282,10 @@ export function UnblockDialog({
                                 <Spinner data-icon="inline-start" />
                             )}
                             {request?.kind === 'many'
-                                ? `Unblock ${request.blocks.length}`
-                                : 'Unblock'}
+                                ? `Unblock ${request.blocks.length} blocks`
+                                : plan
+                                  ? ACTION_LABELS[plan.kind]
+                                  : 'Unblock'}
                         </Button>
                     </AlertDialogFooter>
                 </form>
@@ -280,25 +294,86 @@ export function UnblockDialog({
     );
 }
 
-/** The block, the nights to unblock and what is left, as one description. */
-function describeOne(
-    block: Block,
-    nights: NightSpan,
-    plan: ReturnType<typeof unblockPlan>,
-): string {
-    const whole = `${block.reasonLabel} · ${rangeText(block)}.`;
-    const picked = `Unblock ${rangeText(nights)}.`;
+/** The button of a one-block Unblock: it names what saving does. */
+const ACTION_LABELS: Record<UnblockPlan['kind'], string> = {
+    cancel: 'Delete block',
+    end: 'End block',
+    'end-earlier': 'Shorten block',
+    'start-later': 'Shorten block',
+    middle: 'Unblock',
+};
 
+function formatDay(date: string): string {
+    return new Intl.DateTimeFormat('en-GB', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        timeZone: 'UTC',
+    }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** What saving does, in one line. */
+function outcome(plan: UnblockPlan, block: Block, roomEnding: boolean): string {
     switch (plan.kind) {
         case 'cancel':
-            return `${whole} ${picked} The block has not started, so it is deleted and the nights go back on sale.`;
+            return 'The block has not started, so it is deleted.';
         case 'end':
-            return `${whole} ${picked} The block ends today and goes back on sale from tonight.`;
+            return roomEnding
+                ? 'The block ends today. The room is on sale from tonight.'
+                : 'The block ends today. The bed is on sale from tonight.';
         case 'end-earlier':
-            return `${whole} ${picked} Left: ${rangeText({ firstNight: block.firstNight, lastNight: plan.endsOn })}. The block will end on ${dayLabel(plan.endsOn)}.`;
+            return `The block will end on ${formatDay(plan.endsOn)}.`;
         case 'start-later':
-            return `${whole} ${picked} Left: ${rangeText({ firstNight: plan.startsOn, lastNight: block.lastNight })}. The block will start on ${dayLabel(plan.startsOn)}.`;
+            return `The block will start on ${formatDay(plan.startsOn)}.`;
         default:
-            return whole;
+            return `${block.reasonLabel}.`;
     }
+}
+
+/** "7 – 11 Dec (5)", or "none". */
+function spanText(span: NightSpan | null): string {
+    return span ? `${nightsRange(span)} (${nightsIn(span)})` : 'none';
+}
+
+/** The rows of a one-block Unblock: the reason, the nights before → after, and the nights to unblock. */
+function OneBlockRows({
+    block,
+    nights,
+    plan,
+    today,
+}: {
+    block: Block;
+    nights: NightSpan;
+    plan: UnblockPlan;
+    today: string;
+}) {
+    const count = nightsIn(nights);
+
+    return (
+        <dl className="flex flex-col gap-1 text-sm">
+            <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Block</dt>
+                <dd>{block.reasonLabel}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Nights</dt>
+                <dd className="flex items-center gap-1.5 tabular-nums">
+                    <span className="text-muted-foreground line-through">
+                        {spanText(block)}
+                    </span>
+                    <span aria-hidden>→</span>
+                    <span className="font-medium">
+                        {spanText(nightsLeft(block, plan, today))}
+                    </span>
+                </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Unblock</dt>
+                <dd className="font-medium tabular-nums">
+                    {nightsRange(nights, true)} · {count}{' '}
+                    {count === 1 ? 'night' : 'nights'}
+                </dd>
+            </div>
+        </dl>
+    );
 }

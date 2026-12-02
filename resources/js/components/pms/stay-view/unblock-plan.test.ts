@@ -2,6 +2,9 @@ import { expect, test } from 'vite-plus/test';
 import {
     blocksInBox,
     bulkUnblockPlan,
+    nightsIn,
+    nightsLeft,
+    nightsRange,
     unblockNights,
     unblockPlan,
     unblockSpan,
@@ -150,4 +153,50 @@ test('several blocks end when begun and are cancelled when not', () => {
         end: [started],
         cancel: [upcoming],
     });
+});
+
+test('nights read in en-GB with both ends included', () => {
+    expect(
+        nightsRange({ firstNight: '2026-12-07', lastNight: '2026-12-11' }),
+    ).toBe('7 – 11 Dec');
+    expect(
+        nightsRange({ firstNight: '2026-11-30', lastNight: '2026-12-02' }),
+    ).toBe('30 Nov – 2 Dec');
+    expect(
+        nightsRange({ firstNight: '2026-12-07', lastNight: '2026-12-07' }),
+    ).toBe('7 Dec');
+    expect(
+        nightsRange(
+            { firstNight: '2026-12-07', lastNight: '2026-12-10' },
+            true,
+        ),
+    ).toBe('Mon 7 – Thu 10 Dec');
+    expect(
+        nightsIn({ firstNight: '2026-12-07', lastNight: '2026-12-11' }),
+    ).toBe(5);
+});
+
+test('the nights left follow the plan', () => {
+    expect(
+        nightsLeft(
+            upcoming,
+            { kind: 'start-later', startsOn: '2026-10-29' },
+            today,
+        ),
+    ).toEqual({ firstNight: '2026-10-29', lastNight: '2026-10-30' });
+    expect(
+        nightsLeft(
+            started,
+            { kind: 'end-earlier', endsOn: '2026-10-28' },
+            today,
+        ),
+    ).toEqual({ firstNight: '2026-10-26', lastNight: '2026-10-28' });
+    expect(nightsLeft(started, { kind: 'end' }, today)).toEqual({
+        firstNight: '2026-10-26',
+        lastNight: '2026-10-26',
+    });
+    expect(
+        nightsLeft(block({ firstNight: today }), { kind: 'end' }, today),
+    ).toBeNull();
+    expect(nightsLeft(upcoming, { kind: 'cancel' }, today)).toBeNull();
 });
