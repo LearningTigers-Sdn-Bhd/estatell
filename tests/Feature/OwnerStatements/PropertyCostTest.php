@@ -1,0 +1,242 @@
+<?php
+
+use App\Enums\CostRecurrence;
+use App\Enums\CostScope;
+use App\Enums\PermissionEnum;
+use App\Features\UnitOwners;
+use App\Models\Room;
+use App\Models\RoomType;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Pennant\Feature;
+use Spatie\Activitylog\Models\Activity;
+
+require_once __DIR__.'/../Support/OwnerStatementWorld.php';
+
+beforeEach(function () {
+    $this->withoutVite();
+    $this->property = statementProperty();
+    $this->staff = User::factory()->for($this->property)
+        ->withPermissions([PermissionEnum::OwnerStatementsView, PermissionEnum::OwnerStatementsManage])->create();
+    $this->url = route('finance.property-costs.index', ['property' => $this->property]);
+    $this->actingAs($this->staff)->from($this->url);
+});
+
+/**
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function propertyCostPayload(array $overrides = []): array
+{
+    return [
+        'name' => ' Utilities ',
+        'category' => 'utilities',
+        'amount' => '86.05',
+        'recurrence' => 'once',
+        'starts_on' => '2026-09',
+        'scope' => 'all_units',
+        'allocation' => 'equally',
+        ...$overrides,
+    ];
+}
+
+test('staff can add a cost for chosen units and replace or clear the selection', function () {
+    $first = Room::factory()->for($this->property)->create();
+    $second = Room::factory()->for($this->property)->create();
+
+    $this->post($this->url, propertyCostPayload([
+        'scope' => 'chosen_units',
+        'room_ids' => [$first->id],
+        'property_id' => statementProperty()->id,
+        'archived_at' => now()->toISOString(),
+    ]))->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
+    $cost = $this->property->propertyCosts()->sole();
+
+    expect($cost->name)->toBe('Utilities')
+        ->and($cost->amount)->toBe('86.05')
+        ->and($cost->starts_on->toDateString())->toBe('2026-09-01')
+        ->and($cost->archived_at)->toBeNull()
+        ->and($cost->created_by)->toBe($this->staff->id);
+    expect($cost->rooms()->sole()->id)->toBe($first->id);
+    $this->assertDatabaseHas('property_cost_rooms', [
+        'property_cost_id' => $cost->id,
+        'room_id' => $first->id,
+        'property_id' => $this->property->id,
+    ]);
+
+    $this->put("$this->url/$cost->id", propertyCostPayload([
+        'scope' => 'chosen_units',
+        'room_ids' => [$second->id],
+        'recurrence' => 'monthly',
+        'ends_on' => '2026-10',
+    ]))->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
+
+    expect($cost->rooms()->sole()->id)->toBe($second->id)
+        ->and($cost->refresh()->ends_on?->toDateString())->toBe('2026-10-31');
+
+    $this->put("$this->url/$cost->id", propertyCostPayload())
+        ->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
+
+    expect($cost->rooms()->exists())->toBeFalse()
+        ->and($cost->refresh()->scope)->toBe(CostScope::AllUnits)
+        ->and($cost->ends_on)->toBeNull();
+
+    $entries = Activity::forSubject($cost)->orderBy('id')->get();
+    expect($entries->pluck('event')->all())->toBe(['property-cost.created', 'property-cost.updated', 'property-cost.updated'])
+        ->and($entries->pluck('properties.property_id')->unique()->all())->toBe([$this->property->id]);
+});
+
+test('a view-only user can list costs but cannot write', function () {
+    $reader = User::factory()->for($this->property)->withPermissions([PermissionEnum::OwnerStatementsView])->create();
+    $cost = makePropertyCost($this->property);
+
+    $this->actingAs($reader)->get($this->url)->assertInertia(fn (Assert $page) => $page
+        ->component('finance/property-costs/index')
+        ->has('costs', 1)
+        ->where('canManage', false));
+    $this->post($this->url, propertyCostPayload())->assertForbidden();
+    $this->put("$this->url/$cost->id", propertyCostPayload())->assertForbidden();
+    $this->post("$this->url/$cost->id/stop", ['month' => '2027-06'])->assertForbidden();
+    $this->delete("$this->url/$cost->id")->assertForbidden();
+
+    expect(Activity::forSubject($cost)->exists())->toBeFalse()
+        ->and($this->property->propertyCosts()->count())->toBe(1);
+});
+
+test('the cost page needs view permission and the feature flag', function () {
+    $user = User::factory()->for($this->property)->withPermissions([PermissionEnum::OwnerStatementsManage])->create();
+    $this->actingAs($user)->get($this->url)->assertForbidden();
+
+    Feature::for($this->property)->deactivate(UnitOwners::class);
+    $this->actingAs($this->staff)->get($this->url)->assertNotFound();
+    $this->post($this->url, propertyCostPayload())->assertNotFound();
+});
+
+test('a foreign cost is invisible and each write returns 404', function () {
+    $other = makePropertyCost(statementProperty());
+
+    $this->get($this->url)->assertInertia(fn (Assert $page) => $page->has('costs', 0));
+    $this->put("$this->url/$other->id", propertyCostPayload())->assertNotFound();
+    $this->post("$this->url/$other->id/stop", ['month' => '2027-06'])->assertNotFound();
+    $this->delete("$this->url/$other->id")->assertNotFound();
+
+    expect(Activity::forSubject($other)->exists())->toBeFalse();
+});
+
+test('foreign room ids fail validation without writing a cost or replacing its units', function () {
+    $room = Room::factory()->for($this->property)->create();
+    $foreign = Room::factory()->for(statementProperty())->create();
+    $cost = makePropertyCost($this->property, rooms: [$room]);
+    $payload = propertyCostPayload(['scope' => 'chosen_units', 'room_ids' => [$foreign->id]]);
+
+    $this->post($this->url, $payload)->assertSessionHasErrors('room_ids.0');
+    $this->put("$this->url/$cost->id", $payload)->assertSessionHasErrors('room_ids.0');
+
+    expect($this->property->propertyCosts()->count())->toBe(1)
+        ->and($cost->rooms()->sole()->id)->toBe($room->id)
+        ->and(Activity::forSubject($cost)->exists())->toBeFalse();
+});
+
+test('chosen units require a room sold by room', function (bool $chooseBed, string $message) {
+    $roomType = RoomType::factory()->for($this->property)->bed()->create();
+    $bed = Room::factory()->for($this->property)->for($roomType)->create();
+    $payload = propertyCostPayload(['scope' => 'chosen_units', 'room_ids' => $chooseBed ? [$bed->id] : []]);
+    $cost = makePropertyCost($this->property);
+
+    $this->post($this->url, $payload)->assertInertiaFlash('toast.message', $message);
+    $this->put("$this->url/$cost->id", $payload)->assertInertiaFlash('toast.message', $message);
+
+    expect($this->property->propertyCosts()->count())->toBe(1)
+        ->and($cost->refresh()->scope)->toBe(CostScope::AllUnits)
+        ->and($cost->rooms()->exists())->toBeFalse()
+        ->and(Activity::forSubject($cost)->exists())->toBeFalse();
+})->with([
+    'missing rooms' => [false, 'Choose at least one unit.'],
+    'bed room type' => [true, 'Choose rooms sold as units at this property.'],
+]);
+
+test('monthly costs refuse an end before the start and amounts keep two decimal places', function () {
+    $cost = makePropertyCost($this->property);
+    $payload = propertyCostPayload(['recurrence' => 'monthly', 'ends_on' => '2026-08']);
+
+    $this->post($this->url, $payload)->assertInertiaFlash('toast.type', 'error');
+    $this->put("$this->url/$cost->id", $payload)->assertInertiaFlash('toast.type', 'error');
+    $this->post($this->url, propertyCostPayload(['amount' => '86.005']))->assertSessionHasErrors('amount');
+    $this->post($this->url, propertyCostPayload(['amount' => '0.00']))->assertSessionHasErrors('amount');
+
+    expect($this->property->propertyCosts()->count())->toBe(1)
+        ->and($cost->refresh()->recurrence)->toBe(CostRecurrence::Once)
+        ->and(Activity::forSubject($cost)->exists())->toBeFalse();
+});
+
+test('only a monthly cost can stop and its last month is inclusive', function () {
+    $once = makePropertyCost($this->property);
+    $monthly = makePropertyCost($this->property, [
+        'recurrence' => CostRecurrence::Monthly,
+        'starts_on' => '2027-04-17',
+    ]);
+
+    $this->post("$this->url/$once->id/stop", ['month' => '2027-05'])
+        ->assertInertiaFlash('toast.message', 'Only monthly costs can stop repeating.');
+    $this->post("$this->url/$monthly->id/stop", ['month' => '2027-03'])
+        ->assertInertiaFlash('toast.message', 'Choose a month on or after the start month.');
+    $this->post("$this->url/$monthly->id/stop", ['month' => '2027-04'])
+        ->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
+    $this->post("$this->url/$monthly->id/stop", ['month' => '2027-04'])->assertSessionHasNoErrors();
+
+    expect($once->refresh()->ends_on)->toBeNull()
+        ->and(Activity::forSubject($once)->exists())->toBeFalse()
+        ->and($monthly->refresh()->ends_on?->toDateString())->toBe('2027-04-30');
+    $entry = Activity::forSubject($monthly)->sole();
+    expect($entry->event)->toBe('property-cost.stopped')
+        ->and($entry->properties->get('property_id'))->toBe($this->property->id);
+});
+
+test('archiving keeps the cost and its room rows and refuses subsequent changes', function () {
+    $room = Room::factory()->for($this->property)->create();
+    $cost = makePropertyCost($this->property, ['recurrence' => CostRecurrence::Monthly], [$room]);
+
+    $this->delete("$this->url/$cost->id")->assertInertiaFlash('toast.type', 'success');
+    $this->delete("$this->url/$cost->id")->assertInertiaFlash('toast.type', 'error');
+    $this->put("$this->url/$cost->id", propertyCostPayload())->assertInertiaFlash('toast.type', 'error');
+    $this->post("$this->url/$cost->id/stop", ['month' => '2027-06'])->assertInertiaFlash('toast.type', 'error');
+
+    expect($cost->refresh()->archived_at)->not->toBeNull()
+        ->and($cost->ends_on)->toBeNull()
+        ->and($cost->rooms()->sole()->id)->toBe($room->id);
+    $entry = Activity::forSubject($cost)->sole();
+    expect($entry->event)->toBe('property-cost.archived')
+        ->and($entry->properties->get('property_id'))->toBe($this->property->id);
+});
+
+test('All shows ended and archived costs and the month filter shows only applicable costs', function () {
+    $room = Room::factory()->for($this->property)->create(['number' => 'A-01']);
+    $bedType = RoomType::factory()->for($this->property)->bed()->create();
+    Room::factory()->for($this->property)->for($bedType)->create();
+    $once = makePropertyCost($this->property, ['name' => 'Cleaning'], [$room]);
+    $ended = makePropertyCost($this->property, [
+        'recurrence' => CostRecurrence::Monthly,
+        'starts_on' => '2027-03-01',
+        'ends_on' => '2027-04-30',
+    ]);
+    makePropertyCost($this->property, ['archived_at' => now()]);
+
+    $this->get($this->url)->assertInertia(fn (Assert $page) => $page
+        ->has('costs', 3)
+        ->has('rooms', 1)
+        ->where('rooms.0.id', $room->id)
+        ->where('canManage', true));
+
+    $this->get("$this->url?month=2027-05")->assertInertia(fn (Assert $page) => $page
+        ->where('month', '2027-05')
+        ->where('currency.code', 'MYR')
+        ->has('costs', 1)
+        ->where('costs.0.id', $once->id)
+        ->where('costs.0.amount', '300.00')
+        ->where('costs.0.roomIds', [$room->id])
+        ->where('costs.0.roomNumbers', ['A-01']));
+
+    $this->get("$this->url?month=2027-04")->assertInertia(fn (Assert $page) => $page
+        ->has('costs', 1)->where('costs.0.id', $ended->id));
+    $this->get("$this->url?month=2027-13")->assertNotFound();
+});
