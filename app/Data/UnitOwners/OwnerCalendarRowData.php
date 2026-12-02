@@ -2,6 +2,7 @@
 
 namespace App\Data\UnitOwners;
 
+use App\Models\Room;
 use Spatie\LaravelData\Data;
 
 /**
@@ -18,4 +19,10 @@ class OwnerCalendarRowData extends Data
         public string $roomTypeName,
         public array $cells,
     ) {}
+
+    /** @param list<OwnerCalendarCellData> $cells */
+    public static function forRoom(Room $room, array $cells): self
+    {
+        return new self($room->id, $room->number, $room->roomType->name, $cells);
+    }
 }

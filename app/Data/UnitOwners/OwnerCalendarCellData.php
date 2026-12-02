@@ -3,6 +3,7 @@
 namespace App\Data\UnitOwners;
 
 use App\Enums\OwnerNightState;
+use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
 
 /**
@@ -14,4 +15,9 @@ class OwnerCalendarCellData extends Data
         public string $date,
         public OwnerNightState $state,
     ) {}
+
+    public static function forDate(CarbonImmutable $date, OwnerNightState $state): self
+    {
+        return new self($date->toDateString(), $state);
+    }
 }
