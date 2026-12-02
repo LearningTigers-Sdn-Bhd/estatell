@@ -28,6 +28,9 @@
                     <td style="width: {{ 100 / $cells }}%;">
                         <div class="small muted">{{ strtoupper($cell['label']) }}</div>
                         <div>{{ $cell['value'] }}</div>
+                        @foreach ($cell['lines'] as $line)
+                            <div class="small">{{ $line }}</div>
+                        @endforeach
                     </td>
                 @endforeach
             </tr>

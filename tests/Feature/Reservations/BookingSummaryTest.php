@@ -399,6 +399,46 @@ test('the info strip leaves out an empty cell and shows the company, the stay an
     expect(collect($full->strip)->pluck('value', 'label')->all())->toMatchArray(['Bill to' => 'Acme Sdn Bhd', 'Your ref' => 'PO-7781']);
 });
 
+test('the bill-to address and the company tax numbers print under the payer by default, each by its own switch', function () {
+    $setup = bsSetup();
+    bsUnit($setup['reservation'], 1);
+    $setup['reservation']->booker->forceFill(['address_line1' => '12 Jalan Bunga', 'address_line2' => null, 'postal_code' => '88000', 'city' => 'Kota Kinabalu', 'state' => 'Sabah', 'country_code' => 'MY'])->save();
+    $settings = $setup['property']->bookingSummarySetting;
+
+    expect(bsSummary($setup)->strip[0]['lines'])->toBe(['12 Jalan Bunga', '88000 Kota Kinabalu', 'Sabah', 'Malaysia']);
+
+    $company = Company::factory()->for($setup['property'])->create([
+        'name' => 'Acme Sdn Bhd', 'billing_address_line1' => 'Level 5, Menara Acme', 'billing_address_line2' => null, 'billing_postal_code' => '88000',
+        'billing_city' => 'Kota Kinabalu', 'billing_state_code' => null, 'billing_country_code' => 'MY', 'brn' => '202301012345', 'tin' => null, 'sst_registration_number' => 'W10-1808-32000123',
+    ]);
+    $setup['reservation']->forceFill(['company_id' => $company->id])->save();
+
+    expect(bsSummary($setup)->strip[0]['lines'])->toBe(['Level 5, Menara Acme', '88000 Kota Kinabalu', 'Malaysia', 'Registration no. 202301012345', 'SST no. W10-1808-32000123'])
+        ->and(bsSummary($setup, false)->strip[0]['lines'])->toHaveCount(5);
+
+    $settings->forceFill(['show_bill_to_address' => false])->save();
+
+    expect(bsSummary($setup)->strip[0]['lines'])->toBe(['Registration no. 202301012345', 'SST no. W10-1808-32000123']);
+
+    $settings->forceFill(['show_bill_to_address' => true, 'show_company_tax_numbers' => false])->save();
+    $html = view('pdf.booking-summary', ['summary' => bsSummary($setup), 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
+
+    expect($html)->toContain('Level 5, Menara Acme')->not->toContain('W10-1808-32000123');
+
+    $settings->forceFill(['show_bill_to_address' => false])->save();
+
+    expect(bsSummary($setup)->strip[0]['lines'])->toBe([]);
+});
+
+test('a booker with only a country prints the name alone, and tax numbers never print for a guest', function () {
+    $setup = bsSetup();
+    bsUnit($setup['reservation'], 1);
+    $setup['reservation']->booker->forceFill(['address_line1' => null, 'address_line2' => null, 'postal_code' => null, 'city' => null, 'state' => null, 'country_code' => 'MY'])->save();
+    $setup['property']->bookingSummarySetting->forceFill(['show_bill_to_address' => true, 'show_company_tax_numbers' => true])->save();
+
+    expect(bsSummary($setup)->strip[0]['lines'])->toBe([]);
+});
+
 test('the cancellation policy follows the language and falls back to English', function () {
     $setup = bsSetup();
     bsUnit($setup['reservation'], 1);

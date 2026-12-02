@@ -25,7 +25,9 @@ test('new properties get the booking summary settings with their defaults', func
         ->and($settings->tax_breakdown)->toBeTrue()
         ->and($settings->show_amount_in_words)->toBeFalse()
         ->and($settings->show_cancellation_policy)->toBeTrue()
-        ->and($settings->show_payment_details)->toBeTrue();
+        ->and($settings->show_payment_details)->toBeTrue()
+        ->and($settings->show_bill_to_address)->toBeTrue()
+        ->and($settings->show_company_tax_numbers)->toBeTrue();
 });
 
 test('the migration copies the switches the booking summary shared with the invoices', function () {
@@ -55,7 +57,7 @@ test('each tab saves only its own switches and the change logs the changed field
     [$owner, $property] = printingProperty();
 
     $this->actingAs($owner)
-        ->put(printSettingsUrl($property, 'booking-summary'), ['show_cancellation_policy' => false, 'show_payment_details' => true])
+        ->put(printSettingsUrl($property, 'booking-summary'), ['show_cancellation_policy' => false, 'show_payment_details' => true, 'show_bill_to_address' => true, 'show_company_tax_numbers' => false])
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
@@ -67,9 +69,10 @@ test('each tab saves only its own switches and the change logs the changed field
     $changes = Activity::query()->where('event', 'booking_summary_settings.updated')->orderBy('id')->get()->map(fn (Activity $activity) => $activity->properties['changed'])->all();
 
     expect($settings->show_cancellation_policy)->toBeFalse()
+        ->and($settings->show_company_tax_numbers)->toBeFalse()
         ->and($settings->nightly_breakdown)->toBeTrue()
         ->and($property->printSetting->refresh()->nightly_breakdown)->toBeFalse()
-        ->and($changes)->toBe([['show_cancellation_policy'], ['nightly_breakdown']]);
+        ->and($changes)->toBe([['show_cancellation_policy', 'show_company_tax_numbers'], ['nightly_breakdown']]);
 
     $this->actingAs($owner)->put(printSettingsUrl($property, 'booking-summary'), ['nightly_breakdown' => true])->assertSessionHasNoErrors();
 
@@ -132,6 +135,7 @@ test('both tabs send the switches, the print look, the bank accounts and the men
             ->where('settings.showAmountInWords', true)
             ->where('settings.showPaymentDetails', true)
             ->where('settings.title', 'booking_summary')
+            ->where('settings.showBillToAddress', true)
             ->where('titles.1', ['value' => 'proforma_invoice', 'label' => 'Proforma invoice', 'description' => 'For companies and agents that pay before arrival.'])
             ->where('print.tableStyle', 'shaded')
             ->where('print.bankDetails', 'Maybank 5141')

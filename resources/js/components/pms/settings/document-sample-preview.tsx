@@ -122,6 +122,7 @@ export function DocumentSamplePreview({
     showCancellationPolicy,
     bankAccounts,
     paymentNotes,
+    billToLines = [],
     sampleHref,
 }: {
     title: string;
@@ -134,6 +135,8 @@ export function DocumentSamplePreview({
     /** Empty when the document prints no bank accounts. */
     bankAccounts: string[];
     paymentNotes: string | null;
+    /** Printed under the payer's name. */
+    billToLines?: string[];
     sampleHref: string;
 }) {
     const font = fonts.find((option) => option.value === look.font);
@@ -172,6 +175,11 @@ export function DocumentSamplePreview({
                     <div>
                         <p className="text-muted-foreground">Bill to</p>
                         <p>Acme Travel Sdn Bhd</p>
+                        {billToLines.map((line) => (
+                            <p key={line} className="text-muted-foreground">
+                                {line}
+                            </p>
+                        ))}
                     </div>
                     <div>
                         <p className="text-muted-foreground">Stay</p>

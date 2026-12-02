@@ -22,10 +22,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $show_amount_in_words
  * @property bool $show_cancellation_policy
  * @property bool $show_payment_details
+ * @property bool $show_bill_to_address
+ * @property bool $show_company_tax_numbers
  */
 #[Fillable([
     'title', 'show_unit_on_lines', 'nightly_breakdown', 'tax_breakdown', 'show_amount_in_words', 'show_cancellation_policy',
-    'show_payment_details',
+    'show_payment_details', 'show_bill_to_address', 'show_company_tax_numbers',
 ])]
 class BookingSummarySetting extends Model
 {
@@ -45,6 +47,8 @@ class BookingSummarySetting extends Model
             'show_amount_in_words' => 'boolean',
             'show_cancellation_policy' => 'boolean',
             'show_payment_details' => 'boolean',
+            'show_bill_to_address' => 'boolean',
+            'show_company_tax_numbers' => 'boolean',
         ];
     }
 

@@ -119,6 +119,23 @@ test('a company payer can print without prices, and a guest payer always gets pr
         ->and(eventSummary($guest, false)->showPrices)->toBeTrue();
 });
 
+test('the event payer prints its address and a company its tax numbers when switched on', function () {
+    $guest = eventSummarySetup();
+    $guest['event']->payerGuest->forceFill(['address_line1' => '3 Jalan Laut', 'address_line2' => null, 'postal_code' => '88100', 'city' => 'Penampang', 'state' => null, 'country_code' => 'MY'])->save();
+    $guest['property']->bookingSummarySetting->forceFill(['show_bill_to_address' => true, 'show_company_tax_numbers' => true])->save();
+
+    expect(eventSummary($guest)->strip[0]['lines'])->toBe(['3 Jalan Laut', '88100 Penampang', 'Malaysia']);
+
+    $company = eventSummarySetup();
+    $company['event']->forceFill(['payer_guest_id' => null, 'payer_company_id' => Company::factory()->for($company['property'])->create([
+        'billing_address_line1' => null, 'billing_address_line2' => null, 'billing_postal_code' => null, 'billing_city' => null, 'billing_state_code' => null,
+        'brn' => null, 'tin' => 'C1234567890', 'sst_registration_number' => null,
+    ])->id])->save();
+    $company['property']->bookingSummarySetting->forceFill(['show_company_tax_numbers' => true])->save();
+
+    expect(eventSummary($company)->strip[0]['lines'])->toBe(['TIN C1234567890']);
+});
+
 test('a priced booking for a company payer with no reservation shows its charge', function () {
     $setup = eventSummarySetup();
     $company = Company::factory()->for($setup['property'])->create();

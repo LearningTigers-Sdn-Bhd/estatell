@@ -67,14 +67,21 @@ The [letterhead](../02-property/05-printing-settings.md#letterhead-and-footer). 
 
 One row of cells. A cell with no value is left out, and the others share the width, so the strip has 2 to 4 cells. There is no column setting.
 
-| Cell      | Value                                                                                                                   |
-| --------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Bill to   | The company (`company_id`), else the booker. With **Bill-to address** on, the address prints under the name (see below) |
-| Stay      | Earliest arrival to latest departure of the live units, and the nights between them                                     |
-| Booked on | `created_at`, as a date in the property time zone                                                                       |
-| Your ref  | `external_reference` (the OTA booking number or the company reference), only when it is set                             |
+| Cell      | Value                                                                                                                                             |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bill to   | The company (`company_id`), else the booker. With **Bill-to address** or **Company tax numbers** on, their lines print under the name (see below) |
+| Stay      | Earliest arrival to latest departure of the live units, and the nights between them                                                               |
+| Booked on | `created_at`, as a date in the property time zone                                                                                                 |
+| Your ref  | `external_reference` (the OTA booking number or the company reference), only when it is set                                                       |
 
-**Bill-to address** (General tab, default off):
+Two switches on the General tab, under **Bill to**, both default on and independent (decided 2026-12-02; the migration turns them on for existing properties too). `BillToLines` (`app/Services/Reservations/`) builds the lines; the event booking summary uses it for the event payer.
+
+| Switch              | A company payer                                                             | A guest payer (the booker, or an event's guest payer)  |
+| ------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Bill-to address     | `CompanyBillTo::addressLines()`, the same lines as the AR invoice           | `GuestBillTo::addressLines()` (`app/Services/Guests/`) |
+| Company tax numbers | `CompanyBillTo::taxNumberLines()`: Registration no., TIN, SST no., when set | Nothing: a guest has no tax numbers                    |
+
+With both on, the address comes first, then the tax numbers, as on the AR invoice. Each strip cell carries `lines` (`BookingSummaryDocument::$strip`), and the PDF prints them small under the value.
 
 | Bill to    | Address lines                                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,7 +89,7 @@ One row of cells. A cell with no value is left out, and the others share the wid
 | The booker | `guests.address_line1`, `address_line2`, `postal_code`, `city`, `state`, the country name of `country_code`                                                         |
 
 - Empty lines never print, and a country alone does not print.
-- The print without prices shows the address too: it is the payer's, not a price.
+- The print without prices shows the lines too: they are the payer's, not a price.
 
 ### Rooms
 
@@ -149,10 +156,10 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 
 Planned on 2026-12-02 (branch `feat/document-settings`). **Booking summary** is a Settings sidebar item in the **Documents** group (`settings.manage`). Before, its switches were shared with the invoices on the Printing › Documents tab. Two tabs with their own URLs:
 
-| Tab     | URL                                  | Content                                                               |
-| ------- | ------------------------------------ | --------------------------------------------------------------------- |
-| General | `/p/{code}/settings/booking-summary` | Title, Bill-to address, Cancellation policy, Payment details          |
-| Details | `…/booking-summary/details`          | Detail level, Room and guest on lines, Tax breakdown, Amount in words |
+| Tab     | URL                                  | Content                                                                             |
+| ------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
+| General | `/p/{code}/settings/booking-summary` | Title, Bill to (address, company tax numbers), Cancellation policy, Payment details |
+| Details | `…/booking-summary/details`          | Detail level, Room and guest on lines, Tax breakdown, Amount in words               |
 
 ```
 ┌ General ─────────────────────────────────────┬ Preview (rail) ─────────┐
@@ -194,13 +201,14 @@ booking_summary_settings      one row per property
   show_unit_on_lines        bool, default true
   tax_breakdown             bool, default true
   show_amount_in_words      bool, default false
-  show_bill_to_address      bool, default false
+  show_bill_to_address      bool, default true
+  show_company_tax_numbers  bool, default true
   show_cancellation_policy  bool, default true
   show_payment_details      bool, default true
   timestamps
 ```
 
-- **Built so far** (`feat(settings): split document settings into their own pages`): the table with `show_unit_on_lines`, `nightly_breakdown`, `tax_breakdown`, `show_amount_in_words`, `show_cancellation_policy` and `show_payment_details`, all copied from `print_settings` by the migration (`show_payment_details` on for everyone). Until the detail level item, the Details tab has a **Nightly breakdown** switch in place of the level. `title`, `detail_level` and `show_bill_to_address` come with their items.
+- **Built so far** (`feat(settings): split document settings into their own pages`): the table with `show_unit_on_lines`, `nightly_breakdown`, `tax_breakdown`, `show_amount_in_words`, `show_cancellation_policy` and `show_payment_details`, all copied from `print_settings` by the migration (`show_payment_details` on for everyone). Until the detail level item, the Details tab has a **Nightly breakdown** switch in place of the level. `title` came with the title item, `show_bill_to_address` and `show_company_tax_numbers` with the bill-to item, and `detail_level` comes with its item.
 - `BookingSummaryTitle`: BookingSummary, ProformaInvoice, ReservationSummary, with `label()`.
 - `DocumentDetailLevel`: Summary, Standard, Detailed, with `label()` and `description()`.
 - A migration creates the row for every property from its `print_settings`: `detail_level` is Detailed when `nightly_breakdown` was on, else Standard; the other switches copy across. So every booking summary prints as before. `SeedPropertyDefaults` and `PropertyFactory` create it.

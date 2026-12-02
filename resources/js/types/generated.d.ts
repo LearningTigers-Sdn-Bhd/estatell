@@ -4526,6 +4526,8 @@ taxBreakdown: boolean,
 showAmountInWords: boolean,
 showCancellationPolicy: boolean,
 showPaymentDetails: boolean,
+showBillToAddress: boolean,
+showCompanyTaxNumbers: boolean,
 };
 export type CountryChangeCountsData = {
 taxes: number,

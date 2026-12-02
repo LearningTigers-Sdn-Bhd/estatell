@@ -10,6 +10,8 @@
     /** @var bool $showCancellationPolicy */
     /** @var list<string> $bankAccounts */
     /** @var string|null $paymentNotes */
+    /** @var list<string> $billToLines */
+    $billToLines ??= [];
     $strip = [
         __('Bill to') => 'Acme Travel Sdn Bhd',
         __('Stay') => '12–15 Oct 2026',
@@ -35,6 +37,11 @@
                 <td>
                     <div class="small muted">{{ $label }}</div>
                     <div>{{ $value }}</div>
+                    @if ($label === __('Bill to'))
+                        @foreach ($billToLines as $line)
+                            <div class="small">{{ $line }}</div>
+                        @endforeach
+                    @endif
                 </td>
             @endforeach
         </tr>

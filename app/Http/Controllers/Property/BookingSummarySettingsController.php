@@ -78,6 +78,10 @@ class BookingSummarySettingsController extends Controller
             'showCancellationPolicy' => $settings->show_cancellation_policy,
             'bankAccounts' => $settings->show_payment_details ? $bankAccountLines->for($property) : [],
             'paymentNotes' => $settings->show_payment_details ? $property->printSetting->bank_details : null,
+            'billToLines' => [
+                ...($settings->show_bill_to_address ? ['Level 5, Menara Acme', '88000 Kota Kinabalu Sabah', 'Malaysia'] : []),
+                ...($settings->show_company_tax_numbers ? [__('SST no. :number', ['number' => 'W10-1808-32000123'])] : []),
+            ],
         ])->stream('sample-booking-summary.pdf');
     }
 

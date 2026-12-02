@@ -39,6 +39,21 @@ type SwitchKey = Exclude<keyof Settings, 'title'>;
 /** A title from `BookingSummaryTitle::options()`. */
 type TitleOption = EnumOption & { description: string };
 
+const billToSwitches: DocumentSwitchOption<SwitchKey>[] = [
+    {
+        key: 'showBillToAddress',
+        label: 'Bill-to address',
+        description:
+            "Prints the company's billing address, or the booker's address, under Bill to.",
+    },
+    {
+        key: 'showCompanyTaxNumbers',
+        label: 'Company tax numbers',
+        description:
+            'Prints the registration number, TIN and SST number under Bill to when a company pays.',
+    },
+];
+
 const generalSwitches: DocumentSwitchOption<SwitchKey>[] = [
     {
         key: 'showCancellationPolicy',
@@ -79,7 +94,12 @@ const lineSwitches: DocumentSwitchOption<SwitchKey>[] = [
 ];
 
 const tabSwitches: Record<Tab, SwitchKey[]> = {
-    general: ['showCancellationPolicy', 'showPaymentDetails'],
+    general: [
+        'showBillToAddress',
+        'showCompanyTaxNumbers',
+        'showCancellationPolicy',
+        'showPaymentDetails',
+    ],
     details: [
         'showUnitOnLines',
         'nightlyBreakdown',
@@ -211,6 +231,18 @@ export default function BookingSummarySettings({
                                             ? print.bankDetails
                                             : null
                                     }
+                                    billToLines={[
+                                        ...(form.value.showBillToAddress
+                                            ? [
+                                                  'Level 5, Menara Acme',
+                                                  '88000 Kota Kinabalu Sabah',
+                                                  'Malaysia',
+                                              ]
+                                            : []),
+                                        ...(form.value.showCompanyTaxNumbers
+                                            ? ['SST no. W10-1808-32000123']
+                                            : []),
+                                    ]}
                                     sampleHref={sample.url()}
                                 />
                             </section>
@@ -269,6 +301,12 @@ export default function BookingSummarySettings({
                                             ))}
                                         </RadioGroup>
                                     </FieldSet>
+                                    <DocumentSwitchList
+                                        legend="Bill to"
+                                        options={billToSwitches}
+                                        value={form.value}
+                                        onToggle={toggle}
+                                    />
                                     <DocumentSwitchList
                                         legend="Sections"
                                         options={generalSwitches}

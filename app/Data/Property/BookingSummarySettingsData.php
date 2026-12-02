@@ -19,6 +19,8 @@ class BookingSummarySettingsData extends Data
         public bool $showAmountInWords,
         public bool $showCancellationPolicy,
         public bool $showPaymentDetails,
+        public bool $showBillToAddress,
+        public bool $showCompanyTaxNumbers,
     ) {}
 
     public static function fromModel(BookingSummarySetting $settings): self
@@ -31,6 +33,8 @@ class BookingSummarySettingsData extends Data
             showAmountInWords: $settings->show_amount_in_words,
             showCancellationPolicy: $settings->show_cancellation_policy,
             showPaymentDetails: $settings->show_payment_details,
+            showBillToAddress: $settings->show_bill_to_address,
+            showCompanyTaxNumbers: $settings->show_company_tax_numbers,
         );
     }
 }

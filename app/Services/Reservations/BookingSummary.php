@@ -48,6 +48,7 @@ class BookingSummary
         private StayLabel $stayLabel,
         private BankAccountLines $bankAccountLines,
         private TaxWaiverNotes $taxWaiverNotes,
+        private BillToLines $billToLines,
     ) {}
 
     /**
@@ -91,7 +92,7 @@ class BookingSummary
             currency: $property->settings->currency,
             stamp: $this->stamp($reservation, $units),
             showPrices: $showPrices,
-            strip: $this->strip($reservation, $from, $to, $timeZone, $this->stayLabel->forUnits($dated)),
+            strip: $this->strip($reservation, $from, $to, $timeZone, $this->stayLabel->forUnits($dated), $this->billToLines->for($reservation->company, $reservation->booker, $settings)),
             rooms: array_values($units->map(fn (ReservationUnit $unit): string => $this->roomLine($unit, $places[$unit->id]['place'], $from, $to, $showPrices))->all()),
             lines: $lines,
             payments: $payments,
@@ -186,19 +187,20 @@ class BookingSummary
     }
 
     /**
-     * @return list<array{label: string, value: string}>
+     * @param  list<string>  $billToLines  Printed under the payer's name.
+     * @return list<array{label: string, value: string, lines: list<string>}>
      */
-    private function strip(Reservation $reservation, ?CarbonImmutable $from, ?CarbonImmutable $to, string $timeZone, ?string $dayUseLabel): array
+    private function strip(Reservation $reservation, ?CarbonImmutable $from, ?CarbonImmutable $to, string $timeZone, ?string $dayUseLabel, array $billToLines): array
     {
         $cells = [
-            [__('Bill to'), $reservation->company->name ?? $reservation->booker->full_name],
+            [__('Bill to'), $reservation->company->name ?? $reservation->booker->full_name, $billToLines],
             [__('Stay'), $from === null || $to === null ? '' : ($dayUseLabel !== null ? $from->format('d M Y').' · '.$dayUseLabel : DateRange::long($from, $to).' · '.trans_choice(':count night|:count nights', (int) $from->diffInDays($to)))],
             [__('Booked on'), $reservation->created_at->setTimezone($timeZone)->format('d M Y')],
             [__('Your ref'), trim((string) $reservation->external_reference)],
         ];
 
         return array_values(array_map(
-            fn (array $cell): array => ['label' => $cell[0], 'value' => $cell[1]],
+            fn (array $cell): array => ['label' => $cell[0], 'value' => $cell[1], 'lines' => $cell[2] ?? []],
             array_filter($cells, fn (array $cell): bool => filled($cell[1])),
         ));
     }

@@ -15,7 +15,8 @@ use Carbon\CarbonImmutable;
 final readonly class BookingSummaryDocument
 {
     /**
-     * @param  list<array{label: string, value: string}>  $strip  The info strip cells that have a value.
+     * @param  list<array{label: string, value: string, lines: list<string>}>  $strip  The info strip cells that have a value; `lines`
+     *                                                                                 print under the value (the Bill to address and tax numbers).
      * @param  list<string>  $rooms  One line per live unit.
      * @param  list<DocumentPayment>  $payments
      * @param  list<string>  $cancellationPolicy  The policy texts, one paragraph each; empty when the section is left out.
