@@ -8,7 +8,10 @@ import type { DateGridHandle } from '@/components/pms/grid/date-grid';
 import { BlockRoomDialog } from '@/components/pms/stay-view/cell-actions';
 import type { BlockCell } from '@/components/pms/stay-view/cell-actions';
 import { StayPeekSheet } from '@/components/pms/stay-view/stay-peek-sheet';
-import { StayViewFilters } from '@/components/pms/stay-view/stay-view-filters';
+import {
+    StayViewFilterRow,
+    StayViewFiltersToggle,
+} from '@/components/pms/stay-view/stay-view-filters';
 import { StayViewSettings } from '@/components/pms/stay-view/stay-view-settings';
 import { StayViewTimeline } from '@/components/pms/stay-view/stay-view-timeline';
 import { StayViewToolbar } from '@/components/pms/stay-view/stay-view-toolbar';
@@ -23,6 +26,7 @@ import {
 } from '@/components/pms/stay-view/nightly-rate';
 import { useStayViewGrouping } from '@/components/pms/stay-view/use-stay-view-grouping';
 import { useStayViewPreferences } from '@/components/pms/stay-view/use-stay-view-preferences';
+import { Collapsible } from '@/components/ui/collapsible';
 import { timeline } from '@/routes/front-desk';
 
 /**
@@ -110,7 +114,13 @@ export default function Timeline({
                 />
             ) : (
                 <>
-                    <div className="px-4">
+                    <Collapsible
+                        className="px-4"
+                        open={preferences.filtersOpen}
+                        onOpenChange={(filtersOpen) =>
+                            updatePreferences({ filtersOpen })
+                        }
+                    >
                         <StayViewToolbar
                             window={range}
                             today={stayWindow.today}
@@ -120,6 +130,12 @@ export default function Timeline({
                             hrefFor={hrefFor}
                             onScrollToToday={() =>
                                 gridRef.current?.scrollToDate(stayWindow.today)
+                            }
+                            filtersButton={
+                                <StayViewFiltersToggle
+                                    filters={filters}
+                                    open={preferences.filtersOpen}
+                                />
                             }
                             settingsButton={
                                 <StayViewSettings
@@ -158,7 +174,13 @@ export default function Timeline({
                                 />
                             }
                         />
-                    </div>
+                        <StayViewFilterRow
+                            rooms={rooms}
+                            filters={filters}
+                            onFiltersChange={setFilters}
+                            statusOptions={statusOptions}
+                        />
+                    </Collapsible>
                     <div className="relative flex min-h-0 flex-1 flex-col">
                         <StayViewTimeline
                             gridRef={gridRef}
@@ -199,14 +221,6 @@ export default function Timeline({
                             canBlockRooms={canBlockRooms}
                             onOpenStay={setPeekUnitId}
                             onBlockRoom={setBlockCell}
-                            corner={
-                                <StayViewFilters
-                                    rooms={rooms}
-                                    filters={filters}
-                                    onFiltersChange={setFilters}
-                                    statusOptions={statusOptions}
-                                />
-                            }
                         />
                     </div>
                     <StayPeekSheet

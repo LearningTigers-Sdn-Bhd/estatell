@@ -34,7 +34,7 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 
 ### Timeline toolbar
 
-> **Planned** (decided 2026-12-02, from Sand Bay feedback). Replaces the Filters sheet in the corner of the date header.
+> **Built** (decided 2026-12-02, from Sand Bay feedback), except the cursor modes, which are planned. Replaces the Filters sheet in the corner of the date header.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
@@ -45,24 +45,24 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 │                  │Mon23│Tue24│Wed25│Thu26│Fri27│Sat28│Sun29│Mon30│Tue 1│Wed 2│          │  DateHeader
 ```
 
-| Place | Control                            | Notes                                                                                 |
-| ----- | ---------------------------------- | ------------------------------------------------------------------------------------- |
-| Left  | Previous, date range, next         | As before                                                                             |
-| Left  | **Today**                          | As before                                                                             |
-| Left  | **Filters** toggle                 | Opens and closes the filter row. Its badge is the number of filters set               |
-| Right | Cursor modes (toggle group, icons) | Cursor, Book, Block, Unblock. See [Cursor modes](07-timeline-editing.md#cursor-modes) |
-| Right | **Settings** (⚙ icon button)       | Opens the [Settings sheet](#timeline-settings)                                        |
-| Right | Legend (ⓘ icon button)             | `StatusLegend`, as before. The rightmost control                                      |
+| Place | Control                            | Notes                                                                                                                             |
+| ----- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Left  | Previous, date range, next         | As before                                                                                                                         |
+| Left  | **Today**                          | As before                                                                                                                         |
+| Left  | **Filters** toggle                 | Opens and closes the filter row. Funnel icon while closed, funnel with a cross while open. Its badge is the number of filters set |
+| Right | Cursor modes (toggle group, icons) | Cursor, Book, Block, Unblock. See [Cursor modes](07-timeline-editing.md#cursor-modes)                                             |
+| Right | **Settings** (⚙ icon button)       | Opens the [Settings sheet](#timeline-settings)                                                                                    |
+| Right | Legend (ⓘ icon button)             | `StatusLegend`, as before. The rightmost control                                                                                  |
 
 - The right side reads, from right to left: legend, Settings, cursor modes.
-- **Filter row.** A collapsible row under the toolbar, closed by default. It holds Search, Room group, Room type, Status and **Clear filters**. Group by is in Settings, because it changes the headings, not which rooms show. Changes apply as they are made, with no request, as in the sheet before. The row's open or closed state is remembered in the browser.
+- **Filter row.** A collapsible row under the toolbar, closed by default. It holds Search, Room group, Room type and Status side by side, each with its label above it. Search takes the space left over. Room group, Room type and Status each show one badge for what is picked, "Selected (2)", with the names in its tooltip (`summarize` on `MultiCombobox`). **Clear filters** (outline) shows only while a filter is set. The row slides open and closed (a 200 ms height transition on the `Collapsible` panel, none with reduced motion). Group by is in Settings, because it changes the headings, not which rooms show. Changes apply as they are made, with no request, as in the sheet before. The row's open or closed state is remembered in the browser (`filtersOpen`). The toggle and the row are one `Collapsible` (`StayViewFiltersToggle`, `StayViewFilterRow`); the fields are `StayViewFilterFields`, shared with the Room View's sheet.
 - The **Filters** badge counts each picked room group, room type and status, plus one for a search with text (`activeFilterCount()`). Group by is not counted. The badge shows while the row is closed, so a hidden filter is never forgotten.
 - The Filters sheet and its button in the corner of the date header are removed. The corner is empty.
 - The Room View toolbar does not change: it keeps Show, the Filters sheet and Group by.
 
 ### Timeline settings
 
-> **Planned** (decided 2026-12-02).
+> **Built** (decided 2026-12-02), except **Cell value** and **Collapse all / Expand all**, which come with [Cell values](#cell-values).
 
 The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid looks, never which rooms show, so nothing in it is a filter. Every setting is remembered in the browser (`estatell:stay-view:timeline`, `useStayViewPreferences`), never in the URL. Blocked storage falls back to the defaults. Group by is the exception: it keeps its own key and its `group_by` URL value, shared with the Room View (`useStayViewGrouping`).
 

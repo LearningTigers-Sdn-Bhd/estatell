@@ -29,8 +29,8 @@ const WINDOW_ONLY = {
 /**
  * The top of the Timeline View and the Room View: the step arrows, the date range (one date on the Room View), Today
  * and the legend. A change of window asks the server for it and the neighbouring windows are prefetched.
- * The Room View adds the Show filter, the Filters button and Group by here. The Timeline passes its Settings button
- * instead, which holds Group by, and its filters are in the corner of the grid.
+ * The Room View adds the Show filter, the Filters button and Group by here. The Timeline adds its Filters toggle,
+ * which opens the filter row under the toolbar, and its Settings button, which holds Group by.
  */
 export function StayViewToolbar({
     window,
@@ -57,7 +57,7 @@ export function StayViewToolbar({
     view?: 'timeline' | 'rooms';
     /** Room View only: the card states the Show filter offers. */
     showOptions?: Option[];
-    /** Room View only: the button that opens the filters. */
+    /** The button that opens the filters: a Sheet on the Room View, the filter row on the Timeline. */
     filtersButton?: ReactNode;
     /** Timeline only: the button that opens its Settings sheet. It takes the place of Group by. */
     settingsButton?: ReactNode;

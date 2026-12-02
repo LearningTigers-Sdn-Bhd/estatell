@@ -1,6 +1,6 @@
 import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { useMemo, useState } from 'react';
-import type { ReactNode, Ref } from 'react';
+import type { Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
@@ -100,7 +100,6 @@ export function StayViewTimeline({
     canBlockRooms,
     onOpenStay,
     onBlockRoom,
-    corner,
     density = 'default',
     columnWidth,
 }: {
@@ -132,8 +131,6 @@ export function StayViewTimeline({
     canBlockRooms: boolean;
     onOpenStay: (unitId: number) => void;
     onBlockRoom: (cell: BlockCell) => void;
-    /** The control in the top-left corner of the date header. */
-    corner?: ReactNode;
     /** Compact rows and narrow nights, to see a month at once. */
     density?: keyof typeof SIZES;
     /** A night's width in pixels in place of the density's, for a view fitted to the screen (the group 2 weeks). */
@@ -400,7 +397,6 @@ export function StayViewTimeline({
                 className="rounded-none border-x-0"
                 labelWidth={LABEL_WIDTH}
                 columnWidth={COLUMN_WIDTH}
-                renderCorner={() => corner}
                 groupHeight={GROUP_HEIGHT}
                 footerHeight={64}
                 rows={rows}

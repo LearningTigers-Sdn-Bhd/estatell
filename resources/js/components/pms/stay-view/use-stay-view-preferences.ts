@@ -7,12 +7,15 @@ type Preferences = {
     showRates: boolean;
     rateChoice: RateChoice;
     showFacilities: boolean;
+    /** Whether the filter row under the toolbar is open. */
+    filtersOpen: boolean;
 };
 
 const DEFAULTS: Preferences = {
     showRates: true,
     rateChoice: { ratePlanId: null },
     showFacilities: true,
+    filtersOpen: false,
 };
 
 function read(): Preferences {
@@ -28,8 +31,8 @@ function read(): Preferences {
 }
 
 /**
- * What the Timeline View remembers in this browser: whether the rates show, which rate plan, and whether the
- * Facilities section shows.
+ * What the Timeline View remembers in this browser: whether the rates show, which rate plan, whether the
+ * Facilities section shows, and whether the filter row is open.
  * Storage can be blocked, so a failed read or write falls back to the defaults.
  */
 export function useStayViewPreferences() {
