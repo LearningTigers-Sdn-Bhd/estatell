@@ -133,3 +133,13 @@ test('another property and its unit owner ids return 404', function () {
     $this->delete("$this->url/$unitOwner->id")->assertNotFound();
     $this->postJson("$this->url/$unitOwner->id/login/message")->assertNotFound();
 });
+
+test('staff without the permission get 404 while the feature is off, and 403 once it is on', function () {
+    $frontDesk = User::factory()->for($this->property)->create();
+    Feature::for($this->property)->deactivate(UnitOwners::class);
+
+    $this->actingAs($frontDesk)->get($this->url)->assertNotFound();
+
+    Feature::for($this->property)->activate(UnitOwners::class);
+    $this->actingAs($frontDesk)->get($this->url)->assertForbidden();
+});

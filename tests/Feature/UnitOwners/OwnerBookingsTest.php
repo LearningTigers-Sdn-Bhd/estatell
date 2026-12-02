@@ -92,3 +92,7 @@ test('upcoming stays count all owned nights and sort by first owned night from t
         ->and($upcoming[0]->nights)->toBe(3)
         ->and($upcoming[0]->amount)->toBe('150.75');
 });
+
+test('bookings answers 404 for a page number beyond the cap', function () {
+    $this->get(route('owner.bookings', ['property' => $this->property, 'page' => 10001]))->assertNotFound();
+});

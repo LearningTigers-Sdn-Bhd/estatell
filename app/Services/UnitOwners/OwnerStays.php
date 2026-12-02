@@ -15,6 +15,8 @@ class OwnerStays
     public function forRange(UnitOwnerScope $scope, CarbonImmutable $from, CarbonImmutable $to, ?int $roomId, int $page, bool $showAmounts): LengthAwarePaginator
     {
         return $this->stays($scope, $showAmounts)
+            ->where('reservation_units.arrival_date', '<=', $to->toDateString())
+            ->where('reservation_units.departure_date', '>', $from->toDateString())
             ->when($roomId !== null, fn (Builder $stays) => $stays->where('rooms.id', $roomId))
             ->havingRaw('count(*) filter (where unit_nights.date between ? and ?) > 0', [$from->toDateString(), $to->toDateString()])
             ->orderByDesc('first_night')
@@ -28,6 +30,7 @@ class OwnerStays
     public function upcoming(UnitOwnerScope $scope, CarbonImmutable $today, int $limit, bool $showAmounts): array
     {
         $stays = $this->stays($scope, $showAmounts)
+            ->where('reservation_units.departure_date', '>', $today->toDateString())
             ->havingRaw('min(unit_nights.date) >= ?', [$today->toDateString()])
             ->orderBy('first_night')
             ->orderBy('reservation_units.id')

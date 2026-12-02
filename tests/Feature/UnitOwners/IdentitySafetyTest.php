@@ -207,3 +207,9 @@ test('mail activity does not attribute a unit owner login to staff or another ac
         'property_id' => null,
     ]);
 });
+
+test('a unit owner cannot get a staff documentation token', function () {
+    $user = User::factory()->unitOwner()->create();
+
+    $this->actingAs($user)->get('/docs/auth')->assertNotFound();
+});

@@ -47,7 +47,9 @@ class OwnerBookingController extends Controller
         $property->loadMissing('settings');
         $showAmounts = $property->settings->unit_owner_show_amounts ?? false;
         $filters = ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'room' => $roomId === false ? null : $roomId];
-        $bookings = $stays->forRange($scope, $from, $to, $filters['room'], Paginator::resolveCurrentPage(), $showAmounts)
+        $page = Paginator::resolveCurrentPage();
+        abort_if($page > 10000, 404);
+        $bookings = $stays->forRange($scope, $from, $to, $filters['room'], $page, $showAmounts)
             ->appends($filters);
 
         return Inertia::render('owner/bookings', [

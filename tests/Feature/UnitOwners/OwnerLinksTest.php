@@ -1,8 +1,10 @@
 <?php
 
 use App\Enums\UnitOwnerLinkStatus;
+use App\Features\UnitOwners;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Pennant\Feature;
 
 require_once __DIR__.'/../Support/UnitOwnerWorld.php';
 
@@ -75,3 +77,22 @@ test('a malformed link ID returns 404 without querying unit owner links', functi
         DB::disableQueryLog();
     }
 });
+
+test('a pending invitation is hidden and cannot be accepted while its property is not live, the feature is off or the unit owner is archived', function (string $case) {
+    $property = unitOwnerProperty();
+    $owner = makeUnitOwner($property);
+    $user = unitOwnerLogin($owner, active: false);
+    $link = $user->unitOwnerLinks()->sole();
+
+    match ($case) {
+        'property not live' => $property->forceFill(['status' => 'suspended'])->save(),
+        'feature off' => Feature::for($property)->deactivate(UnitOwners::class),
+        'archived owner' => $owner->forceFill(['archived_at' => now()])->save(),
+    };
+
+    $this->withoutVite()->actingAs($user)->get(route('owner.index'))
+        ->assertInertia(fn (Assert $page) => $page->has('invitations', 0));
+    $this->post(route('owner.links.accept', $link))->assertNotFound();
+
+    expect($link->refresh()->status)->toBe(UnitOwnerLinkStatus::Pending);
+})->with(['property not live', 'feature off', 'archived owner']);

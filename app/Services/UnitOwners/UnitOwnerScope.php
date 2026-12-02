@@ -67,7 +67,8 @@ class UnitOwnerScope
         return $this->contracts ??= RoomOwnerContract::query()
             ->where('property_id', $this->owner->property_id)
             ->where('unit_owner_id', $this->owner->id)
-            ->whereHas('room.roomType', fn ($types) => $types->where('sell_unit', SellUnit::Room->value))
+            ->whereHas('room', fn ($rooms) => $rooms->where('property_id', $this->owner->property_id)
+                ->whereHas('roomType', fn ($types) => $types->where('property_id', $this->owner->property_id)->where('sell_unit', SellUnit::Room->value)))
             ->with([
                 'room:id,property_id,room_type_id,number,archived_at',
                 'room.roomType:id,property_id,name,sell_unit',

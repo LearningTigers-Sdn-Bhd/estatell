@@ -197,3 +197,16 @@ test('reset makes a new temp password for an unused login, logs it without the p
     $this->post("$this->url/$unitOwner->id/login/reset")->assertRedirect($this->url);
     expect(Activity::query()->where('event', 'unit-owner.temp-password-reset')->count())->toBe(1);
 });
+
+test('reset refuses a login that has only a pending link at this property', function () {
+    $other = unitOwnerProperty();
+    $user = unitOwnerLogin(makeUnitOwner($other));
+    $user->forceFill(['must_change_password' => true, 'temporary_password' => 'old-pass', 'temporary_password_expires_at' => now()->addDay()])->save();
+    $mine = makeUnitOwner($this->property);
+    UnitOwnerUser::factory()->for($mine)->pending()->state(['user_id' => $user->id])->create();
+    $user->unitOwnerLinks()->where('property_id', $other->id)->update(['status' => 'revoked', 'revoked_at' => now()]);
+
+    $this->post("$this->url/$mine->id/login/reset")->assertRedirect($this->url);
+
+    expect($user->refresh()->temporary_password)->toBe('old-pass');
+});

@@ -17,6 +17,8 @@ class OwnerDashboardStats
 
         $arrivals = $scope->nights()
             ->whereIntegerInRaw('unit_nights.room_id', $roomIds)
+            ->where('reservation_units.arrival_date', '<=', $today->addDays(6)->toDateString())
+            ->where('reservation_units.departure_date', '>', $today->toDateString())
             ->where('unit_nights.date', '<=', $today->addDays(6)->toDateString())
             ->select('unit_nights.reservation_unit_id', 'unit_nights.room_id')
             ->groupBy('unit_nights.reservation_unit_id', 'unit_nights.room_id')
