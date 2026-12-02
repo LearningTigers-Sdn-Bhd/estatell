@@ -1,10 +1,8 @@
 import { Head, router } from '@inertiajs/react';
-import { ChevronDown, MoreHorizontal, Plus, Users } from 'lucide-react';
+import { MoreHorizontal, Plus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
-import { formatDate } from '@/components/pms/date-text';
 import { PageHeader } from '@/components/pms/page-header';
-import { StatusBadge } from '@/components/pms/status-badge';
 import {
     AddUnitForm,
     EndOwnershipForm,
@@ -14,7 +12,8 @@ import {
     SignInMessageDialog,
 } from '@/components/pms/unit-owners/unit-owner-dialogs';
 import { UnitOwnerForm } from '@/components/pms/unit-owners/unit-owner-form';
-import { Badge } from '@/components/ui/badge';
+import { UnitOwnerRow } from '@/components/pms/unit-owners/unit-owner-row';
+import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -24,14 +23,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import { profile } from '@/routes/settings';
 import { index } from '@/routes/settings/unit-owners';
 import { update as updateAmounts } from '@/routes/settings/unit-owners/amounts';
@@ -58,6 +49,16 @@ export default function UnitOwnersIndex({
     const [overlay, setOverlay] = useState<Overlay | null>(null);
     const [pendingAmounts, setPendingAmounts] = useState<boolean | null>(null);
     const [resending, setResending] = useState<number | null>(null);
+    const [query, setQuery] = useState('');
+    const needle = query.trim().toLowerCase();
+    const visible = owners.filter(
+        (unitOwner) =>
+            needle === '' ||
+            unitOwner.name.toLowerCase().includes(needle) ||
+            unitOwner.units.some((unit) =>
+                unit.roomNumber.toLowerCase().includes(needle),
+            ),
+    );
     const close = () => setOverlay(null);
     const add = (
         <Button onClick={() => setOverlay({ kind: 'edit', unitOwner: null })}>
@@ -149,201 +150,129 @@ export default function UnitOwnersIndex({
                     action={add}
                 />
             ) : (
-                <div className="rounded-lg border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Owner</TableHead>
-                                <TableHead>Units</TableHead>
-                                <TableHead>Portal login</TableHead>
-                                <TableHead>
-                                    <span className="sr-only">Actions</span>
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {owners.map((unitOwner) => (
-                                <TableRow key={unitOwner.id}>
-                                    <TableCell className="font-medium">
-                                        {unitOwner.name}
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {unitOwner.units.length === 0 && (
-                                                <span className="text-muted-foreground">
-                                                    —
-                                                </span>
-                                            )}
-                                            {unitOwner.units.map((unit) =>
-                                                unit.endsOn ? (
-                                                    <Badge
-                                                        key={unit.contractId}
-                                                        variant="secondary"
-                                                        className="tabular-nums"
-                                                    >
-                                                        {unit.roomNumber} ·
-                                                        until{' '}
-                                                        {formatDate(
-                                                            unit.endsOn,
-                                                        )}
-                                                    </Badge>
-                                                ) : (
-                                                    <DropdownMenu
-                                                        key={unit.contractId}
-                                                    >
-                                                        <DropdownMenuTrigger
-                                                            render={
-                                                                <Button
-                                                                    size="xs"
-                                                                    variant="outline"
-                                                                    className="tabular-nums"
-                                                                    title={`Owned since ${formatDate(unit.startsOn)}`}
-                                                                />
-                                                            }
-                                                        >
-                                                            {unit.roomNumber}
-                                                            <ChevronDown data-icon="inline-end" />
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="start">
-                                                            <DropdownMenuItem
-                                                                disabled
-                                                                className="tabular-nums"
-                                                            >
-                                                                Owned since{' '}
-                                                                {formatDate(
-                                                                    unit.startsOn,
-                                                                )}
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem
-                                                                onClick={() =>
-                                                                    setOverlay({
-                                                                        kind: 'end',
-                                                                        unitOwner,
-                                                                        unit,
-                                                                    })
-                                                                }
-                                                            >
-                                                                End ownership
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-                                                ),
-                                            )}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>
-                                        {unitOwner.loginStatus ? (
-                                            <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                                                {unitOwner.loginEmail}
-                                                <StatusBadge
-                                                    status={
-                                                        unitOwner.loginStatus
-                                                    }
+                <>
+                    {owners.length > 6 && (
+                        <Input
+                            type="search"
+                            aria-label="Search unit owners"
+                            placeholder="Search owner or unit"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            className="max-w-xs"
+                        />
+                    )}
+                    <ul className="flex flex-col gap-2">
+                        {visible.map((unitOwner) => (
+                            <UnitOwnerRow
+                                key={unitOwner.id}
+                                unitOwner={unitOwner}
+                                today={today}
+                                defaultOpen={owners.length === 1}
+                                onAddUnit={() =>
+                                    setOverlay({ kind: 'add-unit', unitOwner })
+                                }
+                                onEndUnit={(unit) =>
+                                    setOverlay({ kind: 'end', unitOwner, unit })
+                                }
+                                menu={
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger
+                                            render={
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    aria-label={`Actions for ${unitOwner.name}`}
                                                 />
-                                            </div>
-                                        ) : (
-                                            <span className="text-muted-foreground">
-                                                None
-                                            </span>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger
-                                                render={
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        aria-label={`Actions for ${unitOwner.name}`}
-                                                    />
+                                            }
+                                        >
+                                            {resending === unitOwner.id ? (
+                                                <Spinner />
+                                            ) : (
+                                                <MoreHorizontal />
+                                            )}
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuItem
+                                                onClick={() =>
+                                                    setOverlay({
+                                                        kind: 'edit',
+                                                        unitOwner,
+                                                    })
                                                 }
                                             >
-                                                {resending === unitOwner.id ? (
-                                                    <Spinner />
-                                                ) : (
-                                                    <MoreHorizontal />
-                                                )}
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
+                                                Edit
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                                onClick={() =>
+                                                    setOverlay({
+                                                        kind: 'add-unit',
+                                                        unitOwner,
+                                                    })
+                                                }
+                                            >
+                                                Add unit
+                                            </DropdownMenuItem>
+                                            {unitOwner.canCopyMessage && (
                                                 <DropdownMenuItem
                                                     onClick={() =>
                                                         setOverlay({
-                                                            kind: 'edit',
+                                                            kind: 'message',
                                                             unitOwner,
                                                         })
                                                     }
                                                 >
-                                                    Edit
+                                                    Copy sign-in message
                                                 </DropdownMenuItem>
+                                            )}
+                                            {unitOwner.canResend && (
                                                 <DropdownMenuItem
+                                                    disabled={
+                                                        resending !== null
+                                                    }
                                                     onClick={() =>
-                                                        setOverlay({
-                                                            kind: 'add-unit',
+                                                        resendInvitation(
                                                             unitOwner,
-                                                        })
+                                                        )
                                                     }
                                                 >
-                                                    Add unit
+                                                    Resend invitation
                                                 </DropdownMenuItem>
-                                                {unitOwner.canCopyMessage && (
-                                                    <DropdownMenuItem
-                                                        onClick={() =>
-                                                            setOverlay({
-                                                                kind: 'message',
-                                                                unitOwner,
-                                                            })
-                                                        }
-                                                    >
-                                                        Copy sign-in message
-                                                    </DropdownMenuItem>
-                                                )}
-                                                {unitOwner.canResend && (
-                                                    <DropdownMenuItem
-                                                        disabled={
-                                                            resending !== null
-                                                        }
-                                                        onClick={() =>
-                                                            resendInvitation(
-                                                                unitOwner,
-                                                            )
-                                                        }
-                                                    >
-                                                        Resend invitation
-                                                    </DropdownMenuItem>
-                                                )}
-                                                {unitOwner.canReset && (
-                                                    <DropdownMenuItem
-                                                        disabled={
-                                                            resending !== null
-                                                        }
-                                                        onClick={() =>
-                                                            resetPassword(
-                                                                unitOwner,
-                                                            )
-                                                        }
-                                                    >
-                                                        Reset temp password
-                                                    </DropdownMenuItem>
-                                                )}
+                                            )}
+                                            {unitOwner.canReset && (
                                                 <DropdownMenuItem
-                                                    variant="destructive"
+                                                    disabled={
+                                                        resending !== null
+                                                    }
                                                     onClick={() =>
-                                                        setOverlay({
-                                                            kind: 'archive',
-                                                            unitOwner,
-                                                        })
+                                                        resetPassword(unitOwner)
                                                     }
                                                 >
-                                                    Archive
+                                                    Reset temp password
                                                 </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
+                                            )}
+                                            <DropdownMenuItem
+                                                variant="destructive"
+                                                onClick={() =>
+                                                    setOverlay({
+                                                        kind: 'archive',
+                                                        unitOwner,
+                                                    })
+                                                }
+                                            >
+                                                Archive
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                }
+                            />
+                        ))}
+                        {visible.length === 0 && (
+                            <li className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                                No unit owner matches “{query}”.
+                            </li>
+                        )}
+                    </ul>
+                </>
             )}
             {overlay?.kind === 'edit' && (
                 <UnitOwnerForm unitOwner={overlay.unitOwner} onClose={close} />

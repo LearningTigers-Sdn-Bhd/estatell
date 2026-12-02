@@ -1,0 +1,164 @@
+import { ChevronDown, Plus } from 'lucide-react';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { formatDate } from '@/components/pms/date-text';
+import { StatusBadge } from '@/components/pms/status-badge';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useInitials } from '@/hooks/use-initials';
+import { cn } from '@/lib/utils';
+
+type UnitOwner = App.Data.UnitOwners.UnitOwnerRowData;
+type Unit = App.Data.UnitOwners.UnitOwnerUnitData;
+
+const PREVIEW = 3;
+
+/**
+ * One unit owner as a collapsible row. Collapsed it shows the login and a count of units with the first few room
+ * numbers; expanded it shows every unit as a tile, so an owner of ten units stays as tidy as an owner of one.
+ */
+export function UnitOwnerRow({
+    unitOwner,
+    today,
+    menu,
+    defaultOpen = false,
+    onAddUnit,
+    onEndUnit,
+}: {
+    unitOwner: UnitOwner;
+    today: string;
+    menu: ReactNode;
+    defaultOpen?: boolean;
+    onAddUnit: () => void;
+    onEndUnit: (unit: Unit) => void;
+}) {
+    const [open, setOpen] = useState(defaultOpen);
+    const getInitials = useInitials();
+    const isEnded = (unit: Unit) => unit.endsOn !== null && unit.endsOn < today;
+    const units = [...unitOwner.units].sort(
+        (a, b) =>
+            Number(isEnded(a)) - Number(isEnded(b)) ||
+            a.roomNumber.localeCompare(b.roomNumber, undefined, {
+                numeric: true,
+            }),
+    );
+    const current = units.filter((unit) => !isEnded(unit));
+    const panelId = `unit-owner-${unitOwner.id}-units`;
+
+    return (
+        <li className="rounded-lg border bg-card">
+            <div className="flex items-center gap-2 p-2 pr-3">
+                <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={panelId}
+                    onClick={() => setOpen((value) => !value)}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                    <span
+                        aria-hidden
+                        className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-sm font-semibold text-primary"
+                    >
+                        {getInitials(unitOwner.name)}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate font-medium">
+                            {unitOwner.name}
+                        </span>
+                        <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                            {unitOwner.loginStatus ? (
+                                <>
+                                    <span className="truncate">
+                                        {unitOwner.loginEmail}
+                                    </span>
+                                    <StatusBadge
+                                        status={unitOwner.loginStatus}
+                                    />
+                                </>
+                            ) : (
+                                'No portal login'
+                            )}
+                        </span>
+                    </span>
+                    <span className="ml-auto hidden shrink-0 items-center gap-1.5 sm:flex">
+                        <span className="mr-1 text-sm text-muted-foreground tabular-nums">
+                            {current.length}{' '}
+                            {current.length === 1 ? 'unit' : 'units'}
+                        </span>
+                        {current.slice(0, PREVIEW).map((unit) => (
+                            <Badge
+                                key={unit.contractId}
+                                variant="outline"
+                                className="tabular-nums"
+                            >
+                                {unit.roomNumber}
+                            </Badge>
+                        ))}
+                        {current.length > PREVIEW && (
+                            <Badge variant="secondary" className="tabular-nums">
+                                +{current.length - PREVIEW}
+                            </Badge>
+                        )}
+                    </span>
+                    <ChevronDown
+                        aria-hidden
+                        className={cn(
+                            'size-4 shrink-0 text-muted-foreground transition-transform',
+                            open && 'rotate-180',
+                        )}
+                    />
+                </button>
+                {menu}
+            </div>
+            {open && (
+                <div id={panelId} className="border-t bg-muted/30 p-3">
+                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
+                        {units.map((unit) => (
+                            <li
+                                key={unit.contractId}
+                                className={cn(
+                                    'flex flex-col gap-0.5 rounded-md border bg-card p-2.5',
+                                    isEnded(unit) && 'opacity-60',
+                                )}
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-heading font-semibold tabular-nums">
+                                        {unit.roomNumber}
+                                    </span>
+                                    {unit.endsOn === null && (
+                                        <Button
+                                            size="xs"
+                                            variant="ghost"
+                                            aria-label={`End ownership of ${unit.roomNumber}`}
+                                            onClick={() => onEndUnit(unit)}
+                                        >
+                                            End
+                                        </Button>
+                                    )}
+                                </div>
+                                <span className="truncate text-xs text-muted-foreground">
+                                    {unit.roomTypeName}
+                                </span>
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                    {unit.endsOn
+                                        ? `${formatDate(unit.startsOn)} – ${formatDate(unit.endsOn)}`
+                                        : `Since ${formatDate(unit.startsOn)}`}
+                                </span>
+                            </li>
+                        ))}
+                        <li>
+                            <button
+                                type="button"
+                                onClick={onAddUnit}
+                                className="flex h-full min-h-[4.5rem] w-full items-center justify-center gap-1.5 rounded-md border border-dashed text-sm text-muted-foreground transition-colors outline-none hover:bg-card hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                            >
+                                <Plus aria-hidden className="size-4" />
+                                Add unit
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+            )}
+        </li>
+    );
+}
