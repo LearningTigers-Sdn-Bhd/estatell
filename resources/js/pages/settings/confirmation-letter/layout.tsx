@@ -1,5 +1,11 @@
 import { Head } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Eye, TableProperties } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    ExternalLink,
+    Eye,
+    TableProperties,
+} from 'lucide-react';
 import { Fragment, useMemo } from 'react';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
@@ -13,7 +19,7 @@ import {
 import { ConfirmationLetterPreview } from '@/components/pms/settings/confirmation-letter-preview';
 import { TabLinks } from '@/components/pms/tab-links';
 import { Workspace } from '@/components/pms/workspace';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { FieldDescription, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -25,7 +31,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useAutoSave } from '@/hooks/use-auto-save';
-import { update } from '@/routes/settings/confirmation-letter';
+import { sample, update } from '@/routes/settings/confirmation-letter';
 
 type Block = App.Data.Property.ConfirmationLetterBlockData;
 type Layout = { title: App.Enums.ConfirmationLetterTitle; blocks: Block[] };
@@ -195,6 +201,18 @@ export default function ConfirmationLetterLayout({
                                     bankAccounts={bankAccounts}
                                     paymentNotes={paymentNotes}
                                 />
+                                <a
+                                    href={sample.url()}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className={buttonVariants({
+                                        variant: 'outline',
+                                        className: 'self-start',
+                                    })}
+                                >
+                                    <ExternalLink data-icon="inline-start" />
+                                    Open sample PDF
+                                </a>
                             </section>
                         }
                     >

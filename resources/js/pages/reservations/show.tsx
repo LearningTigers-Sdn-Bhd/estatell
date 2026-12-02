@@ -71,6 +71,8 @@ type Props = {
     money: App.Data.Reservations.ReservationMoneyData;
     /** The property's name for the booking summary, for example "Proforma invoice". */
     bookingSummaryTitle: string;
+    /** The confirmation letter's languages, the one it prints in first. Null when no unit is live. */
+    confirmationLetterLanguages: EnumOption[] | null;
     testBooking: App.Data.Shared.BadgeData | null;
     paymentSchedule: App.Data.Reservations.PaymentScheduleData | null;
     agentBill: App.Data.Reservations.AgentBillData | null;
@@ -223,6 +225,7 @@ export default function ReservationShow({
     reservation,
     money,
     bookingSummaryTitle,
+    confirmationLetterLanguages,
     testBooking,
     paymentSchedule,
     agentBill,
@@ -502,6 +505,9 @@ export default function ReservationShow({
                             units={units}
                             taxWaiverOptions={taxWaiverOptions}
                             bookingSummaryTitle={bookingSummaryTitle}
+                            confirmationLetterLanguages={
+                                confirmationLetterLanguages
+                            }
                             boatSetup={boatSetup}
                             receiptPaymentIds={receiptPaymentIds}
                             canOverrideCredit={canOverrideCredit}

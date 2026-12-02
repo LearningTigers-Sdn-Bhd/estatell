@@ -4,9 +4,7 @@ namespace App\Services\Reservations;
 
 use App\Data\Folio\FolioRowData;
 use App\Enums\FolioStatus;
-use App\Enums\Locale;
 use App\Enums\ReservationStatus;
-use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionKind;
 use App\Enums\UnitStatus;
 use App\Models\Folio;
@@ -14,7 +12,6 @@ use App\Models\FolioLine;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
-use App\Models\RoomRevenuePolicy;
 use App\Models\UnitAddOn;
 use App\Services\Catalogues\BankAccountLines;
 use App\Services\Catalogues\TaxWaiverNotes;
@@ -49,6 +46,7 @@ class BookingSummary
         private BankAccountLines $bankAccountLines,
         private TaxWaiverNotes $taxWaiverNotes,
         private BillToLines $billToLines,
+        private CancellationPolicyTexts $cancellationPolicyTexts,
     ) {}
 
     /**
@@ -100,7 +98,7 @@ class BookingSummary
             billed: $billed,
             balanceDue: $balance,
             balanceInWords: $words,
-            cancellationPolicy: $settings->show_cancellation_policy ? $this->policyTexts($property) : [],
+            cancellationPolicy: $settings->show_cancellation_policy ? $this->cancellationPolicyTexts->for($property, $property->settings->default_locale) : [],
             paymentDetails: $showPrices && $settings->show_payment_details && filled($property->printSetting->bank_details) ? $property->printSetting->bank_details : null,
             bankAccounts: $showPrices && $settings->show_payment_details && $forPrint ? $this->bankAccountLines->for($property) : [],
             taxNotes: $showPrices && $forPrint ? $this->taxWaiverNotes->for($units) : [],
@@ -217,37 +215,5 @@ class BookingSummary
             : null;
 
         return implode(' · ', array_filter([$place, $unit->roomType->name, $showPrices ? $this->stayLabel->planForUnit($unit) : null, implode(', ', $guests), $dates, $unit->status->holdsInventory() ? null : $unit->status->label()], filled(...)));
-    }
-
-    /**
-     * The Cancellation and No-show policy texts, in Malay when the property default is Malay and that text is set.
-     *
-     * @return list<string>
-     */
-    private function policyTexts(Property $property): array
-    {
-        $policies = RoomRevenuePolicy::query()
-            ->where('property_id', $property->id)
-            ->whereIn('code', [SystemTransactionCode::CancellationRevenue, SystemTransactionCode::NoShowRevenue])
-            ->get()
-            ->keyBy(fn (RoomRevenuePolicy $policy): string => $policy->code->value);
-        $malay = $property->settings->default_locale === Locale::Malay;
-        $texts = [];
-
-        foreach ([SystemTransactionCode::CancellationRevenue, SystemTransactionCode::NoShowRevenue] as $code) {
-            $policy = $policies->get($code->value);
-
-            if ($policy === null) {
-                continue;
-            }
-
-            $text = trim($malay && filled(trim($policy->text_ms)) ? $policy->text_ms : $policy->text_en);
-
-            if ($text !== '') {
-                $texts[] = $text;
-            }
-        }
-
-        return $texts;
     }
 }

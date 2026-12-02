@@ -3,6 +3,7 @@
 use App\Enums\PermissionEnum;
 use App\Http\Controllers\Reservations\ArrivalImportController;
 use App\Http\Controllers\Reservations\BookingSummaryController;
+use App\Http\Controllers\Reservations\ConfirmationLetterController;
 use App\Http\Controllers\Reservations\PackageBookingController;
 use App\Http\Controllers\Reservations\ReservationAddOnController;
 use App\Http\Controllers\Reservations\ReservationBookerController;
@@ -75,6 +76,7 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
             Route::get('folio', [ReservationController::class, 'folio'])->name('folio');
             Route::get('activity', [ReservationController::class, 'activity'])->name('activity');
             Route::get('booking-summary', BookingSummaryController::class)->name('booking-summary');
+            Route::get('confirmation-letter', ConfirmationLetterController::class)->name('confirmation-letter');
 
             Route::middleware('can:'.PermissionEnum::FolioManual->value)->prefix('old-folio')->name('old-folio')->group(function () {
                 Route::get('/', [ReservationOldFolioController::class, 'show']);

@@ -84,6 +84,7 @@ use App\Services\Property\MigrationWindow;
 use App\Services\Reservations\AgentBill;
 use App\Services\Reservations\BookingSourceOptions;
 use App\Services\Reservations\BookingSummary;
+use App\Services\Reservations\ConfirmationLetterResolver;
 use App\Services\Reservations\MarketSegments;
 use App\Services\Reservations\ReservationActivityLog;
 use App\Services\Reservations\ReservationBoatSetup;
@@ -529,6 +530,20 @@ class ReservationController extends Controller
     }
 
     /**
+     * The languages More offers for Print confirmation letter, the one it prints in first. Null hides the item: no
+     * unit is live. See docs/12-reservations/17-confirmation-letter.md#route-and-entry.
+     *
+     * @param  EloquentCollection<int, ReservationUnit>  $units
+     * @return list<array{value: string, label: string}>|null
+     */
+    private function letterLanguages(Property $property, Reservation $reservation, Collection $units): ?array
+    {
+        $locales = app(ConfirmationLetterResolver::class)->locales($property, $reservation, $units);
+
+        return $locales === null ? null : array_map(fn (Locale $locale): array => ['value' => $locale->value, 'label' => $locale->label()], $locales);
+    }
+
+    /**
      * Each tab has its own URL, so the open tab survives a refresh. Every tab gets the header, the summary and the unit
      * list. Only the open tab's own data is read and sent. The form option lists are optional props, read when an
      * overlay opens.
@@ -552,6 +567,7 @@ class ReservationController extends Controller
             'reservation' => $overview['reservation'],
             'money' => $money,
             'bookingSummaryTitle' => $property->bookingSummarySetting->title->label(),
+            'confirmationLetterLanguages' => $this->letterLanguages($property, $reservation, $overview['models']),
             'testBooking' => app(TestBookings::class)->isTest($reservation) ? BadgeData::fromPaymentMode(PaymentMode::Test) : null,
             'paymentSchedule' => PaymentScheduleData::forReservation($reservation),
             'agentBill' => $reservation->deposit_due_at === null ? null : app(AgentBill::class)->for($reservation),

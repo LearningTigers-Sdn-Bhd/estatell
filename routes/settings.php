@@ -112,6 +112,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::prefix('confirmation-letter')->name('confirmation-letter.')->controller(ConfirmationLetterSettingsController::class)->group(function () {
             Route::get('/', 'layout')->name('layout');
             Route::put('/', 'update')->name('update');
+            Route::get('sample', 'sample')->name('sample');
         });
         Route::prefix('invoices')->name('invoices.')->controller(InvoiceSettingsController::class)->group(function () {
             Route::get('/', 'edit')->name('edit');

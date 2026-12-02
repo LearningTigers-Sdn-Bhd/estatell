@@ -1,6 +1,6 @@
 # Confirmation letter
 
-Planned on 2026-12-02. Branch `feat/document-settings`.
+Planned on 2026-12-02. Built on 2026-12-03. Branch `feat/document-settings`.
 
 ## Purpose
 
@@ -57,27 +57,29 @@ It is not the [booking summary](08-booking-summary.md). The booking summary is a
 - **Letter text**: the published letter version, placeholders filled. The `{{booking_details}}` line marks where the **Your booking** box goes. Without that line, the box prints after the text.
 - **Your booking**: the visible blocks, in the Layout tab order.
 - **Footer blocks**: the cancellation policy and the payment details, when visible.
+- **Without a published letter**: the Your booking box prints alone.
 
 ## Blocks
 
 `ConfirmationLetterBlock` (enum), with `label()`, `defaultVisible()` and `isLocked()`.
 
-| Block              | Prints                                                                                | Default | Locked |
-| ------------------ | ------------------------------------------------------------------------------------- | ------- | ------ |
-| Recipient          | The booker's name and address                                                         | Shown   | –      |
-| StayDates          | Arrival and departure with weekday, and the nights                                    | Shown   | Shown  |
-| CheckInOutTimes    | "from 15:00" and "by 12:00" after the dates (`property_settings.check_in_time` / out) | Shown   | –      |
-| Rooms              | One line per live unit: room type, guest count, primary guest                         | Shown   | –      |
-| RatePlan           | The rate plan name on each room line                                                  | Hidden  | –      |
-| Inclusions         | The meal plan and package inclusions on each room line ("Breakfast included")         | Shown   | –      |
-| ExternalReference  | "Your ref" with `external_reference`, when set                                        | Shown   | –      |
-| TotalPrice         | The booking summary Total                                                             | Shown   | –      |
-| DepositPaid        | Payments so far, net of refunds                                                       | Shown   | –      |
-| BalanceDue         | The booking summary Balance due                                                       | Hidden  | –      |
-| CancellationPolicy | The `CANCEL` and `NO_SHOW` policy texts in the letter's language                      | Shown   | –      |
-| PaymentDetails     | The bank accounts and the Payment notes text                                          | Hidden  | –      |
+| Block              | Prints                                                                                  | Default | Locked |
+| ------------------ | --------------------------------------------------------------------------------------- | ------- | ------ |
+| Recipient          | The booker's name and address                                                           | Shown   | –      |
+| StayDates          | Arrival and departure with weekday, and the nights                                      | Shown   | Shown  |
+| CheckInOutTimes    | "from 15:00" and "by 12:00" after the dates (`property_settings.check_in_time` / out)   | Shown   | –      |
+| Rooms              | One line per live unit: room type, guest count, primary guest                           | Shown   | –      |
+| RatePlan           | The rate plan name on each room line                                                    | Hidden  | –      |
+| Inclusions         | The rate plan's inclusions by charge item name on each room line ("Breakfast included") | Shown   | –      |
+| ExternalReference  | "Your ref" with `external_reference`, when set                                          | Shown   | –      |
+| TotalPrice         | The booking summary Total                                                               | Shown   | –      |
+| DepositPaid        | Payments so far, net of refunds                                                         | Shown   | –      |
+| BalanceDue         | The booking summary Balance due                                                         | Hidden  | –      |
+| CancellationPolicy | The `CANCEL` and `NO_SHOW` policy texts in the letter's language                        | Shown   | –      |
+| PaymentDetails     | The bank accounts and the Payment notes text                                            | Hidden  | –      |
 
-- The figures come from `BookingSummary::for()`, so the letter, the booking summary and the reservation page cannot disagree.
+- The figures come from `BookingSummary::for()`, so the letter, the booking summary and the reservation page cannot disagree. Deposit paid is its `paid`.
+- A child block (CheckInOutTimes, RatePlan, Inclusions) adds to its parent's line, so it prints only when the parent does.
 - **Prices are hidden for a company booking**: a reservation with a `company_id` prints no RatePlan, TotalPrice, DepositPaid, BalanceDue or PaymentDetails, whatever the Layout says. This is the [registration card rule](../16-registration/01-card-fields.md#booking-summary): a negotiated rate never reaches the guest.
 - Cancelled and NoShow units are left out. A reservation with no live unit has no letter (see [Route and entry](#route-and-entry)).
 - Empty values never print.
@@ -103,13 +105,13 @@ room_types.letter_document_id  nullable FK to terms_documents, null on delete
 
 ## Letter resolution
 
-`ConfirmationLetterResolver::resolve($reservation, $requestedLocale)`, like `RegistrationTermsResolver`:
+`ConfirmationLetterResolver::resolve($property, $reservation, $requestedLocale)`, like `RegistrationTermsResolver`. `locales()` gives the reservation page its menu languages without loading the text:
 
 1. **Document**: when every live unit's room type points to the same letter document, that one. Otherwise the property default letter.
 2. **Locale**: the requested locale, else the booker's `preferred_locale`, else `property_settings.default_locale`, each only if the document has a published version in it, else the first available.
 3. **Version**: the latest published version for that document and locale.
 
-The block labels ("Arrival", "Your booking") print in the same locale.
+The block labels ("Arrival", "Your booking") print in the same locale. `ConfirmationLetterPdf` sets the app locale to the letter's while it builds and draws the letter, then puts it back. The cancellation policy uses `CancellationPolicyTexts` in that locale (the booking summary uses the same class with the property default).
 
 ## Placeholders
 
@@ -168,13 +170,13 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 
 ## Route and entry
 
-| Item     | Value                                                                                                                                                                                    |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Route    | `GET /p/{code}/reservations/{reservation}/confirmation-letter` (`reservations.confirmation-letter`, `ConfirmationLetterController`), `?locale=` to pick the language                     |
-| PDF      | Streams inline as `confirmation-{reference}.pdf` through `PrintedPdf`, view `resources/views/pdf/confirmation-letter.blade.php`                                                          |
-| Menu     | **⋯ More** on the reservation page: **Print confirmation letter**. When the letter has more than one published language, it is a submenu of the languages, the resolved one first        |
-| Access   | `reservations.view`. Hidden, and the route a 404, when no unit is live (every unit Cancelled or NoShow): the booking summary is the record then                                          |
-| Settings | `settings.confirmation-letter` (GET, PUT), `.blocks.update`, `.letters` and the letter documents routes, all `settings.manage`. `settings.confirmation-letter.sample` opens a sample PDF |
+| Item     | Value                                                                                                                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Route    | `GET /p/{code}/reservations/{reservation}/confirmation-letter` (`reservations.confirmation-letter`, `ConfirmationLetterController`), `?locale=` to pick the language                                                                                    |
+| PDF      | Inline, named after the title in the letter's language (`booking-confirmation-{reference}.pdf`), through `PrintedPdf`, view `resources/views/pdf/confirmation-letter.blade.php`                                                                         |
+| Menu     | **⋯ More** on the reservation page: **Print confirmation letter**. When the letter has more than one published language, it is a submenu of the languages, the resolved one first                                                                       |
+| Access   | `reservations.view`. Hidden, and the route a 404, when no unit is live (every unit Cancelled or NoShow): the booking summary is the record then                                                                                                         |
+| Settings | `settings.confirmation-letter.layout` (GET) and `.update` (PUT), `.letters` and the letter documents routes, all `settings.manage`. `settings.confirmation-letter.sample` (`?locale=`) opens a sample PDF with the sample booking of the Layout preview |
 
 ## Tests
 

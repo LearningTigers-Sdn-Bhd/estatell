@@ -35,9 +35,16 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { bookingSummary, checkOut } from '@/routes/reservations';
+import {
+    bookingSummary,
+    checkOut,
+    confirmationLetter,
+} from '@/routes/reservations';
 import { receipts } from '@/routes/reservations/check-out';
 
 /**
@@ -74,6 +81,7 @@ export function ReservationActions({
     units,
     taxWaiverOptions,
     bookingSummaryTitle,
+    confirmationLetterLanguages,
 }: {
     canManage: boolean;
     reservation: App.Data.Reservations.ReservationData;
@@ -108,6 +116,8 @@ export function ReservationActions({
     taxWaiverOptions?: App.Data.Reservations.UnitTaxWaiverFormData | null;
     /** The property's name for the booking summary, for example "Proforma invoice". */
     bookingSummaryTitle: string;
+    /** The confirmation letter's languages, the one it prints in first. Null hides the item: no unit is live. */
+    confirmationLetterLanguages: EnumOption[] | null;
 }) {
     const [addingUnit, setAddingUnit] = useState(false);
     const [editingGroup, setEditingGroup] = useState(false);
@@ -285,6 +295,58 @@ export function ReservationActions({
                             Print without prices
                         </DropdownMenuItem>
                     )}
+                    {confirmationLetterLanguages !== null &&
+                        (confirmationLetterLanguages.length > 1 ? (
+                            <DropdownMenuSub>
+                                <DropdownMenuSubTrigger>
+                                    <Printer />
+                                    Print confirmation letter
+                                </DropdownMenuSubTrigger>
+                                <DropdownMenuSubContent>
+                                    {confirmationLetterLanguages.map(
+                                        (language) => (
+                                            <DropdownMenuItem
+                                                key={language.value}
+                                                render={
+                                                    <a
+                                                        href={confirmationLetter.url(
+                                                            {
+                                                                reservation:
+                                                                    reservation.id,
+                                                            },
+                                                            {
+                                                                query: {
+                                                                    locale: language.value,
+                                                                },
+                                                            },
+                                                        )}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                    />
+                                                }
+                                            >
+                                                {language.label}
+                                            </DropdownMenuItem>
+                                        ),
+                                    )}
+                                </DropdownMenuSubContent>
+                            </DropdownMenuSub>
+                        ) : (
+                            <DropdownMenuItem
+                                render={
+                                    <a
+                                        href={confirmationLetter.url({
+                                            reservation: reservation.id,
+                                        })}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    />
+                                }
+                            >
+                                <Printer />
+                                Print confirmation letter
+                            </DropdownMenuItem>
+                        ))}
                     {canCancelReservation && (
                         <DropdownMenuItem
                             variant="destructive"
