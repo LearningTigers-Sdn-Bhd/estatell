@@ -68,7 +68,7 @@ The PDF route is throttled (`throttle:30,1`). Controllers are in `app/Http/Contr
 
 ## PDF
 
-One service, `App\Services\OwnerStatements\OwnerStatementPdf`, builds a PDF with dompdf (`barryvdh/laravel-dompdf`, already installed) from a snapshot. Staff and owner controllers both call it, so the two PDFs match. The Blade view is `resources/views/pdf/owner-statement.blade.php` (use the folder existing PDF views use, if there is one). Content: property name, owner name, month, the unit blocks, the totals and the issue date. Filename `owner-statement-2027-05.pdf`. The view uses only the snapshot, never a model. A test renders a snapshot and checks that the response is a PDF and that another owner's name appears nowhere in it.
+One service, `App\Services\OwnerStatements\OwnerStatementPdf`, builds a PDF with dompdf (`barryvdh/laravel-dompdf`, already installed) from a snapshot. Staff and owner controllers both call it, so the two PDFs match. The Blade view is `resources/views/pdf/owner-statement.blade.php` (use the folder existing PDF views use, if there is one). Content: property name, owner name, month, the unit blocks, the totals and the issue date. Filename `owner-statement-2027-05.pdf`. The view receives the snapshot and the issue date from the immutable `issued_at` column. A test renders a snapshot and checks that the response is a PDF and that another owner's name appears nowhere in it.
 
 ## Services
 

@@ -58,7 +58,7 @@ Notes:
 
 ## Snapshot shape
 
-`owner_statements.snapshot`, version 1. The PDF and the owner pages read this and nothing else, so a statement never changes after issue.
+`owner_statements.snapshot`, version 1. The PDF and owner pages use the snapshot for the statement contents and the immutable `issued_at` value for the issue date.
 
 ```json
 {

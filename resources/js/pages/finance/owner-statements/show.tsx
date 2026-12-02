@@ -1,0 +1,199 @@
+import { Head, Link } from '@inertiajs/react';
+import { Download, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
+import { DateText } from '@/components/pms/date-text';
+import { MoneyText } from '@/components/pms/money-text';
+import { IssueDialog } from '@/components/pms/owner-statements/issue-dialog';
+import {
+    StatementLine,
+    StatementTotals,
+} from '@/components/pms/owner-statements/statement-amounts';
+import { PageHeader } from '@/components/pms/page-header';
+import { StatusBadge } from '@/components/pms/status-badge';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { index, pdf, show } from '@/routes/finance/owner-statements';
+
+type Props = {
+    statement: App.Data.OwnerStatements.OwnerStatementDetailData;
+    currency: App.Data.Property.CurrencyData | null;
+    statuses: Record<
+        App.Enums.OwnerStatementRowStatus,
+        App.Data.Shared.BadgeData
+    >;
+    monthLabel: string;
+    revenueBaseLabel: string;
+    selectedRevision: number | null;
+    latestRevision: number | null;
+    canManage: boolean;
+};
+
+export default function OwnerStatementShow({
+    statement,
+    currency,
+    statuses,
+    monthLabel,
+    revenueBaseLabel,
+    selectedRevision,
+    latestRevision,
+    canManage,
+}: Props) {
+    const [showIssue, setShowIssue] = useState(false);
+    const { owner, month, status, lines, differences, revisions } = statement;
+    const route = { unitOwner: owner.id, month };
+    const historical = selectedRevision !== latestRevision;
+    const canIssue = canManage && !historical && status !== 'in_progress';
+
+    return (
+        <div className="flex min-w-0 flex-col gap-4">
+            <Head title={`${owner.name} · ${monthLabel}`} />
+            <PageHeader
+                title={owner.name}
+                description={`${monthLabel} · ${revenueBaseLabel}`}
+                back={{
+                    href: index(undefined, { query: { month } }),
+                    label: 'owner statements',
+                }}
+                meta={
+                    historical ? (
+                        <Badge variant="secondary">
+                            Revision {selectedRevision} · Superseded
+                        </Badge>
+                    ) : (
+                        <StatusBadge status={statuses[status]} />
+                    )
+                }
+                actions={
+                    <>
+                        {latestRevision !== null && !historical && (
+                            <a
+                                href={pdf.url(route)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className={buttonVariants({
+                                    variant: 'outline',
+                                })}
+                            >
+                                <Download data-icon="inline-start" /> Download
+                                PDF
+                            </a>
+                        )}
+                        {canIssue && (
+                            <Button onClick={() => setShowIssue(true)}>
+                                {statement.isDraft ? 'Issue' : 'Reissue'}
+                            </Button>
+                        )}
+                    </>
+                }
+            />
+            {!historical && statement.outOfDate && differences && (
+                <Alert>
+                    <TriangleAlert />
+                    <AlertTitle>
+                        Numbers have changed since this was issued
+                    </AlertTitle>
+                    <AlertDescription>
+                        <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                            <li>
+                                Revenue change{' '}
+                                <MoneyText
+                                    amount={differences.revenue}
+                                    currency={currency}
+                                />
+                            </li>
+                            <li>
+                                Costs change{' '}
+                                <MoneyText
+                                    amount={differences.costs}
+                                    currency={currency}
+                                />
+                            </li>
+                            <li>
+                                Owner amount change{' '}
+                                <MoneyText
+                                    amount={differences.ownerAmount}
+                                    currency={currency}
+                                />
+                            </li>
+                        </ul>
+                    </AlertDescription>
+                </Alert>
+            )}
+            <div className="grid min-w-0 gap-4 lg:grid-cols-3">
+                <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+                    {lines.map((line, position) => (
+                        <StatementLine
+                            key={`${line.roomNumber}-${line.ownedFrom}-${position}`}
+                            {...{ line, month, currency }}
+                        />
+                    ))}
+                </div>
+                <aside
+                    aria-label="Statement summary"
+                    className="flex min-w-0 flex-col gap-4"
+                >
+                    <StatementTotals {...{ statement, currency }} />
+                    {revisions.length > 0 && (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Revisions</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <ul className="flex flex-col gap-3 text-sm">
+                                    {revisions.map(
+                                        ({ revision, issuedAt, issuedBy }) => (
+                                            <li
+                                                key={revision}
+                                                className="flex flex-col gap-1"
+                                            >
+                                                <Link
+                                                    href={
+                                                        revision ===
+                                                        latestRevision
+                                                            ? show(route)
+                                                            : show(route, {
+                                                                  query: {
+                                                                      revision,
+                                                                  },
+                                                              })
+                                                    }
+                                                    aria-current={
+                                                        selectedRevision ===
+                                                        revision
+                                                            ? 'page'
+                                                            : undefined
+                                                    }
+                                                    className="w-fit font-medium underline"
+                                                >
+                                                    Revision {revision}
+                                                </Link>
+                                                <span className="text-muted-foreground">
+                                                    <DateText date={issuedAt} />
+                                                    {issuedBy &&
+                                                        ` · ${issuedBy}`}
+                                                </span>
+                                            </li>
+                                        ),
+                                    )}
+                                </ul>
+                            </CardContent>
+                        </Card>
+                    )}
+                </aside>
+            </div>
+            {showIssue && (
+                <IssueDialog
+                    month={month}
+                    target={{
+                        unitOwner: owner.id,
+                        ownerName: owner.name,
+                        revision: latestRevision,
+                    }}
+                    onClose={() => setShowIssue(false)}
+                />
+            )}
+        </div>
+    );
+}
