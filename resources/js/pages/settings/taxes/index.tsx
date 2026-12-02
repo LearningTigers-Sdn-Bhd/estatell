@@ -74,6 +74,14 @@ function formValues(tax: Tax | null): FormData {
     };
 }
 
+/** The request body: "auto" (no e-Invoice tax type) is sent empty, as the server accepts only real types. */
+function toRequest(data: FormData): FormData {
+    return {
+        ...data,
+        lhdn_tax_type: data.lhdn_tax_type === 'auto' ? '' : data.lhdn_tax_type,
+    };
+}
+
 function TaxForm({
     tax,
     rateTypes,
@@ -88,10 +96,7 @@ function TaxForm({
     onDone: () => void;
 }) {
     const form = useForm<FormData>(formValues(tax));
-    form.transform((data) => ({
-        ...data,
-        lhdn_tax_type: data.lhdn_tax_type === 'auto' ? '' : data.lhdn_tax_type,
-    }));
+    form.transform(toRequest);
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
         const options = { preserveScroll: true, onSuccess: onDone };
@@ -408,7 +413,7 @@ export default function TaxesIndex({
             }))
             .put(
                 update.url({ tax: tax.id }),
-                { ...formValues(tax), enabled },
+                toRequest({ ...formValues(tax), enabled }),
                 {
                     preserveScroll: true,
                     onStart: () => setToggling(true),
