@@ -309,6 +309,17 @@ export default function Timeline({
                                     ? setRateNight
                                     : undefined
                             }
+                            onRatePlanChange={(planId) =>
+                                updatePreferences({
+                                    rateChoice: { ratePlanId: planId },
+                                })
+                            }
+                            onGroupByRoomType={() =>
+                                setFilters({
+                                    ...filters,
+                                    groupBy: 'room_type',
+                                })
+                            }
                         />
                     </div>
                     <StayPeekSheet
