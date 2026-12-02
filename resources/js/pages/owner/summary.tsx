@@ -1,8 +1,14 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { MoneyText } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
 import { Badge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import {
     Table,
     TableBody,
@@ -53,29 +59,32 @@ export default function OwnerSummary({
                 title="Summary"
                 description={propertyName}
                 actions={
-                    <nav aria-label="Summary year" className="flex gap-1">
-                        {years.map((option) => (
-                            <Link
-                                key={option}
-                                href={summary(
+                    <Select
+                        items={years.map((option) => ({
+                            value: String(option),
+                            label: String(option),
+                        }))}
+                        value={String(year)}
+                        onValueChange={(value) =>
+                            router.get(
+                                summary(
                                     { property: propertyCode },
-                                    { query: { year: option } },
-                                )}
-                                aria-current={
-                                    option === year ? 'page' : undefined
-                                }
-                                className={buttonVariants({
-                                    size: 'sm',
-                                    variant:
-                                        option === year
-                                            ? 'secondary'
-                                            : 'outline',
-                                })}
-                            >
-                                {option}
-                            </Link>
-                        ))}
-                    </nav>
+                                    { query: { year: value } },
+                                ),
+                            )
+                        }
+                    >
+                        <SelectTrigger aria-label="Summary year">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {years.map((option) => (
+                                <SelectItem key={option} value={String(option)}>
+                                    {option}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 }
             />
 
