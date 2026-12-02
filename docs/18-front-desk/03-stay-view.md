@@ -77,6 +77,7 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 │ Show room status             [●  ]  │
 │ ┌ Show rates                 [●  ]┐│
 │ │ Prices from [ Room Only     ▾ ] ││
+│ │ Edit rates                 [  ●]││
 │ └─────────────────────────────────┘│
 │                                     │
 │ Show activities & facilities [●  ]  │
@@ -85,14 +86,15 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 └─────────────────────────────────────┘
 ```
 
-| Setting                          | Options                   | Default    | Notes                                                                                                              |
-| -------------------------------- | ------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| **Layout**                       | Normal, Compact           | Normal     | A toggle group, each choice with an icon (`Rows3`, `Rows4`). See [Compact layout](#compact-layout)                 |
-| **Show room status**             | Switch                    | On         | Shows or hides the housekeeping and do-not-disturb icons in the row labels                                         |
-| **Show rates**                   | Switch                    | On         | Moved from the Filters sheet. Shows or hides the rate row                                                          |
-| **Prices from**                  | The property's rate plans | First plan | The rate plan the prices come from. Inside the Show rates card, under a divider. Shows only while Show rates is on |
-| **Show activities & facilities** | Switch                    | On         | Moved from the Filters sheet. Shows only when the Facilities feature is on                                         |
-| **Collapse all / Expand all**    | Two buttons               | —          | Folds or opens every row and heading. See [Collapsible rows](#collapsible-rows)                                    |
+| Setting                          | Options                   | Default    | Notes                                                                                                                                    |
+| -------------------------------- | ------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Layout**                       | Normal, Compact           | Normal     | A toggle group, each choice with an icon (`Rows3`, `Rows4`). See [Compact layout](#compact-layout)                                       |
+| **Show room status**             | Switch                    | On         | Shows or hides the housekeeping and do-not-disturb icons in the row labels                                                               |
+| **Show rates**                   | Switch                    | On         | Moved from the Filters sheet. Shows or hides the rate row                                                                                |
+| **Prices from**                  | The property's rate plans | First plan | The rate plan the prices come from. Inside the Show rates card, under a divider. Shows only while Show rates is on                       |
+| **Edit rates** (planned)         | Switch                    | Off        | Click a price to change it. Inside the Show rates card. Only for `rates.manage`. See [Rate editing](07-timeline-editing.md#rate-editing) |
+| **Show activities & facilities** | Switch                    | On         | Moved from the Filters sheet. Shows only when the Facilities feature is on                                                               |
+| **Collapse all / Expand all**    | Two buttons               | —          | Folds or opens every row and heading. See [Collapsible rows](#collapsible-rows)                                                          |
 
 - The Sheet makes no request. Changes apply as they are made.
 - These are per browser, not per user. A per-user setting on the server is out of scope for now.
@@ -241,6 +243,7 @@ The page is a Grid calendar: no `PageHeader`, the toolbar on top and the grid fi
     - **Group by Room type:** each group heading shows its own room type's prices in its date cells.
     - **Other grouping, with all rooms on screen of one room type** (for example a Room type filter with one type): one row under the date header. Its label reads "Nightly rate · {currency}" over the room type and plan.
     - **Other grouping, with several room types on screen:** no price is shown, because one price would not be right for every room.
+    - **Planned** (decided 2026-12-02): the rate row label gets a plan menu (`Room Only ▾`) that changes **Prices from**; with several room types on screen a one-line hint reads "Group by Room type to see and edit rates."; and with **Edit rates** on, a click on a price opens the rate sheet. See [Rate editing](07-timeline-editing.md#rate-editing).
     - Changing the plan or the **Show rates** toggle makes no request. Both are remembered in the browser, not in the URL.
     - **Hover card.** Hovering a price shows every rate plan of that room type for that night, with the chosen plan in medium weight, "–" for no price and a struck-through price for a stop sell night. It reads the loaded rates, so it makes no request.
 - **Bar second line.** Under the guest name a stay bar shows icons with counts, with no "4P" or "2A" text: adults (person icon), children (baby icon, only when there are any) and units of the reservation (layers icon, only for a group of 2 or more). The counts are also in the bar's accessible label.
@@ -470,7 +473,7 @@ TypeScript types come from the Data classes through `spatie/laravel-typescript-t
 
 `front-desk.view` guards both views and the version route. It is a new permission, granted by default to Owner, Manager and Front desk (see [Roles and permissions](../03-staff/02-roles-and-permissions.md)). Add it with a migration that calls `SyncPermissions`.
 
-Other permissions decide what the Sheets and cards show: `rooms.block` (Block room), `reservations.manage` (New booking here, dragging bars), `housekeeping.update` (mark clean, do-not-disturb) and `reservations.view` (Open reservation). Actions without permission are hidden.
+Other permissions decide what the Sheets and cards show: `rooms.block` (Block room), `reservations.manage` (New booking here, dragging bars), `rates.manage` (Edit rates, planned), `housekeeping.update` (mark clean, do-not-disturb) and `reservations.view` (Open reservation). Actions without permission are hidden.
 
 ## Budgets
 
