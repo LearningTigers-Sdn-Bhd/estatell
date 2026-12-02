@@ -38,7 +38,7 @@ export function RateNightSheet({
                   { ratePlan: target.ratePlanId },
                   { query: { date: target.date } },
               );
-    const http = useHttp<Record<string, never>, SavedPrices>('get', url, {});
+    const http = useHttp<Record<string, never>, SavedPrices>({});
     const [editing, setEditing] = useState<EditingCell | null>(null);
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
@@ -53,7 +53,8 @@ export function RateNightSheet({
 
         let current = true;
 
-        http.submit()
+        // The url is passed on each call: useHttp keeps the url of its first render.
+        http.get(url)
             .then((saved) => {
                 if (!current) {
                     return;
