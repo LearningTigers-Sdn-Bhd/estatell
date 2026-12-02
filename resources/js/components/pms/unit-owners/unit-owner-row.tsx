@@ -1,10 +1,16 @@
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown, MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatDate } from '@/components/pms/date-text';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useInitials } from '@/hooks/use-initials';
 import { cn } from '@/lib/utils';
 
@@ -113,39 +119,79 @@ export function UnitOwnerRow({
             {open && (
                 <div id={panelId} className="border-t bg-muted/30 p-3">
                     <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
-                        {units.map((unit) => (
-                            <li
-                                key={unit.contractId}
-                                className={cn(
-                                    'flex flex-col gap-0.5 rounded-md border bg-card p-2.5',
-                                    isEnded(unit) && 'opacity-60',
-                                )}
-                            >
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="font-heading font-semibold tabular-nums">
-                                        {unit.roomNumber}
-                                    </span>
-                                    {unit.endsOn === null && (
-                                        <Button
-                                            size="xs"
-                                            variant="ghost"
-                                            aria-label={`End ownership of ${unit.roomNumber}`}
-                                            onClick={() => onEndUnit(unit)}
-                                        >
-                                            End
-                                        </Button>
+                        {units.map((unit) => {
+                            const ended = isEnded(unit);
+
+                            return (
+                                <li
+                                    key={unit.contractId}
+                                    className={cn(
+                                        'flex flex-col gap-1 rounded-md border bg-card p-3',
+                                        ended && 'bg-muted/40',
                                     )}
-                                </div>
-                                <span className="truncate text-xs text-muted-foreground">
-                                    {unit.roomTypeName}
-                                </span>
-                                <span className="text-xs text-muted-foreground tabular-nums">
-                                    {unit.endsOn
-                                        ? `${formatDate(unit.startsOn)} – ${formatDate(unit.endsOn)}`
-                                        : `Since ${formatDate(unit.startsOn)}`}
-                                </span>
-                            </li>
-                        ))}
+                                >
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span
+                                            className={cn(
+                                                'font-heading text-base font-semibold tabular-nums',
+                                                ended &&
+                                                    'text-muted-foreground',
+                                            )}
+                                        >
+                                            {unit.roomNumber}
+                                        </span>
+                                        {!ended && (
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger
+                                                    render={
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon-xs"
+                                                            aria-label={`Actions for unit ${unit.roomNumber}`}
+                                                        />
+                                                    }
+                                                >
+                                                    <MoreHorizontal />
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end">
+                                                    <DropdownMenuItem
+                                                        variant="destructive"
+                                                        onClick={() =>
+                                                            onEndUnit(unit)
+                                                        }
+                                                    >
+                                                        End ownership…
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        )}
+                                    </div>
+                                    <span className="truncate text-xs text-muted-foreground">
+                                        {unit.roomTypeName}
+                                    </span>
+                                    <span
+                                        className={cn(
+                                            'mt-1 flex items-center gap-1.5 text-xs font-medium tabular-nums',
+                                            ended
+                                                ? 'text-muted-foreground'
+                                                : unit.endsOn
+                                                  ? 'text-warning'
+                                                  : 'text-success',
+                                        )}
+                                    >
+                                        <span
+                                            aria-hidden
+                                            className="size-1.5 rounded-full bg-current"
+                                        />
+                                        {ended
+                                            ? `Ended ${formatDate(unit.endsOn!)}`
+                                            : unit.endsOn
+                                              ? `Ends ${formatDate(unit.endsOn)}`
+                                              : `Owned since ${formatDate(unit.startsOn)}`}
+                                    </span>
+                                </li>
+                            );
+                        })}
                         <li>
                             <button
                                 type="button"
