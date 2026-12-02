@@ -2,6 +2,7 @@
 
 namespace App\Data\UnitOwners;
 
+use App\Models\Property;
 use Spatie\LaravelData\Data;
 
 /**
@@ -16,4 +17,15 @@ class OwnerPropertyData extends Data
         public int $unitCount,
         public int $nightsBookedThisMonth,
     ) {}
+
+    public static function fromProperty(Property $property, int $unitCount, int $nightsBookedThisMonth): self
+    {
+        return new self(
+            code: $property->code,
+            name: $property->name,
+            logoUrl: OwnerSwitcherData::logoUrl($property),
+            unitCount: $unitCount,
+            nightsBookedThisMonth: $nightsBookedThisMonth,
+        );
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Data\UnitOwners;
 
+use App\Models\UnitOwnerUser;
 use Spatie\LaravelData\Data;
 
 /**
@@ -14,4 +15,13 @@ class OwnerInvitationData extends Data
         public string $propertyName,
         public string $unitOwnerName,
     ) {}
+
+    public static function fromLink(UnitOwnerUser $link): self
+    {
+        return new self(
+            linkId: $link->id,
+            propertyName: $link->property->name,
+            unitOwnerName: $link->unitOwner->name,
+        );
+    }
 }
