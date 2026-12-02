@@ -15,6 +15,7 @@ const row = (
     roomTypeName: `Type ${roomTypeId}`,
     ratePlanId,
     ratePlanName: `Plan ${ratePlanId}`,
+    derived: false,
     days,
 });
 

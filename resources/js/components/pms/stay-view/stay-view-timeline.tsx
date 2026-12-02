@@ -629,6 +629,12 @@ export function StayViewTimeline({
                           })
                     : undefined
             }
+            onEditPlan={
+                onEditRate
+                    ? (ratePlanId) =>
+                          onEditRate({ ratePlanId, roomTypeId, date })
+                    : undefined
+            }
         >
             <NightlyRateCell
                 day={pricesByType.get(roomTypeId)?.get(date)}

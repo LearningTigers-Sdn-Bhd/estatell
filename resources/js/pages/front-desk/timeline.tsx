@@ -67,6 +67,7 @@ export default function Timeline({
     canWaiveFees,
     canBlockRooms,
     canEditRates,
+    ratesReachChannels,
     canViewReports,
     canViewSessionGuests,
     blockReasons,
@@ -96,6 +97,8 @@ export default function Timeline({
     canWaiveFees: boolean;
     canBlockRooms: boolean;
     canEditRates: boolean;
+    /** The property is on a channel manager, so a rate saved here also goes to the OTAs. */
+    ratesReachChannels: boolean;
     /** `reports.view`: the day Sheet links to the Facility bookings report. */
     canViewReports: boolean;
     /** `reservations.view` or `events.view`: the cell menu offers View sessions. */
@@ -352,6 +355,7 @@ export default function Timeline({
                         target={rateNight}
                         currency={currency?.code ?? ''}
                         reload={['rates']}
+                        onChannelManager={ratesReachChannels}
                         onClose={() => setRateNight(null)}
                     />
                     <BlockRoomDialog

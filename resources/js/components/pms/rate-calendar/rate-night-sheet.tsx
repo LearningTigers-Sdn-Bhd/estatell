@@ -23,12 +23,15 @@ export function RateNightSheet({
     target,
     currency,
     reload,
+    onChannelManager = false,
     onClose,
 }: {
     target: RateNight | null;
     currency: string;
     /** The props to reload after a save. */
     reload: string[];
+    /** The property is on a channel manager, so a saved rate also goes to the OTAs. */
+    onChannelManager?: boolean;
     onClose: () => void;
 }) {
     const url =
@@ -123,7 +126,13 @@ export function RateNightSheet({
             currency={currency}
             onApply={save}
             onClose={onClose}
-            saveNow={{ processing, errors }}
+            saveNow={{
+                processing,
+                errors,
+                note: onChannelManager
+                    ? 'A plan linked to your channel manager also updates on your OTAs within a minute.'
+                    : undefined,
+            }}
             footnote={
                 target && (
                     <Link

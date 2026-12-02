@@ -6667,6 +6667,7 @@ roomTypeId: number,
 roomTypeName: string,
 ratePlanId: number,
 ratePlanName: string,
+derived: boolean,
 days: App.Data.StayView.DateRateData[],
 };
 export type RoomRowData = {

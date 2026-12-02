@@ -60,6 +60,8 @@ export type EditingCell = {
 export type SaveNow = {
     processing: boolean;
     errors: string[];
+    /** Shown under Save, for example that the change also goes to the OTAs. */
+    note?: string;
 };
 
 const PRICE_LABELS: Record<
@@ -434,6 +436,11 @@ function CellForm({
                     {saveNow?.processing && <Spinner />}
                     {saveNow ? 'Save' : 'Apply'}
                 </Button>
+                {saveNow?.note && (
+                    <p className="text-center text-xs text-muted-foreground">
+                        {saveNow.note}
+                    </p>
+                )}
             </SheetFooter>
         </form>
     );

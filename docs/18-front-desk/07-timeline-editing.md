@@ -300,6 +300,25 @@ Some clients do not want rates changed from the Timeline, so it is off until a s
 │ 201 Deluxe  ●      │▐ Ahmad Faris ███████▌ │
 ```
 
+### Any plan from the hover card
+
+Hovering a price shows every plan of that room type for the night (`NightlyRateHoverCard`). With Edit rates on and `rates.manage`, each plan in the card is a button (`onEditPlan`) that opens the sheet for that plan, same room type and night. So staff can edit any plan without switching **Prices from**.
+
+```
+┌ Garden Room ─────────────────────┐
+│ Wed, Dec 2 · MYR                 │
+│ Room Only               200   ✎  │  ← chosen plan, bold
+│ Bed & Breakfast         240      │  ← ✎ on hover; click opens its sheet
+│ Half Board −10%      🔗 315      │  ← derived: price read-only in the sheet
+│ ──────────────────────────────── │
+│ Click a plan to edit its rate.   │
+└──────────────────────────────────┘
+```
+
+- 🔗 marks a derived plan (`RatePriceRowData.derived`): its price follows another plan, so the sheet changes only its restrictions.
+- Without the switch or the permission, the card stays read-only.
+- A hover card opens on pointer hover only. On a tablet or by keyboard, the cell itself still opens the **Prices from** plan.
+
 ### The sheet
 
 Clicking a price, or focusing it and pressing Enter, opens `RateNightSheet` (`components/pms/rate-calendar/`). It is `RateCellSheet` from the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md#the-rate-calendar) in its **save now** mode (`saveNow`). The page composes it, because `stay-view/` must not import `rate-calendar/`.
@@ -330,6 +349,7 @@ Clicking a price, or focusing it and pressing Enter, opens `RateNightSheet` (`co
 - There is no staging and no save bar on the Timeline.
 - A refusal keeps the sheet open and lists the server's messages above the buttons.
 - **Open in rate calendar** links to `rates.calendar` on that date.
+- On a property with a channel manager (synced or paused), a note under **Save** reads "A plan linked to your channel manager also updates on your OTAs within a minute." The page gets `ratesReachChannels` (`ChannelAriWindow::isOnChannelManager()`, only with `canEditRates`). The save has no staging, so the note warns that a mistake goes out.
 
 ### Data
 
@@ -337,7 +357,7 @@ Clicking a price, or focusing it and pressing Enter, opens `RateNightSheet` (`co
 - The sheet's data (`RateCalendarCellData`, with the room type's `baseOccupancy` and `maxAdults` and the plan) is read when the sheet opens, for that one plan, room type and night. This keeps the page payload in its [budget](03-stay-view.md#budgets).
 - The read is `rates.calendar.night` (`GET /rates/calendar/night/{ratePlan}?date=`, `rates.manage`, scoped to the property). It returns `RateCalendarService::forPlan()` for that one date (`RatePlanSavedPricesData`), so the numbers match the rate calendar. `editingFromNight()` in `rate-night.ts` (unit tested) picks the room type and cell. A plan that no longer sells the room type closes the sheet with a toast.
 - Only a room type the chosen plan sells has a clickable price. A "–" for a room type the plan does not sell stays plain.
-- The save fires the same rate event as the rate calendar, so the channel manager gets the change in the same way.
+- The save fires the same rate event as the rate calendar, so the channel manager gets the change in the same way: one `RatesChanged` for that night, one outbox line, and a flush 10–30 seconds later. Mapped derived plans of the edited plan go too.
 
 ## Window edge
 

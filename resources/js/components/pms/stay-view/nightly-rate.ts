@@ -50,12 +50,13 @@ export function plansOnDate(
     rates: Row[],
     roomTypeId: number,
     date: string,
-): { id: number; name: string; day: Day | undefined }[] {
+): { id: number; name: string; derived: boolean; day: Day | undefined }[] {
     return rates
         .filter((row) => row.roomTypeId === roomTypeId)
         .map((row) => ({
             id: row.ratePlanId,
             name: row.ratePlanName,
+            derived: row.derived,
             day: row.days.find((day) => day.date === date),
         }));
 }

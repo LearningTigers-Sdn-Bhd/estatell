@@ -2,6 +2,8 @@
 
 namespace App\Services\Channels;
 
+use App\Enums\ChannelPropertyStatus;
+use App\Models\ChannelProperty;
 use App\Models\Property;
 use Carbon\CarbonImmutable;
 
@@ -36,5 +38,17 @@ class ChannelAriWindow
         $to = CarbonImmutable::parse($dateTo)->startOfDay()->min($last);
 
         return $from->gt($to) ? null : [$from, $to];
+    }
+
+    /**
+     * Whether the property's rate and availability changes go to a channel manager: it is synced, or paused and sends
+     * them when it resumes.
+     */
+    public function isOnChannelManager(Property $property): bool
+    {
+        return ChannelProperty::query()
+            ->where('property_id', $property->id)
+            ->whereIn('status', [ChannelPropertyStatus::Synced, ChannelPropertyStatus::Paused])
+            ->exists();
     }
 }
