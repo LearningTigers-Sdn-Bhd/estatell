@@ -14,7 +14,7 @@ class PublishRegistrationTermsRequest extends FormRequest
 {
     private const MAX_CHECKLIST_ITEMS = 10;
 
-    /** The `can:registration-card.manage-terms` route middleware authorizes this request. */
+    /** The route middleware authorizes this request: `registration-card.manage-terms` for terms, `settings.manage` for letters. */
     public function authorize(): bool
     {
         return true;
@@ -26,16 +26,25 @@ class PublishRegistrationTermsRequest extends FormRequest
     public function rules(): array
     {
         $renderer = app(TermsRenderer::class);
+        $kind = $this->termsDocument()->kind;
 
         return [
             'locale' => ['required', Rule::enum(Locale::class)],
             'body' => [
                 'required', 'string', 'max:30000',
-                function (string $attribute, mixed $value, Closure $fail) use ($renderer): void {
-                    $unknown = $renderer->unknownPlaceholders((string) $value, $this->termsDocument()->kind);
+                function (string $attribute, mixed $value, Closure $fail) use ($renderer, $kind): void {
+                    $unknown = $renderer->unknownPlaceholders((string) $value, $kind);
 
                     if ($unknown !== []) {
                         $fail(__('Unknown placeholder: :names.', ['names' => implode(', ', array_map(fn (string $name): string => '{{'.$name.'}}', $unknown))]));
+                    }
+
+                    if (! $kind->allowsChecklistItems() && $renderer->items((string) $value) !== []) {
+                        $fail(__('A letter has no tick boxes. Remove the lines that start with "- [ ]".'));
+                    }
+
+                    if (! $renderer->placesBookingDetailsOnce((string) $value)) {
+                        $fail(__('Put {{booking_details}} on a line of its own, once at most.'));
                     }
 
                     if (count($renderer->items((string) $value)) > self::MAX_CHECKLIST_ITEMS) {

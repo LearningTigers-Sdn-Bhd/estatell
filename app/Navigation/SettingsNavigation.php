@@ -204,6 +204,12 @@ class SettingsNavigation
                     active: request()->routeIs('settings.booking-summary.*'),
                 ),
                 new NavItemData(
+                    title: __('Confirmation letter'),
+                    href: route('settings.confirmation-letter.letters', ['property' => $property->code], absolute: false),
+                    icon: 'file-check',
+                    active: request()->routeIs('settings.confirmation-letter.*'),
+                ),
+                new NavItemData(
                     title: __('Invoices'),
                     href: route('settings.invoices.edit', ['property' => $property->code], absolute: false),
                     icon: 'receipt',

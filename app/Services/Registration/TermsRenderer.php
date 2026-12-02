@@ -2,6 +2,7 @@
 
 namespace App\Services\Registration;
 
+use App\Enums\Locale;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TaxRateType;
 use App\Enums\TermsDocumentKind;
@@ -36,6 +37,31 @@ class TermsRenderer
             TermsPlaceholder::CheckOutTime->value => $settings === null ? '' : $this->time($settings->check_out_time),
             TermsPlaceholder::SecurityDeposit->value => $settings === null ? '' : "{$settings->currency->getCurrencyCode()} {$settings->security_deposit_amount}",
             TermsPlaceholder::TourismTaxRate->value => $settings === null ? '' : $this->tourismTax($property, $settings->currency->getCurrencyCode()),
+        ];
+    }
+
+    /**
+     * The values the editor preview fills in: the property's own, plus sample booking details for a letter.
+     * The real booking fills a letter when it is printed.
+     *
+     * @return array<string, string> keyed by `TermsPlaceholder` value
+     */
+    public function previewValuesFor(Property $property, TermsDocumentKind $kind, Locale $locale): array
+    {
+        $values = $this->valuesFor($property);
+
+        if ($kind !== TermsDocumentKind::ConfirmationLetter) {
+            return $values;
+        }
+
+        $arrival = now()->addDays(10)->settings(['locale' => $locale->value]);
+
+        return $values + [
+            TermsPlaceholder::GuestName->value => 'Tan Wei Ming',
+            TermsPlaceholder::Reference->value => 'WA1-0142',
+            TermsPlaceholder::ArrivalDate->value => $arrival->translatedFormat('l, j F Y'),
+            TermsPlaceholder::DepartureDate->value => $arrival->addDays(3)->translatedFormat('l, j F Y'),
+            TermsPlaceholder::Nights->value => '3',
         ];
     }
 
@@ -102,6 +128,19 @@ class TermsRenderer
         preg_match_all(self::ITEM_PATTERN, $body, $matches);
 
         return $matches[1];
+    }
+
+    /**
+     * Whether `{{booking_details}}` appears at most once, and only on a line of its own. A letter prints the
+     * Your booking box at that line.
+     */
+    public function placesBookingDetailsOnce(string $body): bool
+    {
+        $token = TermsPlaceholder::BookingDetails->value;
+        $anywhere = preg_match_all('/\{\{\s*'.$token.'\s*\}\}/', $body);
+        $ownLine = preg_match_all('/^[ \t]*\{\{\s*'.$token.'\s*\}\}[ \t]*$/m', $body);
+
+        return $anywhere <= 1 && $anywhere === $ownLine;
     }
 
     /**

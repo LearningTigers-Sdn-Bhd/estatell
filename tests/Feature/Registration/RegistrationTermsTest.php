@@ -10,6 +10,7 @@ use App\Enums\DefaultRoleEnum;
 use App\Enums\Locale;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyType;
+use App\Enums\TermsDocumentKind;
 use App\Enums\TermsPlaceholder;
 use App\Enums\TermsPreset;
 use App\Models\Property;
@@ -87,7 +88,7 @@ test('placeholder values come from the property, with readable tourism tax text 
 
     $without = $renderer->valuesFor($property->refresh());
 
-    expect($without)->toHaveKeys(array_column(TermsPlaceholder::cases(), 'value'))
+    expect($without)->toHaveKeys(array_column(TermsPlaceholder::forKind(TermsDocumentKind::RegistrationTerms), 'value'))
         ->and($without['property_name'])->toBe($property->name)
         ->and($without['check_in_time'])->toBe('2:30 PM')
         ->and($without['check_out_time'])->toBe('12:00 PM')
@@ -126,7 +127,7 @@ test('property defaults seed one default terms document with version 1 in both l
     app(SeedPropertyDefaults::class)($property, PropertyType::Hostel, 'MY');
     app(SeedRegistrationTerms::class)($property, PropertyType::Hostel);
 
-    $document = $property->termsDocuments()->sole();
+    $document = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole();
     $versions = $document->versions()->orderBy('locale')->get();
 
     expect($document->name)->toBe('Standard')
@@ -207,8 +208,8 @@ test('applying a template adds a version, and is refused when the text is alread
 
 test('a document is deleted only when it is not the default and no room type uses it', function () {
     [$owner, $property, $default] = termsProperty();
-    $extra = app(CreateTermsDocument::class)($property, $owner, 'Long stay');
-    $used = app(CreateTermsDocument::class)($property, $owner, 'Dorm');
+    $extra = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
+    $used = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Dorm');
     RoomType::factory()->for($property)->create(['terms_document_id' => $used->id]);
     $delete = app(DeleteTermsDocument::class);
 
@@ -222,8 +223,8 @@ test('a document is deleted only when it is not the default and no room type use
 test('a new document starts as a copy of the chosen template, or the property type template by default', function () {
     [$owner, $property] = termsProperty();
 
-    $hostel = app(CreateTermsDocument::class)($property, $owner, 'Dorm', TermsPreset::Hostel);
-    $default = app(CreateTermsDocument::class)($property, $owner, 'Other');
+    $hostel = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Dorm', TermsPreset::Hostel);
+    $default = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Other');
 
     expect($hostel->versions()->forLocale(Locale::English)->sole()->preset)->toBe(TermsPreset::Hostel)
         ->and($default->versions()->forLocale(Locale::English)->sole()->preset)->toBe(TermsPreset::StandardHotel);
@@ -232,7 +233,7 @@ test('a new document starts as a copy of the chosen template, or the property ty
 test('a new document starts as a copy of the template in both languages', function () {
     [$owner, $property] = termsProperty();
 
-    $document = app(CreateTermsDocument::class)($property, $owner, 'Long stay');
+    $document = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
 
     expect($document->is_default)->toBeFalse()
         ->and($document->versions()->count())->toBe(2);
@@ -373,7 +374,7 @@ test('deleting the default document shows an error toast', function () {
 
 test('deleting a document no room type uses returns to the list', function () {
     [$owner, $property] = termsProperty();
-    $extra = app(CreateTermsDocument::class)($property, $owner, 'Long stay');
+    $extra = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
 
     $this->actingAs($owner)
         ->delete(termsUrl($property, 'settings.registration-card.terms.documents.destroy', [$extra->id]))
@@ -425,7 +426,7 @@ test('a room type can use a registration terms document of its own property only
         'name' => $roomType->name, 'sell_unit' => $roomType->sell_unit->value, 'max_adults' => 2, 'max_children' => 0,
         'base_occupancy' => 2, 'terms_document_id' => $documentId,
     ];
-    $extra = app(CreateTermsDocument::class)($property, $owner, 'Long stay');
+    $extra = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
     $url = route('settings.room-types.update', [$property->code, $roomType->id]);
 
     $letter = TermsDocument::factory()->for($property)->letter()->create();
@@ -448,7 +449,7 @@ test('the room type page lists documents only when there is a second one', funct
         ->get($url)
         ->assertInertia(fn (Assert $page) => $page->where('termsDocuments', []));
 
-    app(CreateTermsDocument::class)($property, $owner, 'Long stay');
+    app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
 
     $this->get($url)
         ->assertInertia(fn (Assert $page) => $page->has('termsDocuments', 2));
@@ -456,7 +457,7 @@ test('the room type page lists documents only when there is a second one', funct
 
 test('deleting a document used by a room type falls back to null at the database', function () {
     [$owner, $property] = termsProperty();
-    $extra = app(CreateTermsDocument::class)($property, $owner, 'Long stay');
+    $extra = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
     $roomType = RoomType::factory()->for($property)->create(['terms_document_id' => $extra->id]);
 
     $extra->delete();

@@ -3,6 +3,7 @@
 namespace App\Data\Registration;
 
 use App\Enums\Locale;
+use App\Enums\TermsDocumentKind;
 use App\Enums\TermsPreset;
 use App\Models\RegistrationCardTerms;
 use App\Models\TermsDocument;
@@ -20,6 +21,7 @@ class TermsEditorData extends Data
      */
     public function __construct(
         public int $documentId,
+        public TermsDocumentKind $kind,
         public string $locale,
         public array $localeOptions,
         public ?int $version,
@@ -42,10 +44,12 @@ class TermsEditorData extends Data
     public static function forDocument(TermsDocument $document, Locale $locale, Collection $versions, array $publishedLocales, TermsPreset $preset, array $placeholderValues): self
     {
         $latest = $versions->first();
-        $newerTemplate = $latest?->preset !== null && $latest->preset_version < $latest->preset->version($locale);
+        $kind = $document->kind;
+        $newerTemplate = $latest?->preset !== null && $latest->preset_version < $latest->preset->version($locale, $kind);
 
         return new self(
             documentId: $document->id,
+            kind: $kind,
             locale: $locale->value,
             localeOptions: array_map(
                 fn (Locale $option): array => [
@@ -56,12 +60,12 @@ class TermsEditorData extends Data
                 Locale::cases(),
             ),
             version: $latest?->version,
-            body: $latest->body ?? $preset->body($locale),
+            body: $latest->body ?? $preset->body($locale, kind: $kind),
             isDraft: $latest === null,
             publishedAt: $latest?->published_at->toIso8601String(),
             publishedBy: $latest?->publisher?->name,
             presetLabel: $latest?->preset?->label() ?? ($latest === null ? $preset->label() : null),
-            newerTemplateBody: $newerTemplate ? $latest->preset->body($locale) : null,
+            newerTemplateBody: $newerTemplate ? $latest->preset->body($locale, kind: $kind) : null,
             placeholderValues: $placeholderValues,
             history: $versions->map(fn (RegistrationCardTerms $terms): TermsVersionData => TermsVersionData::fromModel($terms))->values(),
         );

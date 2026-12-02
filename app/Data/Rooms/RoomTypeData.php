@@ -23,6 +23,7 @@ class RoomTypeData extends Data
         public bool $smokingAllowed,
         public bool $petsAllowed,
         public ?int $termsDocumentId,
+        public ?int $letterDocumentId,
         public bool $archived,
     ) {}
 
@@ -40,6 +41,7 @@ class RoomTypeData extends Data
             smokingAllowed: $roomType->smoking_allowed,
             petsAllowed: $roomType->pets_allowed,
             termsDocumentId: $roomType->terms_document_id,
+            letterDocumentId: $roomType->letter_document_id,
             archived: $roomType->archived_at !== null,
         );
     }

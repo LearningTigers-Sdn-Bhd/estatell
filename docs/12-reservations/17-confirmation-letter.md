@@ -134,6 +134,11 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 
 **Confirmation letter** is a Settings sidebar item in the **Documents** group (`settings.manage`). Two tabs with their own URLs, built like the registration card tabs:
 
+- **Built so far (2026-12-03):** the Letters tab only, and the sidebar item opens it. The Layout tab comes with printing the letter, and the sidebar item then opens Layout.
+- `TermsDocumentController` (abstract) holds the list and editor routes of both kinds. `RegistrationTermsController` and `ConfirmationLetterLettersController` name the kind, the route names and the editor page.
+- On the frontend, `terms-document-kinds.ts` gives each kind its routes and words.
+- The list, the editor and `TermsDocumentPage` take the kind from the data.
+
 | Tab     | URL                                      | Content                                                      |
 | ------- | ---------------------------------------- | ------------------------------------------------------------ |
 | Layout  | `/p/{code}/settings/confirmation-letter` | Title select, the blocks table, live preview in the rail     |

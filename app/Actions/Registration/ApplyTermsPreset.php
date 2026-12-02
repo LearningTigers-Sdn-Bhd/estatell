@@ -26,7 +26,7 @@ class ApplyTermsPreset
             $document = TermsDocument::query()->lockForUpdate()->findOrFail($document->id);
             $property = Property::query()->findOrFail($document->property_id);
             $preset ??= TermsPreset::forPropertyType($property->type ?? PropertyType::Hotel);
-            $body = $preset->body($locale, CountryProfiles::for((string) $property->country_code)->usesMalaysianTermsItems());
+            $body = $preset->body($locale, CountryProfiles::for((string) $property->country_code)->usesMalaysianTermsItems(), $document->kind);
 
             $latest = $document->versions()->forLocale($locale)->orderByDesc('version')->first();
 
@@ -39,7 +39,7 @@ class ApplyTermsPreset
                 'version' => ($latest->version ?? 0) + 1,
                 'body' => $body,
                 'preset' => $preset,
-                'preset_version' => $preset->version($locale),
+                'preset_version' => $preset->version($locale, $document->kind),
                 'published_at' => now(),
                 'published_by' => $actor?->id,
             ]);
@@ -48,9 +48,9 @@ class ApplyTermsPreset
                 activity()
                     ->performedOn($document)
                     ->causedBy($actor)
-                    ->event('registration_terms.template_applied')
+                    ->event("{$document->kind->value}.template_applied")
                     ->withProperties(['property_id' => $property->id, 'locale' => $locale->value, 'version' => $terms->version, 'preset' => $preset->value])
-                    ->log('Registration terms template applied');
+                    ->log("{$document->kind->label()} template applied");
             }
 
             return $terms;

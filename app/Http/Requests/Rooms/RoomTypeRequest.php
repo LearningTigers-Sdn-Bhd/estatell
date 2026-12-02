@@ -34,8 +34,10 @@ class RoomTypeRequest extends FormRequest
             $this->merge(['print_label' => filled($this->input('print_label')) ? mb_strtoupper(trim((string) $this->input('print_label'))) : null]);
         }
 
-        if ($this->has('terms_document_id')) {
-            $this->merge(['terms_document_id' => filled($this->input('terms_document_id')) ? $this->input('terms_document_id') : null]);
+        foreach (['terms_document_id', 'letter_document_id'] as $field) {
+            if ($this->has($field)) {
+                $this->merge([$field => filled($this->input($field)) ? $this->input($field) : null]);
+            }
         }
     }
 
@@ -89,6 +91,7 @@ class RoomTypeRequest extends FormRequest
             'smoking_allowed' => ['boolean'],
             'pets_allowed' => ['boolean'],
             'terms_document_id' => ['nullable', 'integer', Rule::exists('terms_documents', 'id')->where('property_id', $property->id)->where('kind', TermsDocumentKind::RegistrationTerms->value)],
+            'letter_document_id' => ['nullable', 'integer', Rule::exists('terms_documents', 'id')->where('property_id', $property->id)->where('kind', TermsDocumentKind::ConfirmationLetter->value)],
         ];
     }
 

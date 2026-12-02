@@ -29,6 +29,7 @@ use App\Http\Controllers\Meals\MealPeriodController;
 use App\Http\Controllers\Onboarding\RecommendedItemDismissalController;
 use App\Http\Controllers\Property\AgeGroupController;
 use App\Http\Controllers\Property\BookingSummarySettingsController;
+use App\Http\Controllers\Property\ConfirmationLetterLettersController;
 use App\Http\Controllers\Property\EInvoiceSettingsController;
 use App\Http\Controllers\Property\GuestEmailController;
 use App\Http\Controllers\Property\InvoiceSettingsController;
@@ -129,6 +130,15 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::delete('documents/{termsDocument}', [RegistrationTermsController::class, 'destroyDocument'])->name('.documents.destroy');
         Route::post('documents/{termsDocument}/versions', [RegistrationTermsController::class, 'storeVersion'])->name('.versions.store');
         Route::post('documents/{termsDocument}/preset', [RegistrationTermsController::class, 'applyPreset'])->name('.preset.apply');
+    });
+
+    Route::prefix('confirmation-letter/letters')->name('confirmation-letter.letters')->middleware('can:'.PermissionEnum::SettingsManage->value)->scopeBindings()->group(function () {
+        Route::get('/', [ConfirmationLetterLettersController::class, 'index']);
+        Route::post('documents', [ConfirmationLetterLettersController::class, 'storeDocument'])->name('.documents.store');
+        Route::get('documents/{termsDocument}', [ConfirmationLetterLettersController::class, 'edit'])->name('.documents.edit');
+        Route::delete('documents/{termsDocument}', [ConfirmationLetterLettersController::class, 'destroyDocument'])->name('.documents.destroy');
+        Route::post('documents/{termsDocument}/versions', [ConfirmationLetterLettersController::class, 'storeVersion'])->name('.versions.store');
+        Route::post('documents/{termsDocument}/preset', [ConfirmationLetterLettersController::class, 'applyPreset'])->name('.preset.apply');
     });
 
     Route::prefix('room-types')->name('room-types.')->group(function () {

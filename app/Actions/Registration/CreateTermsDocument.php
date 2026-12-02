@@ -15,14 +15,15 @@ class CreateTermsDocument
     public function __construct(private ApplyTermsPreset $applyTermsPreset) {}
 
     /**
-     * Add a terms document. It starts as a copy of a template in every language. Without a preset, the one for the property type is used.
+     * Add a terms document of a kind. It starts as a copy of the kind's template in every language. Without a preset,
+     * the one for the property type is used.
      */
-    public function __invoke(Property $property, User $actor, string $name, ?TermsPreset $preset = null): TermsDocument
+    public function __invoke(Property $property, User $actor, TermsDocumentKind $kind, string $name, ?TermsPreset $preset = null): TermsDocument
     {
-        return DB::transaction(function () use ($property, $actor, $name, $preset): TermsDocument {
+        return DB::transaction(function () use ($property, $actor, $kind, $name, $preset): TermsDocument {
             Property::query()->lockForUpdate()->findOrFail($property->id);
 
-            $document = $property->termsDocuments()->create(['kind' => TermsDocumentKind::RegistrationTerms, 'name' => $name, 'is_default' => false]);
+            $document = $property->termsDocuments()->create(['kind' => $kind, 'name' => $name, 'is_default' => false]);
 
             foreach (Locale::cases() as $locale) {
                 ($this->applyTermsPreset)($document, $locale, null, $preset);
@@ -32,7 +33,7 @@ class CreateTermsDocument
                 ->performedOn($document)
                 ->causedBy($actor)
                 ->event('terms_document.created')
-                ->withProperties(['property_id' => $property->id, 'name' => $name, 'preset' => $preset?->value])
+                ->withProperties(['property_id' => $property->id, 'kind' => $kind->value, 'name' => $name, 'preset' => $preset?->value])
                 ->log('Terms document created');
 
             return $document;

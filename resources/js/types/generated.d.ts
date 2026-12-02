@@ -4537,6 +4537,7 @@ discounts: number,
 prices: number,
 inclusions: number,
 termsDocuments: number,
+confirmationLetters: number,
 skippedSteps: number,
 };
 export type CountryProfileData = {
@@ -5089,6 +5090,7 @@ signerName: string,
 };
 export type TermsDocumentData = {
 id: number,
+kind: App.Enums.TermsDocumentKind,
 name: string,
 isDefault: boolean,
 canDelete: boolean,
@@ -5102,6 +5104,7 @@ lastPublishedAt: string | null,
 };
 export type TermsEditorData = {
 documentId: number,
+kind: App.Enums.TermsDocumentKind,
 locale: string,
 localeOptions: {
 value: string,
@@ -6895,6 +6898,7 @@ baseOccupancy: number,
 smokingAllowed: boolean,
 petsAllowed: boolean,
 termsDocumentId: number | null,
+letterDocumentId: number | null,
 archived: boolean,
 };
 export type RoomTypePhotoData = {
@@ -7656,7 +7660,7 @@ export type TaxRateType = 'percent' | 'flat';
 export type TaxWaiverReason = 'paid_elsewhere' | 'guest_receipt';
 export type TemporaryPasswordExportFormat = 'message' | 'csv' | 'xlsx' | 'pdf';
 export type TermsDocumentKind = 'registration_terms' | 'confirmation_letter';
-export type TermsPlaceholder = 'property_name' | 'check_in_time' | 'check_out_time' | 'security_deposit' | 'tourism_tax_rate';
+export type TermsPlaceholder = 'property_name' | 'check_in_time' | 'check_out_time' | 'security_deposit' | 'tourism_tax_rate' | 'guest_name' | 'reference' | 'arrival_date' | 'departure_date' | 'nights' | 'booking_details';
 export type TermsPreset = 'standard_hotel' | 'hostel' | 'resort' | 'serviced_apartment' | 'homestay';
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 export type TransactionCategory = 'room' | 'food_and_beverage' | 'laundry' | 'minibar' | 'transport' | 'facility' | 'fee' | 'tax' | 'discount' | 'cash' | 'card' | 'bank_transfer' | 'e_wallet' | 'ota_collected' | 'direct_bill' | 'deposit' | 'refund' | 'adjustment' | 'opening_balance' | 'old_system' | 'online' | 'other';

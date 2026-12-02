@@ -5,6 +5,7 @@ use App\Actions\Registration\PublishRegistrationTerms;
 use App\Actions\Registration\SeedRegistrationTerms;
 use App\Enums\Locale;
 use App\Enums\PropertyType;
+use App\Enums\TermsDocumentKind;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Models\PropertySetting;
@@ -58,7 +59,7 @@ test('the latest published version is returned', function () {
 
 test('a room type document replaces the default one', function () {
     [$property, $owner] = resolverProperty();
-    $dorm = app(CreateTermsDocument::class)($property, $owner, 'Dorm');
+    $dorm = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Dorm');
     $roomType = RoomType::factory()->for($property)->create(['terms_document_id' => $dorm->id]);
 
     $resolved = app(RegistrationTermsResolver::class)->resolve($property, $roomType);
@@ -68,7 +69,7 @@ test('a room type document replaces the default one', function () {
 
 test('a room type document without the guest\'s language falls back to the default language of that document', function () {
     [$property, $owner] = resolverProperty();
-    $dorm = app(CreateTermsDocument::class)($property, $owner, 'Dorm');
+    $dorm = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Dorm');
     $dorm->versions()->forLocale(Locale::Malay)->delete();
     $roomType = RoomType::factory()->for($property)->create(['terms_document_id' => $dorm->id]);
     $guest = Guest::factory()->for($property)->create(['preferred_locale' => Locale::Malay]);
@@ -89,7 +90,7 @@ test('when neither the guest nor the property language exists the first availabl
 
 test('a room type without a document, or with an empty one, uses the property default', function () {
     [$property, $owner] = resolverProperty();
-    $empty = app(CreateTermsDocument::class)($property, $owner, 'Empty');
+    $empty = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Empty');
     $empty->versions()->delete();
     $plain = RoomType::factory()->for($property)->create();
     $withEmpty = RoomType::factory()->for($property)->create(['terms_document_id' => $empty->id]);

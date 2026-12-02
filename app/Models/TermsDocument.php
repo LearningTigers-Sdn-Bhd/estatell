@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $is_default
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
- * @property-read int $room_types_count Set by withCount('roomTypes').
+ * @property-read int $room_types_count Set by withCount() on the kind's room types relation.
  */
 #[Fillable(['kind', 'name', 'is_default'])]
 class TermsDocument extends Model
@@ -57,9 +57,23 @@ class TermsDocument extends Model
         return $this->hasMany(RegistrationCardTerms::class);
     }
 
-    /** @return HasMany<RoomType, $this> */
+    /**
+     * The room types that sign these terms.
+     *
+     * @return HasMany<RoomType, $this>
+     */
     public function roomTypes(): HasMany
     {
         return $this->hasMany(RoomType::class);
+    }
+
+    /**
+     * The room types that print this confirmation letter.
+     *
+     * @return HasMany<RoomType, $this>
+     */
+    public function letterRoomTypes(): HasMany
+    {
+        return $this->hasMany(RoomType::class, 'letter_document_id');
     }
 }

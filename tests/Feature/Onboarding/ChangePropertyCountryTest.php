@@ -4,6 +4,7 @@ use App\Actions\Onboarding\SavePropertyBasics;
 use App\Actions\Property\ChangePropertyCountry;
 use App\Enums\OnboardingStep;
 use App\Enums\PropertyStatus;
+use App\Enums\TermsDocumentKind;
 use App\Models\GoLiveReview;
 use App\Models\OnboardingSkip;
 use App\Models\Property;
@@ -38,8 +39,9 @@ test('while no other section has started the country changes and no Malaysian pr
         ->and($property->transactionCodes()->whereIn('system_key', ['sst_tax', 'tourism_tax'])->exists())->toBeFalse()
         ->and($property->paymentMethods()->with('transactionCode')->get()->pluck('transactionCode.system_key')->sort()->values()->all())
         ->toBe(['bank_transfer_payment', 'card_payment', 'cash_payment', 'direct_bill_payment', 'old_system_payment', 'online_payment'])
-        ->and($property->termsDocuments()->count())->toBe(1)
-        ->and($property->termsDocuments()->sole()->versions()->where('locale', 'ms')->exists())->toBeFalse();
+        ->and($property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->count())->toBe(1)
+        ->and($property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole()->versions()->where('locale', 'ms')->exists())->toBeFalse()
+        ->and($property->termsDocuments()->ofKind(TermsDocumentKind::ConfirmationLetter)->sole()->versions()->where('locale', 'ms')->exists())->toBeFalse();
 });
 
 test('changing back to Malaysia brings the Malaysian presets and fixed currency and time zone back', function () {
@@ -54,7 +56,7 @@ test('changing back to Malaysia brings the Malaysian presets and fixed currency 
         ->and($property->settings->time_zone)->toBe('Asia/Kuala_Lumpur')
         ->and($property->taxes()->count())->toBe(2)
         ->and($property->paymentMethods()->count())->toBe(8)
-        ->and($property->termsDocuments()->sole()->versions()->where('locale', 'ms')->exists())->toBeTrue();
+        ->and($property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole()->versions()->where('locale', 'ms')->exists())->toBeTrue();
 });
 
 test('it keeps the identity and room data and logs the change', function () {

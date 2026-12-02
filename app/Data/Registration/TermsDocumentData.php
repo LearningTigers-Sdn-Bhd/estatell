@@ -3,10 +3,11 @@
 namespace App\Data\Registration;
 
 use App\Enums\Locale;
+use App\Enums\TermsDocumentKind;
 use App\Models\TermsDocument;
 use Spatie\LaravelData\Data;
 
-/** One terms document: a row of the Terms list, and the header of its editor page. */
+/** One terms document or letter: a row of its list, and the header of its editor page. */
 class TermsDocumentData extends Data
 {
     /**
@@ -14,6 +15,7 @@ class TermsDocumentData extends Data
      */
     public function __construct(
         public int $id,
+        public TermsDocumentKind $kind,
         public string $name,
         public bool $isDefault,
         public bool $canDelete,
@@ -23,7 +25,7 @@ class TermsDocumentData extends Data
     ) {}
 
     /**
-     * Needs `withCount('roomTypes')` and the `versions` relation loaded (locale, version and published_at are enough).
+     * Needs the kind's room types counted as `room_types_count` and the `versions` relation loaded (locale, version and published_at are enough).
      */
     public static function fromModel(TermsDocument $document): self
     {
@@ -31,6 +33,7 @@ class TermsDocumentData extends Data
 
         return new self(
             id: $document->id,
+            kind: $document->kind,
             name: $document->name,
             isDefault: $document->is_default,
             canDelete: ! $document->is_default && $document->room_types_count === 0,

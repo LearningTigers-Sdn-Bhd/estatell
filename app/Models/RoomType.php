@@ -31,6 +31,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property bool $smoking_allowed
  * @property bool $pets_allowed
  * @property int|null $terms_document_id
+ * @property int|null $letter_document_id
  * @property int $position
  * @property CarbonImmutable|null $archived_at
  * @property CarbonImmutable|null $created_at
@@ -39,7 +40,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  */
 #[Fillable([
     'name', 'print_label', 'description', 'sell_unit', 'max_adults', 'max_children', 'base_occupancy',
-    'smoking_allowed', 'pets_allowed', 'terms_document_id', 'position', 'archived_at',
+    'smoking_allowed', 'pets_allowed', 'terms_document_id', 'letter_document_id', 'position', 'archived_at',
 ])]
 class RoomType extends Model implements HasMedia
 {
@@ -83,6 +84,14 @@ class RoomType extends Model implements HasMedia
     public function termsDocument(): BelongsTo
     {
         return $this->belongsTo(TermsDocument::class);
+    }
+
+    /**
+     * @return BelongsTo<TermsDocument, $this>
+     */
+    public function letterDocument(): BelongsTo
+    {
+        return $this->belongsTo(TermsDocument::class, 'letter_document_id');
     }
 
     /**

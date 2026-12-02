@@ -85,8 +85,8 @@ test('the invoices page sends the switches and the menu item, and the sample is 
             ->where('settings.showSignatureLines', true)
             ->has('bankAccounts')
             ->has('fonts', 4)
-            ->where('navigation.contexts.3.groups.4.items.3.title', 'Invoices')
-            ->where('navigation.contexts.3.groups.4.items.3.active', true));
+            ->where('navigation.contexts.3.groups.4.items.4.title', 'Invoices')
+            ->where('navigation.contexts.3.groups.4.items.4.active', true));
 
     $this->actingAs($owner)
         ->get(printSettingsUrl($property, 'invoices/sample'))

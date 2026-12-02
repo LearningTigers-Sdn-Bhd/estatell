@@ -5,6 +5,7 @@ use App\Actions\Property\ChangePropertyCountry;
 use App\Enums\OnboardingStep;
 use App\Enums\PropertyStatus;
 use App\Enums\StepState;
+use App\Enums\TermsDocumentKind;
 use App\Models\ChargeItem;
 use App\Models\Discount;
 use App\Models\GoLiveReview;
@@ -146,20 +147,21 @@ test('the reset counts match what was removed and are logged', function () {
             'prices' => 31,
             'inclusions' => 0,
             'termsDocuments' => 1,
+            'confirmationLetters' => 1,
             'skippedSteps' => 1,
         ]);
 });
 
 test('the terms document is replaced and room types lose their link to it', function () {
-    $oldDocument = $this->property->termsDocuments()->sole();
+    $oldDocument = $this->property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole();
     $this->property->roomTypes()->first()->update(['terms_document_id' => $oldDocument->id]);
 
     ($this->change)('TH', 'THB', 'Asia/Bangkok');
 
     $property = $this->property->refresh();
 
-    expect($property->termsDocuments()->whereKey($oldDocument->id)->exists())->toBeFalse()
-        ->and($property->termsDocuments()->count())->toBe(1)
+    expect($property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->whereKey($oldDocument->id)->exists())->toBeFalse()
+        ->and($property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->count())->toBe(1)
         ->and($property->roomTypes()->whereNotNull('terms_document_id')->exists())->toBeFalse();
 });
 

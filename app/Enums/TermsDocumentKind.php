@@ -18,4 +18,28 @@ enum TermsDocumentKind: string
             self::ConfirmationLetter => __('Confirmation letter'),
         };
     }
+
+    /** The folder under `resources/` that holds this kind's templates. */
+    public function presetFolder(): string
+    {
+        return match ($this) {
+            self::RegistrationTerms => 'terms',
+            self::ConfirmationLetter => 'letters',
+        };
+    }
+
+    /** The `TermsDocument` relation to the room types that use a document of this kind. */
+    public function roomTypesRelation(): string
+    {
+        return match ($this) {
+            self::RegistrationTerms => 'roomTypes',
+            self::ConfirmationLetter => 'letterRoomTypes',
+        };
+    }
+
+    /** Tick-box items (`- [ ]` lines) are for the guest signing the registration card only. */
+    public function allowsChecklistItems(): bool
+    {
+        return $this === self::RegistrationTerms;
+    }
 }

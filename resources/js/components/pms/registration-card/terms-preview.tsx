@@ -6,6 +6,7 @@ const placeholderPattern = /\{\{\s*([a-z_]+)\s*\}\}/g;
 const taskPattern = /^\s*[-*+]\s+\[[ xX]\]\s+(.+?)\s*$/;
 const bulletPattern = /^\s*[-*+]\s+(.+?)\s*$/;
 const numberedPattern = /^\s*\d+[.)]\s+(.+?)\s*$/;
+const bookingDetailsPattern = /^\s*\{\{\s*booking_details\s*\}\}\s*$/;
 
 /** Fills `{{name}}` with the server's values. A name the server did not send stays as written. */
 export function fillPlaceholders(
@@ -42,12 +43,19 @@ type Block =
     | { type: 'heading'; level: number; text: string }
     | { type: 'paragraph'; text: string }
     | { type: 'list'; ordered: boolean; items: string[] }
-    | { type: 'tasks'; items: string[] };
+    | { type: 'tasks'; items: string[] }
+    | { type: 'bookingDetails' };
 
-function parse(body: string): Block[] {
+function parse(body: string, withBookingDetails: boolean): Block[] {
     const blocks: Block[] = [];
 
     for (const line of body.split('\n')) {
+        if (withBookingDetails && bookingDetailsPattern.test(line)) {
+            blocks.push({ type: 'bookingDetails' });
+
+            continue;
+        }
+
         const last = blocks[blocks.length - 1];
         const heading = /^(#{1,3})\s+(.+?)\s*$/.exec(line);
         const task = taskPattern.exec(line);
@@ -93,20 +101,26 @@ function parse(body: string): Block[] {
  * The terms as a guest sees them: the text, with each checklist item as a tick box where the author wrote it.
  * Drawn in the browser from the editor text, so it follows every keystroke.
  * The boxes are read-only until `onToggle` is given. An item's position is its order in the whole text.
+ * A letter passes `bookingDetails`, drawn where the `{{booking_details}}` line is.
  */
 export function TermsPreview({
     body,
     values,
     ticks = [],
     onToggle,
+    bookingDetails,
 }: {
     body: string;
     values: Record<string, string>;
     /** Positions of the ticked items. */
     ticks?: number[];
     onToggle?: (position: number, checked: boolean) => void;
+    bookingDetails?: ReactNode;
 }) {
-    const blocks = parse(fillPlaceholders(body, values));
+    const blocks = parse(
+        fillPlaceholders(body, values),
+        bookingDetails !== undefined,
+    );
     let nextPosition = 0;
 
     return (
@@ -122,6 +136,10 @@ export function TermsPreview({
                             {inline(block.text)}
                         </h5>
                     );
+                }
+
+                if (block.type === 'bookingDetails') {
+                    return <Fragment key={index}>{bookingDetails}</Fragment>;
                 }
 
                 if (block.type === 'paragraph') {
