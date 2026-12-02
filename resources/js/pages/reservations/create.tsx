@@ -169,9 +169,10 @@ type Props = {
     isOldStay: boolean;
     /** Where the back arrow and Cancel go: the page that opened the form, from `back` in the query. */
     back: App.Data.Reservations.BookingBackData;
-    /** New booking only: what an empty Timeline cell passed in the query. Each part is already checked; a bad one is null. */
+    /** New booking only: what the Timeline passed in the query. Each part is already checked; a bad one is null. */
     prefill: {
         arrival: string | null;
+        departure: string | null;
         roomTypeId: number | null;
         roomId: number | null;
         bedId: number | null;
@@ -346,7 +347,9 @@ export default function ReservationCreate({
               : isPastStay
                 ? addDays(today, -1)
                 : (prefill?.arrival ?? today),
-        departure_date: prefill?.arrival ? addDays(prefill.arrival, 1) : '',
+        departure_date: prefill?.arrival
+            ? (prefill.departure ?? addDays(prefill.arrival, 1))
+            : '',
         arrival_time: isWalkIn ? nowTime : checkInTime,
         departure_time: checkOutTime,
         group_name: '',

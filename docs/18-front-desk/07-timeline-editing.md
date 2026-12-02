@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Change stays straight from the [Timeline View](03-stay-view.md#timeline-view-screen): drag a bar to another room, drag its edges to change dates, click an empty cell to book or block the room, and use the [cursor modes](#cursor-modes) to book, block or unblock several nights with a drag. Every write goes through the Actions the reservation page already uses, so the rules and refusals are the same.
+Change stays straight from the [Timeline View](03-stay-view.md#timeline-view-screen): drag a bar to another room, drag its edges to change dates, and click an empty cell or [drag along empty cells](#pick-nights) to book or block one or more nights. Every write goes through the Actions the reservation page already uses, so the rules and refusals are the same.
 
 ## Gestures
 
 | Gesture                                       | Units                    | Server                                                                                       |
 | --------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
-| Click an empty cell                           | —                        | `CellActions`: `reservations.new` with the room and night filled in, or `CreateRoomBlock`    |
+| Click or drag along empty cells               | —                        | `CellActions`: `reservations.new` with the room and nights filled in, or `CreateRoomBlock`   |
 | Drag a bar up or down                         | Confirmed and Checked-in | `reservations.units.move-preview`, then `MoveUnit`                                           |
 | Drag a bar from the Unassigned lane to a room | Confirmed                | `MoveUnit` as a first assignment, so no reason                                               |
 | Drag the right edge                           | Confirmed and Checked-in | `reservations.units.dates-preview`, then `ChangeUnitDates` (`ExtendStay` when later)         |
@@ -139,7 +139,7 @@ A unit can have no room: auto-assign is off, nothing was free when it was booked
 ```
             Mon 26  Tue 27  Wed 28
 202 Deluxe │       │   ✚   │       │
-                       │ click
+                       │ click, or drag along the row
                        ▼
                ┌ 202 · Tue 27 Oct ─┐
                │ ＋ New booking     │   reservations.manage
@@ -147,67 +147,50 @@ A unit can have no room: auto-assign is off, nothing was free when it was booked
                └───────────────────┘
 ```
 
-- An empty cell on or after the business date takes a click for a user with `reservations.manage` or `rooms.block`. A cell that a stay or a block holds that night takes no click.
+- An empty cell on or after the business date takes a click or the start of a [pick](#pick-nights) for a user with `reservations.manage` or `rooms.block`. A cell that a stay or a block holds that night takes no click.
 - A cell whose left half holds a departure can still be clicked: the new arrival or block takes that night.
-- **`CellActions`** is a menu at the cell, titled with the room or bed and the date. It lists the actions the user may take:
+- **`CellActions`** is a menu at the picked nights, titled with the pick's label. It lists the actions the user may take:
 
-| Action      | Needs                 | Shown when                  | Does                                                                                        |
-| ----------- | --------------------- | --------------------------- | ------------------------------------------------------------------------------------------- |
-| New booking | `reservations.manage` | Always                      | Opens the booking form with arrival = that night, departure = the next day, room or bed set |
-| Block room  | `rooms.block`         | The night is today or later | Opens the Block room Dialog on the Timeline                                                 |
+| Action      | Needs                 | Shown when                        | Does                                                                                                   |
+| ----------- | --------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| New booking | `reservations.manage` | Always                            | Opens the booking form with arrival = the first night, departure = the last night + 1, room or bed set |
+| Block room  | `rooms.block`         | The first night is today or later | Opens the Block room Dialog on the Timeline with the picked nights                                     |
 
-- With only one action to show, the click runs it at once and no menu opens.
+- With only one action to show, the click or release runs it at once and no menu opens.
 - Block room starts on the property's calendar date (`window.today`), not the business date, because room blocks use `PropertyToday`. So before the night audit runs, yesterday's cell offers only New booking.
-- `reservations.new` reads `arrival`, `room` and `bed` from the query. A bad or foreign value is ignored and the form opens blank.
+- `reservations.new` reads `arrival`, `departure`, `room` and `bed` from the query. A bad or foreign value is ignored and the form opens blank.
 - The booking link also carries `back=timeline` and `back_query` (this window and its filters), so the form's back arrow and Cancel return here. See [Back link](../12-reservations/05-booking-form.md#back-link).
 - Availability is checked by the booking form when it is saved, as for any booking.
 
 ### Block room Dialog
 
 - The Dialog holds `RoomBlockForm`, the same form and Dialog as the [Room blocks page](../05-rooms/04-room-blocks-and-statuses.md#ui). The room is fixed and shown as text. On a bed row the bed select starts on that bed and also offers **Whole room** and the other beds. On a room row of a dorm it starts on **Whole room**.
-- Nights start as that night only (first = last = the clicked date). Staff can widen them with the `DateRangePicker`.
+- Nights start as the picked nights (first = last = the clicked date for a click). Staff can change them with the `DateRangePicker`.
 - Save posts to `front-desk.room-blocks.store`, which redirects back to the Timeline. A refusal shows as a toast: another open block on these nights, or a stay on these nights (`has_stay`). On success the Dialog closes and the new block bar shows.
 - The menu closes before the Dialog opens, so there is one overlay level. Version polling pauses while the Dialog is open.
 - The Timeline sends `canBlockRooms`, `blockReasons` (`RoomBlockReason::options()`) and `maxBlockNights` (`RoomBlockRequest::MAX_NIGHTS`).
 
 ## Cursor modes
 
-> **Planned** (decided 2026-12-02, from Sand Bay feedback).
-
-A toggle group of icon buttons in the [Timeline toolbar](03-stay-view.md#timeline-toolbar) picks what a drag on the grid does. Each button has a tooltip with its name.
-
-```
-[ ↖ │ ＋ │ ⦸ │ ⊘ ]   Cursor · Book · Block · Unblock
-```
-
-| Mode                 | Needs                 | Drag on empty cells                                     | Bars                                                               |
-| -------------------- | --------------------- | ------------------------------------------------------- | ------------------------------------------------------------------ |
-| **Cursor** (default) | —                     | None. A click opens `CellActions`, as before            | Drag, edges and peek, as in [Gestures](#gestures)                  |
-| **Book**             | `reservations.manage` | Pick nights in one row, then open the booking form      | No drag, no peek                                                   |
-| **Block**            | `rooms.block`         | Pick nights in one row, then open the Block room Dialog | No drag, no peek                                                   |
-| **Unblock**          | `rooms.block`         | None                                                    | Pick nights on a block bar, then confirm (see [Unblock](#unblock)) |
-
-- The group shows only the modes the user may use. With Cursor alone it is hidden.
-- After a Dialog closes or the booking form opens, the mode goes back to **Cursor**, so nobody is left in Block mode by mistake. Esc also goes back to Cursor.
-- The mode is not remembered. A new visit starts on Cursor.
-- Phone width (below `md`) and keyboard: the group is hidden and the grid works as in Cursor mode.
-- The grid shows the mode with the cursor: crosshair for Book and Block, and `not-allowed` over cells the mode cannot use.
+> **Decided 2026-12-02, changed the same day:** there are no Book and Block modes. A drag along empty cells in the normal cursor picks nights and opens `CellActions`, so no mode buttons are needed for booking or blocking. How Unblock starts (a mode, or a drag along a block bar) is decided with its build step.
 
 ### Pick nights
 
 ```
             Mon 26  Tue 27  Wed 28  Thu 29
-202 Deluxe │       │░░░░░░░░░░░░░░░░░░░░░░░│       Book: press on Tue 27, release on Thu 29
-                    └ 202 · 27 – 30 Oct · 3 nights
+202 Deluxe │       │░░░░░░░░░░░░░░░░░░░░░░░│       press on Tue 27, release on Thu 29
+                    └ 202 · 27 – 30 Oct · 3 nights  →  CellActions
 ```
 
 - Press on an empty cell and drag along the row. The pick stays in the pressed row: moving the pointer to another row does not change the row.
-- The pick stops at the business date (Book) or `window.today` (Block), at the window edge, and at the first night a stay or a block holds. So a pick never covers a taken night.
+- The pick stops at the business date (`window.today` for a user who can only block), at the window edge, and at the first night a stay or a block holds. So a pick never covers a taken night.
 - A dashed outline shows the picked nights with a label "{room or bed} · {first night} – {departure} · {n} nights".
 - A pick needs a room or bed row with no fold. A lane row, a heading, a folded row and an activity or facility row take no pick.
-- A click without a drag picks one night.
-- **Book:** opens `reservations.new` with `arrival` = the first night, `departure` = the last night + 1 and the room or bed, with `back=timeline` as for the empty cell. The booking form gets a `departure` query value, read like `arrival`: a bad value, or one not after the arrival, is ignored.
-- **Block:** opens the [Block room Dialog](#block-room-dialog) with the picked nights as first and last night.
+- A click without a drag picks one night. On release the [cell menu](#empty-cell) opens at the outline, titled with the label. Esc during the drag drops the pick.
+- A pick needs a mouse. A touch or pen tap picks one night, so the grid still scrolls by touch on a phone.
+- Bars keep their drag, edges and peek: a press on a bar goes to the bar.
+- **New booking:** opens `reservations.new` with `arrival` = the first night, `departure` = the last night + 1 and the room or bed, with `back=timeline` as for the empty cell. The booking form gets a `departure` query value, read like `arrival`: a bad value, one not after the arrival, or one more than 365 nights after it (the longest stay the departure menu offers) is ignored. Without a good arrival the departure is ignored too.
+- **Block room:** opens the [Block room Dialog](#block-room-dialog) with the picked nights as first and last night. It is offered only when the first night is today or later.
 - Booking and blocking keep their own checks. The pick only fills the form.
 
 ### Unblock
@@ -259,8 +242,10 @@ resources/js/components/pms/stay-view/
 ├── timeline-dates-dialog.tsx the confirm Dialog for a date change
 ├── timeline-move-stay-dialog.tsx the confirm Dialog for dates and room together
 ├── unassigned-lane.ts       packUnassigned(); tested
-├── cell-actions.tsx         empty cell click, the CellActions menu and the Block room Dialog
-├── cursor-mode.ts           the modes a user may use, pickNights() (stops at taken nights and the date limits), unblockPlan(); tested (planned)
+├── cell-actions.tsx         openBooking(), the CellActions menu (PickMenu) and the Block room Dialog
+├── pick-nights.ts           pickLimit(), pickNights() (stops at taken nights and the date limit), pickLabel(); tested
+├── pick-cell.tsx            an empty room or bed cell: mouse press, drag with pointer capture, release; touch tap
+├── cursor-mode.ts           unblockPlan(); tested (planned)
 └── unblock-dialog.tsx       the confirm Dialog for Unblock (planned)
 
 resources/js/components/pms/room-block-form.tsx  the block form, shared with the Room blocks page
@@ -277,7 +262,9 @@ UnitActionPreview::moveStay()                  the read-only preview (UnitMoveSt
 - Pest: `StayData::$isPackagePlan` is true for a unit on a Package plan; the Timeline page carries `canOverrideRestrictions` and `canWaiveFees`.
 - Pest (`RoomBlockTest`): a block over a night with a stay is refused on create and on edit, for a room, a bed and the whole room over a bed, and a Cancelled stay does not count; the store route redirects back; the Timeline carries `canBlockRooms`, `blockReasons` and `maxBlockNights`, with `canBlockRooms` false without `rooms.block`.
 - Browser unit tests (`vp test`): `isCellBookable()` with only `rooms.block`, with neither permission, and `cellActions()` (which actions a cell offers), `drop-target.ts` (half-cell snap, business date stop, in-house rules, Confirmed starts on the first movable night), `resize-target.ts` (handles, clamp rules, `clampShift()`) and `packUnassigned()`.
-- Planned: `pickNights()` (row lock, stops at a stay, a block, the date limit and the window edge), `unblockPlan()` (each row of the Unblock table) and the modes offered per permission. Pest: the booking form ignores a bad `departure`.
+- Browser unit tests (`pick-nights.test.ts`): the date limit per permission, and `pickNights()` (drag right and left, one-night click, stops at a taken night, the date limit and the loaded dates, no pick from a taken or early night).
+- Pest (`BookingPrefillTest`): a good `departure` prefills the form; one on or before the arrival, more than 365 nights after it, not a date, or without a good arrival is ignored.
+- Planned: `unblockPlan()` (each row of the Unblock table).
 
 ## Build order
 
@@ -286,7 +273,7 @@ UnitActionPreview::moveStay()                  the read-only preview (UnitMoveSt
 3. Unassigned lane.
 4. Drag edges to change dates.
 5. Sideways and diagonal drag.
-6. Cursor modes: Book and Block (planned).
+6. Pick nights with a drag in the normal cursor.
 7. Unblock mode (planned).
 
 The no-fee rule before arrival lands first, on its own, because it also changes Change dates on the reservation page.

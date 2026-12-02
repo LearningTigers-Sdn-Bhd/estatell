@@ -20,33 +20,34 @@ import {
 } from '@/components/ui/dialog';
 import { newMethod } from '@/routes/reservations';
 import type { CellAction } from './bookable-cell';
-import { dayLabel, placeLabel } from './stay-places';
+import { placeLabel } from './stay-places';
 
 type Room = App.Data.StayView.RoomRowData;
 
-/** The room or bed and night of an empty cell that staff chose to block. */
-export type BlockCell = { room: Room; date: string };
+/** The room or bed and nights staff chose to block: from `date` to `lastNight`, or that night alone. */
+export type BlockCell = { room: Room; date: string; lastNight?: string };
 
-const cellClass =
-    'absolute inset-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
-
-function cellName(room: Room): string {
+/** The name of a cell's room or bed for a screen reader. */
+export function cellName(room: Room): string {
     return room.bedId === null ? `Room ${room.roomNumber}` : placeLabel(room);
 }
 
 /**
  * Opens the booking form for a room or bed on a night. `back` names the view that opens it, and the view's own query
- * string goes along so the form can link back to it.
+ * string goes along so the form can link back to it. A `departure` from nights picked by a drag goes along too;
+ * without one the form takes the next day.
  */
 export function openBooking(
     room: Room,
     date: string,
     back: 'timeline' | 'rooms' = 'timeline',
+    departure?: string,
 ) {
     router.visit(
         newMethod.url(undefined, {
             query: {
                 arrival: date,
+                ...(departure ? { departure } : {}),
                 ...(room.bedId === null
                     ? { room: room.roomId }
                     : { bed: room.bedId }),
@@ -59,67 +60,40 @@ export function openBooking(
 }
 
 /**
- * The click target of an empty Timeline cell. New booking opens the booking form with this night as the arrival, the
- * next day as the departure and this room or bed picked, and a back link to this view. Block room hands the cell to `onBlock`. With two actions the
- * click opens a menu at the cell, with one it runs that action at once, and with none the cell takes no click.
+ * The cell menu of picked nights, at the pick's outline: one night for a click, more for a drag along a row. It is
+ * titled with the pick and lists the actions the user may take. New booking opens the booking form with the first night
+ * as the arrival and the night after the last as the departure. Block room hands the nights to `onBlock`.
  */
-export function EmptyCell({
-    room,
-    date,
+export function PickMenu({
+    title,
     actions,
-    onBlock,
+    onAction,
+    onClose,
 }: {
-    room: Room;
-    date: string;
+    title: string;
     actions: CellAction[];
-    onBlock: (cell: BlockCell) => void;
+    onAction: (action: CellAction) => void;
+    onClose: () => void;
 }) {
-    const run = (action: CellAction) =>
-        action === 'booking'
-            ? openBooking(room, date)
-            : onBlock({ room, date });
-
-    if (actions.length === 0) {
-        return null;
-    }
-
-    if (actions.length === 1) {
-        return (
-            <button
-                type="button"
-                tabIndex={-1}
-                aria-label={`${actions[0] === 'booking' ? 'New booking' : 'Block room'}, ${cellName(room)}, ${dayLabel(date)}`}
-                className={cellClass}
-                onClick={() => run(actions[0])}
-            />
-        );
-    }
-
     return (
-        <DropdownMenu>
+        <DropdownMenu open onOpenChange={(open) => !open && onClose()}>
             <DropdownMenuTrigger
-                render={
-                    <button
-                        type="button"
-                        tabIndex={-1}
-                        aria-label={`Actions, ${cellName(room)}, ${dayLabel(date)}`}
-                        className={cellClass}
-                    />
-                }
+                render={<span aria-hidden className="absolute inset-0" />}
             />
             <DropdownMenuContent className="w-auto min-w-44">
                 <DropdownMenuGroup>
-                    <DropdownMenuLabel>
-                        {cellName(room)} · {dayLabel(date)}
-                    </DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => run('booking')}>
-                        <Plus />
-                        New booking
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => run('block')}>
-                        <Ban />
-                        Block room
-                    </DropdownMenuItem>
+                    <DropdownMenuLabel>{title}</DropdownMenuLabel>
+                    {actions.map((action) => (
+                        <DropdownMenuItem
+                            key={action}
+                            onClick={() => onAction(action)}
+                        >
+                            {action === 'booking' ? <Plus /> : <Ban />}
+                            {action === 'booking'
+                                ? 'New booking'
+                                : 'Block room'}
+                        </DropdownMenuItem>
+                    ))}
                 </DropdownMenuGroup>
             </DropdownMenuContent>
         </DropdownMenu>
@@ -173,7 +147,7 @@ export function BlockRoomDialog({
               roomId: cell.room.roomId,
               bedId: cell.room.bedId,
               startsOn: cell.date,
-              endsOn: cell.date,
+              endsOn: cell.lastNight ?? cell.date,
           }
         : undefined;
 
@@ -191,7 +165,7 @@ export function BlockRoomDialog({
                 </DialogHeader>
                 {cell && blockRoom && (
                     <RoomBlockForm
-                        key={`${cell.room.key}|${cell.date}`}
+                        key={`${cell.room.key}|${cell.date}|${cell.lastNight ?? ''}`}
                         block={null}
                         start={start}
                         rooms={[blockRoom]}

@@ -27,21 +27,21 @@ test('a valid arrival and room prefill the form', function () {
     $room = $setup['rooms'][1];
 
     openNewBooking($setup, ['arrival' => '2026-10-20', 'room' => $room->id])
-        ->where('prefill', ['arrival' => '2026-10-20', 'roomTypeId' => $setup['roomType']->id, 'roomId' => $room->id, 'bedId' => null]);
+        ->where('prefill', ['arrival' => '2026-10-20', 'departure' => null, 'roomTypeId' => $setup['roomType']->id, 'roomId' => $room->id, 'bedId' => null]);
 });
 
 test('a valid bed prefills its room type and the bed', function () {
     $setup = bookingSetup();
 
     openNewBooking($setup, ['arrival' => '2026-10-10', 'bed' => $setup['beds'][2]->id])
-        ->where('prefill', ['arrival' => '2026-10-10', 'roomTypeId' => $setup['dorm']->id, 'roomId' => null, 'bedId' => $setup['beds'][2]->id]);
+        ->where('prefill', ['arrival' => '2026-10-10', 'departure' => null, 'roomTypeId' => $setup['dorm']->id, 'roomId' => null, 'bedId' => $setup['beds'][2]->id]);
 });
 
 test('no query leaves the form blank', function () {
     $setup = bookingSetup();
 
     openNewBooking($setup, [])
-        ->where('prefill', ['arrival' => null, 'roomTypeId' => null, 'roomId' => null, 'bedId' => null]);
+        ->where('prefill', ['arrival' => null, 'departure' => null, 'roomTypeId' => null, 'roomId' => null, 'bedId' => null]);
 });
 
 test('a bad arrival is ignored and the valid room still applies', function (string $arrival) {
@@ -53,12 +53,36 @@ test('a bad arrival is ignored and the valid room still applies', function (stri
         ->where('prefill.roomId', $room->id);
 })->with(['before the business date' => '2026-10-09', 'not a date' => 'tomorrow', 'loose format' => '2026-10-2', 'too far ahead' => '2031-10-10']);
 
+test('a valid departure prefills the form', function () {
+    $setup = bookingSetup();
+
+    openNewBooking($setup, ['arrival' => '2026-10-20', 'departure' => '2026-10-23', 'room' => $setup['rooms'][0]->id])
+        ->where('prefill.arrival', '2026-10-20')
+        ->where('prefill.departure', '2026-10-23');
+});
+
+test('a bad departure is ignored and the arrival still applies', function (string $departure) {
+    $setup = bookingSetup();
+
+    openNewBooking($setup, ['arrival' => '2026-10-20', 'departure' => $departure])
+        ->where('prefill.arrival', '2026-10-20')
+        ->where('prefill.departure', null);
+})->with(['same day' => '2026-10-20', 'before the arrival' => '2026-10-19', 'not a date' => 'friday', 'longer than a year' => '2027-10-21']);
+
+test('a departure without a valid arrival is ignored', function () {
+    $setup = bookingSetup();
+
+    openNewBooking($setup, ['arrival' => '2026-10-09', 'departure' => '2026-10-12'])
+        ->where('prefill.arrival', null)
+        ->where('prefill.departure', null);
+});
+
 test('a room of another property is ignored', function () {
     $setup = bookingSetup();
     $foreign = Room::factory()->for(Property::factory()->create())->create();
 
     openNewBooking($setup, ['arrival' => '2026-10-20', 'room' => $foreign->id])
-        ->where('prefill', ['arrival' => '2026-10-20', 'roomTypeId' => null, 'roomId' => null, 'bedId' => null]);
+        ->where('prefill', ['arrival' => '2026-10-20', 'departure' => null, 'roomTypeId' => null, 'roomId' => null, 'bedId' => null]);
 });
 
 test('a bed of another property is ignored', function () {

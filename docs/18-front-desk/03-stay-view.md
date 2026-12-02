@@ -30,31 +30,30 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 | Search         | Text                                             | Guest, reference or room. Placeholder "e.g. Ahmad or 201"                                 |
 
 - On narrow screens the toolbar scrolls sideways, as the rate calendar toolbar does.
-- **Timeline** (planned 2026-12-02, see [Timeline toolbar](#timeline-toolbar)): the toolbar holds the date controls, **Today** and a **Filters** toggle on the left, and the cursor modes, **Settings** and the legend on the right. The filters are in a filter row under the toolbar. Group by, Show rates, the rate plan and the other view choices are in the [Settings sheet](#timeline-settings).
+- **Timeline** (decided 2026-12-02, see [Timeline toolbar](#timeline-toolbar)): the toolbar holds the date controls, **Today** and a **Filters** toggle on the left, and **Settings** and the legend on the right. The filters are in a filter row under the toolbar. Group by, Show rates, the rate plan and the other view choices are in the [Settings sheet](#timeline-settings).
 
 ### Timeline toolbar
 
-> **Built** (decided 2026-12-02, from Sand Bay feedback), except the cursor modes, which are planned. Replaces the Filters sheet in the corner of the date header.
+> **Built** (decided 2026-12-02, from Sand Bay feedback). Book and Block are a drag on empty cells, not toolbar modes; see [Pick nights](07-timeline-editing.md#pick-nights). Replaces the Filters sheet in the corner of the date header.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│ ◀ [ 23 Nov – 2 Dec 2026 ▾ ] ▶  [Today]  [⚲ Filters 2]▴          [↖ │ ＋ │ ⦸ │ ⊘]  ⚙  ⓘ │  toolbar
+│ ◀ [ 23 Nov – 2 Dec 2026 ▾ ] ▶  [Today]  [⚲ Filters 2]▴                             ⚙  ⓘ │  toolbar
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
 │ [🔍 e.g. Ahmad or 201 ] [Room group ▾] [Room type ▾] [Status ▾]  Clear filters           │  filter row (open)
 ├──────────────────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬──────────┤
 │                  │Mon23│Tue24│Wed25│Thu26│Fri27│Sat28│Sun29│Mon30│Tue 1│Wed 2│          │  DateHeader
 ```
 
-| Place | Control                            | Notes                                                                                                                             |
-| ----- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Left  | Previous, date range, next         | As before                                                                                                                         |
-| Left  | **Today**                          | As before                                                                                                                         |
-| Left  | **Filters** toggle                 | Opens and closes the filter row. Funnel icon while closed, funnel with a cross while open. Its badge is the number of filters set |
-| Right | Cursor modes (toggle group, icons) | Cursor, Book, Block, Unblock. See [Cursor modes](07-timeline-editing.md#cursor-modes)                                             |
-| Right | **Settings** (⚙ icon button)       | Opens the [Settings sheet](#timeline-settings)                                                                                    |
-| Right | Legend (ⓘ icon button)             | `StatusLegend`, as before. The rightmost control                                                                                  |
+| Place | Control                      | Notes                                                                                                                             |
+| ----- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Left  | Previous, date range, next   | As before                                                                                                                         |
+| Left  | **Today**                    | As before                                                                                                                         |
+| Left  | **Filters** toggle           | Opens and closes the filter row. Funnel icon while closed, funnel with a cross while open. Its badge is the number of filters set |
+| Right | **Settings** (⚙ icon button) | Opens the [Settings sheet](#timeline-settings)                                                                                    |
+| Right | Legend (ⓘ icon button)       | `StatusLegend`, as before. The rightmost control                                                                                  |
 
-- The right side reads, from right to left: legend, Settings, cursor modes.
+- The right side reads, from right to left: legend, Settings.
 - **Filter row.** A collapsible row under the toolbar, closed by default. It holds Search, Room group, Room type and Status side by side, each with its label above it. Search takes the space left over. Room group, Room type and Status each show one badge for what is picked, "Selected (2)", with the names in its tooltip (`summarize` on `MultiCombobox`). **Clear filters** (outline) shows only while a filter is set. The row slides open and closed (a 200 ms height transition on the `Collapsible` panel, none with reduced motion). Group by is in Settings, because it changes the headings, not which rooms show. Changes apply as they are made, with no request, as in the sheet before. The row's open or closed state is remembered in the browser (`filtersOpen`). The toggle and the row are one `Collapsible` (`StayViewFiltersToggle`, `StayViewFilterRow`); the fields are `StayViewFilterFields`, shared with the Room View's sheet.
 - The **Filters** badge counts each picked room group, room type and status, plus one for a search with text (`activeFilterCount()`). Group by is not counted. The badge shows while the row is closed, so a hidden filter is never forgotten.
 - The Filters sheet and its button in the corner of the date header are removed. The corner is empty.
