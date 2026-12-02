@@ -2,6 +2,7 @@
 
 namespace App\Data\UnitOwners;
 
+use App\Models\RoomOwnerContract;
 use Spatie\LaravelData\Data;
 
 /**
@@ -17,4 +18,16 @@ class UnitOwnerUnitData extends Data
         public string $startsOn,
         public ?string $endsOn,
     ) {}
+
+    public static function fromModel(RoomOwnerContract $contract): self
+    {
+        return new self(
+            contractId: $contract->id,
+            roomId: $contract->room_id,
+            roomNumber: $contract->room->number,
+            roomTypeName: $contract->room->roomType->name,
+            startsOn: $contract->starts_on->toDateString(),
+            endsOn: $contract->ends_on?->toDateString(),
+        );
+    }
 }

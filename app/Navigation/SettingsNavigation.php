@@ -14,6 +14,7 @@ use App\Features\EInvoicing;
 use App\Features\Facilities;
 use App\Features\Kiosks;
 use App\Features\Transportation;
+use App\Features\UnitOwners;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\Notifications\GuestEmailText;
@@ -61,6 +62,12 @@ class SettingsNavigation
                     href: route('settings.door-locks.edit', ['property' => $property->code], absolute: false),
                     icon: 'lock',
                     active: request()->routeIs('settings.door-locks.*', 'settings.keyport.*'),
+                ) : null,
+                $user->can(PermissionEnum::SettingsManage->value) && Feature::for($property)->active(UnitOwners::class) ? new NavItemData(
+                    title: __('Unit owners'),
+                    href: route('settings.unit-owners.index', ['property' => $property->code], absolute: false),
+                    icon: 'users',
+                    active: request()->routeIs('settings.unit-owners.*'),
                 ) : null,
                 $user->can(PermissionEnum::SettingsManage->value) && Feature::for($property)->active(Kiosks::class) ? new NavItemData(
                     title: __('Kiosks'),
