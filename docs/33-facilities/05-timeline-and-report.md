@@ -57,12 +57,12 @@ A click on an activity or facility cell, in any Cell value, opens a menu at the 
 ┌──────────────────────────┐
 │ Night Walk · Thu 3 Dec   │
 │ + New booking            │   facilities.book, and reservations.view or events.view
-│ ☰ View sessions          │   only on a day with bookings
+│ ☰ View sessions          │   on a day with bookings; reservations.view or events.view
 └──────────────────────────┘
 ```
 
 - **New booking** opens [Book from the Timeline](#book-from-the-timeline) with the facility and date.
-- **View sessions** opens the [day Sheet](#day-sheet).
+- **View sessions** opens the [day Sheet](#day-sheet). It shows only with `reservations.view` or `events.view` (`canViewSessionGuests`).
 - A cell with neither action takes no click.
 
 ## Day Sheet
@@ -92,7 +92,7 @@ A Sheet from the right (`sm:max-w-3xl`): who is booked on one activity or facili
 - Read only. The guide and boat pickers stay on the Activity Calendar.
 - **+ New booking** (`facilities.book`) closes the Sheet and opens the Book flow. Closing or saving it brings the Sheet back, and it loads the rows again. **Open full report** (`reports.view`) opens the report for the facility's tab and the date.
 - The rows load when the Sheet opens from `GET front-desk/facilities/{facility}/days/{date}` (`front-desk.facilities.day`, a list of `FacilityDaySessionData`, from `FacilityDayBookings`), with skeleton rows after 200 ms and a Try again on failure. The page props carry no guest data.
-- The route needs `front-desk.view` and the `facilities` middleware, like the Session Sheet. Another property's facility or a date that does not exist is 404.
+- The route needs `front-desk.view`, `reservations.view` or `events.view` (the `viewSessionGuests` gate, as for the [Session Sheet](07-activities.md#session-sheet); decided 2026-12-02), and the `facilities` middleware. Another property's facility or a date that does not exist is 404.
 
 ### Book from the Timeline
 

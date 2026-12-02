@@ -58,6 +58,7 @@ export default function Timeline({
     canWaiveFees,
     canBlockRooms,
     canViewReports,
+    canViewSessionGuests,
     blockReasons,
     maxBlockNights,
 }: {
@@ -86,6 +87,8 @@ export default function Timeline({
     canBlockRooms: boolean;
     /** `reports.view`: the day Sheet links to the Facility bookings report. */
     canViewReports: boolean;
+    /** `reservations.view` or `events.view`: the cell menu offers View sessions. */
+    canViewSessionGuests: boolean;
     blockReasons: { value: string; label: string }[];
     maxBlockNights: number;
 }) {
@@ -240,8 +243,11 @@ export default function Timeline({
                             currency={currency}
                             canViewReservations={canViewReservations}
                             onBookFacility={bookFacility}
-                            onViewFacilityDay={(facility, date) =>
-                                setDayCell({ facility, date })
+                            onViewFacilityDay={
+                                canViewSessionGuests
+                                    ? (facility, date) =>
+                                          setDayCell({ facility, date })
+                                    : undefined
                             }
                             canManageReservations={canManageReservations}
                             canOverrideRestrictions={canOverrideRestrictions}

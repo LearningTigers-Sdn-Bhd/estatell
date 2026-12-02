@@ -67,6 +67,7 @@ class StayViewController extends Controller
             'canWaiveFees' => $request->user()->can(PermissionEnum::FrontDeskWaiveFees->value),
             'canBlockRooms' => $request->user()->can(PermissionEnum::RoomsBlock->value),
             'canViewReports' => $request->user()->can(PermissionEnum::ReportsView->value),
+            'canViewSessionGuests' => $hasFacilities && $request->user()->can('viewSessionGuests'),
             'blockReasons' => RoomBlockReason::options(),
             'maxBlockNights' => RoomBlockRequest::MAX_NIGHTS,
         ]);

@@ -72,7 +72,8 @@ export function ActivitySessionCard({
     slot: Slot;
     guides: CrewItem[];
     boats: CrewItem[];
-    onOpen: () => void;
+    /** Opens the Session Sheet. Left out without `viewSessionGuests`. */
+    onOpen?: () => void;
 }) {
     const over = slot.booked > slot.capacity;
     const full = slot.booked === slot.capacity;
@@ -86,17 +87,16 @@ export function ActivitySessionCard({
     const tone = sessionTone(slot);
     const toneClasses = tone === null ? null : TONE_BAR_CLASSES[tone];
 
-    return (
-        <button
-            type="button"
-            onClick={onOpen}
-            aria-label={`${slot.facility}, ${dayLabel(slot.date)} ${slot.startsAt}, ${slot.booked} of ${slot.capacity} ${slot.unit}${warnings.length > 0 ? `, ${warnings.join(', ')}` : ''}`}
-            className={cn(
-                'relative isolate flex w-full flex-col gap-0.5 overflow-hidden rounded-lg border bg-card p-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
-                toneClasses && ['bg-background', toneClasses.border],
-                slot.bookings === 0 && 'text-muted-foreground',
-            )}
-        >
+    const className = cn(
+        'relative isolate flex w-full flex-col gap-0.5 overflow-hidden rounded-lg border bg-card p-2 text-left text-sm',
+        onOpen &&
+            'outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
+        toneClasses && ['bg-background', toneClasses.border],
+        slot.bookings === 0 && 'text-muted-foreground',
+    );
+    const label = `${slot.facility}, ${dayLabel(slot.date)} ${slot.startsAt}, ${slot.booked} of ${slot.capacity} ${slot.unit}${warnings.length > 0 ? `, ${warnings.join(', ')}` : ''}`;
+    const content = (
+        <>
             {toneClasses && (
                 <>
                     <span
@@ -170,6 +170,22 @@ export function ActivitySessionCard({
                     {warning}
                 </span>
             ))}
+        </>
+    );
+
+    // Without `viewSessionGuests` the card opens no Session Sheet, so it is not a button.
+    return onOpen ? (
+        <button
+            type="button"
+            onClick={onOpen}
+            aria-label={label}
+            className={className}
+        >
+            {content}
         </button>
+    ) : (
+        <div role="group" aria-label={label} className={className}>
+            {content}
+        </div>
     );
 }

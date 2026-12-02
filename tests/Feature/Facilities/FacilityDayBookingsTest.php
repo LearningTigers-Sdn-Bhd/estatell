@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\FacilityBookingStatus;
+use App\Enums\PermissionEnum;
 use App\Models\FacilitySession;
+use App\Models\User;
 
 require_once __DIR__.'/../Support/FacilityReportSetup.php';
 
@@ -40,4 +42,22 @@ test('the day Sheet of a facility has one table of the day by start time', funct
 
     expect($sessions[0])->toMatchArray(['startsAt' => null, 'booked' => null, 'fromRooms' => 1, 'nonRoom' => 1])
         ->and(collect($sessions[0]['rows'])->pluck('id')->all())->toBe([$early->id, $late->id]);
+});
+
+test('the day Sheet needs reservations.view or events.view on top of front-desk.view', function () {
+    $setup = facilityReportSetup();
+    facilityReportBooking($setup, $setup['hall'], true);
+    $url = route('front-desk.facilities.day', [$setup['property']->code, $setup['hall']->id, '2026-10-15']);
+    $staff = fn (array $permissions): User => User::factory()->for($setup['property'])->withPermissions($permissions)->create();
+
+    $this->actingAs($staff([PermissionEnum::FrontDeskView]))->getJson($url)->assertForbidden();
+    $this->actingAs($staff([PermissionEnum::FrontDeskView, PermissionEnum::EventsView]))->getJson($url)->assertOk()->assertJsonCount(1);
+    $this->actingAs($staff([PermissionEnum::FrontDeskView, PermissionEnum::ReservationsView]))->getJson($url)->assertOk();
+
+    $this->actingAs($staff([PermissionEnum::FrontDeskView]))
+        ->get(route('front-desk.timeline', $setup['property']->code))
+        ->assertInertia(fn ($page) => $page->where('canViewSessionGuests', false));
+    $this->actingAs($setup['owner'])
+        ->get(route('front-desk.timeline', $setup['property']->code))
+        ->assertInertia(fn ($page) => $page->where('canViewSessionGuests', true));
 });
