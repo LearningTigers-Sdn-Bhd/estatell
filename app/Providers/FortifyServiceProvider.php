@@ -79,7 +79,7 @@ class FortifyServiceProvider extends ServiceProvider
                 throw ValidationException::withMessages([
                     Fortify::username() => match (true) {
                         $user->partner_id !== null => __('This temporary password has expired. Ask estatell support for a new one.'),
-                        $user->is_company_user => __('This temporary password has expired. Ask the property that gave you this login for a new one.'),
+                        $user->is_company_user || $user->is_unit_owner => __('This temporary password has expired. Ask the property that gave you this login for a new one.'),
                         default => __('This temporary password has expired. Ask your property owner for a new one.'),
                     },
                 ]);

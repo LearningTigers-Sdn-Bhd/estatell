@@ -17,7 +17,7 @@ class LoginResponse implements LoginResponseContract
     public const string LANDING_SESSION_KEY = 'login.landing';
 
     /**
-     * Send admins to /admin, partners to /partner, company users to /portal and staff to the Fortify home, unless an intended URL was stored.
+     * Send users to the home for their account kind, unless an intended URL was stored.
      *
      * @param  Request  $request
      */
@@ -38,6 +38,7 @@ class LoginResponse implements LoginResponseContract
             $user?->is_admin === true => route('admin.dashboard'),
             $user?->partner_id !== null => route('partner.properties.index'),
             $user?->is_company_user === true => route('portal.index'),
+            $user?->is_unit_owner === true => route('owner.index'),
             default => Fortify::redirects('login'),
         };
 

@@ -8,8 +8,8 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * The staff who can be named as the sales person of a booking: active staff users of the property. Company portal
- * users are not staff. See docs/12-reservations/12-sales-person.md.
+ * The staff who can be named as the sales person of a booking: active staff users of the property.
+ * See docs/12-reservations/12-sales-person.md.
  */
 class SalesPeople
 {
@@ -40,6 +40,7 @@ class SalesPeople
     {
         return User::query()
             ->activeMemberOf($property)
-            ->where('is_company_user', false);
+            ->where('is_company_user', false)
+            ->where('is_unit_owner', false);
     }
 }
