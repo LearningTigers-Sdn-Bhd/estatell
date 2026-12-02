@@ -12,6 +12,6 @@ class OwnerStatementPdf
         return Pdf::loadView('pdf.owner-statement', [
             'snapshot' => $statement->snapshot,
             'issuedOn' => $statement->issued_at->translatedFormat('j F Y'),
-        ])->setPaper('a4')->output();
+        ])->setOptions(['enable_remote' => false, 'enable_php' => false, 'enable_javascript' => false])->setPaper('a4')->output();
     }
 }

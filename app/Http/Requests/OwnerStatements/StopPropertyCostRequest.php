@@ -10,7 +10,7 @@ class StopPropertyCostRequest extends FormRequest
     /** @return array<string, list<string>> */
     public function rules(): array
     {
-        return ['month' => ['required', 'date_format:Y-m', 'not_regex:/\A0000-/']];
+        return ['month' => ['required', 'date_format:Y-m', 'regex:/\A20[0-9]{2}-/']];
     }
 
     public function month(): CarbonImmutable

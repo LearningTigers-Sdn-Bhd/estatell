@@ -240,3 +240,7 @@ test('All shows ended and archived costs and the month filter shows only applica
         ->has('costs', 1)->where('costs.0.id', $ended->id));
     $this->get("$this->url?month=2027-13")->assertNotFound();
 });
+
+test('a cost month outside 2000 to 2099 is refused so the month picker stays bounded', function (string $month) {
+    $this->post($this->url, propertyCostPayload(['starts_on' => $month]))->assertSessionHasErrors('starts_on');
+})->with(['0001-01', '1999-12', '9999-12']);

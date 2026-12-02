@@ -58,7 +58,7 @@ class CostAllocator
                 ? array_sum(array_intersect_key($nightsByRoom, $pool))
                 : 0;
             $totalWeight = $poolNights > 0 ? $poolNights : count($pool);
-            $costCents = BigDecimal::of($cost->amount)->getUnscaledValue();
+            $costCents = BigDecimal::of($cost->amount)->toScale(2, RoundingMode::Unnecessary)->getUnscaledValue();
 
             foreach ($windows as $ownershipId => $window) {
                 $roomId = $window['roomId'];

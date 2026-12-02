@@ -26,11 +26,11 @@ class OwnerStatementController extends Controller
         abort_unless($link instanceof UnitOwnerUser, 404);
         $scope = UnitOwnerScope::forLink($link);
 
-        $property->loadMissing('settings:id,property_id,unit_owner_show_amounts,currency');
+        $property->loadMissing('settings:id,property_id,unit_owner_show_amounts,currency,time_zone');
         $forecast = null;
 
         if ($property->settings->unit_owner_show_amounts ?? false) {
-            $month = ($businessDate->date($property) ?? now())->startOfMonth();
+            $month = ($businessDate->date($property) ?? now($property->settings?->time_zone))->startOfMonth();
             $forecast = array_map(OwnerForecastMonthData::fromFigures(...), $calculator->forecast($scope, $month, 12));
         }
 

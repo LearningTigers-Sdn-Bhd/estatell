@@ -65,7 +65,7 @@ class OwnerStatementCalculator
             }
 
             $net = $revenue->minus($costsTotal);
-            $shareBasisPoints = BigDecimal::of($contract->owner_share_percent)->getUnscaledValue();
+            $shareBasisPoints = BigDecimal::of($contract->owner_share_percent)->toScale(2, RoundingMode::Unnecessary)->getUnscaledValue();
             $ownerAmount = $net->multipliedBy($shareBasisPoints)->dividedBy(10_000, RoundingMode::HalfUp);
 
             $lines[] = new OwnerStatementLineFigures(

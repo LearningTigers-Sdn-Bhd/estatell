@@ -128,7 +128,7 @@ class OwnerStatementRows
         $first = $firstContract?->starts_on->startOfMonth() ?? $lastCompleted;
         $month = $requestedMonth === null ? $lastCompleted : self::parseMonth($requestedMonth);
 
-        if ($month === null || $month->gt($current) || ($requestedMonth !== null && $month->lt($first))) {
+        if ($month === null || $month->gt($current) || ($requestedMonth !== null && $month->lt($first) && ! $month->eq($lastCompleted))) {
             return null;
         }
 
