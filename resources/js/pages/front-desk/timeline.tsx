@@ -17,7 +17,10 @@ import {
 } from '@/components/pms/stay-view/stay-view-filters';
 import { StayViewSettings } from '@/components/pms/stay-view/stay-view-settings';
 import { StayViewTimeline } from '@/components/pms/stay-view/stay-view-timeline';
-import { StayViewToolbar } from '@/components/pms/stay-view/stay-view-toolbar';
+import {
+    ExtendDaysMenu,
+    StayViewToolbar,
+} from '@/components/pms/stay-view/stay-view-toolbar';
 import {
     queryString,
     viewQuery,
@@ -164,6 +167,14 @@ export default function Timeline({
                                     filters={filters}
                                     onFiltersChange={setFilters}
                                     groupingOptions={groupingOptions}
+                                    layout={preferences.layout}
+                                    onLayoutChange={(layout) =>
+                                        updatePreferences({ layout })
+                                    }
+                                    showRoomStatus={preferences.showRoomStatus}
+                                    onShowRoomStatusChange={(showRoomStatus) =>
+                                        updatePreferences({ showRoomStatus })
+                                    }
                                     cellValue={preferences.cellValue}
                                     onCellValueChange={(cellValue) =>
                                         updatePreferences({
@@ -235,6 +246,18 @@ export default function Timeline({
                             filters={filters}
                             showRates={preferences.showRates}
                             cellValue={preferences.cellValue}
+                            density={
+                                preferences.layout === 'compact'
+                                    ? 'oneLine'
+                                    : 'default'
+                            }
+                            showRoomStatus={preferences.showRoomStatus}
+                            renderAfterDates={() => (
+                                <ExtendDaysMenu
+                                    window={range}
+                                    hrefFor={hrefFor}
+                                />
+                            )}
                             folds={preferences.folds}
                             onFoldsChange={(folds) =>
                                 updatePreferences({ folds })

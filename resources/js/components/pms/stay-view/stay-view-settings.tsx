@@ -20,16 +20,19 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { CELL_VALUE_OPTIONS } from './cell-values';
 import type { CellValue } from './cell-values';
 import { GroupingToggle } from './grouping-toggle';
+import { LAYOUT_OPTIONS } from './row-label';
+import type { TimelineLayout } from './row-label';
 
 type Filters = App.Data.StayView.StayViewFiltersData;
 type Option = { value: string; label: string };
 
 /**
- * The Timeline's Settings button and Sheet: Group by, Cell value, Show rates with the rate plan, Show activities &
- * facilities, and Collapse all / Expand all.
+ * The Timeline's Settings button and Sheet: Layout, Group by, Cell value, Show room status, Show rates with the rate
+ * plan, Show activities & facilities, and Collapse all / Expand all.
  * They change how the grid looks, never which rooms show, so none is a filter. Changes apply as they are made and make
  * no request. Group by is saved with the Room View's choice and in the URL; the rest are saved in this browser.
  * See docs/18-front-desk/03-stay-view.md#timeline-settings.
@@ -38,8 +41,12 @@ export function StayViewSettings({
     filters,
     onFiltersChange,
     groupingOptions,
+    layout,
+    onLayoutChange,
     cellValue,
     onCellValueChange,
+    showRoomStatus,
+    onShowRoomStatusChange,
     showRates,
     onShowRatesChange,
     planOptions,
@@ -52,8 +59,12 @@ export function StayViewSettings({
     filters: Filters;
     onFiltersChange: (filters: Filters) => void;
     groupingOptions: Option[];
+    layout: TimelineLayout;
+    onLayoutChange: (layout: TimelineLayout) => void;
     cellValue: CellValue;
     onCellValueChange: (value: CellValue) => void;
+    showRoomStatus: boolean;
+    onShowRoomStatusChange: (show: boolean) => void;
     showRates: boolean;
     onShowRatesChange: (show: boolean) => void;
     /** The rate plans the prices can show, and the one chosen. */
@@ -90,6 +101,29 @@ export function StayViewSettings({
                 </SheetHeader>
                 <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4">
                     <div className="flex flex-col gap-2">
+                        <Label>Layout</Label>
+                        <ToggleGroup
+                            variant="outline"
+                            spacing={0}
+                            className="w-full *:flex-1"
+                            value={[layout]}
+                            onValueChange={(value) =>
+                                value[0] &&
+                                onLayoutChange(value[0] as TimelineLayout)
+                            }
+                            aria-label="Layout"
+                        >
+                            {LAYOUT_OPTIONS.map((option) => (
+                                <ToggleGroupItem
+                                    key={option.value}
+                                    value={option.value}
+                                >
+                                    {option.label}
+                                </ToggleGroupItem>
+                            ))}
+                        </ToggleGroup>
+                    </div>
+                    <div className="flex flex-col gap-2">
                         <Label>Group by</Label>
                         <GroupingToggle
                             filters={filters}
@@ -99,21 +133,48 @@ export function StayViewSettings({
                         />
                     </div>
                     <div className="flex flex-col gap-2">
-                        <Label htmlFor="stay-view-cell-value">Cell value</Label>
-                        <EnumSelect
-                            id="stay-view-cell-value"
-                            className="w-full"
-                            options={CELL_VALUE_OPTIONS}
-                            value={cellValue}
+                        <Label>Cell value</Label>
+                        <ToggleGroup
+                            variant="outline"
+                            spacing={0}
+                            className="w-full *:flex-1"
+                            value={[cellValue]}
                             onValueChange={(value) =>
-                                onCellValueChange(value as CellValue)
+                                value[0] &&
+                                onCellValueChange(value[0] as CellValue)
                             }
-                        />
+                            aria-label="Cell value"
+                        >
+                            {CELL_VALUE_OPTIONS.map((option) => (
+                                <ToggleGroupItem
+                                    key={option.value}
+                                    value={option.value}
+                                >
+                                    {option.label}
+                                </ToggleGroupItem>
+                            ))}
+                        </ToggleGroup>
                         <p className="text-sm text-muted-foreground">
                             Occupancy and Availability fold each row to its
                             count per night. Open a row to see its bars.
                         </p>
                     </div>
+                    <FieldLabel htmlFor="stay-view-show-room-status">
+                        <Field orientation="horizontal">
+                            <Switch
+                                id="stay-view-show-room-status"
+                                checked={showRoomStatus}
+                                onCheckedChange={onShowRoomStatusChange}
+                            />
+                            <FieldContent>
+                                <FieldTitle>Show room status</FieldTitle>
+                                <FieldDescription>
+                                    Show the housekeeping and do not disturb
+                                    icons beside each room.
+                                </FieldDescription>
+                            </FieldContent>
+                        </Field>
+                    </FieldLabel>
                     <FieldLabel htmlFor="stay-view-show-rates">
                         <Field orientation="horizontal">
                             <Switch

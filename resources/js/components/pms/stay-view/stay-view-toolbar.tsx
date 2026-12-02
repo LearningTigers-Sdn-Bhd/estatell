@@ -1,19 +1,32 @@
 import { Link, router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+    CalendarPlus,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { MultiCombobox } from '@/components/pms/multi-combobox';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
 import { GroupingToggle } from './grouping-toggle';
 import { StatusLegend } from './status-legend';
 import {
+    extendWindow,
     MAX_WINDOW_DAYS,
     shiftWindow,
     windowContains,
     windowFromToday,
+    windowLength,
 } from './stay-view-url';
 import type { DateWindow } from './stay-view-url';
 
@@ -21,7 +34,7 @@ type Filters = App.Data.StayView.StayViewFiltersData;
 type Option = { value: string; label: string };
 
 /** The props a visit to another window needs, so the page keeps its state and reloads only the window's data. */
-const WINDOW_ONLY = {
+export const WINDOW_ONLY = {
     timeline: ['window', 'rooms', 'stays', 'blocks', 'rates'],
     rooms: ['window', 'rooms', 'stays', 'blocks'],
 };
@@ -182,5 +195,64 @@ export function StayViewToolbar({
                 <StatusLegend />
             </div>
         </div>
+    );
+}
+
+/** The choices of the Extend days menu. */
+const EXTEND_DAYS = [7, 14, 21];
+
+/**
+ * The Timeline's **Extend days** menu after the last night, when the nights leave space on the right: 7, 14 or 21
+ * days keeps the start and moves the end later. A choice that would pass the longest window is disabled, and the
+ * menu hides once the window is that long.
+ */
+export function ExtendDaysMenu({
+    window,
+    hrefFor,
+}: {
+    window: DateWindow;
+    hrefFor: (window: DateWindow) => string;
+}) {
+    const left = MAX_WINDOW_DAYS - windowLength(window);
+
+    if (left <= 0) {
+        return null;
+    }
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+                <CalendarPlus data-icon="inline-start" />
+                Extend days
+                <ChevronDown data-icon="inline-end" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+                {EXTEND_DAYS.map((days) => {
+                    const extended = extendWindow(window, days);
+
+                    return days > left || extended === null ? (
+                        <DropdownMenuItem key={days} disabled>
+                            {days} days
+                        </DropdownMenuItem>
+                    ) : (
+                        <DropdownMenuItem
+                            key={days}
+                            render={
+                                <Link
+                                    href={hrefFor(extended)}
+                                    preserveState
+                                    preserveScroll
+                                    only={WINDOW_ONLY.timeline}
+                                />
+                            }
+                        >
+                            {days} days
+                        </DropdownMenuItem>
+                    );
+                })}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }

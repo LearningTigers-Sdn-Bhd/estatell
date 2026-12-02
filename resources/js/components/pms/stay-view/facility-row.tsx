@@ -13,20 +13,29 @@ import { cn } from '@/lib/utils';
 import type { CellValue, NightCount } from './cell-values';
 import { facilityCellNumber } from './facility-rows';
 import type { FacilityCellView } from './facility-rows';
+import { LabelText } from './room-row';
+import type { TimelineLayout } from './row-label';
 
 type Facility = App.Data.Facilities.FacilityTimelineRowData;
 
-/** The label of a facility row: its name and its How many. */
-export function FacilityLabel({ facility }: { facility: Facility }) {
+/** The label of a facility row: its name and its How many, under it (Normal) or beside it (Compact). */
+export function FacilityLabel({
+    facility,
+    layout,
+}: {
+    facility: Facility;
+    layout: TimelineLayout;
+}) {
     return (
-        <span className="flex min-w-0 flex-col">
-            <span className="truncate text-sm">{facility.name}</span>
-            <span className="truncate text-xs text-grid-muted-foreground tabular-nums">
-                {facility.single
+        <LabelText
+            layout={layout}
+            text={{
+                title: facility.name,
+                detail: facility.single
                     ? '1 item'
-                    : `${facility.capacity} ${facility.unit}`}
-            </span>
-        </span>
+                    : `${facility.capacity} ${facility.unit}`,
+            }}
+        />
     );
 }
 

@@ -58,6 +58,7 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 - **Filter row.** A collapsible row under the toolbar, closed by default. It holds Search, Room group, Room type and Status side by side, each with its label above it. Search takes the space left over. Room group, Room type and Status each show one badge for what is picked, "Selected (2)", with the names in its tooltip (`summarize` on `MultiCombobox`). **Clear filters** (outline) shows only while a filter is set. The row slides open and closed (a 200 ms height transition on the `Collapsible` panel, none with reduced motion). Group by is in Settings, because it changes the headings, not which rooms show. Changes apply as they are made, with no request, as in the sheet before. The row's open or closed state is remembered in the browser (`filtersOpen`). The toggle and the row are one `Collapsible` (`StayViewFiltersToggle`, `StayViewFilterRow`); the fields are `StayViewFilterFields`, shared with the Room View's sheet.
 - The **Filters** badge counts each picked room group, room type and status, plus one for a search with text (`activeFilterCount()`). Group by is not counted. The badge shows while the row is closed, so a hidden filter is never forgotten.
 - The Filters sheet and its button in the corner of the date header are removed. The corner is empty.
+- **Past the range** (decided 2026-12-02). When the nights do not fill the width, the space after the last night is hatched faintly, with no cells, so it does not read as empty nights. Its header holds an **Extend days** menu (calendar icon and label) with **7 days**, **14 days** and **21 days**. A choice keeps the start and moves the end later (`extendWindow()`, unit tested) and reloads only the window's data. A choice that would pass 30 days is disabled, and the menu hides at 30 days. The space comes from `DateGrid`'s `renderAfter`; without it a grid ends at its last night.
 - The Room View toolbar does not change: it keeps Show, the Filters sheet and Group by.
 
 ### Timeline settings
@@ -68,13 +69,16 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 
 ```
 ┌ Timeline settings ─────────────── ✕ ┐
+│ Layout                              │
+│ [ Normal | Compact ]                │
+│                                     │
 │ Group by                            │
 │ [None | Room group | Room type]     │
 │                                     │
 │ Cell value                          │
-│ [ Bars                          ▾ ] │
-│ Bars · Occupancy · Availability     │
+│ [ Bars | Occupancy | Availability ] │
 │                                     │
+│ Show room status             [●  ]  │
 │ Show rates                   [●  ]  │
 │ Rate plan  [ Standard rate      ▾ ] │
 │                                     │
@@ -86,8 +90,10 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 
 | Setting                          | Options                       | Default    | Notes                                                                           |
 | -------------------------------- | ----------------------------- | ---------- | ------------------------------------------------------------------------------- |
+| **Layout**                       | Normal, Compact               | Normal     | A toggle group. See [Compact layout](#compact-layout)                           |
 | **Group by**                     | None, Room group, Room type   | Room group | Moved from the toolbar. A toggle group. Same rules as before (see below)        |
-| **Cell value**                   | Bars, Occupancy, Availability | Bars       | See [Cell values](#cell-values)                                                 |
+| **Cell value**                   | Bars, Occupancy, Availability | Bars       | A toggle group. See [Cell values](#cell-values)                                 |
+| **Show room status**             | Switch                        | On         | Shows or hides the housekeeping and do-not-disturb icons in the row labels      |
 | **Show rates**                   | Switch                        | On         | Moved from the Filters sheet. Shows or hides the rate row                       |
 | **Rate plan**                    | The property's rate plans     | First plan | Moved from the Filters sheet. Shows only while Show rates is on                 |
 | **Show activities & facilities** | Switch                        | On         | Moved from the Filters sheet. Shows only when the Facilities feature is on      |
@@ -95,6 +101,33 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 
 - The Sheet makes no request. Changes apply as they are made.
 - These are per browser, not per user. A per-user setting on the server is out of scope for now.
+
+### Compact layout
+
+> **Built** (decided 2026-12-02).
+
+Compact shows more rooms on screen. Every label and stay bar is one line. Normal is the grid as before.
+
+| Size        | Normal | Compact |
+| ----------- | ------ | ------- |
+| Row         | 48 px  | 36 px   |
+| Heading     | 56 px  | 36 px   |
+| Label width | 288 px | 224 px  |
+| Night width | 88 px  | 64 px   |
+
+- Nights are narrower, so more days fit, and still wide enough for a name on a 2-night bar. The group Timeline keeps its own month size (`compact` in `SIZES`); the property's Compact is `oneLine`.
+- **Labels.** The muted detail sits beside the name, not under it, with no middle dot. It is cut short first, so the name always shows (`roomLabelText()` and `foldDetail()` in `row-label.ts`, unit tested).
+
+| Row                  | Group by Room type                  | Room group or None              |
+| -------------------- | ----------------------------------- | ------------------------------- |
+| Room                 | `301`                               | `301` then muted `Family Suite` |
+| Dorm bed             | `Bed A`                             | `Bed A` then muted `D1`         |
+| Folding row          | `› 301 (1)`                         | `› 301 (1)` then muted type     |
+| Activity or facility | `Meeting Room` then muted `5 items` | same                            |
+
+- **Stay bars.** One line: source badge, group ◆, name, then the muted adults, children and unit counts, then the status. The status shows from 3 nights (2 in Normal). On a short bar the name is cut first, then the counts. The hover card still has everything.
+- Block, day use and facility day bars are already one line. Occupancy and Availability, folding and the rate row work the same.
+- **Footer.** The occupancy bar fills the night, with 6 px on each side (40 px wide in Normal). The footer label reads "Available / Occupancy".
 
 ## Cell values
 

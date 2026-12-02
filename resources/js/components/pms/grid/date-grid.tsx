@@ -7,6 +7,7 @@ import {
     useState,
 } from 'react';
 import type { ReactNode, Ref } from 'react';
+import { useElementWidth } from '@/hooks/use-element-width';
 import { cn } from '@/lib/utils';
 import type { DateColumn } from './date-columns';
 import { useViewportFit } from './use-viewport-fit';
@@ -79,6 +80,11 @@ type Props<Row extends GridRow> = {
      * when a heading or row folds. Scrolling never animates.
      */
     animateRows?: boolean;
+    /**
+     * When the nights do not fill the grid's width, the space after the last night shows this in the header, and its
+     * rows are hatched so the space does not read as empty nights. Without it the grid ends at the last night.
+     */
+    renderAfter?: () => ReactNode;
 };
 
 /**
@@ -112,8 +118,10 @@ export function DateGrid<Row extends GridRow>({
     bottomGap = 16,
     fill = false,
     animateRows = false,
+    renderAfter,
 }: Props<Row>) {
     const scrollRef = useRef<HTMLDivElement>(null);
+    const boxWidth = useElementWidth(scrollRef);
     // The rows that were not there before the last change of rows, kept from render to render. Set while rendering, so
     // a new row has its fade from its first frame.
     const [shown, setShown] = useState<{
@@ -180,7 +188,10 @@ export function DateGrid<Row extends GridRow>({
                 : { rowKey, date },
         );
 
-    const totalWidth = labelWidth + columnVirtualizer.getTotalSize();
+    const nightsWidth = labelWidth + columnVirtualizer.getTotalSize();
+    // The space after the last night, when the nights do not fill the box and the caller fills it.
+    const spare = renderAfter ? Math.max(0, boxWidth - nightsWidth) : 0;
+    const totalWidth = nightsWidth + spare;
     const narrow = columnWidth < 64;
     const rowsHeight = rowVirtualizer.getTotalSize();
     const hasFooter = renderFooterCell !== undefined;
@@ -327,6 +338,14 @@ export function DateGrid<Row extends GridRow>({
                             </div>
                         );
                     })}
+                    {spare > 0 && (
+                        <div
+                            className="absolute top-0 flex h-full items-center gap-2 overflow-hidden px-3"
+                            style={{ left: nightsWidth, width: spare }}
+                        >
+                            {renderAfter?.()}
+                        </div>
+                    )}
                 </div>
                 {hasPinned && (
                     <div
@@ -495,6 +514,18 @@ export function DateGrid<Row extends GridRow>({
                         </div>
                     );
                 })}
+                {spare > 0 && (
+                    <div
+                        aria-hidden
+                        className="pointer-events-none absolute bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-border)_6px_12px)] opacity-40"
+                        style={{
+                            top: headerHeight + pinnedOffset,
+                            left: nightsWidth,
+                            width: spare,
+                            height: rowsHeight,
+                        }}
+                    />
+                )}
                 {hasFooter && (
                     <div
                         role="row"

@@ -1,6 +1,6 @@
 import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { useMemo, useState } from 'react';
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
@@ -54,6 +54,7 @@ import {
     RoomLabel,
 } from './room-row';
 import { placeLabel } from './stay-places';
+import type { TimelineLayout } from './row-label';
 import { StayBar } from './stay-bar';
 import { summarizeInventory } from './summarize-inventory';
 import { TimelineDatesDialog } from './timeline-dates-dialog';
@@ -65,13 +66,22 @@ import { lockToVerticalAxis, useTimelineDrag } from './use-timeline-drag';
 
 type Filters = App.Data.StayView.StayViewFiltersData;
 
-/** The grid sizes: default for the property's own Timeline View, compact to fit a month on screen (group mode). */
+/**
+ * The grid sizes: default for the property's own Timeline View, oneLine for its Compact layout (one-line labels and
+ * bars, more rooms on screen), and compact to fit a month on screen (group mode).
+ */
 const SIZES = {
     default: {
         rowHeight: 48,
         labelWidth: 288,
         columnWidth: 88,
         groupHeight: 56,
+    },
+    oneLine: {
+        rowHeight: 36,
+        labelWidth: 224,
+        columnWidth: 64,
+        groupHeight: 36,
     },
     compact: {
         rowHeight: 36,
@@ -115,6 +125,8 @@ export function StayViewTimeline({
     onOpenStay,
     onBlockRoom,
     density = 'default',
+    showRoomStatus = true,
+    renderAfterDates,
     columnWidth,
 }: {
     gridRef: Ref<DateGridHandle>;
@@ -156,6 +168,10 @@ export function StayViewTimeline({
     onBlockRoom: (cell: BlockCell) => void;
     /** Compact rows and narrow nights, to see a month at once. */
     density?: keyof typeof SIZES;
+    /** Whether room rows show their housekeeping and do-not-disturb icons. */
+    showRoomStatus?: boolean;
+    /** The links after the last night, shown when the nights leave space on the right. */
+    renderAfterDates?: () => ReactNode;
     /** A night's width in pixels in place of the density's, for a view fitted to the screen (the group 2 weeks). */
     columnWidth?: number;
 }) {
@@ -165,6 +181,12 @@ export function StayViewTimeline({
         groupHeight: GROUP_HEIGHT,
     } = SIZES[density];
     const COLUMN_WIDTH = columnWidth ?? SIZES[density].columnWidth;
+    const layout: TimelineLayout = density === 'oneLine' ? 'compact' : 'normal';
+    const labelOptions = {
+        layout,
+        groupBy: filters.groupBy,
+        showStatus: showRoomStatus,
+    };
     const [ownFolds, setOwnFolds] = useState<Folds>(NO_FOLDS);
     const activeFolds = folds ?? ownFolds;
     const changeFolds = onFoldsChange ?? setOwnFolds;
@@ -468,6 +490,7 @@ export function StayViewTimeline({
                 fill
                 stickyGroups
                 animateRows
+                renderAfter={renderAfterDates}
                 aria-label="Timeline View"
                 className="rounded-none border-x-0"
                 labelWidth={LABEL_WIDTH}
@@ -486,21 +509,32 @@ export function StayViewTimeline({
                     row.kind === 'group' ? (
                         <GroupLabel row={row} onToggle={toggle} />
                     ) : 'tally' in row ? (
-                        <FoldLabel fold={row.tally} onToggle={toggle} />
+                        <FoldLabel
+                            fold={row.tally}
+                            onToggle={toggle}
+                            {...labelOptions}
+                        />
                     ) : row.fold ? (
                         <FoldLabel
                             fold={row.fold}
                             room={row.room ?? undefined}
                             onToggle={toggle}
+                            {...labelOptions}
                         />
                     ) : row.bedOnly && row.room ? (
-                        <BedOnlyLabel room={row.room} />
+                        <BedOnlyLabel
+                            room={row.room}
+                            showStatus={showRoomStatus}
+                        />
                     ) : row.facility ? (
-                        <FacilityLabel facility={row.facility} />
+                        <FacilityLabel
+                            facility={row.facility}
+                            layout={layout}
+                        />
                     ) : row.room === null ? (
-                        <LaneLabel lane={row.lane} />
+                        <LaneLabel lane={row.lane} layout={layout} />
                     ) : (
-                        <RoomLabel room={row.room} />
+                        <RoomLabel room={row.room} {...labelOptions} />
                     )
                 }
                 renderCell={(row, column) =>
@@ -610,6 +644,7 @@ export function StayViewTimeline({
                                             dates={dates}
                                             labelWidth={labelWidth}
                                             columnWidth={columnWidth}
+                                            oneLine={layout === 'compact'}
                                             highlighted={
                                                 hoveredReservation !== null &&
                                                 stay.groupName !== null &&
@@ -718,7 +753,10 @@ export function StayViewTimeline({
                 }
                 renderFooterLabel={() => <InventoryFooterLabel />}
                 renderFooterCell={(column) => (
-                    <InventoryFooterCell day={inventory.get(column.date)} />
+                    <InventoryFooterCell
+                        day={inventory.get(column.date)}
+                        compact={layout === 'compact'}
+                    />
                 )}
             />
             <DragOverlay

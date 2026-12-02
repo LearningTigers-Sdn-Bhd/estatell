@@ -12,6 +12,8 @@ import { cellText } from './cell-values';
 import type { CellValue, NightCount } from './cell-values';
 import type { RowFold } from './fold-rows';
 import type { LaneRow, TimelineRow } from './group-rows';
+import { foldDetail, roomLabelText } from './row-label';
+import type { RowLabelText, TimelineLayout } from './row-label';
 
 type Room = App.Data.StayView.RoomRowData;
 
@@ -28,28 +30,95 @@ export const HOUSEKEEPING: Record<
     dirty: { icon: SprayCan, label: 'Dirty', className: 'text-warning' },
 };
 
-/** The label of a room or bed row: its name, its type and the housekeeping status with a text alternative. */
-export function RoomLabel({ room }: { room: Room }) {
-    const isBed = room.bedId !== null;
+type LabelOptions = {
+    layout: TimelineLayout;
+    groupBy: App.Enums.StayViewGrouping;
+    /** Whether the housekeeping and do-not-disturb icons show. */
+    showStatus: boolean;
+};
+
+/**
+ * A row label's name and muted detail: the detail under the name in Normal, beside it in Compact. In Compact the
+ * detail is cut short first, so the name always shows.
+ */
+export function LabelText({
+    text,
+    layout,
+    indent = false,
+    count,
+}: {
+    text: RowLabelText;
+    layout: TimelineLayout;
+    indent?: boolean;
+    /** The (n) after the name of a folding row. */
+    count?: number;
+}) {
+    const name = (
+        <>
+            {text.title}
+            {count !== undefined && (
+                <>
+                    {' '}
+                    <span className="text-grid-muted-foreground tabular-nums">
+                        ({count})
+                    </span>
+                </>
+            )}
+        </>
+    );
+
+    if (layout === 'compact') {
+        return (
+            <span
+                className={cn(
+                    'flex min-w-0 flex-1 items-baseline gap-2',
+                    indent && 'pl-3',
+                )}
+            >
+                <span className="shrink-0 text-sm">{name}</span>
+                {text.detail !== null && (
+                    <span className="min-w-0 truncate text-xs text-grid-muted-foreground">
+                        {text.detail}
+                    </span>
+                )}
+            </span>
+        );
+    }
 
     return (
-        <div className="flex min-w-0 items-center gap-2">
-            <span className="flex min-w-0 flex-1 flex-col">
-                <span className={cn('truncate text-sm', isBed && 'pl-3')}>
-                    {isBed ? `Bed ${room.label}` : room.label}
-                </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+            <span className={cn('truncate text-sm', indent && 'pl-3')}>
+                {name}
+            </span>
+            {text.detail !== null && (
                 <span
                     className={cn(
                         'truncate text-xs text-grid-muted-foreground',
-                        isBed && 'pl-3',
+                        indent && 'pl-3',
                     )}
                 >
-                    {isBed
-                        ? `${room.roomNumber} · ${room.roomTypeName}`
-                        : room.roomTypeName}
+                    {text.detail}
                 </span>
-            </span>
-            <RoomStatusIcons room={room} />
+            )}
+        </span>
+    );
+}
+
+/** The label of a room or bed row: its name, its type and the housekeeping status with a text alternative. */
+export function RoomLabel({
+    room,
+    layout,
+    groupBy,
+    showStatus,
+}: { room: Room } & LabelOptions) {
+    return (
+        <div className="flex min-w-0 items-center gap-2">
+            <LabelText
+                text={roomLabelText(room, groupBy, layout)}
+                layout={layout}
+                indent={room.bedId !== null}
+            />
+            {showStatus && <RoomStatusIcons room={room} />}
         </div>
     );
 }
@@ -79,13 +148,19 @@ function RoomStatusIcons({ room }: { room: Room }) {
  * The label of a bed of an open dorm under its first bed: only the bed name, on the right under the first bed's,
  * and its status.
  */
-export function BedOnlyLabel({ room }: { room: Room }) {
+export function BedOnlyLabel({
+    room,
+    showStatus,
+}: {
+    room: Room;
+    showStatus: boolean;
+}) {
     return (
         <div className="flex min-w-0 items-center justify-end gap-2">
             <span className="truncate text-sm text-grid-muted-foreground">
                 {room.label}
             </span>
-            <RoomStatusIcons room={room} />
+            {showStatus && <RoomStatusIcons room={room} />}
         </div>
     );
 }
@@ -94,18 +169,24 @@ export function BedOnlyLabel({ room }: { room: Room }) {
  * The label of a row of an unassigned lane: the room type and, on the first row, how many units wait for a room.
  * The lane is not a room, so it has no housekeeping status.
  */
-export function LaneLabel({ lane }: { lane: LaneRow['lane'] }) {
+export function LaneLabel({
+    lane,
+    layout,
+}: {
+    lane: LaneRow['lane'];
+    layout: TimelineLayout;
+}) {
     return (
-        <span className="flex min-w-0 flex-col">
-            <span className="truncate text-sm">
-                Unassigned · {lane.roomTypeName}
-            </span>
-            {lane.units !== null && (
-                <span className="truncate text-xs text-grid-muted-foreground tabular-nums">
-                    {lane.units} {lane.units === 1 ? 'unit' : 'units'}
-                </span>
-            )}
-        </span>
+        <LabelText
+            layout={layout}
+            text={{
+                title: `Unassigned · ${lane.roomTypeName}`,
+                detail:
+                    lane.units === null
+                        ? null
+                        : `${lane.units} ${lane.units === 1 ? 'unit' : 'units'}`,
+            }}
+        />
     );
 }
 
@@ -147,23 +228,35 @@ export function FoldLabel({
     fold: count,
     room,
     onToggle,
+    layout,
+    groupBy,
+    showStatus,
 }: {
     fold: RowFold;
     /** The room or first bed of an open row. */
     room?: Room;
     onToggle: (unitKey: string) => void;
-}) {
+} & LabelOptions) {
     const Chevron = count.open ? ChevronDown : ChevronRight;
 
     return (
         <div className="flex min-w-0 items-center gap-2">
-            <FoldButton count={count} Chevron={Chevron} onToggle={onToggle} />
+            <FoldButton
+                count={count}
+                Chevron={Chevron}
+                onToggle={onToggle}
+                text={{
+                    title: count.title,
+                    detail: foldDetail(count.detail, groupBy, layout),
+                }}
+                layout={layout}
+            />
             {room && room.bedId !== null && (
                 <span className="truncate text-sm text-grid-muted-foreground">
                     {room.label}
                 </span>
             )}
-            {room && <RoomStatusIcons room={room} />}
+            {room && showStatus && <RoomStatusIcons room={room} />}
         </div>
     );
 }
@@ -172,10 +265,14 @@ function FoldButton({
     count,
     Chevron,
     onToggle,
+    text,
+    layout,
 }: {
     count: RowFold;
     Chevron: LucideIcon;
     onToggle: (unitKey: string) => void;
+    text: RowLabelText;
+    layout: TimelineLayout;
 }) {
     return (
         <button
@@ -186,17 +283,7 @@ function FoldButton({
             onClick={() => onToggle(count.unitKey)}
         >
             <Chevron aria-hidden className="size-4 shrink-0" />
-            <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm">
-                    {count.title}{' '}
-                    <span className="text-grid-muted-foreground tabular-nums">
-                        ({count.capacity})
-                    </span>
-                </span>
-                <span className="truncate text-xs text-grid-muted-foreground">
-                    {count.detail}
-                </span>
-            </span>
+            <LabelText text={text} layout={layout} count={count.capacity} />
         </button>
     );
 }
