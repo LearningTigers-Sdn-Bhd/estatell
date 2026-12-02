@@ -2,6 +2,7 @@
 
 namespace App\Data\StayView;
 
+use App\Enums\RateDerivation;
 use Spatie\LaravelData\Data;
 
 /**
@@ -12,6 +13,8 @@ use Spatie\LaravelData\Data;
 class RatePriceRowData extends Data
 {
     /**
+     * @param  int|null  $followsId  The plan a derived plan follows.
+     * @param  string|null  $derivationValue  Signed: a negative value lowers the followed plan's price.
      * @param  list<DateRateData>  $days
      */
     public function __construct(
@@ -20,6 +23,10 @@ class RatePriceRowData extends Data
         public int $ratePlanId,
         public string $ratePlanName,
         public bool $derived,
+        public ?int $followsId,
+        public ?string $followsName,
+        public ?RateDerivation $derivation,
+        public ?string $derivationValue,
         public array $days,
     ) {}
 }

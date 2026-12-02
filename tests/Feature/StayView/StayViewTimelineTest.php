@@ -173,7 +173,7 @@ test('canEditRates needs rates.manage', function () {
         ->assertInertia(fn (Assert $page) => $page->where('canEditRates', false));
 });
 
-test('the rate row marks a derived plan', function () {
+test('the rate row marks a derived plan and what it follows', function () {
     [$owner, $property] = timelineSetup();
     $roomType = RoomType::factory()->for($property)->create();
     $parent = RatePlan::factory()->for($property)->create(['position' => 1]);
@@ -185,7 +185,12 @@ test('the rate row marks a derived plan', function () {
         ->get(route('front-desk.timeline', $property->code))
         ->assertInertia(fn (Assert $page) => $page
             ->where('rates.0.derived', false)
-            ->where('rates.1.derived', true));
+            ->where('rates.0.followsId', null)
+            ->where('rates.1.derived', true)
+            ->where('rates.1.followsId', $parent->id)
+            ->where('rates.1.followsName', $parent->name)
+            ->where('rates.1.derivation', 'amount')
+            ->where('rates.1.derivationValue', '10.00'));
 });
 
 test('ratesReachChannels is true only on a synced or paused channel manager', function (?ChannelPropertyStatus $status, bool $expected) {

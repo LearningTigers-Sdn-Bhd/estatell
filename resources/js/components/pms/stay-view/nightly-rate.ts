@@ -45,18 +45,52 @@ export function pricesByRoomType(
     );
 }
 
+/** What a derived plan follows: the plan, its price that night (when it sells the room type), and the change. */
+export type PlanFollows = {
+    name: string;
+    amount: string | null;
+    derivation: App.Enums.RateDerivation | null;
+    /** Signed: a negative value lowers the followed plan's price. */
+    value: string | null;
+};
+
+export type PlanOnDate = {
+    id: number;
+    name: string;
+    derived: boolean;
+    follows: PlanFollows | null;
+    day: Day | undefined;
+};
+
 /** The price of every plan that sells a room type on one date, in the property's order. */
 export function plansOnDate(
     rates: Row[],
     roomTypeId: number,
     date: string,
-): { id: number; name: string; derived: boolean; day: Day | undefined }[] {
-    return rates
-        .filter((row) => row.roomTypeId === roomTypeId)
-        .map((row) => ({
-            id: row.ratePlanId,
-            name: row.ratePlanName,
-            derived: row.derived,
-            day: row.days.find((day) => day.date === date),
-        }));
+): PlanOnDate[] {
+    const rows = rates.filter((row) => row.roomTypeId === roomTypeId);
+    const dayOf = (row: Row | undefined) =>
+        row?.days.find((day) => day.date === date);
+
+    return rows.map((row) => ({
+        id: row.ratePlanId,
+        name: row.ratePlanName,
+        derived: row.derived,
+        follows:
+            row.derived && row.followsName !== null
+                ? {
+                      name: row.followsName,
+                      amount:
+                          dayOf(
+                              rows.find(
+                                  (parent) =>
+                                      parent.ratePlanId === row.followsId,
+                              ),
+                          )?.amount ?? null,
+                      derivation: row.derivation,
+                      value: row.derivationValue,
+                  }
+                : null,
+        day: dayOf(row),
+    }));
 }

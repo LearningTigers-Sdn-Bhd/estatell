@@ -315,6 +315,7 @@ Hovering a price shows every plan of that room type for the night (`NightlyRateH
 ```
 
 - 🔗 marks a derived plan (`RatePriceRowData.derived`): its price follows another plan, so the sheet changes only its restrictions.
+- Hovering a derived plan's row shows a tooltip such as "Follows Half Board: 350 −10%": the followed plan, its price that night, and the change (`followsText()`, unit tested). The rate row sends `followsId`, `followsName`, `derivation` and `derivationValue` (from `RateCalendarPlanData`). The followed plan's price is left out when it does not sell that room type.
 - Without the switch or the permission, the card stays read-only.
 - A hover card opens on pointer hover only. On a tablet or by keyboard, the cell itself still opens the **Prices from** plan.
 

@@ -1,5 +1,6 @@
 import { ChevronDown, Link2, Pencil } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { cloneElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import {
     HoverCard,
     HoverCardContent,
@@ -22,6 +23,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import type { PlanFollows, PlanOnDate } from './nightly-rate';
 import { dayLabel } from './stay-places';
 
 type Day = App.Data.StayView.DateRateData;
@@ -203,12 +205,7 @@ export function NightlyRateHoverCard({
 }: {
     roomTypeName: string;
     date: string;
-    plans: {
-        id: number;
-        name: string;
-        derived: boolean;
-        day: Day | undefined;
-    }[];
+    plans: PlanOnDate[];
     chosenPlanId: number | null;
     currency: App.Data.Property.CurrencyData | null;
     /** Opens the edit sheet of the chosen plan's price. Left out when prices cannot be edited. */
@@ -255,34 +252,50 @@ export function NightlyRateHoverCard({
                 <ul className="flex flex-col text-sm tabular-nums">
                     {plans.map((plan) => {
                         const chosen = plan.id === chosenPlanId;
+                        const follows = plan.follows
+                            ? followsText(plan.follows, currency)
+                            : null;
+                        const price = (
+                            <PlanPrice
+                                plan={plan}
+                                chosen={chosen}
+                                currency={currency}
+                            />
+                        );
+                        const row = onEditPlan ? (
+                            <button
+                                type="button"
+                                aria-label={`Edit the ${plan.name} rate of ${roomTypeName} on ${dayLabel(date)}${follows ? `. ${follows}` : ''}`}
+                                className="group/plan flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                                onClick={() => onEditPlan(plan.id)}
+                            />
+                        ) : (
+                            <span className="flex h-7 items-center gap-2 rounded-md px-2" />
+                        );
+                        const pencil = onEditPlan && (
+                            <Pencil
+                                aria-hidden
+                                className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/plan:opacity-100 group-focus-visible/plan:opacity-100"
+                            />
+                        );
 
                         return (
                             <li key={plan.id}>
-                                {onEditPlan ? (
-                                    <button
-                                        type="button"
-                                        aria-label={`Edit the ${plan.name} rate of ${roomTypeName} on ${dayLabel(date)}`}
-                                        className="group/plan flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                                        onClick={() => onEditPlan(plan.id)}
-                                    >
-                                        <PlanPrice
-                                            plan={plan}
-                                            chosen={chosen}
-                                            currency={currency}
-                                        />
-                                        <Pencil
-                                            aria-hidden
-                                            className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/plan:opacity-100 group-focus-visible/plan:opacity-100"
-                                        />
-                                    </button>
+                                {follows ? (
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            render={row}
+                                            delay={200}
+                                        >
+                                            {price}
+                                            {pencil}
+                                        </TooltipTrigger>
+                                        <TooltipContent side="right">
+                                            {follows}
+                                        </TooltipContent>
+                                    </Tooltip>
                                 ) : (
-                                    <span className="flex h-7 items-center gap-2 px-2">
-                                        <PlanPrice
-                                            plan={plan}
-                                            chosen={chosen}
-                                            currency={currency}
-                                        />
-                                    </span>
+                                    cloneRow(row, price, pencil)
                                 )}
                             </li>
                         );
@@ -296,6 +309,37 @@ export function NightlyRateHoverCard({
             </HoverCardContent>
         </HoverCard>
     );
+}
+
+/** The row element with its content: a button or a plain line. */
+function cloneRow(row: ReactElement, ...children: ReactNode[]) {
+    return cloneElement(row, undefined, ...children);
+}
+
+/** "Follows Half Board: 350 −10%": the followed plan, its price that night, and the change. */
+export function followsText(
+    follows: PlanFollows,
+    currency: App.Data.Property.CurrencyData | null,
+): string {
+    const parts = [`Follows ${follows.name}`];
+
+    if (follows.amount !== null) {
+        parts[0] += `: ${formatNightly(follows.amount, currency)}`;
+    }
+
+    if (follows.value !== null && follows.derivation !== null) {
+        const value = Number(follows.value);
+        const size = Math.abs(value);
+        const sign = value < 0 ? '−' : '+';
+
+        parts.push(
+            follows.derivation === 'percent'
+                ? `${sign}${Number.isInteger(size) ? size : size.toFixed(2)}%`
+                : `${sign}${formatNightly(String(size), currency)}`,
+        );
+    }
+
+    return parts.join(' ');
 }
 
 /**
