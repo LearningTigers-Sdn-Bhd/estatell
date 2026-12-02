@@ -82,7 +82,7 @@ test('the owner reader returns issued revisions for the scoped owner and omits t
         ->and($reader->find(CarbonImmutable::parse('2026-07-01')))->toBeNull();
 });
 
-test('owner statement route stubs return 501 when enabled and 404 when disabled', function () {
+test('owner statement routes answer 404 when the unit owners feature is off', function () {
     $property = statementProperty();
     $owner = makeUnitOwner($property);
     $cost = makePropertyCost($property);
@@ -113,16 +113,13 @@ test('owner statement route stubs return 501 when enabled and 404 when disabled'
         ['GET', 'owner.statement.pdf', $monthParams],
     ];
 
-    foreach ([true, false] as $enabled) {
-        Feature::for($property)->activate(UnitOwners::class, $enabled);
-        $status = $enabled ? 501 : 404;
+    Feature::for($property)->activate(UnitOwners::class, false);
 
-        foreach ([[$staff, $staffRoutes], [$login, $ownerRoutes]] as [$user, $routes]) {
-            $this->actingAs($user);
+    foreach ([[$staff, $staffRoutes], [$login, $ownerRoutes]] as [$user, $routes]) {
+        $this->actingAs($user);
 
-            foreach ($routes as [$method, $name, $params]) {
-                $this->call($method, route($name, $params))->assertStatus($status);
-            }
+        foreach ($routes as [$method, $name, $params]) {
+            $this->call($method, route($name, $params))->assertNotFound();
         }
     }
 });

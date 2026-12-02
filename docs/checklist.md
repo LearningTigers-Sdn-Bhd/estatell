@@ -171,14 +171,14 @@ Built on 2026-12-02. One operator, many strata units with different owners in on
 
 ### 37 Owner statements
 
-Planned on 2026-12-02. Revenue base (before or after OTA), a share per ownership, property costs, a monthly statement per owner with a PDF, and a 12-month forecast. Payment stays outside Estatell. Built by parallel streams, see the [build plan](37-owner-statements/06-build-plan.md). Docs: [Owner statements](37-owner-statements/01-overview.md).
+Built on 2026-12-02. Revenue base (before or after OTA), a share per ownership, property costs, a monthly statement per owner with a PDF, and a 12-month forecast. Payment stays outside Estatell. Built by parallel streams, see the [build plan](37-owner-statements/06-build-plan.md). Docs: [Owner statements](37-owner-statements/01-overview.md).
 
-- [ ] `feat(owner-statements): add owner shares, property costs and statement tables` — `owner_revenue_base`, `owner_default_share_percent`, `booking_sources.ota_commission_percent`, `room_owner_contracts.owner_share_percent`, `property_costs`, `property_cost_rooms`, `owner_statements`, enums, models, permissions, route stubs, Data shapes. Docs: [Data model](37-owner-statements/03-data-model.md).
-- [ ] `feat(owner-statements): calculate owner statements and the forecast` — `OwnerStatementCalculator`, `CostAllocator`, rounding and forecast tests. Needs: the item above. Docs: [Calculation](37-owner-statements/02-calculation.md).
-- [ ] `feat(owner-statements): record and share property costs` — cost Actions and the Finance › Property costs page. Needs: the foundation item. Docs: [Staff pages](37-owner-statements/04-staff-pages.md).
-- [ ] `feat(owner-statements): issue owner statements and make a PDF` — `IssueOwnerStatement`, `IssueAllOwnerStatements`, the Owner statements pages, `OwnerStatementPdf`. Needs: the foundation item.
-- [ ] `feat(owner-statements): set the revenue base and owner shares` — the settings card, OTA commission, the share on Add unit and the unit tile. Needs: the foundation item.
-- [ ] `feat(owner-statements): show statements and the forecast to owners` — `OwnerStatements`, the owner Statements and Statement pages, owner PDF, forecast. Needs: the foundation item. Docs: [Owner portal](37-owner-statements/05-owner-portal.md).
+- [x] `feat(owner-statements): add owner shares, property costs and statement tables` — `owner_revenue_base`, `owner_default_share_percent`, `booking_sources.ota_commission_percent`, `room_owner_contracts.owner_share_percent`, `property_costs`, `property_cost_rooms`, `owner_statements`, enums, models, permissions, route stubs, Data shapes. Docs: [Data model](37-owner-statements/03-data-model.md).
+- [x] `feat(owner-statements): calculate owner statements and the forecast` — `OwnerStatementCalculator`, `CostAllocator`, rounding and forecast tests. Needs: the item above. Docs: [Calculation](37-owner-statements/02-calculation.md).
+- [x] `feat(owner-statements): record and share property costs` — cost Actions and the Finance › Property costs page. Needs: the foundation item. Docs: [Staff pages](37-owner-statements/04-staff-pages.md).
+- [x] `feat(owner-statements): issue owner statements and make a PDF` — `IssueOwnerStatement`, `IssueAllOwnerStatements`, the Owner statements pages, `OwnerStatementPdf`. Needs: the foundation item.
+- [x] `feat(owner-statements): set the revenue base and owner shares` — the settings card, OTA commission, the share on Add unit and the unit tile. Needs: the foundation item.
+- [x] `feat(owner-statements): show statements and the forecast to owners` — `OwnerStatements`, the owner Statements and Statement pages, owner PDF, forecast. Needs: the foundation item. Docs: [Owner portal](37-owner-statements/05-owner-portal.md).
 
 ### 33 Facilities
 

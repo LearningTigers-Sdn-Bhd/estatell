@@ -1,6 +1,6 @@
 # Owner statements
 
-> **Planned on 2026-12-02.** Builds on [Unit owners](../36-unit-owners/01-overview.md). The operator records the costs of a property, sets how revenue is split with each owner, and issues each owner a monthly statement. Each owner also sees a forecast of the months ahead. The build items are in [checklist.md](../checklist.md#37-owner-statements).
+> **Built on 2026-12-02.** Builds on [Unit owners](../36-unit-owners/01-overview.md). The operator records the costs of a property, sets how revenue is split with each owner, and issues each owner a monthly statement. Each owner also sees a forecast of the months ahead. The build items are in [checklist.md](../checklist.md#37-owner-statements).
 
 ## Purpose
 

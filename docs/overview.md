@@ -258,4 +258,4 @@ The build plan, as one commit per item, is in [checklist.md](checklist.md).
 | 34  | [Native POS](34-native-pos/)             | Built-in hospitality POS: menu, floor plan, shifts, MY SST/5-sen/LHDN, live room charge & meals, KDS, QR ordering and Posport bridge (feature flag, planned) |
 | 35  | [AI assistant](35-ai-assistant/)         | An AI chat on the Concierge page and through an API for n8n, with a usage log (feature flag). Booking website chat and staff helper are WIP                  |
 | 36  | [Unit owners](36-unit-owners/)           | Many owners of units in one building run as one hotel: owners, dated ownership, owner logins and a read-only owner portal (feature flag, planned)            |
-| 37  | [Owner statements](37-owner-statements/) | Revenue base, owner share, property costs, monthly owner statements with PDF and a 12-month forecast, on top of unit owners (feature flag, planned)          |
+| 37  | [Owner statements](37-owner-statements/) | Revenue base, owner share, property costs, monthly owner statements with PDF and a 12-month forecast, on top of unit owners (feature flag)                   |
