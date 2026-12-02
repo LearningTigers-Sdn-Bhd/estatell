@@ -168,7 +168,7 @@ A unit can have no room: auto-assign is off, nothing was free when it was booked
 - Nights start as the picked nights (first = last = the clicked date for a click). Staff can change them with the `DateRangePicker`.
 - A pick of several rooms shows **Rooms** as text ("106, 107") and blocks each as a whole room, through the same `room_ids` the Room blocks page posts.
 - Save posts to `front-desk.room-blocks.store`, which redirects back to the Timeline. A refusal shows as a toast: another open block on these nights, or a stay on these nights (`has_stay`). On success the Dialog closes and the new block bar shows.
-- The menu closes before the Dialog opens, so there is one overlay level. Version polling pauses while the Dialog is open.
+- The menu closes before the Dialog opens, so there is one overlay level. When version polling is built, it pauses while the Dialog is open.
 - The Timeline sends `canBlockRooms`, `blockReasons` (`RoomBlockReason::options()`) and `maxBlockNights` (`RoomBlockRequest::MAX_NIGHTS`).
 
 ## Cursor modes
@@ -266,7 +266,7 @@ A bar or edge stops at the edge of the loaded window. There is no auto-scroll, b
 
 ## Liveness
 
-- Version polling pauses while a drag or a Dialog is open, and runs once when it closes.
+- Version polling is planned, not built (see [Liveness](03-stay-view.md#liveness)). When it is built, it pauses while a drag or a Dialog is open, and runs once when it closes. Until then, the Timeline refreshes after an Action or a reload.
 - Two staff dropping on the same room and night: the unique indexes on `unit_nights` let one save. The other gets the "just taken" toast.
 
 ## Code layout
