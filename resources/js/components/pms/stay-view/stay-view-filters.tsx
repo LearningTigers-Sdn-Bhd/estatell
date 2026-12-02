@@ -1,15 +1,7 @@
 import { ListFilter, Search } from 'lucide-react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { MultiCombobox } from '@/components/pms/multi-combobox';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Field,
-    FieldContent,
-    FieldDescription,
-    FieldLabel,
-    FieldTitle,
-} from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -22,7 +14,6 @@ import {
     SheetTitle,
     SheetTrigger,
 } from '@/components/ui/sheet';
-import { Switch } from '@/components/ui/switch';
 
 type Filters = App.Data.StayView.StayViewFiltersData;
 type Option = { value: string; label: string };
@@ -82,7 +73,8 @@ export function clearedFilters(filters: Filters): Filters {
 }
 
 /**
- * A button that opens the filters: search, room group, room type, status and, on the Timeline, the rate settings.
+ * A button that opens the filters: search, room group, room type and status. The Timeline's view choices are in its
+ * Settings sheet (`StayViewSettings`).
  * The Timeline puts it in the corner of the grid; the Room View passes no rate settings and a plain `className`.
  * Changes apply as they are made, since the filters only change the loaded data in the browser.
  */
@@ -91,13 +83,6 @@ export function StayViewFilters({
     filters,
     onFiltersChange,
     statusOptions,
-    showRates = false,
-    onShowRatesChange,
-    planOptions = [],
-    ratePlanId = '',
-    onRatePlanChange,
-    showFacilities = false,
-    onShowFacilitiesChange,
     className = 'w-full justify-start bg-grid-header text-grid-header-foreground hover:bg-grid-hover',
     description = 'Choose which rooms and stays show on the timeline.',
 }: {
@@ -105,16 +90,6 @@ export function StayViewFilters({
     filters: Filters;
     onFiltersChange: (filters: Filters) => void;
     statusOptions: Option[];
-    /** The rate settings. Left out, the sheet has none (the Room View has no rate row). */
-    showRates?: boolean;
-    onShowRatesChange?: (show: boolean) => void;
-    /** The rate plans the prices can show, and the one chosen. */
-    planOptions?: Option[];
-    ratePlanId?: string;
-    onRatePlanChange?: (ratePlanId: number) => void;
-    /** The Activities and Facilities sections switch. Left out when the Facilities feature is off. */
-    showFacilities?: boolean;
-    onShowFacilitiesChange?: (show: boolean) => void;
     /** The classes of the trigger button. */
     className?: string;
     description?: string;
@@ -219,63 +194,6 @@ export function StayViewFilters({
                             emptyLabel="No matching statuses."
                         />
                     </div>
-                    {onShowRatesChange && (
-                        <FieldLabel htmlFor="stay-view-show-rates">
-                            <Field orientation="horizontal">
-                                <Switch
-                                    id="stay-view-show-rates"
-                                    checked={showRates}
-                                    onCheckedChange={onShowRatesChange}
-                                />
-                                <FieldContent>
-                                    <FieldTitle>Show rates</FieldTitle>
-                                    <FieldDescription>
-                                        Show the nightly price for each room
-                                        type under the dates.
-                                    </FieldDescription>
-                                </FieldContent>
-                            </Field>
-                        </FieldLabel>
-                    )}
-                    {onShowRatesChange &&
-                        onRatePlanChange &&
-                        showRates &&
-                        planOptions.length > 0 && (
-                            <div className="flex flex-col gap-2">
-                                <Label htmlFor="stay-view-rate-plan">
-                                    Rate plan
-                                </Label>
-                                <EnumSelect
-                                    id="stay-view-rate-plan"
-                                    className="w-full"
-                                    options={planOptions}
-                                    value={ratePlanId}
-                                    onValueChange={(value) =>
-                                        onRatePlanChange(Number(value))
-                                    }
-                                />
-                            </div>
-                        )}
-                    {onShowFacilitiesChange && (
-                        <FieldLabel htmlFor="stay-view-show-facilities">
-                            <Field orientation="horizontal">
-                                <Switch
-                                    id="stay-view-show-facilities"
-                                    checked={showFacilities}
-                                    onCheckedChange={onShowFacilitiesChange}
-                                />
-                                <FieldContent>
-                                    <FieldTitle>
-                                        Show activities & facilities
-                                    </FieldTitle>
-                                    <FieldDescription>
-                                        Show activities, halls and equipment
-                                        under the rooms.
-                                    </FieldDescription>
-                                </FieldContent>
-                            </Field>
-                        </FieldLabel>
-                    )}
                 </div>
                 <SheetFooter className="border-t bg-muted/50">
                     <SheetClose

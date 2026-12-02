@@ -9,6 +9,7 @@ import { BlockRoomDialog } from '@/components/pms/stay-view/cell-actions';
 import type { BlockCell } from '@/components/pms/stay-view/cell-actions';
 import { StayPeekSheet } from '@/components/pms/stay-view/stay-peek-sheet';
 import { StayViewFilters } from '@/components/pms/stay-view/stay-view-filters';
+import { StayViewSettings } from '@/components/pms/stay-view/stay-view-settings';
 import { StayViewTimeline } from '@/components/pms/stay-view/stay-view-timeline';
 import { StayViewToolbar } from '@/components/pms/stay-view/stay-view-toolbar';
 import {
@@ -120,6 +121,42 @@ export default function Timeline({
                             onScrollToToday={() =>
                                 gridRef.current?.scrollToDate(stayWindow.today)
                             }
+                            settingsButton={
+                                <StayViewSettings
+                                    filters={filters}
+                                    onFiltersChange={setFilters}
+                                    groupingOptions={groupingOptions}
+                                    showRates={preferences.showRates}
+                                    onShowRatesChange={(showRates) =>
+                                        updatePreferences({ showRates })
+                                    }
+                                    planOptions={planChoices(rates).map(
+                                        (plan) => ({
+                                            value: String(plan.id),
+                                            label: plan.name,
+                                        }),
+                                    )}
+                                    ratePlanId={
+                                        ratePlanId === null
+                                            ? ''
+                                            : String(ratePlanId)
+                                    }
+                                    onRatePlanChange={(planId) =>
+                                        updatePreferences({
+                                            rateChoice: { ratePlanId: planId },
+                                        })
+                                    }
+                                    showFacilities={preferences.showFacilities}
+                                    onShowFacilitiesChange={
+                                        facilities === null
+                                            ? undefined
+                                            : (showFacilities) =>
+                                                  updatePreferences({
+                                                      showFacilities,
+                                                  })
+                                    }
+                                />
+                            }
                         />
                     </div>
                     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -168,35 +205,6 @@ export default function Timeline({
                                     filters={filters}
                                     onFiltersChange={setFilters}
                                     statusOptions={statusOptions}
-                                    showRates={preferences.showRates}
-                                    onShowRatesChange={(showRates) =>
-                                        updatePreferences({ showRates })
-                                    }
-                                    planOptions={planChoices(rates).map(
-                                        (plan) => ({
-                                            value: String(plan.id),
-                                            label: plan.name,
-                                        }),
-                                    )}
-                                    ratePlanId={
-                                        ratePlanId === null
-                                            ? ''
-                                            : String(ratePlanId)
-                                    }
-                                    onRatePlanChange={(planId) =>
-                                        updatePreferences({
-                                            rateChoice: { ratePlanId: planId },
-                                        })
-                                    }
-                                    showFacilities={preferences.showFacilities}
-                                    onShowFacilitiesChange={
-                                        facilities === null
-                                            ? undefined
-                                            : (showFacilities) =>
-                                                  updatePreferences({
-                                                      showFacilities,
-                                                  })
-                                    }
                                 />
                             }
                         />

@@ -1,12 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import {
-    BedDouble,
-    ChevronLeft,
-    ChevronRight,
-    Layers,
-    List,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
@@ -14,7 +7,7 @@ import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { MultiCombobox } from '@/components/pms/multi-combobox';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { GroupingToggle } from './grouping-toggle';
 import { StatusLegend } from './status-legend';
 import {
     MAX_WINDOW_DAYS,
@@ -33,17 +26,11 @@ const WINDOW_ONLY = {
     rooms: ['window', 'rooms', 'stays', 'blocks'],
 };
 
-const GROUPING_ICONS: Record<App.Enums.StayViewGrouping, LucideIcon> = {
-    none: List,
-    room_group: Layers,
-    room_type: BedDouble,
-};
-
 /**
- * The top of the Timeline View and the Room View: the step arrows, the date range (one date on the Room View), Today,
- * Group by and the legend. A change of window asks the server for it and the neighbouring windows are prefetched.
- * Group by changes the loaded data in the browser. On the Timeline the filters are in the corner of the grid; the Room
- * View adds the Show filter and the Filters button here.
+ * The top of the Timeline View and the Room View: the step arrows, the date range (one date on the Room View), Today
+ * and the legend. A change of window asks the server for it and the neighbouring windows are prefetched.
+ * The Room View adds the Show filter, the Filters button and Group by here. The Timeline passes its Settings button
+ * instead, which holds Group by, and its filters are in the corner of the grid.
  */
 export function StayViewToolbar({
     window,
@@ -56,6 +43,7 @@ export function StayViewToolbar({
     view = 'timeline',
     showOptions,
     filtersButton,
+    settingsButton,
 }: {
     window: DateWindow;
     today: string;
@@ -71,6 +59,8 @@ export function StayViewToolbar({
     showOptions?: Option[];
     /** Room View only: the button that opens the filters. */
     filtersButton?: ReactNode;
+    /** Timeline only: the button that opens its Settings sheet. It takes the place of Group by. */
+    settingsButton?: ReactNode;
 }) {
     const [draft, setDraft] = useState(window);
 
@@ -177,40 +167,18 @@ export function StayViewToolbar({
                 </div>
             )}
             {filtersButton}
-            <div className="flex items-center gap-2">
-                <Label className="text-muted-foreground">Group by</Label>
-                <ToggleGroup
-                    variant="outline"
-                    spacing={0}
-                    value={[filters.groupBy]}
-                    onValueChange={(value) =>
-                        value[0] &&
-                        onFiltersChange({
-                            ...filters,
-                            groupBy: value[0] as App.Enums.StayViewGrouping,
-                        })
-                    }
-                    aria-label="Group by"
-                >
-                    {groupingOptions.map((option) => {
-                        const Icon =
-                            GROUPING_ICONS[
-                                option.value as App.Enums.StayViewGrouping
-                            ];
-
-                        return (
-                            <ToggleGroupItem
-                                key={option.value}
-                                value={option.value}
-                            >
-                                <Icon aria-hidden />
-                                {option.label}
-                            </ToggleGroupItem>
-                        );
-                    })}
-                </ToggleGroup>
-            </div>
-            <div className="ml-auto">
+            {settingsButton === undefined && (
+                <div className="flex items-center gap-2">
+                    <Label className="text-muted-foreground">Group by</Label>
+                    <GroupingToggle
+                        filters={filters}
+                        onFiltersChange={onFiltersChange}
+                        groupingOptions={groupingOptions}
+                    />
+                </div>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+                {settingsButton}
                 <StatusLegend />
             </div>
         </div>
