@@ -18,6 +18,7 @@ use App\Http\Requests\Rooms\RoomBlockRequest;
 use App\Models\Facility;
 use App\Models\Property;
 use App\Models\Reservation;
+use App\Services\Facilities\FacilityDayBookings;
 use App\Services\Facilities\FacilityTimeline;
 use App\Services\Housekeeping\HousekeepingDate;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -65,6 +66,7 @@ class StayViewController extends Controller
             'canOverrideRestrictions' => $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value),
             'canWaiveFees' => $request->user()->can(PermissionEnum::FrontDeskWaiveFees->value),
             'canBlockRooms' => $request->user()->can(PermissionEnum::RoomsBlock->value),
+            'canViewReports' => $request->user()->can(PermissionEnum::ReportsView->value),
             'blockReasons' => RoomBlockReason::options(),
             'maxBlockNights' => RoomBlockRequest::MAX_NIGHTS,
         ]);
@@ -111,14 +113,14 @@ class StayViewController extends Controller
     }
 
     /**
-     * The live bookings of one facility on one date, loaded when the Timeline's facility day peek opens. The
-     * `facilities` middleware returns 404 when the feature is off.
+     * The bookings of one activity or facility on one date, one table for each activity session, loaded when the
+     * Timeline's day Sheet opens. The `facilities` middleware returns 404 when the feature is off.
      */
-    public function facilityDay(Property $property, Facility $facility, string $date, FacilityTimeline $facilities): JsonResponse
+    public function facilityDay(Property $property, Facility $facility, string $date, FacilityDayBookings $bookings): JsonResponse
     {
         $day = CarbonImmutable::createFromFormat('!Y-m-d', $date);
         abort_unless($day instanceof CarbonImmutable && $day->toDateString() === $date, 404);
 
-        return response()->json($facilities->day($facility, $day));
+        return response()->json($bookings->for($facility, $day));
     }
 }

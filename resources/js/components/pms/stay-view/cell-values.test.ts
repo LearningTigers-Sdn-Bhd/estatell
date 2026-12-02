@@ -95,6 +95,7 @@ test('a facility uses the busiest time and frees the rest of its How many', () =
                 capacity: 5,
                 single: false,
                 unit: 'items',
+                bookedBy: 'item',
             },
         ],
         facilityCells: [
@@ -105,7 +106,6 @@ test('a facility uses the busiest time and frees the rest of its How many', () =
                 full: false,
                 bookings: 3,
                 tentative: 0,
-                label: null,
             },
         ],
         dates,

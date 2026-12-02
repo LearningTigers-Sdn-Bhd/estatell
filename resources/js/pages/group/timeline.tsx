@@ -202,7 +202,6 @@ function PropertyTimeline({
                         rateChoice={{ ratePlanId: null }}
                         currency={null}
                         canViewReservations={false}
-                        canViewEvents={false}
                         canManageReservations={false}
                         canOverrideRestrictions={false}
                         canWaiveFees={false}

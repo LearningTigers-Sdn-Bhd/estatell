@@ -319,7 +319,7 @@ Units  Guests  Add-ons  [Activities & facilities]  Transport  Folio  Activity lo
 
 ## Timeline View
 
-The Facilities section becomes two sections, **Activities** first, then **Facilities**. `FacilityTimelineRowData` sends each row's `kind`, and `buildFacilityRows` splits them. Each section folds on its own (keys `activities` and `facilities`) and is left out when it has no rows. The cells are unchanged. The peek's button is **+ Book**. The filter is renamed **Show activities & facilities** and still hides both (decided 2026-12-01).
+The Facilities section becomes two sections, **Activities** first, then **Facilities**. `FacilityTimelineRowData` sends each row's `kind`, and `buildFacilityRows` splits them. Each section folds on its own (keys `activities` and `facilities`) and is left out when it has no rows. The cells are unchanged. The peek's button is **+ Book**. (Since 2026-12-02 the cells are day bars and a click opens a menu with the day Sheet: see [Cell menu](05-timeline-and-report.md#cell-menu).) The filter is renamed **Show activities & facilities** and still hides both (decided 2026-12-01).
 
 ## Facility bookings report
 

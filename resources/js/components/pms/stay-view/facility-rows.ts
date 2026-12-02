@@ -1,3 +1,5 @@
+import type { NightCount } from './cell-values';
+
 type Facility = App.Data.Facilities.FacilityTimelineRowData;
 type Cell = App.Data.Facilities.FacilityDayCellData;
 
@@ -90,48 +92,61 @@ export function cellsByKey(cells: Cell[]): Map<string, Cell> {
 }
 
 export type FacilityCellView = {
-    /** The text in the cell. Empty for a facility with 1 item and no booking. */
-    text: string;
-    /** The cell title, for the pointer and screen readers. */
+    /** The number on the day's bar: the most booked at one time. Null when no one is booked, and the cell has no bar. */
+    count: number | null;
+    /** The bar title, for the pointer and screen readers. */
     title: string;
     full: boolean;
-    /** Every booking that day is Tentative: the cell is hatched and muted. */
+    /** Every booking that day is Tentative: the bar is hatched and muted, and counts the Tentative bookings. */
     tentative: boolean;
 };
 
 /**
- * What a facility cell shows. A facility with 1 item names its booking, or "{n} booked" when it has more than one
- * that day. Any other facility shows the most booked at one time of its How many, and "Full" when it is reached.
- * Only Confirmed bookings count towards the number, like the clash check.
+ * The day's bar of a facility row with Cell value Bars: how many are booked at the busiest time, with "Full" when it
+ * reaches How many. Only Confirmed bookings count, like the clash check, so a day whose bookings are all Tentative
+ * counts its Tentative bookings instead. See docs/33-facilities/05-timeline-and-report.md.
  */
 export function facilityCellView(
     facility: Facility,
     cell: Cell | undefined,
 ): FacilityCellView {
     const bookings = cell?.bookings ?? 0;
-    const tentative = bookings > 0 && cell?.tentative === bookings;
-    const held =
-        cell && cell.tentative > 0 ? ` · ${cell.tentative} tentative` : '';
 
-    if (facility.single) {
-        const text =
-            bookings === 0 ? '' : (cell?.label ?? `${bookings} booked`);
+    if (!cell || bookings === 0) {
+        return { count: null, title: 'Free', full: false, tentative: false };
+    }
 
+    const tentative = cell.tentative === bookings;
+    const held = cell.tentative > 0 ? ` · ${cell.tentative} tentative` : '';
+
+    return {
+        count: tentative ? cell.tentative : cell.booked,
+        title: tentative
+            ? `${cell.tentative} tentative ${cell.tentative === 1 ? 'booking' : 'bookings'}`
+            : `${cell.booked} of ${facility.capacity} ${facility.unit} booked at the busiest time${held}`,
+        full: cell.full,
+        tentative,
+    };
+}
+
+/**
+ * The number an activity or facility cell shows with Occupancy or Availability. Occupancy is the most booked at one
+ * time, left blank when no one is booked. Availability is what is left of How many, with a warning when none is.
+ */
+export function facilityCellNumber(
+    value: 'occupancy' | 'availability',
+    night: NightCount | undefined,
+): { text: string; warning: boolean } {
+    if (!night) {
+        return { text: '', warning: false };
+    }
+
+    if (value === 'occupancy') {
         return {
-            text,
-            title: bookings === 0 ? 'Free' : `${text}${held}`,
-            full: false,
-            tentative,
+            text: night.used > 0 ? String(night.used) : '',
+            warning: false,
         };
     }
 
-    const booked = cell?.booked ?? 0;
-    const full = cell?.full ?? false;
-
-    return {
-        text: `${booked}/${facility.capacity}${full ? ' Full' : ''}`,
-        title: `${booked} of ${facility.capacity} ${facility.unit} booked at the busiest time${held}`,
-        full,
-        tentative,
-    };
+    return { text: String(night.free), warning: night.free === 0 };
 }

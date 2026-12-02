@@ -2,6 +2,8 @@ import { Head } from '@inertiajs/react';
 import { ChartGantt } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
+import { FacilityDaySheet } from '@/components/pms/facilities/facility-day-sheet';
+import type { FacilityDayCell } from '@/components/pms/facilities/facility-day-sheet';
 import { TimelineBookFacility } from '@/components/pms/facilities/timeline-book-facility';
 import type { TimelineBookingCell } from '@/components/pms/facilities/timeline-book-facility';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
@@ -55,6 +57,7 @@ export default function Timeline({
     canOverrideRestrictions,
     canWaiveFees,
     canBlockRooms,
+    canViewReports,
     blockReasons,
     maxBlockNights,
 }: {
@@ -81,6 +84,8 @@ export default function Timeline({
     canOverrideRestrictions: boolean;
     canWaiveFees: boolean;
     canBlockRooms: boolean;
+    /** `reports.view`: the day Sheet links to the Facility bookings report. */
+    canViewReports: boolean;
     blockReasons: { value: string; label: string }[];
     maxBlockNights: number;
 }) {
@@ -91,7 +96,20 @@ export default function Timeline({
     const [bookingCell, setBookingCell] = useState<TimelineBookingCell | null>(
         null,
     );
+    const [dayCell, setDayCell] = useState<FacilityDayCell | null>(null);
     const [preferences, updatePreferences] = useStayViewPreferences();
+    const bookFacility =
+        canBookFacility && (canViewReservations || canViewEvents)
+            ? (
+                  facility: App.Data.Facilities.FacilityTimelineRowData,
+                  date: string,
+              ) =>
+                  setBookingCell({
+                      facilityId: facility.id,
+                      facilityName: facility.name,
+                      date,
+                  })
+            : undefined;
     const ratePlanId = resolveChoice(rates, preferences.rateChoice).ratePlanId;
     const range: DateWindow = { from: stayWindow.from, to: stayWindow.to };
 
@@ -221,17 +239,9 @@ export default function Timeline({
                             rateChoice={preferences.rateChoice}
                             currency={currency}
                             canViewReservations={canViewReservations}
-                            canViewEvents={canViewEvents}
-                            onBookFacility={
-                                canBookFacility &&
-                                (canViewReservations || canViewEvents)
-                                    ? (facility, date) =>
-                                          setBookingCell({
-                                              facilityId: facility.id,
-                                              facilityName: facility.name,
-                                              date,
-                                          })
-                                    : undefined
+                            onBookFacility={bookFacility}
+                            onViewFacilityDay={(facility, date) =>
+                                setDayCell({ facility, date })
                             }
                             canManageReservations={canManageReservations}
                             canOverrideRestrictions={canOverrideRestrictions}
@@ -252,6 +262,12 @@ export default function Timeline({
                         canViewReservations={canViewReservations}
                         onSelect={setPeekUnitId}
                         onClose={() => setPeekUnitId(null)}
+                    />
+                    <FacilityDaySheet
+                        cell={bookingCell === null ? dayCell : null}
+                        canViewReports={canViewReports}
+                        onBook={bookFacility}
+                        onClose={() => setDayCell(null)}
                     />
                     <TimelineBookFacility
                         cell={bookingCell}

@@ -3,7 +3,6 @@
 namespace App\Services\Facilities;
 
 use App\Data\Facilities\FacilityDayCellData;
-use App\Data\Facilities\FacilityDayLineData;
 use App\Data\Facilities\FacilityTimelineRowData;
 use App\Enums\FacilityBookingStatus;
 use App\Models\Facility;
@@ -13,9 +12,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
- * The Facilities section of the Timeline View: the facility rows, a cell for each facility and date with a live
- * booking, and the bookings of one facility on one date for the day peek. The stay view only draws what this sends,
- * so it never reads `facility_bookings` itself. Cancelled bookings are left out. See
+ * The Facilities section of the Timeline View: the facility rows and a cell for each facility and date with a live
+ * booking. The day Sheet's bookings come from `FacilityDayBookings`. The stay view only draws what this sends, so it
+ * never reads `facility_bookings` itself. Cancelled bookings are left out. See
  * docs/33-facilities/05-timeline-and-report.md.
  */
 class FacilityTimeline
@@ -59,28 +58,8 @@ class FacilityTimeline
                     full: $booked >= $first->facility->capacity,
                     bookings: $day->count(),
                     tentative: $day->where('status', FacilityBookingStatus::Tentative)->count(),
-                    label: $day->count() === 1 ? FacilityDayLineData::nameOf($first) : null,
                 );
             })
-            ->all());
-    }
-
-    /**
-     * The live bookings of one facility on one date, by start time, for the day peek.
-     *
-     * @return list<FacilityDayLineData>
-     */
-    public function day(Facility $facility, CarbonImmutable $date): array
-    {
-        return array_values(FacilityBooking::query()
-            ->where('property_id', $facility->property_id)
-            ->where('facility_id', $facility->id)
-            ->whereDate('booking_date', $date)
-            ->live()
-            ->with(['facility', 'event:id,name', 'reservation:id,reference,booker_guest_id', 'reservation.booker:id,full_name'])
-            ->ordered()
-            ->get()
-            ->map(FacilityDayLineData::fromModel(...))
             ->all());
     }
 
@@ -93,7 +72,7 @@ class FacilityTimeline
             ->where('property_id', $property->id)
             ->whereBetween('booking_date', [$from->toDateString(), $to->toDateString()])
             ->live()
-            ->with(['facility:id,capacity', 'event:id,name', 'reservation:id,reference,booker_guest_id', 'reservation.booker:id,full_name'])
+            ->with('facility:id,capacity')
             ->ordered()
             ->get();
     }

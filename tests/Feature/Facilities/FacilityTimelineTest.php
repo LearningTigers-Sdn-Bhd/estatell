@@ -1,16 +1,13 @@
 <?php
 
-use App\Enums\FolioType;
 use App\Features\Facilities;
 use App\Models\BusinessDate;
 use App\Models\Event;
 use App\Models\Facility;
 use App\Models\FacilityBooking;
 use App\Models\Folio;
-use App\Models\Guest;
 use App\Models\Property;
 use App\Models\PropertySetting;
-use App\Models\Reservation;
 use App\Models\User;
 use App\Services\Facilities\FacilityTimeline;
 use Carbon\CarbonImmutable;
@@ -72,8 +69,7 @@ test('a cell counts the most Confirmed bookings at one time, not the day total',
         ->and($cells[0]->booked)->toBe(13)
         ->and($cells[0]->full)->toBeFalse()
         ->and($cells[0]->bookings)->toBe(4)
-        ->and($cells[0]->tentative)->toBe(1)
-        ->and($cells[0]->label)->toBeNull();
+        ->and($cells[0]->tentative)->toBe(1);
 });
 
 test('a cell is Full when Confirmed bookings reach How many, and cancelled bookings and other properties are left out', function () {
@@ -88,31 +84,6 @@ test('a cell is Full when Confirmed bookings reach How many, and cancelled booki
     expect($cells)->toHaveCount(1)
         ->and($cells[0]->booked)->toBe(3)
         ->and($cells[0]->full)->toBeTrue();
-});
-
-test('a day with one booking names it: the event, or the booker and reference', function () {
-    ['property' => $property, 'event' => $event] = facilityTimelineSetup();
-    $hall = Facility::factory()->create(['property_id' => $property->id]);
-    $bbq = Facility::factory()->create(['property_id' => $property->id]);
-    timelineBooking($event, $hall);
-    $reservation = Reservation::factory()->create([
-        'property_id' => $property->id,
-        'booker_guest_id' => Guest::factory()->create(['property_id' => $property->id, 'full_name' => 'Lee Wei'])->id,
-    ]);
-    $folio = Folio::factory()->create(['property_id' => $property->id, 'reservation_id' => $reservation->id, 'type' => FolioType::Master]);
-    FacilityBooking::factory()->create([
-        'event_id' => null,
-        'reservation_id' => $reservation->id,
-        'folio_id' => $folio->id,
-        'property_id' => $property->id,
-        'facility_id' => $bbq->id,
-        'booking_date' => '2026-10-21',
-    ]);
-
-    $labels = collect(app(FacilityTimeline::class)->cells($property, ...timelineWindow()))->pluck('label', 'facilityId');
-
-    expect($labels[$hall->id])->toBe('WWF lunch')
-        ->and($labels[$bbq->id])->toBe('Lee Wei · '.$reservation->reference);
 });
 
 test('the rows are the available facilities and any other with a booking in the window, in order', function () {
@@ -167,25 +138,7 @@ test('the facility bookings add no queries however many there are', function () 
     expect($countQueries())->toBe($before);
 });
 
-test('the day peek lists the live bookings of the facility on the date', function () {
-    ['property' => $property, 'owner' => $owner, 'event' => $event] = facilityTimelineSetup();
-    $bbq = Facility::factory()->create(['property_id' => $property->id, 'capacity' => 3]);
-    timelineBooking($event, $bbq, ['starts_at' => '19:00', 'ends_at' => '22:00', 'quantity' => 2]);
-    timelineBooking($event, $bbq, ['starts_at' => '12:00', 'ends_at' => '14:00']);
-    timelineBooking($event, $bbq, ['starts_at' => '08:00', 'ends_at' => '09:00'])->update(['status' => 'cancelled', 'cancelled_at' => now()]);
-
-    $this->actingAs($owner)
-        ->getJson(route('front-desk.facilities.day', [$property->code, $bbq->id, '2026-10-20']))
-        ->assertOk()
-        ->assertJsonCount(2)
-        ->assertJsonPath('0.startsAt', '12:00')
-        ->assertJsonPath('0.name', 'WWF lunch')
-        ->assertJsonPath('0.eventId', $event->id)
-        ->assertJsonPath('1.quantity', 2)
-        ->assertJsonPath('1.quantityUnit', 'items');
-});
-
-test('the day peek is not found for another property, a bad date or with the feature off', function () {
+test('the day Sheet is not found for another property, a bad date or with the feature off', function () {
     ['property' => $property, 'owner' => $owner] = facilityTimelineSetup();
     $facility = Facility::factory()->create(['property_id' => $property->id]);
     $other = Facility::factory()->create();
@@ -198,7 +151,7 @@ test('the day peek is not found for another property, a bad date or with the fea
     $this->actingAs($owner)->getJson(route('front-desk.facilities.day', [$property->code, $facility->id, '2026-10-20']))->assertNotFound();
 });
 
-test('the day peek needs front-desk.view', function () {
+test('the day Sheet needs front-desk.view', function () {
     ['property' => $property] = facilityTimelineSetup();
     $facility = Facility::factory()->create(['property_id' => $property->id]);
     $clerk = User::factory()->for($property)->withPermissions([])->create();

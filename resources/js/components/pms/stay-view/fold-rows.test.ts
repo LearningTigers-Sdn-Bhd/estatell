@@ -39,6 +39,7 @@ const rows: GridRow[] = [
                 capacity: 5,
                 single: false,
                 unit: 'items',
+                bookedBy: 'item',
             },
         ],
         new Set(),
@@ -47,13 +48,13 @@ const rows: GridRow[] = [
 
 const keys = (list: GridRow[]) => list.map((row) => row.key);
 
-test('with numbers every room, dorm and facility starts folded to its count row', () => {
+test('with numbers every room and dorm starts folded to its count row, and facilities never fold', () => {
     expect(keys(foldRows(rows, { numbers: true, folds: NO_FOLDS }))).toEqual([
         'group-1',
         'count-room-1',
         'count-dorm-3',
         'group-facilities',
-        'count-facility-7',
+        'facility-7',
     ]);
 });
 
@@ -67,7 +68,7 @@ test('an open row shows its bars on the same row, and a dorm puts its first bed 
         'bed-31',
         'bed-32',
         'group-facilities',
-        'count-facility-7',
+        'facility-7',
     ]);
 
     const [, room, firstBed, secondBed] = open;

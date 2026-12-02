@@ -1,4 +1,4 @@
-import { facilityUnitKey, unitKeyOf } from './cell-values';
+import { unitKeyOf } from './cell-values';
 import type { FacilityGroupRow, FacilityRow } from './facility-rows';
 import type { TimelineRow } from './group-rows';
 
@@ -13,7 +13,7 @@ export type RowFold = {
     open: boolean;
 };
 
-/** A folded room, dorm or facility: one row with its count each night. */
+/** A folded room or dorm: one row with its count each night. */
 export type CountRow = {
     key: string;
     kind: 'row';
@@ -27,8 +27,8 @@ export type CountRow = {
 };
 
 /**
- * A room, bed or facility row with what its label needs when it can fold. `fold` is on the open row that carries the
- * chevron: a room, a facility, or the first bed of a dorm. `bedOnly` is on the other beds of an open dorm, which show
+ * A room or bed row with what its label needs when it can fold. `fold` is on the open row that carries the chevron:
+ * a room, or the first bed of a dorm. `bedOnly` is on the other beds of an open dorm, which show
  * only their bed name. `sameUnitBelow` draws a dashed line to the next bed of the same dorm.
  */
 type Foldable<Row> = Row & {
@@ -86,10 +86,10 @@ export function foldedHeadings(
 }
 
 /**
- * Folds rooms, dorms and facilities. A folded one is a single count row. An open one keeps its own rows, and its first
- * row carries the chevron, so the bars show on the same line. While Cell value shows numbers every room, dorm and
- * facility can fold, folded by default. With Bars only a dorm can fold, open by default. Unassigned lanes and headings
- * are kept as they are. See docs/18-front-desk/03-stay-view.md#collapsible-rows.
+ * Folds rooms and dorms. A folded one is a single count row. An open one keeps its own rows, and its first row carries
+ * the chevron, so the bars show on the same line. While Cell value shows numbers every room and dorm can fold, folded
+ * by default. With Bars only a dorm can fold, open by default. Unassigned lanes, headings, and activities and
+ * facilities (which show their numbers in their own cells) are kept as they are. See docs/18-front-desk/03-stay-view.md#collapsible-rows.
  */
 export function foldRows(
     rows: GridRow[],
@@ -120,24 +120,6 @@ export function foldRows(
         }
 
         if (row.kind === 'group' || 'tally' in row || row.room === null) {
-            if (row.kind === 'row' && row.facility && numbers) {
-                const fold: RowFold = {
-                    unitKey: facilityUnitKey(row.facility.id),
-                    title: row.facility.name,
-                    detail:
-                        row.facility.kind === 'activity'
-                            ? 'Activity'
-                            : 'Facility',
-                    capacity: row.facility.capacity,
-                    open: false,
-                };
-
-                fold.open = isOpen(folds, fold.unitKey, false);
-                result.push(fold.open ? { ...row, fold } : countRow(fold));
-
-                return;
-            }
-
             result.push(row);
 
             return;

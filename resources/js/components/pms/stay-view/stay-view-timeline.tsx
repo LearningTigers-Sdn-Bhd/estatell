@@ -8,7 +8,7 @@ import { cellActions, takenNights } from './bookable-cell';
 import { BlockBar } from './block-bar';
 import { EmptyCell } from './cell-actions';
 import type { BlockCell } from './cell-actions';
-import { cellValues, headingTotals } from './cell-values';
+import { cellValues, facilityUnitKey, headingTotals } from './cell-values';
 import type { CellValue } from './cell-values';
 import { DayUseBar } from './day-use-bar';
 import { rowOnNight, rowTakesDrop } from './drop-target';
@@ -106,8 +106,8 @@ export function StayViewTimeline({
     rateChoice,
     currency,
     canViewReservations,
-    canViewEvents,
     onBookFacility,
+    onViewFacilityDay,
     canManageReservations,
     canOverrideRestrictions,
     canWaiveFees,
@@ -138,9 +138,13 @@ export function StayViewTimeline({
     rateChoice: RateChoice;
     currency: App.Data.Property.CurrencyData | null;
     canViewReservations: boolean;
-    canViewEvents: boolean;
     /** Opens Book facility for a facility and date. Left out without `facilities.book`. */
     onBookFacility?: (
+        facility: App.Data.Facilities.FacilityTimelineRowData,
+        date: string,
+    ) => void;
+    /** Opens the day Sheet of an activity or facility. */
+    onViewFacilityDay?: (
         facility: App.Data.Facilities.FacilityTimelineRowData,
         date: string,
     ) => void;
@@ -520,12 +524,12 @@ export function StayViewTimeline({
                                     ),
                                 ),
                             )}
-                            hasBookings={facilityCellMap.has(
-                                facilityCellKey(row.facility.id, column.date),
-                            )}
-                            canViewReservations={canViewReservations}
-                            canViewEvents={canViewEvents}
+                            value={cellValue}
+                            night={counts
+                                .get(facilityUnitKey(row.facility.id))
+                                ?.at(dateIndex.get(column.date) ?? -1)}
                             onBook={onBookFacility}
+                            onViewDay={onViewFacilityDay}
                         />
                     ) : row.kind === 'row' &&
                       row.room !== null &&

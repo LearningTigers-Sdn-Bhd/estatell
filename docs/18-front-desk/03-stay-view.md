@@ -108,14 +108,14 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 | **Occupancy**    | What is used on that night           |
 | **Availability** | What is still free on that night     |
 
-| Row                        | (n) after the name | Occupancy                              | Availability                   |
-| -------------------------- | ------------------ | -------------------------------------- | ------------------------------ |
-| Room sold by room          | 1                  | 1 when a stay holds the night, else 0  | 1 when free, else 0            |
-| Dorm (room sold by bed)    | Beds               | Beds a stay holds                      | Beds with no stay and no block |
-| Activity                   | How many           | The most Confirmed seats at one time   | How many − Occupancy           |
-| Facility                   | How many           | The most Confirmed items at one time   | How many − Occupancy           |
-| Room type or group heading | Rooms or beds      | Sum of its room and dorm rows          | Sum of its room and dorm rows  |
-| Activities or Facilities   | Row count          | No total: the capacities do not add up | No total                       |
+| Row                        | (n) after the name | Occupancy                                          | Availability                                |
+| -------------------------- | ------------------ | -------------------------------------------------- | ------------------------------------------- |
+| Room sold by room          | 1                  | 1 when a stay holds the night, else 0              | 1 when free, else 0                         |
+| Dorm (room sold by bed)    | Beds               | Beds a stay holds                                  | Beds with no stay and no block              |
+| Activity                   | No (n)             | The most Confirmed seats at one time; blank when 0 | How many − Occupancy; 0 in the warning tone |
+| Facility                   | No (n)             | The most Confirmed items at one time; blank when 0 | How many − Occupancy; 0 in the warning tone |
+| Room type or group heading | Rooms or beds      | Sum of its room and dorm rows                      | Sum of its room and dorm rows               |
+| Activities or Facilities   | Row count          | No total: the capacities do not add up             | No total                                    |
 
 - **A room counts as a room, not as guests.** A room with 2 guests of 4 is sold, so it shows 1 used and 0 free. (Sandbay: room 101 on Fri 27 Nov has 2 guests.)
 - **Activities and facilities use the busiest time**, the number the facility cell already shows (see [Facilities section](../33-facilities/05-timeline-and-report.md#facilities-section-on-the-timeline-view)). Only Confirmed bookings count. So Occupancy + Availability is always How many. (Sandbay: Meeting Room on Mon 23 Nov has 3 bookings, two of them at 07:00, so 2 used and 3 free.)
@@ -138,17 +138,20 @@ Occupancy, Group by Room type (Sandbay local data)
 ▾ Aquapolis Dorm (36 beds) │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │
   ⌄ 600 (6)          A     │   bars of bed A on the same row       │  open: bars, no numbers
                      B … F │   bars, one short row per bed         │
-▾ Activities          (5)  │                                       │  no total
-  › Public onsen     (25)  │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 1 │ 0 │
-▾ Facilities          (4)  │                                       │
-  › Meeting Room      (5)  │ 2 │ 1 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │
+▾ Activities               │                                       │  no total
+  Public onsen             │   │   │   │   │   │   │   │   │ 1 │   │  no fold, blank when 0
+  25 people                │                                       │
+▾ Facilities               │                                       │
+  Meeting Room             │ 2 │ 1 │   │   │   │   │   │   │   │   │
+  5 items                  │                                       │
 ```
 
 With Availability the same V1 row reads `1 1 0 0 1 1 1 1 0 0` and Meeting Room `3 4 5 5 5 5 5 5 5 5`.
 
 ### Collapsible rows
 
-- With Occupancy or Availability, every room, dorm, activity and facility row starts folded (`›`) and shows its number. Opening it (`⌄`) shows the bars on the same row, in place of the numbers: the room's stay and block bars, or the facility cell as today. The name is not repeated on a second row.
+- With Occupancy or Availability, every room and dorm row starts folded (`›`) and shows its number. Opening it (`⌄`) shows the bars on the same row, in place of the numbers. The name is not repeated on a second row.
+- Activity and facility rows never fold and show no (n): they show their number in their own cell, and with Bars a day bar (see [Facilities section](../33-facilities/05-timeline-and-report.md#facilities-section-on-the-timeline-view)).
 - An open room keeps its housekeeping and do-not-disturb icons in the label.
 - An open dorm puts its first bed on its own row, with the bed name on the right of the label. Each other bed gets a row with only its bed name, and a dashed line separates the beds of one dorm.
 - With Bars, a dorm can still fold its beds, open by default. A folded dorm shows the beds used per night. A room sold by room has nothing to fold.
@@ -452,7 +455,7 @@ Other permissions decide what the Sheets and cards show: `rooms.block` (Block ro
 ## Tests
 
 - Pest: `StayViewQuery` returns correct segments for moves, groups and bed stays; query count is fixed and does not grow with the number of stays; version hash changes after an Action; props exclude data the user may not see; a user without `front-desk.view` gets 403.
-- Browser unit tests (`vp test`) for `projectBars()`, `filterStays()`, `summarizeInventory()`, `cellValues()` (room, dorm with a blocked bed, facility busiest time, heading totals, unassigned left out) and `foldRows()` (folded by default with numbers, dorm folding with Bars, Collapse all and Expand all).
+- Browser unit tests (`vp test`) for `projectBars()`, `filterStays()`, `summarizeInventory()`, `cellValues()` (room, dorm with a blocked bed, facility busiest time, heading totals, unassigned left out), `foldRows()` (folded by default with numbers, dorm folding with Bars, Collapse all and Expand all, facilities never fold) and `facilityCellView()` and `facilityCellNumber()` (the day bar text, Full, Tentative, Occupancy blank at 0).
 
 ## Out of scope for now
 
