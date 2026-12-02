@@ -2,6 +2,7 @@
 
 namespace App\Data\Property;
 
+use App\Enums\BookingSummaryTitle;
 use App\Models\BookingSummarySetting;
 use Spatie\LaravelData\Data;
 
@@ -11,6 +12,7 @@ use Spatie\LaravelData\Data;
 class BookingSummarySettingsData extends Data
 {
     public function __construct(
+        public BookingSummaryTitle $title,
         public bool $showUnitOnLines,
         public bool $nightlyBreakdown,
         public bool $taxBreakdown,
@@ -22,6 +24,7 @@ class BookingSummarySettingsData extends Data
     public static function fromModel(BookingSummarySetting $settings): self
     {
         return new self(
+            title: $settings->title,
             showUnitOnLines: $settings->show_unit_on_lines,
             nightlyBreakdown: $settings->nightly_breakdown,
             taxBreakdown: $settings->tax_breakdown,

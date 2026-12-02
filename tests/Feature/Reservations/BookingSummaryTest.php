@@ -8,6 +8,7 @@ use App\Actions\Folio\ReverseLine;
 use App\Actions\Folio\TransferLines;
 use App\Actions\NightAudit\PostRoomCharges;
 use App\Data\Folio\NewChargeData;
+use App\Enums\BookingSummaryTitle;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\Locale;
 use App\Enums\PermissionEnum;
@@ -40,6 +41,7 @@ use App\Models\UnitGuest;
 use App\Models\UnitNight;
 use App\Models\User;
 use App\Services\Folio\FolioStatement;
+use App\Services\Property\PrintProfile;
 use App\Services\Reservations\BookingSummary;
 use App\Services\Reservations\BookingSummaryDocument;
 use App\Services\Reservations\ReservationDirectory;
@@ -47,6 +49,7 @@ use App\Services\Reservations\ReservationOverview;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->travelTo(now()->setDate(2026, 10, 10)->setTime(12, 0));
@@ -523,6 +526,27 @@ test('the PDF streams inline under the reservation reference', function () {
     $response = $this->actingAs($setup['user'])->get($url)->assertOk()->assertHeader('content-type', 'application/pdf');
 
     expect($response->headers->get('content-disposition'))->toContain('inline')->toContain('booking-summary-'.$setup['reservation']->reference.'.pdf');
+});
+
+test('the chosen title prints with "Not a tax invoice", names the file and the print menu', function () {
+    $setup = bsSetup();
+    bsUnit($setup['reservation'], 1);
+    $setup['property']->bookingSummarySetting->forceFill(['title' => BookingSummaryTitle::ProformaInvoice])->save();
+    $url = route('reservations.booking-summary', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+
+    $response = $this->actingAs($setup['user'])->get($url)->assertOk();
+    $summary = bsSummary($setup);
+    $html = view('pdf.booking-summary', ['summary' => $summary, 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
+
+    expect($response->headers->get('content-disposition'))->toContain('proforma-invoice-'.$setup['reservation']->reference.'.pdf')
+        ->and($summary->title)->toBe('Proforma invoice')
+        ->and($html)->toContain('Proforma invoice')
+        ->and($html)->toContain('Not a tax invoice')
+        ->and($html)->not->toContain('Booking summary');
+
+    $this->actingAs($setup['user'])
+        ->get(route('reservations.show', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))
+        ->assertInertia(fn (Assert $page) => $page->where('bookingSummaryTitle', 'Proforma invoice'));
 });
 
 test('the PDF prints with every section filled', function () {

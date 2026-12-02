@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Property;
 
+use App\Enums\BookingSummaryTitle;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateBookingSummarySettingsRequest extends FormRequest
 {
@@ -20,12 +22,15 @@ class UpdateBookingSummarySettingsRequest extends FormRequest
     }
 
     /**
-     * Each tab sends only its own switches, so every switch is optional.
+     * Each tab sends only its own fields, so every field is optional.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        return array_fill_keys(self::SWITCHES, ['sometimes', 'boolean']);
+        return [
+            'title' => ['sometimes', Rule::enum(BookingSummaryTitle::class)],
+            ...array_fill_keys(self::SWITCHES, ['sometimes', 'boolean']),
+        ];
     }
 }

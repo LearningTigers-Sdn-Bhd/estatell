@@ -561,7 +561,7 @@ test('the page needs a constant number of queries however many units it has', fu
         $few = $queries(2, $route);
         $many = $queries(7, $route);
 
-        expect($many)->toBe($few, "queries on {$route}")->and($many)->toBeLessThanOrEqual(62); // 1 for the package link (`ReservationPackage`), 3 for property access (the user's active memberships, and their roles and permissions at this property, loaded fresh each request), 26 for the page, 2 for the remarks and whether the property has market segments, 21 more for the summary card (`BookingSummary`), 2 for the booking source, 3 for the All view rows (`ReservationUnitRows`, Units tab only; two more with Boats on), 2 for the open unit's tax waivers and the Taxes paid elsewhere form, 1 for a tax that can be paid elsewhere (`canWaiveTax`), 1 for the Test booking badge (`TestBookings`)
+        expect($many)->toBe($few, "queries on {$route}")->and($many)->toBeLessThanOrEqual(63); // 1 for the package link (`ReservationPackage`), 3 for property access (the user's active memberships, and their roles and permissions at this property, loaded fresh each request), 26 for the page, 2 for the remarks and whether the property has market segments, 22 more for the summary card (`BookingSummary`, one for its own settings row, which also gives the print menu its title), 2 for the booking source, 3 for the All view rows (`ReservationUnitRows`, Units tab only; two more with Boats on), 2 for the open unit's tax waivers and the Taxes paid elsewhere form, 1 for a tax that can be paid elsewhere (`canWaiveTax`), 1 for the Test booking badge (`TestBookings`)
     }
 });
 

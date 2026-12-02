@@ -179,7 +179,8 @@ Planned on 2026-12-02 (branch `feat/document-settings`). **Booking summary** is 
 
 - Routes (`settings.manage`, `BookingSummarySettingsController`): `settings.booking-summary.general` and `.details` (GET), `.update` (PUT, each tab sends only its own switches, so every field is `sometimes`), `.sample` (the sample PDF). `UpdateBookingSummarySettings` logs `booking_summary_settings.updated` with the changed fields. The sidebar item is Settings › Documents › Booking summary.
 - The [event booking summary](../33-facilities/03-events-and-event-folios.md#booking-summary) is the same document, so it reads these settings too.
-- The Title is radio cards. Every change saves by itself (`use-auto-save`), as on the Printing page.
+- The Title is three radio cards (`BookingSummaryTitle::options()`, label and description), at the top of the General tab. Every change saves by itself (`use-auto-save`), as on the Printing page. Built: `booking_summary_settings.title` with a CHECK on the three values.
+- **Where the title shows** (decided 2026-12-02): the PDF header and page title, the PDF file name (`BookingSummaryTitle::fileName()`: `proforma-invoice-WA1-0142.pdf`), the staff print menu on the reservation and event pages (**Print proforma invoice**, from the `bookingSummaryTitle` page prop), the guest's [concierge documents](../30-concierge/01-overview.md) list, the settings preview and the sample PDF. The settings page name and the sidebar item stay "Booking summary": they name the feature.
 - **Payment details** is a new switch, default on. It still prints only when there is an account or a Payment notes text, so existing summaries do not change. The bank accounts stay in Settings › Bank accounts and the Payment notes text moves to Printing › General.
 - **Room and guest on lines** is disabled at the Summary level, which always prints one row per room.
 
@@ -220,11 +221,11 @@ The grouper reads a `DocumentLineOptions` (unit on lines, nightly breakdown, tax
 
 ## Route and entry
 
-| Item  | Value                                                                                                                                                                                                                                                     |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Route | `GET /p/{code}/reservations/{reservation}/booking-summary` (`reservations.booking-summary`, `BookingSummaryController`), `?prices=0` for the print without prices (only for a reservation with a company; otherwise ignored)                              |
-| PDF   | Streams inline as `booking-summary-{reference}.pdf` through `PrintedPdf`, view `resources/views/pdf/booking-summary.blade.php`                                                                                                                            |
-| Menu  | **⋯ More** on the reservation page: **Print booking summary**, plus **Print without prices** when the reservation has a company. Both open the PDF in a new tab. Shown on closed reservations too, and to a user who can view but not manage reservations |
+| Item  | Value                                                                                                                                                                                                                                                                                  |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Route | `GET /p/{code}/reservations/{reservation}/booking-summary` (`reservations.booking-summary`, `BookingSummaryController`), `?prices=0` for the print without prices (only for a reservation with a company; otherwise ignored)                                                           |
+| PDF   | Streams inline as `{title}-{reference}.pdf` (for example `booking-summary-WA1-0142.pdf`) through `PrintedPdf`, view `resources/views/pdf/booking-summary.blade.php`                                                                                                                    |
+| Menu  | **⋯ More** on the reservation page: **Print {title}** ("Print booking summary" by default), plus **Print without prices** when the reservation has a company. Both open the PDF in a new tab. Shown on closed reservations too, and to a user who can view but not manage reservations |
 
 ## Tests
 

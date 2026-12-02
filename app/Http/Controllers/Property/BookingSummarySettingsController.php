@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Property;
 use App\Actions\Property\UpdateBookingSummarySettings;
 use App\Data\Property\BookingSummarySettingsData;
 use App\Data\Property\PrintSettingsData;
+use App\Enums\BookingSummaryTitle;
 use App\Enums\PdfFont;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Property\UpdateBookingSummarySettingsRequest;
@@ -27,7 +28,7 @@ use Inertia\Response as InertiaResponse;
 class BookingSummarySettingsController extends Controller
 {
     /**
-     * General tab: the cancellation policy and the payment details.
+     * General tab: the title, the cancellation policy and the payment details.
      */
     public function general(Property $property, BankAccountLines $bankAccountLines): InertiaResponse|RedirectResponse
     {
@@ -71,7 +72,7 @@ class BookingSummarySettingsController extends Controller
         return $printedPdf->make($property, 'pdf.document-sample', [
             'currency' => $property->settings->currency ?? Currency::of('MYR'),
             'groups' => $sampleDocument->groups($options),
-            'title' => __('Booking summary'),
+            'title' => $settings->title->label(),
             'notTaxInvoice' => true,
             'words' => $options->amountInWords,
             'showCancellationPolicy' => $settings->show_cancellation_policy,
@@ -96,6 +97,7 @@ class BookingSummarySettingsController extends Controller
             'propertyName' => $property->name,
             'bankAccounts' => $bankAccountLines->for($property),
             'fonts' => PdfFont::options(),
+            'titles' => BookingSummaryTitle::options(),
         ]);
     }
 }

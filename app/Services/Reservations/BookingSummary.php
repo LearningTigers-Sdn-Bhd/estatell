@@ -85,6 +85,7 @@ class BookingSummary
         }
 
         return new BookingSummaryDocument(
+            title: $settings->title->label(),
             reference: $reservation->reference,
             asAt: now()->setTimezone($timeZone),
             currency: $property->settings->currency,

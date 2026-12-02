@@ -37,7 +37,7 @@ Planned on 2026-12-02. Branch `feat/document-settings`, one branch for all items
 
 - [x] `docs(printing): plan document settings and the confirmation letter` — the specs and these items.
 - [x] `feat(settings): split document settings into their own pages` — `booking_summary_settings` back-filled from `print_settings` (Detailed when `nightly_breakdown` was on), `show_cancellation_policy` moved off `print_settings`, `DocumentLineOptions` for the grouper, the **Documents** sidebar group (Printing, Registration card, Booking summary, Invoices), the Booking summary page (General, Details) with today's switches, the Invoices page from the old Documents tab, Payment notes on Printing › General. Every document prints as before. Docs: [Booking summary settings](12-reservations/08-booking-summary.md#settings), [Invoices page](02-property/05-printing-settings.md#invoices-page).
-- [ ] `feat(booking-summary): choose the document title` — `BookingSummaryTitle` (Booking summary, Proforma invoice, Reservation summary), the radio cards on the General tab, the title in the PDF, the sample and the preview; "Not a tax invoice" always prints. Docs: [Decisions](12-reservations/08-booking-summary.md#decisions).
+- [x] `feat(booking-summary): choose the document title` — `BookingSummaryTitle` (Booking summary, Proforma invoice, Reservation summary), the radio cards on the General tab, the title in the PDF, the file name, the print menus, the concierge documents list, the sample and the preview; "Not a tax invoice" always prints. Docs: [Decisions](12-reservations/08-booking-summary.md#decisions).
 - [ ] `feat(booking-summary): print the bill-to address` — `show_bill_to_address` (default off), the company billing address or the booker's address under Bill to, empty lines left out, also on the print without prices. Docs: [Info strip](12-reservations/08-booking-summary.md#info-strip).
 - [ ] `feat(booking-summary): choose the level of detail` — `DocumentDetailLevel` (Summary, Standard, Detailed) replaces the Nightly breakdown switch on the booking summary; Summary prints one row per unit and one Other charges row; Room and guest on lines disabled at Summary. Docs: [Detail level](12-reservations/08-booking-summary.md#detail-level).
 - [ ] `feat(registration): give terms documents a kind` — `terms_documents.kind` (`TermsDocumentKind`, existing rows `registration_terms`), the default unique per kind, every terms query and route filtered by kind, `TermsPlaceholder::forKind()`. No change for the registration card. Docs: [Kinds](16-registration/02-terms-documents-and-presets.md#kinds).
@@ -626,6 +626,8 @@ Topics on hold. Each one needs a planning session and its docs before it gets co
 | `f1382621` | feat(folio): waive a tax for several rooms at once                                   |
 | `25b75d3a` | feat(folio): show tax waivers on documents and reports                               |
 | `44e03bad` | feat(catalogues): choose which taxes can be paid elsewhere                           |
+| `f5358723` | docs(printing): plan document settings and the confirmation letter                   |
+| `9c6348d1` | feat(settings): split document settings into their own pages                         |
 
 Smaller fixes and reverts are in `git log`.
 

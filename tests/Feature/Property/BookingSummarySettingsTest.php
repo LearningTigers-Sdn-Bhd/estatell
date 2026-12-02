@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\BookingSummaryTitle;
 use App\Enums\DefaultRoleEnum;
 use App\Models\Property;
 use App\Models\PropertyBankAccount;
@@ -75,6 +76,23 @@ test('each tab saves only its own switches and the change logs the changed field
     expect(Activity::query()->where('event', 'booking_summary_settings.updated')->count())->toBe(2);
 });
 
+test('staff pick the title from the fixed list', function () {
+    [$owner, $property] = printingProperty();
+
+    expect($property->bookingSummarySetting->refresh()->title)->toBe(BookingSummaryTitle::BookingSummary);
+
+    $this->actingAs($owner)
+        ->put(printSettingsUrl($property, 'booking-summary'), ['title' => 'proforma_invoice', 'show_cancellation_policy' => true, 'show_payment_details' => true])
+        ->assertSessionHasNoErrors();
+
+    expect($property->bookingSummarySetting->refresh()->title)->toBe(BookingSummaryTitle::ProformaInvoice)
+        ->and(Activity::query()->where('event', 'booking_summary_settings.updated')->sole()->properties['changed'])->toBe(['title']);
+
+    $this->actingAs($owner)
+        ->put(printSettingsUrl($property, 'booking-summary'), ['title' => 'tax_invoice'])
+        ->assertSessionHasErrors(['title']);
+});
+
 test('the switches are validated', function () {
     [$owner, $property] = printingProperty();
 
@@ -113,6 +131,8 @@ test('both tabs send the switches, the print look, the bank accounts and the men
             ->where('tab', $tab)
             ->where('settings.showAmountInWords', true)
             ->where('settings.showPaymentDetails', true)
+            ->where('settings.title', 'booking_summary')
+            ->where('titles.1', ['value' => 'proforma_invoice', 'label' => 'Proforma invoice', 'description' => 'For companies and agents that pay before arrival.'])
             ->where('print.tableStyle', 'shaded')
             ->where('print.bankDetails', 'Maybank 5141')
             ->where('bankAccounts', ['Maybank · Seaview Hospitality Sdn Bhd · 5123 4567 8901'])

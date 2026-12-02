@@ -152,7 +152,7 @@ Events › Lim & Tan wedding dinner › Folio ▾
 
 - The **Folio** tab reuses the folio panel of the reservation page (`components/pms/folio/folio-tab.tsx`) with an event owner (`FolioOwner` in `folio-owner.ts`). The panel posts to the event's folio routes.
 - Not on an event folio: routing rules, third-party folios, Move charges, Move credit, the Manual Folio Editor and e-invoice. Post charge has no Folio or Room field.
-- **⋯ More actions**: Edit event, Confirm (Tentative only), **Print booking summary**, **Print without prices** (company payer only), Cancel event (AlertDialog). The prints show to anyone with `events.view`, on every status. See [Booking summary](#booking-summary).
+- **⋯ More actions**: Edit event, Confirm (Tentative only), **Print {title}** (the [booking summary title](../12-reservations/08-booking-summary.md#settings), "Print booking summary" by default), **Print without prices** (company payer only), Cancel event (AlertDialog). The prints show to anyone with `events.view`, on every status. See [Booking summary](#booking-summary).
 - The **Bookings** tab shows an empty state until the [facility bookings item](04-facility-bookings.md#event-bookings-tab).
 
 ## Booking summary

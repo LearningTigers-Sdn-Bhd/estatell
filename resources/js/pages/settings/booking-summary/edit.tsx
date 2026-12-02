@@ -10,10 +10,21 @@ import {
     DocumentSwitchList,
 } from '@/components/pms/settings/document-switches';
 import type { DocumentSwitchOption } from '@/components/pms/settings/document-switches';
+import type { EnumOption } from '@/components/pms/enum-select';
 import type { FontStyleOption } from '@/components/pms/settings/print-general-form';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { Workspace } from '@/components/pms/workspace';
+import {
+    Field,
+    FieldContent,
+    FieldDescription,
+    FieldLabel,
+    FieldLegend,
+    FieldSet,
+    FieldTitle,
+} from '@/components/ui/field';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useAutoSave } from '@/hooks/use-auto-save';
 import {
     details,
@@ -24,7 +35,9 @@ import {
 
 type Settings = App.Data.Property.BookingSummarySettingsData;
 type Tab = 'general' | 'details';
-type SwitchKey = keyof Settings;
+type SwitchKey = Exclude<keyof Settings, 'title'>;
+/** A title from `BookingSummaryTitle::options()`. */
+type TitleOption = EnumOption & { description: string };
 
 const generalSwitches: DocumentSwitchOption<SwitchKey>[] = [
     {
@@ -78,12 +91,15 @@ const tabSwitches: Record<Tab, SwitchKey[]> = {
 const snake = (key: string) =>
     key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
-/** Each tab sends only its own switches. */
+/** Each tab sends only its own fields. */
 const request = (tab: Tab) => (value: Settings) => ({
     url: update.url(),
-    data: Object.fromEntries(
-        tabSwitches[tab].map((key) => [snake(key), value[key]]),
-    ),
+    data: {
+        ...(tab === 'general' ? { title: value.title } : {}),
+        ...Object.fromEntries(
+            tabSwitches[tab].map((key) => [snake(key), value[key]]),
+        ),
+    },
 });
 
 /** The Booking summary tabs, for the tab bar and the breadcrumbs. */
@@ -112,7 +128,7 @@ const tabHeadings: Record<
     general: {
         icon: SlidersHorizontal,
         title: 'General',
-        description: 'The sections printed after the charges.',
+        description: 'The title, and the sections printed after the charges.',
     },
     details: {
         icon: List,
@@ -132,6 +148,7 @@ export default function BookingSummarySettings({
     propertyName,
     bankAccounts,
     fonts,
+    titles,
 }: {
     tab: Tab;
     settings: Settings;
@@ -139,10 +156,15 @@ export default function BookingSummarySettings({
     propertyName: string;
     bankAccounts: string[];
     fonts: FontStyleOption[];
+    /** Both tabs: the preview prints the chosen title. */
+    titles: TitleOption[];
 }) {
     const form = useAutoSave(settings, request(tab));
     const toggle = (key: SwitchKey, checked: boolean) =>
         form.change({ ...form.value, [key]: checked });
+    const titleLabel =
+        titles.find((option) => option.value === form.value.title)?.label ??
+        'Booking summary';
 
     return (
         <>
@@ -171,7 +193,7 @@ export default function BookingSummarySettings({
                                     description="A sample booking summary with your settings."
                                 />
                                 <DocumentSamplePreview
-                                    title="Booking summary"
+                                    title={titleLabel}
                                     look={print}
                                     settings={form.value}
                                     fonts={fonts}
@@ -203,6 +225,50 @@ export default function BookingSummarySettings({
                             />
                             {tab === 'general' ? (
                                 <div className="flex flex-col gap-6">
+                                    <FieldSet>
+                                        <FieldLegend variant="label">
+                                            Title
+                                        </FieldLegend>
+                                        <FieldDescription>
+                                            "Not a tax invoice" always prints
+                                            under the title. The print menu and
+                                            the file name follow it.
+                                        </FieldDescription>
+                                        <RadioGroup
+                                            value={form.value.title}
+                                            onValueChange={(title) =>
+                                                form.change({
+                                                    ...form.value,
+                                                    title: title as Settings['title'],
+                                                })
+                                            }
+                                            className="grid gap-3 sm:grid-cols-3"
+                                        >
+                                            {titles.map((option) => (
+                                                <FieldLabel
+                                                    key={option.value}
+                                                    htmlFor={`title-${option.value}`}
+                                                >
+                                                    <Field orientation="horizontal">
+                                                        <RadioGroupItem
+                                                            id={`title-${option.value}`}
+                                                            value={option.value}
+                                                        />
+                                                        <FieldContent>
+                                                            <FieldTitle>
+                                                                {option.label}
+                                                            </FieldTitle>
+                                                            <FieldDescription>
+                                                                {
+                                                                    option.description
+                                                                }
+                                                            </FieldDescription>
+                                                        </FieldContent>
+                                                    </Field>
+                                                </FieldLabel>
+                                            ))}
+                                        </RadioGroup>
+                                    </FieldSet>
                                     <DocumentSwitchList
                                         legend="Sections"
                                         options={generalSwitches}

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\BookingSummaryTitle;
 use Database\Factories\BookingSummarySettingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $property_id
+ * @property BookingSummaryTitle $title
  * @property bool $show_unit_on_lines
  * @property bool $nightly_breakdown
  * @property bool $tax_breakdown
@@ -22,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $show_payment_details
  */
 #[Fillable([
-    'show_unit_on_lines', 'nightly_breakdown', 'tax_breakdown', 'show_amount_in_words', 'show_cancellation_policy',
+    'title', 'show_unit_on_lines', 'nightly_breakdown', 'tax_breakdown', 'show_amount_in_words', 'show_cancellation_policy',
     'show_payment_details',
 ])]
 class BookingSummarySetting extends Model
@@ -36,6 +38,7 @@ class BookingSummarySetting extends Model
     protected function casts(): array
     {
         return [
+            'title' => BookingSummaryTitle::class,
             'show_unit_on_lines' => 'boolean',
             'nightly_breakdown' => 'boolean',
             'tax_breakdown' => 'boolean',

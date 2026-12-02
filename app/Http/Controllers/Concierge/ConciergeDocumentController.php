@@ -29,7 +29,7 @@ class ConciergeDocumentController extends Controller
         return $printedPdf->make($property, 'pdf.booking-summary', [
             'guestDocument' => true,
             'summary' => $bookingSummary->for($property, $reservation, true),
-        ])->stream('booking-summary-'.$reservation->reference.'.pdf');
+        ])->stream($property->bookingSummarySetting->title->fileName($reservation->reference));
     }
 
     public function receipt(Request $request, string $token, int $payment, ConciergeDocuments $documents, PaymentReceipt $paymentReceipt, PrintedPdf $printedPdf): Response

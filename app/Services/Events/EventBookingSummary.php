@@ -71,6 +71,7 @@ class EventBookingSummary
         }
 
         return new BookingSummaryDocument(
+            title: $settings->title->label(),
             reference: $event->number,
             asAt: now()->setTimezone($timeZone),
             currency: $property->settings->currency,

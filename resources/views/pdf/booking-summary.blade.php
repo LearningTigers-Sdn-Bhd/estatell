@@ -8,11 +8,11 @@
     $credit = $summary->balanceDue !== null && \Brick\Math\BigDecimal::of($summary->balanceDue)->isNegative();
 @endphp
 
-@section('title', __('Booking summary :reference', ['reference' => $summary->reference]))
+@section('title', $summary->title.' '.$summary->reference)
 
 @section('content')
     @component('pdf.partials.letterhead', ['print' => $print])
-        <div class="title">{{ __('Booking summary') }}</div>
+        <div class="title">{{ $summary->title }}</div>
         <div>{{ $summary->reference }}</div>
         <div class="small muted">{{ __('As at :date', ['date' => $summary->asAt->format('j M Y, H:i')]) }}</div>
         <div class="small muted">{{ __('Not a tax invoice') }}</div>

@@ -21,6 +21,8 @@ final readonly class BookingSummaryDocument
      * @param  list<string>  $cancellationPolicy  The policy texts, one paragraph each; empty when the section is left out.
      */
     public function __construct(
+        /** The property's chosen title, for example "Proforma invoice". */
+        public string $title,
         public string $reference,
         public CarbonImmutable $asAt,
         public Currency $currency,

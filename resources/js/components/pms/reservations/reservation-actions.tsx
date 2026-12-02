@@ -73,6 +73,7 @@ export function ReservationActions({
     canWaiveTax,
     units,
     taxWaiverOptions,
+    bookingSummaryTitle,
 }: {
     canManage: boolean;
     reservation: App.Data.Reservations.ReservationData;
@@ -105,6 +106,8 @@ export function ReservationActions({
     canWaiveTax: boolean;
     units: App.Data.Reservations.ReservationUnitOptionData[];
     taxWaiverOptions?: App.Data.Reservations.UnitTaxWaiverFormData | null;
+    /** The property's name for the booking summary, for example "Proforma invoice". */
+    bookingSummaryTitle: string;
 }) {
     const [addingUnit, setAddingUnit] = useState(false);
     const [editingGroup, setEditingGroup] = useState(false);
@@ -263,7 +266,7 @@ export function ReservationActions({
                         }
                     >
                         <Printer />
-                        Print booking summary
+                        Print {bookingSummaryTitle.toLowerCase()}
                     </DropdownMenuItem>
                     {reservation.companyId !== null && (
                         <DropdownMenuItem

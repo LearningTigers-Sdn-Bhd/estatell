@@ -22,6 +22,6 @@ class BookingSummaryController extends Controller
 
         return $printedPdf->make($property, 'pdf.booking-summary', [
             'summary' => $summary,
-        ])->stream('booking-summary-'.$reservation->reference.'.pdf');
+        ])->stream($property->bookingSummarySetting->title->fileName($reservation->reference));
     }
 }

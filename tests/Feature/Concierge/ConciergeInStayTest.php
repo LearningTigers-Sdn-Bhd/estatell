@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\FrontDesk\SendStayCheckOutEmail;
+use App\Enums\BookingSummaryTitle;
 use App\Enums\GuestRequestSource;
 use App\Enums\GuestRequestStatus;
 use App\Enums\PaymentMethodType;
@@ -314,6 +315,10 @@ it('gives the stay screen the booking code, the nights and the documents, but no
         ->where('stay.roomNumber', null)
         ->where('stay.documents.0.label', 'Booking summary')
         ->has('stay.documents', 1));
+
+    $property->bookingSummarySetting->forceFill(['title' => BookingSummaryTitle::ProformaInvoice])->save();
+
+    $this->get("/c/{$token}")->assertInertia(fn (Assert $page) => $page->where('stay.documents.0.label', 'Proforma invoice'));
 });
 
 it('opens the requests page with the type a stay screen tile picked, and ignores any other', function (string $query, string $expected) {

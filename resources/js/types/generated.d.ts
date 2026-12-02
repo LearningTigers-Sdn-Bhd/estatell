@@ -4519,6 +4519,7 @@ note: string | null,
 }
 namespace Property {
 export type BookingSummarySettingsData = {
+title: App.Enums.BookingSummaryTitle,
 showUnitOnLines: boolean,
 nightlyBreakdown: boolean,
 taxBreakdown: boolean,
@@ -7437,6 +7438,7 @@ export type BookingEngineMode = 'microsite' | 'api-only';
 export type BookingHoldStatus = 'held' | 'paid' | 'confirmed' | 'expired';
 export type BookingSourceIcon = 'phone' | 'message-circle' | 'mail' | 'globe' | 'users' | 'handshake' | 'briefcase-business' | 'building-2' | 'footprints' | 'ticket' | 'megaphone' | 'star';
 export type BookingSourceType = 'direct' | 'ota' | 'company' | 'walk_in' | 'booking_engine';
+export type BookingSummaryTitle = 'booking_summary' | 'proforma_invoice' | 'reservation_summary';
 export type BusinessDateStatus = 'open' | 'auditing' | 'closed';
 export type ChannelAlertEvent = 'non_acked_booking' | 'booking_unmapped_room' | 'booking_unmapped_rate' | 'sync_error' | 'rate_error' | 'structure_sync_failed' | 'removal_blocked' | 'ota_payment_not_posted';
 export type ChannelConnectionStatus = 'draft' | 'mapped' | 'active' | 'paused' | 'error';

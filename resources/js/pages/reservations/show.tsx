@@ -69,6 +69,8 @@ type Tab =
 type Props = {
     reservation: App.Data.Reservations.ReservationData;
     money: App.Data.Reservations.ReservationMoneyData;
+    /** The property's name for the booking summary, for example "Proforma invoice". */
+    bookingSummaryTitle: string;
     testBooking: App.Data.Shared.BadgeData | null;
     paymentSchedule: App.Data.Reservations.PaymentScheduleData | null;
     agentBill: App.Data.Reservations.AgentBillData | null;
@@ -220,6 +222,7 @@ function reservationTabs(
 export default function ReservationShow({
     reservation,
     money,
+    bookingSummaryTitle,
     testBooking,
     paymentSchedule,
     agentBill,
@@ -498,6 +501,7 @@ export default function ReservationShow({
                             canWaiveTax={canWaiveTax}
                             units={units}
                             taxWaiverOptions={taxWaiverOptions}
+                            bookingSummaryTitle={bookingSummaryTitle}
                             boatSetup={boatSetup}
                             receiptPaymentIds={receiptPaymentIds}
                             canOverrideCredit={canOverrideCredit}

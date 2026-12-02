@@ -551,6 +551,7 @@ class ReservationController extends Controller
         return Inertia::render('reservations/show', [
             'reservation' => $overview['reservation'],
             'money' => $money,
+            'bookingSummaryTitle' => $property->bookingSummarySetting->title->label(),
             'testBooking' => app(TestBookings::class)->isTest($reservation) ? BadgeData::fromPaymentMode(PaymentMode::Test) : null,
             'paymentSchedule' => PaymentScheduleData::forReservation($reservation),
             'agentBill' => $reservation->deposit_due_at === null ? null : app(AgentBill::class)->for($reservation),
