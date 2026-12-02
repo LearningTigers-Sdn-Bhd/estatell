@@ -169,13 +169,16 @@ type Props = {
     isOldStay: boolean;
     /** Where the back arrow and Cancel go: the page that opened the form, from `back` in the query. */
     back: App.Data.Reservations.BookingBackData;
-    /** New booking only: what the Timeline passed in the query. Each part is already checked; a bad one is null. */
+    /** New booking only: what the Timeline passed in the query. Each part is already checked; a bad one is null or left out. */
     prefill: {
         arrival: string | null;
         departure: string | null;
-        roomTypeId: number | null;
-        roomId: number | null;
-        bedId: number | null;
+        /** One line per room, and one per room type of the picked beds. */
+        lines: {
+            roomTypeId: number;
+            roomId: number | null;
+            bedIds: number[];
+        }[];
     } | null;
     /** Whether Old stay shows in the select: `folio.manual` inside the migration window. */
     canEnterOldStay: boolean;
@@ -313,20 +316,23 @@ export default function ReservationCreate({
                 sources[0]?.id ||
                 '',
         );
-    /** The first line: blank, or with the room or bed a Timeline cell picked. */
-    function prefilledLine(): BookingLine {
-        const line = emptyLine(autoAddOns(chargeItems, 'overnight'));
-
-        if (prefill?.roomTypeId == null) {
-            return line;
+    /** The first lines: one blank line, or one per room and per bed room type the Timeline picked. */
+    function prefilledLines(): BookingLine[] {
+        if (!prefill || prefill.lines.length === 0) {
+            return [emptyLine(autoAddOns(chargeItems, 'overnight'))];
         }
 
-        return {
-            ...line,
-            room_type_id: String(prefill.roomTypeId),
-            room_id: prefill.roomId === null ? '' : String(prefill.roomId),
-            bed_ids: prefill.bedId === null ? [] : [String(prefill.bedId)],
-        };
+        return prefill.lines.map((picked) => ({
+            ...emptyLine(autoAddOns(chargeItems, 'overnight')),
+            room_type_id: String(picked.roomTypeId),
+            room_id: picked.roomId === null ? '' : String(picked.roomId),
+            ...(picked.bedIds.length > 0
+                ? {
+                      beds: String(picked.bedIds.length),
+                      bed_ids: picked.bedIds.map(String),
+                  }
+                : {}),
+        }));
     }
     const form = useForm<BookingForm>({
         stay_type: 'overnight',
@@ -362,7 +368,7 @@ export default function ReservationCreate({
         collected_taxes_payer: '',
         notes: '',
         guests: [emptyGuest('', defaultNationalityCode)],
-        lines: [prefilledLine()],
+        lines: prefilledLines(),
         legs: NO_LEGS,
         without_card: false,
         collect_room_charges: true,

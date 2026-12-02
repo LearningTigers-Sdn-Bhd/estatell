@@ -28,9 +28,9 @@ type FormData = {
     notes: string;
 };
 
-/** A new block for one room, with its bed and nights picked, as the Timeline opens it. */
+/** A new block for picked rooms, or one room and its bed, with the nights picked, as the Timeline opens it. */
 export type RoomBlockStart = {
-    roomId: number;
+    roomIds: number[];
     bedId: number | null;
     startsOn: string;
     endsOn: string;
@@ -39,7 +39,7 @@ export type RoomBlockStart = {
 /**
  * The Block room form inside a Dialog: create a block, or edit the reason, nights and notes of one. The Room blocks
  * page picks one or more rooms here; a bed can only be picked when one dorm room is picked. The Timeline passes
- * `start`, so the room is fixed and only the bed can change. Both save
+ * `start`, so the rooms are fixed; with one dorm room only the bed can change. Both save
  * through the room block routes, which redirect back to the page that opened the form.
  */
 export function RoomBlockForm({
@@ -60,7 +60,7 @@ export function RoomBlockForm({
     onDone: () => void;
 }) {
     const form = useForm<FormData>({
-        room_ids: start ? [start.roomId] : [],
+        room_ids: start ? start.roomIds : [],
         bed_id: block?.bedId
             ? String(block.bedId)
             : start?.bedId
@@ -146,6 +146,18 @@ export function RoomBlockForm({
                             To block another room or bed, cancel or end this
                             block and create a new one.
                         </FieldDescription>
+                    </Field>
+                ) : start && roomCount > 1 ? (
+                    <Field data-invalid={!!roomError}>
+                        <FieldLabel>Rooms</FieldLabel>
+                        <p className="text-sm">
+                            {rooms.map((item) => item.number).join(', ')}
+                        </p>
+                        <FieldDescription>
+                            Each room is blocked as a whole room. A room with a
+                            stay or another block on these nights is skipped.
+                        </FieldDescription>
+                        <FieldError>{roomError}</FieldError>
                     </Field>
                 ) : start ? (
                     <div className="grid gap-4 sm:grid-cols-2">

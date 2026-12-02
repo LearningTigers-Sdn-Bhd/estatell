@@ -8,7 +8,7 @@ Change stays straight from the [Timeline View](03-stay-view.md#timeline-view-scr
 
 | Gesture                                       | Units                    | Server                                                                                       |
 | --------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
-| Click or drag along empty cells               | —                        | `CellActions`: `reservations.new` with the room and nights filled in, or `CreateRoomBlock`   |
+| Click or drag along empty cells               | —                        | `CellActions`: `reservations.new` with the rooms and nights filled in, or `CreateRoomBlock`  |
 | Drag a bar up or down                         | Confirmed and Checked-in | `reservations.units.move-preview`, then `MoveUnit`                                           |
 | Drag a bar from the Unassigned lane to a room | Confirmed                | `MoveUnit` as a first assignment, so no reason                                               |
 | Drag the right edge                           | Confirmed and Checked-in | `reservations.units.dates-preview`, then `ChangeUnitDates` (`ExtendStay` when later)         |
@@ -158,7 +158,7 @@ A unit can have no room: auto-assign is off, nothing was free when it was booked
 
 - With only one action to show, the click or release runs it at once and no menu opens.
 - Block room starts on the property's calendar date (`window.today`), not the business date, because room blocks use `PropertyToday`. So before the night audit runs, yesterday's cell offers only New booking.
-- `reservations.new` reads `arrival`, `departure`, `room` and `bed` from the query. A bad or foreign value is ignored and the form opens blank.
+- `reservations.new` reads `arrival`, `departure`, `rooms[]` and `beds[]` from the query. The Room View's New booking sends one room or bed the same way. A bad or foreign value is ignored and the form opens blank.
 - The booking link also carries `back=timeline` and `back_query` (this window and its filters), so the form's back arrow and Cancel return here. See [Back link](../12-reservations/05-booking-form.md#back-link).
 - Availability is checked by the booking form when it is saved, as for any booking.
 
@@ -166,6 +166,7 @@ A unit can have no room: auto-assign is off, nothing was free when it was booked
 
 - The Dialog holds `RoomBlockForm`, the same form and Dialog as the [Room blocks page](../05-rooms/04-room-blocks-and-statuses.md#ui). The room is fixed and shown as text. On a bed row the bed select starts on that bed and also offers **Whole room** and the other beds. On a room row of a dorm it starts on **Whole room**.
 - Nights start as the picked nights (first = last = the clicked date for a click). Staff can change them with the `DateRangePicker`.
+- A pick of several rooms shows **Rooms** as text ("106, 107") and blocks each as a whole room, through the same `room_ids` the Room blocks page posts.
 - Save posts to `front-desk.room-blocks.store`, which redirects back to the Timeline. A refusal shows as a toast: another open block on these nights, or a stay on these nights (`has_stay`). On success the Dialog closes and the new block bar shows.
 - The menu closes before the Dialog opens, so there is one overlay level. Version polling pauses while the Dialog is open.
 - The Timeline sends `canBlockRooms`, `blockReasons` (`RoomBlockReason::options()`) and `maxBlockNights` (`RoomBlockRequest::MAX_NIGHTS`).
@@ -180,17 +181,23 @@ A unit can have no room: auto-assign is off, nothing was free when it was booked
             Mon 26  Tue 27  Wed 28  Thu 29
 202 Deluxe │       │░░░░░░░░░░░░░░░░░░░░░░░│       press on Tue 27, release on Thu 29
                     └ 202 · 27 – 30 Oct · 3 nights  →  CellActions
+
+            Sun 22  Mon 23  Tue 24
+D1 Bed 1   │░░░░░░░░░░░░░░░░░░░░░░░│       press on Sun 22 in Bed 1, release on Tue 24 in Bed 2
+D1 Bed 2   │░░░░░░░░░░░░░░░░░░░░░░░│
+            └ 2 beds · 22 – 25 Nov · 3 nights  →  CellActions
 ```
 
-- Press on an empty cell and drag along the row. The pick stays in the pressed row: moving the pointer to another row does not change the row.
-- The pick stops at the business date (`window.today` for a user who can only block), at the window edge, and at the first night a stay or a block holds. So a pick never covers a taken night.
-- A dashed outline shows the picked nights with a label "{room or bed} · {first night} – {departure} · {n} nights".
-- A pick needs a room or bed row with no fold. A lane row, a heading, a folded row and an activity or facility row take no pick.
+- Press on an empty cell and drag. Across picks nights; down or up adds rows, so the pick is a box of rows and nights.
+- Rows: only room and bed rows count. A lane row, a heading, a folded row and an activity or facility row inside the box are left out, and a pick never starts on one. Rows are taken from the pressed row towards the pointer until a row whose pressed night is taken.
+- Nights: the box stops at the business date (`window.today` for a user who can only block), at the window edge, and at the first night a stay or a block holds in **any** of its rows. So a pick never covers a taken night.
+- The row under the pointer comes from the fixed row heights (`rowIndexAt()`), walked from the pressed row.
+- A dashed outline shows the picked nights in each row. The first row carries the label "{place} · {first night} – {departure} · {n} nights". The place is the room or bed for one row, else "3 rooms", "2 beds" or "1 room, 2 beds".
 - A click without a drag picks one night. On release the [cell menu](#empty-cell) opens at the outline, titled with the label. Esc during the drag drops the pick.
 - A pick needs a mouse. A touch or pen tap picks one night, so the grid still scrolls by touch on a phone.
 - Bars keep their drag, edges and peek: a press on a bar goes to the bar.
-- **New booking:** opens `reservations.new` with `arrival` = the first night, `departure` = the last night + 1 and the room or bed, with `back=timeline` as for the empty cell. The booking form gets a `departure` query value, read like `arrival`: a bad value, one not after the arrival, or one more than 365 nights after it (the longest stay the departure menu offers) is ignored. Without a good arrival the departure is ignored too.
-- **Block room:** opens the [Block room Dialog](#block-room-dialog) with the picked nights as first and last night. It is offered only when the first night is today or later.
+- **New booking:** opens `reservations.new` with `arrival` = the first night, `departure` = the last night + 1, `rooms[]` and `beds[]`, with `back=timeline` as for the empty cell. The form makes one line per room, and one line per room type of the beds with those beds (`BookingPrefill`, at most 20 lines, the most a booking takes). Each room or bed is checked alone: a foreign, archived or wrong-kind id is left out. The booking form gets a `departure` query value, read like `arrival`: a bad value, one not after the arrival, or one more than 365 nights after it (the longest stay the departure menu offers) is ignored. Without a good arrival the departure is ignored too.
+- **Block room:** opens the [Block room Dialog](#block-room-dialog) with the picked rooms and the picked nights as first and last night. It is offered only when the first night is today or later, and for one row or whole rooms only: a block takes several rooms or one bed, so a box with two beds, or rooms and beds mixed, offers New booking alone.
 - Booking and blocking keep their own checks. The pick only fills the form.
 
 ### Unblock
@@ -243,7 +250,7 @@ resources/js/components/pms/stay-view/
 ├── timeline-move-stay-dialog.tsx the confirm Dialog for dates and room together
 ├── unassigned-lane.ts       packUnassigned(); tested
 ├── cell-actions.tsx         openBooking(), the CellActions menu (PickMenu) and the Block room Dialog
-├── pick-nights.ts           pickLimit(), pickNights() (stops at taken nights and the date limit), pickLabel(); tested
+├── pick-nights.ts           pickLimit(), rowIndexAt(), pickNights() (a box; stops at taken nights and the date limit), pickActions(), pickLabel(); tested
 ├── pick-cell.tsx            an empty room or bed cell: mouse press, drag with pointer capture, release; touch tap
 ├── cursor-mode.ts           unblockPlan(); tested (planned)
 └── unblock-dialog.tsx       the confirm Dialog for Unblock (planned)
@@ -262,8 +269,8 @@ UnitActionPreview::moveStay()                  the read-only preview (UnitMoveSt
 - Pest: `StayData::$isPackagePlan` is true for a unit on a Package plan; the Timeline page carries `canOverrideRestrictions` and `canWaiveFees`.
 - Pest (`RoomBlockTest`): a block over a night with a stay is refused on create and on edit, for a room, a bed and the whole room over a bed, and a Cancelled stay does not count; the store route redirects back; the Timeline carries `canBlockRooms`, `blockReasons` and `maxBlockNights`, with `canBlockRooms` false without `rooms.block`.
 - Browser unit tests (`vp test`): `isCellBookable()` with only `rooms.block`, with neither permission, and `cellActions()` (which actions a cell offers), `drop-target.ts` (half-cell snap, business date stop, in-house rules, Confirmed starts on the first movable night), `resize-target.ts` (handles, clamp rules, `clampShift()`) and `packUnassigned()`.
-- Browser unit tests (`pick-nights.test.ts`): the date limit per permission, and `pickNights()` (drag right and left, one-night click, stops at a taken night, the date limit and the loaded dates, no pick from a taken or early night).
-- Pest (`BookingPrefillTest`): a good `departure` prefills the form; one on or before the arrival, more than 365 nights after it, not a date, or without a good arrival is ignored.
+- Browser unit tests (`pick-nights.test.ts`): the date limit per permission, the row under the pointer from row heights, a box that stops at the first night taken in any row and at the first row whose pressed night is taken, Block room for one row or whole rooms only, the label counts, and `pickNights()` (drag right and left, one-night click, stops at a taken night, the date limit and the loaded dates, no pick from a taken or early night).
+- Pest (`BookingPrefillTest`): rooms give a line each and beds of one room type share a line; foreign, archived and dorm rooms are left out; at most 20 lines; a good `departure` prefills the form; one on or before the arrival, more than 365 nights after it, not a date, or without a good arrival is ignored.
 - Planned: `unblockPlan()` (each row of the Unblock table).
 
 ## Build order

@@ -9,7 +9,13 @@ import type { CellAction } from './bookable-cell';
 import { BlockBar } from './block-bar';
 import { cellName, openBooking, PickMenu } from './cell-actions';
 import type { BlockCell } from './cell-actions';
-import { pickLabel, pickLimit, pickNights } from './pick-nights';
+import {
+    pickActions,
+    pickLabel,
+    pickLimit,
+    pickNights,
+    rowIndexAt,
+} from './pick-nights';
 import type { NightPick } from './pick-nights';
 import { cellValues, facilityUnitKey, headingTotals } from './cell-values';
 import type { CellValue } from './cell-values';
@@ -72,13 +78,15 @@ type Filters = App.Data.StayView.StayViewFiltersData;
 type Room = App.Data.StayView.RoomRowData;
 
 /**
- * Nights picked on empty cells: the row's room, the pressed column and its left edge on screen, and the nights so far.
- * `released` once the press ends, while the cell menu is open.
+ * Nights picked on empty cells: the pressed row and column, the pressed cell's top left corner on screen, the rooms and
+ * beds of the rows picked so far, and the nights. `released` once the press ends, while the cell menu is open.
  */
 type Pick = {
-    room: Room;
+    startRow: number;
     start: number;
     left: number;
+    top: number;
+    rooms: Room[];
     nights: NightPick;
     released: boolean;
 };
@@ -284,6 +292,10 @@ export function StayViewTimeline({
         facilities,
         numbers,
     ]);
+    const rowIndexOf = useMemo(
+        () => new Map(rows.map((row, index) => [row.key, index])),
+        [rows],
+    );
     const facilityCellMap = useMemo(
         () => cellsByKey(facilityCells),
         [facilityCells],
@@ -401,100 +413,153 @@ export function StayViewTimeline({
         return () => document.removeEventListener('keydown', onKeyDown);
     }, [dragging]);
 
-    const actionsFor = (rowKey: string, firstNight: string): CellAction[] =>
+    /** What a click on one empty cell would offer. An empty list means the cell takes no press. */
+    const actionsFor = (rowKey: string, date: string): CellAction[] =>
         cellActions({
             canManageReservations,
             canBlockRooms,
             rowKey,
-            date: firstNight,
+            date,
             businessDate: window.businessDate,
             today: window.today,
             taken,
         });
+    const actionsOf = (current: Pick): CellAction[] =>
+        pickActions({
+            rooms: current.rooms,
+            pick: current.nights,
+            canManageReservations,
+            canBlockRooms,
+            today: window.today,
+        });
     // The pick only fills the form or the Dialog: booking and blocking keep their own checks.
-    const runAction = (action: CellAction, room: Room, nights: NightPick) => {
+    const runAction = (action: CellAction, current: Pick) => {
         setPick(null);
 
         if (action === 'booking') {
             openBooking(
-                room,
-                nights.firstNight,
-                'timeline',
-                dayAfter(nights.lastNight),
+                current.rooms,
+                current.nights.firstNight,
+                dayAfter(current.nights.lastNight),
             );
         } else {
             onBlockRoom({
-                room,
-                date: nights.firstNight,
-                lastNight: nights.lastNight,
+                rooms: current.rooms,
+                date: current.nights.firstNight,
+                lastNight: current.nights.lastNight,
             });
         }
     };
     // With one action the release runs it at once; with two the cell menu opens on the pick.
     const finishPick = (current: Pick) => {
-        const actions = actionsFor(
-            current.nights.rowKey,
-            current.nights.firstNight,
-        );
+        const actions = actionsOf(current);
 
         if (actions.length === 1) {
-            runAction(actions[0], current.room, current.nights);
+            runAction(actions[0], current);
         } else if (actions.length > 1) {
             setPick({ ...current, released: true });
         } else {
             setPick(null);
         }
     };
-    const startPick = (
-        room: Room,
-        rowKey: string,
-        date: string,
-        left: number,
+    // Rows have fixed heights, so the row under the pointer is found by walking them from the pressed row.
+    const rowHeights = useMemo(
+        () =>
+            rows.map((row) =>
+                row.kind === 'group' ? GROUP_HEIGHT : ROW_HEIGHT,
+            ),
+        [rows, GROUP_HEIGHT, ROW_HEIGHT],
+    );
+    const pickRoomOf = (index: number): Room | null => {
+        const row = rows[index];
+
+        return row.kind === 'row' &&
+            row.room !== null &&
+            !row.facility &&
+            !('tally' in row)
+            ? row.room
+            : null;
+    };
+    /** The pick from the pressed cell to the row and column under the pointer. */
+    const pickTo = (
+        current: Omit<Pick, 'rooms' | 'nights' | 'released'>,
+        targetRow: number,
+        targetColumn: number,
     ): Pick | null => {
+        const step = targetRow < current.startRow ? -1 : 1;
+        const walked: { key: string; room: Room; index: number }[] = [];
+
+        for (
+            let index = current.startRow;
+            index !== targetRow + step;
+            index += step
+        ) {
+            const room = pickRoomOf(index);
+
+            if (room) {
+                walked.push({ key: rows[index].key, room, index });
+            }
+        }
+
         const nights = pickNights({
-            rowKey,
-            from: date,
-            to: date,
+            rowKeys: walked.map((row) => row.key),
+            from: dates[current.start],
+            to: dates[Math.min(Math.max(targetColumn, 0), dates.length - 1)],
             dates,
             taken,
             limit,
         });
 
-        return nights === null
-            ? null
-            : {
-                  room,
-                  start: dates.indexOf(date),
-                  left,
-                  nights,
-                  released: false,
-              };
+        if (nights === null) {
+            return null;
+        }
+
+        const picked = walked
+            .slice(0, nights.rowKeys.length)
+            .sort((first, second) => first.index - second.index);
+
+        return {
+            ...current,
+            rooms: picked.map((row) => row.room),
+            nights: { ...nights, rowKeys: picked.map((row) => row.key) },
+            released: false,
+        };
+    };
+    const startPick = (
+        rowIndex: number,
+        date: string,
+        corner: { left: number; top: number },
+    ): Pick | null => {
+        const start = dates.indexOf(date);
+
+        if (rowIndex < 0 || start < 0) {
+            return null;
+        }
+
+        return pickTo(
+            { startRow: rowIndex, start, ...corner },
+            rowIndex,
+            start,
+        );
     };
     const movePick = (event: PointerEvent<HTMLButtonElement>) => {
         if (pick === null || pick.released) {
             return;
         }
 
-        const offset = Math.floor((event.clientX - pick.left) / COLUMN_WIDTH);
-        const index = Math.min(
-            Math.max(pick.start + offset, 0),
-            dates.length - 1,
+        const next = pickTo(
+            pick,
+            rowIndexAt(rowHeights, pick.startRow, event.clientY - pick.top),
+            pick.start + Math.floor((event.clientX - pick.left) / COLUMN_WIDTH),
         );
-        const nights = pickNights({
-            rowKey: pick.nights.rowKey,
-            from: dates[pick.start],
-            to: dates[index],
-            dates,
-            taken,
-            limit,
-        });
 
         if (
-            nights !== null &&
-            (nights.firstNight !== pick.nights.firstNight ||
-                nights.lastNight !== pick.nights.lastNight)
+            next !== null &&
+            (next.nights.firstNight !== pick.nights.firstNight ||
+                next.nights.lastNight !== pick.nights.lastNight ||
+                next.nights.rowKeys.join() !== pick.nights.rowKeys.join())
         ) {
-            setPick({ ...pick, nights });
+            setPick(next);
         }
     };
 
@@ -716,26 +781,26 @@ export function StayViewTimeline({
                         actionsFor(row.key, column.date).length > 0 && (
                             <PickCell
                                 label={`${cellLabel(actionsFor(row.key, column.date))}, ${cellName(row.room)}, ${dayLabel(column.date)}`}
-                                onPress={(event) =>
+                                onPress={(event) => {
+                                    const box =
+                                        event.currentTarget.getBoundingClientRect();
+
                                     setPick(
                                         startPick(
-                                            row.room as Room,
-                                            row.key,
+                                            rowIndexOf.get(row.key) ?? -1,
                                             column.date,
-                                            event.currentTarget.getBoundingClientRect()
-                                                .left,
+                                            { left: box.left, top: box.top },
                                         ),
-                                    )
-                                }
+                                    );
+                                }}
                                 onMove={movePick}
                                 onRelease={() => pick && finishPick(pick)}
                                 onCancel={() => setPick(null)}
                                 onTap={() => {
                                     const tapped = startPick(
-                                        row.room as Room,
-                                        row.key,
+                                        rowIndexOf.get(row.key) ?? -1,
                                         column.date,
-                                        0,
+                                        { left: 0, top: 0 },
                                     );
 
                                     if (tapped) {
@@ -765,33 +830,28 @@ export function StayViewTimeline({
                                         style={{ left: labelWidth }}
                                     />
                                 )}
-                            {pick?.nights.rowKey === row.key && (
+                            {pick?.nights.rowKeys.includes(row.key) && (
                                 <PickOutline
                                     pick={pick}
+                                    first={pick.nights.rowKeys[0] === row.key}
                                     dates={dates}
                                     labelWidth={labelWidth}
                                     columnWidth={columnWidth}
                                 >
-                                    {pick.released && (
-                                        <PickMenu
-                                            title={pickLabel(
-                                                pick.room,
-                                                pick.nights,
-                                            )}
-                                            actions={actionsFor(
-                                                pick.nights.rowKey,
-                                                pick.nights.firstNight,
-                                            )}
-                                            onAction={(action) =>
-                                                runAction(
-                                                    action,
-                                                    pick.room,
+                                    {pick.released &&
+                                        pick.nights.rowKeys[0] === row.key && (
+                                            <PickMenu
+                                                title={pickLabel(
+                                                    pick.rooms,
                                                     pick.nights,
-                                                )
-                                            }
-                                            onClose={() => setPick(null)}
-                                        />
-                                    )}
+                                                )}
+                                                actions={actionsOf(pick)}
+                                                onAction={(action) =>
+                                                    runAction(action, pick)
+                                                }
+                                                onClose={() => setPick(null)}
+                                            />
+                                        )}
                                 </PickOutline>
                             )}
                             {dropBar?.rowKey === row.key && (
@@ -995,17 +1055,19 @@ function cellLabel(actions: CellAction[]): string {
 }
 
 /**
- * The dashed outline of picked nights. While the drag goes on it carries the pick's label; once released it holds the
- * cell menu, which shows the label as its title.
+ * The dashed outline of picked nights in one row of the pick. In the first row, while the drag goes on, it carries the
+ * pick's label; once released it holds the cell menu, which shows the label as its title.
  */
 function PickOutline({
     pick,
+    first,
     dates,
     labelWidth,
     columnWidth,
     children,
 }: {
     pick: Pick;
+    first: boolean;
     dates: string[];
     labelWidth: number;
     columnWidth: number;
@@ -1023,9 +1085,9 @@ function PickOutline({
                 width: span * columnWidth,
             }}
         >
-            {!pick.released && (
+            {first && !pick.released && (
                 <span className="absolute top-1/2 left-1 -translate-y-1/2 rounded-sm bg-background px-1 text-xs whitespace-nowrap shadow-sm">
-                    {pickLabel(pick.room, pick.nights)}
+                    {pickLabel(pick.rooms, pick.nights)}
                 </span>
             )}
             {children}

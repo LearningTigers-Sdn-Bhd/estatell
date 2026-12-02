@@ -24,8 +24,11 @@ import { placeLabel } from './stay-places';
 
 type Room = App.Data.StayView.RoomRowData;
 
-/** The room or bed and nights staff chose to block: from `date` to `lastNight`, or that night alone. */
-export type BlockCell = { room: Room; date: string; lastNight?: string };
+/**
+ * The rooms or bed and nights staff chose to block: from `date` to `lastNight`, or that night alone. Several rows are
+ * whole rooms only, because a block takes several rooms or one bed.
+ */
+export type BlockCell = { rooms: Room[]; date: string; lastNight?: string };
 
 /** The name of a cell's room or bed for a screen reader. */
 export function cellName(room: Room): string {
@@ -33,24 +36,30 @@ export function cellName(room: Room): string {
 }
 
 /**
- * Opens the booking form for a room or bed on a night. `back` names the view that opens it, and the view's own query
- * string goes along so the form can link back to it. A `departure` from nights picked by a drag goes along too;
- * without one the form takes the next day.
+ * Opens the booking form for picked rooms and beds, arriving on `date`. The form makes one line per room and one per
+ * room type of the beds. A `departure` from picked nights goes along; without one the form takes the next day. `back`
+ * names the view that opens it, and the view's own query string goes along so the form can link back to it.
  */
 export function openBooking(
-    room: Room,
+    rooms: Room[],
     date: string,
-    back: 'timeline' | 'rooms' = 'timeline',
     departure?: string,
+    back: 'timeline' | 'rooms' = 'timeline',
 ) {
+    const roomIds = rooms
+        .filter((room) => room.bedId === null)
+        .map((room) => room.roomId);
+    const bedIds = rooms.flatMap((room) =>
+        room.bedId === null ? [] : [room.bedId],
+    );
+
     router.visit(
         newMethod.url(undefined, {
             query: {
                 arrival: date,
                 ...(departure ? { departure } : {}),
-                ...(room.bedId === null
-                    ? { room: room.roomId }
-                    : { bed: room.bedId }),
+                ...(roomIds.length > 0 ? { rooms: roomIds } : {}),
+                ...(bedIds.length > 0 ? { beds: bedIds } : {}),
                 // The view keeps its date or window and filters in the address, so the form can link back to it.
                 back,
                 back_query: globalThis.location.search.replace(/^\?/, ''),
@@ -101,8 +110,8 @@ export function PickMenu({
 }
 
 /**
- * The Block room Dialog of the Timeline. The room is fixed to the cell's room, and a bed row starts on its bed. The
- * room and its beds come from the loaded rows, so opening it makes no request.
+ * The Block room Dialog of the Timeline. The rooms are fixed to the picked rooms, and a bed row starts on its bed. The
+ * rooms and their beds come from the loaded rows, so opening it makes no request.
  */
 export function BlockRoomDialog({
     cell,
@@ -119,33 +128,35 @@ export function BlockRoomDialog({
     maxNights: number;
     onClose: () => void;
 }) {
-    const blockRoom = useMemo((): App.Data.Rooms.RoomBlockRoomData | null => {
+    const blockRooms = useMemo((): App.Data.Rooms.RoomBlockRoomData[] => {
         if (cell === null) {
-            return null;
+            return [];
         }
 
-        const beds = rooms.filter(
-            (row) => row.roomId === cell.room.roomId && row.bedId !== null,
-        );
+        return cell.rooms.map((picked) => {
+            const beds = rooms.filter(
+                (row) => row.roomId === picked.roomId && row.bedId !== null,
+            );
 
-        return {
-            id: cell.room.roomId,
-            number: cell.room.roomNumber,
-            roomTypeName: cell.room.roomTypeName,
-            roomGroupId: cell.room.roomGroupId,
-            sellsBeds: cell.room.sellUnit === 'bed',
-            beds: beds.map((row) => ({
-                id: row.bedId as number,
-                roomId: row.roomId,
-                label: row.label,
-                archived: false,
-            })),
-        };
+            return {
+                id: picked.roomId,
+                number: picked.roomNumber,
+                roomTypeName: picked.roomTypeName,
+                roomGroupId: picked.roomGroupId,
+                sellsBeds: picked.sellUnit === 'bed',
+                beds: beds.map((row) => ({
+                    id: row.bedId as number,
+                    roomId: row.roomId,
+                    label: row.label,
+                    archived: false,
+                })),
+            };
+        });
     }, [cell, rooms]);
     const start: RoomBlockStart | undefined = cell
         ? {
-              roomId: cell.room.roomId,
-              bedId: cell.room.bedId,
+              roomIds: cell.rooms.map((picked) => picked.roomId),
+              bedId: cell.rooms.length === 1 ? cell.rooms[0].bedId : null,
               startsOn: cell.date,
               endsOn: cell.lastNight ?? cell.date,
           }
@@ -163,12 +174,12 @@ export function BlockRoomDialog({
                         A blocked room or bed cannot be sold for these nights.
                     </DialogDescription>
                 </DialogHeader>
-                {cell && blockRoom && (
+                {cell && blockRooms.length > 0 && (
                     <RoomBlockForm
-                        key={`${cell.room.key}|${cell.date}|${cell.lastNight ?? ''}`}
+                        key={`${cell.rooms.map((picked) => picked.key).join(',')}|${cell.date}|${cell.lastNight ?? ''}`}
                         block={null}
                         start={start}
-                        rooms={[blockRoom]}
+                        rooms={blockRooms}
                         reasons={reasons}
                         today={today}
                         maxNights={maxNights}
