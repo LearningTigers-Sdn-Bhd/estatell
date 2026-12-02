@@ -5,6 +5,8 @@ use App\Http\Controllers\UnitOwners\OwnerBookingController;
 use App\Http\Controllers\UnitOwners\OwnerCalendarController;
 use App\Http\Controllers\UnitOwners\OwnerController;
 use App\Http\Controllers\UnitOwners\OwnerLinkController;
+use App\Http\Controllers\UnitOwners\OwnerStatementController;
+use App\Http\Controllers\UnitOwners\OwnerStatementPdfController;
 use App\Http\Controllers\UnitOwners\OwnerSummaryController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,5 +27,9 @@ Route::middleware(['auth', 'verified'])->prefix('owner')->name('owner.')->group(
         Route::get('calendar', [OwnerCalendarController::class, 'show'])->name('calendar');
         Route::get('bookings', [OwnerBookingController::class, 'index'])->name('bookings');
         Route::get('summary', [OwnerSummaryController::class, 'show'])->name('summary');
+        Route::get('statements', [OwnerStatementController::class, 'index'])->name('statements');
+        Route::get('statements/{month}', [OwnerStatementController::class, 'show'])->where('month', '\d{4}-\d{2}')->name('statement');
+        Route::get('statements/{month}/pdf', [OwnerStatementPdfController::class, 'show'])
+            ->where('month', '\d{4}-\d{2}')->middleware('throttle:30,1')->name('statement.pdf');
     });
 });

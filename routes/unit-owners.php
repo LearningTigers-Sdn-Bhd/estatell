@@ -18,6 +18,9 @@ Route::prefix('settings/unit-owners')
         Route::get('/', [UnitOwnerController::class, 'index'])->name('index');
         Route::post('/', [UnitOwnerController::class, 'store'])->name('store');
         Route::put('amounts', [UnitOwnerController::class, 'amounts'])->name('amounts.update');
+        Route::put('statements', [UnitOwnerController::class, 'statements'])->name('statements.update');
+        Route::put('ota-commissions/{bookingSource}', [UnitOwnerController::class, 'otaCommission'])
+            ->whereNumber('bookingSource')->name('ota-commission.update');
 
         Route::prefix('{unitOwner}')->whereNumber('unitOwner')->group(function () {
             Route::put('/', [UnitOwnerController::class, 'update'])->name('update');
@@ -31,5 +34,6 @@ Route::prefix('settings/unit-owners')
 
             Route::post('units', [RoomOwnershipController::class, 'store'])->name('units.store');
             Route::post('units/{contract}/end', [RoomOwnershipController::class, 'end'])->whereNumber('contract')->name('units.end');
+            Route::put('units/{contract}/share', [RoomOwnershipController::class, 'share'])->whereNumber('contract')->name('units.share');
         });
     });

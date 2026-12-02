@@ -15,6 +15,7 @@ use App\Enums\UnitOwnerLoginOutcome;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UnitOwners\UnitOwnerAmountsRequest;
 use App\Http\Requests\UnitOwners\UnitOwnerRequest;
+use App\Models\BookingSource;
 use App\Models\Property;
 use App\Models\UnitOwner;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -72,6 +73,16 @@ class UnitOwnerController extends Controller
             : ['type' => 'error', 'message' => __('This unit owner could not be archived. End their ownerships first.')]);
 
         return to_route('settings.unit-owners.index', ['property' => $property]);
+    }
+
+    public function statements(Property $property): never
+    {
+        abort(501);
+    }
+
+    public function otaCommission(Property $property, BookingSource $bookingSource): never
+    {
+        abort(501);
     }
 
     public function amounts(UnitOwnerAmountsRequest $request, Property $property, SetUnitOwnerAmountsVisible $setVisibility): RedirectResponse

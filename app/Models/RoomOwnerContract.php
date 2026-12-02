@@ -19,12 +19,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $property_id
  * @property int $room_id
  * @property int $unit_owner_id
+ * @property string $owner_share_percent
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable|null $ends_on
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'room_id', 'unit_owner_id', 'starts_on', 'ends_on'])]
+#[Fillable(['property_id', 'room_id', 'unit_owner_id', 'starts_on', 'ends_on', 'owner_share_percent'])]
 class RoomOwnerContract extends Model
 {
     /** @use HasFactory<RoomOwnerContractFactory> */
@@ -36,6 +37,7 @@ class RoomOwnerContract extends Model
         return [
             'starts_on' => 'date',
             'ends_on' => 'date',
+            'owner_share_percent' => 'decimal:2',
         ];
     }
 

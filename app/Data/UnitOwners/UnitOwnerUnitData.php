@@ -17,6 +17,7 @@ class UnitOwnerUnitData extends Data
         public string $roomTypeName,
         public string $startsOn,
         public ?string $endsOn,
+        public string $sharePercent,
     ) {}
 
     public static function fromModel(RoomOwnerContract $contract): self
@@ -28,6 +29,7 @@ class UnitOwnerUnitData extends Data
             roomTypeName: $contract->room->roomType->name,
             startsOn: $contract->starts_on->toDateString(),
             endsOn: $contract->ends_on?->toDateString(),
+            sharePercent: $contract->owner_share_percent,
         );
     }
 }

@@ -78,6 +78,10 @@ class UpdateBookingSource
             }
 
             $source->name = $name;
+            if ($type !== $source->type && $type !== BookingSourceType::Ota) {
+                $source->ota_commission_percent = '0.00';
+            }
+
             $source->type = $type;
             $source->ota_channel_id = $channelId;
             $source->is_active = $active;

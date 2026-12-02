@@ -26,6 +26,11 @@ class RoomOwnershipController extends Controller
         return to_route('settings.unit-owners.index', ['property' => $property]);
     }
 
+    public function share(Property $property, UnitOwner $unitOwner, RoomOwnerContract $contract): never
+    {
+        abort(501);
+    }
+
     public function end(EndRoomOwnerContractRequest $request, Property $property, UnitOwner $unitOwner, RoomOwnerContract $contract, EndRoomOwnerContract $end): RedirectResponse
     {
         abort_unless($contract->property_id === $property->id, 404);
