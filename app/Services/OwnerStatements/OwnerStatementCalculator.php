@@ -2,23 +2,101 @@
 
 namespace App\Services\OwnerStatements;
 
+use App\Enums\BookingSourceType;
 use App\Enums\OwnerRevenueBase;
+use App\Models\PropertySetting;
 use App\Services\UnitOwners\UnitOwnerScope;
+use Brick\Math\BigDecimal;
+use Brick\Math\BigInteger;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\JoinClause;
 
 class OwnerStatementCalculator
 {
+    public function __construct(private readonly CostAllocator $costAllocator = new CostAllocator) {}
+
     public function statement(UnitOwnerScope $scope, CarbonImmutable $month): OwnerStatementFigures
     {
+        $month = $month->startOfMonth();
+        $lastDay = $month->addMonth()->subDay();
+        $propertyId = $scope->propertyId();
+        $base = PropertySetting::query()->where('property_id', $propertyId)->value('owner_revenue_base')
+            ?? OwnerRevenueBase::BeforeOta;
+
+        $contracts = $scope->contracts();
+        $windows = [];
+        foreach ($contracts as $contract) {
+            $from = max($month, $contract->starts_on->shiftTimezone($month->getTimezone()));
+            $to = min($lastDay, $contract->ends_on?->shiftTimezone($month->getTimezone()) ?? $lastDay);
+            if ($from <= $to) {
+                $windows[$contract->id] = [
+                    'from' => $from,
+                    'to' => $to,
+                    'roomId' => $contract->room_id,
+                    'heldDays' => (int) $from->diffInDays($to) + 1,
+                ];
+            }
+        }
+
+        $booked = $windows === [] ? [] : $this->booked($scope, $month, $lastDay, $base, array_keys($windows));
+        $costsByOwnership = $this->costAllocator->allocate($propertyId, $month, $windows);
+        $lines = [];
+        $totalRevenue = $totalCosts = $totalOwner = BigInteger::zero();
+
+        foreach ($contracts as $contract) {
+            $window = $windows[$contract->id] ?? null;
+            if ($window === null) {
+                continue;
+            }
+
+            $booking = $booked[$contract->id] ?? null;
+            $revenue = BigDecimal::of((string) ($booking->revenue ?? '0'))
+                ->toScale(2, RoundingMode::HalfUp)->getUnscaledValue();
+            $costs = [];
+            $costsTotal = BigInteger::zero();
+            foreach ($costsByOwnership[$contract->id] ?? [] as $cost) {
+                $costsTotal = $costsTotal->plus($cost['cents']);
+                $costs[] = [
+                    'name' => $cost['name'],
+                    'category' => $cost['category'],
+                    'amount' => self::money($cost['cents']),
+                ];
+            }
+
+            $net = $revenue->minus($costsTotal);
+            $shareBasisPoints = BigDecimal::of($contract->owner_share_percent)->getUnscaledValue();
+            $ownerAmount = $net->multipliedBy($shareBasisPoints)->dividedBy(10_000, RoundingMode::HalfUp);
+
+            $lines[] = new OwnerStatementLineFigures(
+                room: $contract->room,
+                ownedFrom: $window['from'],
+                ownedTo: $window['to'],
+                nights: (int) ($booking->nights ?? 0),
+                revenue: self::money($revenue),
+                costs: $costs,
+                costsTotal: self::money($costsTotal),
+                net: self::money($net),
+                sharePercent: $contract->owner_share_percent,
+                ownerAmount: self::money($ownerAmount),
+                ownershipId: $contract->id,
+            );
+            $totalRevenue = $totalRevenue->plus($revenue);
+            $totalCosts = $totalCosts->plus($costsTotal);
+            $totalOwner = $totalOwner->plus($ownerAmount);
+        }
+
+        $totalNet = $totalRevenue->minus($totalCosts);
+
         return new OwnerStatementFigures(
-            month: $month->startOfMonth(),
-            revenueBase: OwnerRevenueBase::BeforeOta,
-            lines: [],
-            revenue: '0.00',
-            costs: '0.00',
-            net: '0.00',
-            ownerAmount: '0.00',
-            operatorAmount: '0.00',
+            month: $month,
+            revenueBase: $base,
+            lines: $lines,
+            revenue: self::money($totalRevenue),
+            costs: self::money($totalCosts),
+            net: self::money($totalNet),
+            ownerAmount: self::money($totalOwner),
+            operatorAmount: self::money($totalNet->minus($totalOwner)),
         );
     }
 
@@ -33,5 +111,41 @@ class OwnerStatementCalculator
         }
 
         return $forecast;
+    }
+
+    /**
+     * @param  list<int>  $ownershipIds
+     * @return array<int, object{nights: int, revenue: string}>
+     */
+    private function booked(UnitOwnerScope $scope, CarbonImmutable $month, CarbonImmutable $lastDay, OwnerRevenueBase $base, array $ownershipIds): array
+    {
+        $propertyId = $scope->propertyId();
+        $nights = $scope->nights()
+            ->whereIntegerInRaw('room_owner_contracts.id', $ownershipIds)
+            ->whereBetween('unit_nights.date', [$month->toDateString(), $lastDay->toDateString()])
+            ->select('room_owner_contracts.id as ownership_id')
+            ->selectRaw('count(*) as nights')
+            ->groupBy('room_owner_contracts.id');
+
+        if ($base === OwnerRevenueBase::AfterOta) {
+            $nights->leftJoin('reservations', fn (JoinClause $join) => $join
+                ->on('reservations.id', '=', 'reservation_units.reservation_id')
+                ->where('reservations.property_id', $propertyId))
+                ->leftJoin('booking_sources', fn (JoinClause $join) => $join
+                    ->on('booking_sources.id', '=', 'reservations.booking_source_id')
+                    ->where('booking_sources.property_id', $propertyId)
+                    ->where('booking_sources.type', BookingSourceType::Ota->value))
+                ->selectRaw('sum(unit_nights.amount * (1 - coalesce(booking_sources.ota_commission_percent, 0) * 0.01)) as revenue');
+        } else {
+            $nights->selectRaw('sum(unit_nights.amount) as revenue');
+        }
+
+        /** @var array<int, object{nights: int, revenue: string}> */
+        return $nights->get()->keyBy('ownership_id')->all();
+    }
+
+    private static function money(BigInteger $cents): string
+    {
+        return (string) BigDecimal::ofUnscaledValue($cents, 2);
     }
 }
