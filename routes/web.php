@@ -93,6 +93,7 @@ Route::prefix('p/{property:code}')->where(['property' => '[A-Za-z]{2}[0-9]{4,}']
         require __DIR__.'/reports.php';
         require __DIR__.'/pos.php';
         require __DIR__.'/reservations.php';
+        require __DIR__.'/unit-owners.php';
     });
 });
 
@@ -105,6 +106,7 @@ require __DIR__.'/staff.php';
 require __DIR__.'/admin.php';
 require __DIR__.'/partner.php';
 require __DIR__.'/portal.php';
+require __DIR__.'/owner.php';
 require __DIR__.'/guest.php';
 require __DIR__.'/concierge.php';
 require __DIR__.'/receipt.php';

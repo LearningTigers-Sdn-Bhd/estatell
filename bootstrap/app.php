@@ -30,6 +30,8 @@ use App\Http\Middleware\EnsurePropertyAccess;
 use App\Http\Middleware\EnsurePropertyIsLive;
 use App\Http\Middleware\EnsureTransfersAreActive;
 use App\Http\Middleware\EnsureTransportationIsActive;
+use App\Http\Middleware\EnsureUnitOwnerAccess;
+use App\Http\Middleware\EnsureUnitOwnersAreActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogoutDeactivatedUsers;
@@ -107,6 +109,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'onboarding.activity' => TrackOnboardingActivity::class,
             'onboarding.only' => EnsureOnboarding::class,
             'portal' => EnsurePortalAccess::class,
+            'unit-owners' => EnsureUnitOwnersAreActive::class,
+            'unit-owner' => EnsureUnitOwnerAccess::class,
             'property.access' => EnsurePropertyAccess::class,
             'verified' => EnsureEmailIsVerified::class,
         ]);

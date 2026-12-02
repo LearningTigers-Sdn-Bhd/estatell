@@ -45,6 +45,7 @@ use App\Enums\SignInResult;
 use App\Enums\SignInSessionStatus;
 use App\Enums\Tone;
 use App\Enums\TransportMode;
+use App\Enums\UnitOwnerLinkStatus;
 use App\Enums\UnitStatus;
 use App\Enums\WebhookDeliveryStatus;
 use Spatie\LaravelData\Data;
@@ -268,6 +269,11 @@ class BadgeData extends Data
     }
 
     public static function fromReservationStatus(ReservationStatus $status): self
+    {
+        return new self($status->value, $status->label(), $status->tone());
+    }
+
+    public static function fromUnitOwnerLinkStatus(UnitOwnerLinkStatus $status): self
     {
         return new self($status->value, $status->label(), $status->tone());
     }
