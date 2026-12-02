@@ -8,6 +8,8 @@ import { cellActions, takenNights } from './bookable-cell';
 import { BlockBar } from './block-bar';
 import { EmptyCell } from './cell-actions';
 import type { BlockCell } from './cell-actions';
+import { cellValues, headingTotals } from './cell-values';
+import type { CellValue } from './cell-values';
 import { DayUseBar } from './day-use-bar';
 import { rowOnNight, rowTakesDrop } from './drop-target';
 import { FacilityDayCell, FacilityLabel } from './facility-row';
@@ -18,7 +20,9 @@ import {
     facilityCellView,
 } from './facility-rows';
 import { filterStays } from './filter-stays';
-import { buildRows, toggleCollapsed } from './group-rows';
+import { foldedHeadings, foldRows, NO_FOLDS, toggleFold } from './fold-rows';
+import type { Folds } from './fold-rows';
+import { buildRows } from './group-rows';
 import { InventoryFooterCell, InventoryFooterLabel } from './inventory-footer';
 import {
     NightlyRateCell,
@@ -41,7 +45,14 @@ import {
     projectBars,
     stayBarInputs,
 } from './project-bars';
-import { GroupLabel, LaneLabel, RoomLabel } from './room-row';
+import {
+    BedOnlyLabel,
+    CountCell,
+    FoldLabel,
+    GroupLabel,
+    LaneLabel,
+    RoomLabel,
+} from './room-row';
 import { placeLabel } from './stay-places';
 import { StayBar } from './stay-bar';
 import { summarizeInventory } from './summarize-inventory';
@@ -89,6 +100,9 @@ export function StayViewTimeline({
     facilityCells,
     filters,
     showRates,
+    cellValue = 'bars',
+    folds,
+    onFoldsChange,
     rateChoice,
     currency,
     canViewReservations,
@@ -116,6 +130,11 @@ export function StayViewTimeline({
     facilityCells: App.Data.Facilities.FacilityDayCellData[];
     filters: Filters;
     showRates: boolean;
+    /** What a folded row shows. Bars folds only dorms. */
+    cellValue?: CellValue;
+    /** Which headings and rows are folded, when the page saves them. Left out, the grid keeps them itself. */
+    folds?: Folds;
+    onFoldsChange?: (folds: Folds) => void;
     rateChoice: RateChoice;
     currency: App.Data.Property.CurrencyData | null;
     canViewReservations: boolean;
@@ -142,7 +161,11 @@ export function StayViewTimeline({
         groupHeight: GROUP_HEIGHT,
     } = SIZES[density];
     const COLUMN_WIDTH = columnWidth ?? SIZES[density].columnWidth;
-    const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+    const [ownFolds, setOwnFolds] = useState<Folds>(NO_FOLDS);
+    const activeFolds = folds ?? ownFolds;
+    const changeFolds = onFoldsChange ?? setOwnFolds;
+    const toggle = (key: string) => changeFolds(toggleFold(activeFolds, key));
+    const numbers = cellValue !== 'bars';
     const [hoveredReservation, setHoveredReservation] = useState<number | null>(
         null,
     );
@@ -179,25 +202,44 @@ export function StayViewTimeline({
         () => unassignedLanes(visible.stays, rooms),
         [visible.stays, rooms],
     );
-    // The Activities and Facilities sections come after the rooms, above the sticky Available footer.
-    const rows = useMemo(
+    // The Activities and Facilities sections come after the rooms, above the sticky Available footer. Every heading
+    // open first, for the heading totals and to know which headings Collapse all folds.
+    const unfolded = useMemo(
         () => [
             ...buildRows(
                 visible.rooms,
                 filters.groupBy,
-                collapsed,
+                new Set(),
                 unassigned.lanes,
             ),
-            ...buildFacilityRows(facilities, collapsed),
+            ...buildFacilityRows(facilities, new Set()),
         ],
-        [
-            visible.rooms,
-            filters.groupBy,
-            collapsed,
-            unassigned.lanes,
-            facilities,
-        ],
+        [visible.rooms, filters.groupBy, unassigned.lanes, facilities],
     );
+    const rows = useMemo(() => {
+        const folded = foldedHeadings(unfolded, activeFolds);
+
+        return foldRows(
+            [
+                ...buildRows(
+                    visible.rooms,
+                    filters.groupBy,
+                    folded,
+                    unassigned.lanes,
+                ),
+                ...buildFacilityRows(facilities, folded),
+            ],
+            { numbers, folds: activeFolds },
+        );
+    }, [
+        unfolded,
+        activeFolds,
+        visible.rooms,
+        filters.groupBy,
+        unassigned.lanes,
+        facilities,
+        numbers,
+    ]);
     const facilityCellMap = useMemo(
         () => cellsByKey(facilityCells),
         [facilityCells],
@@ -255,6 +297,34 @@ export function StayViewTimeline({
                 ).map((day) => [day.date, day]),
             ),
         [visible.rooms, visible.stays, blocks, dates],
+    );
+
+    const dateIndex = useMemo(
+        () => new Map(dates.map((date, index) => [date, index])),
+        [dates],
+    );
+    const counts = useMemo(
+        () =>
+            cellValues({
+                rooms: visible.rooms,
+                stays: visible.stays,
+                blocks,
+                facilities,
+                facilityCells,
+                dates,
+            }),
+        [
+            visible.rooms,
+            visible.stays,
+            blocks,
+            facilities,
+            facilityCells,
+            dates,
+        ],
+    );
+    const totals = useMemo(
+        () => (numbers ? headingTotals(unfolded, counts, dates) : new Map()),
+        [numbers, unfolded, counts, dates],
     );
 
     const taken = useMemo(
@@ -393,6 +463,7 @@ export function StayViewTimeline({
                 ref={gridRef}
                 fill
                 stickyGroups
+                animateRows
                 aria-label="Timeline View"
                 className="rounded-none border-x-0"
                 labelWidth={LABEL_WIDTH}
@@ -400,18 +471,26 @@ export function StayViewTimeline({
                 groupHeight={GROUP_HEIGHT}
                 footerHeight={64}
                 rows={rows}
+                rowClassName={(row) =>
+                    row.kind === 'row' && row.sameUnitBelow
+                        ? 'border-dashed'
+                        : undefined
+                }
                 columns={columns}
                 rowHeight={ROW_HEIGHT}
                 renderLabel={(row) =>
                     row.kind === 'group' ? (
-                        <GroupLabel
-                            row={row}
-                            onToggle={(key) =>
-                                setCollapsed((current) =>
-                                    toggleCollapsed(current, key),
-                                )
-                            }
+                        <GroupLabel row={row} onToggle={toggle} />
+                    ) : 'tally' in row ? (
+                        <FoldLabel fold={row.tally} onToggle={toggle} />
+                    ) : row.fold ? (
+                        <FoldLabel
+                            fold={row.fold}
+                            room={row.room ?? undefined}
+                            onToggle={toggle}
                         />
+                    ) : row.bedOnly && row.room ? (
+                        <BedOnlyLabel room={row.room} />
                     ) : row.facility ? (
                         <FacilityLabel facility={row.facility} />
                     ) : row.room === null ? (
@@ -421,7 +500,14 @@ export function StayViewTimeline({
                     )
                 }
                 renderCell={(row, column) =>
-                    row.kind === 'row' && row.facility ? (
+                    'tally' in row ? (
+                        <CountCell
+                            night={counts
+                                .get(row.tally.unitKey)
+                                ?.at(dateIndex.get(column.date) ?? -1)}
+                            value={cellValue}
+                        />
+                    ) : row.kind === 'row' && row.facility ? (
                         <FacilityDayCell
                             facility={row.facility}
                             date={column.date}
@@ -467,7 +553,8 @@ export function StayViewTimeline({
                 }
                 renderRowOverlay={(row, { labelWidth, columnWidth }) =>
                     row.kind === 'row' &&
-                    !row.facility && (
+                    !row.facility &&
+                    !('tally' in row) && (
                         <>
                             {drag?.targets &&
                                 drag.shift === 0 &&
@@ -575,15 +662,54 @@ export function StayViewTimeline({
                         : undefined
                 }
                 renderGroupCell={
-                    priceInGroups
-                        ? (row, column) =>
-                              row.kind === 'group' && row.roomTypeId !== null
-                                  ? priceCell(
-                                        row.roomTypeId,
-                                        row.title,
-                                        column.date,
-                                    )
-                                  : null
+                    numbers || priceInGroups
+                        ? (row, column) => {
+                              const price =
+                                  priceInGroups &&
+                                  row.kind === 'group' &&
+                                  row.roomTypeId !== null
+                                      ? priceCell(
+                                            row.roomTypeId,
+                                            row.title,
+                                            column.date,
+                                        )
+                                      : null;
+                              const total =
+                                  numbers && row.kind === 'group'
+                                      ? totals
+                                            .get(row.groupKey)
+                                            ?.at(
+                                                dateIndex.get(column.date) ??
+                                                    -1,
+                                            )
+                                      : undefined;
+
+                              if (!total) {
+                                  return price;
+                              }
+
+                              // The heading total on top, with the price under it when both show.
+                              return price ? (
+                                  <div className="flex h-full flex-col">
+                                      <div className="min-h-0 flex-1">
+                                          <CountCell
+                                              night={total}
+                                              value={cellValue}
+                                              strong
+                                          />
+                                      </div>
+                                      <div className="min-h-0 flex-1 text-xs">
+                                          {price}
+                                      </div>
+                                  </div>
+                              ) : (
+                                  <CountCell
+                                      night={total}
+                                      value={cellValue}
+                                      strong
+                                  />
+                              );
+                          }
                         : undefined
                 }
                 renderFooterLabel={() => <InventoryFooterLabel />}

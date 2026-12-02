@@ -7,6 +7,7 @@ import type { TimelineBookingCell } from '@/components/pms/facilities/timeline-b
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
 import { BlockRoomDialog } from '@/components/pms/stay-view/cell-actions';
 import type { BlockCell } from '@/components/pms/stay-view/cell-actions';
+import { NO_FOLDS } from '@/components/pms/stay-view/fold-rows';
 import { StayPeekSheet } from '@/components/pms/stay-view/stay-peek-sheet';
 import {
     StayViewFilterRow,
@@ -142,6 +143,18 @@ export default function Timeline({
                                     filters={filters}
                                     onFiltersChange={setFilters}
                                     groupingOptions={groupingOptions}
+                                    cellValue={preferences.cellValue}
+                                    onCellValueChange={(cellValue) =>
+                                        updatePreferences({
+                                            cellValue,
+                                            folds: NO_FOLDS,
+                                        })
+                                    }
+                                    onFoldAll={(all) =>
+                                        updatePreferences({
+                                            folds: { all, flipped: [] },
+                                        })
+                                    }
                                     showRates={preferences.showRates}
                                     onShowRatesChange={(showRates) =>
                                         updatePreferences({ showRates })
@@ -200,6 +213,11 @@ export default function Timeline({
                             facilityCells={facilityCells}
                             filters={filters}
                             showRates={preferences.showRates}
+                            cellValue={preferences.cellValue}
+                            folds={preferences.folds}
+                            onFoldsChange={(folds) =>
+                                updatePreferences({ folds })
+                            }
                             rateChoice={preferences.rateChoice}
                             currency={currency}
                             canViewReservations={canViewReservations}

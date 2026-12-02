@@ -32,6 +32,8 @@ type Props<Row extends GridRow> = {
     rows: Row[];
     columns: DateColumn[];
     renderLabel: (row: Row) => ReactNode;
+    /** Extra classes for a row, for example a dashed line between the beds of one dorm. */
+    rowClassName?: (row: Row) => string | undefined;
     renderCell: (row: Row, column: DateColumn) => ReactNode;
     /** Content for the top-left corner, above the labels, in the date header. */
     renderCorner?: () => ReactNode;
@@ -72,6 +74,11 @@ type Props<Row extends GridRow> = {
      * layout). The grid then does not measure the window.
      */
     fill?: boolean;
+    /**
+     * Slide the rows to their new place and fade in the rows that appear when rows are added or removed, for example
+     * when a heading or row folds. Scrolling never animates.
+     */
+    animateRows?: boolean;
 };
 
 /**
@@ -87,6 +94,7 @@ export function DateGrid<Row extends GridRow>({
     renderCell,
     renderCorner,
     renderGroupCell,
+    rowClassName,
     renderFooterLabel,
     renderFooterCell,
     footerHeight = 44,
@@ -103,8 +111,26 @@ export function DateGrid<Row extends GridRow>({
     headerHeight = 48,
     bottomGap = 16,
     fill = false,
+    animateRows = false,
 }: Props<Row>) {
     const scrollRef = useRef<HTMLDivElement>(null);
+    // The rows that were not there before the last change of rows, kept from render to render. Set while rendering, so
+    // a new row has its fade from its first frame.
+    const [shown, setShown] = useState<{
+        rows: Row[];
+        entering: ReadonlySet<string>;
+    }>({ rows, entering: new Set() });
+
+    if (animateRows && shown.rows !== rows) {
+        const before = new Set(shown.rows.map((row) => row.key));
+
+        setShown({
+            rows,
+            entering: new Set(
+                rows.flatMap((row) => (before.has(row.key) ? [] : [row.key])),
+            ),
+        });
+    }
     const maxHeight = useViewportFit(scrollRef, {
         bottomGap,
         enabled: !fill,
@@ -382,6 +408,12 @@ export function DateGrid<Row extends GridRow>({
                             className={cn(
                                 'absolute left-0 border-b border-grid-line',
                                 isGroup && 'bg-grid-group',
+                                rowClassName?.(row),
+                                animateRows &&
+                                    'transition-[top] duration-200 ease-out motion-reduce:transition-none',
+                                animateRows &&
+                                    shown.entering.has(row.key) &&
+                                    'animate-in duration-200 fade-in-0 motion-reduce:animate-none',
                             )}
                             style={{
                                 top:

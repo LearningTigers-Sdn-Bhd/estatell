@@ -62,7 +62,7 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 
 ### Timeline settings
 
-> **Built** (decided 2026-12-02), except **Cell value** and **Collapse all / Expand all**, which come with [Cell values](#cell-values).
+> **Built** (decided 2026-12-02).
 
 The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid looks, never which rooms show, so nothing in it is a filter. Every setting is remembered in the browser (`estatell:stay-view:timeline`, `useStayViewPreferences`), never in the URL. Blocked storage falls back to the defaults. Group by is the exception: it keeps its own key and its `group_by` URL value, shared with the Room View (`useStayViewGrouping`).
 
@@ -80,7 +80,7 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 │                                     │
 │ Show activities & facilities [●  ]  │
 │                                     │
-│ Collapse all rows · Expand all rows │
+│ [Collapse all]  [Expand all]        │
 └─────────────────────────────────────┘
 ```
 
@@ -91,14 +91,14 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 | **Show rates**                   | Switch                        | On         | Moved from the Filters sheet. Shows or hides the rate row                       |
 | **Rate plan**                    | The property's rate plans     | First plan | Moved from the Filters sheet. Shows only while Show rates is on                 |
 | **Show activities & facilities** | Switch                        | On         | Moved from the Filters sheet. Shows only when the Facilities feature is on      |
-| **Collapse all / Expand all**    | Two links                     | —          | Folds or opens every row and heading. See [Collapsible rows](#collapsible-rows) |
+| **Collapse all / Expand all**    | Two buttons                   | —          | Folds or opens every row and heading. See [Collapsible rows](#collapsible-rows) |
 
 - The Sheet makes no request. Changes apply as they are made.
 - These are per browser, not per user. A per-user setting on the server is out of scope for now.
 
 ## Cell values
 
-> **Planned** (decided 2026-12-02). Checked against the Sandbay Resort local data.
+> **Built** (decided 2026-12-02). Checked against the Sandbay Resort local data.
 
 **Cell value** decides what a folded row shows in its date cells.
 
@@ -108,14 +108,14 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 | **Occupancy**    | What is used on that night           |
 | **Availability** | What is still free on that night     |
 
-| Row                        | (n) after the name | Occupancy                              | Availability                                 |
-| -------------------------- | ------------------ | -------------------------------------- | -------------------------------------------- |
-| Room sold by room          | 1                  | 1 when a stay holds the night, else 0  | 1 when free, else 0                          |
-| Dorm (room sold by bed)    | Beds               | Beds a stay holds                      | Beds with no stay and no block               |
-| Activity                   | How many           | The most Confirmed seats at one time   | How many − Occupancy                         |
-| Facility                   | How many           | The most Confirmed items at one time   | How many − Occupancy. ∞ when there is no cap |
-| Room type or group heading | Rooms or beds      | Sum of its room and dorm rows          | Sum of its room and dorm rows                |
-| Activities or Facilities   | Row count          | No total: the capacities do not add up | No total                                     |
+| Row                        | (n) after the name | Occupancy                              | Availability                   |
+| -------------------------- | ------------------ | -------------------------------------- | ------------------------------ |
+| Room sold by room          | 1                  | 1 when a stay holds the night, else 0  | 1 when free, else 0            |
+| Dorm (room sold by bed)    | Beds               | Beds a stay holds                      | Beds with no stay and no block |
+| Activity                   | How many           | The most Confirmed seats at one time   | How many − Occupancy           |
+| Facility                   | How many           | The most Confirmed items at one time   | How many − Occupancy           |
+| Room type or group heading | Rooms or beds      | Sum of its room and dorm rows          | Sum of its room and dorm rows  |
+| Activities or Facilities   | Row count          | No total: the capacities do not add up | No total                       |
 
 - **A room counts as a room, not as guests.** A room with 2 guests of 4 is sold, so it shows 1 used and 0 free. (Sandbay: room 101 on Fri 27 Nov has 2 guests.)
 - **Activities and facilities use the busiest time**, the number the facility cell already shows (see [Facilities section](../33-facilities/05-timeline-and-report.md#facilities-section-on-the-timeline-view)). Only Confirmed bookings count. So Occupancy + Availability is always How many. (Sandbay: Meeting Room on Mon 23 Nov has 3 bookings, two of them at 07:00, so 2 used and 3 free.)
@@ -123,7 +123,8 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 - **Blocks.** A row blocked on a night shows `–` there, in both modes. A block is never counted as used, and a blocked bed is not free. A dorm with some beds blocked shows its numbers for the other beds.
 - Units with no room (the Unassigned lane) are not counted in any row or heading. The footer still counts them, as before.
 - A heading shows its total only when Cell value is Occupancy or Availability, and also while it is folded. With Bars it shows its name and row count, as before.
-- The numbers come from the loaded `stays`, `blocks`, `rooms`, `facilities` and `facilityCells` in the browser (`cellValues()`, a pure function, unit tested). No new prop and no request.
+- The numbers come from the loaded `stays`, `blocks`, `rooms`, `facilities` and `facilityCells` in the browser (`cellValues()` and `headingTotals()`, pure functions, unit tested). They use the rooms and stays the filters leave on screen, like the footer. No new prop and no request.
+- With Group by Room type and Show rates on, a room type heading shows its total on top and the price under it.
 - Weekend and today shading, past columns and the rate row do not change.
 
 ```
@@ -135,8 +136,8 @@ Occupancy, Group by Room type (Sandbay local data)
 ▾ Water Villa         (4)  │ 0 │ 0 │ 1 │ 1 │ 0 │ 0 │ 0 │ 0 │ 1 │ 1 │
   › V1               (1)   │ 0 │ 0 │ 1 │ 1 │ 0 │ 0 │ 0 │ 0 │ 1 │ 1 │
 ▾ Aquapolis Dorm (36 beds) │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │
-  ⌄ 600              (6)   │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │  open: count row on top
-      Bed A … F            │   bars, as with Bars                  │
+  ⌄ 600 (6)          A     │   bars of bed A on the same row       │  open: bars, no numbers
+                     B … F │   bars, one short row per bed         │
 ▾ Activities          (5)  │                                       │  no total
   › Public onsen     (25)  │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 0 │ 1 │ 0 │
 ▾ Facilities          (4)  │                                       │
@@ -147,9 +148,23 @@ With Availability the same V1 row reads `1 1 0 0 1 1 1 1 0 0` and Meeting Room `
 
 ### Collapsible rows
 
-- With Occupancy or Availability, every room, dorm, activity and facility row starts folded (`›`) and shows its number. Opening it (`⌄`) keeps the number row on top and shows the bars under it: the room's stay and block bars, a dorm's bed rows, or the facility cell as today.
-- With Bars, a dorm row can still fold its beds. A folded dorm shows the beds used per night. A room sold by room has nothing to fold.
-- Which rows are open is remembered in the browser with the other settings. **Collapse all** and **Expand all** in Settings fold or open every row and heading.
+- With Occupancy or Availability, every room, dorm, activity and facility row starts folded (`›`) and shows its number. Opening it (`⌄`) shows the bars on the same row, in place of the numbers: the room's stay and block bars, or the facility cell as today. The name is not repeated on a second row.
+- An open room keeps its housekeeping and do-not-disturb icons in the label.
+- An open dorm puts its first bed on its own row, with the bed name on the right of the label. Each other bed gets a row with only its bed name, and a dashed line separates the beds of one dorm.
+- With Bars, a dorm can still fold its beds, open by default. A folded dorm shows the beds used per night. A room sold by room has nothing to fold.
+- Headings keep their totals while their rows are open.
+- Folding or opening a row or heading is animated (200 ms): the rows below slide to their new place and new rows fade in (`DateGrid` `animateRows`). Scrolling never animates, and reduced motion turns it off.
+
+```
+Folded                          Open
+› 101 (1)        │ 1 │ 1 │      ⌄ 101 (1)        🧹 │ [Ali …    ] │
+  Garden Room                     Garden Room
+› 600 (6)        │ 2 │ 2 │      ⌄ 600 (6)      A 🧹 │ [Tan …    ] │
+  Aquapolis Dorm                  Aquapolis Dorm    ┊- - - - - - -┊
+                                               B ✓ │ [Lee …    ] │
+```
+
+- Which rows are open is remembered in the browser with the other settings. **Collapse all** and **Expand all** in Settings fold or open every row and heading. Changing Cell value starts again from the defaults. The rows come from `foldRows()` in `fold-rows.ts`, unit tested.
 - Drag and drop works only on open rows, because a folded row has no bars.
 - Room group and Room type are multi-select comboboxes with a room count on each item; Status lists the housekeeping statuses. The choices, Group by and search are written to the URL without a request.
 - Group by sets the row or card headers only. Filters decide which rooms appear.
@@ -362,8 +377,9 @@ resources/js/
     └── stay-view/
         ├── stay-view-toolbar.tsx           shared by both views
         ├── stay-view-filters.tsx           the filter fields; a Sheet on the Room View, the filter row on the Timeline
-        ├── stay-view-settings.tsx          the Timeline Settings sheet (planned)
-        ├── cell-values.ts                  Occupancy and Availability per row and heading, tested (planned)
+        ├── stay-view-settings.tsx          the Timeline Settings sheet
+        ├── cell-values.ts                  Occupancy and Availability per row and heading, tested
+        ├── fold-rows.ts                    count rows, folded rows and headings, tested
         ├── stay-view-url.ts                window and filter query, tested
         ├── group-rows.ts                   rows by Group by, tested
         ├── nightly-rate.ts                 rate plan choice and prices by room type, tested
@@ -436,7 +452,7 @@ Other permissions decide what the Sheets and cards show: `rooms.block` (Block ro
 ## Tests
 
 - Pest: `StayViewQuery` returns correct segments for moves, groups and bed stays; query count is fixed and does not grow with the number of stays; version hash changes after an Action; props exclude data the user may not see; a user without `front-desk.view` gets 403.
-- Browser unit tests (`vp test`) for `projectBars()`, `filterStays()`, `summarizeInventory()` and `cellValues()` (room, dorm with a blocked bed, facility busiest time, heading totals, unassigned left out).
+- Browser unit tests (`vp test`) for `projectBars()`, `filterStays()`, `summarizeInventory()`, `cellValues()` (room, dorm with a blocked bed, facility busiest time, heading totals, unassigned left out) and `foldRows()` (folded by default with numbers, dorm folding with Bars, Collapse all and Expand all).
 
 ## Out of scope for now
 

@@ -1,4 +1,7 @@
 import { useCallback, useState } from 'react';
+import type { CellValue } from './cell-values';
+import { NO_FOLDS } from './fold-rows';
+import type { Folds } from './fold-rows';
 import type { RateChoice } from './nightly-rate';
 
 const KEY = 'estatell:stay-view:timeline';
@@ -9,6 +12,10 @@ type Preferences = {
     showFacilities: boolean;
     /** Whether the filter row under the toolbar is open. */
     filtersOpen: boolean;
+    /** What a folded row shows: bars, or the used or free count each night. */
+    cellValue: CellValue;
+    /** Which headings and rows are folded. */
+    folds: Folds;
 };
 
 const DEFAULTS: Preferences = {
@@ -16,6 +23,8 @@ const DEFAULTS: Preferences = {
     rateChoice: { ratePlanId: null },
     showFacilities: true,
     filtersOpen: false,
+    cellValue: 'bars',
+    folds: NO_FOLDS,
 };
 
 function read(): Preferences {
@@ -32,7 +41,7 @@ function read(): Preferences {
 
 /**
  * What the Timeline View remembers in this browser: whether the rates show, which rate plan, whether the
- * Facilities section shows, and whether the filter row is open.
+ * Facilities section shows, whether the filter row is open, the Cell value and which rows are folded.
  * Storage can be blocked, so a failed read or write falls back to the defaults.
  */
 export function useStayViewPreferences() {
