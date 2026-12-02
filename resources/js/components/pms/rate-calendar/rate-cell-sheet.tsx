@@ -1,4 +1,6 @@
+import { AlertCircleIcon } from 'lucide-react';
 import { useState } from 'react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -24,6 +26,7 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import {
     adultCounts,
@@ -48,6 +51,17 @@ export type EditingCell = {
     target: CellTarget;
     /** The values already staged for this date, if any. */
     staged: CellFormValues | undefined;
+};
+
+/**
+ * Save now instead of staging: the sheet stays open while the save runs, and shows the server's refusals. The
+ * Timeline uses it, one night at a time.
+ */
+export type SaveNow = {
+    processing: boolean;
+    errors: string[];
+    /** Shown under Save, for example that the change also goes to the OTAs. */
+    note?: string;
 };
 
 const PRICE_LABELS: Record<
@@ -137,10 +151,12 @@ function CellForm({
     editing,
     currency,
     onApply,
+    saveNow,
 }: {
     editing: EditingCell;
     currency: string;
     onApply: (change: PendingChange) => void;
+    saveNow?: SaveNow;
 }) {
     const { roomType, plan, cell, target, staged } = editing;
     const isDayUse = plan.pricingBasis === 'day_use';
@@ -395,16 +411,36 @@ function CellForm({
                 </FieldSet>
             </FieldGroup>
             <SheetFooter>
+                {saveNow && saveNow.errors.length > 0 && (
+                    <Alert variant="destructive">
+                        <AlertCircleIcon />
+                        <AlertDescription>
+                            {saveNow.errors.map((message) => (
+                                <p key={message}>{message}</p>
+                            ))}
+                        </AlertDescription>
+                    </Alert>
+                )}
                 <SheetClose render={<Button type="button" variant="outline" />}>
                     Cancel
                 </SheetClose>
                 <Button
                     type="submit"
-                    disabled={(!dirty && staged === undefined) || !!problem}
+                    disabled={
+                        (!dirty && staged === undefined) ||
+                        !!problem ||
+                        saveNow?.processing
+                    }
                     focusableWhenDisabled
                 >
-                    Apply
+                    {saveNow?.processing && <Spinner />}
+                    {saveNow ? 'Save' : 'Apply'}
                 </Button>
+                {saveNow?.note && (
+                    <p className="text-center text-xs text-muted-foreground">
+                        {saveNow.note}
+                    </p>
+                )}
             </SheetFooter>
         </form>
     );
@@ -412,18 +448,24 @@ function CellForm({
 
 /**
  * The editor for one date of one plan, opened from a cell of the rate calendar. Apply stages the edit on the
- * calendar, which saves all staged edits together.
+ * calendar, which saves all staged edits together. With `saveNow`, Save saves this one date at once.
  */
 export function RateCellSheet({
     editing,
     currency,
     onApply,
     onClose,
+    saveNow,
+    footnote,
 }: {
     editing: EditingCell | null;
     currency: string;
     onApply: (change: PendingChange) => void;
     onClose: () => void;
+    /** Save straight away, without staging. The caller closes the sheet when the save succeeds. */
+    saveNow?: SaveNow;
+    /** Shown under the description, for example a link to the rate calendar. */
+    footnote?: React.ReactNode;
 }) {
     return (
         <Sheet
@@ -438,18 +480,25 @@ export function RateCellSheet({
                             : 'Edit rate'}
                     </SheetTitle>
                     <SheetDescription>
-                        {editing ? longDate(editing.target.date) : ''}. Apply
-                        keeps the change on the calendar until you save.
+                        {editing ? longDate(editing.target.date) : ''}.{' '}
+                        {saveNow
+                            ? 'Save changes this night straight away.'
+                            : 'Apply keeps the change on the calendar until you save.'}
                     </SheetDescription>
+                    {footnote}
                 </SheetHeader>
                 {editing && (
                     <CellForm
                         key={`${editing.plan.id}-${editing.roomType.id}-${editing.target.date}`}
                         editing={editing}
                         currency={currency}
+                        saveNow={saveNow}
                         onApply={(change) => {
                             onApply(change);
-                            onClose();
+
+                            if (!saveNow) {
+                                onClose();
+                            }
                         }}
                     />
                 )}

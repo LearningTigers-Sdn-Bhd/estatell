@@ -4,6 +4,7 @@ namespace App\Data\Rates;
 
 use App\Enums\PackageUnit;
 use App\Enums\PricingBasis;
+use App\Enums\RateDerivation;
 use App\Models\RatePlan;
 use Spatie\LaravelData\Data;
 
@@ -11,7 +12,9 @@ use Spatie\LaravelData\Data;
 class RateCalendarPlanData extends Data
 {
     /**
+     * @param  int|null  $followsId  The parent plan when this plan is derived.
      * @param  string|null  $followsName  The parent plan name when this plan is derived.
+     * @param  string|null  $derivationValue  Signed: a negative value lowers the parent's price.
      * @param  list<RateCalendarInclusionData>  $inclusions  What the plan includes, in the order of the Inclusions tab.
      * @param  list<RateCalendarCellData>  $cells
      */
@@ -20,7 +23,10 @@ class RateCalendarPlanData extends Data
         public string $name,
         public PricingBasis $pricingBasis,
         public bool $derived,
+        public ?int $followsId,
         public ?string $followsName,
+        public ?RateDerivation $derivation,
+        public ?string $derivationValue,
         public ?int $fixedNights,
         public ?PackageUnit $packageUnit,
         public array $inclusions,
@@ -39,7 +45,10 @@ class RateCalendarPlanData extends Data
             name: $ratePlan->name,
             pricingBasis: $ratePlan->pricing_basis,
             derived: $ratePlan->parent_rate_plan_id !== null,
+            followsId: $ratePlan->parent_rate_plan_id,
             followsName: $ratePlan->parent?->name,
+            derivation: $ratePlan->derivation,
+            derivationValue: $ratePlan->derivation_value,
             fixedNights: $ratePlan->fixed_nights,
             packageUnit: $ratePlan->package_unit,
             inclusions: array_values($ratePlan->inclusions->map(RateCalendarInclusionData::fromModel(...))->all()),

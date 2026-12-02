@@ -7,6 +7,8 @@ import type { FacilityDayCell } from '@/components/pms/facilities/facility-day-s
 import { TimelineBookFacility } from '@/components/pms/facilities/timeline-book-facility';
 import type { TimelineBookingCell } from '@/components/pms/facilities/timeline-book-facility';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
+import { RateNightSheet } from '@/components/pms/rate-calendar/rate-night-sheet';
+import type { RateNight } from '@/components/pms/rate-calendar/rate-night-sheet';
 import { BlockRoomDialog } from '@/components/pms/stay-view/cell-actions';
 import type { BlockCell } from '@/components/pms/stay-view/cell-actions';
 import { NO_FOLDS } from '@/components/pms/stay-view/fold-rows';
@@ -64,6 +66,8 @@ export default function Timeline({
     canOverrideRestrictions,
     canWaiveFees,
     canBlockRooms,
+    canEditRates,
+    ratesReachChannels,
     canViewReports,
     canViewSessionGuests,
     blockReasons,
@@ -92,6 +96,9 @@ export default function Timeline({
     canOverrideRestrictions: boolean;
     canWaiveFees: boolean;
     canBlockRooms: boolean;
+    canEditRates: boolean;
+    /** The property is on a channel manager, so a rate saved here also goes to the OTAs. */
+    ratesReachChannels: boolean;
     /** `reports.view`: the day Sheet links to the Facility bookings report. */
     canViewReports: boolean;
     /** `reservations.view` or `events.view`: the cell menu offers View sessions. */
@@ -107,6 +114,7 @@ export default function Timeline({
         null,
     );
     const [dayCell, setDayCell] = useState<FacilityDayCell | null>(null);
+    const [rateNight, setRateNight] = useState<RateNight | null>(null);
     const [preferences, updatePreferences] = useStayViewPreferences();
     const bookFacility =
         canBookFacility && (canViewReservations || canViewEvents)
@@ -219,6 +227,15 @@ export default function Timeline({
                                             rateChoice: { ratePlanId: planId },
                                         })
                                     }
+                                    editRates={preferences.editRates}
+                                    onEditRatesChange={
+                                        canEditRates
+                                            ? (editRates) =>
+                                                  updatePreferences({
+                                                      editRates,
+                                                  })
+                                            : undefined
+                                    }
                                     showFacilities={preferences.showFacilities}
                                     onShowFacilitiesChange={
                                         facilities === null
@@ -290,6 +307,16 @@ export default function Timeline({
                             canBlockRooms={canBlockRooms}
                             onOpenStay={setPeekUnitId}
                             onBlockRoom={setBlockCell}
+                            onEditRate={
+                                canEditRates && preferences.editRates
+                                    ? setRateNight
+                                    : undefined
+                            }
+                            onRatePlanChange={(planId) =>
+                                updatePreferences({
+                                    rateChoice: { ratePlanId: planId },
+                                })
+                            }
                         />
                     </div>
                     <StayPeekSheet
@@ -317,6 +344,13 @@ export default function Timeline({
                         canViewEvents={canViewEvents}
                         canManageEvents={canManageEvents}
                         currency={currency}
+                    />
+                    <RateNightSheet
+                        target={rateNight}
+                        currency={currency?.code ?? ''}
+                        reload={['rates']}
+                        onChannelManager={ratesReachChannels}
+                        onClose={() => setRateNight(null)}
                     />
                     <BlockRoomDialog
                         cell={blockCell}

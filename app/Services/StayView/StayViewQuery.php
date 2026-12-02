@@ -185,6 +185,11 @@ class StayViewQuery
                     roomTypeName: $group['roomType']->name,
                     ratePlanId: $plan->id,
                     ratePlanName: $plan->name,
+                    derived: $plan->derived,
+                    followsId: $plan->followsId,
+                    followsName: $plan->followsName,
+                    derivation: $plan->derivation,
+                    derivationValue: $plan->derivationValue,
                     days: array_map(DateRateData::fromCell(...), $plan->cells),
                 );
             }

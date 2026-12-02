@@ -10,6 +10,8 @@ const KEY = 'estatell:stay-view:timeline';
 type Preferences = {
     showRates: boolean;
     rateChoice: RateChoice;
+    /** Whether a click on a price opens its edit sheet. Off by default; needs `rates.manage`. */
+    editRates: boolean;
     showFacilities: boolean;
     /** Whether the filter row under the toolbar is open. */
     filtersOpen: boolean;
@@ -26,6 +28,7 @@ type Preferences = {
 const DEFAULTS: Preferences = {
     showRates: true,
     rateChoice: { ratePlanId: null },
+    editRates: false,
     showFacilities: true,
     filtersOpen: false,
     cellValue: 'bars',
@@ -47,7 +50,7 @@ function read(): Preferences {
 }
 
 /**
- * What the Timeline View remembers in this browser: whether the rates show, which rate plan, whether the
+ * What the Timeline View remembers in this browser: whether the rates show, which rate plan, whether prices can be edited, whether the
  * Facilities section shows, whether the filter row is open, the Cell value, which rows are folded, the layout and
  * whether the room status shows.
  * Storage can be blocked, so a failed read or write falls back to the defaults.

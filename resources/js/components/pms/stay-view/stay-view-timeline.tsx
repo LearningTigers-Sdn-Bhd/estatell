@@ -37,6 +37,7 @@ import {
     NightlyRateCell,
     NightlyRateHoverCard,
     NightlyRateLabel,
+    RatePlanMenu,
 } from './nightly-rate-row';
 import {
     planChoices,
@@ -155,6 +156,8 @@ export function StayViewTimeline({
     canBlockRooms,
     onOpenStay,
     onBlockRoom,
+    onEditRate,
+    onRatePlanChange,
     density = 'default',
     showRoomStatus = true,
     renderAfterDates,
@@ -197,6 +200,14 @@ export function StayViewTimeline({
     canBlockRooms: boolean;
     onOpenStay: (unitId: number) => void;
     onBlockRoom: (cell: BlockCell) => void;
+    /** Opens the edit sheet of a price in the rate row. Left out when prices cannot be edited. */
+    onEditRate?: (night: {
+        ratePlanId: number;
+        roomTypeId: number;
+        date: string;
+    }) => void;
+    /** Picks the rate plan the prices come from, from the menu in the date header's corner. */
+    onRatePlanChange?: (ratePlanId: number) => void;
     /** Compact rows and narrow nights, to see a month at once. */
     density?: keyof typeof SIZES;
     /** Whether room rows show their housekeeping and do-not-disturb icons. */
@@ -601,6 +612,25 @@ export function StayViewTimeline({
             plans={plansOnDate(rates, roomTypeId, date)}
             chosenPlanId={choice.ratePlanId}
             currency={currency}
+            onEdit={
+                // Only a room type the plan sells has a price to set.
+                onEditRate &&
+                choice.ratePlanId !== null &&
+                pricesByType.has(roomTypeId)
+                    ? () =>
+                          onEditRate({
+                              ratePlanId: choice.ratePlanId as number,
+                              roomTypeId,
+                              date,
+                          })
+                    : undefined
+            }
+            onEditPlan={
+                onEditRate
+                    ? (ratePlanId) =>
+                          onEditRate({ ratePlanId, roomTypeId, date })
+                    : undefined
+            }
         >
             <NightlyRateCell
                 day={pricesByType.get(roomTypeId)?.get(date)}
@@ -689,6 +719,9 @@ export function StayViewTimeline({
         hasRates && !priceInGroups && shownTypes.size === 1
             ? visible.rooms[0]
             : null;
+    const showsPrices = priceInGroups || pinnedType !== null;
+    // Rates are on, but the rooms on screen are of several room types, so no price is right for all of them.
+    const ratesHint = hasRates && !priceInGroups && shownTypes.size > 1;
 
     return (
         <DndContext
@@ -977,6 +1010,25 @@ export function StayViewTimeline({
                                 ))}
                         </>
                     )
+                }
+                renderCorner={
+                    (showsPrices || ratesHint) &&
+                    onRatePlanChange &&
+                    choice.ratePlanId !== null
+                        ? () => (
+                              <RatePlanMenu
+                                  plans={planChoices(rates)}
+                                  ratePlanId={choice.ratePlanId}
+                                  currencyCode={currency?.code ?? null}
+                                  onRatePlanChange={onRatePlanChange}
+                                  disabledReason={
+                                      ratesHint
+                                          ? 'Several room types are on screen, so no one price fits. Group by Room type to see and edit rates.'
+                                          : undefined
+                                  }
+                              />
+                          )
+                        : undefined
                 }
                 pinnedHeight={48}
                 renderPinnedLabel={

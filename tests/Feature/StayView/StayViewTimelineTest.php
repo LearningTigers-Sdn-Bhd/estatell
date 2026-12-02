@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\ChannelPropertyStatus;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\RateDerivation;
 use App\Models\BusinessDate;
+use App\Models\ChannelProperty;
 use App\Models\PropertySetting;
 use App\Models\Rate;
 use App\Models\RatePlan;
@@ -99,6 +102,7 @@ test('the rate row lists the nightly plans in order and leaves out package and d
         ->assertInertia(fn (Assert $page) => $page
             ->has('rates', 2)
             ->where('rates.0.ratePlanName', 'Walk-in')
+            ->where('rates.0.derived', false)
             ->where('rates.0.roomTypeName', 'Deluxe')
             ->where('rates.0.days.0', ['date' => '2026-10-14', 'amount' => '240.00', 'closed' => false])
             ->where('rates.0.days.1', ['date' => '2026-10-15', 'amount' => '280.00', 'closed' => true])
@@ -155,6 +159,56 @@ test('the timeline carries the block room props, and canBlockRooms needs rooms.b
         ->get(route('front-desk.timeline', $property->code))
         ->assertInertia(fn (Assert $page) => $page->where('canBlockRooms', false));
 });
+
+test('canEditRates needs rates.manage', function () {
+    [$owner, $property] = timelineSetup();
+    $viewer = User::factory()->for($property)->withPermissions(['front-desk.view', 'rates.view'])->create();
+
+    $this->actingAs($owner)
+        ->get(route('front-desk.timeline', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('canEditRates', true));
+
+    $this->actingAs($viewer)
+        ->get(route('front-desk.timeline', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('canEditRates', false));
+});
+
+test('the rate row marks a derived plan and what it follows', function () {
+    [$owner, $property] = timelineSetup();
+    $roomType = RoomType::factory()->for($property)->create();
+    $parent = RatePlan::factory()->for($property)->create(['position' => 1]);
+    $derived = RatePlan::factory()->for($property)->create(['position' => 2, 'parent_rate_plan_id' => $parent->id, 'derivation' => RateDerivation::Amount, 'derivation_value' => '10']);
+    $parent->roomTypes()->attach($roomType);
+    $derived->roomTypes()->attach($roomType);
+
+    $this->actingAs($owner)
+        ->get(route('front-desk.timeline', $property->code))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('rates.0.derived', false)
+            ->where('rates.0.followsId', null)
+            ->where('rates.1.derived', true)
+            ->where('rates.1.followsId', $parent->id)
+            ->where('rates.1.followsName', $parent->name)
+            ->where('rates.1.derivation', 'amount')
+            ->where('rates.1.derivationValue', '10.00'));
+});
+
+test('ratesReachChannels is true only on a synced or paused channel manager', function (?ChannelPropertyStatus $status, bool $expected) {
+    [$owner, $property] = timelineSetup();
+
+    if ($status !== null) {
+        ChannelProperty::factory()->for($property)->create(['status' => $status]);
+    }
+
+    $this->actingAs($owner)
+        ->get(route('front-desk.timeline', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('ratesReachChannels', $expected));
+})->with([
+    'no channel manager' => [null, false],
+    'synced' => [ChannelPropertyStatus::Synced, true],
+    'paused' => [ChannelPropertyStatus::Paused, true],
+    'error' => [ChannelPropertyStatus::Error, false],
+]);
 
 test('block notes go only to staff with rooms.block', function () {
     [$owner, $property] = timelineSetup();

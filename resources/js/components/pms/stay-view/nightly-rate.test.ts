@@ -5,6 +5,7 @@ import {
     pricesByRoomType,
     resolveChoice,
 } from './nightly-rate';
+import { followsText } from './nightly-rate-row';
 
 const row = (
     roomTypeId: number,
@@ -15,6 +16,11 @@ const row = (
     roomTypeName: `Type ${roomTypeId}`,
     ratePlanId,
     ratePlanName: `Plan ${ratePlanId}`,
+    derived: false,
+    followsId: null,
+    followsName: null,
+    derivation: null,
+    derivationValue: null,
     days,
 });
 
@@ -66,4 +72,55 @@ test('lists every plan of a room type on a date, with a price or none', () => {
     expect(plans[0].day?.amount).toBe('240.00');
     expect(plans[1].day).toBeUndefined();
     expect(plansOnDate(rates, 9, '2026-10-14')).toEqual([]);
+});
+
+test('plansOnDate tells what a derived plan follows and its price that night', () => {
+    const rates = [
+        row(1, 10, [{ date: '2026-10-14', amount: '350.00', closed: false }]),
+        {
+            ...row(1, 11, [
+                { date: '2026-10-14', amount: '315.00', closed: false },
+            ]),
+            derived: true,
+            followsId: 10,
+            followsName: 'Plan 10',
+            derivation: 'percent' as const,
+            derivationValue: '-10.00',
+        },
+    ];
+
+    const [parent, derived] = plansOnDate(rates, 1, '2026-10-14');
+
+    expect(parent.follows).toBeNull();
+    expect(derived.follows).toEqual({
+        name: 'Plan 10',
+        amount: '350.00',
+        derivation: 'percent',
+        value: '-10.00',
+    });
+    expect(plansOnDate(rates, 1, '2026-10-15')[1].follows?.amount).toBeNull();
+});
+
+test('followsText names the followed plan, its price and the change', () => {
+    const currency = {
+        code: 'MYR',
+        decimals: 2,
+    } as App.Data.Property.CurrencyData;
+    const follows = {
+        name: 'Half Board',
+        amount: '350.00',
+        derivation: 'percent' as const,
+        value: '-10.00',
+    };
+
+    expect(followsText(follows, currency)).toBe('Follows Half Board: 350 −10%');
+    expect(
+        followsText(
+            { ...follows, derivation: 'amount', value: '20.00' },
+            currency,
+        ),
+    ).toBe('Follows Half Board: 350 +20');
+    expect(followsText({ ...follows, amount: null }, currency)).toBe(
+        'Follows Half Board −10%',
+    );
 });

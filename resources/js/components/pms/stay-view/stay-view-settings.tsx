@@ -40,7 +40,7 @@ const LAYOUT_ICONS: Record<TimelineLayout, LucideIcon> = {
 };
 
 /**
- * The Timeline's Settings button and Sheet: Layout, Show room status, Show rates with Prices from (the rate plan) in the same card, Show activities & facilities, and Collapse all / Expand all.
+ * The Timeline's Settings button and Sheet: Layout, Show room status, Show rates with Prices from (the rate plan) and Edit rates in the same card, Show activities & facilities, and Collapse all / Expand all.
  * They change how the grid looks, never which rooms show, so none is a filter. Changes apply as they are made and make
  * no request and are saved in this browser. Group by and Cell value are menus in the toolbar (`view-menus.tsx`).
  * See docs/18-front-desk/03-stay-view.md#timeline-settings.
@@ -55,6 +55,8 @@ export function StayViewSettings({
     planOptions,
     ratePlanId,
     onRatePlanChange,
+    editRates,
+    onEditRatesChange,
     showFacilities,
     onShowFacilitiesChange,
     onFoldAll,
@@ -69,6 +71,9 @@ export function StayViewSettings({
     planOptions: Option[];
     ratePlanId: string;
     onRatePlanChange: (ratePlanId: number) => void;
+    editRates: boolean;
+    /** Left out without `rates.manage`, so the switch does not show. */
+    onEditRatesChange?: (edit: boolean) => void;
     showFacilities: boolean;
     /** Left out when the Facilities feature is off, so the switch does not show. */
     onShowFacilitiesChange?: (show: boolean) => void;
@@ -174,6 +179,27 @@ export function StayViewSettings({
                                         onRatePlanChange(Number(value))
                                     }
                                 />
+                                {onEditRatesChange && (
+                                    <Field
+                                        orientation="horizontal"
+                                        className="pt-2"
+                                    >
+                                        <FieldContent>
+                                            <FieldLabel htmlFor="stay-view-edit-rates">
+                                                Edit rates
+                                            </FieldLabel>
+                                            <FieldDescription>
+                                                Click a price to change it and
+                                                its restrictions.
+                                            </FieldDescription>
+                                        </FieldContent>
+                                        <Switch
+                                            id="stay-view-edit-rates"
+                                            checked={editRates}
+                                            onCheckedChange={onEditRatesChange}
+                                        />
+                                    </Field>
+                                )}
                             </div>
                         )}
                     </div>

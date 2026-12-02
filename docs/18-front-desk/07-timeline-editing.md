@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Change stays straight from the [Timeline View](03-stay-view.md#timeline-view-screen): drag a bar to another room, drag its edges to change dates, and click an empty cell or [drag along empty cells](#pick-nights) to book or block one or more nights. Every write goes through the Actions the reservation page already uses, so the rules and refusals are the same.
+Change stays straight from the [Timeline View](03-stay-view.md#timeline-view-screen): drag a bar to another room, drag its edges to change dates, click an empty cell or [drag along empty cells](#pick-nights) to book or block one or more nights, and [change a rate](#rate-editing) (planned). Every write goes through the Actions the reservation page or the rate calendar already uses, so the rules and refusals are the same.
 
 ## Gestures
 
@@ -14,6 +14,7 @@ Change stays straight from the [Timeline View](03-stay-view.md#timeline-view-scr
 | Drag the right edge                           | Confirmed and Checked-in | `reservations.units.dates-preview`, then `ChangeUnitDates` (`ExtendStay` when later)         |
 | Drag the left edge                            | Confirmed only           | `reservations.units.dates-preview`, then `ChangeUnitDates`                                   |
 | Drag a bar sideways or diagonally             | Confirmed only           | `reservations.units.move-stay-preview`, then `reservations.units.move-stay` (`MoveUnitStay`) |
+| Click a price in the rate row (planned)       | —                        | `RateCellSheet`, then `rates.calendar.changes`. See [Rate editing](#rate-editing)            |
 
 - A drag changes the room or the dates, never both, except the sideways and diagonal drag of a Confirmed unit.
 - **A Confirmed bar drags free in both directions.** The whole columns the pointer moved since the drag began are the date shift: arrival and departure move by the same number of days. The row under the pointer is the room or bed.
@@ -260,6 +261,104 @@ Several blocks (`bulkUnblockPlan()`): each is unblocked whole, from today. Start
 - These are the routes the [Room blocks page](../05-rooms/04-room-blocks-and-statuses.md#ui) uses (`front-desk.room-blocks.update`, `.end`, `.destroy`, `.bulk-end`, `.bulk-cancel`). Each redirects back with a toast, which reloads the grid; a refusal is that toast.
 - Splitting a block in two, and trimming the nights of several blocks at once, are out of scope for now.
 
+## Rate editing
+
+> **Built** (decided 2026-12-02). Asked for by a new client: "Able to change room rates from timeline view. Currently, can view only."
+
+Staff with `rates.manage` can change a price and its restrictions by clicking it in the [rate row](03-stay-view.md#timeline-view-screen). It is the rate calendar's edit sheet, saving one night at once. Bulk changes stay in the rate calendar's Bulk edit.
+
+### Who can edit
+
+| Rule                  | Detail                                                                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Permission            | `rates.manage`. The page gets `canEditRates`. Without it the rate row is read-only, as today, and the switch below is hidden                        |
+| **Edit rates** switch | In the [Settings sheet](03-stay-view.md#timeline-settings), inside the Show rates card. Off by default. Remembered in the browser, per staff member |
+| Server                | The save route keeps its own `rates.manage` check. The switch only shows or hides the pencil                                                        |
+
+Some clients do not want rates changed from the Timeline, so it is off until a staff member turns it on.
+
+### Which prices
+
+- One plan at a time: the **Prices from** plan. While prices show, the corner of the date header holds a plan menu (`RatePlanMenu`): an outline button in the grid's colours, `Prices from: Room Only ▾`, like the toolbar's **Group by** menu. The menu's label reads "Prices from · MYR". Staff can switch plan without opening Settings. It is one menu for all room type headings, so the headings keep their own labels. The menu and Settings change the same preference. Everyone sees it, not only `rates.manage`.
+- Prices show only where they show today:
+
+| Group by                                    | Rate row                                                                                                                                                          | Editable            |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Room type                                   | Each heading. With Occupancy or Availability, total over price                                                                                                    | Yes, the price only |
+| Room group or None, one room type on screen | One "Nightly rate" row under the date header                                                                                                                      | Yes                 |
+| Room group or None, several room types      | No rate row. The plan menu is disabled, and its tooltip reads "Several room types are on screen, so no one price fits. Group by Room type to see and edit rates." | No                  |
+
+- A folded heading keeps its prices, and they stay editable.
+- A "–" price can be clicked too, so a night with no price can be priced, as in the rate calendar.
+- Package and day use plans are not on the Timeline, so they are not edited here.
+
+```
+│[Prices from: Room Only ▾]│ Fri 12│ Sat 13│  ← plan menu in the corner
+├ Deluxe ⌄ ──────────┼───────┼───────┼───────┤
+│                    │ RM240 │ RM280✎│ RM280 │  ← ✎ on hover, Edit rates on
+│ 201 Deluxe  ●      │▐ Ahmad Faris ███████▌ │
+```
+
+### Any plan from the hover card
+
+Hovering a price shows every plan of that room type for the night (`NightlyRateHoverCard`). With Edit rates on and `rates.manage`, each plan in the card is a button (`onEditPlan`) that opens the sheet for that plan, same room type and night. So staff can edit any plan without switching **Prices from**.
+
+```
+┌ Garden Room ─────────────────────┐
+│ Wed, Dec 2 · MYR                 │
+│ Room Only (Current)     200      │  ← Current badge: the plan the row shows
+│ Bed & Breakfast         240   ✎  │  ← soft grey row and ✎ on hover; click opens its sheet
+│ Half Board −10% 🔗      315      │  ← derived: price read-only in the sheet
+│ ──────────────────────────────── │
+│ Click a plan to edit its rate.   │
+└──────────────────────────────────┘
+```
+
+- 🔗 marks a derived plan (`RatePriceRowData.derived`): its price follows another plan, so the sheet changes only its restrictions.
+- Hovering a derived plan's row shows a tooltip such as "Follows Half Board: 350 −10%": the followed plan, its price that night, and the change (`followsText()`, unit tested). The rate row sends `followsId`, `followsName`, `derivation` and `derivationValue` (from `RateCalendarPlanData`). The followed plan's price is left out when it does not sell that room type.
+- Without the switch or the permission, the card stays read-only.
+- A hover card opens on pointer hover only. On a tablet or by keyboard, the cell itself still opens the **Prices from** plan.
+
+### The sheet
+
+Clicking a price, or focusing it and pressing Enter, opens `RateNightSheet` (`components/pms/rate-calendar/`). It is `RateCellSheet` from the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md#the-rate-calendar) in its **save now** mode (`saveNow`). The page composes it, because `stay-view/` must not import `rate-calendar/`.
+
+```
+┌ Edit rate ─────────────────── ✕ ┐
+│ Deluxe · Room Only              │
+│ Saturday, 13 June 2026          │
+│                                 │
+│ Price                           │
+│ Room price  [ RM 280.00       ] │
+│                                 │
+│ Restrictions                    │
+│ [ ] Stop sell                   │
+│ [ ] Closed to arrival           │
+│ [ ] Closed to departure         │
+│ Min stay [ 1 ]  Max stay [    ] │
+│                                 │
+│ Open in rate calendar ↗         │
+├─────────────────────────────────┤
+│              [Cancel] [ Save ]  │
+└─────────────────────────────────┘
+```
+
+- The fields are the rate calendar's: price by pricing basis, prices by adult count, and the restrictions.
+- A derived plan shows its calculated price read-only, and only its restrictions change, as in the rate calendar.
+- **Save** sends one change to `rates.calendar.changes`, the route the rate calendar uses, with `only: ['rates']`. It redirects back, the toast reads "Saved 1 change.", the sheet closes and the rate row reloads. The bars do not reload.
+- There is no staging and no save bar on the Timeline.
+- A refusal keeps the sheet open and lists the server's messages above the buttons.
+- **Open in rate calendar** links to `rates.calendar` on that date.
+- On a property with a channel manager (synced or paused), a note under **Save** reads "A plan linked to your channel manager also updates on your OTAs within a minute." The page gets `ratesReachChannels` (`ChannelAriWindow::isOnChannelManager()`, only with `canEditRates`). The save has no staging, so the note warns that a mistake goes out.
+
+### Data
+
+- The rate row's `rates` prop stays small: a price per room type, plan and night.
+- The sheet's data (`RateCalendarCellData`, with the room type's `baseOccupancy` and `maxAdults` and the plan) is read when the sheet opens, for that one plan, room type and night. This keeps the page payload in its [budget](03-stay-view.md#budgets).
+- The read is `rates.calendar.night` (`GET /rates/calendar/night/{ratePlan}?date=`, `rates.manage`, scoped to the property). It returns `RateCalendarService::forPlan()` for that one date (`RatePlanSavedPricesData`), so the numbers match the rate calendar. `editingFromNight()` in `rate-night.ts` (unit tested) picks the room type and cell. A plan that no longer sells the room type closes the sheet with a toast.
+- Only a room type the chosen plan sells has a clickable price. A "–" for a room type the plan does not sell stays plain.
+- The save fires the same rate event as the rate calendar, so the channel manager gets the change in the same way: one `RatesChanged` for that night, one outbox line, and a flush 10–30 seconds later. Mapped derived plans of the edited plan go too.
+
 ## Window edge
 
 A bar or edge stops at the edge of the loaded window. There is no auto-scroll, because other windows load with a visit. For a longer change, move the window first or use Change dates on the reservation page.
@@ -316,5 +415,6 @@ UnitActionPreview::moveStay()                  the read-only preview (UnitMoveSt
 5. Sideways and diagonal drag.
 6. Pick nights with a drag in the normal cursor.
 7. Unblock from a block bar.
+8. Edit a rate from the rate row (planned).
 
 The no-fee rule before arrival lands first, on its own, because it also changes Change dates on the reservation page.
