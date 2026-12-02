@@ -317,12 +317,6 @@ export default function Timeline({
                                     rateChoice: { ratePlanId: planId },
                                 })
                             }
-                            onGroupByRoomType={() =>
-                                setFilters({
-                                    ...filters,
-                                    groupBy: 'room_type',
-                                })
-                            }
                         />
                     </div>
                     <StayPeekSheet

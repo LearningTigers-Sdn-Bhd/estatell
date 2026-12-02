@@ -279,22 +279,21 @@ Some clients do not want rates changed from the Timeline, so it is off until a s
 
 ### Which prices
 
-- One plan at a time: the **Prices from** plan. While prices show, the corner of the date header holds a plan menu (`RatePlanMenu`): "Prices from · MYR" over `Room Only ▾`, so staff can switch plan without opening Settings. It is one menu for all room type headings, so the headings keep their own labels. The menu and Settings change the same preference. Everyone sees it, not only `rates.manage`.
+- One plan at a time: the **Prices from** plan. While prices show, the corner of the date header holds a plan menu (`RatePlanMenu`): an outline button in the grid's colours, `Prices from: Room Only ▾`, like the toolbar's **Group by** menu. The menu's label reads "Prices from · MYR". Staff can switch plan without opening Settings. It is one menu for all room type headings, so the headings keep their own labels. The menu and Settings change the same preference. Everyone sees it, not only `rates.manage`.
 - Prices show only where they show today:
 
-| Group by                                    | Rate row                                                                                                                       | Editable            |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| Room type                                   | Each heading. With Occupancy or Availability, total over price                                                                 | Yes, the price only |
-| Room group or None, one room type on screen | One "Nightly rate" row under the date header                                                                                   | Yes                 |
-| Room group or None, several room types      | A hint in the pinned row (`NightlyRateHint`): "Group by Room type to see and edit rates." with a **Group by Room type** button | No                  |
+| Group by                                    | Rate row                                                                                                                                                          | Editable            |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Room type                                   | Each heading. With Occupancy or Availability, total over price                                                                                                    | Yes, the price only |
+| Room group or None, one room type on screen | One "Nightly rate" row under the date header                                                                                                                      | Yes                 |
+| Room group or None, several room types      | No rate row. The plan menu is disabled, and its tooltip reads "Several room types are on screen, so no one price fits. Group by Room type to see and edit rates." | No                  |
 
 - A folded heading keeps its prices, and they stay editable.
 - A "–" price can be clicked too, so a night with no price can be priced, as in the rate calendar.
 - Package and day use plans are not on the Timeline, so they are not edited here.
 
 ```
-│ PRICES FROM · MYR  │ Fri 12│ Sat 13│ Sun 14│
-│ Room Only ▾        │       │       │       │  ← plan menu in the corner
+│[Prices from: Room Only ▾]│ Fri 12│ Sat 13│  ← plan menu in the corner
 ├ Deluxe ⌄ ──────────┼───────┼───────┼───────┤
 │                    │ RM240 │ RM280✎│ RM280 │  ← ✎ on hover, Edit rates on
 │ 201 Deluxe  ●      │▐ Ahmad Faris ███████▌ │

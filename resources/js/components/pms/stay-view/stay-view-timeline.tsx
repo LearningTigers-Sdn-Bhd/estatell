@@ -35,7 +35,6 @@ import { buildRows } from './group-rows';
 import { InventoryFooterCell, InventoryFooterLabel } from './inventory-footer';
 import {
     NightlyRateCell,
-    NightlyRateHint,
     NightlyRateHoverCard,
     NightlyRateLabel,
     RatePlanMenu,
@@ -159,7 +158,6 @@ export function StayViewTimeline({
     onBlockRoom,
     onEditRate,
     onRatePlanChange,
-    onGroupByRoomType,
     density = 'default',
     showRoomStatus = true,
     renderAfterDates,
@@ -210,8 +208,6 @@ export function StayViewTimeline({
     }) => void;
     /** Picks the rate plan the prices come from, from the menu in the date header's corner. */
     onRatePlanChange?: (ratePlanId: number) => void;
-    /** Switches Group by to Room type, from the hint shown while several room types are on screen. */
-    onGroupByRoomType?: () => void;
     /** Compact rows and narrow nights, to see a month at once. */
     density?: keyof typeof SIZES;
     /** Whether room rows show their housekeeping and do-not-disturb icons. */
@@ -1016,13 +1012,18 @@ export function StayViewTimeline({
                     )
                 }
                 renderCorner={
-                    showsPrices && onRatePlanChange
+                    (showsPrices || ratesHint) && onRatePlanChange
                         ? () => (
                               <RatePlanMenu
                                   plans={planChoices(rates)}
                                   ratePlanId={choice.ratePlanId}
                                   currencyCode={currency?.code ?? null}
                                   onRatePlanChange={onRatePlanChange}
+                                  disabledReason={
+                                      ratesHint
+                                          ? 'Several room types are on screen, so no one price fits. Group by Room type to see and edit rates.'
+                                          : undefined
+                                  }
                               />
                           )
                         : undefined
@@ -1037,13 +1038,7 @@ export function StayViewTimeline({
                                   planName={planName}
                               />
                           )
-                        : ratesHint
-                          ? () => (
-                                <NightlyRateHint
-                                    onGroupByRoomType={onGroupByRoomType}
-                                />
-                            )
-                          : undefined
+                        : undefined
                 }
                 renderPinnedCell={
                     pinnedType
@@ -1053,9 +1048,7 @@ export function StayViewTimeline({
                                   pinnedType.roomTypeName,
                                   column.date,
                               )
-                        : ratesHint
-                          ? () => null
-                          : undefined
+                        : undefined
                 }
                 renderGroupCell={
                     numbers || priceInGroups
