@@ -29,17 +29,17 @@ beforeEach(function () {
 
 test('the timeline view', function () {
     $page = $this->open(route('front-desk.timeline', $this->property), height: 1100)
-        ->waitForText('Available / Occupancy')
+        ->waitForText('Private')
         ->wait(1);
 
     $this->shoot($page, 'timeline',
-        badges: ['Filters', 'Room group', 'Nur Izzati binti Azman', 'Sabah Teachers Union · Huang Jing', 'Maintenance', 'Available / Occupancy'],
+        badges: ['Filters', 'Room group', 'Nur Izzati binti Azman', 'Sabah Teachers Union · Huang Jing', 'Maintenance', 'Private'],
     );
 });
 
 test('the hover card of a stay', function () {
     $page = $this->open(route('front-desk.timeline', $this->property), height: 1100)
-        ->waitForText('Available / Occupancy')
+        ->waitForText('Private')
         ->hover('button[aria-label^="Nur Izzati"]')
         ->wait(1.5);
 
@@ -48,7 +48,7 @@ test('the hover card of a stay', function () {
 
 test('the hover card of a day use', function () {
     $page = $this->open(route('front-desk.timeline', $this->property), height: 1100)
-        ->waitForText('Available / Occupancy')
+        ->waitForText('Private')
         ->hover('[aria-label^="Day use"]')
         ->wait(1.5);
 
@@ -57,7 +57,7 @@ test('the hover card of a day use', function () {
 
 test('the peek sheet', function () {
     $page = $this->open(route('front-desk.timeline', $this->property), height: 1100)
-        ->waitForText('Available / Occupancy')
+        ->waitForText('Private')
         ->click('button[aria-label^="Huang Jing"]')
         ->waitForText('Open group booking')
         ->wait(1.5);
@@ -67,7 +67,7 @@ test('the peek sheet', function () {
 
 test('the filters sheet', function () {
     $page = $this->open(route('front-desk.timeline', $this->property), height: 1100)
-        ->waitForText('Available / Occupancy')
+        ->waitForText('Private')
         ->click('Filters')
         ->waitForText('Clear filters')
         ->wait(1);
@@ -87,7 +87,7 @@ test('the nightly rate row', function () {
 
 test('the legend', function () {
     $page = $this->open(route('front-desk.timeline', $this->property), height: 1100)
-        ->waitForText('Available / Occupancy')
+        ->waitForText('Private')
         ->click('[aria-label="Legend"]')
         ->waitForText('Part of a group booking')
         ->wait(1);

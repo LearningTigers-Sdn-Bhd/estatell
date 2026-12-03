@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { summarizeInventory } from './summarize-inventory';
+import { inventoryByKind, summarizeInventory } from './summarize-inventory';
 
 const rooms = ['room-1', 'room-2', 'bed-3', 'bed-4'].map((key, index) => ({
     key,
@@ -104,4 +104,58 @@ test('a night with no room counts as sold for its room type', () => {
 
     expect(days[0]).toMatchObject({ occupied: 2, available: 1 });
     expect(days[1]).toMatchObject({ occupied: 2, available: 1 });
+});
+
+test('rooms and beds are counted apart, with each unassigned night in its own kind', () => {
+    const mixed = [
+        { key: 'room-1', roomTypeId: 7, sellUnit: 'room' },
+        { key: 'room-2', roomTypeId: 7, sellUnit: 'room' },
+        { key: 'bed-1', roomTypeId: 8, sellUnit: 'bed' },
+        { key: 'bed-2', roomTypeId: 8, sellUnit: 'bed' },
+        { key: 'bed-3', roomTypeId: 8, sellUnit: 'bed' },
+        { key: 'bed-4', roomTypeId: 8, sellUnit: 'bed' },
+    ] as App.Data.StayView.RoomRowData[];
+    const stays = [
+        stay('room-1', '2026-10-14', '2026-10-14'),
+        stay('unassigned-8', '2026-10-14', '2026-10-14'),
+    ];
+    const input = { rooms: mixed, stays, blocks: [], dates };
+    const [rooms, beds] = inventoryByKind({ ...input, visibleRooms: mixed });
+
+    expect(rooms).toMatchObject({ kind: 'room', count: 2 });
+    expect(rooms.byDate.get('2026-10-14')).toMatchObject({
+        available: 1,
+        occupancy: 50,
+    });
+    expect(beds).toMatchObject({ kind: 'bed', count: 4 });
+    expect(beds.byDate.get('2026-10-14')).toMatchObject({
+        available: 3,
+        occupancy: 25,
+    });
+
+    // A filter that hides every dorm keeps the Shared row, with nothing in it.
+    const filtered = inventoryByKind({
+        ...input,
+        visibleRooms: mixed.slice(0, 2),
+    });
+
+    expect(filtered.map(({ kind, count }) => [kind, count])).toEqual([
+        ['room', 2],
+        ['bed', 0],
+    ]);
+});
+
+test('a property that sells one kind keeps one row', () => {
+    const only = [
+        { key: 'bed-1', roomTypeId: 8, sellUnit: 'bed' },
+    ] as App.Data.StayView.RoomRowData[];
+    const kinds = inventoryByKind({
+        rooms: only,
+        visibleRooms: only,
+        stays: [],
+        blocks: [],
+        dates,
+    });
+
+    expect(kinds.map(({ kind }) => kind)).toEqual(['all']);
 });

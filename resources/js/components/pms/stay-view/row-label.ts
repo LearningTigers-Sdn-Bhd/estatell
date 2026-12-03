@@ -8,6 +8,17 @@ export const LAYOUT_OPTIONS: { value: TimelineLayout; label: string }[] = [
     { value: 'compact', label: 'Compact' },
 ];
 
+/** Where the occupancy rows stay while the rooms scroll: under the dates, or at the bottom. */
+export type OccupancyPosition = 'top' | 'bottom';
+
+export const OCCUPANCY_POSITION_OPTIONS: {
+    value: OccupancyPosition;
+    label: string;
+}[] = [
+    { value: 'top', label: 'Top' },
+    { value: 'bottom', label: 'Bottom' },
+];
+
 /** The two parts of a row label: the name, and the muted text under it (Normal) or beside it (Compact). */
 export type RowLabelText = { title: string; detail: string | null };
 

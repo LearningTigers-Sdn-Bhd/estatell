@@ -32,7 +32,12 @@ import { filterStays } from './filter-stays';
 import { foldedHeadings, foldRows, NO_FOLDS, toggleFold } from './fold-rows';
 import type { Folds } from './fold-rows';
 import { buildRows } from './group-rows';
-import { InventoryFooterCell, InventoryFooterLabel } from './inventory-footer';
+import {
+    InventoryCells,
+    inventoryHeight,
+    InventoryLabels,
+} from './inventory-footer';
+import type { InventoryRowStyle } from './inventory-footer';
 import {
     NightlyRateCell,
     NightlyRateHoverCard,
@@ -65,9 +70,9 @@ import {
 } from './room-row';
 import { PickCell } from './pick-cell';
 import { dayAfter, dayLabel, placeLabel } from './stay-places';
-import type { TimelineLayout } from './row-label';
+import type { OccupancyPosition, TimelineLayout } from './row-label';
 import { StayBar } from './stay-bar';
-import { summarizeInventory } from './summarize-inventory';
+import { inventoryByKind } from './summarize-inventory';
 import { TimelineDatesDialog } from './timeline-dates-dialog';
 import { TimelineMoveDialog } from './timeline-move-dialog';
 import { TimelineMoveStayDialog } from './timeline-move-stay-dialog';
@@ -121,6 +126,9 @@ const SIZES = {
     },
 } as const;
 
+/** The height of the pinned rate row, in pixels. */
+const PINNED_RATE_HEIGHT = 48;
+
 /**
  * The Timeline View grid: rooms and beds by night, with stay and block bars drawn over the cells. Filtering, grouping,
  * the bar positions, the footer counts and the rate row are all worked out here from the loaded props. A stay bar can
@@ -159,6 +167,7 @@ export function StayViewTimeline({
     onEditRate,
     onRatePlanChange,
     density = 'default',
+    occupancyPosition = 'bottom',
     showRoomStatus = true,
     renderAfterDates,
     columnWidth,
@@ -210,6 +219,8 @@ export function StayViewTimeline({
     onRatePlanChange?: (ratePlanId: number) => void;
     /** Compact rows and narrow nights, to see a month at once. */
     density?: keyof typeof SIZES;
+    /** Where the occupancy rows stay while the rooms scroll. */
+    occupancyPosition?: OccupancyPosition;
     /** Whether room rows show their housekeeping and do-not-disturb icons. */
     showRoomStatus?: boolean;
     /** The links after the last night, shown when the nights leave space on the right. */
@@ -360,15 +371,30 @@ export function StayViewTimeline({
     ]);
     const inventory = useMemo(
         () =>
-            new Map(
-                summarizeInventory(
-                    visible.rooms,
-                    visible.stays,
-                    blocks,
-                    dates,
-                ).map((day) => [day.date, day]),
-            ),
-        [visible.rooms, visible.stays, blocks, dates],
+            inventoryByKind({
+                rooms,
+                visibleRooms: visible.rooms,
+                stays: visible.stays,
+                blocks,
+                dates,
+            }),
+        [rooms, visible.rooms, visible.stays, blocks, dates],
+    );
+    const occupancyStyle: InventoryRowStyle =
+        layout === 'compact'
+            ? 'percent'
+            : COLUMN_WIDTH < SIZES.default.columnWidth
+              ? 'stacked'
+              : 'line';
+    const occupancyHeight = inventoryHeight(inventory, occupancyStyle);
+    const occupancyOnTop = occupancyPosition === 'top';
+    const occupancyCell = (date: string) => (
+        <InventoryCells
+            kinds={inventory}
+            date={date}
+            style={occupancyStyle}
+            compact={layout === 'compact'}
+        />
     );
 
     const dateIndex = useMemo(
@@ -750,7 +776,7 @@ export function StayViewTimeline({
                 labelWidth={LABEL_WIDTH}
                 columnWidth={COLUMN_WIDTH}
                 groupHeight={GROUP_HEIGHT}
-                footerHeight={64}
+                footerHeight={occupancyHeight}
                 rows={rows}
                 rowClassName={(row) =>
                     row.kind === 'row' && row.sameUnitBelow
@@ -1030,26 +1056,62 @@ export function StayViewTimeline({
                           )
                         : undefined
                 }
-                pinnedHeight={48}
+                pinnedHeight={
+                    (occupancyOnTop ? occupancyHeight : 0) +
+                    (pinnedType ? PINNED_RATE_HEIGHT : 0)
+                }
                 renderPinnedLabel={
-                    pinnedType
+                    occupancyOnTop || pinnedType
                         ? () => (
-                              <NightlyRateLabel
-                                  currencyCode={currency?.code ?? null}
-                                  roomTypeName={pinnedType.roomTypeName}
-                                  planName={planName}
-                              />
+                              <div className="-mx-3 flex h-full min-w-0 flex-1 flex-col divide-y divide-grid-line">
+                                  {occupancyOnTop && (
+                                      <div
+                                          className="flex min-h-0 items-center px-3"
+                                          style={{ height: occupancyHeight }}
+                                      >
+                                          <InventoryLabels kinds={inventory} />
+                                      </div>
+                                  )}
+                                  {pinnedType && (
+                                      <div className="flex min-h-0 flex-1 items-center px-3">
+                                          <NightlyRateLabel
+                                              currencyCode={
+                                                  currency?.code ?? null
+                                              }
+                                              roomTypeName={
+                                                  pinnedType.roomTypeName
+                                              }
+                                              planName={planName}
+                                          />
+                                      </div>
+                                  )}
+                              </div>
                           )
                         : undefined
                 }
                 renderPinnedCell={
-                    pinnedType
-                        ? (column) =>
-                              priceCell(
-                                  pinnedType.roomTypeId,
-                                  pinnedType.roomTypeName,
-                                  column.date,
-                              )
+                    occupancyOnTop || pinnedType
+                        ? (column) => (
+                              <div className="flex h-full flex-col divide-y divide-grid-line">
+                                  {occupancyOnTop && (
+                                      <div
+                                          className="min-h-0"
+                                          style={{ height: occupancyHeight }}
+                                      >
+                                          {occupancyCell(column.date)}
+                                      </div>
+                                  )}
+                                  {pinnedType && (
+                                      <div className="min-h-0 flex-1">
+                                          {priceCell(
+                                              pinnedType.roomTypeId,
+                                              pinnedType.roomTypeName,
+                                              column.date,
+                                          )}
+                                      </div>
+                                  )}
+                              </div>
+                          )
                         : undefined
                 }
                 renderGroupCell={
@@ -1103,13 +1165,12 @@ export function StayViewTimeline({
                           }
                         : undefined
                 }
-                renderFooterLabel={() => <InventoryFooterLabel />}
-                renderFooterCell={(column) => (
-                    <InventoryFooterCell
-                        day={inventory.get(column.date)}
-                        compact={layout === 'compact'}
-                    />
-                )}
+                renderFooterLabel={() => <InventoryLabels kinds={inventory} />}
+                renderFooterCell={
+                    occupancyOnTop
+                        ? undefined
+                        : (column) => occupancyCell(column.date)
+                }
             />
             <DragOverlay
                 modifiers={drag?.verticalOnly ? [lockToVerticalAxis] : []}
