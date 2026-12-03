@@ -47,7 +47,7 @@ The details Dialog is an exception to the [one overlay level](../design-system/0
 - The bell checks `account.inbox.count` on load, every 60 seconds and when the tab becomes visible. When the count changes, an open sheet reloads its list.
 - Writes update the row at once, then take the bell count from the answer. A failed write shows a toast and reloads the list.
 - Opening a row in the Unread tab keeps it in the list until the list reloads, so closing the Dialog returns to the same place.
-- During support "view as", the row menu shows only View details and Mark all read is hidden.
+- During support "view as", the row menu shows only View details, Mark all read is hidden and the feature filter is read-only.
 - The icon tone comes from `NotificationType::tone()` (danger, warning or neutral); the POS types are warning.
 
 ## Feature filter
@@ -66,7 +66,7 @@ How it is built:
 
 - `NotificationFeatureOptions` decides the features offered. A feature needs notification types today (features without types are left out until their commit adds them). It must be on at one of the user's properties (`NotificationFeature::switches()`, the Pennant features; empty means always on) and the user's role there must hold one of `recipientPermissions()`. A feature of types sent to one person (the owner, the staff member who acted) shows once the user has received one.
 - The first page of the list carries `filter`: the offered features with `hidden`, and `hiddenUnreadCount` for the "N unread in hidden features" line.
-- The filter row shows only with two or more features, and not during support "view as". The Show all line shows at the end of the list.
+- The filter row shows only with two or more features. During support "view as" it shows the user's choice read-only: the ticks are disabled and Reset is hidden. Show all still works there, because it only reads. The Show all line shows at the end of the list.
 - "At least one stays ticked" counts the offered features. Saving every offered feature as hidden returns 422.
 
 ## Icons and colour

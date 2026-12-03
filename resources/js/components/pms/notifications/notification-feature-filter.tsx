@@ -13,14 +13,17 @@ type Feature = App.Enums.NotificationFeature;
 
 /**
  * The feature filter of the notification sheet: which features the list shows. Saved on the account as the features
- * the user hides. At least one feature stays ticked; Reset shows them all. It never stops a notification.
+ * the user hides. At least one feature stays ticked; Reset shows them all. It never stops a notification. During
+ * support "view as" it shows the user's choice but cannot change it.
  * See docs/04-notifications/05-in-app-notifications.md#feature-filter.
  */
 export function NotificationFeatureFilter({
     features,
+    readOnly,
     onHiddenChange,
 }: {
     features: Option[];
+    readOnly: boolean;
     onHiddenChange: (hidden: Feature[]) => void;
 }) {
     const hidden = features
@@ -52,7 +55,9 @@ export function NotificationFeatureFilter({
                         <DropdownMenuCheckboxItem
                             key={feature.value}
                             checked={!feature.hidden}
-                            disabled={!feature.hidden && shown === 1}
+                            disabled={
+                                readOnly || (!feature.hidden && shown === 1)
+                            }
                             onCheckedChange={(checked) =>
                                 toggle(feature.value, checked)
                             }
@@ -66,7 +71,7 @@ export function NotificationFeatureFilter({
                     ))}
                 </DropdownMenuContent>
             </DropdownMenu>
-            {hidden.length > 0 && (
+            {!readOnly && hidden.length > 0 && (
                 <Button
                     type="button"
                     variant="ghost"

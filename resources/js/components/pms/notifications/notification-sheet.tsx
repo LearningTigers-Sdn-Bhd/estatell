@@ -362,9 +362,10 @@ export function NotificationSheet({
                         )}
                     </div>
                 </SheetHeader>
-                {!readOnly && filter !== null && filter.features.length > 1 && (
+                {filter !== null && filter.features.length > 1 && (
                     <NotificationFeatureFilter
                         features={filter.features}
+                        readOnly={readOnly}
                         onHiddenChange={changeHidden}
                     />
                 )}
