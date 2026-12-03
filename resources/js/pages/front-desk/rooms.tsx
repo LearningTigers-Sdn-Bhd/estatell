@@ -224,8 +224,12 @@ export default function Rooms({
                             onMarkClean={markClean}
                             onToggleDnd={toggleDnd}
                             onOpenStay={setPeekUnitId}
-                            onBook={(room) => openBooking(room, date, 'rooms')}
-                            onBlock={(room) => setBlockCell({ room, date })}
+                            onBook={(room) =>
+                                openBooking([room], date, undefined, 'rooms')
+                            }
+                            onBlock={(room) =>
+                                setBlockCell({ rooms: [room], date })
+                            }
                         />
                     )}
                     <StayPeekSheet

@@ -7,19 +7,26 @@ use App\Enums\SellUnit;
 use App\Enums\StayType;
 use App\Enums\UnitStatus;
 use App\Models\FolioLine;
+use App\Models\RatePlan;
 use App\Models\ReservationUnit;
 use App\Models\UnitNight;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Packages\PackagePartyPrice;
 use App\Services\Property\PropertyToday;
+use App\Services\Rates\Pricing\NightPrice;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
 use Brick\Math\BigDecimal;
+use Brick\Money\Money;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 /**
  * Plans a change of a unit's guests (adults and child ages): the whole stay is quoted again for the new party, so the
  * long-stay discount still counts every night. A night not charged yet takes the new price, unless staff set its price
  * by hand. A charged night takes it only with `$repriceCharged`. A channel booking keeps its OTA price. The charged
- * per-guest add-ons to correct come from `PostedAddOnAdjustments`. A channel revision (`$channelRevision`) is never
+ * per-guest add-ons to correct come from `PostedAddOnAdjustments`. A unit on a package plan is priced by
+ * `PackagePartyPrice` instead: its nights not charged yet take the package's new price, set by hand as the package booking set it. A channel revision (`$channelRevision`) is never
  * refused for too many guests, because the OTA booking is already sold. It writes nothing. See docs/12-reservations/14-change-guests.md.
  */
 class UnitPartyChangePreview
@@ -39,6 +46,7 @@ class UnitPartyChangePreview
         private PostedAddOnAdjustments $postedAddOnAdjustments,
         private CurrentBusinessDate $currentBusinessDate,
         private PropertyToday $propertyToday,
+        private PackagePartyPrice $packagePartyPrice,
     ) {}
 
     /**
@@ -78,8 +86,32 @@ class UnitPartyChangePreview
             ->flip();
         $fromChannel = $unit->reservation->bookingSource?->type === BookingSourceType::Ota;
         $prices = [];
+        $package = $fromChannel ? null : $this->packagePartyPrice->plan($unit, $nights, $charged, $adults, $childAges);
 
-        if (! $fromChannel && $nights->isNotEmpty()) {
+        if ($package !== null && $package['refusal'] !== null) {
+            return UnitPartyPlan::refused($package['refusal']);
+        }
+
+        foreach ($package['amounts'] ?? [] as $nightId => $amount) {
+            $night = $nights->firstWhere('id', $nightId);
+            $price = Money::of($amount, $unit->property->settings->currency->getCurrencyCode());
+            $prices[$night->date->toDateString()] = NightPrice::of($night->date, $price, $price->multipliedBy(0), $price->multipliedBy(0));
+        }
+
+        // A package's nights beyond the package (Extend) are on another plan: they are quoted on it, run by run.
+        foreach ($package === null ? [] : $this->extraRuns($unit, $nights) as $run) {
+            $quote = $this->rateQuoteService->quote(new RateQuoteRequest($run['plan'], $unit->roomType, $run['from'], $run['to'], $adults, $childAges));
+
+            if ($quote->isRefused()) {
+                return UnitPartyPlan::refused((string) $quote->refusal);
+            }
+
+            foreach ($quote->nights as $price) {
+                $prices[$price->date->toDateString()] = $price;
+            }
+        }
+
+        if ($package === null && ! $fromChannel && $nights->isNotEmpty()) {
             $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
                 $unit->ratePlan,
                 $unit->roomType,
@@ -105,8 +137,9 @@ class UnitPartyChangePreview
         foreach ($nights as $night) {
             $price = $prices[$night->date->toDateString()] ?? null;
             $isCharged = $charged->has('night:'.$night->id);
-            $overridden = $night->override_amount !== null;
-            $changes = $price !== null && ! $overridden && (! $isCharged || $repriceCharged)
+            $isPackageNight = $package !== null && $night->rate_plan_id === $unit->rate_plan_id;
+            $overridden = ! $isPackageNight && $night->override_amount !== null;
+            $changes = $price !== null && ! $overridden && (! $isCharged || $repriceCharged || $isPackageNight)
                 && ! BigDecimal::of((string) $price->net()->getAmount())->isEqualTo($night->amount);
             $rows[] = ['night' => $night, 'price' => $price, 'charged' => $isCharged, 'overridden' => $overridden, 'changes' => $changes];
             $before = $before->plus($night->amount);
@@ -117,5 +150,31 @@ class UnitPartyChangePreview
         $postedAddOns = $this->postedAddOnAdjustments->plan($unit, $adults, $childAges, $businessDate);
 
         return UnitPartyPlan::planned($unit, $adults, $childAges, $rows, $fromChannel, $repriceCharged, (string) $before->toScale(2), (string) $after->toScale(2), $postedAddOns);
+    }
+
+    /**
+     * The runs of a package unit's nights on another plan (nights added beyond the package), with that plan.
+     *
+     * @param  Collection<int, UnitNight>  $nights
+     * @return list<array{plan: RatePlan, from: CarbonImmutable, to: CarbonImmutable}>
+     */
+    private function extraRuns(ReservationUnit $unit, Collection $nights): array
+    {
+        $runs = [];
+
+        foreach ($nights->where('rate_plan_id', '!==', $unit->rate_plan_id) as $night) {
+            $last = array_key_last($runs);
+            $date = $night->date->toImmutable();
+
+            if ($last !== null && $runs[$last]['plan']->id === $night->rate_plan_id && $runs[$last]['to']->equalTo($date)) {
+                $runs[$last]['to'] = $date->addDay();
+
+                continue;
+            }
+
+            $runs[] = ['plan' => RatePlan::query()->findOrFail($night->rate_plan_id), 'from' => $date, 'to' => $date->addDay()];
+        }
+
+        return $runs;
     }
 }

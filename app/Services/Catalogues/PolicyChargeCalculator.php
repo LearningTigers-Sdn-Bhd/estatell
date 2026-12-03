@@ -6,6 +6,7 @@ use App\Enums\PolicyChargeMode;
 use App\Enums\PolicyRateBasis;
 use App\Enums\PolicyScope;
 use App\Enums\StayType;
+use App\Enums\SystemTransactionCode;
 use App\Models\ReservationUnit;
 use App\Models\RoomRevenuePolicy;
 use App\Models\UnitNight;
@@ -44,6 +45,10 @@ class PolicyChargeCalculator
         $currency = $unit->property()->firstOrFail()->settings->currency->getCurrencyCode();
         $zero = Money::zero($currency);
 
+        if ($policy->code === SystemTransactionCode::EarlyDepartureRevenue && $newDeparture !== null && $unit->ratePlan()->value('fixed_nights') !== null) {
+            return new PolicyCharge($this->unusedPackageNights($unit, $newDeparture, $zero));
+        }
+
         if ($this->cancellationSteps->usesSteps($policy)) {
             $step = $this->cancellationSteps->stepFor($this->cancellationSteps->of($policy), $this->daysBeforeArrival($unit));
 
@@ -73,6 +78,20 @@ class PolicyChargeCalculator
         }
 
         return new PolicyCharge($this->amount($policy, $this->baseAmount($policy, $unit, $nights, $zero)));
+    }
+
+    /**
+     * A package is not refunded when the guest leaves early (Tanini's terms): the early departure fee is the price of
+     * the package nights not used, whatever the policy says. Nights beyond the package (on the Extra nights plan) go
+     * with no fee.
+     */
+    private function unusedPackageNights(ReservationUnit $unit, CarbonInterface $newDeparture, Money $zero): Money
+    {
+        return $unit->nights()
+            ->where('rate_plan_id', $unit->rate_plan_id)
+            ->whereDate('date', '>=', $newDeparture->toDateString())
+            ->get()
+            ->reduce(fn (Money $sum, UnitNight $night): Money => $sum->plus($night->amount), $zero);
     }
 
     private function dayUseCharge(RoomRevenuePolicy $policy, ReservationUnit $unit, Money $zero): PolicyCharge

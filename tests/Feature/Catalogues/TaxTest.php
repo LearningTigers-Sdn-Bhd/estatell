@@ -67,6 +67,7 @@ test('Malaysia properties receive disabled tax presets idempotently', function (
         ->and($tourism->collect_at_check_in)->toBeTrue()
         ->and($tourism->can_be_waived)->toBeTrue()
         ->and($sst->can_be_waived)->toBeFalse()
+        ->and($sst->collect_at_check_in)->toBeFalse()
         ->and($tourism->enabled)->toBeFalse();
 });
 

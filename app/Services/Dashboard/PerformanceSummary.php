@@ -110,27 +110,29 @@ class PerformanceSummary
      * The sums of the rows, as the report totals work them out.
      *
      * @param  list<OccupancyRow>  $rows
-     * @return array{available: int, sold: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}
+     * @return array{available: int, sold: int, paid: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}
      */
     private function figures(array $rows): array
     {
         $totals = $this->report->totals($rows)->figures;
         $available = (int) $totals['available'];
         $sold = (int) $totals['sold'];
+        $paid = $sold - array_sum(array_map(fn (OccupancyRow $row): int => $row->complimentary, $rows));
 
         return [
             'available' => $available,
             'sold' => $sold,
+            'paid' => $paid,
             'revenue' => BigDecimal::of((string) $totals['revenue']),
             'occupancy' => $available === 0 ? null : (string) $totals['occupancy'],
-            'adr' => $sold === 0 ? null : (string) $totals['adr'],
+            'adr' => $paid === 0 ? null : (string) $totals['adr'],
             'revpar' => $available === 0 ? null : (string) $totals['revpar'],
         ];
     }
 
     /**
-     * @param  array{available: int, sold: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}  $current
-     * @param  array{available: int, sold: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}  $previous
+     * @param  array{available: int, sold: int, paid: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}  $current
+     * @param  array{available: int, sold: int, paid: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}  $previous
      */
     private function kpi(bool $show, array $current, array $previous, string $key): PerformanceKpiData
     {
@@ -151,7 +153,7 @@ class PerformanceSummary
     }
 
     /**
-     * @param  array{available: int, sold: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}  $figures
+     * @param  array{available: int, sold: int, paid: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}  $figures
      */
     private function figure(array $figures, string $key): ?string
     {
@@ -165,14 +167,14 @@ class PerformanceSummary
     /**
      * Occupancy in points; ADR and RevPAR in percent. Worked out from the sums, not from the rounded figures.
      *
-     * @param  array{available: int, sold: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}  $current
-     * @param  array{available: int, sold: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}  $previous
+     * @param  array{available: int, sold: int, paid: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}  $current
+     * @param  array{available: int, sold: int, paid: int, revenue: BigDecimal, occupancy: string|null, adr: string|null, revpar: string|null}  $previous
      */
     private function change(string $key, array $current, array $previous): ?string
     {
         $value = fn (array $figures): ?BigDecimal => match ($key) {
             'occupancy' => $figures['available'] === 0 ? null : BigDecimal::of($figures['sold'])->multipliedBy(100)->dividedBy($figures['available'], 8, RoundingMode::HalfUp),
-            'adr' => $figures['sold'] === 0 ? null : $figures['revenue']->dividedBy($figures['sold'], 8, RoundingMode::HalfUp),
+            'adr' => $figures['paid'] === 0 ? null : $figures['revenue']->dividedBy($figures['paid'], 8, RoundingMode::HalfUp),
             default => $figures['available'] === 0 ? null : $figures['revenue']->dividedBy($figures['available'], 8, RoundingMode::HalfUp),
         };
 

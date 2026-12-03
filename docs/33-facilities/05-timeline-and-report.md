@@ -12,55 +12,92 @@ Show facility bookings next to the rooms, on one screen, like Bookinglayer's res
 
 The [Timeline View](../18-front-desk/03-stay-view.md#timeline-view-screen) gets a **Facilities** section after the room rows, above the sticky **Available** footer. There is no separate facilities board.
 
+With Cell value **Bars** (the default; see [Cell values](../18-front-desk/03-stay-view.md#cell-values)) a day with bookings shows a bar that fills its day cell, and a day with none is empty (changed 2026-12-02; until then every cell showed "{booked}/{How many}").
+
 ```
-├────────────────┼─────────┼─────────┼─────────┼─────────┼─────────┼───────┤
-│ Facilities ⌄   │         │         │         │         │         │       │
-│ Riverside      │         │▒Sabah   │▐ Lim &  │         │         │       │
-│ Hall           │         │▒Tourism │  Tan    │         │         │       │
-│ BBQ pit        │  1/3    │  0/3    │ 3/3 Full│  0/3    │  0/3    │       │
-│ Kayak          │  4/6    │  0/6    │ 6/6 Full│  2/6    │  0/6    │       │
-│ Night Walk     │ 12/20   │  8/20   │20/20Full│  5/20   │  0/20   │       │
-├────────────────┼─────────┼─────────┼─────────┼─────────┼─────────┼───────┤
-│ Available      │  4/12   │  1/12   │  2/12   │  6/12   │  7/12   │       │
-└────────────────┴─────────┴─────────┴─────────┴─────────┴─────────┴───────┘
-  ▐ Confirmed   ▒ Tentative
+├────────────────┼────────────┼────────────┼────────────┼────────────┤
+│ Activities ⌄   │            │            │            │            │
+│ Night Walk     │[▌12 👤    ]│[▌5 👤     ]│[▌20 👤 Full]│            │
+│ 20 people      │            │            │            │            │
+│ Facilities ⌄   │            │            │            │            │
+│ Riverside Hall │            │[▒2 📦 ▒▒▒]│[▌1 📦 Full]│            │
+│ 1 item         │            │            │            │            │
+│ BBQ pit        │[▌2 📦     ]│            │            │            │
+│ 3 items        │            │            │            │            │
+├────────────────┼────────────┼────────────┼────────────┼────────────┤
+│ Available      │  4/12      │  1/12      │  2/12      │  6/12      │
+└────────────────┴────────────┴────────────┴────────────┴────────────┘
+  ▌ Confirmed bar   ▒ Tentative (hatched)   👤 booked by person   📦 booked by item
 ```
 
-| Row                                   | Cell                                                                                                                   |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Booked by Item with How many 1 (hall) | The booking's name: the event name, or the booker and reference ("Lee Wei · ES-2041"). "{n} booked" when more than one |
-| Any other facility                    | The most Confirmed bookings take at one time / How many. "Full" in the warning tone when it reaches it                 |
+| Cell value   | Cell                                                                                                                                                                                                                                                                                                                               |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bars         | A bar on a day with bookings: the most Confirmed booked at one time, with a person icon (booked by person) or an item icon (booked by item), and "Full" in the warning tone when it reaches How many. No booking names (decided 2026-12-02). A day whose bookings are all Tentative counts its Tentative bookings on a hatched bar |
+| Occupancy    | The most Confirmed bookings take at one time. Blank when no one is booked                                                                                                                                                                                                                                                          |
+| Availability | How many − Occupancy. 0 in the warning tone                                                                                                                                                                                                                                                                                        |
 
-- Day columns, as for rooms. Hours are in the peek, so the grid does not get wider.
-- Only Confirmed bookings count towards the number, the same rule as the clash check. A day whose bookings are all Tentative is hatched and muted; a mixed day says "{n} tentative" in the cell title. Cancelled bookings do not show.
+- Each bar fills its own day cell, with a small inset. Bars never join across days, because a facility booking never runs past midnight.
+- Activity and facility rows never fold, in any Cell value, and show no (n) after the name: the label is the name with How many under it, as before. Their headings show no total.
+- Day columns, as for rooms. Hours are in the day Sheet, so the grid does not get wider.
+- Only Confirmed bookings count towards the number, the same rule as the clash check. A day whose bookings are all Tentative has a hatched, muted bar that counts them; a mixed day says "{n} tentative" in the bar title. Cancelled bookings do not show.
 - Facility rows sort by `position`. The section shows the available facilities, and any other facility with a live booking in the window. The section header collapses like a room group, and shows the facility count when folded.
-- The **Filters** sheet gets a **Show activities & facilities** switch, on by default. It is remembered in the browser with the other Timeline choices (`showFacilities` in `estatell:stay-view:timeline`). The switch shows only when the feature is on.
+- The Timeline **Settings** sheet has a **Show activities & facilities** switch, on by default (moved from the Filters sheet, 2026-12-02; see [Timeline settings](../18-front-desk/03-stay-view.md#timeline-settings)). It is remembered in the browser with the other Timeline choices (`showFacilities` in `estatell:stay-view:timeline`). The switch shows only when the feature is on.
 - **Available** counts rooms only.
-- The server sends `facilities` (`FacilityTimelineRowData`, null when the feature is off) and `facilityCells` (`FacilityDayCellData`, only for dates with a live booking; a date with none is 0 booked). Both come from `FacilityTimeline`, a Service in this module. The Timeline only draws them, so the stay view module does not read `facility_bookings`.
+- The server sends `facilities` (`FacilityTimelineRowData` with `bookedBy` for the icon, null when the feature is off) and `facilityCells` (`FacilityDayCellData`, only for dates with a live booking; a date with none is 0 booked). Both come from `FacilityTimeline`, a Service in this module. The Timeline only draws them, so the stay view module does not read `facility_bookings`.
 - Room View is not changed.
 - Planned 2026-12-01: the section splits into **Activities** and **Facilities**. See [Activities and facilities](07-activities.md#timeline-view).
 
-## Facility day peek
+## Cell menu
 
-A click on a facility cell opens a Popover, like the stay peek.
+> **Built** 2026-12-02. Replaced the facility day peek (a Popover that listed the day's bookings).
+
+A click on an activity or facility cell, in any Cell value, opens a menu at the cell:
 
 ```
-┌──────────────────────────────────────────┐
-│ BBQ pit · Fri 12 Dec                     │
-│ 12:00–14:00  WWF lunch               ›   │
-│              Event · 1 item              │
-│ 19:00–22:00  Lee Wei · ES-2041       ›   │
-│              Booking · 2 items           │
-│ 3 of 3 items booked at the busiest time. │
-└──────────────────────────────────────────┘
+┌──────────────────────────┐
+│ Night Walk · Thu 3 Dec   │
+│ + New booking            │   facilities.book, and reservations.view or events.view
+│ ☰ View sessions          │   on a day with bookings; reservations.view or events.view
+└──────────────────────────┘
 ```
 
-- Each line links to its event (`events.view`) or reservation's Activities & facilities tab (`reservations.view`). Without the permission the line shows with no link.
-- The peek loads that day's bookings from `GET front-desk/facilities/{facility}/days/{date}` (`front-desk.facilities.day`, `FacilityDayLineData`), like the stay peek loads its folio. The route needs `front-desk.view` and the `facilities` middleware. The cell data does not carry the lines.
+- **New booking** opens [Book from the Timeline](#book-from-the-timeline) with the facility and date.
+- **View sessions** opens the [day Sheet](#day-sheet). It shows only with `reservations.view` or `events.view` (`canViewSessionGuests`).
+- A cell with neither action takes no click.
+
+## Day Sheet
+
+> **Built** 2026-12-02.
+
+A Sheet from the right (`sm:max-w-3xl`): who is booked on one activity or facility on one date.
+
+```
+┌ Night Walk · Thu 3 Dec ───────────────────────────────────────────── ✕ ┐
+│ Who is booked on each session of the day.                              │
+│ Booking        Type      Pax      Phone   Stay       Remarks   Status  │
+│   06:00–08:00   No one booked yet. 20 places open.                     │  ← empty: no chevron, no rows
+│ ⌄ 20:00–22:00   5 of 20 people booked, 2 from rooms and 3 non-room.    │  ← open at first
+│   Tan …        Room 12   👤1 🧒1   …                                    │
+│   Borneo …     Non-room  👤3 🧒0   …                                    │
+│ › 22:00–23:00   2 of 20 people booked, all from rooms.   👤2 🧒0       │  ← folded: its pax
+│ Total                    👤6 🧒1                                        │
+│ [+ New booking]                                  [Open full report]    │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+- **An activity** gets one table (changed 2026-12-02; it was one table per session) with a group row for each session of the day, in time order, including sessions no one has booked. The group row shows the session's times, then (set apart by space, no middle dot) the [Session Sheet](07-activities.md#session-sheet)'s sentence, in the warning tone when it is over How many.
+- A session with bookings has a chevron and starts open; a click on its group row folds it, and the folded row shows its adults and children. A session with none has a muted group row with no chevron and no rows. Folding is not remembered.
+- One **Total** row sums the adults and children of the whole day.
+- **A facility** has no sessions, so it gets one plain table of the day's bookings by start time, under "{n} bookings, by start time."
+- The table is the Session Sheet's table (`SessionBookingsTable`, shared; the groups come from `sessionGroups()`, unit tested): the same seven columns and the Total row. The rows are the [Facility bookings report](#facility-bookings-report)'s Tentative and Confirmed rows, so the Sheet, the Session Sheet and the report never differ.
+- Read only. The guide and boat pickers stay on the Activity Calendar.
+- **+ New booking** (`facilities.book`) closes the Sheet and opens the Book flow. Closing or saving it brings the Sheet back, and it loads the rows again. **Open full report** (`reports.view`) opens the report for the facility's tab and the date.
+- The rows load when the Sheet opens from `GET front-desk/facilities/{facility}/days/{date}` (`front-desk.facilities.day`, a list of `FacilityDaySessionData`, from `FacilityDayBookings`), with skeleton rows after 200 ms and a Try again on failure. The page props carry no guest data.
+- The route needs `front-desk.view`, `reservations.view` or `events.view` (the `viewSessionGuests` gate, as for the [Session Sheet](07-activities.md#session-sheet); decided 2026-12-02), and the `facilities` middleware. Another property's facility or a date that does not exist is 404.
 
 ### Book from the Timeline
 
-Staff with `facilities.book` see **+ Book** in the peek. It closes the peek and opens a Sheet on the **For** step.
+Staff with `facilities.book` see **New booking** in the [cell menu](#cell-menu) and **+ New booking** in the [day Sheet](#day-sheet). It opens a Sheet on the **For** step.
 
 ```
 ┌ Book BBQ pit ──────────────────────────┐

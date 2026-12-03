@@ -240,9 +240,10 @@ Bookings made in these dates, with their room nights, room revenue, ADR and lead
 - **Booking date** is `reservations.created_at` read in the property time zone. A channel booking's date is the day estatell received it, which is the OTA booking day in practice.
 - **Only overnight units count.** Day use units have no room nights.
 - **Room type, rate plan and status count per unit.** A booking with two room types counts in both rows. Room nights and Revenue come from that row's units only. A unit with no rate plan goes in **No rate plan**, a booking with no sales person in **No sales person**, one with no market segment in **No market segment**, and one with no company in **No company**.
-- **Revenue** is the room revenue booked: the sum of `unit_nights.amount`. It leaves out add-ons and is not read from the folio, so it matches the dashboard ADR for the same stays.
+- **Revenue** is the room revenue booked: the sum of `unit_nights.amount` less each night's [inclusions](../09-packages/01-inclusions.md) (meals, activities), split by `InclusionAllocator` as the night posts them, so a package counts only its room part. It leaves out add-ons and is not read from the folio.
+- **ADR** is Revenue ÷ the room nights not on a complimentary plan. A complimentary night (a partner lodge's package stay) counts in Room nights only.
 - **Cancelled and no-show units count only when grouped by Status.** Every other grouping counts Confirmed, Checked in and Checked out units.
-- The total row counts distinct bookings, so it can be less than the sum of the rows. ADR is worked out again from the totals.
+- The total row counts distinct bookings, so it can be less than the sum of the rows. ADR is worked out again from the totals, with the same rule.
 - **Lead time** is the average days from the booking date to arrival, per unit, rounded to whole days, as on the [dashboard Performance tab](../18-front-desk/06-dashboard-performance.md). Walk-ins have no lead time, shown as "—", and the total leaves them out.
 - The default sort is Revenue, highest first. Grouped by Day it is the date.
 

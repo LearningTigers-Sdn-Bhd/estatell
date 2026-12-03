@@ -1,6 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import {
     dayQuery,
+    extendWindow,
     queryString,
     shiftWindow,
     viewQuery,
@@ -34,6 +35,20 @@ test('shifts by its own length, across a month end', () => {
         from: '2026-09-30',
         to: '2026-10-13',
     });
+});
+
+test('extends the end by up to the days asked, never past 30 days', () => {
+    expect(extendWindow({ from: '2026-12-02', to: '2026-12-15' }, 7)).toEqual({
+        from: '2026-12-02',
+        to: '2026-12-22',
+    });
+    expect(extendWindow({ from: '2026-12-02', to: '2026-12-27' }, 7)).toEqual({
+        from: '2026-12-02',
+        to: '2026-12-31',
+    });
+    expect(
+        extendWindow({ from: '2026-12-02', to: '2026-12-31' }, 7),
+    ).toBeNull();
 });
 
 test('starts a window of the same length today', () => {

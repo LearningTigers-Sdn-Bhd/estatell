@@ -9,7 +9,8 @@ use Carbon\CarbonInterface;
  * What `CreateBooking` returns: the saved reservation, or the refusal code of the step that failed. The code is one
  * of the codes of that step's Action, or one of the booking codes below. `lineIndex`, `guestIndex` and `unitIndex`
  * point at the line, guest tab or unit that caused it, and `date` at the night. `leg` names the
- * leg that was refused (`boat.in`, `road.out`).
+ * leg that was refused (`boat.in`, `road.out`), and `activityIndex` the package activity, with `activityName` its
+ * facility.
  */
 class BookingResult
 {
@@ -51,6 +52,8 @@ class BookingResult
         public readonly ?int $unitIndex,
         public readonly ?CarbonInterface $date,
         public readonly ?string $leg = null,
+        public readonly ?int $activityIndex = null,
+        public readonly ?string $activityName = null,
     ) {}
 
     public static function created(Reservation $reservation): self
@@ -61,6 +64,14 @@ class BookingResult
     public static function refused(string $refusal, ?int $lineIndex = null, ?int $guestIndex = null, ?int $unitIndex = null, ?CarbonInterface $date = null, ?string $leg = null): self
     {
         return new self(null, $refusal, $lineIndex, $guestIndex, $unitIndex, $date, $leg);
+    }
+
+    /**
+     * A package activity the booking could not book: `FacilityBookingResult`'s code, the pick's index and its facility.
+     */
+    public static function activityRefused(string $refusal, int $activityIndex, ?string $activityName): self
+    {
+        return new self(null, $refusal, null, null, null, null, activityIndex: $activityIndex, activityName: $activityName);
     }
 
     public function isRefused(): bool

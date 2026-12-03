@@ -5,6 +5,7 @@ namespace App\Services\Channels;
 use App\Enums\ChannelSellMode;
 use App\Enums\PackageUnit;
 use App\Enums\PricingBasis;
+use App\Enums\SellUnit;
 use App\Enums\Weekday;
 use App\Models\PackagePrice;
 use App\Models\Rate;
@@ -146,7 +147,8 @@ class ChannelAriValues
     }
 
     /**
-     * Prices of a flat package: its stay price over its nights, on every date inside a price period.
+     * Prices of a flat package: its stay price over its nights, on every date inside a price period. A row with a pax
+     * range prices only the occupancies inside it (one room of that many adults); one adult adds the single supplement.
      *
      * @param  list<int>  $occupancies
      * @return array<string, array<int, string>>
@@ -168,6 +170,10 @@ class ChannelAriValues
             $end = CarbonImmutable::parse($period->arrival_to)->min($to);
 
             foreach ($occupancies as $adults) {
+                if (($period->min_pax !== null && $adults < $period->min_pax) || ($period->max_pax !== null && $adults > $period->max_pax)) {
+                    continue;
+                }
+
                 $stayTotal = $this->packageStay($pricingPlan, $roomType, $period, $adults, $currency, $plan);
 
                 for ($date = $start; $date->lte($end); $date = $date->addDay()) {
@@ -190,6 +196,7 @@ class ChannelAriValues
             $extra = Money::of($pricingPlan->extra_adult_amount, $currency)->multipliedBy(max(0, $adults - $roomType->base_occupancy));
         } else {
             $base = $amount->multipliedBy($adults);
+            $extra = $adults === 1 && $roomType->sell_unit !== SellUnit::Bed ? Money::of($pricingPlan->single_supplement, $currency) : $extra;
         }
 
         $night = NightPrice::of(CarbonImmutable::parse($period->arrival_from), $base, $extra, Money::zero($currency));

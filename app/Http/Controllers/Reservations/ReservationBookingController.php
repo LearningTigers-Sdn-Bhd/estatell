@@ -43,6 +43,7 @@ use App\Services\FrontDesk\WalkInPayment;
 use App\Services\Guests\CountryOptions;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\NightAudit\FirstBusinessDate;
+use App\Services\Packages\PackageActivityOptions;
 use App\Services\Property\MigrationWindow;
 use App\Services\Property\PropertyToday;
 use App\Services\Rates\DayUseOffers;
@@ -316,6 +317,7 @@ class ReservationBookingController extends Controller
             $request->addOns(),
             $request->filled('override_total') ? $request->string('override_total')->toString() : null,
             $request->boolean('whole_room'),
+            $request->party(),
         ));
     }
 
@@ -428,6 +430,7 @@ class ReservationBookingController extends Controller
             'hasBoats' => Transportation::allows($property, TransportMode::Boat),
             'boatDepartures' => Transportation::allows($property, TransportMode::Boat) ? $options->boatDepartures($property) : [],
             'transportRoutes' => app(ReservationTransport::class)->routes($property, array_values(array_filter(TransportMode::cases(), fn (TransportMode $mode): bool => Transportation::allows($property, $mode)))),
+            'packageActivities' => $pastStay || $migratedStay || $oldStay ? [] : app(PackageActivityOptions::class)->forProperty($property),
             'autoAssignRooms' => (bool) $property->settings?->auto_assign_rooms,
             'currency' => CurrencyData::forProperty($property),
             'canOverrideRestrictions' => $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value),

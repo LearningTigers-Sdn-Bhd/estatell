@@ -1,11 +1,22 @@
-export type BookingTab = 'rooms' | 'discounts' | 'add-ons' | 'notes';
+export type BookingTab =
+    | 'rooms'
+    | 'discounts'
+    | 'add-ons'
+    | 'activities'
+    | 'notes';
 
 type Errors = Record<string, string | undefined>;
 
-const ORDER: BookingTab[] = ['rooms', 'discounts', 'add-ons', 'notes'];
+const ORDER: BookingTab[] = [
+    'rooms',
+    'discounts',
+    'add-ons',
+    'activities',
+    'notes',
+];
 
 /**
- * Which tab each error belongs to. A discount or add-on error is for its own tab, a note error for Notes, and every
+ * Which tab each error belongs to. A discount, add-on or package activity error is for its own tab, a note error for Notes, and every
  * other error on a line or a guest is for Rooms & guests. Errors outside the tabs (dates, booking source, `form`) are not
  * counted.
  */
@@ -14,6 +25,7 @@ export function errorTabs(errors: Errors): Record<BookingTab, boolean> {
         rooms: false,
         discounts: false,
         'add-ons': false,
+        activities: false,
         notes: false,
     };
 
@@ -22,6 +34,8 @@ export function errorTabs(errors: Errors): Record<BookingTab, boolean> {
             tabs.discounts = true;
         } else if (/^lines\.\d+\.add_ons/.test(key)) {
             tabs['add-ons'] = true;
+        } else if (key.startsWith('activities')) {
+            tabs.activities = true;
         } else if (key === 'notes' || key.startsWith('remarks')) {
             tabs.notes = true;
         } else if (key.startsWith('lines.') || key.startsWith('guests.')) {

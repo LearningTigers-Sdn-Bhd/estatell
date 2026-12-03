@@ -10,6 +10,7 @@ use App\Enums\ChargingUnit;
 use App\Enums\PackageUnit;
 use App\Enums\PolicyScope;
 use App\Enums\PricingBasis;
+use App\Enums\SellUnit;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
@@ -35,6 +36,8 @@ use App\Models\TransportRun;
 use App\Models\UnitAddOn;
 use App\Models\UnitTransportLeg;
 use App\Models\User;
+use App\Services\Packages\PackageStayDates;
+use App\Services\Reservations\UnitActionPreview;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event;
@@ -307,6 +310,119 @@ test('a restriction on the new nights needs an override reason', function () {
         ->and(Activity::query()->where('event', 'reservation.unit_dates_changed')->sole()->properties['restriction_override_reason'])->toBe('Manager agreed');
 });
 
+/**
+ * The setup's unit on a 3-night package at 300.00 a night (a price set by the package booking), with an Extra nights
+ * plan at 80.00 a night.
+ *
+ * @return array<string, mixed>
+ */
+function packageDatesSetup(array $unit = []): array
+{
+    $setup = datesSetup($unit);
+    $extra = RatePlan::factory()->for($setup['property'])->create(['name' => 'Additional night']);
+    $extra->roomTypes()->attach($setup['roomType']);
+
+    for ($day = 0; $day < 12; $day++) {
+        Rate::factory()->create(['rate_plan_id' => $extra->id, 'room_type_id' => $setup['roomType']->id, 'date' => today()->addDays($day)->toDateString(), 'amount' => '80.00']);
+    }
+
+    $setup['plan']->forceFill(['pricing_basis' => PricingBasis::Package, 'package_unit' => PackageUnit::PerGuest, 'fixed_nights' => 3, 'extra_night_rate_plan_id' => $extra->id])->save();
+    $setup['unit']->nights()->update(['override_amount' => '300.00', 'amount' => '300.00']);
+
+    return [...$setup, 'extra' => $extra];
+}
+
+test('a package moved to later dates before arrival keeps its price and its nights', function () {
+    $setup = packageDatesSetup();
+
+    $result = changeDates($setup, arrival: today()->addDays(5), departure: today()->addDays(8));
+
+    $nights = $setup['unit']->nights()->orderBy('date')->get();
+
+    expect($result->isRefused())->toBeFalse()
+        ->and($nights->pluck('date')->map->toDateString()->all())->toBe([today()->addDays(5)->toDateString(), today()->addDays(6)->toDateString(), today()->addDays(7)->toDateString()])
+        ->and($nights->pluck('amount')->all())->toBe(['300.00', '300.00', '300.00'])
+        ->and($nights->pluck('override_amount')->all())->toBe(['300.00', '300.00', '300.00'])
+        ->and($nights->pluck('rate_plan_id')->unique()->all())->toBe([$setup['plan']->id])
+        ->and($result->newTotal->getAmount()->__toString())->toBe('900.00');
+});
+
+test('a package shortened before arrival keeps the whole package price', function () {
+    $setup = packageDatesSetup();
+
+    $result = changeDates($setup, departure: today()->addDays(3));
+
+    expect($result->isRefused())->toBeFalse()
+        ->and(array_values(nightAmounts($setup['unit'])))->toBe(['450.00', '450.00'])
+        ->and($result->newTotal->getAmount()->__toString())->toBe('900.00')
+        ->and(FolioLine::query()->count())->toBe(0);
+});
+
+test('nights beyond a package are priced on its Extra nights plan', function () {
+    $setup = packageDatesSetup();
+
+    $result = app(ExtendStay::class)($setup['actor'], $setup['unit'], today()->addDays(6));
+
+    $nights = $setup['unit']->nights()->orderBy('date')->get();
+
+    expect($result->isRefused())->toBeFalse()
+        ->and($nights->pluck('amount')->all())->toBe(['300.00', '300.00', '300.00', '80.00', '80.00'])
+        ->and($nights->pluck('rate_plan_id')->all())->toBe([$setup['plan']->id, $setup['plan']->id, $setup['plan']->id, $setup['extra']->id, $setup['extra']->id])
+        ->and($nights->last()->override_amount)->toBeNull()
+        ->and($result->newTotal->getAmount()->__toString())->toBe('1060.00')
+        ->and(Activity::query()->where('event', 'reservation.unit_dates_changed')->sole()->properties['extra_night_rate_plan_id'])->toBe($setup['extra']->id);
+});
+
+test('a dorm bed on a package takes its extra nights from the Extra nights for dorm beds plan', function () {
+    $setup = packageDatesSetup();
+    $setup['roomType']->update(['sell_unit' => SellUnit::Bed]);
+
+    $plan = fn () => app(PackageStayDates::class)->plan($setup['unit'], today()->addDay()->toImmutable(), today()->addDays(5)->toImmutable());
+
+    expect($plan()->refusal)->toBe(PackageStayDates::REFUSAL_EXTRA_PLAN_MISSING);
+
+    $setup['plan']->forceFill(['extra_bed_night_rate_plan_id' => $setup['extra']->id, 'extra_night_rate_plan_id' => null])->save();
+
+    expect($plan()->extraPlan->id)->toBe($setup['extra']->id)
+        ->and($plan()->extraDates)->toHaveCount(1);
+});
+
+test('a package guest who leaves early pays the unused package nights, whatever the policy', function () {
+    $setup = packageDatesSetup(['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]);
+    RoomRevenuePolicy::query()->where('property_id', $setup['property']->id)->where('code', SystemTransactionCode::EarlyDepartureRevenue)->delete();
+    RoomRevenuePolicy::factory()->for($setup['property'])->forCode(SystemTransactionCode::EarlyDepartureRevenue, PolicyScope::UnusedNights)->create();
+
+    $result = changeDates($setup, departure: today()->addDays(2));
+
+    expect($result->isRefused())->toBeFalse()
+        ->and($result->fee)->toBe('600.00')
+        ->and($result->feeCharged)->toBeTrue()
+        ->and(FolioLine::query()->whereNull('parent_line_id')->sole()->amount)->toBe('600.00')
+        ->and($setup['unit']->nights()->count())->toBe(1);
+});
+
+test('staff can leave the unused package nights uncharged, with a reason', function () {
+    $setup = packageDatesSetup(['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]);
+
+    $result = changeDates($setup, departure: today()->addDays(2), doNotCharge: true, reason: 'River cruise cancelled by the lodge');
+
+    expect($result->isRefused())->toBeFalse()
+        ->and($result->feeCharged)->toBeFalse()
+        ->and(FolioLine::query()->count())->toBe(0);
+});
+
+test('the change dates preview prices a package as the change will', function () {
+    $setup = packageDatesSetup();
+    $preview = app(UnitActionPreview::class);
+
+    expect($preview->dates($setup['unit'], today()->addDay(), today()->addDays(3))->newTotal)->toBe('900.00')
+        ->and($preview->dates($setup['unit'], today()->addDay(), today()->addDays(6))->newTotal)->toBe('1060.00');
+
+    $setup['plan']->forceFill(['extra_night_rate_plan_id' => null])->save();
+
+    expect($preview->dates($setup['unit'], today()->addDay(), today()->addDays(6))->error)->toBe('Nights beyond the package need an Extra nights plan for this room type. Set one on the package in Settings › Rate plans.');
+});
+
 test('changing dates is refused and writes nothing', function (string $case, string $refusal) {
     $setup = match ($case) {
         'checked out' => datesSetup(['status' => UnitStatus::CheckedOut, 'checked_in_at' => now()->subDay(), 'checked_out_at' => now()]),
@@ -364,7 +480,7 @@ test('changing dates is refused and writes nothing', function (string $case, str
     ['arrival in the past', UnitStayResult::REFUSAL_ARRIVAL_IN_PAST],
     ['in-house arrival moved', UnitStayResult::REFUSAL_ARRIVAL_LOCKED],
     ['in-house departure in the past', UnitStayResult::REFUSAL_DEPARTURE_IN_PAST],
-    ['package plan', UnitStayResult::REFUSAL_PACKAGE_PLAN],
+    ['package plan', PackageStayDates::REFUSAL_EXTRA_PLAN_MISSING],
     ['sold out', UnitStayResult::REFUSAL_NOT_AVAILABLE],
     ['no rate', 'rate_missing'],
     ['policy missing', UnitStayResult::REFUSAL_POLICY_NOT_FOUND],

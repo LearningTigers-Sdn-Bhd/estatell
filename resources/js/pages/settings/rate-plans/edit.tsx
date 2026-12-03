@@ -14,12 +14,18 @@ export default function RatePlanEdit({
     nightsLockedReason,
     groupRateOptions,
     onlineBooking,
+    extraNightOptions,
+    dropOutPricings,
+    tourFacilityOptions,
 }: {
     ratePlan: RatePlan;
     currency: App.Data.Property.CurrencyData;
     nightsLockedReason: string | null;
     groupRateOptions: EnumOption[];
     onlineBooking: boolean;
+    extraNightOptions: EnumOption[];
+    dropOutPricings: EnumOption[];
+    tourFacilityOptions: EnumOption[];
 }) {
     return (
         <>
@@ -31,6 +37,9 @@ export default function RatePlanEdit({
                     nightsLockedReason={nightsLockedReason}
                     groupRateOptions={groupRateOptions}
                     onlineBooking={onlineBooking}
+                    extraNightOptions={extraNightOptions}
+                    dropOutPricings={dropOutPricings}
+                    tourFacilityOptions={tourFacilityOptions}
                 />
             </RatePlanShell>
         </>

@@ -8,7 +8,8 @@ use Spatie\LaravelData\Data;
 
 /**
  * The fields of a tax typed in its form. `rate` is a decimal string with two places. Every field is set on save, so
- * an Action with a partial change builds the full set with `fromModel()`.
+ * an Action with a partial change builds the full set with `fromModel()`. `bedRate` is a flat tax's amount for a dorm
+ * bed a night: null charges a bed like a room, 0 leaves dorm beds out.
  */
 class TaxInputData extends Data
 {
@@ -24,6 +25,7 @@ class TaxInputData extends Data
         public ?string $registrationNumber,
         public bool $enabled,
         public ?string $lhdnTaxType = null,
+        public ?string $bedRate = null,
     ) {}
 
     /**
@@ -43,6 +45,7 @@ class TaxInputData extends Data
             registrationNumber: $tax->registration_number,
             enabled: $enabled ?? $tax->enabled,
             lhdnTaxType: $tax->lhdn_tax_type,
+            bedRate: $tax->bed_rate,
         );
     }
 }

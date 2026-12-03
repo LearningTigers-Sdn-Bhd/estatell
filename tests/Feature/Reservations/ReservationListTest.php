@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\DefaultRoleEnum;
+use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionKind;
@@ -14,6 +15,7 @@ use App\Models\Guest;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Reservation;
+use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
 use App\Models\Room;
 use App\Models\RoomType;
@@ -274,6 +276,49 @@ test('the in house tab ignores the status filter', function () {
     expect(listedReferences($user, $property, ['filter' => ['status' => 'in_house', 'statuses' => 'cancelled']]))->toBe([$inHouse->reference]);
 });
 
+test('the diet tab lists reservations with a dietary remark, leaves out cancelled ones and follows the stay filter', function () {
+    [$user, $property] = listOwner();
+    $dietary = listReservation($property);
+    ReservationRemark::factory()->for($dietary)->create(['kind' => RemarkKind::Dietary, 'body' => 'Allergic to prawn']);
+    $housekeeping = listReservation($property);
+    ReservationRemark::factory()->for($housekeeping)->create(['kind' => RemarkKind::Housekeeping]);
+    $cancelled = listReservation($property, ['status' => ReservationStatus::Cancelled]);
+    ReservationRemark::factory()->for($cancelled)->create(['kind' => RemarkKind::Dietary, 'body' => 'Vegan']);
+    $past = listReservation($property, ['status' => ReservationStatus::Completed], [['arrival_date' => '2026-09-01', 'departure_date' => '2026-09-02']]);
+    ReservationRemark::factory()->for($past)->create(['kind' => RemarkKind::Dietary, 'body' => 'Halal']);
+
+    expect(listedReferences($user, $property, ['filter' => ['status' => 'dietary']]))->toBe([$dietary->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['status' => 'dietary', 'stay' => 'all']]))->toEqualCanonicalizing([$dietary->reference, $past->reference]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['status' => 'dietary']]))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.status', 'dietary')
+        ->where('statusCounts.4.count', 1)
+        ->where('reservations.data.0.dietary', 'Allergic to prawn'));
+});
+
+test('the diet tab ignores the status filter and its count follows the search', function () {
+    [$user, $property] = listOwner();
+    $dietary = listReservation($property, ['status' => ReservationStatus::InHouse]);
+    ReservationRemark::factory()->for($dietary)->create(['kind' => RemarkKind::Dietary, 'body' => 'No pork']);
+
+    expect(listedReferences($user, $property, ['filter' => ['status' => 'dietary', 'statuses' => 'confirmed']]))->toBe([$dietary->reference]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['search' => 'no-such-guest']]))
+        ->assertInertia(fn (Assert $page) => $page->where('statusCounts.4.count', 0));
+});
+
+test('every list item carries its dietary remark, or null without one', function () {
+    [$user, $property] = listOwner();
+    $reservation = listReservation($property);
+    ReservationRemark::factory()->for($reservation)->create(['kind' => RemarkKind::Package, 'body' => 'TK01']);
+
+    $this->actingAs($user)->get(listUrl($property))->assertInertia(fn (Assert $page) => $page->where('reservations.data.0.dietary', null));
+
+    ReservationRemark::factory()->for($reservation)->create(['kind' => RemarkKind::Dietary, 'body' => 'Allergic to prawn']);
+
+    $this->actingAs($user)->get(listUrl($property))->assertInertia(fn (Assert $page) => $page->where('reservations.data.0.dietary', 'Allergic to prawn'));
+});
+
 test('the list sends the source badge with an icon for a Direct source', function () {
     [$user, $property] = listOwner();
     $source = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Phone', 'badge_icon' => 'phone', 'badge_letters' => null, 'badge_color' => 'green']);
@@ -322,22 +367,24 @@ test('the tab and status counts follow every filter except the status, and All f
         ->mapWithKeys(fn (array $row): array => [$row['value'] => $row['count']])
         ->all();
 
-    expect($counts([], 'statusCounts'))->toBe(['' => 4, 'arrivals' => 0, 'departures' => 0, 'in_house' => 2])
+    expect($counts([], 'statusCounts'))->toBe(['' => 4, 'arrivals' => 0, 'departures' => 0, 'in_house' => 2, 'dietary' => 0])
         ->and($counts([], 'statusOptions'))->toBe(['confirmed' => 1, 'in_house' => 2, 'completed' => 0, 'cancelled' => 1])
-        ->and($counts(['filter' => ['source' => (string) $phone, 'statuses' => 'cancelled']], 'statusCounts'))->toBe(['' => 1, 'arrivals' => 0, 'departures' => 0, 'in_house' => 1])
+        ->and($counts(['filter' => ['source' => (string) $phone, 'statuses' => 'cancelled']], 'statusCounts'))->toBe(['' => 1, 'arrivals' => 0, 'departures' => 0, 'in_house' => 1, 'dietary' => 0])
         ->and($counts(['filter' => ['source' => (string) $phone, 'statuses' => 'cancelled']], 'statusOptions'))->toBe(['confirmed' => 1, 'in_house' => 1, 'completed' => 0, 'cancelled' => 1])
         ->and($counts(['filter' => ['stay' => 'all']], 'statusOptions'))->toBe(['confirmed' => 1, 'in_house' => 2, 'completed' => 1, 'cancelled' => 1]);
 });
 
-test('the tabs are All, Arrivals, Departures and In house, and the status options follow the enum', function () {
+test('the tabs are All, Arrivals, Departures, In house and Diet, and the status options follow the enum', function () {
     [$user, $property] = listOwner();
 
     $this->actingAs($user)->get(listUrl($property))->assertInertia(fn (Assert $page) => $page
-        ->has('statusCounts', 4)
+        ->has('statusCounts', 5)
         ->where('statusCounts.0.label', 'All')
         ->where('statusCounts.1.label', 'Arrivals')
         ->where('statusCounts.2.value', 'departures')
         ->where('statusCounts.3.label', 'In house')
+        ->where('statusCounts.4.value', 'dietary')
+        ->where('statusCounts.4.label', 'Diet')
         ->has('statusOptions', 4)
         ->where('statusOptions.0.value', 'confirmed')
         ->where('statusOptions.3.value', 'cancelled')

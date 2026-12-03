@@ -40,6 +40,24 @@ final class FacilityBookingResult
     /** A private booking of a facility that has no private price, or is booked by item. */
     public const string REFUSAL_PRIVATE_NOT_OFFERED = 'facility_private_not_offered';
 
+    /** A package activity from the booking form that no plan of the booking suggests, or a date outside that stay. */
+    public const string REFUSAL_NOT_IN_PACKAGE = 'activity_not_in_package';
+
+    /** Not an active day package of the property. */
+    public const string REFUSAL_TOUR_NOT_FOUND = 'tour_not_found';
+
+    /** The day package names no facility, so it has nowhere to take places. */
+    public const string REFUSAL_TOUR_FACILITY_MISSING = 'tour_facility_missing';
+
+    /** The day package has no price for the date or the party. */
+    public const string REFUSAL_TOUR_PRICE_MISSING = 'tour_price_missing';
+
+    /** The day package is not open to the payer's company (an agent package). */
+    public const string REFUSAL_TOUR_NOT_FOR_COMPANY = 'tour_not_for_company';
+
+    /** A changed tour price needs a reason. */
+    public const string REFUSAL_TOUR_REASON_REQUIRED = 'tour_reason_required';
+
     private function __construct(
         public readonly ?FacilityBooking $booking,
         public readonly ?string $refusal,

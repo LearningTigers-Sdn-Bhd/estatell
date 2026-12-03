@@ -2,6 +2,7 @@
 
 use App\Actions\Folio\CreateFolio;
 use App\Actions\Payments\RecordPayment;
+use App\Actions\Platform\StopImpersonation;
 use App\Data\Payments\NewPaymentData;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\PartnerStatus;
@@ -226,6 +227,24 @@ test('the target must be active staff of that property', function () {
     }
 
     expect(session('impersonation'))->toBeNull();
+});
+
+test('staff of a group whose home is another property can be viewed as, until their access here is deactivated', function () {
+    $groupManager = User::factory()->create();
+    $membership = $groupManager->memberships()->create(['property_id' => $this->property->id]);
+
+    $this->actingAs($this->admin)
+        ->post(route('view-as.store', 'ES10142'), viewAsInput($groupManager))
+        ->assertSessionHasNoErrors();
+
+    expect(session('impersonation.user_id'))->toBe($groupManager->id);
+
+    app(StopImpersonation::class)();
+    $membership->update(['deactivated_at' => now()]);
+
+    $this->actingAs($this->admin)
+        ->post(route('view-as.store', 'ES10142'), viewAsInput($groupManager))
+        ->assertSessionHasErrors('user');
 });
 
 test('the reason is required and must be one of the chips', function () {

@@ -5,6 +5,7 @@ import { formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import { MoneyText } from '@/components/pms/money-text';
 import { StatusBadge } from '@/components/pms/status-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -42,7 +43,7 @@ function liveTotal(bookings: Booking[]): string {
 
 /**
  * The facility bookings of an event or a reservation, by date and time, Cancelled ones last and muted. Amount is the
- * price before tax; "Charge by hand" when the facility has no price. A reservation's table adds the Charge to column
+ * price before tax; "Charge by hand" when the facility has no price; an **In package** badge for a package activity. A reservation's table adds the Charge to column
  * and a total of the live bookings. A posted booking says "Posted" under its amount and can no longer be edited. Post
  * now (row menu) posts a Confirmed booking to its folio before its date. With no bookings the table keeps its header
  * and shows the empty state in one row. See docs/33-facilities/04-facility-bookings.md#posting and docs/33-facilities/04-facility-bookings.md#reservation-activities--facilities-tab.
@@ -108,7 +109,12 @@ export function FacilityBookingsTable({
                             }
                         >
                             <TableCell className="font-medium">
-                                {booking.facilityName}
+                                {booking.tourName ?? booking.facilityName}
+                                {booking.tourName && (
+                                    <p className="text-xs font-normal text-muted-foreground">
+                                        Tour · {booking.facilityName}
+                                    </p>
+                                )}
                                 {booking.notes && (
                                     <p className="max-w-64 truncate text-xs font-normal text-muted-foreground">
                                         {booking.notes}
@@ -130,7 +136,11 @@ export function FacilityBookingsTable({
                                 </TableCell>
                             )}
                             <TableCell className="text-right">
-                                {booking.amount === null ? (
+                                {booking.includedInPackage ? (
+                                    <Badge variant="secondary">
+                                        In package
+                                    </Badge>
+                                ) : booking.amount === null ? (
                                     <span className="text-muted-foreground">
                                         Charge by hand
                                     </span>

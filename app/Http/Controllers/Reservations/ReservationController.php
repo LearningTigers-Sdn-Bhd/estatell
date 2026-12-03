@@ -49,6 +49,7 @@ use App\Models\FolioLine;
 use App\Models\PaymentProof;
 use App\Models\PosQrSession;
 use App\Models\Property;
+use App\Models\RatePlanPackageLeg;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Tax;
@@ -73,6 +74,8 @@ use App\Services\Folio\RoutingRuleList;
 use App\Services\FrontDesk\GroupCheckOutPreview;
 use App\Services\Guests\CountryOptions;
 use App\Services\Keyport\UnitKeyCards;
+use App\Services\Packages\ReservationPackage;
+use App\Services\Packages\ReservationPackageTags;
 use App\Services\Payments\PaymentReceipt;
 use App\Services\Payments\ProofPaymentMethods;
 use App\Services\Platform\Impersonation;
@@ -108,7 +111,7 @@ class ReservationController extends Controller
     /**
      * List the property's reservations with status tabs, search, filters and sorting in the URL.
      */
-    public function index(Request $request, Property $property, ReservationDirectory $directory, ReservationRoomBox $roomBox, ReservationBoatSummary $boatSummary, BookingSourceOptions $sourceOptions): Response
+    public function index(Request $request, Property $property, ReservationDirectory $directory, ReservationRoomBox $roomBox, ReservationBoatSummary $boatSummary, BookingSourceOptions $sourceOptions, ReservationPackageTags $packageTags): Response
     {
         $reservations = $directory->paginate($property, $request);
         $page = $reservations->getCollection();
@@ -117,6 +120,7 @@ class ReservationController extends Controller
         $repeats = array_flip($directory->repeatReservationIds($property, $page));
         $canViewGuest = $request->user()->can(PermissionEnum::GuestsView->value);
         $boats = Transportation::allows($property, TransportMode::Boat) ? $boatSummary->forReservations($page) : [];
+        $packages = $packageTags->forReservations($page);
         $counts = $directory->statusCounts($property, $request);
         $statuses = $directory->statuses($request);
 
@@ -126,11 +130,12 @@ class ReservationController extends Controller
             isset($repeats[$reservation->id]),
             $canViewGuest,
             $boats[$reservation->id] ?? null,
+            $packages[$reservation->id] ?? null,
         )));
 
         return Inertia::render('reservations/index', [
             'reservations' => ReservationListItemData::collect($reservations, PaginatedDataCollection::class),
-            'statusCounts' => $this->tabCounts($counts, $directory->movementCounts($property, $request), $statuses),
+            'statusCounts' => $this->tabCounts($counts, $directory->movementCounts($property, $request), $statuses, $directory->dietaryCount($property, $request)),
             'statusOptions' => $this->statusOptions($counts),
             'movementDate' => $directory->movement($request) === null ? null : $directory->defaultStayFrom($property)->toDateString(),
             'filters' => [
@@ -147,6 +152,7 @@ class ReservationController extends Controller
             'hasReservations' => $property->reservations()->exists(),
             'canManage' => $request->user()->can(PermissionEnum::ReservationsManage->value),
             'canImport' => $request->user()->can(PermissionEnum::ReservationsManage->value) && $request->user()->can(PermissionEnum::FolioManual->value),
+            'hasPackageItineraries' => RatePlanPackageLeg::query()->where('property_id', $property->id)->exists(),
         ]);
     }
 
@@ -422,7 +428,7 @@ class ReservationController extends Controller
             $unit->loadMissing('transfers');
         }
 
-        $override = $activityLog->priceOverride($reservation, $unit->id);
+        $override = $activityLog->priceOverride($reservation, $unit->id, skipBookingPrice: app(ReservationPackage::class)->pricedAtBooking($reservation));
 
         $canChangePrice = $user->can(PermissionEnum::ReservationsChangePrice->value)
             && in_array($unit->status, [UnitStatus::Confirmed, UnitStatus::CheckedIn, UnitStatus::CheckedOut], true);
@@ -548,6 +554,7 @@ class ReservationController extends Controller
             'testBooking' => app(TestBookings::class)->isTest($reservation) ? BadgeData::fromPaymentMode(PaymentMode::Test) : null,
             'paymentSchedule' => PaymentScheduleData::forReservation($reservation),
             'agentBill' => $reservation->deposit_due_at === null ? null : app(AgentBill::class)->for($reservation),
+            'package' => app(ReservationPackage::class)->for($user, $reservation),
             ...$this->paymentProofProps($user, $property, $reservation, $tab),
             'units' => $overview['units'],
             'tab' => $tab,
@@ -593,15 +600,16 @@ class ReservationController extends Controller
     }
 
     /**
-     * All, Arrivals, Departures and In house, each with its count. All counts the ticked statuses, or every status when
-     * none is ticked.
+     * All, Arrivals, Departures, In house and Diet, each with its count. All counts the ticked statuses, or every status
+     * when none is ticked.
      *
      * @param  array<string, int>  $counts  By status value
      * @param  array<string, int>  $movementCounts  By movement value
      * @param  list<ReservationStatus>  $statuses  The ticked statuses of the Status filter
+     * @param  int  $dietaryCount  The Diet tab count
      * @return list<ReservationStatusCountData>
      */
-    private function tabCounts(array $counts, array $movementCounts, array $statuses): array
+    private function tabCounts(array $counts, array $movementCounts, array $statuses, int $dietaryCount): array
     {
         $all = $statuses === []
             ? array_sum($counts)
@@ -614,6 +622,7 @@ class ReservationController extends Controller
                 UnitMovement::cases(),
             ),
             new ReservationStatusCountData(ReservationStatus::InHouse->value, ReservationStatus::InHouse->label(), $counts[ReservationStatus::InHouse->value] ?? 0),
+            new ReservationStatusCountData(ReservationDirectory::TAB_DIETARY, __('Diet'), $dietaryCount),
         ];
     }
 

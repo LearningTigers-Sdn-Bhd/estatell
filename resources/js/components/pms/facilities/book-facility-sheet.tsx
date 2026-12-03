@@ -165,6 +165,8 @@ function BookFacilityForm({
         ? (facility?.privatePrice ?? null)
         : (facility?.listPrice ?? null);
     const chargedByHand = facility !== undefined && listPrice === null;
+    /** A package activity: it keeps no price, so the price field is hidden. */
+    const inPackage = booking?.includedInPackage === true;
 
     const http = useHttp<Record<string, string | number | null>, Quote>(
         'post',
@@ -192,7 +194,8 @@ function BookFacilityForm({
                 starts_at: data.starts_at,
                 ends_at: data.ends_at,
                 quantity: data.quantity === '' ? 1 : headCount,
-                unit_amount: chargedByHand ? null : data.unit_amount,
+                unit_amount:
+                    chargedByHand || inPackage ? null : data.unit_amount,
                 private: data.private ? 1 : 0,
             }));
             http.submit()
@@ -378,7 +381,8 @@ function BookFacilityForm({
             ends_at: values.ends_at,
             quantity: Number(values.quantity || 0) + children,
             children,
-            unit_amount: chargedByHand ? null : values.unit_amount || null,
+            unit_amount:
+                chargedByHand || inPackage ? null : values.unit_amount || null,
             notes: values.notes,
             private: values.private,
         }));
@@ -727,7 +731,7 @@ function BookFacilityForm({
                     </Field>
                 )}
 
-                {facility && !chargedByHand && (
+                {facility && !chargedByHand && !inPackage && (
                     <Field data-invalid={!!errors.unit_amount}>
                         <div className="flex items-baseline justify-between gap-2">
                             <FieldLabel htmlFor="booking-price">
@@ -783,11 +787,18 @@ function BookFacilityForm({
                             <p className="text-sm">{owner.chargeTo}</p>
                         </>
                     )}
-                    {chargedByHand && (
+                    {inPackage ? (
                         <FieldDescription>
-                            Charged by hand: post the charge on the folio
-                            yourself.
+                            In package: no charge. The package price already
+                            includes it.
                         </FieldDescription>
+                    ) : (
+                        chargedByHand && (
+                            <FieldDescription>
+                                Charged by hand: post the charge on the folio
+                                yourself.
+                            </FieldDescription>
+                        )
                     )}
                 </Field>
 

@@ -83,6 +83,7 @@ class ChangeUnitParty
                     }
 
                     $row['night']->forceFill([
+                        ...($row['night']->override_amount === null ? [] : ['override_amount' => (string) $row['price']->net()->getAmount()]),
                         'base_amount' => (string) $row['price']->base->getAmount(),
                         'extra_amount' => (string) $row['price']->extra->getAmount(),
                         'supplement_amount' => (string) $row['price']->supplement->getAmount(),

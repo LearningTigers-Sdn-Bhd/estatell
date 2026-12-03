@@ -6,12 +6,15 @@ use App\Models\DailyStatistic;
 use App\Services\NightAudit\StatisticsFigures;
 use Brick\Money\Money;
 use Carbon\CarbonImmutable;
+use Spatie\LaravelData\Attributes\Hidden;
 use Spatie\LaravelData\Data;
+use Spatie\TypeScriptTransformer\Attributes\Hidden as HiddenFromTypeScript;
 
 /**
  * One row of the Occupancy report: one business date. The property names are the column keys of
  * `ReportKey::Occupancy`. `key` is the date. `available` and `sold` count rooms and beds as one unit each, like the
- * occupancy figure. `live` is true for the open business date, which is not closed yet.
+ * occupancy figure. `complimentary` is the part of `sold` on a complimentary rate plan, which ADR leaves out; it is not
+ * a column and is not sent to the page. `live` is true for the open business date, which is not closed yet.
  */
 class OccupancyRow extends Data implements ReportRow
 {
@@ -31,6 +34,8 @@ class OccupancyRow extends Data implements ReportRow
         public int $departures,
         public int $noshows,
         public int $guests,
+        #[Hidden, HiddenFromTypeScript]
+        public int $complimentary = 0,
     ) {}
 
     /**
@@ -100,6 +105,7 @@ class OccupancyRow extends Data implements ReportRow
             departures: $statistic->departures,
             noshows: $statistic->no_shows,
             guests: $statistic->in_house_guests,
+            complimentary: $statistic->complimentary_sold,
         );
     }
 
@@ -124,6 +130,7 @@ class OccupancyRow extends Data implements ReportRow
             departures: $figures->departures,
             noshows: $figures->noShows,
             guests: $figures->inHouseGuests,
+            complimentary: $figures->complimentarySold,
         );
     }
 }

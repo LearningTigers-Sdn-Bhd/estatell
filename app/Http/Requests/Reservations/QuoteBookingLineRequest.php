@@ -4,6 +4,7 @@ namespace App\Http\Requests\Reservations;
 
 use App\Data\Reservations\NewAddOnData;
 use App\Enums\StayType;
+use App\Services\Rates\QuoteParty;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -43,7 +44,23 @@ class QuoteBookingLineRequest extends FormRequest
             'add_ons.*.quantity' => ['nullable', 'integer', 'min:1', 'max:999'],
             'add_ons.*.unit_amount' => ['nullable', 'string', 'regex:/^\d+(\.\d{1,2})?$/'],
             'add_ons.*.service_date' => ['nullable', 'date_format:Y-m-d'],
+            'party' => ['nullable', 'array'],
+            'party.adults' => ['required_with:party', 'integer', 'min:1', 'max:999'],
+            'party.child_ages' => ['nullable', 'array', 'max:200'],
+            'party.child_ages.*' => ['integer', 'between:0,17'],
         ];
+    }
+
+    /**
+     * Every guest of the booking on this line's package plan, which picks a pax tier. Null prices the line on its own.
+     */
+    public function party(): ?QuoteParty
+    {
+        $party = $this->validated('party');
+
+        return is_array($party) && isset($party['adults'])
+            ? new QuoteParty((int) $party['adults'], array_values(array_map(intval(...), $party['child_ages'] ?? [])))
+            : null;
     }
 
     public function isDayUse(): bool

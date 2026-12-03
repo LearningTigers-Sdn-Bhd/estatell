@@ -30,11 +30,11 @@ class UpdateFacilityBooking
      * Change a booking's date, time, quantity, children, price and notes, and a reservation booking's Charge to. The
      * facility stays. Runs the same checks as `BookFacility`, leaving this booking out of the clash check. A Cancelled
      * booking is refused (`facility_booking_cancelled`). A null price keeps the booking's price; switching to or from a
-     * private booking takes the list price of the new kind instead, and a reservation booking with no Charge to keeps
-     * its folio. Logs `facility_bookings.updated` on the owner, and `facility_bookings.price_changed` when the price
-     * changes to one that is not the list price. Once posted (a `facility:{id}` line exists), only the notes and the
-     * children count can change: any other change is refused (`facility_booking_posted`), and staff cancel and book
-     * again. See docs/33-facilities/04-facility-bookings.md#actions.
+     * private booking takes the list price of the new kind instead. A booking in the package never gets a price. A
+     * reservation booking with no Charge to keeps its folio. Logs `facility_bookings.updated` on the owner, and
+     * `facility_bookings.price_changed` when the price changes to one that is not the list price. Once posted (a
+     * `facility:{id}` line exists), only the notes and the children count can change: any other change is refused
+     * (`facility_booking_posted`), and staff cancel and book again. See docs/33-facilities/04-facility-bookings.md#actions.
      */
     public function __invoke(User $actor, FacilityBooking $booking, FacilityBookingInputData $data): FacilityBookingResult
     {
@@ -78,7 +78,11 @@ class UpdateFacilityBooking
             $listPrice = $data->private ? $facility->private_amount : $facility->chargeItem->default_amount;
             $priceBefore = $current->unit_amount;
             $switchesPrivate = $data->private !== $current->private;
-            $keptPrice = $switchesPrivate ? ($listPrice === null ? null : (string) $listPrice) : $current->unit_amount;
+            $keptPrice = match (true) {
+                $current->included_in_package => null,
+                $switchesPrivate => $listPrice === null ? null : (string) $listPrice,
+                default => $current->unit_amount,
+            };
 
             $current->fill([
                 'booking_date' => $data->bookingDate,

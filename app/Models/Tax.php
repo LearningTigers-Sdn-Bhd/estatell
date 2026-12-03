@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string|null $lhdn_tax_type `02` Service Tax, `03` Tourism Tax, `06` Not applicable. Null falls back to the tax code.
  * @property TaxRateType $rate_type
  * @property string $rate
+ * @property string|null $bed_rate A flat tax's amount for a dorm bed a night: null charges a bed like a room, 0 leaves dorm beds out.
  * @property bool $is_inclusive
  * @property bool $foreign_guests_only
  * @property bool $collect_at_check_in
@@ -33,7 +34,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property CarbonImmutable|null $updated_at
  */
 #[Fillable([
-    'transaction_code_id', 'name', 'code', 'lhdn_tax_type', 'rate_type', 'rate', 'is_inclusive',
+    'transaction_code_id', 'name', 'code', 'lhdn_tax_type', 'rate_type', 'rate', 'bed_rate', 'is_inclusive',
     'foreign_guests_only', 'collect_at_check_in', 'can_be_waived', 'registration_number', 'enabled',
 ])]
 class Tax extends Model
@@ -47,6 +48,7 @@ class Tax extends Model
         return [
             'rate_type' => TaxRateType::class,
             'rate' => 'decimal:2',
+            'bed_rate' => 'decimal:2',
             'is_inclusive' => 'boolean',
             'foreign_guests_only' => 'boolean',
             'collect_at_check_in' => 'boolean',

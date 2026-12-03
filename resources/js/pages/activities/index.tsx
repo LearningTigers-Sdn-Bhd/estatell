@@ -81,6 +81,7 @@ export default function ActivityCalendar({
     canViewReservations,
     canViewEvents,
     canManageEvents,
+    canViewSessionGuests,
     currency,
     guides,
     boats,
@@ -100,6 +101,8 @@ export default function ActivityCalendar({
     canViewReservations: boolean;
     canViewEvents: boolean;
     canManageEvents: boolean;
+    /** `reservations.view` or `events.view`: who is on a session. Without it no Session Sheet opens. */
+    canViewSessionGuests: boolean;
     currency: App.Data.Property.CurrencyData | null;
     guides: Guide[];
     boats: Boat[];
@@ -117,6 +120,9 @@ export default function ActivityCalendar({
         null,
     );
     const canBook = canAssign && (canViewReservations || canViewEvents);
+    const openSession = canViewSessionGuests
+        ? (slot: Slot) => showSession(sessionKeyOf(slot))
+        : undefined;
     const guideItems = guides.map((guide) => ({
         id: guide.id,
         label: guide.name,
@@ -332,7 +338,7 @@ export default function ActivityCalendar({
                             boats={boatItems}
                             canAssign={canAssign}
                             onPick={save}
-                            onOpen={(slot) => showSession(sessionKeyOf(slot))}
+                            onOpen={openSession}
                         />
                     </div>
                 ) : (
@@ -343,7 +349,7 @@ export default function ActivityCalendar({
                         slots={visible}
                         guides={guideItems}
                         boats={boatItems}
-                        onOpen={(slot) => showSession(sessionKeyOf(slot))}
+                        onOpen={openSession}
                     />
                 )}
             </div>

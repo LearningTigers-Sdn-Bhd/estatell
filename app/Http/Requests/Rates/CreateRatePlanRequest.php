@@ -61,7 +61,7 @@ class CreateRatePlanRequest extends FormRequest
                     }
                 },
             ],
-            'fixed_nights' => ['exclude_unless:pricing_basis,package', 'required', 'integer', 'between:1,30'],
+            'fixed_nights' => ['exclude_unless:pricing_basis,package', 'required', 'integer', 'between:0,30'],
             'package_unit' => ['exclude_unless:pricing_basis,package', 'required', Rule::enum(PackageUnit::class)],
             'day_use_min_hours' => ['exclude_unless:pricing_basis,day_use', 'required', 'integer', 'between:1,24'],
             'day_use_max_hours' => ['exclude_unless:pricing_basis,day_use', 'required', 'integer', 'between:1,24', 'gte:day_use_min_hours'],

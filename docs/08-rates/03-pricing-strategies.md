@@ -6,7 +6,7 @@ Calculate the price of a stay without mode branches.
 
 ## Design
 
-Interface `StayPricing`: `priceStay()` returns one amount breakdown per night (base, extra, supplement, total) for the whole stay. `NightlyPricing` is the base class of the three nightly strategies. It loads the `rates` rows, refuses a night with no price, and calls `priceNight()` for each night. `PackagePricing` prices the stay as a whole.
+Interface `StayPricing`: `priceStay()` returns one amount breakdown per night (base, extra, supplement, total) for the whole stay. `NightlyPricing` is the base class of the three nightly strategies. It loads the `rates` rows, refuses a night with no price, and calls `priceNight()` for each night. On a complimentary plan (`is_complimentary`) a night with no price is 0.00 instead, so a partner lodge's Package stay plan needs no rates; a rate row still prices its night. `PackagePricing` prices the stay as a whole.
 
 | Strategy          | Source                                         | Formula                                                                                                                                                     |
 | ----------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,11 +24,11 @@ Interface `StayPricing`: `priceStay()` returns one amount breakdown per night (b
 
 - **Input:** rate plan, room type, arrival, departure (check-out), `adults`, `childAges` (list) and `beds` (default 1, used by PerBed).
 - **Output:** `RateQuote` with one `NightPrice` per night (`base`, `extra`, `supplement`, `discountAmount`), a `total` and a `discountAmount`. `StayDiscount` sets the discount from the plan's [long-stay discounts](01-rate-plans.md#long-stay-discounts). A strategy's `discountUnits()` says how many units an Amount is taken off: guests, beds or rooms.
-- **Refused, not guessed:** the quote returns a `refusal` reason (and the date, where one applies) for these cases: no nights, no adults, no beds, an archived plan, a room type the plan does not sell, a night with no price, an age group with no child price (PerGuest, and a package charged per guest), a package stay that is not `fixed_nights` long (`stay_length_mismatch`), a package with no price for the arrival date (`package_price_missing`), a package whose stay price is less than its inclusions (`package_below_inclusions`), and a nightly night whose price is less than the inclusions it posts (`rate_below_inclusions`, with the date).
+- **Refused, not guessed:** the quote returns a `refusal` reason (and the date, where one applies) for these cases: no nights, no adults (except a [child's own dorm bed](../12-reservations/03-bed-bookings.md#children)), no beds, an archived plan, a room type the plan does not sell, a night with no price, an age group with no child price (PerGuest, and a package charged per guest), a package stay that is not `fixed_nights` long (`stay_length_mismatch`), a package with no price for the arrival date (`package_price_missing`), a package whose stay price is less than its inclusions (`package_below_inclusions`), and a nightly night whose price is less than the inclusions it posts (`rate_below_inclusions`, with the date).
 - **Restrictions are not checked here.** `RestrictionCheck` does that.
 - **Guests:** each child age maps to the property's age group. An age past the last group counts as an adult, for every basis.
 - **PerRoom:** a price for the adult count in `rate_occupancy_prices` wins. Otherwise the room price plus `extra_adult_amount` for each adult above the room type's `base_occupancy`. Children never count toward `base_occupancy`. Each child pays `extra_child_amount` flat, with or without an occupancy price.
-- **PerGuest:** the occupancy price for the adult count, else adult rate x adults. `extra_adult_amount` is not used. The `single_supplement` is added for one adult with no occupancy price for 1 adult. A Percent child price is a percent of the 1-adult price for the night (its occupancy price if set, else the rate), rounded half up to 2 decimals.
+- **PerGuest:** the occupancy price for the adult count, else adult rate x adults. `extra_adult_amount` is not used. The `single_supplement` is added for one adult with no occupancy price for 1 adult, unless the adult has a child (see [Single supplement](#single-supplement)). A Percent child price is a percent of the 1-adult price for the night (its occupancy price if set, else the rate), rounded half up to 2 decimals.
 - **PerBed:** bed rate x `beds`.
 - **Package:** `PackagePricing` reads the `package_prices` row for the plan and room type whose period holds the arrival date (both ends included). It needs `fixed_nights` nights. It ignores `rates` rows, which only carry restrictions.
     - Charged per guest: price × adults. Each child by age group: Free, Percent of the adult price, or Fixed, which is an amount **for the stay**, not per night.
@@ -95,3 +95,11 @@ Example, Full Board: 1 adult RM400, 2 adults RM600. Infant Free, Child 50%. 2 ad
 
 - `Bookings::NightlyPaxPrice` held both modes behind `if sell_mode == "per_person"` branches.
 - When child ages were missing, wastays fell back to a flat child multiplier. estatell requires the ages instead.
+
+## Single supplement
+
+One adult in a room pays the plan's `single_supplement` (per night on a Per guest plan, once per stay on a package charged per guest; never on a bed). A child older than the infant band waives it: the adult shares the room. An infant does not.
+
+- The infant band is the property's youngest age group, when it has more than one (Tanini: Infant 0–3, Child 4–12). With one age group, any child waives it.
+- `RateQuoteService` sets `StayContext::$sharesWithChild`; `PackagePricing` and `PerGuestPricing` read it.
+- Examples (TK01, 2 pax tier): 1 adult = 1,183 + 370; 1 adult + child 6 = 1,183 + 947, no supplement; 1 adult + infant 2 = 1,183 + 0 + 370.

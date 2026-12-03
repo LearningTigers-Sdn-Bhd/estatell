@@ -46,7 +46,7 @@ class ReservationFormOptions
             ->map(fn ($companies): array => array_values($companies->pluck('id')->map(intval(...))->all()))
             ->all();
 
-        $plans = RatePlan::query()->where('property_id', $property->id)->active()->ordered()->with('roomTypes:id', 'companies:id')->get();
+        $plans = RatePlan::query()->where('property_id', $property->id)->active()->forStays()->ordered()->with('roomTypes:id', 'companies:id')->get();
 
         return new AddUnitOptionsData(
             roomTypes: array_values(RoomType::query()->where('property_id', $property->id)->active()->ordered()->get()

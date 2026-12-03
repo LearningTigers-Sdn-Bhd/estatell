@@ -9,6 +9,7 @@ use App\Models\ReservationUnit;
 use App\Models\Tax;
 use App\Models\TransactionCode;
 use App\Models\UnitDayUse;
+use App\Services\Catalogues\BedTaxRates;
 use App\Services\Catalogues\TaxCalculationResult;
 use App\Services\Catalogues\TaxCalculator;
 use App\Services\Catalogues\TaxWaivers;
@@ -30,6 +31,7 @@ class DayUseChargeQuote
         private TaxCalculator $taxCalculator,
         private InclusionAllocator $inclusionAllocator,
         private TaxWaivers $taxWaivers,
+        private BedTaxRates $bedTaxRates,
     ) {}
 
     /**
@@ -37,7 +39,7 @@ class DayUseChargeQuote
      */
     public function quote(Property $property, Collection $propertyTaxes, ReservationUnit $unit, UnitDayUse $dayUse, TransactionCode $dayUseCode, ?string $nationality): NightQuote
     {
-        $propertyTaxes = $this->taxWaivers->without($propertyTaxes, $unit);
+        $propertyTaxes = $this->bedTaxRates->for($this->taxWaivers->without($propertyTaxes, $unit), $unit);
         $currency = $property->settings->currency->getCurrencyCode();
         $gross = Money::of($dayUse->amount, $currency);
         $room = $gross;

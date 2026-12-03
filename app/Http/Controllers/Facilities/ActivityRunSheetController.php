@@ -41,7 +41,8 @@ class ActivityRunSheetController extends Controller
 {
     /**
      * `?session=` opens the Session Sheet: its `session` prop is filled only while the key is in the URL, so the page
-     * loads without guest data, and a booking that redirects back keeps the Sheet up to date.
+     * loads without guest data, and a booking that redirects back keeps the Sheet up to date. Without
+     * `viewSessionGuests` it stays null and the page offers no Sheet.
      */
     public function index(Request $request, Property $property, ActivityRunSheet $runSheet, ActivitySessionBookings $sessionBookings, CurrentBusinessDate $businessDate, PropertyToday $today): Response
     {
@@ -54,6 +55,7 @@ class ActivityRunSheetController extends Controller
         $date = isset($validated['date']) ? CarbonImmutable::createFromFormat('Y-m-d', $validated['date'])->startOfDay() : $businessDay;
         $from = $date->startOfWeek(CarbonInterface::MONDAY);
         $to = $from->addDays(6);
+        $canViewSessionGuests = $request->user()->can('viewSessionGuests');
 
         return Inertia::render('activities/index', [
             'date' => $date->toDateString(),
@@ -79,9 +81,10 @@ class ActivityRunSheetController extends Controller
             'canViewReservations' => $request->user()->can(PermissionEnum::ReservationsView->value),
             'canViewEvents' => $request->user()->can(PermissionEnum::EventsView->value),
             'canManageEvents' => $request->user()->can(PermissionEnum::EventsManage->value),
+            'canViewSessionGuests' => $canViewSessionGuests,
             'currency' => CurrencyData::forProperty($property),
             'sessionKey' => $validated['session'] ?? null,
-            'session' => fn (): ?ActivitySessionData => isset($validated['session']) ? $sessionBookings->forKey($property, $validated['session']) : null,
+            'session' => fn (): ?ActivitySessionData => $canViewSessionGuests && isset($validated['session']) ? $sessionBookings->forKey($property, $validated['session']) : null,
             // Deleted guides and boats are off, so the pick lists skip them, but past sessions still name them.
             'guides' => FacilityGuide::query()
                 ->withTrashed()

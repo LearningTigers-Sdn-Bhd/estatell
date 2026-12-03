@@ -2,13 +2,17 @@
 
 namespace App\Services\Rates;
 
+use App\Enums\AgeBandPricing;
 use App\Enums\PricingBasis;
+use App\Enums\SellUnit;
 use App\Models\PropertyAgeGroup;
 use App\Models\RatePlan;
 use App\Models\RoomType;
 use App\Services\NightAudit\FirstBusinessDate;
 use App\Services\Rates\Pricing\DayUsePricing;
 use App\Services\Rates\Pricing\NightPrice;
+use App\Services\Rates\Pricing\PackagePricePart;
+use App\Services\Rates\Pricing\PackagePricing;
 use App\Services\Rates\Pricing\PricedNights;
 use App\Services\Rates\Pricing\QuoteRefused;
 use App\Services\Rates\Pricing\StayContext;
@@ -79,7 +83,7 @@ class RateQuoteService
             throw new QuoteRefused(RateQuote::REFUSAL_INVALID_STAY);
         }
 
-        if ($request->adults < 1) {
+        if ($request->adults < 1 && ! $this->isChildBed($request->roomType, $request->adults, $request->childAges, $request->beds)) {
             throw new QuoteRefused(RateQuote::REFUSAL_ADULTS_REQUIRED);
         }
 
@@ -108,9 +112,7 @@ class RateQuoteService
         $currency = $plan->property->settings?->currency->getCurrencyCode()
             ?? throw new InvalidArgumentException('The property needs settings with a currency to quote a stay.');
 
-        $pricingPlan->loadMissing('childPrices');
-        [$adults, $childAgeGroupIds] = $this->splitGuests($request);
-        $stay = new StayContext($pricingPlan, $roomType, $adults, $childAgeGroupIds, $request->beds, $currency);
+        $stay = $this->stayContext($request, $pricingPlan, $currency);
         $strategy = app($pricingPlan->pricing_basis->strategy());
         $unpriced = [];
 
@@ -138,7 +140,7 @@ class RateQuoteService
         }
 
         if ($nights !== []) {
-            $nights = $strategy->fitInclusions($nights, $plan->loadMissing('inclusions')->inclusions, $adults + count($childAgeGroupIds));
+            $nights = $strategy->fitInclusions($nights, $plan->loadMissing('inclusions')->inclusions, $stay->adults + count($stay->childAgeGroupIds));
         }
 
         $all = array_values([...$unpriced, ...$nights]);
@@ -166,22 +168,113 @@ class RateQuoteService
     }
 
     /**
+     * The paying guests of the party (the request's `party`, or this stay): every adult (a bed counts as one) and every
+     * child whose age group the plan does not price Free. An infant the plan lets stay free does not count toward a tier.
+     * Only a package uses it.
+     */
+    private function payingPax(RateQuoteRequest $request, RatePlan $pricingPlan): int
+    {
+        if ($pricingPlan->pricing_basis !== PricingBasis::Package) {
+            return $request->adults;
+        }
+
+        $party = $request->party ?? new QuoteParty($request->adults * max(1, $request->beds), $request->childAges);
+        [$adults, $groupIds] = $this->mapAges($request->ratePlan->property_id, $party->adults, $party->childAges);
+        $free = $pricingPlan->childPrices->where('pricing', AgeBandPricing::Free)->pluck('property_age_group_id')->all();
+
+        return $adults + count(array_filter($groupIds, fn (int $groupId): bool => ! in_array($groupId, $free, true)));
+    }
+
+    /**
+     * A bed of its own for one child: a dorm sells one occupant per bed, so a child in a dorm is a bed unit of no adults
+     * and one child. See docs/12-reservations/03-bed-bookings.md#children.
+     *
+     * @param  list<int>  $childAges
+     */
+    public function isChildBed(RoomType $roomType, int $adults, array $childAges, int $beds = 1): bool
+    {
+        return $roomType->sell_unit === SellUnit::Bed && $adults === 0 && count($childAges) === 1 && $beds === 1;
+    }
+
+    /**
      * Maps each child age to the property's age group. An age past the last group is an adult.
      *
      * @return array{0: int, 1: list<int>}
      */
     private function splitGuests(RateQuoteRequest $request): array
     {
-        $adults = $request->adults;
+        return $this->mapAges($request->ratePlan->property_id, $request->adults, $request->childAges);
+    }
+
+    /**
+     * The stay as a pricing strategy reads it: the guests mapped to age groups, the paying guests of the party, and
+     * whether a lone adult shares with a child.
+     */
+    private function stayContext(RateQuoteRequest $request, RatePlan $pricingPlan, string $currency): StayContext
+    {
+        $pricingPlan->loadMissing('childPrices');
+        [$adults, $childAgeGroupIds] = $this->splitGuests($request);
+
+        return new StayContext($pricingPlan, $request->roomType, $adults, $childAgeGroupIds, $request->beds, $currency, $this->payingPax($request, $pricingPlan), $adults === 1 && $this->hasOlderChild($pricingPlan->property_id, $childAgeGroupIds));
+    }
+
+    /**
+     * The parts of a package stay's price (adults, each child, the single supplement, beds), the price row's pax range
+     * and the party's paying guests, for the package booking page's breakdown. Priced as `quote()` prices it, so they add
+     * up to the quote's total.
+     *
+     * @return array{parts: list<PackagePricePart>, minPax: int|null, maxPax: int|null, payingPax: int}
+     *
+     * @throws QuoteRefused when the stay cannot be priced
+     */
+    public function packageBreakdown(RateQuoteRequest $request): array
+    {
+        $plan = $request->ratePlan;
+        $pricingPlan = $plan->parent_rate_plan_id === null ? $plan : $plan->loadMissing('parent')->parent;
+        $currency = $plan->property->settings?->currency->getCurrencyCode()
+            ?? throw new InvalidArgumentException('The property needs settings with a currency to quote a stay.');
+        $stay = $this->stayContext($request, $pricingPlan, $currency);
+        $pricing = app(PackagePricing::class);
+        $arrival = $request->arrival->toImmutable()->startOfDay();
+        $row = $pricing->priceRow($stay, $arrival);
+
+        return ['parts' => $pricing->parts($stay, $row, $arrival), 'minPax' => $row->min_pax, 'maxPax' => $row->max_pax, 'payingPax' => $stay->partyPax];
+    }
+
+    /**
+     * Whether a child is in an age group above the infant band (the property's youngest group, when it has more than
+     * one). A lone adult with such a child pays no single supplement; with only an infant they still do. Tanini: a
+     * child is 4–12, an infant 0–3. See docs/08-rates/03-pricing-strategies.md#single-supplement.
+     *
+     * @param  list<int>  $childAgeGroupIds
+     */
+    private function hasOlderChild(int $propertyId, array $childAgeGroupIds): bool
+    {
+        if ($childAgeGroupIds === []) {
+            return false;
+        }
+
+        $groups = PropertyAgeGroup::query()->where('property_id', $propertyId)->orderBy('min_age')->pluck('id')->all();
+        $infantBand = count($groups) > 1 ? $groups[0] : null;
+
+        return array_any($childAgeGroupIds, fn (int $groupId): bool => $groupId !== $infantBand);
+    }
+
+    /**
+     * @param  list<int>  $childAges
+     * @return array{0: int, 1: list<int>}
+     */
+    private function mapAges(int $propertyId, int $adults, array $childAges): array
+    {
         $groupIds = [];
 
-        if ($request->childAges === []) {
+        if ($childAges === []) {
             return [$adults, $groupIds];
         }
 
-        $groups = PropertyAgeGroup::query()->where('property_id', $request->ratePlan->property_id)->get();
+        $groups = PropertyAgeGroup::query()->where('property_id', $propertyId)->get();
 
-        foreach ($request->childAges as $age) {
+        foreach ($childAges as $age) {
             $group = $groups->first(fn (PropertyAgeGroup $group): bool => $age >= $group->min_age && $age <= $group->max_age);
 
             if ($group === null) {

@@ -6,7 +6,8 @@ use Brick\Money\Money;
 
 /**
  * The statistics of one business date, as `StatisticsCalculator` worked them out. `occupancy` is a percent with two
- * decimals. The day use figures are apart from the overnight ones: occupancy, ADR and RevPAR do not count them.
+ * decimals. `complimentarySold` is the part of the rooms and beds sold on a complimentary rate plan, which ADR leaves
+ * out. The day use figures are apart from the overnight ones: occupancy, ADR and RevPAR do not count them.
  */
 class StatisticsFigures
 {
@@ -15,6 +16,7 @@ class StatisticsFigures
         public readonly int $roomsSold,
         public readonly int $bedsAvailable,
         public readonly int $bedsSold,
+        public readonly int $complimentarySold,
         public readonly string $occupancy,
         public readonly Money $adr,
         public readonly Money $revpar,

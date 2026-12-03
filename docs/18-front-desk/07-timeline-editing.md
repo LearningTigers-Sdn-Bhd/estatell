@@ -2,18 +2,19 @@
 
 ## Purpose
 
-Change stays straight from the [Timeline View](03-stay-view.md#timeline-view-screen): drag a bar to another room, drag its edges to change dates, and click an empty cell to book or block the room. Every write goes through the Actions the reservation page already uses, so the rules and refusals are the same.
+Change stays straight from the [Timeline View](03-stay-view.md#timeline-view-screen): drag a bar to another room, drag its edges to change dates, click an empty cell or [drag along empty cells](#pick-nights) to book or block one or more nights, and [change a rate](#rate-editing) (planned). Every write goes through the Actions the reservation page or the rate calendar already uses, so the rules and refusals are the same.
 
 ## Gestures
 
 | Gesture                                       | Units                    | Server                                                                                       |
 | --------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
-| Click an empty cell                           | —                        | `CellActions`: `reservations.new` with the room and night filled in, or `CreateRoomBlock`    |
+| Click or drag along empty cells               | —                        | `CellActions`: `reservations.new` with the rooms and nights filled in, or `CreateRoomBlock`  |
 | Drag a bar up or down                         | Confirmed and Checked-in | `reservations.units.move-preview`, then `MoveUnit`                                           |
 | Drag a bar from the Unassigned lane to a room | Confirmed                | `MoveUnit` as a first assignment, so no reason                                               |
 | Drag the right edge                           | Confirmed and Checked-in | `reservations.units.dates-preview`, then `ChangeUnitDates` (`ExtendStay` when later)         |
 | Drag the left edge                            | Confirmed only           | `reservations.units.dates-preview`, then `ChangeUnitDates`                                   |
 | Drag a bar sideways or diagonally             | Confirmed only           | `reservations.units.move-stay-preview`, then `reservations.units.move-stay` (`MoveUnitStay`) |
+| Click a price in the rate row (planned)       | —                        | `RateCellSheet`, then `rates.calendar.changes`. See [Rate editing](#rate-editing)            |
 
 - A drag changes the room or the dates, never both, except the sideways and diagonal drag of a Confirmed unit.
 - **A Confirmed bar drags free in both directions.** The whole columns the pointer moved since the drag began are the date shift: arrival and departure move by the same number of days. The row under the pointer is the room or bed.
@@ -139,7 +140,7 @@ A unit can have no room: auto-assign is off, nothing was free when it was booked
 ```
             Mon 26  Tue 27  Wed 28
 202 Deluxe │       │   ✚   │       │
-                       │ click
+                       │ click, or drag along the row
                        ▼
                ┌ 202 · Tue 27 Oct ─┐
                │ ＋ New booking     │   reservations.manage
@@ -147,28 +148,216 @@ A unit can have no room: auto-assign is off, nothing was free when it was booked
                └───────────────────┘
 ```
 
-- An empty cell on or after the business date takes a click for a user with `reservations.manage` or `rooms.block`. A cell that a stay or a block holds that night takes no click.
+- An empty cell on or after the business date takes a click or the start of a [pick](#pick-nights) for a user with `reservations.manage` or `rooms.block`. A cell that a stay or a block holds that night takes no click.
 - A cell whose left half holds a departure can still be clicked: the new arrival or block takes that night.
-- **`CellActions`** is a menu at the cell, titled with the room or bed and the date. It lists the actions the user may take:
+- **`CellActions`** is a menu at the picked nights, titled with the pick's label. It lists the actions the user may take:
 
-| Action      | Needs                 | Shown when                  | Does                                                                                        |
-| ----------- | --------------------- | --------------------------- | ------------------------------------------------------------------------------------------- |
-| New booking | `reservations.manage` | Always                      | Opens the booking form with arrival = that night, departure = the next day, room or bed set |
-| Block room  | `rooms.block`         | The night is today or later | Opens the Block room Dialog on the Timeline                                                 |
+| Action      | Needs                 | Shown when                        | Does                                                                                                   |
+| ----------- | --------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| New booking | `reservations.manage` | Always                            | Opens the booking form with arrival = the first night, departure = the last night + 1, room or bed set |
+| Block room  | `rooms.block`         | The first night is today or later | Opens the Block room Dialog on the Timeline with the picked nights                                     |
 
-- With only one action to show, the click runs it at once and no menu opens.
+- With only one action to show, the click or release runs it at once and no menu opens.
 - Block room starts on the property's calendar date (`window.today`), not the business date, because room blocks use `PropertyToday`. So before the night audit runs, yesterday's cell offers only New booking.
-- `reservations.new` reads `arrival`, `room` and `bed` from the query. A bad or foreign value is ignored and the form opens blank.
+- `reservations.new` reads `arrival`, `departure`, `rooms[]` and `beds[]` from the query. The Room View's New booking sends one room or bed the same way. A bad or foreign value is ignored and the form opens blank.
 - The booking link also carries `back=timeline` and `back_query` (this window and its filters), so the form's back arrow and Cancel return here. See [Back link](../12-reservations/05-booking-form.md#back-link).
 - Availability is checked by the booking form when it is saved, as for any booking.
 
 ### Block room Dialog
 
 - The Dialog holds `RoomBlockForm`, the same form and Dialog as the [Room blocks page](../05-rooms/04-room-blocks-and-statuses.md#ui). The room is fixed and shown as text. On a bed row the bed select starts on that bed and also offers **Whole room** and the other beds. On a room row of a dorm it starts on **Whole room**.
-- Nights start as that night only (first = last = the clicked date). Staff can widen them with the `DateRangePicker`.
+- Nights start as the picked nights (first = last = the clicked date for a click). Staff can change them with the `DateRangePicker`.
+- A pick of several rooms shows **Rooms** as text ("106, 107") and blocks each as a whole room, through the same `room_ids` the Room blocks page posts.
 - Save posts to `front-desk.room-blocks.store`, which redirects back to the Timeline. A refusal shows as a toast: another open block on these nights, or a stay on these nights (`has_stay`). On success the Dialog closes and the new block bar shows.
-- The menu closes before the Dialog opens, so there is one overlay level. Version polling pauses while the Dialog is open.
+- The menu closes before the Dialog opens, so there is one overlay level. When version polling is built, it pauses while the Dialog is open.
 - The Timeline sends `canBlockRooms`, `blockReasons` (`RoomBlockReason::options()`) and `maxBlockNights` (`RoomBlockRequest::MAX_NIGHTS`).
+
+## Cursor modes
+
+> **Decided 2026-12-02, changed the same day:** there are no cursor modes and no toolbar toggle. A click or drag on empty cells picks nights and opens `CellActions` ([Pick nights](#pick-nights)); a click or drag on a block bar unblocks it ([Unblock](#unblock)).
+
+### Pick nights
+
+```
+            Mon 26  Tue 27  Wed 28  Thu 29
+202 Deluxe │       │░░░░░░░░░░░░░░░░░░░░░░░│       press on Tue 27, release on Thu 29
+                    └ 202 · 27 – 30 Oct · 3 nights  →  CellActions
+
+            Sun 22  Mon 23  Tue 24
+D1 Bed 1   │░░░░░░░░░░░░░░░░░░░░░░░│       press on Sun 22 in Bed 1, release on Tue 24 in Bed 2
+D1 Bed 2   │░░░░░░░░░░░░░░░░░░░░░░░│
+            └ 2 beds · 22 – 25 Nov · 3 nights  →  CellActions
+```
+
+- Press on an empty cell and drag. Across picks nights; down or up adds rows, so the pick is a box of rows and nights.
+- Rows: only room and bed rows count. A lane row, a heading, a folded row and an activity or facility row inside the box are left out, and a pick never starts on one. Rows are taken from the pressed row towards the pointer until a row whose pressed night is taken.
+- Nights: the box stops at the business date (`window.today` for a user who can only block), at the window edge, and at the first night a stay or a block holds in **any** of its rows. So a pick never covers a taken night.
+- The row under the pointer comes from the fixed row heights (`rowIndexAt()`), walked from the pressed row.
+- A dashed outline shows the picked nights in each row. The first row carries the label "{place} · {first night} – {departure} · {n} nights". The place is the room or bed for one row, else "3 rooms", "2 beds" or "1 room, 2 beds".
+- A click without a drag picks one night. On release the [cell menu](#empty-cell) opens at the outline, titled with the label. Esc during the drag drops the pick.
+- A pick needs a mouse. A touch or pen tap picks one night, so the grid still scrolls by touch on a phone.
+- Bars keep their drag, edges and peek: a press on a bar goes to the bar.
+- **New booking:** opens `reservations.new` with `arrival` = the first night, `departure` = the last night + 1, `rooms[]` and `beds[]`, with `back=timeline` as for the empty cell. The form makes one line per room, and one line per room type of the beds with those beds (`BookingPrefill`, at most 20 lines, the most a booking takes). Each room or bed is checked alone: a foreign, archived or wrong-kind id is left out. The booking form gets a `departure` query value, read like `arrival`: a bad value, one not after the arrival, or one more than 365 nights after it (the longest stay the departure menu offers) is ignored. Without a good arrival the departure is ignored too.
+- **Block room:** opens the [Block room Dialog](#block-room-dialog) with the picked rooms and the picked nights as first and last night. It is offered only when the first night is today or later, and for one row or whole rooms only: a block takes several rooms or one bed, so a box with two beds, or rooms and beds mixed, offers New booking alone.
+- Booking and blocking keep their own checks. The pick only fills the form.
+
+### Unblock
+
+> **Built** (decided 2026-12-02): a gesture on a block bar, with no mode.
+
+```
+            Mon 26  Tue 27  Wed 28  Thu 29  Fri 30  Sat 31
+203 Deluxe │░░░░░░░░░ Maintenance ░░░░░░░░░░░░░░░░░░░░░░│       drag Thu 29 → Fri 30 (today Tue 27)
+                            ┌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┐
+                            └ 203 · Unblock 29 – 30 Oct · 2 nights
+
+┌ Unblock Room 203? ─────────────────────────────────┐
+│ The block will end on Wed 28 Oct.                  │
+│                                                    │
+│ Block      Maintenance                             │
+│ Nights     26 – 30 Oct (5)  →  26 – 28 Oct (3)     │   old muted and struck through
+│ Unblock    Thu 29 – Fri 30 Oct · 2 nights          │
+│                    [Keep blocked] [Shorten block]  │
+└────────────────────────────────────────────────────┘
+
+┌ Unblock 3 blocks? ─────────────────────────────────┐
+│ Each block is unblocked whole, from today.         │
+│ ┌────────────────────────────────────────────────┐ │
+│ │ Room 203  Maintenance  26 – 30 Oct  Ends today │ │
+│ │ Room 204  Renovation   28 – 29 Oct  Deleted    │ │
+│ └────────────────────────────────────────────────┘ │
+│ Rooms are  (•) Dirty  ( ) Clean                    │
+│               [Keep blocked] [Unblock 3 blocks]    │
+└────────────────────────────────────────────────────┘
+```
+
+| Gesture on a block bar          | Picks                                                                                        | Then                                    |
+| ------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Click (a touch tap)             | The whole block from today, or from its first night when that is later                       | The confirm Dialog                      |
+| Drag along it (mouse)           | The nights dragged over, inside that block, from today on                                    | The confirm Dialog, or the middle toast |
+| Drag down or up over other bars | Every open block on those rows that shares a night with the box, each once, whole from today | One confirm Dialog for all of them      |
+
+- Needs `rooms.block`. Without it the bar keeps only its hover card. The hover card stays closed during a drag.
+- A drag keeps to the pressed block while the box is one row, or while the rows hold only that block (a whole-room block on the bed rows of a dorm). It stops at `window.today`. A drag to the edge of the loaded dates takes the rest of the block that way, so a block that runs past the window can be unblocked to its end.
+- A dashed outline over the bar shows the nights, with a label "{room or bed} · Unblock {first night} – {last night} · {n} nights", or "Unblock {n} blocks". Nights are counted with both ends included, as the Room blocks page reads a block.
+- The confirm Dialog is an AlertDialog, like the [Room blocks page](../05-rooms/04-room-blocks-and-statuses.md#ui). Its description says what saving does in one line ("The block will end on Wed 28 Oct."). For one block, rows show **Block** (the reason), **Nights** (before, muted and struck through, → after, or "none") and **Unblock** (the picked nights), as the dates Dialog of a stay shows a change. For several blocks, a bordered list shows each room or bed, reason, nights and an "Ends today" or "Deleted" badge. Dates are `en-GB`, like `DateText`.
+- The button names the action: **Shorten block** (an earlier end or a later start; primary), **End block** and **Delete block** (destructive), or **Unblock {n} blocks** (destructive). **Keep blocked** closes it. Nothing saves before.
+- Ending a whole-room block asks how the room was left, **Dirty** (default) or **Clean**, as the Room blocks page's End does. A bed block asks nothing.
+
+One block (`unblockPlan()`). A block has started when its first night is today or earlier.
+
+| Pick                                            | Block not started                                                          | Block started                                                  |
+| ----------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Every night                                     | `CancelRoomBlock` (deleted)                                                | Not possible: past nights are not picked                       |
+| From today to the last night                    | —                                                                          | `EndRoomBlock`. A whole-room block asks **Clean** or **Dirty** |
+| A later night to the last night (the end)       | `UpdateRoomBlock`: earlier end                                             | `UpdateRoomBlock`: earlier end                                 |
+| The first night to an earlier night (the start) | `UpdateRoomBlock`: later start                                             | Not possible: the start is past                                |
+| Nights in the middle                            | Toast "Unblock the start or the end of a block, not the middle." No Dialog | The same toast                                                 |
+
+- `UpdateRoomBlock` gets the block's reason and notes back unchanged, so `BlockData` carries `notes`.
+
+Several blocks (`bulkUnblockPlan()`): each is unblocked whole, from today. Started blocks end through `front-desk.room-blocks.bulk-end` (one Clean or Dirty for the whole rooms), then the rest are deleted through `.bulk-cancel`. The box's columns only choose which blocks; they do not trim nights, because each block would need its own dates.
+
+- These are the routes the [Room blocks page](../05-rooms/04-room-blocks-and-statuses.md#ui) uses (`front-desk.room-blocks.update`, `.end`, `.destroy`, `.bulk-end`, `.bulk-cancel`). Each redirects back with a toast, which reloads the grid; a refusal is that toast.
+- Splitting a block in two, and trimming the nights of several blocks at once, are out of scope for now.
+
+## Rate editing
+
+> **Built** (decided 2026-12-02). Asked for by a new client: "Able to change room rates from timeline view. Currently, can view only."
+
+Staff with `rates.manage` can change a price and its restrictions by clicking it in the [rate row](03-stay-view.md#timeline-view-screen). It is the rate calendar's edit sheet, saving one night at once. Bulk changes stay in the rate calendar's Bulk edit.
+
+### Who can edit
+
+| Rule                  | Detail                                                                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Permission            | `rates.manage`. The page gets `canEditRates`. Without it the rate row is read-only, as today, and the switch below is hidden                        |
+| **Edit rates** switch | In the [Settings sheet](03-stay-view.md#timeline-settings), inside the Show rates card. Off by default. Remembered in the browser, per staff member |
+| Server                | The save route keeps its own `rates.manage` check. The switch only shows or hides the pencil                                                        |
+
+Some clients do not want rates changed from the Timeline, so it is off until a staff member turns it on.
+
+### Which prices
+
+- One plan at a time: the **Prices from** plan. While prices show, the corner of the date header holds a plan menu (`RatePlanMenu`): an outline button in the grid's colours, `Prices from: Room Only ▾`, like the toolbar's **Group by** menu. The menu's label reads "Prices from · MYR". Staff can switch plan without opening Settings. It is one menu for all room type headings, so the headings keep their own labels. The menu and Settings change the same preference. Everyone sees it, not only `rates.manage`.
+- Prices show only where they show today:
+
+| Group by                                    | Rate row                                                                                                                                                          | Editable            |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Room type                                   | Each heading. With Occupancy or Availability, total over price                                                                                                    | Yes, the price only |
+| Room group or None, one room type on screen | One "Nightly rate" row under the date header                                                                                                                      | Yes                 |
+| Room group or None, several room types      | No rate row. The plan menu is disabled, and its tooltip reads "Several room types are on screen, so no one price fits. Group by Room type to see and edit rates." | No                  |
+
+- A folded heading keeps its prices, and they stay editable.
+- A "–" price can be clicked too, so a night with no price can be priced, as in the rate calendar.
+- Package and day use plans are not on the Timeline, so they are not edited here.
+
+```
+│[Prices from: Room Only ▾]│ Fri 12│ Sat 13│  ← plan menu in the corner
+├ Deluxe ⌄ ──────────┼───────┼───────┼───────┤
+│                    │ RM240 │ RM280✎│ RM280 │  ← ✎ on hover, Edit rates on
+│ 201 Deluxe  ●      │▐ Ahmad Faris ███████▌ │
+```
+
+### Any plan from the hover card
+
+Hovering a price shows every plan of that room type for the night (`NightlyRateHoverCard`). With Edit rates on and `rates.manage`, each plan in the card is a button (`onEditPlan`) that opens the sheet for that plan, same room type and night. So staff can edit any plan without switching **Prices from**.
+
+```
+┌ Garden Room ─────────────────────┐
+│ Wed, Dec 2 · MYR                 │
+│ Room Only (Current)     200      │  ← Current badge: the plan the row shows
+│ Bed & Breakfast         240   ✎  │  ← soft grey row and ✎ on hover; click opens its sheet
+│ Half Board −10% 🔗      315      │  ← derived: price read-only in the sheet
+│ ──────────────────────────────── │
+│ Click a plan to edit its rate.   │
+└──────────────────────────────────┘
+```
+
+- 🔗 marks a derived plan (`RatePriceRowData.derived`): its price follows another plan, so the sheet changes only its restrictions.
+- Hovering a derived plan's row shows a tooltip such as "Follows Half Board: 350 −10%": the followed plan, its price that night, and the change (`followsText()`, unit tested). The rate row sends `followsId`, `followsName`, `derivation` and `derivationValue` (from `RateCalendarPlanData`). The followed plan's price is left out when it does not sell that room type.
+- Without the switch or the permission, the card stays read-only.
+- A hover card opens on pointer hover only. On a tablet or by keyboard, the cell itself still opens the **Prices from** plan.
+
+### The sheet
+
+Clicking a price, or focusing it and pressing Enter, opens `RateNightSheet` (`components/pms/rate-calendar/`). It is `RateCellSheet` from the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md#the-rate-calendar) in its **save now** mode (`saveNow`). The page composes it, because `stay-view/` must not import `rate-calendar/`.
+
+```
+┌ Edit rate ─────────────────── ✕ ┐
+│ Deluxe · Room Only              │
+│ Saturday, 13 June 2026          │
+│                                 │
+│ Price                           │
+│ Room price  [ RM 280.00       ] │
+│                                 │
+│ Restrictions                    │
+│ [ ] Stop sell                   │
+│ [ ] Closed to arrival           │
+│ [ ] Closed to departure         │
+│ Min stay [ 1 ]  Max stay [    ] │
+│                                 │
+│ Open in rate calendar ↗         │
+├─────────────────────────────────┤
+│              [Cancel] [ Save ]  │
+└─────────────────────────────────┘
+```
+
+- The fields are the rate calendar's: price by pricing basis, prices by adult count, and the restrictions.
+- A derived plan shows its calculated price read-only, and only its restrictions change, as in the rate calendar.
+- **Save** sends one change to `rates.calendar.changes`, the route the rate calendar uses, with `only: ['rates']`. It redirects back, the toast reads "Saved 1 change.", the sheet closes and the rate row reloads. The bars do not reload.
+- There is no staging and no save bar on the Timeline.
+- A refusal keeps the sheet open and lists the server's messages above the buttons.
+- **Open in rate calendar** links to `rates.calendar` on that date.
+- On a property with a channel manager (synced or paused), a note under **Save** reads "A plan linked to your channel manager also updates on your OTAs within a minute." The page gets `ratesReachChannels` (`ChannelAriWindow::isOnChannelManager()`, only with `canEditRates`). The save has no staging, so the note warns that a mistake goes out.
+
+### Data
+
+- The rate row's `rates` prop stays small: a price per room type, plan and night.
+- The sheet's data (`RateCalendarCellData`, with the room type's `baseOccupancy` and `maxAdults` and the plan) is read when the sheet opens, for that one plan, room type and night. This keeps the page payload in its [budget](03-stay-view.md#budgets).
+- The read is `rates.calendar.night` (`GET /rates/calendar/night/{ratePlan}?date=`, `rates.manage`, scoped to the property). It returns `RateCalendarService::forPlan()` for that one date (`RatePlanSavedPricesData`), so the numbers match the rate calendar. `editingFromNight()` in `rate-night.ts` (unit tested) picks the room type and cell. A plan that no longer sells the room type closes the sheet with a toast.
+- Only a room type the chosen plan sells has a clickable price. A "–" for a room type the plan does not sell stays plain.
+- The save fires the same rate event as the rate calendar, so the channel manager gets the change in the same way: one `RatesChanged` for that night, one outbox line, and a flush 10–30 seconds later. Mapped derived plans of the edited plan go too.
 
 ## Window edge
 
@@ -176,7 +365,7 @@ A bar or edge stops at the edge of the loaded window. There is no auto-scroll, b
 
 ## Liveness
 
-- Version polling pauses while a drag or a Dialog is open, and runs once when it closes.
+- Version polling is planned, not built (see [Liveness](03-stay-view.md#liveness)). When it is built, it pauses while a drag or a Dialog is open, and runs once when it closes. Until then, the Timeline refreshes after an Action or a reload.
 - Two staff dropping on the same room and night: the unique indexes on `unit_nights` let one save. The other gets the "just taken" toast.
 
 ## Code layout
@@ -192,7 +381,12 @@ resources/js/components/pms/stay-view/
 ├── timeline-dates-dialog.tsx the confirm Dialog for a date change
 ├── timeline-move-stay-dialog.tsx the confirm Dialog for dates and room together
 ├── unassigned-lane.ts       packUnassigned(); tested
-└── cell-actions.tsx         empty cell click, the CellActions menu and the Block room Dialog
+├── cell-actions.tsx         openBooking(), the CellActions menu (PickMenu) and the Block room Dialog
+├── pick-nights.ts           pickLimit(), rowIndexAt(), pickNights() (a box; stops at taken nights and the date limit), pickActions(), pickLabel(); tested
+├── pick-cell.tsx            an empty room or bed cell: mouse press, drag with pointer capture, release; touch tap
+├── unblock-plan.ts          unblockSpan(), unblockNights(), unblockPlan(), nightsLeft(), nightsRange(), blocksInBox(), bulkUnblockPlan(); tested
+├── use-unblock-pick.ts      press, drag, release and tap on a block bar; the outlines; the Dialog's request
+└── unblock-dialog.tsx       the confirm Dialog for Unblock
 
 resources/js/components/pms/room-block-form.tsx  the block form, shared with the Room blocks page
 
@@ -208,6 +402,9 @@ UnitActionPreview::moveStay()                  the read-only preview (UnitMoveSt
 - Pest: `StayData::$isPackagePlan` is true for a unit on a Package plan; the Timeline page carries `canOverrideRestrictions` and `canWaiveFees`.
 - Pest (`RoomBlockTest`): a block over a night with a stay is refused on create and on edit, for a room, a bed and the whole room over a bed, and a Cancelled stay does not count; the store route redirects back; the Timeline carries `canBlockRooms`, `blockReasons` and `maxBlockNights`, with `canBlockRooms` false without `rooms.block`.
 - Browser unit tests (`vp test`): `isCellBookable()` with only `rooms.block`, with neither permission, and `cellActions()` (which actions a cell offers), `drop-target.ts` (half-cell snap, business date stop, in-house rules, Confirmed starts on the first movable night), `resize-target.ts` (handles, clamp rules, `clampShift()`) and `packUnassigned()`.
+- Browser unit tests (`pick-nights.test.ts`): the date limit per permission, the row under the pointer from row heights, a box that stops at the first night taken in any row and at the first row whose pressed night is taken, Block room for one row or whole rooms only, the label counts, and `pickNights()` (drag right and left, one-night click, stops at a taken night, the date limit and the loaded dates, no pick from a taken or early night).
+- Pest (`BookingPrefillTest`): rooms give a line each and beds of one room type share a line; foreign, archived and dorm rooms are left out; at most 20 lines; a good `departure` prefills the form; one on or before the arrival, more than 365 nights after it, not a date, or without a good arrival is ignored.
+- Browser unit tests (`unblock-plan.test.ts`): the nights to unblock start today or at a later first night; `nightsRange()` and `nightsIn()`; the nights left for each plan; a drag stays inside its block and a drag to the window edge takes the rest; each row of the one-block table; the middle; a box takes each open block on its rows once; several blocks end or are cancelled by whether they started.
 
 ## Build order
 
@@ -216,5 +413,8 @@ UnitActionPreview::moveStay()                  the read-only preview (UnitMoveSt
 3. Unassigned lane.
 4. Drag edges to change dates.
 5. Sideways and diagonal drag.
+6. Pick nights with a drag in the normal cursor.
+7. Unblock from a block bar.
+8. Edit a rate from the rate row (planned).
 
 The no-fee rule before arrival lands first, on its own, because it also changes Change dates on the reservation page.

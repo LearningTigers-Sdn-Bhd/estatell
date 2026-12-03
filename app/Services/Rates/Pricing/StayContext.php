@@ -6,7 +6,9 @@ use App\Models\RatePlan;
 use App\Models\RoomType;
 
 /**
- * What a strategy needs to price the nights of one stay. Child ages are already mapped to age groups.
+ * What a strategy needs to price the nights of one stay. Child ages are already mapped to age groups. `partyPax` is the
+ * paying guests of the whole booking on the plan, which picks a package price row by pax tier. `sharesWithChild` is true
+ * when the one adult has a child older than the infant band (the property's youngest age group): no single supplement.
  */
 class StayContext
 {
@@ -20,5 +22,7 @@ class StayContext
         public readonly array $childAgeGroupIds,
         public readonly int $beds,
         public readonly string $currency,
+        public readonly int $partyPax = 1,
+        public readonly bool $sharesWithChild = false,
     ) {}
 }
