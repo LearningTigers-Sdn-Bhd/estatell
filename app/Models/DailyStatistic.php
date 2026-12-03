@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $rooms_sold
  * @property int $beds_available
  * @property int $beds_sold
+ * @property int $complimentary_sold Part of rooms and beds sold on a complimentary rate plan; ADR leaves it out
  * @property string $occupancy A percent
  * @property string $adr
  * @property string $revpar
@@ -33,7 +34,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $updated_at
  */
 #[Fillable([
-    'business_date', 'rooms_available', 'rooms_sold', 'beds_available', 'beds_sold', 'occupancy', 'adr', 'revpar',
+    'business_date', 'rooms_available', 'rooms_sold', 'beds_available', 'beds_sold', 'complimentary_sold', 'occupancy', 'adr', 'revpar',
     'arrivals', 'departures', 'no_shows', 'in_house_guests', 'day_use_sold', 'day_use_revenue',
 ])]
 class DailyStatistic extends Model

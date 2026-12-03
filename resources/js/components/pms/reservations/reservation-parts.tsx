@@ -1,5 +1,6 @@
-import { Ban, RotateCw, Star, Users } from 'lucide-react';
+import { Ban, Route, RotateCw, Star, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import {
     Tooltip,
     TooltipContent,
@@ -105,6 +106,50 @@ export function ExternalReference({
             <span className="font-medium break-all text-foreground tabular-nums">
                 {reservation.externalReference}
             </span>
+        </span>
+    );
+}
+
+/**
+ * The package a reservation is part of, so staff see it without opening the reservation: a Package badge and the
+ * package name on one line, then where the room is billed (a partner stay) or where else the package stays (the
+ * seller). Each line keeps to one line and shows the full text on hover.
+ */
+export function ReservationPackageLine({
+    reservation,
+    className,
+}: {
+    reservation: Item;
+    className?: string;
+}) {
+    if (reservation.package === null) {
+        return null;
+    }
+
+    return (
+        <span
+            className={cn('flex min-w-0 flex-col gap-0.5 text-xs', className)}
+        >
+            <span className="flex min-w-0 items-center gap-1.5">
+                <Badge variant="secondary" className="shrink-0">
+                    <Route data-icon="inline-start" />
+                    Package
+                </Badge>
+                <span
+                    className="truncate font-medium"
+                    title={reservation.package.name}
+                >
+                    {reservation.package.name}
+                </span>
+            </span>
+            {reservation.package.detail !== null && (
+                <span
+                    className="truncate text-muted-foreground"
+                    title={reservation.package.detail}
+                >
+                    {reservation.package.detail}
+                </span>
+            )}
         </span>
     );
 }

@@ -35,7 +35,7 @@ class SeedTaxes
                     'rate' => $preset['rate'],
                     'is_inclusive' => false,
                     'foreign_guests_only' => $preset['foreignGuestsOnly'],
-                    'collect_at_check_in' => true,
+                    'collect_at_check_in' => $preset['collectAtCheckIn'],
                     'can_be_waived' => $preset['foreignGuestsOnly'],
                     'registration_number' => null,
                     'enabled' => false,

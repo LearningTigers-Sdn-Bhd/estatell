@@ -5,6 +5,7 @@ namespace App\Services\Facilities;
 use App\Data\Facilities\ChargeToOptionData;
 use App\Data\Facilities\FacilityBookingRowData;
 use App\Data\Facilities\FacilityOptionData;
+use App\Data\Facilities\TourOptionData;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\PermissionEnum;
 use App\Models\Facility;
@@ -15,6 +16,7 @@ use App\Models\Reservation;
 use App\Models\User;
 use App\Services\Folio\FolioStatement;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Packages\TourOptions;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -76,7 +78,7 @@ class ReservationFacilityBookings
      * The reservation Facilities tab and the Timeline's Book facility both use it.
      *
      * @param  array<int, string>  $unitLabels  Unit label by unit id
-     * @return array{facilities: list<FacilityOptionData>, chargeToOptions: list<ChargeToOptionData>, defaultChargeTo: array<int, string|null>, facilityDefaultDate: string}
+     * @return array{facilities: list<FacilityOptionData>, chargeToOptions: list<ChargeToOptionData>, defaultChargeTo: array<int, string|null>, facilityDefaultDate: string, tours: list<TourOptionData>}
      */
     public function sheetProps(Property $property, Reservation $reservation, array $unitLabels, bool $canBook = true): array
     {
@@ -87,6 +89,7 @@ class ReservationFacilityBookings
             'chargeToOptions' => $canBook ? $this->chargeTo->options($reservation, $unitLabels) : [],
             'defaultChargeTo' => $facilities->mapWithKeys(fn (Facility $facility): array => [$facility->id => $this->chargeTo->defaultFor($reservation, $facility)])->all(),
             'facilityDefaultDate' => $this->defaultDate($property, $reservation),
+            'tours' => $canBook ? app(TourOptions::class)->for($property, $reservation->company_id) : [],
         ];
     }
 

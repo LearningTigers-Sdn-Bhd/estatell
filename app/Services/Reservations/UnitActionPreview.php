@@ -63,6 +63,7 @@ use App\Services\FrontDesk\UndoCheckInRule;
 use App\Services\FrontDesk\UndoCheckOutRule;
 use App\Services\Guests\CountryOptions;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Packages\PackageStayDates;
 use App\Services\Payments\CancelledUnitRefund;
 use App\Services\Platform\Impersonation;
 use App\Services\Rates\RateQuoteRequest;
@@ -112,6 +113,7 @@ class UnitActionPreview
         private CancellationSteps $cancellationSteps,
         private ReservationFacilityBookings $facilityBookings,
         private CancelledUnitRefund $cancelledUnitRefund,
+        private PackageStayDates $packageStayDates,
     ) {}
 
     /**
@@ -940,6 +942,35 @@ class UnitActionPreview
         $ratePlan = $unit->ratePlan()->firstOrFail();
         $firstNight = $nights->first();
 
+        $restricted = null;
+
+        if ($ratePlan->fixed_nights !== null) {
+            if ($arrivedEarlier) {
+                return UnitDatesPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_ARRIVAL_IN_PAST));
+            }
+
+            $package = $this->packageStayDates->plan($unit, $newArrival, $newDeparture);
+
+            if ($package->isRefused()) {
+                return UnitDatesPreviewData::refused($this->refusals->message((string) $package->refusal));
+            }
+
+            $extra = $this->packageStayDates->extraNights($unit, $roomType, $package);
+
+            if ($extra['refusal'] !== null) {
+                return UnitDatesPreviewData::refused($this->refusals->message($extra['refusal'], $extra['refusalDate']));
+            }
+
+            $total = $package->packageNights === [] ? $total : Money::zero($currency);
+
+            foreach ([...$package->packageNights, ...$extra['nights']] as $columns) {
+                $total = $total->plus($columns['amount']);
+            }
+
+            $added = [];
+            $restricted = $package->extraDates !== [] && $this->restrictionCheck->violations($package->extraPlan->id, $roomType->id, $package->extraDates[0], $package->extraDates[array_key_last($package->extraDates)]->addDay()) !== [];
+        }
+
         if ($arrivedEarlier && $firstNight !== null) {
             $earlier = (int) $newArrival->diffInDays($oldArrival);
             $added = array_values(array_filter($added, fn (array $run): bool => $run[0]->gte($oldArrival)));
@@ -984,7 +1015,7 @@ class UnitActionPreview
             nights: (int) $newArrival->diffInDays($newDeparture),
             isEarlyDeparture: $isEarlyDeparture,
             fee: $fee,
-            restricted: $added !== [] && $this->restrictionCheck->violations($ratePlan->id, $roomType->id, $arrivedEarlier ? $oldArrival : $newArrival, $newDeparture) !== [],
+            restricted: $restricted ?? $added !== [] && $this->restrictionCheck->violations($ratePlan->id, $roomType->id, $arrivedEarlier ? $oldArrival : $newArrival, $newDeparture) !== [],
             error: null,
             arrivedEarlier: $arrivedEarlier,
         );

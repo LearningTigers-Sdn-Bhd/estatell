@@ -1,5 +1,11 @@
 import { Head, router } from '@inertiajs/react';
-import { CalendarDays, ConciergeBell, LogIn, LogOut } from 'lucide-react';
+import {
+    CalendarDays,
+    ConciergeBell,
+    LogIn,
+    LogOut,
+    Utensils,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useCallback } from 'react';
 import { DateText } from '@/components/pms/date-text';
@@ -33,7 +39,7 @@ type Item = App.Data.Reservations.ReservationListItemData;
 
 type Props = {
     reservations: Illuminate.LengthAwarePaginator<number, Item>;
-    /** The tabs: All, Arrivals, Departures and In house, each with its count. */
+    /** The tabs: All, Arrivals, Departures, In house and Diet, each with its count. */
     statusCounts: App.Data.Reservations.ReservationStatusCountData[];
     /** The Status filter options of the All tab, each with its count. */
     statusOptions: App.Data.Reservations.ReservationStatusCountData[];
@@ -47,6 +53,8 @@ type Props = {
     hasReservations: boolean;
     canManage: boolean;
     canImport: boolean;
+    /** Whether a package of the property has an itinerary, so the New menu offers Package booking. */
+    hasPackageItineraries: boolean;
 };
 
 const statusIcons: Record<string, LucideIcon> = {
@@ -54,6 +62,7 @@ const statusIcons: Record<string, LucideIcon> = {
     arrivals: LogIn,
     departures: LogOut,
     in_house: ConciergeBell,
+    dietary: Utensils,
 };
 
 /**
@@ -105,6 +114,7 @@ export default function ReservationsIndex({
     hasReservations,
     canManage,
     canImport,
+    hasPackageItineraries,
 }: Props) {
     const [view, setView] = useReservationView();
 
@@ -212,7 +222,10 @@ export default function ReservationsIndex({
                     title="Reservations"
                     actions={
                         canManage ? (
-                            <NewBookingMenu canImport={canImport} />
+                            <NewBookingMenu
+                                canImport={canImport}
+                                hasPackageItineraries={hasPackageItineraries}
+                            />
                         ) : undefined
                     }
                 />
@@ -268,6 +281,7 @@ export default function ReservationsIndex({
                             <div className="hidden lg:block">
                                 <ReservationList
                                     reservations={reservations.data}
+                                    withDietary={filters.status === 'dietary'}
                                     currency={currency}
                                     sort={sort}
                                     onSortChange={(next) =>

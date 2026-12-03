@@ -8,12 +8,14 @@ use App\Data\Reservations\NewUnitData;
 use App\Enums\BillingMode;
 use App\Enums\BookingSourceType;
 use App\Enums\CollectedTaxesPayer;
+use App\Enums\PermissionEnum;
 use App\Enums\SystemTransactionCode;
 use App\Models\Bed;
 use App\Models\BookingSource;
 use App\Models\ChargeItem;
 use App\Models\Company;
 use App\Models\Guest;
+use App\Models\PackagePrice;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Rate;
@@ -519,4 +521,27 @@ test('adding a room checks the rooms the reservation will have', function () {
 
     expect($result->refusal)->toBe(ReservationResult::REFUSAL_ROOMS_ABOVE_MAX)
         ->and($reservation->units()->count())->toBe(4);
+});
+
+test('a package priced by pax tier prices every room from the whole party of the booking', function () {
+    $setup = createSetup();
+    $package = RatePlan::factory()->for($setup['property'])->package(nights: 2)->create();
+    $package->roomTypes()->attach($setup['roomType']);
+    $arrival = $setup['arrival']->toDateString();
+    PackagePrice::factory()->for($package)->create(['room_type_id' => $setup['roomType']->id, 'arrival_from' => $arrival, 'arrival_to' => $arrival, 'min_pax' => 1, 'max_pax' => 2, 'amount' => '600.00']);
+    PackagePrice::factory()->for($package)->create(['room_type_id' => $setup['roomType']->id, 'arrival_from' => $arrival, 'arrival_to' => $arrival, 'min_pax' => 3, 'max_pax' => 5, 'amount' => '500.00']);
+    $line = roomLine($setup, 2, ['ratePlanId' => $package->id]);
+
+    $result = createReservation($setup, [$line, $line]);
+
+    expect($result->isRefused())->toBeFalse()
+        ->and((string) UnitNight::query()->sum('amount'))->toBe('2000.00');
+
+    $this->actingAs(User::factory()->for($setup['property'])->withPermissions([PermissionEnum::ReservationsManage])->create())
+        ->postJson(route('reservations.quote', $setup['property']->code), [
+            'room_type_id' => $setup['roomType']->id, 'rate_plan_id' => $package->id, 'arrival_date' => $arrival,
+            'departure_date' => $setup['arrival']->addDays(2)->toDateString(), 'adults' => 2, 'party' => ['adults' => 4],
+        ])
+        ->assertOk()
+        ->assertJsonPath('unitTotal', '1000.00');
 });

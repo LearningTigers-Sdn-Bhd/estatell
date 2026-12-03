@@ -16,6 +16,7 @@ use App\Models\RatePlanInclusion;
 use App\Models\RoomType;
 use App\Services\Packages\InclusionAllocator;
 use App\Services\Rates\Pricing\StayPricing;
+use App\Services\Rates\QuoteParty;
 use App\Services\Rates\RateQuote;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
@@ -48,7 +49,7 @@ function packageQuoteSetup(PackageUnit $unit = PackageUnit::PerGuest, int $night
 }
 
 /** @param list<int> $childAges */
-function packageQuote(RatePlan $plan, RoomType $roomType, string $arrival = '2026-06-10', ?string $departure = null, int $adults = 2, array $childAges = [], int $beds = 1): RateQuote
+function packageQuote(RatePlan $plan, RoomType $roomType, string $arrival = '2026-06-10', ?string $departure = null, int $adults = 2, array $childAges = [], int $beds = 1, ?QuoteParty $party = null): RateQuote
 {
     $plan = $plan->fresh();
     $arrivalDate = Date::parse($arrival);
@@ -61,6 +62,7 @@ function packageQuote(RatePlan $plan, RoomType $roomType, string $arrival = '202
         $adults,
         $childAges,
         $beds,
+        $party,
     ));
 }
 
@@ -279,4 +281,82 @@ test('every date maps to its weekday', function () {
     foreach (Weekday::cases() as $offset => $weekday) {
         expect(Weekday::forDate($monday->addDays($offset)))->toBe($weekday);
     }
+});
+
+test('one adult adds the single supplement once for the stay, unless a child older than an infant shares the room', function (int $adults, array $childAges, string $expected) {
+    [$property, $plan, $roomType] = packageQuoteSetup(nights: 4, amount: '3589.00', planAttributes: ['single_supplement' => '1455.00']);
+    $roomType->forceFill(['max_children' => 2])->save();
+    packageChildPrice($property, $plan, AgeBandPricing::Fixed, '1795.00', 0, 3);
+    packageChildPrice($property, $plan, AgeBandPricing::Fixed, '2871.00', 4, 12);
+
+    expect((string) packageQuote($plan, $roomType, adults: $adults, childAges: $childAges)->total->getAmount())->toBe($expected);
+})->with([
+    'one adult' => [1, [], '5044.00'],
+    'one adult and a child of 8: no supplement' => [1, [8], '6460.00'],
+    'one adult and an infant of 2: supplement' => [1, [2], '6839.00'],
+    'one adult, an infant and a child: no supplement' => [1, [2, 8], '8255.00'],
+    'two adults' => [2, [], '7178.00'],
+]);
+
+test('the single supplement does not apply to a bed or to a package charged per room', function () {
+    [, $bedPlan, $bed] = packageQuoteSetup(amount: '300.00', bed: true, planAttributes: ['single_supplement' => '100.00']);
+    [, $roomPlan, $room] = packageQuoteSetup(PackageUnit::PerRoom, amount: '500.00', planAttributes: ['single_supplement' => '100.00']);
+
+    expect((string) packageQuote($bedPlan, $bed, adults: 1)->total->getAmount())->toBe('300.00')
+        ->and((string) packageQuote($roomPlan, $room, adults: 1)->total->getAmount())->toBe('500.00');
+});
+
+/**
+ * TK09 published, 4 nights: 2 pax 3,589 (child 2,871), 3–5 pax 3,539 (child 2,831), 6–8 pax 3,487. Infants 0–3 and
+ * children 4–12 are priced on each row; the plan's own child prices are the fallback.
+ *
+ * @return array{0: Property, 1: RatePlan, 2: RoomType, 3: PropertyAgeGroup, 4: PropertyAgeGroup}
+ */
+function tieredPackage(AgeBandPricing $infantPricing = AgeBandPricing::Fixed): array
+{
+    [$property, $plan, $roomType] = packageQuoteSetup(nights: 4, amount: '3589.00');
+    $roomType->forceFill(['max_adults' => 3, 'max_children' => 2])->save();
+    PackagePrice::query()->update(['min_pax' => 2, 'max_pax' => 2]);
+    $infant = packageChildPrice($property, $plan, $infantPricing, $infantPricing === AgeBandPricing::Free ? null : '1795.00', 0, 3);
+    $child = packageChildPrice($property, $plan, AgeBandPricing::Fixed, '2871.00', 4, 12);
+    $three = PackagePrice::factory()->for($plan)->create(['room_type_id' => $roomType->id, 'arrival_from' => '2026-06-01', 'arrival_to' => '2026-06-30', 'min_pax' => 3, 'max_pax' => 5, 'amount' => '3539.00']);
+    $three->childAmounts()->create(['property_age_group_id' => $child->id, 'amount' => '2831.00']);
+    PackagePrice::factory()->for($plan)->create(['room_type_id' => $roomType->id, 'arrival_from' => '2026-06-01', 'arrival_to' => '2026-06-30', 'min_pax' => 6, 'max_pax' => 8, 'amount' => '3487.00']);
+
+    return [$property, $plan, $roomType, $infant, $child];
+}
+
+test('a pax tier is picked by the paying guests of the whole party', function (int $adults, array $childAges, ?QuoteParty $party, string $expected) {
+    [, $plan, $roomType] = tieredPackage();
+
+    expect((string) packageQuote($plan, $roomType, adults: $adults, childAges: $childAges, party: $party)->total->getAmount())->toBe($expected);
+})->with([
+    '2 adults' => [2, [], null, '7178.00'],
+    '2 adults of a party of 4' => [2, [], new QuoteParty(4), '7078.00'],
+    '2 adults and a child of 8, 3 pax, row child amount' => [2, [8], null, '9909.00'],
+    '2 adults and an infant, priced so counted, 3 pax' => [2, [2], null, '8873.00'],
+    '2 adults of a party of 5, top of 3–5' => [2, [], new QuoteParty(5), '7078.00'],
+    '2 adults of a party of 6' => [2, [], new QuoteParty(6), '6974.00'],
+    '2 adults of a party of 8, top of 6–8' => [2, [], new QuoteParty(8), '6974.00'],
+]);
+
+test('an infant the plan lets stay free does not count toward the tier', function () {
+    [, $plan, $roomType] = tieredPackage(AgeBandPricing::Free);
+
+    expect((string) packageQuote($plan, $roomType, adults: 2, childAges: [1])->total->getAmount())->toBe('7178.00');
+});
+
+test('a party with no tier for its size is refused', function () {
+    [, $plan, $roomType] = tieredPackage();
+
+    expect(packageQuote($plan, $roomType, adults: 2, party: new QuoteParty(9))->refusal)->toBe(RateQuote::REFUSAL_PACKAGE_PRICE_MISSING)
+        ->and(packageQuote($plan, $roomType, adults: 1)->refusal)->toBe(RateQuote::REFUSAL_PACKAGE_PRICE_MISSING);
+});
+
+test('a package that follows a tiered package prices from the parent tier', function () {
+    [$property, $parent, $roomType] = tieredPackage();
+    $agent = RatePlan::factory()->for($property)->package(nights: 4)->create(['parent_rate_plan_id' => $parent->id, 'derivation' => 'percent', 'derivation_value' => '-10']);
+    $agent->roomTypes()->attach($roomType);
+
+    expect((string) packageQuote($agent, $roomType, adults: 2, party: new QuoteParty(4))->total->getAmount())->toBe('6370.20');
 });

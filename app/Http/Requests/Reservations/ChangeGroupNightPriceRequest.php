@@ -44,7 +44,7 @@ class ChangeGroupNightPriceRequest extends FormRequest
         return [
             'unit_ids.required' => __('Tick at least one unit.'),
             'unit_ids.min' => __('Tick at least one unit.'),
-            'price.regex' => __('Enter a price of 0 or more, with up to two decimals.'),
+            'price.regex' => __('Enter a valid price, numbers only, e.g. 220.50.'),
         ];
     }
 

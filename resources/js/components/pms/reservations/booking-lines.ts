@@ -4,6 +4,7 @@ import {
     legsPayload,
     type LegChoices,
 } from '@/components/pms/reservations/transport-legs';
+import type { ActivityChoice } from './package-activities';
 
 /** One booking line of the form: a room type and rate plan, the party, and what is picked for it. */
 export type BookingAddOn = {
@@ -86,6 +87,8 @@ export type BookingForm = {
     lines: BookingLine[];
     /** Overnight only: the boat and road legs of the Transport block, set on every room. A day use block takes none. */
     legs: LegChoices;
+    /** Overnight only: what staff changed on the package's suggested activities, by suggestion id. Client only. */
+    activity_choices?: Record<string, ActivityChoice>;
     /** Walk-in only, with `payment.record`: the Payment section. The server answers every amount; `expected_total` is the total the rail showed. */
     collect_room_charges?: boolean;
     collect_deposit?: boolean;
@@ -178,6 +181,49 @@ export function roomsInBooking(
     roomTypes: RoomTypeOption[],
 ): number {
     return lines.filter((line) => !roomTypeOf(line, roomTypes)?.isBed).length;
+}
+
+/** Every guest of the booking on one package plan: what a pax tier counts. */
+export type QuoteParty = { adults: number; child_ages: number[] };
+
+/**
+ * The whole party on each package plan of the booking, keyed by plan id: every room's adults and child ages, and one
+ * adult for each bed of a dorm line. A package priced by pax tier quotes each line with it. Other plans get none.
+ */
+export function packageParties(
+    lines: BookingLine[],
+    roomTypes: RoomTypeOption[],
+    ratePlans: App.Data.Reservations.RatePlanOptionData[],
+): Map<string, QuoteParty> {
+    const packages = new Set(
+        ratePlans
+            .filter((plan) => plan.fixedNights !== null)
+            .map((plan) => String(plan.id)),
+    );
+    const parties = new Map<string, QuoteParty>();
+
+    for (const line of lines) {
+        if (!packages.has(line.rate_plan_id)) {
+            continue;
+        }
+
+        const isBed = roomTypeOf(line, roomTypes)?.isBed === true;
+        const party = parties.get(line.rate_plan_id) ?? {
+            adults: 0,
+            child_ages: [],
+        };
+        party.adults += isBed
+            ? Number.parseInt(line.beds, 10) || 1
+            : Number.parseInt(line.adults, 10) || 0;
+        party.child_ages.push(
+            ...(isBed ? [] : line.child_ages.map(Number)).filter((age) =>
+                Number.isFinite(age),
+            ),
+        );
+        parties.set(line.rate_plan_id, party);
+    }
+
+    return parties;
 }
 
 /** How many units a line adds: one for each bed of a dorm line, otherwise one. */
@@ -459,6 +505,7 @@ export function bookingPayload(data: BookingForm, roomTypes: RoomTypeOption[]) {
             ...data,
             departure_date: data.arrival_date,
             legs: null,
+            activity_choices: undefined,
             guests: guestsPayload(data.guests),
             lines: data.lines.map((line) => {
                 const { key: _key, ...rest } = line;
@@ -482,6 +529,7 @@ export function bookingPayload(data: BookingForm, roomTypes: RoomTypeOption[]) {
             in: data.arrival_time,
             out: data.departure_time,
         }),
+        activity_choices: undefined,
         guests: guestsPayload(data.guests),
         lines: data.lines.map((line) => {
             const isBed = roomTypeOf(line, roomTypes)?.isBed === true;
@@ -740,7 +788,7 @@ export function switchGroupRates<
     return { lines: count === 0 ? lines : next, switchedTo, count };
 }
 
-function planOpenToCompany(
+export function planOpenToCompany(
     plan: App.Data.Reservations.RatePlanOptionData,
     companyId: string,
 ): boolean {

@@ -103,6 +103,12 @@ The **Charge to** select lists the Open folios of the owner.
 - **Change after posting:** "posted" means a line with the key `facility:{id}` exists (no column on the booking). Date, time, quantity, price and Charge to are locked: `UpdateFacilityBooking` refuses `facility_booking_posted`, and Edit leaves the row menu. Notes and the children count can still change. Cancel reverses the line and its tax children through `ReverseLine` (key `reverse:{line_id}`, as every reversal), then staff book again. A cancel with no actor (a guest cancelling online, the audit's no-show) writes the reversal as the system.
 - **Cancel on a closed folio:** cancelling one booking is refused (`folio_not_open`); reopen the folio first. Cancelling an event or a reservation's last unit still cancels its bookings, and a charge on a closed folio stays for staff to correct, so those changes are never blocked.
 
+## In package
+
+A booking with `tour_rate_plan_id` is a [tour](../09-packages/05-day-packages.md): a day package booked with **Book tour**, its places for every guest, `unit_amount` its price for the party, charged once (`FacilityBookingCharge` quantity 1), never edited (cancel and book again).
+
+A booking with `included_in_package` is a [package activity](../09-packages/03-package-activities.md): it holds its places and shows on the manifest, but has no price and never posts, because the plan's inclusion carries the revenue. A CHECK keeps its `unit_amount` null. The tables show an **In package** badge, Post now is not offered, and `UpdateFacilityBooking` never gives it a price. Only the booking form creates one (`BookPackageActivities`); the Book facility Sheet never does.
+
 ## No-shows
 
 A reservation's facility bookings are cancelled when the reservation has no live unit left (every unit Cancelled or NoShow).
@@ -164,7 +170,7 @@ A facility with sessions shows **Session** in place of From and To:
 
 ## Reservation Activities & facilities tab
 
-A new tab on the [reservation page](../12-reservations/06-reservation-page.md), after Add-ons, two panels like Add-ons. Shown when the feature is on.
+A tab on the [reservation page](../12-reservations/06-reservation-page.md), after Add-ons, two panels like Add-ons. Shown when the feature is on. Labelled **Activities** (icon `Compass`) since 2026-11-30, like the Front desk run sheet; the URL stays `/reservations/{id}/facilities`.
 
 ```
 Activities & facilities                                   [+ Book]

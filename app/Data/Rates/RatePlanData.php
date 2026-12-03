@@ -4,6 +4,7 @@ namespace App\Data\Rates;
 
 use App\Data\Shared\BadgeData;
 use App\Enums\CompanyAccess;
+use App\Enums\PackageDropOutPricing;
 use App\Enums\PackageUnit;
 use App\Enums\PricingBasis;
 use App\Enums\RateDerivation;
@@ -26,6 +27,10 @@ class RatePlanData extends Data
         public PricingBasis $pricingBasis,
         public ?int $fixedNights,
         public ?PackageUnit $packageUnit,
+        public ?int $extraNightRatePlanId,
+        public ?int $extraBedNightRatePlanId,
+        public ?int $tourFacilityId,
+        public PackageDropOutPricing $dropOutPricing,
         public ?int $dayUseMinHours,
         public ?int $dayUseMaxHours,
         public ?string $dayUseFrom,
@@ -66,6 +71,10 @@ class RatePlanData extends Data
             pricingBasis: $ratePlan->pricing_basis,
             fixedNights: $ratePlan->fixed_nights,
             packageUnit: $ratePlan->package_unit,
+            extraNightRatePlanId: $ratePlan->extra_night_rate_plan_id,
+            extraBedNightRatePlanId: $ratePlan->extra_bed_night_rate_plan_id,
+            tourFacilityId: $ratePlan->tour_facility_id,
+            dropOutPricing: $ratePlan->drop_out_pricing ?? PackageDropOutPricing::KeepPrice,
             dayUseMinHours: $ratePlan->day_use_min_hours,
             dayUseMaxHours: $ratePlan->day_use_max_hours,
             dayUseFrom: $ratePlan->day_use_from === null ? null : substr($ratePlan->day_use_from, 0, 5),

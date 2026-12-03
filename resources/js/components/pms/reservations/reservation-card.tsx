@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
-import { Baby, Ellipsis, Ship, User } from 'lucide-react';
+import { Baby, BedDouble, Ellipsis, Ship, User, Utensils } from 'lucide-react';
 import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
 import { DateText } from '@/components/pms/date-text';
 import { MoneyText } from '@/components/pms/money-text';
@@ -24,6 +24,7 @@ import { show as showGuest } from '@/routes/guests';
 import { show } from '@/routes/reservations';
 import {
     ReservationMarkers,
+    ReservationPackageLine,
     ExternalReference,
     reservationSubtitle,
 } from './reservation-parts';
@@ -32,8 +33,9 @@ import { RoomBox } from './room-box';
 type Item = App.Data.Reservations.ReservationListItemData;
 
 /**
- * One reservation as a card: room box, title with markers, stay strip, status, occupancy, room types and the money
- * strip (Room total, Paid, Balance).
+ * One reservation as a card: room box, title with markers, the reference and booking date, stay strip, status and
+ * occupancy, what was booked (room types, the package, the channel reference) as one-line rows, the dietary remark when
+ * there is one, and the money strip (Room total, Paid, Balance).
  * The title is a stretched link that opens the reservation.
  */
 export function ReservationCard({ reservation }: { reservation: Item }) {
@@ -66,6 +68,9 @@ export function ReservationCard({ reservation }: { reservation: Item }) {
                     </div>
                     <p className="truncate text-sm text-muted-foreground">
                         {reservationSubtitle(reservation)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                        Booked <DateText date={reservation.bookedOn} />
                     </p>
                 </div>
                 <DropdownMenu>
@@ -177,17 +182,33 @@ export function ReservationCard({ reservation }: { reservation: Item }) {
                         </span>
                     </span>
                 </div>
-                <ExternalReference reservation={reservation} />
-                <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
-                    <dt className="text-xs text-muted-foreground">Room type</dt>
-                    <dt className="text-right text-xs text-muted-foreground">
-                        Booked
-                    </dt>
-                    <dd>{reservation.roomTypes.join(', ')}</dd>
-                    <dd className="text-right">
-                        <DateText date={reservation.bookedOn} />
-                    </dd>
-                </dl>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                    <p
+                        className="flex min-w-0 items-center gap-1.5 text-sm"
+                        title={reservation.roomTypes.join(', ')}
+                    >
+                        <BedDouble
+                            aria-label="Room type"
+                            className="size-4 shrink-0 text-muted-foreground"
+                        />
+                        <span className="truncate">
+                            {reservation.roomTypes.join(', ')}
+                        </span>
+                    </p>
+                    <ReservationPackageLine reservation={reservation} />
+                    <ExternalReference reservation={reservation} />
+                </div>
+                {reservation.dietary !== null && (
+                    <p className="flex items-start gap-1.5 rounded-lg bg-warning/10 px-2.5 py-1.5 text-sm text-warning-text">
+                        <Utensils
+                            aria-label="Dietary remarks"
+                            className="mt-0.5 size-3.5 shrink-0"
+                        />
+                        <span className="min-w-0 break-words">
+                            {reservation.dietary}
+                        </span>
+                    </p>
+                )}
                 <dl className="mt-auto grid grid-cols-3 divide-x rounded-lg bg-muted py-2 text-sm">
                     <MoneyCell
                         label={<RoomTotalLabel />}

@@ -31,6 +31,7 @@ use App\Services\Rates\CompanyRateAccess;
 use App\Services\Rates\Pricing\NightPrice;
 use App\Services\Rates\Pricing\PackagePricing;
 use App\Services\Rates\Pricing\QuoteRefused;
+use App\Services\Rates\QuoteParty;
 use App\Services\Rates\RateQuote;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
@@ -64,12 +65,12 @@ class AddUnit
      * The room type row is locked before the availability check, so two staff cannot sell the last unit together.
      * Every check runs before the first write, so a refusal writes and logs nothing. `$lineIndex` is the index of
      * the line in the request, and comes back on a refusal. A Cancelled or Completed reservation is refused first. A day use line (`$data->stayType`) goes to `AddDayUseUnit`; a reservation is all overnight or all day use. Only
-     * `$fromChannel` (booking ingestion) skips the arrival date, restriction and availability checks, and accepts a stay the rate quote refuses when `overrideTotal` is set: its nights then carry no calculated price and the override total is spread over them. `$allowPastArrival` (only `CreatePastStay` passes it) skips the arrival date check and the restriction check for a stay that began before the business date; availability is still checked. An add-on refusal rolls back the unit and comes back with the line index. Last, `SyncRoutingRules` makes the billing mode rules match the new unit count, and the result names units whose posted room lines stay on their folio. See docs/12-reservations/02-group-bookings.md.
+     * `$fromChannel` (booking ingestion) skips the arrival date, restriction and availability checks, and accepts a stay the rate quote refuses when `overrideTotal` is set: its nights then carry no calculated price and the override total is spread over them. A `packageLeg` line is accepted the same way, with every other check kept. `$party` is the whole booking on the plan (`CreateReservation` passes it), which picks a package's pax tier; null is the unit's own guests. `$allowPastArrival` (only `CreatePastStay` passes it) skips the arrival date check and the restriction check for a stay that began before the business date; availability is still checked. An add-on refusal rolls back the unit and comes back with the line index. Last, `SyncRoutingRules` makes the billing mode rules match the new unit count, and the result names units whose posted room lines stay on their folio. See docs/12-reservations/02-group-bookings.md.
      */
-    public function __invoke(?User $actor, Reservation $reservation, NewUnitData $data, int $lineIndex = 0, bool $fromChannel = false, bool $allowPastArrival = false, ?int $roomCount = null): ReservationResult
+    public function __invoke(?User $actor, Reservation $reservation, NewUnitData $data, int $lineIndex = 0, bool $fromChannel = false, bool $allowPastArrival = false, ?int $roomCount = null, ?QuoteParty $party = null): ReservationResult
     {
         try {
-            return DB::transaction(fn (): ReservationResult => $this->add($actor, $reservation, $data, $lineIndex, $fromChannel, $allowPastArrival, $roomCount));
+            return DB::transaction(fn (): ReservationResult => $this->add($actor, $reservation, $data, $lineIndex, $fromChannel, $allowPastArrival, $roomCount, $party));
         } catch (ReservationRefused $refused) {
             return $refused->result;
         }
@@ -78,7 +79,7 @@ class AddUnit
     /**
      * @throws ReservationRefused when an add-on is refused after the unit was written, so the transaction rolls back
      */
-    private function add(?User $actor, Reservation $reservation, NewUnitData $data, int $lineIndex, bool $fromChannel, bool $allowPastArrival, ?int $roomCount): ReservationResult
+    private function add(?User $actor, Reservation $reservation, NewUnitData $data, int $lineIndex, bool $fromChannel, bool $allowPastArrival, ?int $roomCount, ?QuoteParty $party): ReservationResult
     {
         $refuse = fn (string $code, $date = null): ReservationResult => ReservationResult::refused($code, $lineIndex, $date);
 
@@ -157,7 +158,7 @@ class AddUnit
             }
         }
 
-        if ($data->adults < 1) {
+        if ($data->adults < 1 && ! $this->rateQuoteService->isChildBed($roomType, $data->adults, $data->childAges)) {
             return $refuse(ReservationResult::REFUSAL_ADULTS_REQUIRED);
         }
 
@@ -212,9 +213,10 @@ class AddUnit
             $data->adults,
             $data->childAges,
             1,
+            $party,
         ));
 
-        $unpricedChannelStay = $fromChannel && $data->overrideTotal !== null && $quote->isRefused();
+        $unpricedChannelStay = ($fromChannel || $data->packageLeg) && $data->overrideTotal !== null && $quote->isRefused();
 
         if ($quote->isRefused() && ! $unpricedChannelStay) {
             return $refuse((string) $quote->refusal, $quote->refusalDate);

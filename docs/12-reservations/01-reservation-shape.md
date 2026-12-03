@@ -8,6 +8,10 @@ One structure for single rooms, groups and dorm beds.
 
 **One reservation unit = one sellable room or bed.** There is no separate group table.
 
+## Cross-property packages
+
+A package that stays at more than one lodge makes one reservation per lodge, linked in `package_stays`. See [Cross-property packages](../09-packages/04-cross-property-packages.md).
+
 ## Data model
 
 ```

@@ -3,6 +3,7 @@
 use App\Enums\PermissionEnum;
 use App\Http\Controllers\Reservations\ArrivalImportController;
 use App\Http\Controllers\Reservations\BookingSummaryController;
+use App\Http\Controllers\Reservations\PackageBookingController;
 use App\Http\Controllers\Reservations\ReservationAddOnController;
 use App\Http\Controllers\Reservations\ReservationBookerController;
 use App\Http\Controllers\Reservations\ReservationBookingController;
@@ -39,6 +40,9 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
     Route::middleware('can:'.PermissionEnum::ReservationsManage->value)->group(function () {
         Route::post('quote', [ReservationBookingController::class, 'quote'])->name('quote');
         Route::get('new', [ReservationBookingController::class, 'new'])->name('new');
+        Route::get('package', [PackageBookingController::class, 'create'])->name('package.create');
+        Route::post('package/quote', [PackageBookingController::class, 'quote'])->name('package.quote');
+        Route::post('package', [PackageBookingController::class, 'store'])->name('package.store');
         Route::get('walk-in', [ReservationBookingController::class, 'walkIn'])->name('walk-in');
         Route::post('walk-in/payment', [ReservationBookingController::class, 'walkInPayment'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('walk-in-payment');
         Route::post('walk-in', [ReservationBookingController::class, 'storeWalkIn'])->middleware('can:'.PermissionEnum::FrontDeskCheckIn->value)->name('store-walk-in');
@@ -211,6 +215,7 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
         Route::middleware('transportation')->put('transport', [ReservationTransportController::class, 'setMany'])->name('transport.set-many');
         Route::post('cancel/preview', [ReservationUnitStayController::class, 'cancelAllPreview'])->name('cancel-preview');
         Route::post('cancel', [ReservationUnitStayController::class, 'cancelAll'])->name('cancel');
+        Route::post('package/cancel-linked', [PackageBookingController::class, 'cancelLinked'])->name('package.cancel-linked');
         Route::post('add-ons/preview', [ReservationAddOnController::class, 'preview'])->name('add-ons.preview');
         Route::post('add-ons', [ReservationAddOnController::class, 'store'])->name('add-ons.store');
 

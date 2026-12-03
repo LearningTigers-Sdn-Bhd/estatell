@@ -164,7 +164,7 @@ class DemoGroupLodgesSeeder extends Seeder
     /**
      * @param  array{slug: string, type: PropertyType, address: string, city: string, postal: string, phone: string, staff: list<string>, sst: bool, items: list<array{0: string, 1: string, 2: TransactionCategory, 3: string, 4: ChargingUnit}>, rooms: list<array{name: string, description: string, numbers: list<string>, group: string, base: int, adults: int, children: int, weekday: string, weekend: string}>}  $lodge
      */
-    private function seedLodge(PropertyGroup $group, string $name, array $lodge): void
+    protected function seedLodge(PropertyGroup $group, string $name, array $lodge): void
     {
         $property = (new Property)->forceFill([
             'code' => app(IssuePropertyCode::class)(),

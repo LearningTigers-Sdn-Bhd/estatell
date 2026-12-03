@@ -3,6 +3,7 @@
 namespace App\Services\Reservations;
 
 use App\Enums\FolioStatus;
+use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionKind;
@@ -45,6 +46,12 @@ class ReservationDirectory
     public const string STAY_ALL = 'all';
 
     public const string TAB_IN_HOUSE = 'in_house';
+
+    /**
+     * The Diet tab: reservations with a dietary remark, for the kitchen. It follows the stay, search and source filters
+     * and leaves out Cancelled reservations.
+     */
+    public const string TAB_DIETARY = 'dietary';
 
     /**
      * Sort names and the column each one sorts by.
@@ -137,7 +144,9 @@ class ReservationDirectory
         ]);
         $movement = $this->movement($request);
 
-        if ($movement === null) {
+        if ($this->tab($request) === self::TAB_DIETARY) {
+            $this->applyDietary($base, $this->stay($property, $request));
+        } elseif ($movement === null) {
             $this->applyStay($base, $this->stay($property, $request));
             $this->applyStatuses($base, $this->tab($request) === self::TAB_IN_HOUSE ? [ReservationStatus::InHouse] : $this->statuses($request));
         } else {
@@ -158,7 +167,7 @@ class ReservationDirectory
             ))
             ->defaultSort($this->sort('arrival'))
             ->orderBy('reservations.id')
-            ->with(['booker', 'bookingSource'])
+            ->with(['booker', 'bookingSource', 'remarks' => fn ($remarks) => $remarks->where('kind', RemarkKind::Dietary->value)])
             ->with(['units' => fn ($units) => $units->orderBy('id'), 'units.roomType', 'units.dayUse'])
             ->when(Transportation::allows($property, TransportMode::Boat), fn (Builder $query) => $query->with('units.boatTrips'))
             ->paginate(self::PER_PAGE)
@@ -211,7 +220,21 @@ class ReservationDirectory
     }
 
     /**
-     * The open tab: empty for All, a movement value (`arrivals`, `departures`) or `in_house`. Any other value opens All,
+     * The Diet tab count. Like the tab, it follows the search, source and stay filters and leaves out Cancelled.
+     */
+    public function dietaryCount(Property $property, Request $request): int
+    {
+        $query = $this->base($property);
+
+        $this->applySource($query, $request->input('filter.source'));
+        $this->applySearch($query, $property, $request->input('filter.search'));
+        $this->applyDietary($query, $this->stay($property, $request));
+
+        return $query->count();
+    }
+
+    /**
+     * The open tab: empty for All, a movement value (`arrivals`, `departures`), `in_house` or `dietary`. Any other value opens All,
      * so an old link to a status tab (`filter[status]=cancelled`) lands on All with that status ticked.
      */
     public function tab(Request $request): string
@@ -222,7 +245,7 @@ class ReservationDirectory
             return '';
         }
 
-        return UnitMovement::tryFrom($value) !== null || $value === self::TAB_IN_HOUSE ? $value : '';
+        return UnitMovement::tryFrom($value) !== null || in_array($value, [self::TAB_IN_HOUSE, self::TAB_DIETARY], true) ? $value : '';
     }
 
     /**
@@ -446,6 +469,23 @@ class ReservationDirectory
                     ->select('reservation_units.reservation_id')
                     ->whereIn('reservation_units.id', UnitGuest::query()->select('unit_guests.reservation_unit_id')->whereIn('unit_guests.guest_id', $guests())));
         });
+    }
+
+    /**
+     * The Diet tab: the stay filter, no Cancelled reservation, and a dietary remark with text.
+     *
+     * @param  Builder<Reservation>  $query
+     * @param  array{mode: string, from: ?string, to: ?string}  $stay
+     */
+    private function applyDietary(Builder $query, array $stay): void
+    {
+        $this->applyStay($query, $stay);
+        $query->where('reservations.status', '!=', ReservationStatus::Cancelled->value)
+            ->whereExists(fn ($remarks) => $remarks->selectRaw('1')
+                ->from('reservation_remarks')
+                ->whereColumn('reservation_remarks.reservation_id', 'reservations.id')
+                ->where('reservation_remarks.kind', RemarkKind::Dietary->value)
+                ->where('reservation_remarks.body', '!=', ''));
     }
 
     /**

@@ -2,11 +2,13 @@
 
 require_once __DIR__.'/../Support/ReportSetup.php';
 
+use App\Enums\ChargingUnit;
 use App\Enums\DefaultRoleEnum;
 use App\Models\Company;
 use App\Models\MarketSegment;
 use App\Models\Property;
 use App\Models\RatePlan;
+use App\Models\RatePlanInclusion;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\RoomType;
@@ -223,4 +225,26 @@ test('grouped by company, bookings without one share a row', function () {
             'Borneo Tours' => [1, 2, '200.00', '100.00', 15],
             'No company' => [1, 1, '100.00', '100.00', 14],
         ]));
+});
+
+test('a package night counts only its room part as revenue, and a complimentary night counts as a room night but not in ADR', function () {
+    [$user, $property] = reportSetup();
+    $roomType = RoomType::factory()->for($property)->create();
+    $package = RatePlan::factory()->for($property)->create(['name' => 'TK09']);
+    RatePlanInclusion::factory()->for($package)->create(['charging_unit' => ChargingUnit::PerGuestNight, 'allocated_amount' => '25.00']);
+    RatePlanInclusion::factory()->for($package)->create(['charging_unit' => ChargingUnit::PerStay, 'allocated_amount' => '30.00', 'position' => 1]);
+    $packageStay = RatePlan::factory()->for($property)->create(['name' => 'Package stay', 'is_complimentary' => true]);
+
+    bookingPerformanceUnit(bookingPerformanceReservation($property, '2026-10-05 04:00:00'), $roomType, '2026-10-20', '2026-10-22', attributes: ['rate_plan_id' => $package->id]);
+    $partner = bookingPerformanceUnit(bookingPerformanceReservation($property, '2026-10-05 04:00:00'), $roomType, '2026-10-22', '2026-10-23', attributes: ['rate_plan_id' => $packageStay->id]);
+    $partner->nights()->update(['base_amount' => '0.00', 'amount' => '0.00']);
+
+    $this->actingAs($user)->get(bookingPerformanceUrl($property, '?from=2026-10-01&to=2026-10-10&group=rate_plan&sort=group'))->assertInertia(fn (Assert $page) => $page
+        ->where('rows.data', fn ($rows) => bookingPerformanceRows($rows) === [
+            'Package stay' => [1, 1, '0.00', null, 17],
+            'TK09' => [1, 2, '120.00', '60.00', 15],
+        ])
+        ->where('totals.figures.room_nights', 3)
+        ->where('totals.figures.revenue', '120.00')
+        ->where('totals.figures.adr', '60.00'));
 });

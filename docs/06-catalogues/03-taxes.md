@@ -8,7 +8,7 @@ Configure taxes once and apply them to the right charges automatically.
 
 ```
 taxes                   id, property_id, transaction_code_id, name, code,
-                        rate_type (TaxRateType), rate, is_inclusive,
+                        rate_type (TaxRateType), rate, bed_rate (nullable, Flat only), is_inclusive,
                         foreign_guests_only, collect_at_check_in, can_be_waived, registration_number, enabled, timestamps
 tax_transaction_code    tax_id, transaction_code_id
 reservation_unit_tax_waivers
@@ -45,8 +45,12 @@ Names and short codes are unique within a property, ignoring case. A custom tax 
 - Tax lines are children of the charge line (`parent_line_id`). Reversing a charge reverses its taxes.
 - `collect_at_check_in` (default false) marks a tax that staff ask for when a guest checks in. The tax is still a child line of each night's room line. When a company pays the room and not this tax, it posts on the guest's unit folio instead (see [Collected taxes](../13-folio/03-routing.md#collected-taxes)). It decides which taxes the [check-in form](../18-front-desk/01-check-in-and-check-out.md#collect-now) adds up as one amount to collect. The tax form has a **Collect at check-in** switch.
 - `can_be_waived` (default false) marks a tax staff can mark as paid elsewhere ([Tax waivers](#tax-waivers)). The tax form has a **Can be paid elsewhere** switch, and the list shows a **Paid elsewhere** badge. The migration that added it turned it on for taxes with `foreign_guests_only` (tourism tax); SST stays off. Seeded presets get it from `foreignGuestsOnly`, and onboarding keeps a saved tax's value.
-- Malaysia presets are seeded disabled and apply to all five room revenue codes: 8% exclusive Service Tax for all guests and RM10 exclusive Tourism tax per room-night for foreign guests, with **Collect at check-in** on. Tourism tax also has **Can be paid elsewhere** on. The owner confirms them in onboarding.
+- Malaysia presets are seeded disabled and apply to all five room revenue codes: 8% exclusive Service Tax for all guests and RM10 exclusive Tourism tax per room-night for foreign guests. Only Tourism tax has **Collect at check-in** on: SST follows the room charge, so an agent who pays the room pays its SST too. Tourism tax also has **Can be paid elsewhere** on. Properties seeded before 2 December 2026 have it on for SST as well; switch it off in Settings › Taxes. The owner confirms them in onboarding.
 - Properties outside Malaysia get no tax presets. They add their own taxes. "Foreign guests only" compares the guest's nationality with the property's country.
+
+## Dorm beds
+
+A flat tax has **Rate per dorm bed** (`taxes.bed_rate`, only on Flat): the amount for a night of a unit whose room type is sold by the bed. Empty charges each bed like a room (the rate per night); 0 leaves dorm beds out; another amount charges that. Percent taxes ignore it. `BedTaxRates` applies it in `NightChargeQuote` and `DayUseChargeQuote`, after the waivers, so the night audit, the Scheduled rows, Collect now and the [Non-national guests](../22-reports/01-core-reports.md) report agree.
 
 ## Tax waivers
 

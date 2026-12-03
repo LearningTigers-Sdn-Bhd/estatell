@@ -14,9 +14,9 @@ use Spatie\TypeScriptTransformer\Attributes\Hidden as HiddenFromTypeScript;
  * One row of the Booking performance report: the bookings made in the dates for one room type, source, rate plan,
  * status or booking date. The property names are the column keys of `ReportKey::BookingPerformance`. `group` is the
  * row name, or the booking date (`Y-m-d`) when `grouping` is Day. `source` is set only when grouped by source and
- * `status` only when grouped by status, for the badge. `adr` and `lead_time` are null when the row has no room nights
- * or only walk-ins. `reservationIds`, `leadDays` and `leadUnits` let the total row count distinct bookings and work
- * out the lead time again; they are not sent to the page.
+ * `status` only when grouped by status, for the badge. `adr` and `lead_time` are null when the row has no paid room
+ * nights or only walk-ins. `reservationIds`, `leadDays`, `leadUnits` and `paidNights` (room nights not on a complimentary
+ * plan) let the total row count distinct bookings and work out the lead time and ADR again; they are not sent to the page.
  */
 class BookingPerformanceRow extends Data implements ReportRow
 {
@@ -40,6 +40,8 @@ class BookingPerformanceRow extends Data implements ReportRow
         public int $leadDays = 0,
         #[Hidden, HiddenFromTypeScript]
         public int $leadUnits = 0,
+        #[Hidden, HiddenFromTypeScript]
+        public int $paidNights = 0,
     ) {}
 
     /**

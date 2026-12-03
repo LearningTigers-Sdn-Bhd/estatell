@@ -26,9 +26,14 @@ class StartImpersonationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'user' => ['required', 'integer', Rule::exists('users', 'id')
-                ->where('property_id', $this->property()->id)
-                ->whereNull('deactivated_at')],
+            'user' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')->whereNull('deactivated_at'),
+                Rule::exists('property_memberships', 'user_id')
+                    ->where('property_id', $this->property()->id)
+                    ->whereNull('deactivated_at'),
+            ],
             'reason' => ['required', Rule::enum(ImpersonationReason::class)],
             'note' => ['nullable', 'string', 'max:500'],
             'to' => ['nullable', 'string', 'max:2000'],

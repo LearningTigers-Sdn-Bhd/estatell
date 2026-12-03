@@ -1,12 +1,14 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import {
     BedDouble,
     Bus,
     CreditCard,
     History,
+    Compass,
     LayoutGrid,
     Receipt,
+    Star,
     Users,
 } from 'lucide-react';
 import type { EnumOption } from '@/components/pms/enum-select';
@@ -29,6 +31,8 @@ import { GuestsRail } from '@/components/pms/reservations/guests-rail';
 import { GuestsTab } from '@/components/pms/reservations/guests-tab';
 import { guestGroups } from '@/components/pms/reservations/guest-rows';
 import { useGuestsView } from '@/components/pms/reservations/use-guests-view';
+import { ReservationPackageCard } from '@/components/pms/reservations/reservation-package-card';
+import { ReservationRemarksStrip } from '@/components/pms/reservations/reservation-remarks-strip';
 import { ReservationSummary } from '@/components/pms/reservations/reservation-summary';
 import { StatusByUnitPopover } from '@/components/pms/reservations/status-by-unit-popover';
 import { Workspace } from '@/components/pms/workspace';
@@ -51,6 +55,7 @@ import {
     transport as transportTab,
     show,
 } from '@/routes/reservations';
+import { show as showGuest } from '@/routes/guests';
 import { reservationOwner } from '@/components/pms/folio/folio-owner';
 
 type Tab =
@@ -68,6 +73,8 @@ type Props = {
     testBooking: App.Data.Shared.BadgeData | null;
     paymentSchedule: App.Data.Reservations.PaymentScheduleData | null;
     agentBill: App.Data.Reservations.AgentBillData | null;
+    /** The cross-property package this reservation is part of, or null. */
+    package: App.Data.Packages.ReservationPackageData | null;
     proofsWaiting: number;
     paymentProofs: App.Data.Payments.PaymentProofData[];
     proofPaymentMethods: { value: string; label: string }[];
@@ -114,6 +121,7 @@ type Props = {
     legRows?: App.Data.Transportation.TransportLegRowData[];
     transportRoutes?: App.Data.Transfers.TransferRouteData[];
     chargeTypes?: Partial<Record<App.Enums.TransportMode, EnumOption[]>>;
+    tours?: App.Data.Facilities.TourOptionData[];
     boatDepartures?: App.Data.Boats.BoatDepartureOptionData[];
     boatSetup?: App.Data.Boats.BoatSetupUnitData[];
     unit?: App.Data.Reservations.ReservationUnitData | null;
@@ -216,6 +224,7 @@ export default function ReservationShow({
     testBooking,
     paymentSchedule,
     agentBill,
+    package: packageStay,
     proofsWaiting,
     paymentProofs,
     proofPaymentMethods,
@@ -262,6 +271,7 @@ export default function ReservationShow({
     legRows = [],
     transportRoutes = [],
     chargeTypes = {},
+    tours = [],
     boatDepartures,
     boatSetup,
     unit = null,
@@ -374,45 +384,53 @@ export default function ReservationShow({
 
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:overflow-hidden">
                 <PageHeader
-                    title={reservation.title}
+                    title={
+                        reservation.groupName === null &&
+                        reservation.booker.id !== null ? (
+                            <Link
+                                href={showGuest.url({
+                                    guest: reservation.booker.id,
+                                })}
+                                className="underline-offset-4 hover:underline"
+                            >
+                                {reservation.title}
+                            </Link>
+                        ) : (
+                            reservation.title
+                        )
+                    }
                     description={
-                        <span className="flex flex-col gap-1">
-                            <span className="flex flex-wrap items-center gap-x-2">
+                        <span className="flex flex-col gap-0.5">
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                 <span>
-                                    Ref:{' '}
+                                    Ref{' '}
                                     <strong className="font-semibold text-foreground">
                                         {reservation.reference}
                                     </strong>
                                 </span>
                                 <span>
-                                    · Code:{' '}
+                                    · Code{' '}
                                     <strong className="font-semibold text-foreground">
                                         {reservation.shortCode}
                                     </strong>
                                 </span>
-                            </span>
-                            <span className="flex flex-wrap items-center gap-x-2">
-                                <DateText date={reservation.firstArrival} /> →{' '}
-                                <DateText date={reservation.lastDeparture} />
+                                <span>
+                                    ·{' '}
+                                    <DateText date={reservation.firstArrival} />{' '}
+                                    →{' '}
+                                    <DateText
+                                        date={reservation.lastDeparture}
+                                    />
+                                </span>
                                 <span>
                                     · {reservation.unitCount}{' '}
                                     {reservation.unitCount === 1
                                         ? 'unit'
                                         : 'units'}
                                 </span>
-                            </span>
-                            <span className="flex flex-wrap items-center gap-x-2">
-                                <span className="inline-flex items-center gap-1.5">
-                                    <BookingSourceBadge
-                                        source={reservation.source}
-                                        size="sm"
-                                        tooltip={false}
-                                    />
-                                    {reservation.source.name}
-                                </span>
                                 {reservation.externalReference && (
                                     <span>
-                                        · Ext. ref:{' '}
+                                        · Ext. ref{' '}
                                         <strong className="font-semibold text-foreground">
                                             {reservation.externalReference}
                                         </strong>
@@ -423,11 +441,27 @@ export default function ReservationShow({
                     }
                     badge={
                         <>
+                            <BookingSourceBadge
+                                source={reservation.source}
+                                size="sm"
+                            />
                             {testBooking && (
                                 <StatusBadge status={testBooking} />
                             )}
                             {reservation.isGroup && (
                                 <Badge variant="outline">Group</Badge>
+                            )}
+                            {reservation.booker.isVip && (
+                                <Badge variant="outline">
+                                    <Star
+                                        data-icon="inline-start"
+                                        className="fill-current text-warning"
+                                    />
+                                    VIP
+                                </Badge>
+                            )}
+                            {reservation.booker.isBlacklisted && (
+                                <Badge variant="destructive">Blacklisted</Badge>
                             )}
                             <StatusByUnitPopover
                                 status={reservation.status}
@@ -438,6 +472,14 @@ export default function ReservationShow({
                     back={{ href: index.url(), label: 'Reservations' }}
                     actions={
                         <ReservationActions
+                            linkedStays={
+                                packageStay?.stays.filter(
+                                    (stay) =>
+                                        !stay.isThis &&
+                                        !stay.isThirdParty &&
+                                        !stay.isCancelled,
+                                ) ?? []
+                            }
                             canManage={canManage}
                             reservation={reservation}
                             billingModes={billingModes}
@@ -470,6 +512,7 @@ export default function ReservationShow({
                     }
                 />
 
+                <ReservationRemarksStrip remarks={reservation.remarks} />
                 <TabLinks
                     tabs={tabs}
                     activeTab={tab}
@@ -487,15 +530,23 @@ export default function ReservationShow({
                             summaryHidden
                         }
                         aside={
-                            <ReservationSummary
-                                reservation={reservation}
-                                money={money}
-                                paymentSchedule={paymentSchedule}
-                                agentBill={agentBill}
-                                proofsWaiting={proofsWaiting}
-                                canViewCompany={canViewCompany}
-                                currency={currency}
-                            />
+                            <div className="flex flex-col gap-4">
+                                {packageStay && (
+                                    <ReservationPackageCard
+                                        value={packageStay}
+                                        reservationId={reservation.id}
+                                    />
+                                )}
+                                <ReservationSummary
+                                    reservation={reservation}
+                                    money={money}
+                                    paymentSchedule={paymentSchedule}
+                                    agentBill={agentBill}
+                                    proofsWaiting={proofsWaiting}
+                                    canViewCompany={canViewCompany}
+                                    currency={currency}
+                                />
+                            </div>
                         }
                     >
                         {tab === 'guests' ? (
@@ -532,6 +583,7 @@ export default function ReservationShow({
                                 canBook={canBookFacility}
                                 canCreateFolio={canCreateChargeToFolio}
                                 facilities={facilities}
+                                tours={tours}
                                 chargeToOptions={chargeToOptions}
                                 defaultChargeTo={defaultChargeTo}
                                 defaultDate={facilityDefaultDate}
@@ -613,12 +665,9 @@ export default function ReservationShow({
                             <UnitsTab
                                 reservationId={reservation.id}
                                 unit={unit}
-                                toolbar={
-                                    <>
-                                        {unitsToggle ?? <span />}
-                                        {summaryToggle}
-                                    </>
-                                }
+                                viewToggle={unitsToggle}
+                                summaryToggle={summaryToggle}
+                                showStatus={units.length > 1}
                                 doorPins={doorPins}
                                 keyCards={keyCards}
                                 roomQr={roomQr}

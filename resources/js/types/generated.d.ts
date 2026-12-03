@@ -640,6 +640,7 @@ name: string,
 code: string,
 rateType: App.Enums.TaxRateType,
 rate: string,
+bedRate: string | null,
 isInclusive: boolean,
 foreignGuestsOnly: boolean,
 collectAtCheckIn: boolean,
@@ -662,6 +663,7 @@ canBeWaived: boolean,
 registrationNumber: string | null,
 enabled: boolean,
 lhdnTaxType: string | null,
+bedRate: string | null,
 };
 export type TransactionCodeVersionData = {
 effectiveFrom: string,
@@ -1813,6 +1815,10 @@ notes: string | null,
 chargeTo: string | null,
 private: boolean,
 children: number,
+includedInPackage: boolean,
+tourRatePlanId: number | null,
+tourAdults: number | null,
+tourChildAges: number[],
 };
 export type FacilityBookingQuoteData = {
 amount: string | null,
@@ -1845,6 +1851,8 @@ chargeTo: string | null,
 chargeToLabel: string | null,
 private: boolean,
 children: number,
+includedInPackage: boolean,
+tourName: string | null,
 };
 export type FacilityData = {
 id: number,
@@ -1950,6 +1958,27 @@ capacity: number,
 single: boolean,
 unit: string,
 bookedBy: App.Enums.FacilityBookedBy,
+};
+export type TourInputData = {
+ratePlanId: number,
+tourDate: string,
+startsAt: string,
+endsAt: string,
+adults: number,
+childAges: number[],
+chargeTo: string | null,
+overrideTotal: string | null,
+overrideReason: string | null,
+notes: string | null,
+};
+export type TourOptionData = {
+id: number,
+name: string,
+facilityId: number,
+facilityName: string,
+capacity: number,
+sessions: App.Data.Facilities.FacilitySessionData[],
+stays: string[],
 };
 }
 namespace Folio {
@@ -3336,6 +3365,108 @@ label: string,
 migrationWindowDays: number,
 };
 }
+namespace Packages {
+export type PackageBookingData = {
+ratePlanId: number,
+bookingSource: { id: number, name: string },
+legs: App.Data.Packages.PackageLegInputData[],
+guests: App.Data.Reservations.NewBookingGuestData[],
+overrideTotal: string | null,
+overrideReason: string | null,
+remarks: Record<string, string>,
+notes: string | null,
+externalReference: string | null,
+companyId: number | null,
+creditOverrideReason: string | null,
+billingMode: App.Enums.BillingMode,
+collectedTaxesPayer: App.Enums.CollectedTaxesPayer | null,
+salesPersonId: number | null,
+marketSegmentId: number | null,
+};
+export type PackageBookingLegOptionData = {
+propertyId: number | null,
+name: string,
+isSeller: boolean,
+defaultNights: number,
+ratePlanId: number | null,
+roomTypes: {
+value: string,
+label: string,
+}[],
+};
+export type PackageBookingOptionData = {
+id: number,
+name: string,
+fixedNights: number,
+legs: App.Data.Packages.PackageBookingLegOptionData[],
+access: App.Data.Reservations.RatePlanOptionData,
+};
+export type PackageLegInputData = {
+propertyId: number | null,
+arrivalDate: string,
+departureDate: string,
+lines: App.Data.Packages.PackageLineInputData[],
+activities: App.Data.Reservations.PackageActivityPickData[],
+hotelName: string | null,
+confirmationNumber: string | null,
+notes: string | null,
+};
+export type PackageLineInputData = {
+roomTypeId: number,
+adults: number,
+childAges: number[],
+beds: number,
+};
+export type PackageQuoteData = {
+total: string | null,
+error: string | null,
+rooms: App.Data.Packages.PackageQuoteRoomData[],
+payingPax: number | null,
+minPax: number | null,
+maxPax: number | null,
+};
+export type PackageQuotePartData = {
+label: string,
+quantity: number,
+unitAmount: string,
+amount: string,
+};
+export type PackageQuoteRoomData = {
+roomType: string,
+adults: number,
+children: number,
+beds: number,
+parts: App.Data.Packages.PackageQuotePartData[],
+total: string,
+};
+export type ReservationPackageData = {
+role: App.Data.Shared.BadgeData,
+isSeller: boolean,
+sellerReference: string,
+sellerPropertyName: string,
+stays: App.Data.Packages.ReservationPackageStayData[],
+};
+export type ReservationPackageStayData = {
+legOrder: number,
+name: string,
+arrival: string | null,
+departure: string | null,
+reference: string | null,
+href: string | null,
+isThis: boolean,
+isSeller: boolean,
+isThirdParty: boolean,
+confirmationNumber: string | null,
+isCancelled: boolean,
+reservationId: number | null,
+canCancel: boolean,
+overlaps: boolean,
+};
+export type ReservationPackageTagData = {
+name: string,
+detail: string | null,
+};
+}
 namespace Payments {
 export type NewPaymentData = {
 paymentMethodId: number,
@@ -4395,12 +4526,24 @@ sellUnit: App.Enums.SellUnit,
 sellUnitLabel: string,
 fitsBases: App.Enums.PricingBasis[],
 };
+export type PackageLodgeOptionData = {
+id: number,
+name: string,
+isSeller: boolean,
+plans: {
+value: string,
+label: string,
+}[],
+};
 export type PackagePriceData = {
 id: number,
-roomTypeId: number,
+roomTypeId: number | null,
 arrivalFrom: string,
 arrivalTo: string,
+minPax: number | null,
+maxPax: number | null,
 amount: string,
+childAmounts: Record<number, string>,
 };
 export type PackagePriceRoomTypeData = {
 id: number,
@@ -4487,6 +4630,19 @@ maxAdults: number,
 plans: App.Data.Rates.RateCalendarPlanData[],
 availability: App.Data.Rates.RateCalendarAvailabilityData[],
 };
+export type RatePlanActivityData = {
+id: number,
+facilityId: number,
+facilitySessionId: number | null,
+dayOffset: number,
+isDefaultSelected: boolean,
+};
+export type RatePlanActivityFacilityData = {
+id: number,
+name: string,
+active: boolean,
+sessions: App.Data.Facilities.FacilitySessionData[],
+};
 export type RatePlanChildPriceData = {
 ageGroupId: number,
 label: string,
@@ -4523,6 +4679,10 @@ description: string | null,
 pricingBasis: App.Enums.PricingBasis,
 fixedNights: number | null,
 packageUnit: App.Enums.PackageUnit | null,
+extraNightRatePlanId: number | null,
+extraBedNightRatePlanId: number | null,
+tourFacilityId: number | null,
+dropOutPricing: App.Enums.PackageDropOutPricing,
 dayUseMinHours: number | null,
 dayUseMaxHours: number | null,
 dayUseFrom: string | null,
@@ -4585,6 +4745,12 @@ name: string,
 active: boolean,
 defaultStartsOn: App.Enums.InclusionStart,
 defaultEndsOn: App.Enums.InclusionEnd,
+};
+export type RatePlanPackageLegData = {
+propertyId: number | null,
+partnerRatePlanId: number | null,
+defaultNights: number,
+thirdPartyName: string | null,
 };
 export type RatePlanParentDiscountsData = {
 parentName: string,
@@ -5919,6 +6085,7 @@ creditOverrideReason: string | null,
 salesPersonId: number | null,
 marketSegmentId: number | null,
 remarks: Partial<Record<App.Enums.RemarkKind, string>>,
+activities: App.Data.Reservations.PackageActivityPickData[],
 };
 export type NewBookingGuestData = {
 guestId: number | null,
@@ -5965,6 +6132,7 @@ roomId: number | null,
 declinedAutoAddOns: number[],
 legs: App.Data.Transportation.TransportLegData[],
 wholeRoomId: number | null,
+packageLeg: boolean,
 };
 export type NightPriceChangePreviewData = {
 nights: App.Data.Reservations.NightPriceNightData[],
@@ -5981,6 +6149,24 @@ id: number,
 date: string,
 amount: string,
 charged: boolean,
+};
+export type PackageActivityOptionData = {
+id: number,
+ratePlanId: number,
+facilityId: number,
+facilityName: string,
+dayOffset: number,
+isDefaultSelected: boolean,
+sessionId: number | null,
+perPerson: boolean,
+sessions: App.Data.Facilities.FacilitySessionData[],
+};
+export type PackageActivityPickData = {
+facilityId: number,
+bookingDate: string,
+startsAt: string,
+endsAt: string,
+quantity: number,
 };
 export type PaymentScheduleData = {
 stages: {
@@ -6124,6 +6310,8 @@ depositHeld: App.Data.Shared.BadgeData | null,
 roomBox: App.Data.Reservations.ReservationRoomBoxData,
 boatIn: string | null,
 boatOut: string | null,
+dietary: string | null,
+package: App.Data.Packages.ReservationPackageTagData | null,
 };
 export type ReservationMoneyData = {
 total: string,
@@ -7088,6 +7276,8 @@ export type OnboardingStep = 'basics' | 'check_in_essentials' | 'team' | 'room_t
 export type OtaCredentialStatus = 'pending' | 'processed';
 export type OverdueDeparturePolicy = 'extend_one_night' | 'block';
 export type OwnerSetupMethod = 'email_link' | 'initial_password';
+export type PackageDropOutPricing = 'keep_price' | 'reprice';
+export type PackageStayRole = 'seller' | 'partner';
 export type PackageUnit = 'per_guest' | 'per_room';
 export type PageOrientation = 'portrait' | 'landscape';
 export type ParkingAvailability = 'none' | 'on_site' | 'nearby';

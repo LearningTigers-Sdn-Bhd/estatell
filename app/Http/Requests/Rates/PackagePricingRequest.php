@@ -31,10 +31,17 @@ class PackagePricingRequest extends FormRequest
         return [
             'prices' => ['present', 'array', 'max:200'],
             'prices.*.id' => ['nullable', 'integer', 'distinct'],
-            'prices.*.room_type_id' => ['required', 'integer', Rule::in($ratePlan->roomTypes()->pluck('room_types.id')->all())],
+            'prices.*.room_type_id' => $ratePlan->fixed_nights === 0
+                ? ['prohibited']
+                : ['required', 'integer', Rule::in($ratePlan->roomTypes()->pluck('room_types.id')->all())],
             'prices.*.arrival_from' => ['required', 'date_format:Y-m-d'],
             'prices.*.arrival_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:prices.*.arrival_from'],
             'prices.*.amount' => ['required', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999999.99'],
+            'prices.*.min_pax' => ['nullable', 'integer', 'between:1,99'],
+            'prices.*.max_pax' => ['nullable', 'integer', 'between:1,99'],
+            'prices.*.child_amounts' => ['nullable', 'array', 'max:10'],
+            'prices.*.child_amounts.*.property_age_group_id' => ['required', 'integer', Rule::exists('property_age_groups', 'id')->where('property_id', $ratePlan->property_id)],
+            'prices.*.child_amounts.*.amount' => ['nullable', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999999.99'],
             'weekdays' => ['required', 'array', 'min:1'],
             'weekdays.*' => ['distinct', Rule::enum(Weekday::class)],
         ];
@@ -63,30 +70,62 @@ class PackagePricingRequest extends FormRequest
                     return;
                 }
 
+                foreach ($this->prices() as $index => $price) {
+                    if ($price['min_pax'] !== null && $price['max_pax'] !== null && $price['min_pax'] > $price['max_pax']) {
+                        $validator->errors()->add("prices.{$index}.max_pax", __('The most guests must be at least the fewest.'));
+
+                        return;
+                    }
+                }
+
                 $overlap = app(PackagePriceOverlap::class)->firstOverlap($this->prices());
 
                 if ($overlap !== null) {
-                    $validator->errors()->add("prices.{$overlap}.arrival_from", __('This period overlaps another period of the same room type.'));
+                    $validator->errors()->add("prices.{$overlap}.arrival_from", __('This period overlaps another period of the same room type for the same number of guests.'));
                 }
             },
         ];
     }
 
     /**
-     * @return list<array{id: int|null, room_type_id: int, arrival_from: string, arrival_to: string, amount: string}>
+     * A child amount left empty is not stored, so the plan's child price applies to that age group.
+     *
+     * @return list<array{id: int|null, room_type_id: int|null, arrival_from: string, arrival_to: string, min_pax: int|null, max_pax: int|null, amount: string, child_amounts: array<int, string>}>
      */
     public function prices(): array
     {
         return array_map(
             fn (array $price): array => [
                 'id' => isset($price['id']) ? (int) $price['id'] : null,
-                'room_type_id' => (int) $price['room_type_id'],
+                'room_type_id' => isset($price['room_type_id']) ? (int) $price['room_type_id'] : null,
                 'arrival_from' => $price['arrival_from'],
                 'arrival_to' => $price['arrival_to'],
+                'min_pax' => isset($price['min_pax']) ? (int) $price['min_pax'] : null,
+                'max_pax' => isset($price['max_pax']) ? (int) $price['max_pax'] : null,
                 'amount' => (string) $price['amount'],
+                'child_amounts' => $this->childAmounts($price['child_amounts'] ?? []),
             ],
             array_values($this->validated('prices')),
         );
+    }
+
+    /**
+     * The typed child amounts of one row by age group id; an empty amount is left out.
+     *
+     * @param  array<int, array{property_age_group_id: int|string, amount?: string|int|float|null}>  $children
+     * @return array<int, string>
+     */
+    private function childAmounts(array $children): array
+    {
+        $amounts = [];
+
+        foreach ($children as $child) {
+            if (isset($child['amount']) && $child['amount'] !== '') {
+                $amounts[(int) $child['property_age_group_id']] = (string) $child['amount'];
+            }
+        }
+
+        return $amounts;
     }
 
     /**

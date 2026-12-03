@@ -2,6 +2,7 @@
 
 namespace App\Actions\Reservations;
 
+use App\Actions\Facilities\BookPackageActivities;
 use App\Actions\FrontDesk\AutoAssignBookedUnit;
 use App\Actions\Guests\CreateGuest;
 use App\Actions\Guests\UpdateGuest;
@@ -12,6 +13,7 @@ use App\Data\Reservations\UnitPickData;
 use App\Models\Bed;
 use App\Models\Guest;
 use App\Models\Property;
+use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Room;
 use App\Models\User;
@@ -28,14 +30,16 @@ class CreateBooking
         private AssignRoom $assignRoom,
         private AssignBed $assignBed,
         private AutoAssignBookedUnit $autoAssignBookedUnit,
+        private BookPackageActivities $bookPackageActivities,
     ) {}
 
     /**
      * Save what the booking form collected, in one transaction, by running the other Actions in this order: the guest
      * tabs (`CreateGuest` or `UpdateGuest`), `CreateReservation` with its lines, `AttachGuest` for each guest who stays,
      * then `AssignRoom` or `AssignBed` for each pick, then `AutoAssignBookedUnit` for each unit left without a room or
-     * bed. Each unit's boat and road legs are set by `AddUnit` inside `CreateReservation`. It holds no rules of its own.
-     * When any step is refused, everything rolls back, including new guests and the
+     * bed, then `BookPackageActivities` for the ticked package activities (not for a past stay; activities need a staff
+     * actor). Each unit's boat and road legs are set by `AddUnit` inside `CreateReservation`. It holds no rules of its
+     * own. When any step is refused, everything rolls back, including new guests and the
      * reference number, and the result names the step; auto-assign finding nothing free is not a refusal.
      * `$fromChannel` and `$allowPastArrival` (past and migrated stays) are passed to `CreateReservation`. A past stay is
      * not auto-assigned, and neither is a booking with `$autoAssignRooms` off (the wastays replay, which sets its own
@@ -89,10 +93,33 @@ class CreateBooking
                     }
                 }
 
+                if (! $allowPastArrival) {
+                    $this->bookActivities($actor, $data, $reservation);
+                }
+
                 return BookingResult::created($reservation);
             });
         } catch (BookingRefused $refused) {
             return $refused->result;
+        }
+    }
+
+    /**
+     * The ticked package activities, through `BookPackageActivities`. A booking with no staff actor (the booking engine)
+     * books none.
+     *
+     * @throws BookingRefused
+     */
+    private function bookActivities(?User $actor, NewBookingData $data, Reservation $reservation): void
+    {
+        if ($actor === null || $data->activities === []) {
+            return;
+        }
+
+        $refused = ($this->bookPackageActivities)($actor, $reservation, $data->activities);
+
+        if ($refused !== null) {
+            throw new BookingRefused(BookingResult::activityRefused((string) $refused['result']->refusal, $refused['index'], $refused['result']->facilityName));
         }
     }
 
