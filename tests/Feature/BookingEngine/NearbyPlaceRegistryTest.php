@@ -507,7 +507,8 @@ describe('admin review', function () {
         app(RejectNearbyPlace::class)(User::factory()->admin()->create(), $place);
 
         expect($owner->notifications()->count())->toBe(1)
-            ->and($owner->notifications()->first()->data['type'])->toBe('nearby_place_removed');
+            ->and($owner->notifications()->first()->data['type'])->toBe('nearby_place_removed')
+            ->and($owner->notifications()->first()->data['property_code'])->toBe($property->code);
     });
 
     it('refuses a change the status does not allow', function () {

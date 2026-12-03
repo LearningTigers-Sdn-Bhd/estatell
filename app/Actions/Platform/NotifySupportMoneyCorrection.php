@@ -42,6 +42,7 @@ class NotifySupportMoneyCorrection
             label: $correction['label'],
             amount: $correction['amount'],
             reference: $correction['reference'],
+            propertyCode: $property->code,
         ));
     }
 }

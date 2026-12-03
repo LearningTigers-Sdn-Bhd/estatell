@@ -1,6 +1,6 @@
 # In-app notifications
 
-**Planned on 2026-12-03. Not built yet.** One branch, `feat/in-app-notifications`, 10 commits in one PR (see the [build order](#build-order)).
+**Planned on 2026-12-03. Being built:** commit 1 of 10 is done. One branch, `feat/in-app-notifications`, 10 commits in one PR (see the [build order](#build-order)).
 
 ## Purpose
 
@@ -132,7 +132,9 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 - `notifications.archived_at`, nullable.
 - A sparse table of hidden features: `user_id`, `feature`, unique together.
 - Links: stored URLs hold the host (old rows say `localhost:8000`). Rebuild the link with the current host.
-- Access: hide rows of a property the user can no longer open. Some types do not save `property_code` (the night audit types, for example). Commit 1 adds it and fills it on old night audit rows from `night_audits.property_id`. Rows still without a property stay hidden.
+- Access: hide rows of a property the user can no longer open (`StaffProperties::activePropertyIds()`). The night audit types, `GoLiveRejected`, `SupportAccessUsed` and `NearbyPlaceRemoved` did not save `property_code`. Commit 1 adds it to all four, and fills it on old night audit rows from `night_audits.property_id`. Old rows of the other three, and any row without a property, stay hidden.
+- Features: `NotificationFeature` holds the 12 features. `NotificationType::feature()` maps each type, and the three POS types map by their stored `type` until commit 7. Rows of a type outside the staff features never show.
+- Reads: `NotificationInbox` builds the visible rows, the unread count and the rebuilt links. The unread count skips read and archived rows.
 - Cleanup, daily: archived rows after 90 days, all others after 1 year.
 - Support "view as" can read the list. It cannot mark, archive or change the filter.
 
@@ -146,17 +148,17 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 
 ## Build order
 
-| #   | Phase | Commit                                                            |
-| --- | ----- | ----------------------------------------------------------------- |
-| 1   | 1     | `feat(notifications): add archive, features and the list service` |
-| 2   | 1     | `feat(notifications): add list, read, archive and filter routes`  |
-| 3   | 1     | `feat(notifications): show the bell and sheet`                    |
-| 4   | 1     | `feat(notifications): add the saved feature filter`               |
-| 5   | 1     | `feat(notifications): delete old notifications`                   |
-| 6   | 2     | `feat(notifications): send live updates with Reverb`              |
-| 7   | 3     | `feat(notifications): add POS types to the settings`              |
-| 8   | 3     | `feat(notifications): notify guest requests and concierge`        |
-| 9   | 4     | `feat(notifications): notify housekeeping and QR orders`          |
-| 10  | 4     | `feat(notifications): notify failed connections`                  |
+| #   | Phase | Commit                                                              |
+| --- | ----- | ------------------------------------------------------------------- |
+| 1   | 1     | `feat(notifications): add archive, features and the list service` ✓ |
+| 2   | 1     | `feat(notifications): add list, read, archive and filter routes`    |
+| 3   | 1     | `feat(notifications): show the bell and sheet`                      |
+| 4   | 1     | `feat(notifications): add the saved feature filter`                 |
+| 5   | 1     | `feat(notifications): delete old notifications`                     |
+| 6   | 2     | `feat(notifications): send live updates with Reverb`                |
+| 7   | 3     | `feat(notifications): add POS types to the settings`                |
+| 8   | 3     | `feat(notifications): notify guest requests and concierge`          |
+| 9   | 4     | `feat(notifications): notify housekeeping and QR orders`            |
+| 10  | 4     | `feat(notifications): notify failed connections`                    |
 
 One PR with all 10 commits. Without Reverb, drop commit 6. The other nine still work.

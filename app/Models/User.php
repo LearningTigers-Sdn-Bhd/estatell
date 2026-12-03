@@ -159,4 +159,14 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(UserNotificationPreference::class);
     }
+
+    /**
+     * The features the user hides from their in-app notification list.
+     *
+     * @return HasMany<HiddenNotificationFeature, $this>
+     */
+    public function hiddenNotificationFeatures(): HasMany
+    {
+        return $this->hasMany(HiddenNotificationFeature::class);
+    }
 }

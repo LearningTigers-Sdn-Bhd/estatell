@@ -73,6 +73,22 @@ enum NotificationType: string
     }
 
     /**
+     * The feature the in-app list files it under. Null for a type that is never saved for staff.
+     */
+    public function feature(): ?NotificationFeature
+    {
+        return match ($this) {
+            self::NightAuditCompleted, self::NightAuditExceptions, self::NightAuditFailed => NotificationFeature::NightAudit,
+            self::ChannelBookingReceived, self::ChannelBookingCancelled, self::ChannelRemovalBlocked => NotificationFeature::ChannelManager,
+            self::OnlineBookingReceived, self::OnlineBookingCancelled, self::OnlineRefundNeedsAttention, self::NearbyPlaceRemoved => NotificationFeature::BookingWebsite,
+            self::PortalBookingCreated, self::PortalBookingCancelled, self::PortalCancellationRequested, self::PaymentSlipReceived => NotificationFeature::CompanyPortal,
+            self::AiThreadEscalated, self::AiCapNearlyReached => NotificationFeature::AiAssistant,
+            self::OnboardingReminder, self::GoLiveApproved, self::GoLiveRejected, self::SupportAccessUsed, self::DormStrategyChanged => NotificationFeature::AccountAndSetup,
+            self::RegistrationCardLink => null,
+        };
+    }
+
+    /**
      * One line on when it is sent and who gets it, for the notification settings pages.
      */
     public function description(): string
