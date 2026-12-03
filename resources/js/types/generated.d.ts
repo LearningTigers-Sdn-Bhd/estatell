@@ -3088,6 +3088,26 @@ enabled: boolean,
 editable: boolean,
 disabledReason: string | null,
 };
+export type NotificationItemData = {
+id: string,
+type: string,
+feature: App.Enums.NotificationFeature | null,
+featureLabel: string | null,
+icon: string,
+title: string,
+body: string | null,
+propertyCode: string,
+propertyName: string,
+url: string | null,
+read: boolean,
+archived: boolean,
+createdAt: string,
+};
+export type NotificationListData = {
+items: App.Data.Notifications.NotificationItemData[],
+nextCursor: string | null,
+unreadCount: number,
+};
 export type NotificationPreferenceData = {
 type: App.Enums.NotificationType,
 label: string,
@@ -7635,6 +7655,7 @@ export type NavigationContext = 'front-desk' | 'pos' | 'finance' | 'reports' | '
 export type NearbyPlaceStatus = 'pending' | 'approved' | 'rejected';
 export type NotificationChannel = 'mail' | 'database';
 export type NotificationFeature = 'night_audit' | 'channel_manager' | 'booking_website' | 'company_portal' | 'guest_requests' | 'self_check_in' | 'housekeeping' | 'ai_assistant' | 'pos' | 'finance' | 'door_locks' | 'account_and_setup';
+export type NotificationInboxTab = 'all' | 'unread' | 'archived';
 export type NotificationType = 'night_audit_completed' | 'night_audit_exceptions' | 'night_audit_failed' | 'channel_booking_received' | 'channel_booking_cancelled' | 'channel_removal_blocked' | 'online_booking_received' | 'online_booking_cancelled' | 'online_refund_needs_attention' | 'portal_booking_created' | 'portal_booking_cancelled' | 'portal_cancellation_requested' | 'payment_slip_received' | 'registration_card_link' | 'ai_thread_escalated' | 'ai_cap_nearly_reached' | 'onboarding_reminder' | 'go_live_approved' | 'go_live_rejected' | 'support_access_used' | 'dorm_strategy_changed' | 'nearby_place_removed';
 export type OldFolioMode = 'one_amount' | 'copy_line_by_line';
 export type OldFolioRowKind = 'room' | 'charge' | 'tax' | 'payment';

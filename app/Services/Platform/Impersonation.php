@@ -73,13 +73,15 @@ class Impersonation
     ];
 
     /**
-     * Route names denied for every method except GET and HEAD, so the staff lists and the booking API tab stay readable.
+     * Route names denied for every method except GET and HEAD, so the staff lists, the booking API tab and
+     * the in-app notification list stay readable.
      *
      * @var list<string>
      */
     private const array BLOCKED_NON_GET_ROUTES = [
         'settings.staff.*',
         'settings.booking-website.api.*',
+        'account.inbox.*',
     ];
 
     /**
@@ -187,8 +189,8 @@ class Impersonation
     }
 
     /**
-     * Whether a route is denied during support access. `$method` matters only for the staff settings routes, where
-     * GET and HEAD stay open.
+     * Whether a route is denied during support access. `$method` matters only for the routes in
+     * `BLOCKED_NON_GET_ROUTES`, where GET and HEAD stay open.
      */
     public function isBlockedRoute(string $routeName, string $method = 'GET'): bool
     {

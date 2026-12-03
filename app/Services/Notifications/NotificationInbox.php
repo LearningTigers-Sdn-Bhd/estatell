@@ -3,6 +3,7 @@
 namespace App\Services\Notifications;
 
 use App\Enums\NotificationFeature;
+use App\Enums\NotificationInboxTab;
 use App\Models\HiddenNotificationFeature;
 use App\Models\Property;
 use App\Models\User;
@@ -36,11 +37,35 @@ class NotificationInbox
     }
 
     /**
+     * The rows of one tab of the sheet, newest first.
+     *
+     * @return Builder<DatabaseNotification>
+     */
+    public function tab(User $user, NotificationInboxTab $tab, bool $showHidden = false): Builder
+    {
+        $query = $this->visible($user, $showHidden);
+
+        return match ($tab) {
+            NotificationInboxTab::All => $query->whereNull('archived_at'),
+            NotificationInboxTab::Unread => $query->whereNull('archived_at')->whereNull('read_at'),
+            NotificationInboxTab::Archived => $query->whereNotNull('archived_at'),
+        };
+    }
+
+    /**
+     * One row the user may see, hidden feature or not. Null for another user's row or a row they may no longer see.
+     */
+    public function find(User $user, string $id): ?DatabaseNotification
+    {
+        return $this->visible($user, showHidden: true)->whereKey($id)->first();
+    }
+
+    /**
      * The number on the bell: unread rows that are not archived, in the features the user shows.
      */
     public function unreadCount(User $user): int
     {
-        return $this->visible($user)->reorder()->whereNull('read_at')->whereNull('archived_at')->count();
+        return $this->tab($user, NotificationInboxTab::Unread)->reorder()->count();
     }
 
     /**

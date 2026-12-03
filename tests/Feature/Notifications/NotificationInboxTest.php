@@ -9,24 +9,8 @@ use App\Models\Property;
 use App\Models\PropertyMembership;
 use App\Models\User;
 use App\Services\Notifications\NotificationInbox;
-use Illuminate\Notifications\DatabaseNotification;
-use Illuminate\Support\Str;
 
-/**
- * @param  array<string, mixed>  $data
- * @param  array<string, mixed>  $attributes
- */
-function inboxRow(User $user, array $data, array $attributes = []): DatabaseNotification
-{
-    return DatabaseNotification::query()->create([
-        'id' => (string) Str::uuid(),
-        'type' => 'App\\Notifications\\Test',
-        'notifiable_type' => $user->getMorphClass(),
-        'notifiable_id' => $user->id,
-        'data' => ['title' => 'Test', ...$data],
-        ...$attributes,
-    ]);
-}
+require_once __DIR__.'/../Support/InboxSetup.php';
 
 beforeEach(function () {
     $this->property = Property::factory()->create();

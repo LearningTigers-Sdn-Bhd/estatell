@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Account\NotificationInboxController;
 use App\Http\Controllers\Account\NotificationPreferenceController;
 use App\Http\Controllers\Account\PosPinController;
 use App\Http\Controllers\Account\ProfileController;
@@ -25,6 +26,17 @@ Route::middleware(['auth'])->prefix('account')->name('account.')->group(function
 Route::middleware(['auth', 'verified'])->prefix('account')->name('account.')->group(function () {
     Route::get('notifications', [NotificationPreferenceController::class, 'edit'])->name('notifications.edit');
     Route::put('notifications/{type}/{channel}', [NotificationPreferenceController::class, 'update'])->name('notifications.update');
+
+    Route::prefix('inbox')->name('inbox.')->controller(NotificationInboxController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('count', 'count')->name('count');
+        Route::post('read-all', 'readAll')->name('read-all');
+        Route::put('features', 'features')->name('features');
+        Route::post('{notification}/read', 'read')->whereUuid('notification')->name('read');
+        Route::delete('{notification}/read', 'unread')->whereUuid('notification')->name('unread');
+        Route::post('{notification}/archive', 'archive')->whereUuid('notification')->name('archive');
+        Route::delete('{notification}/archive', 'restore')->whereUuid('notification')->name('restore');
+    });
 
     Route::delete('profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 

@@ -138,6 +138,23 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 - Cleanup, daily: archived rows after 90 days, all others after 1 year.
 - Support "view as" can read the list. It cannot mark, archive or change the filter.
 
+## Routes
+
+JSON routes under `/account/inbox` (`account.inbox.*`), in `NotificationInboxController`. Verified staff only: admins and users without a property get 404. Every write answers with the new `unreadCount`.
+
+| Route                                    | Does                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /`                                  | One tab (`tab`: all, unread, archived), 20 rows by cursor (`cursor`), with `show_hidden` for Show all. Returns `NotificationListData` |
+| `GET count`                              | The bell count, for the 60-second check                                                                                               |
+| `POST read-all`                          | Marks read only the rows of that tab and `show_hidden`                                                                                |
+| `PUT features`                           | Saves `hidden` features. Hiding every feature returns 422                                                                             |
+| `POST` / `DELETE {notification}/read`    | Mark as read or unread                                                                                                                |
+| `POST` / `DELETE {notification}/archive` | Archive or restore                                                                                                                    |
+
+- A row of another user, or one the user may no longer see, returns 404.
+- All and Unread leave out archived rows. Archiving does not mark a row read.
+- During support "view as" the two `GET` routes stay open and the others return 403 (`BLOCKED_NON_GET_ROUTES`).
+
 ## Live updates
 
 - Phase 1 checks for new rows every 60 seconds.
@@ -151,7 +168,7 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 | #   | Phase | Commit                                                              |
 | --- | ----- | ------------------------------------------------------------------- |
 | 1   | 1     | `feat(notifications): add archive, features and the list service` ✓ |
-| 2   | 1     | `feat(notifications): add list, read, archive and filter routes`    |
+| 2   | 1     | `feat(notifications): add list, read, archive and filter routes` ✓  |
 | 3   | 1     | `feat(notifications): show the bell and sheet`                      |
 | 4   | 1     | `feat(notifications): add the saved feature filter`                 |
 | 5   | 1     | `feat(notifications): delete old notifications`                     |
