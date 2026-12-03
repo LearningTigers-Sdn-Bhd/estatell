@@ -39,6 +39,7 @@ use App\Http\Controllers\Property\PrintSettingsController;
 use App\Http\Controllers\Property\PropertyLogoController;
 use App\Http\Controllers\Property\PropertyPhotoController;
 use App\Http\Controllers\Property\PropertySettingsController;
+use App\Http\Controllers\Property\TimelineSettingsController;
 use App\Http\Controllers\Rates\RatePlanActivityController;
 use App\Http\Controllers\Rates\RatePlanCompanyController;
 use App\Http\Controllers\Rates\RatePlanController;
@@ -103,6 +104,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('documents', 'documents')->name('documents');
             Route::get('sample', 'sample')->name('sample');
         });
+        Route::put('timeline', [TimelineSettingsController::class, 'update'])->name('timeline.update');
         Route::prefix('booking-summary')->name('booking-summary.')->controller(BookingSummarySettingsController::class)->group(function () {
             Route::get('/', 'general')->name('general');
             Route::get('details', 'details')->name('details');

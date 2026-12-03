@@ -65,43 +65,52 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 
 ### Timeline settings
 
-> **Built** (decided 2026-12-02).
+> **Built** (decided 2026-12-02). Split into For everyone and For this browser (decided 2026-12-04).
 
-The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid looks, never which rooms show, so nothing in it is a filter. Every setting is remembered in the browser (`estatell:stay-view:timeline`, `useStayViewPreferences`), never in the URL. Blocked storage falls back to the defaults. Group by and Cell value are [toolbar menus](#toolbar-menus), not in the sheet. Cell value is saved with these settings. Group by keeps its own key and its `group_by` URL value, shared with the Room View (`useStayViewGrouping`).
+The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid looks, never which rooms show, so nothing in it is a filter. Group by and Cell value are [toolbar menus](#toolbar-menus), not in the sheet. The sheet has two parts:
+
+- **For everyone** is saved for the property in `timeline_settings`, so every staff member reads the Timeline the same way. Staff without `settings.manage` see these choices disabled, with "Only staff who manage settings can change these."
+- **For this browser** is remembered on this device (`estatell:stay-view:timeline`, `useStayViewPreferences`), never in the URL. Blocked storage falls back to the defaults. Cell value is saved with these. Group by keeps its own key and its `group_by` URL value, shared with the Room View (`useStayViewGrouping`).
 
 ```
 ┌ Timeline settings ─────────────── ✕ ┐
-│ Layout                              │
-│ [ ☰ Normal | ☷ Compact ]            │
-│                                     │
+│ For everyone                        │
+│ Saved for the property.             │
 │ Occupancy position                  │
 │ [ ⬆ Top | ⬇ Bottom ]                │
+│ Default prices from [ Room Only ▾ ] │
 │                                     │
+│ For this browser                    │
+│ Only on this device.                │
+│ Layout                              │
+│ [ ☰ Normal | ☷ Compact ]            │
 │ Show room status             [●  ]  │
 │ ┌ Show rates                 [●  ]┐│
 │ │ Prices from [ Room Only     ▾ ] ││
 │ │ Edit rates                 [  ●]││
 │ └─────────────────────────────────┘│
-│                                     │
 │ Show activities & facilities [●  ]  │
-│                                     │
 │ [Collapse all]  [Expand all]        │
 └─────────────────────────────────────┘
 ```
 
-| Setting                          | Options                   | Default    | Notes                                                                                                                                    |
-| -------------------------------- | ------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Layout**                       | Normal, Compact           | Normal     | A toggle group, each choice with an icon (`Rows3`, `Rows4`). See [Compact layout](#compact-layout)                                       |
-| **Occupancy position**           | Top, Bottom               | Bottom     | A toggle group. Where the occupancy rows stay while the rooms scroll. See [Occupancy rows](#occupancy-rows)                              |
-| **Show room status**             | Switch                    | On         | Shows or hides the housekeeping and do-not-disturb icons in the row labels                                                               |
-| **Show rates**                   | Switch                    | On         | Moved from the Filters sheet. Shows or hides the rate row                                                                                |
-| **Prices from**                  | The property's rate plans | First plan | The rate plan the prices come from. Inside the Show rates card, under a divider. Shows only while Show rates is on                       |
-| **Edit rates**                   | Switch                    | Off        | Click a price to change it. Inside the Show rates card. Only for `rates.manage`. See [Rate editing](07-timeline-editing.md#rate-editing) |
-| **Show activities & facilities** | Switch                    | On         | Moved from the Filters sheet. Shows only when the Facilities feature is on                                                               |
-| **Collapse all / Expand all**    | Two buttons               | —          | Folds or opens every row and heading. See [Collapsible rows](#collapsible-rows)                                                          |
+| Setting                          | Part             | Options                   | Default     | Notes                                                                                                                                    |
+| -------------------------------- | ---------------- | ------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Occupancy position**           | For everyone     | Top, Bottom               | Bottom      | A toggle group (`OccupancyPosition` enum). Where the occupancy rows stay while the rooms scroll. See [Occupancy rows](#occupancy-rows)   |
+| **Default prices from**          | For everyone     | The property's rate plans | First plan  | The plan the prices show when the Timeline opens. Picking the first plan saves null, so a reorder keeps "first plan"                     |
+| **Layout**                       | For this browser | Normal, Compact           | Normal      | A toggle group, each choice with an icon (`Rows3`, `Rows4`). See [Compact layout](#compact-layout)                                       |
+| **Show room status**             | For this browser | Switch                    | On          | Shows or hides the housekeeping and do-not-disturb icons in the row labels                                                               |
+| **Show rates**                   | For this browser | Switch                    | On          | Shows or hides the rate row                                                                                                              |
+| **Prices from**                  | For this visit   | The property's rate plans | The default | Inside the Show rates card. Changes the plan until the page reloads; not saved. The rate row's plan menu changes the same choice         |
+| **Edit rates**                   | For this browser | Switch                    | Off         | Click a price to change it. Inside the Show rates card. Only for `rates.manage`. See [Rate editing](07-timeline-editing.md#rate-editing) |
+| **Show activities & facilities** | For this browser | Switch                    | On          | Shows only when the Facilities feature is on                                                                                             |
+| **Collapse all / Expand all**    | For this browser | Two buttons               | —           | Folds or opens every row and heading. See [Collapsible rows](#collapsible-rows)                                                          |
 
-- The Sheet makes no request. Changes apply as they are made.
-- These are per browser, not per user. A per-user setting on the server is out of scope for now.
+- **Saving.** A For everyone change saves at once through `PUT settings.timeline.update` (`can:settings.manage`, `UpdateTimelineSettings`), shown before the server answers (an optimistic update) and reloading only `timelineSettings`. A success shows no toast. Each change is logged (`timeline_settings.updated`).
+- **Table.** `timeline_settings`: `property_id` (unique), `occupancy_position` (`top` or `bottom`, default `bottom`), `default_rate_plan_id` (nullable, null on delete), timestamps. No row means the defaults, so nothing is seeded; the first save creates it. The default plan must be an active plan of the property.
+- **Props.** The Timeline gets `timelineSettings` (`TimelineSettingsData`), `occupancyPositionOptions` and `canManageTimelineSettings`.
+- The occupancy position and plan once saved in the browser are no longer read.
+- For this browser is per device, not per user. Two staff on one desk PC share it.
 
 ### Compact layout
 

@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { ChartGantt } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
@@ -40,6 +40,7 @@ import { useStayViewGrouping } from '@/components/pms/stay-view/use-stay-view-gr
 import { useStayViewPreferences } from '@/components/pms/stay-view/use-stay-view-preferences';
 import { Collapsible } from '@/components/ui/collapsible';
 import { timeline } from '@/routes/front-desk';
+import { update as updateTimelineSettings } from '@/routes/settings/timeline';
 
 /**
  * A Grid calendar page: no page header. The toolbar is the top of the page and the grid takes the rest of the window.
@@ -72,6 +73,9 @@ export default function Timeline({
     canViewSessionGuests,
     blockReasons,
     maxBlockNights,
+    timelineSettings,
+    occupancyPositionOptions,
+    canManageTimelineSettings,
 }: {
     window: App.Data.StayView.StayViewWindowData;
     rooms: App.Data.StayView.RoomRowData[];
@@ -105,6 +109,14 @@ export default function Timeline({
     canViewSessionGuests: boolean;
     blockReasons: { value: string; label: string }[];
     maxBlockNights: number;
+    /** The choices every staff member shares. */
+    timelineSettings: App.Data.StayView.TimelineSettingsData;
+    occupancyPositionOptions: {
+        value: App.Enums.OccupancyPosition;
+        label: string;
+    }[];
+    /** `settings.manage`: the For everyone choices can be changed. */
+    canManageTimelineSettings: boolean;
 }) {
     const gridRef = useRef<DateGridHandle>(null);
     const [filters, setFilters] = useStayViewGrouping(initialFilters);
@@ -116,6 +128,35 @@ export default function Timeline({
     const [dayCell, setDayCell] = useState<FacilityDayCell | null>(null);
     const [rateNight, setRateNight] = useState<RateNight | null>(null);
     const [preferences, updatePreferences] = useStayViewPreferences();
+    // A plan picked in the sheet or the rate row lasts for this visit; the property's default comes back on reload.
+    const [visitPlanId, setVisitPlanId] = useState<number | null>(null);
+    const rateChoice = {
+        ratePlanId: visitPlanId ?? timelineSettings.defaultRatePlanId,
+    };
+    // Saved for the property at once, shown before the server answers.
+    const saveShared = (change: {
+        occupancy_position?: App.Enums.OccupancyPosition;
+        default_rate_plan_id?: number | null;
+    }) =>
+        router
+            .optimistic<{
+                timelineSettings: App.Data.StayView.TimelineSettingsData;
+            }>((props) => ({
+                timelineSettings: {
+                    occupancyPosition:
+                        change.occupancy_position ??
+                        props.timelineSettings.occupancyPosition,
+                    defaultRatePlanId:
+                        change.default_rate_plan_id === undefined
+                            ? props.timelineSettings.defaultRatePlanId
+                            : change.default_rate_plan_id,
+                },
+            }))
+            .put(updateTimelineSettings.url(), change, {
+                preserveScroll: true,
+                preserveState: true,
+                only: ['timelineSettings'],
+            });
     const bookFacility =
         canBookFacility && (canViewReservations || canViewEvents)
             ? (
@@ -128,7 +169,7 @@ export default function Timeline({
                       date,
                   })
             : undefined;
-    const ratePlanId = resolveChoice(rates, preferences.rateChoice).ratePlanId;
+    const ratePlanId = resolveChoice(rates, rateChoice).ratePlanId;
     const range: DateWindow = { from: stayWindow.from, to: stayWindow.to };
 
     const hrefFor = (target: DateWindow) =>
@@ -199,12 +240,36 @@ export default function Timeline({
                                         updatePreferences({ layout })
                                     }
                                     occupancyPosition={
-                                        preferences.occupancyPosition
+                                        timelineSettings.occupancyPosition
                                     }
-                                    onOccupancyPositionChange={(
-                                        occupancyPosition,
-                                    ) =>
-                                        updatePreferences({ occupancyPosition })
+                                    occupancyPositionOptions={
+                                        occupancyPositionOptions
+                                    }
+                                    onOccupancyPositionChange={
+                                        canManageTimelineSettings
+                                            ? (occupancy_position) =>
+                                                  saveShared({
+                                                      occupancy_position,
+                                                  })
+                                            : undefined
+                                    }
+                                    defaultRatePlanId={
+                                        timelineSettings.defaultRatePlanId ===
+                                        null
+                                            ? ''
+                                            : String(
+                                                  timelineSettings.defaultRatePlanId,
+                                              )
+                                    }
+                                    onDefaultRatePlanChange={
+                                        canManageTimelineSettings
+                                            ? (default_rate_plan_id) => {
+                                                  setVisitPlanId(null);
+                                                  saveShared({
+                                                      default_rate_plan_id,
+                                                  });
+                                              }
+                                            : undefined
                                     }
                                     showRoomStatus={preferences.showRoomStatus}
                                     onShowRoomStatusChange={(showRoomStatus) =>
@@ -230,11 +295,7 @@ export default function Timeline({
                                             ? ''
                                             : String(ratePlanId)
                                     }
-                                    onRatePlanChange={(planId) =>
-                                        updatePreferences({
-                                            rateChoice: { ratePlanId: planId },
-                                        })
-                                    }
+                                    onRatePlanChange={setVisitPlanId}
                                     editRates={preferences.editRates}
                                     onEditRatesChange={
                                         canEditRates
@@ -283,7 +344,9 @@ export default function Timeline({
                             filters={filters}
                             showRates={preferences.showRates}
                             cellValue={preferences.cellValue}
-                            occupancyPosition={preferences.occupancyPosition}
+                            occupancyPosition={
+                                timelineSettings.occupancyPosition
+                            }
                             density={
                                 preferences.layout === 'compact'
                                     ? 'oneLine'
@@ -300,7 +363,7 @@ export default function Timeline({
                             onFoldsChange={(folds) =>
                                 updatePreferences({ folds })
                             }
-                            rateChoice={preferences.rateChoice}
+                            rateChoice={rateChoice}
                             currency={currency}
                             canViewReservations={canViewReservations}
                             onBookFacility={bookFacility}
@@ -321,11 +384,7 @@ export default function Timeline({
                                     ? setRateNight
                                     : undefined
                             }
-                            onRatePlanChange={(planId) =>
-                                updatePreferences({
-                                    rateChoice: { ratePlanId: planId },
-                                })
-                            }
+                            onRatePlanChange={setVisitPlanId}
                         />
                     </div>
                     <StayPeekSheet
