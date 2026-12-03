@@ -9,7 +9,7 @@ import {
 import { Fragment, useMemo } from 'react';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
-import { AutoSaveStatus } from '@/components/pms/settings/auto-save-status';
+import { AutoSaveStatus } from '@/components/pms/auto-save-status';
 import { ChoiceCards } from '@/components/pms/settings/choice-cards';
 import type { ChoiceOption } from '@/components/pms/settings/choice-cards';
 import {

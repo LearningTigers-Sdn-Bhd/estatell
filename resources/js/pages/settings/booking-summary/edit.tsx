@@ -3,7 +3,7 @@ import { Eye, List, SlidersHorizontal } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
-import { AutoSaveStatus } from '@/components/pms/settings/auto-save-status';
+import { AutoSaveStatus } from '@/components/pms/auto-save-status';
 import { ChoiceCards } from '@/components/pms/settings/choice-cards';
 import type { ChoiceOption } from '@/components/pms/settings/choice-cards';
 import { DocumentSamplePreview } from '@/components/pms/settings/document-sample-preview';

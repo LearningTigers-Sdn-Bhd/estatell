@@ -2,7 +2,7 @@ import { Head } from '@inertiajs/react';
 import { Eye, Receipt } from 'lucide-react';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
-import { AutoSaveStatus } from '@/components/pms/settings/auto-save-status';
+import { AutoSaveStatus } from '@/components/pms/auto-save-status';
 import { DocumentSamplePreview } from '@/components/pms/settings/document-sample-preview';
 import {
     BankAccountsField,
