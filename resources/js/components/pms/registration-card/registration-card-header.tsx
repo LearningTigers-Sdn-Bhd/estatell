@@ -1,7 +1,10 @@
 import { DocumentLetterhead } from '@/components/pms/document-letterhead';
 import { documentStyles } from '@/components/pms/print-styles';
 
-/** A browser drawing of the header of `pdf/registration-card.blade.php`, without the logo. Change both together. */
+/**
+ * A browser drawing of the header of `pdf/registration-card.blade.php`. Only a look with a logo URL shows the logo. Change both
+ * together.
+ */
 export function RegistrationCardHeader({
     look,
     header,
@@ -20,12 +23,22 @@ export function RegistrationCardHeader({
     if (header === 'compact') {
         return (
             <header className="flex items-center justify-between gap-3 border-b border-b-foreground pb-2">
-                <p
-                    className="min-w-0 font-bold wrap-break-word"
-                    style={styles.heading}
-                >
-                    {propertyName}
-                </p>
+                <div className="flex min-w-0 items-center gap-3">
+                    {look.logoUrl && (
+                        // The PDF box is 48 by 24 pt.
+                        <img
+                            src={look.logoUrl}
+                            alt=""
+                            className="max-h-7.5 max-w-15 shrink-0 object-contain"
+                        />
+                    )}
+                    <p
+                        className="min-w-0 font-bold wrap-break-word"
+                        style={styles.heading}
+                    >
+                        {propertyName}
+                    </p>
+                </div>
                 <p className="w-2/5 shrink-0 text-right">
                     {[title, number].filter(Boolean).join(' · ')}
                 </p>

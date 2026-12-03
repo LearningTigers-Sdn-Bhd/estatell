@@ -41,7 +41,7 @@ class RegistrationCardSheetData extends Data
             card: $card,
             problem: null,
             propertyName: $property->name,
-            look: PrintLookData::forProperty($property),
+            look: PrintLookData::forProperty($property, withLogo: true),
             header: $property->settings->registration_card_header ?? RegistrationCardHeader::Compact,
             identityTypes: IdentityDocumentType::options(),
             countries: $countries->options(Locale::English->value),

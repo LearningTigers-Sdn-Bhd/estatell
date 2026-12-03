@@ -1,17 +1,21 @@
 <?php
 
+use App\Data\Property\PrintLookData;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\Locale;
 use App\Enums\PolicyScope;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TermsDocumentKind;
 use App\Models\Company;
+use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationConfirmationLetter;
 use App\Models\RoomRevenuePolicy;
 use App\Models\TermsDocument;
 use App\Models\User;
 use App\Services\Reservations\ConfirmationLetterSheet;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
 
@@ -251,4 +255,21 @@ test('the sheet is read-only for a user without reservations.manage', function (
     expect($sheet['canEdit'])->toBeFalse()
         ->and($sheet['canSaveAsTemplate'])->toBeFalse()
         ->and($sheet['bookingRows'])->not->toBeEmpty();
+});
+
+test('the sheet look has the logo only while Show logo is on, and the Settings look never has it', function () {
+    Storage::fake('local');
+    $setup = clSetup();
+    $setup['property']->addMedia(UploadedFile::fake()->image('logo.png'))->toMediaCollection(Property::LOGO);
+    $setup['property']->printSetting->update(['show_logo' => true]);
+    $property = $setup['property']->fresh();
+
+    expect(PrintLookData::forProperty($property, withLogo: true)->logoUrl)->toStartWith(route('property.logo', $property->code, absolute: false))
+        ->and(PrintLookData::forProperty($property)->logoUrl)->toBeNull();
+
+    $this->actingAs($setup['user'])->get(PrintLookData::forProperty($property, withLogo: true)->logoUrl)->assertOk();
+
+    $property->printSetting->update(['show_logo' => false]);
+
+    expect(PrintLookData::forProperty($property->fresh(), withLogo: true)->logoUrl)->toBeNull();
 });

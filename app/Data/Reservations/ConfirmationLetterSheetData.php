@@ -71,7 +71,7 @@ class ConfirmationLetterSheetData extends Data
             reference: $document->reference,
             date: $document->date->settings(['locale' => $letter->locale->value])->translatedFormat('j F Y'),
             propertyName: $property->name,
-            look: PrintLookData::forProperty($property),
+            look: PrintLookData::forProperty($property, withLogo: true),
             recipient: $document->recipient,
             body: $letter->body ?? TermsPlaceholder::BookingDetails->token(),
             placeholderValues: $placeholderValues,

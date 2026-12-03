@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { documentStyles } from '@/components/pms/print-styles';
 
 /**
- * A browser drawing of `pdf/partials/letterhead.blade.php`. The document heading sits on the right. The logo is left
- * out. Change both files together.
+ * A browser drawing of `pdf/partials/letterhead.blade.php`. The document heading sits on the right. Only a
+ * look with a logo URL shows the logo. Change both files together.
  */
 export function DocumentLetterhead({
     look,
@@ -18,6 +18,14 @@ export function DocumentLetterhead({
 
     return (
         <header className="flex items-start gap-3 border-b border-b-foreground pb-3">
+            {look.logoUrl && (
+                // The PDF box is 72 by 48 pt.
+                <img
+                    src={look.logoUrl}
+                    alt=""
+                    className="max-h-15 max-w-22 shrink-0 object-contain"
+                />
+            )}
             <div
                 className="min-w-0 flex-1 wrap-break-word"
                 style={styles.small}

@@ -23,8 +23,8 @@ type Props = {
 };
 
 /**
- * A browser drawing of `pdf/confirmation-letter.blade.php`, so it follows every change. Settings fills it with sample
- * data, the preview sheet with a booking. Change both files together.
+ * A browser drawing of `pdf/confirmation-letter.blade.php`, so it follows every change. The preview sheet fills it
+ * with a booking. It copies the look of `ConfirmationLetterSample` in Settings: change all three together.
  */
 export function ConfirmationLetterPreview({
     look,

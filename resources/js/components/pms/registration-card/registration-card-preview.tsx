@@ -174,7 +174,7 @@ export function RegistrationCardPreview({
 
             <div className="mt-2 flex flex-col gap-1">
                 <span className="h-8 border-b" aria-hidden />
-                <span className="text-muted-foreground" style={styles.label}>
+                <span className="text-muted-foreground">
                     {signer ?? word('Guest signature')}
                 </span>
             </div>

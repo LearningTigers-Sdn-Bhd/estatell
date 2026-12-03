@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Property;
 
 use App\Actions\Property\SaveConfirmationLetterLayout;
 use App\Data\Property\ConfirmationLetterBlockData;
-use App\Data\Property\PrintLookData;
+use App\Data\Property\PrintSettingsData;
 use App\Enums\ConfirmationLetterTitle;
 use App\Enums\Locale;
 use App\Http\Controllers\Controller;
@@ -12,8 +12,8 @@ use App\Http\Requests\Property\SaveConfirmationLetterLayoutRequest;
 use App\Models\ConfirmationLetterBlockSetting;
 use App\Models\Property;
 use App\Services\Catalogues\BankAccountLines;
+use App\Services\Property\SampleDocument;
 use App\Services\Reservations\ConfirmationLetterPdf;
-use Brick\Money\Currency;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -26,11 +26,13 @@ use Inertia\Response;
  */
 class ConfirmationLetterSettingsController extends Controller
 {
-    public function layout(Property $property, BankAccountLines $bankAccountLines): Response|RedirectResponse
+    public function layout(Property $property, BankAccountLines $bankAccountLines, SampleDocument $sampleDocument): Response|RedirectResponse
     {
         if ($property->confirmationLetterSetting === null || $property->printSetting === null) {
             return to_route('settings.edit', $property);
         }
+
+        $property->load('printSetting.taxes');
 
         return Inertia::render('settings/confirmation-letter/layout', [
             'title' => $property->confirmationLetterSetting->title,
@@ -39,10 +41,9 @@ class ConfirmationLetterSettingsController extends Controller
                 ->orderBy('position')
                 ->get()
                 ->map(fn (ConfirmationLetterBlockSetting $row): ConfirmationLetterBlockData => ConfirmationLetterBlockData::fromModel($row)),
-            'look' => PrintLookData::forProperty($property),
-            'propertyName' => $property->name,
-            'currency' => ($property->settings->currency ?? Currency::of('MYR'))->getCurrencyCode(),
-            'paymentLines' => array_values(array_filter([...$bankAccountLines->for($property, ', '), $property->printSetting->bank_details], filled(...))),
+            'print' => PrintSettingsData::fromModel($property->printSetting),
+            'sampleDocument' => $sampleDocument->previewProps($property),
+            'bankAccounts' => $bankAccountLines->for($property, ', '),
         ]);
     }
 

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { DocumentLetterhead } from '@/components/pms/document-letterhead';
 import { documentStyles } from '@/components/pms/print-styles';
 import type { FontStyleOption } from '@/components/pms/settings/print-general-form';
 
@@ -61,7 +60,7 @@ export function registrationLines(
     ].filter((line): line is string => !!line);
 }
 
-/** The letterhead drawn from the form state of a settings page. */
+/** A browser drawing of `pdf/partials/letterhead.blade.php`. The document heading sits on the right. The logo is left out. */
 export function PrintLetterhead({
     settings,
     profile,
@@ -75,27 +74,33 @@ export function PrintLetterhead({
     fonts: FontStyleOption[];
     children: ReactNode;
 }) {
-    const font = fonts.find((option) => option.value === settings.font);
+    const styles = printStyles(settings, fonts);
     const contact = contactLine(profile);
 
     return (
-        <DocumentLetterhead
-            propertyName={profile.name}
-            look={{
-                headingFamily: font?.headingFamily ?? '',
-                bodyFamily: font?.bodyFamily ?? '',
-                fontSize: settings.fontSize,
-                legalName:
-                    profile.legalName !== profile.name
-                        ? profile.legalName
-                        : null,
-                addressLines: settings.showAddress ? addressLines(profile) : [],
-                contactLines: settings.showContact && contact ? [contact] : [],
-                registrationLines: registrationLines(settings, profile, taxes),
-                footerText: settings.footerText,
-            }}
-        >
-            {children}
-        </DocumentLetterhead>
+        <div className="flex items-start gap-3 border-b border-b-foreground pb-3">
+            <div
+                className="min-w-0 flex-1 wrap-break-word"
+                style={styles.small}
+            >
+                <p className="pb-1 font-bold" style={styles.heading}>
+                    {profile.name}
+                </p>
+                {profile.legalName && profile.legalName !== profile.name && (
+                    <p>{profile.legalName}</p>
+                )}
+                {settings.showAddress &&
+                    addressLines(profile).map((line) => (
+                        <p key={line}>{line}</p>
+                    ))}
+                {settings.showContact && contact && <p>{contact}</p>}
+                {registrationLines(settings, profile, taxes).map((line) => (
+                    <p key={line} className="text-muted-foreground">
+                        {line}
+                    </p>
+                ))}
+            </div>
+            <div className="w-2/5 shrink-0 text-right">{children}</div>
+        </div>
     );
 }

@@ -4578,6 +4578,7 @@ addressLines: string[],
 contactLines: string[],
 registrationLines: string[],
 footerText: string | null,
+logoUrl: string | null,
 };
 export type PrintSettingsData = {
 font: App.Enums.PdfFont,

@@ -134,7 +134,7 @@ export function TermsPreview({
 
     return (
         <div
-            className={cn('flex flex-col gap-3', !styles && 'text-sm')}
+            className={cn('flex flex-col', styles ? 'gap-2' : 'gap-3 text-sm')}
             style={styles?.text}
         >
             {blocks.map((block, index) => {
