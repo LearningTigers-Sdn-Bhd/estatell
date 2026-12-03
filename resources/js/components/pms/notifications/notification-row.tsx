@@ -32,13 +32,14 @@ export function toneClass(tone: string): string {
     return 'text-muted-foreground';
 }
 
+/** "5 minutes ago". */
+export function timeAgo(item: Item): string {
+    return formatDistanceToNow(new Date(item.createdAt), { addSuffix: true });
+}
+
 /** "Channel manager · Harimau · 5 minutes ago". */
 export function rowMeta(item: Item): string {
-    return [
-        item.featureLabel,
-        item.propertyName,
-        formatDistanceToNow(new Date(item.createdAt), { addSuffix: true }),
-    ]
+    return [item.featureLabel, item.propertyName, timeAgo(item)]
         .filter(Boolean)
         .join(' · ');
 }

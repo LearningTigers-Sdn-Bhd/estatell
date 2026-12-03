@@ -10,7 +10,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { rowMeta, toneClass } from './notification-row';
+import { timeAgo, toneClass } from './notification-row';
 
 type Item = App.Data.Notifications.NotificationItemData;
 
@@ -33,31 +33,40 @@ export function NotificationDetailsDialog({
         >
             {item && (
                 <DialogContent className="flex min-h-64 flex-col sm:max-w-lg">
-                    <DialogHeader className="flex-1">
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                            {item.featureIcon && (
+                    <DialogHeader className="flex-1 gap-4">
+                        <div className="flex items-center gap-3 pr-8">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                                 <NotificationIcon
-                                    name={item.featureIcon}
+                                    name={item.featureIcon ?? item.icon}
                                     className="size-4"
                                 />
-                            )}
-                            <span className="text-xs">{rowMeta(item)}</span>
+                            </span>
+                            <div className="flex min-w-0 flex-col">
+                                <span className="truncate font-medium">
+                                    {item.featureLabel ?? 'Notification'}
+                                </span>
+                                <span className="truncate text-xs text-muted-foreground tabular-nums">
+                                    {item.propertyName} · {timeAgo(item)}
+                                </span>
+                            </div>
                         </div>
-                        <DialogTitle className="flex items-start gap-2">
-                            <NotificationIcon
-                                name={item.icon}
-                                className={cn(
-                                    'mt-0.5 size-4 shrink-0',
-                                    toneClass(item.tone),
-                                )}
-                            />
-                            {item.title}
-                        </DialogTitle>
-                        {item.body && (
-                            <DialogDescription className="whitespace-pre-line">
-                                {item.body}
-                            </DialogDescription>
-                        )}
+                        <div className="flex flex-col gap-2">
+                            <DialogTitle className="flex items-start gap-2">
+                                <NotificationIcon
+                                    name={item.icon}
+                                    className={cn(
+                                        'mt-0.5 size-4 shrink-0',
+                                        toneClass(item.tone),
+                                    )}
+                                />
+                                {item.title}
+                            </DialogTitle>
+                            {item.body && (
+                                <DialogDescription className="whitespace-pre-line">
+                                    {item.body}
+                                </DialogDescription>
+                            )}
+                        </div>
                     </DialogHeader>
                     <DialogFooter showCloseButton>
                         {item.url && (
