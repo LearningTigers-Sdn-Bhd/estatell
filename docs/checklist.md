@@ -52,6 +52,7 @@ Planned on 2026-12-02. Branch `feat/document-settings`, one branch for all items
 - [x] `feat(confirmation-letter): print the booking as plain lines` — no box and no middle dots, Length of stay, Rate plan and Included on their own lines, the Main guest switch (13 blocks) and its back-fill. Docs: [Content](12-reservations/17-confirmation-letter.md#content).
 - [x] `feat(confirmation-letter): add Text and Show tabs to the letter sheet` — pill tabs, the Recipient and Cancellation policy switches, a 440 px fields column from 1280 px. Docs: [Preview sheet](12-reservations/17-confirmation-letter.md#preview-sheet).
 - [x] `refactor(registration): remove the staff card page` — `pages/registration/card.tsx` is gone; `registration.show` stays as the redirect. Needs: the card sheet item.
+- [x] `feat(registration): print the card with Print design` — the fonts, size, letterhead lines and footer of Print design on the signed and blank card, the Compact or Normal header on the Layout tab, and both previews. Docs: [Card fields](16-registration/01-card-fields.md#ui), [Rules](16-registration/04-signing-flow.md#rules).
 
 ### Delete and code rename
 

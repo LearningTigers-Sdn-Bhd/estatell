@@ -4,6 +4,7 @@ namespace App\Http\Requests\Registration;
 
 use App\Enums\FieldVisibility;
 use App\Enums\RegistrationCardField;
+use App\Enums\RegistrationCardHeader;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -35,7 +36,14 @@ class SaveRegistrationCardFieldsRequest extends FormRequest
         $rules['order'] = ['required', 'array', 'size:'.count(RegistrationCardField::cases())];
         $rules['order.*'] = ['required', 'distinct', Rule::enum(RegistrationCardField::class)];
 
+        $rules['header'] = ['required', Rule::enum(RegistrationCardHeader::class)];
+
         return $rules;
+    }
+
+    public function cardHeader(): RegistrationCardHeader
+    {
+        return RegistrationCardHeader::from($this->validated('header'));
     }
 
     /**

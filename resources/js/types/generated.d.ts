@@ -5045,6 +5045,17 @@ label: string,
 group: string,
 description: string,
 };
+export type RegistrationCardLookData = {
+header: App.Enums.RegistrationCardHeader,
+headingFamily: string,
+bodyFamily: string,
+fontSize: App.Enums.PdfFontSize,
+legalName: string | null,
+addressLines: string[],
+contactLines: string[],
+registrationLines: string[],
+footerText: string | null,
+};
 export type RegistrationCardPageData = {
 unitGuestId: number,
 reservationId: number,
@@ -5101,6 +5112,7 @@ export type RegistrationCardSheetData = {
 card: App.Data.Registration.RegistrationCardPageData | null,
 problem: string | null,
 propertyName: string,
+look: App.Data.Registration.RegistrationCardLookData | null,
 identityTypes: {
 value: string,
 label: string,
@@ -7702,6 +7714,7 @@ export type RateDerivation = 'percent' | 'amount';
 export type RatePlanStatus = 'active' | 'archived';
 export type RegistrationCardField = 'full_name' | 'nationality' | 'identity_document' | 'date_of_birth' | 'gender' | 'address' | 'phone' | 'email' | 'vehicle_plate' | 'remarks' | 'marketing_consent' | 'booking_number' | 'check_in' | 'check_out' | 'nights' | 'guest_count' | 'room' | 'rate_per_night' | 'total_charges';
 export type RegistrationCardFieldGroup = 'guest' | 'stay' | 'prices';
+export type RegistrationCardHeader = 'compact' | 'normal';
 export type RegistrationCardScope = 'primary_only' | 'every_adult';
 export type RegistrationCardStatus = 'draft' | 'signed' | 'void';
 export type RemarkKind = 'housekeeping' | 'dietary' | 'package' | 'payment';

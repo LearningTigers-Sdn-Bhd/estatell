@@ -7,6 +7,7 @@ use App\Enums\DefaultRoleEnum;
 use App\Enums\FieldVisibility;
 use App\Enums\PropertyType;
 use App\Enums\RegistrationCardField;
+use App\Enums\RegistrationCardHeader;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Tax;
@@ -40,11 +41,12 @@ function registrationCardOrder(Property $property): array
 }
 
 /** @return array{fields: array<string, string>, order: list<string>} */
-function registrationCardPayload(Property $property, array $changes = [], ?array $order = null): array
+function registrationCardPayload(Property $property, array $changes = [], ?array $order = null, string $header = 'compact'): array
 {
     return [
         'fields' => registrationCardInput($property->refresh()->load('registrationCardFields'), $changes),
         'order' => $order ?? registrationCardOrder($property),
+        'header' => $header,
     ];
 }
 
@@ -95,6 +97,8 @@ test('the layout tab lists the fields in card order', function () {
             ->where('fields.10.canRequire', false)
             ->where('fields.11.displayOnly', true)
             ->where('propertyName', $property->name)
+            ->where('look.header', 'compact')
+            ->has('headers', 2)
             ->missing('registrationCardScopes'));
 });
 
@@ -149,6 +153,7 @@ test('a save that changes nothing is not logged', function () {
         $owner,
         array_map(fn (string $value): FieldVisibility => FieldVisibility::from($value), registrationCardInput($property)),
         RegistrationCardField::cases(),
+        RegistrationCardHeader::Compact,
     ))->toBeTrue()
         ->and(Activity::query()->where('event', 'registration_card_fields.updated')->count())->toBe(0);
 });
@@ -306,4 +311,24 @@ test('a refused visibility leaves the order and every other row untouched', func
 
     expect($property->registrationCardFields()->where('field', 'gender')->value('visibility'))->toBe(FieldVisibility::Hidden)
         ->and(registrationCardOrder($property))->not->toBe($order);
+});
+
+test('the header saves with the layout and is logged', function () {
+    [$owner, $property] = registrationCardProperty();
+
+    $this->actingAs($owner)
+        ->put(route('settings.registration-card.fields.update', $property->code), registrationCardPayload($property, header: 'normal'))
+        ->assertSessionHasNoErrors();
+
+    expect($property->settings()->sole()->registration_card_header)->toBe(RegistrationCardHeader::Normal)
+        ->and(Activity::query()->where('event', 'registration_card_fields.updated')->sole()->properties['header'])
+        ->toEqual(['before' => 'compact', 'after' => 'normal']);
+});
+
+test('an unknown header is refused', function () {
+    [$owner, $property] = registrationCardProperty();
+
+    $this->actingAs($owner)
+        ->put(route('settings.registration-card.fields.update', $property->code), registrationCardPayload($property, header: 'huge'))
+        ->assertSessionHasErrors('header');
 });

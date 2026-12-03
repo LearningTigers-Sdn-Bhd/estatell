@@ -483,19 +483,23 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
                 </>
             }
             preview={
-                <RegistrationCardPreview
-                    propertyName={sheet?.propertyName ?? ''}
-                    {...cardPreviewLines(card, form.value)}
-                    terms={
-                        <TermsPreview
-                            body={card.termsText}
-                            values={{}}
-                            ticks={card.signedTicks ?? []}
-                        />
-                    }
-                    signer={isDraft ? null : card.signerName}
-                    word={word}
-                />
+                sheet?.look && (
+                    <RegistrationCardPreview
+                        look={sheet.look}
+                        propertyName={sheet.propertyName}
+                        number={card.number}
+                        {...cardPreviewLines(card, form.value)}
+                        terms={
+                            <TermsPreview
+                                body={card.termsText}
+                                values={{}}
+                                ticks={card.signedTicks ?? []}
+                            />
+                        }
+                        signer={isDraft ? null : card.signerName}
+                        word={word}
+                    />
+                )
             }
             footerStart={
                 leave !== null ? (

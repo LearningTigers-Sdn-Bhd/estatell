@@ -11,6 +11,7 @@ use App\Data\Registration\SignRegistrationCardData;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\Locale;
 use App\Enums\PropertyType;
+use App\Enums\RegistrationCardHeader;
 use App\Enums\RegistrationCardScope;
 use App\Enums\RegistrationCardStatus;
 use App\Enums\TermsDocumentKind;
@@ -24,6 +25,7 @@ use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\UnitGuest;
 use App\Models\User;
+use App\Services\Property\PrintProfile;
 use App\Services\Registration\RegistrationCardDocument;
 use App\Services\Registration\RegistrationCardDocumentBuilder;
 use App\Services\Registration\RegistrationCardLabels;
@@ -38,6 +40,17 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
 const CARD_SIGNATURE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+function cardHtml(Property $property, RegistrationCardDocument $document): string
+{
+    $property = $property->fresh();
+
+    return view('pdf.registration-card', [
+        'document' => $document,
+        'print' => app(PrintProfile::class)->for($property),
+        'header' => $property->settings->registration_card_header,
+    ])->render();
+}
 
 /** @return array{owner: User, property: Property, unit: ReservationUnit, unitGuest: UnitGuest, guest: Guest} */
 function cardSetup(?User $user = null): array
@@ -584,7 +597,7 @@ test('signed remarks are frozen and printed on the card', function () {
 
     expect(collect($card->snapshot['fields'])->firstWhere('field', 'remarks')['value'])->toBe('Extra pillow')
         ->and(collect($document->fields)->firstWhere('field', 'remarks')['value'])->toBe('Extra pillow')
-        ->and(view('pdf.registration-card', ['document' => $document])->render())->toContain('Extra pillow');
+        ->and(cardHtml($setup['property'], $document))->toContain('Extra pillow');
 });
 
 test('the PDF draws each checklist box where the terms put it, and remarks sit before the signature', function () {
@@ -592,7 +605,7 @@ test('the PDF draws each checklist box where the terms put it, and remarks sit b
     $card = signedCard($setup, ['remarks' => 'Extra pillow']);
     $document = app(RegistrationCardDocumentBuilder::class)->forSigned($card);
     app()->setLocale('ms');
-    $html = view('pdf.registration-card', ['document' => $document])->render();
+    $html = cardHtml($setup['property'], $document);
 
     expect($document->termsParts)->not->toBeEmpty()
         ->and(collect($document->termsParts)->sum(fn (array $part): int => count($part['items'])))->toBe(count($document->items))
@@ -611,7 +624,7 @@ test('a card signed before the terms parts were kept still prints its checklist'
     $document = app(RegistrationCardDocumentBuilder::class)->forSigned($card->refresh());
 
     expect($document->termsParts)->toBeNull()
-        ->and(view('pdf.registration-card', ['document' => $document])->render())->toContain($document->items[0]['text']);
+        ->and(cardHtml($setup['property'], $document))->toContain($document->items[0]['text']);
 });
 
 test('a blank form shows an empty remarks box', function () {
@@ -621,7 +634,7 @@ test('a blank form shows an empty remarks box', function () {
     $document = app(RegistrationCardDocumentBuilder::class)->forBlank($setup['property'], $card, Locale::English);
 
     expect(collect($document->fields)->firstWhere('field', 'remarks')['value'])->toBe('')
-        ->and(view('pdf.registration-card', ['document' => $document])->render())->toContain('remarks-empty');
+        ->and(cardHtml($setup['property'], $document))->toContain('remarks-empty');
 });
 
 test('the draft cannot use another guest\'s ID document', function () {
@@ -754,7 +767,7 @@ test('a signed document is built from the snapshot in the signed language', func
 
     $document = app(RegistrationCardDocumentBuilder::class)->forSigned($card);
     app()->setLocale('ms');
-    $html = view('pdf.registration-card', ['document' => $document])->render();
+    $html = cardHtml($setup['property'], $document);
 
     expect($document->locale)->toBe(Locale::Malay)
         ->and($document->number)->toBe($card->number)
@@ -781,11 +794,47 @@ test('a blank document has every visible field, empty boxes and no signature', f
         ->and(collect($document->fields)->pluck('label'))->not->toContain('Persetujuan pemasaran');
 });
 
-test('a document with Chinese text switches to the CJK font and still renders', function () {
+test('a document with Chinese text prints in the print design font', function () {
+    $setup = cardSetup();
     $document = new RegistrationCardDocument(Locale::English, 'Hotel', 'RC-1', [['field' => 'full_name', 'section' => 'guest', 'label' => 'Name', 'value' => '王小明']], '<p>入住须知 ✓</p>', [['text' => '我同意', 'ticked' => true]], null, null, null);
-    $plain = new RegistrationCardDocument(Locale::English, 'Hotel', null, [], '<p>Terms</p>', [], null, null, null);
 
-    expect($document->needsCjk())->toBeTrue()
-        ->and($plain->needsCjk())->toBeFalse()
-        ->and(app(RegistrationCardPdf::class)->render($document))->toStartWith('%PDF');
+    $pdf = app(RegistrationCardPdf::class)->render($setup['property'], $document);
+
+    expect($pdf)->toStartWith('%PDF')->toContain('Arimo')->toContain('NotoSansSC');
+});
+
+test('the card prints with the print design of the property', function () {
+    $setup = cardSetup();
+    $setup['property']->printSetting->update(['font' => 'fancy', 'font_size' => 'large', 'footer_text' => 'Thank you for staying']);
+    $document = app(RegistrationCardDocumentBuilder::class)->forSigned(signedCard($setup));
+
+    expect(cardHtml($setup['property'], $document))
+        ->toContain("font-family: 'Lora'")
+        ->toContain('font-size: 10.5pt')
+        ->toContain('Thank you for staying');
+});
+
+test('the header of the card is one line or the full letterhead', function (RegistrationCardHeader $header, bool $printsAddress) {
+    $setup = cardSetup();
+    $setup['property']->update(['address_line1' => 'Lot 12, Jalan Pantai']);
+    $setup['property']->settings->update(['registration_card_header' => $header]);
+    $document = app(RegistrationCardDocumentBuilder::class)->forSigned(signedCard($setup));
+    $html = cardHtml($setup['property'], $document);
+
+    expect(str_contains($html, 'Lot 12, Jalan Pantai'))->toBe($printsAddress)
+        ->and($html)->toContain($document->number);
+})->with([
+    'compact' => [RegistrationCardHeader::Compact, false],
+    'normal' => [RegistrationCardHeader::Normal, true],
+]);
+
+test('a signed card keeps the property name it was signed with in the header', function () {
+    $setup = cardSetup();
+    $card = signedCard($setup);
+    $old = $setup['property']->name;
+    $setup['property']->update(['name' => 'Renamed Hotel']);
+
+    expect(cardHtml($setup['property'], app(RegistrationCardDocumentBuilder::class)->forSigned($card)))
+        ->toContain(e($old))
+        ->not->toContain('Renamed Hotel');
 });

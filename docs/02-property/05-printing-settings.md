@@ -67,7 +67,7 @@ The General tab picks how PDF tables look, under Font size. Each card draws a sm
 | Lined            | A 0.5 pt border around every cell                         |
 | Shaded           | A grey header, and every other row tinted                 |
 
-- `pdf/layout.blade.php` draws the style on the `.rule` rows, so every view that uses the layout with a `PrintProfile` follows it: reports, receipts, invoices, statements, vouchers and the booking summary. The registration card and the sign-in slips stay Minimal.
+- `pdf/layout.blade.php` draws the style on the `.rule` rows, so every view that uses the layout with a `PrintProfile` follows it: reports, receipts, invoices, statements, vouchers and the booking summary. The registration card has no such rows, and the sign-in slips stay Minimal.
 - Lined and Shaded give each cell 4 pt of side padding, so text keeps off a border or a tint. The letterhead and the info strip are layout tables and keep their spacing.
 - Shaded tints with `tr.rule:nth-child(even) td` (dompdf supports `:nth-child`). Group heading rows count but do not tint.
 - The total row (`.total`) keeps its 1 pt top rule and bold text in every style, and matches the style:
@@ -125,9 +125,8 @@ The Header switches control only the letterhead, and the Documents switches only
 - `PrintProfile` (`app/Services/Property/`) builds a `PrintLayout` from the settings, the property, its taxes and its logo: the font, the size, the header lines, the footer and the logo as a data URI (so a logo on R2 prints like a local one). `PrintedPdf` passes it to the view as `$print`.
 - A view draws the letterhead with `@component('pdf.partials.letterhead', ['print' => $print])`. The component's slot is the document heading on the right (for example "Receipt" and its number). The voucher draws it on each copy.
 - `PrintProfile` replaces `App\Services\Folio\Letterhead`. The receipt, voucher, AR invoice, AR receipt, AR statement and aging views drop their own property block and use the partial, so the header follows the switches. TIN is off by default, so it leaves these documents until it is switched on.
-- The layout draws the letterhead and the footer only when the view gets a `PrintProfile`. Two documents get none and keep their own look:
-    - The registration card keeps its own font choice. It does not use the letterhead.
-    - The temporary password slips are cut out and handed to staff, so a letterhead and a footer do not fit.
+- The layout draws the letterhead and the footer only when the view gets a `PrintProfile`. The temporary password slips get none: they are cut out and handed to staff, so a letterhead and a footer do not fit.
+- The registration card uses Print design since 2026-12-03. Its own [header choice](../16-registration/01-card-fields.md#ui) picks the letterhead (Normal) or one line (Compact, the `compact` variable of the partial). `name` prints the signed property name.
 
 ## Invoices page
 

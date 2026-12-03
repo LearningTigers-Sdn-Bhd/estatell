@@ -28,10 +28,12 @@ const samples: Record<string, string> = {
  * A rough picture of the registration card, drawn from the unsaved Layout table with sample data.
  */
 export function RegistrationCardSample({
+    look,
     fields,
     visibilities,
     propertyName,
 }: {
+    look: App.Data.Registration.RegistrationCardLookData;
     fields: Field[];
     visibilities: Record<string, string>;
     propertyName: string;
@@ -58,7 +60,9 @@ export function RegistrationCardSample({
 
     return (
         <RegistrationCardPreview
+            look={look}
             propertyName={propertyName}
+            number="RC-0001"
             guest={lines('guest')}
             stay={lines('stay')}
             prices={lines('prices')}

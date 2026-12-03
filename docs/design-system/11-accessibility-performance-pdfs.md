@@ -36,5 +36,5 @@ dompdf does not support flex or grid layouts.
 - **Empty values never print.** No "-" for a missing value, no "0.00" payments row when nothing was paid, no country-only address, no empty strip cell. Leave the line or section out.
 - **Amounts** sit in a right-aligned column. On the booking summary and the invoices, a payment or credit prints in brackets.
 - What the customer documents show (grouping, nightly rows, tax split, optional sections) comes from that document's own Settings page in the **Documents** group: [Invoices](../02-property/05-printing-settings.md#invoices-page), [Booking summary](../12-reservations/08-booking-summary.md#settings), [Confirmation letter](../12-reservations/17-confirmation-letter.md#settings-ui) (decided 2026-12-02; before, one shared Documents tab). A PDF view never reads a switch that is not on its page.
-- The registration card keeps its own layout and font choice.
+- The registration card follows Print design in a denser layout, with its own header choice (Compact or Normal).
 - A PDF opens inline in a new tab (`stream()`), so staff can print or save it.

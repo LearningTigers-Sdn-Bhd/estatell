@@ -23,6 +23,7 @@ class RegistrationCardSheetData extends Data
         public ?RegistrationCardPageData $card,
         public ?string $problem,
         public string $propertyName,
+        public ?RegistrationCardLookData $look,
         public array $identityTypes,
         public array $countries,
         public array $guests,
@@ -37,6 +38,7 @@ class RegistrationCardSheetData extends Data
             card: $card,
             problem: null,
             propertyName: $property->name,
+            look: RegistrationCardLookData::forProperty($property),
             identityTypes: IdentityDocumentType::options(),
             countries: $countries->options(Locale::English->value),
             guests: $guests,
@@ -45,6 +47,6 @@ class RegistrationCardSheetData extends Data
 
     public static function withProblem(Property $property, string $problem): self
     {
-        return new self(card: null, problem: $problem, propertyName: $property->name, identityTypes: [], countries: [], guests: []);
+        return new self(card: null, problem: $problem, propertyName: $property->name, look: null, identityTypes: [], countries: [], guests: []);
     }
 }

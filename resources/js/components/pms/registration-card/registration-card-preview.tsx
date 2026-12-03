@@ -1,10 +1,15 @@
 import type { ReactNode } from 'react';
+import { documentStyles } from '@/components/pms/print-styles';
+import { RegistrationCardHeader } from '@/components/pms/registration-card/registration-card-header';
 import { cn } from '@/lib/utils';
 
 export type CardLine = { field: string; label: string; value: string };
 
 type Props = {
+    /** The header choice and the Print design. */
+    look: App.Data.Registration.RegistrationCardLookData;
     propertyName: string;
+    number?: string | null;
     guest: CardLine[];
     stay: CardLine[];
     prices: CardLine[];
@@ -19,27 +24,49 @@ type Props = {
     word?: (text: string) => string;
 };
 
-function Line({ label, value }: { label: string; value: string }) {
+type Styles = ReturnType<typeof documentStyles>;
+
+function Line({
+    label,
+    value,
+    styles,
+}: {
+    label: string;
+    value: string;
+    styles: Styles;
+}) {
     return (
         <div className="flex flex-col gap-0.5">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="font-medium">{value}</dd>
+            <dt className="text-muted-foreground" style={styles.label}>
+                {label}
+            </dt>
+            <dd className="font-bold">{value}</dd>
         </div>
     );
 }
 
 function Section({
     title,
+    styles,
+    first = false,
     className,
     children,
 }: {
     title: string;
+    styles: Styles;
+    /** The line under the header is above the first section. */
+    first?: boolean;
     className?: string;
     children: ReactNode;
 }) {
     return (
-        <section className="flex flex-col gap-2 border-t pt-3">
-            <h4 className="text-[0.65rem] font-medium tracking-wide text-muted-foreground uppercase">
+        <section
+            className={cn('flex flex-col gap-2', !first && 'border-t pt-3')}
+        >
+            <h4
+                className="tracking-wide text-muted-foreground uppercase"
+                style={styles.overline}
+            >
                 {title}
             </h4>
             <dl className={cn('grid grid-cols-2 gap-x-3 gap-y-2', className)}>
@@ -49,9 +76,14 @@ function Section({
     );
 }
 
-function Lines({ lines }: { lines: CardLine[] }) {
+function Lines({ lines, styles }: { lines: CardLine[]; styles: Styles }) {
     return lines.map((line) => (
-        <Line key={line.field} label={line.label} value={line.value} />
+        <Line
+            key={line.field}
+            label={line.label}
+            value={line.value}
+            styles={styles}
+        />
     ));
 }
 
@@ -59,6 +91,8 @@ function Lines({ lines }: { lines: CardLine[] }) {
  * The registration card as it prints. Settings fills it with sample data, the staff sheet with the guest's card.
  */
 export function RegistrationCardPreview({
+    look,
+    number = null,
     propertyName,
     guest,
     stay,
@@ -69,28 +103,36 @@ export function RegistrationCardPreview({
     signer = null,
     word = (text) => text,
 }: Props) {
-    return (
-        <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-xs text-card-foreground">
-            <header className="flex flex-col gap-0.5">
-                <p className="text-sm font-medium">{propertyName}</p>
-                <p className="text-muted-foreground">
-                    {word('Registration card')}
-                </p>
-            </header>
+    const styles = documentStyles(look);
 
-            <Section title={word('Guest details')}>
-                <Lines lines={guest} />
+    return (
+        <div
+            className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground"
+            style={styles.body}
+        >
+            <RegistrationCardHeader
+                look={look}
+                propertyName={propertyName}
+                number={number}
+                title={word('Registration card')}
+            />
+
+            <Section first styles={styles} title={word('Guest details')}>
+                <Lines styles={styles} lines={guest} />
             </Section>
 
             {stay.length > 0 && (
-                <Section title={word('Stay details')}>
-                    <Lines lines={stay} />
+                <Section styles={styles} title={word('Stay details')}>
+                    <Lines styles={styles} lines={stay} />
                 </Section>
             )}
 
             {prices.length > 0 && (
-                <Section title={word('Estimated charges at booking')}>
-                    <Lines lines={prices} />
+                <Section
+                    styles={styles}
+                    title={word('Estimated charges at booking')}
+                >
+                    <Lines styles={styles} lines={prices} />
                 </Section>
             )}
 
@@ -118,7 +160,7 @@ export function RegistrationCardPreview({
                     <span className="text-muted-foreground">
                         {remarks.label}
                     </span>
-                    <span className="min-h-8 font-medium whitespace-pre-line">
+                    <span className="min-h-8 font-bold whitespace-pre-line">
                         {remarks.value}
                     </span>
                 </div>
@@ -130,6 +172,18 @@ export function RegistrationCardPreview({
                     {signer ?? word('Guest signature')}
                 </span>
             </div>
+
+            <footer
+                className="mt-2 flex flex-col gap-1 text-muted-foreground"
+                style={styles.small}
+            >
+                {look.footerText && (
+                    <p className="text-center whitespace-pre-line">
+                        {look.footerText}
+                    </p>
+                )}
+                <p>{[propertyName, number].filter(Boolean).join(' · ')}</p>
+            </footer>
         </div>
     );
 }

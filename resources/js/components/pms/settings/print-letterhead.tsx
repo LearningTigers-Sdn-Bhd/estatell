@@ -1,19 +1,10 @@
 import type { ReactNode } from 'react';
+import { documentStyles } from '@/components/pms/print-styles';
 import type { FontStyleOption } from '@/components/pms/settings/print-general-form';
 
 type Settings = App.Data.Property.PrintSettingsData;
 type Profile = App.Data.Property.PropertyProfileData;
 type Tax = App.Data.Property.PrintTaxData;
-
-/** The body size of the PDF in points. Every other size is a step from it, close to `pdf/layout.blade.php`. */
-const bodyPoints: Record<App.Enums.PdfFontSize, number> = {
-    small: 8,
-    medium: 9,
-    large: 10.5,
-};
-
-/** Browser pixels per PDF point in the preview rail. */
-const PIXELS_PER_POINT = 1.25;
 
 /** The fonts and the text sizes of the PDF as inline styles: they come from the settings, so no class can hold them. */
 export function printStyles(
@@ -21,31 +12,12 @@ export function printStyles(
     fonts: FontStyleOption[],
 ) {
     const font = fonts.find((option) => option.value === settings.font);
-    const body = bodyPoints[settings.fontSize];
-    const size = (points: number) => `${(body + points) * PIXELS_PER_POINT}px`;
-    const family = (name?: string) =>
-        name ? `'${name}', sans-serif` : undefined;
-    const headingFamily = family(font?.headingFamily);
 
-    return {
-        body: {
-            fontFamily: family(font?.bodyFamily),
-            fontSize: size(0),
-            lineHeight: 1.4,
-        },
-        small: { fontSize: size(-1) },
-        heading: {
-            fontFamily: headingFamily,
-            fontSize: size(2),
-            lineHeight: 1.2,
-        },
-        title: {
-            fontFamily: headingFamily,
-            // The PDF title is 7 pt above the body, too big for the narrow rail.
-            fontSize: size(4),
-            lineHeight: 1.2,
-        },
-    };
+    return documentStyles({
+        fontSize: settings.fontSize,
+        headingFamily: font?.headingFamily,
+        bodyFamily: font?.bodyFamily,
+    });
 }
 
 /** The address lines as the PDF prints them: line 1, line 2, postcode and city, country. */
