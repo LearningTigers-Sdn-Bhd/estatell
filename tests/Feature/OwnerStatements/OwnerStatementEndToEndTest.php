@@ -102,3 +102,15 @@ test('a cost edit after issue makes the statement out of date and a reissue is r
     expect(OwnerStatement::query()->where('status', 'issued')->sole()->revision)->toBe(2)
         ->and(OwnerStatement::query()->where('status', 'superseded')->count())->toBe(1);
 });
+
+test('a Chinese owner name prints in the PDF with a Chinese font', function () {
+    [$property, $owner, , $staff] = endToEndWorld(OwnerRevenueBase::BeforeOta);
+    $owner->update(['name' => '陈美玲']);
+    app(IssueOwnerStatement::class)($staff, $property, $owner, CarbonImmutable::parse('2026-05-01'), 0);
+
+    $pdf = $this->actingAs(unitOwnerLogin($owner))
+        ->get(route('owner.statement.pdf', ['property' => $property->code, 'month' => '2026-05']));
+
+    $pdf->assertOk();
+    expect($pdf->getContent())->toContain('NotoSansSC');
+});
