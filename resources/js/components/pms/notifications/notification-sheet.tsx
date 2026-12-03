@@ -1,9 +1,10 @@
 import { useHttp } from '@inertiajs/react';
-import { BellOff, Settings } from 'lucide-react';
+import { BellOff, CircleAlert, Settings, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Empty,
+    EmptyContent,
     EmptyDescription,
     EmptyHeader,
     EmptyMedia,
@@ -11,6 +12,7 @@ import {
 } from '@/components/ui/empty';
 import {
     Sheet,
+    SheetClose,
     SheetContent,
     SheetDescription,
     SheetHeader,
@@ -228,32 +230,48 @@ export function NotificationSheet({
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-none data-[side=right]:md:max-w-120">
-                <SheetHeader className="border-b pr-12">
+            <SheetContent
+                showCloseButton={false}
+                className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-none data-[side=right]:md:max-w-120"
+            >
+                <SheetHeader className="gap-3 border-b pb-0">
                     <div className="flex items-center justify-between gap-2">
                         <SheetTitle>Notifications</SheetTitle>
-                        <a
-                            href={notificationSettings.url()}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="Notification settings"
-                            className={buttonVariants({
-                                variant: 'ghost',
-                                size: 'icon-sm',
-                            })}
-                        >
-                            <Settings />
-                        </a>
+                        <div className="flex items-center gap-1">
+                            <a
+                                href={notificationSettings.url()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="Notification settings"
+                                className={buttonVariants({
+                                    variant: 'ghost',
+                                    size: 'icon-sm',
+                                })}
+                            >
+                                <Settings />
+                            </a>
+                            <SheetClose
+                                render={
+                                    <Button
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        aria-label="Close"
+                                    />
+                                }
+                            >
+                                <X />
+                            </SheetClose>
+                        </div>
                     </div>
                     <SheetDescription className="sr-only">
                         Notifications from every property you can open.
                     </SheetDescription>
-                    <div className="flex items-center justify-between gap-2 pt-2">
+                    <div className="flex items-end justify-between gap-2">
                         <Tabs
                             value={tab}
                             onValueChange={(value) => setTab(value as Tab)}
                         >
-                            <TabsList>
+                            <TabsList variant="line">
                                 {tabs.map((option) => (
                                     <TabsTrigger
                                         key={option.value}
@@ -277,6 +295,7 @@ export function NotificationSheet({
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                className="mb-1"
                                 disabled={
                                     state.status !== 'ready' ||
                                     readAllHttp.processing ||
@@ -311,19 +330,31 @@ export function NotificationSheet({
                         </div>
                     )}
                     {state.status === 'failed' && (
-                        <div className="m-4 flex items-center justify-between gap-3 rounded-lg bg-muted p-3">
-                            <p className="text-muted-foreground">
-                                The notifications could not be loaded.
-                            </p>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setAttempt((count) => count + 1)}
-                            >
-                                Try again
-                            </Button>
-                        </div>
+                        <Empty>
+                            <EmptyHeader>
+                                <EmptyMedia variant="icon">
+                                    <CircleAlert />
+                                </EmptyMedia>
+                                <EmptyTitle>
+                                    Notifications could not load
+                                </EmptyTitle>
+                                <EmptyDescription>
+                                    Check your connection, then try again.
+                                </EmptyDescription>
+                            </EmptyHeader>
+                            <EmptyContent>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                        setAttempt((count) => count + 1)
+                                    }
+                                >
+                                    Try again
+                                </Button>
+                            </EmptyContent>
+                        </Empty>
                     )}
                     {state.status === 'ready' && state.items.length === 0 && (
                         <Empty>
