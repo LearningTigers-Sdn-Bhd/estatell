@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { count } from '@/routes/account/inbox';
 import { NotificationSheet } from './notification-sheet';
 
-/** How often the bell checks for new notifications. Reverb will push instead (commit 6); this stays as the backup. */
+/** How often the bell checks for new notifications. There is no push (no Reverb). */
 const CHECK_EVERY_MS = 60_000;
 
 /**

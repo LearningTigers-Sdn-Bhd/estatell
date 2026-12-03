@@ -1,6 +1,6 @@
 # In-app notifications
 
-**Planned on 2026-12-03. Being built:** commit 1 of 10 is done. One branch, `feat/in-app-notifications`, 10 commits in one PR (see the [build order](#build-order)).
+**Planned on 2026-12-03. Being built:** commits 1–5 of 8 are done. One branch, `feat/in-app-notifications`, 8 commits in one PR (see the [build order](#build-order)).
 
 ## Purpose
 
@@ -92,7 +92,7 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 
 ## Notification list
 
-**Ready**: already sent and saved. **New**: to build.
+**Ready**: already sent and saved. **New**: to build. **Later**: not in this PR.
 
 | Feature           | Notification                                | Recipients                    | Status            |
 | ----------------- | ------------------------------------------- | ----------------------------- | ----------------- |
@@ -125,7 +125,7 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 | POS               | Low stock                                   | `pos.inventory`, `pos.manage` | Ready, no opt-out |
 |                   | Payment not matched to a bill               | `pos.refund`                  | Ready, no opt-out |
 |                   | Refund needs an e-invoice note              | `einvoice.manage`             | Ready, no opt-out |
-|                   | New QR order                                | `pos.sell` at that outlet     | New               |
+|                   | New QR order                                | `pos.sell` at that outlet     | Later             |
 | Finance           | e-Invoice rejected by LHDN                  | `einvoice.manage`             | New               |
 |                   | Daily accounting sync failed                | `settings.manage`             | New               |
 | Door locks        | Door PIN or card failed                     | `front-desk.check-in`         | New               |
@@ -136,9 +136,10 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 |                   | Support corrected money                     | Owner                         | Ready             |
 
 - New types are in-app only by default, so nobody gets more email.
-- **No opt-out** types skip the preference matrix today. Commit 7 adds them.
+- **No opt-out** types skip the preference matrix. They show in the bell, but staff cannot turn them off.
+- **Decided on 2026-12-03:** POS is skipped in this PR. The POS types stay out of the matrix, and the New QR order type is not built. Both come later.
 - Saved, but outside this bell: `GoLiveRequested`, `OnlinePaymentNeedsAttention`, `CompanyLinkInvitation`, `UnitOwnerLinkInvitation`, and `WebhookEndpointDisabled` (sent to platform admins). Their readers are not staff. A bell for admins and the other portals comes later.
-- Removed: `DormStrategyChanged`. Nothing sends it, and admins change the dorm strategy in platform settings. Commit 7 deletes the enum case.
+- Removed: `DormStrategyChanged`. Nothing sends it, and admins change the dorm strategy in platform settings. Deleting the enum case comes later, with the POS settings.
 - Not planned: check-ins, check-outs and payments done by staff. Too much noise.
 - Not planned: activity, facility, boat and transfer changes. Only staff can make them today. Add them when guests can book activities themselves.
 
@@ -148,7 +149,7 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 - A sparse table of hidden features: `user_id`, `feature`, unique together.
 - Links: stored URLs hold the host (old rows say `localhost:8000`). Rebuild the link with the current host.
 - Access: hide rows of a property the user can no longer open (`StaffProperties::activePropertyIds()`). The night audit types, `GoLiveRejected`, `SupportAccessUsed` and `NearbyPlaceRemoved` did not save `property_code`. Commit 1 adds it to all four, and fills it on old night audit rows from `night_audits.property_id`. Old rows of the other three, and any row without a property, stay hidden.
-- Features: `NotificationFeature` holds the 12 features. `NotificationType::feature()` maps each type, and the three POS types map by their stored `type` until commit 7. Rows of a type outside the staff features never show.
+- Features: `NotificationFeature` holds the 12 features. `NotificationType::feature()` maps each type, and the three POS types map by their stored `type`. Rows of a type outside the staff features never show.
 - Reads: `NotificationInbox` builds the visible rows, the unread count and the rebuilt links. The unread count skips read and archived rows.
 - Cleanup, daily at 04:00 (`prune-notifications`, `PruneNotifications`): archived rows 90 days after they were archived, all others 1 year after they were saved, read or not. It covers every row of the `notifications` table, also those outside the bell.
 - Support "view as" can read the list. It cannot mark, archive or change the filter.
@@ -172,11 +173,9 @@ JSON routes under `/account/inbox` (`account.inbox.*`), in `NotificationInboxCon
 
 ## Live updates
 
-- Phase 1 checks for new rows every 60 seconds.
-- Phase 2 adds Reverb. After a row is saved, a signal goes to that user's private channel. It has no guest details; the browser then reloads the list.
-- The 60-second check stays as the backup. A Reverb failure must not fail the notification.
-- Production gets a `reverb` service in `compose.yaml`. The demo has none and uses the 60-second check.
-- **Approved on 2026-12-03:** `laravel/reverb`, `laravel-echo`, `@laravel/echo-react`, `pusher-js`, and the `reverb` service. Check the versions when commit 6 is built.
+- The bell checks for new rows every 60 seconds. There is no push.
+- **Decided on 2026-12-03:** no Reverb for now. A wait of up to 60 seconds is fine for staff notifications, and Reverb adds a server to run in production. To make the bell faster, shorten the check first.
+- Add Reverb later only when a feature needs instant updates (for example a live grid). The bell can then use it too.
 
 ## Build order
 
@@ -187,10 +186,8 @@ JSON routes under `/account/inbox` (`account.inbox.*`), in `NotificationInboxCon
 | 3   | 1     | `feat(notifications): show the bell and sheet` ✓                    |
 | 4   | 1     | `feat(notifications): add the saved feature filter` ✓               |
 | 5   | 1     | `feat(notifications): delete old notifications` ✓                   |
-| 6   | 2     | `feat(notifications): send live updates with Reverb`                |
-| 7   | 3     | `feat(notifications): add POS types to the settings`                |
-| 8   | 3     | `feat(notifications): notify guest requests and concierge`          |
-| 9   | 4     | `feat(notifications): notify housekeeping and QR orders`            |
-| 10  | 4     | `feat(notifications): notify failed connections`                    |
+| 6   | 2     | `feat(notifications): notify guest requests and concierge`          |
+| 7   | 3     | `feat(notifications): notify housekeeping`                          |
+| 8   | 3     | `feat(notifications): notify failed connections`                    |
 
-One PR with all 10 commits. Without Reverb, drop commit 6. The other nine still work.
+One PR with all 8 commits. Dropped on 2026-12-03: live updates with Reverb (see [Live updates](#live-updates)), and the POS settings and QR order types (see [Notification list](#notification-list)).
