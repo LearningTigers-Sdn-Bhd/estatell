@@ -78,7 +78,7 @@ test('the Boats routes return 404 and the settings item is hidden while the feat
 
     $this->actingAs($owner)
         ->get(route('settings.meal-periods', $property->code))
-        ->assertInertia(fn (Assert $page) => $page->missing('navigation.contexts.3.groups.0.items.5'));
+        ->assertInertia(fn (Assert $page) => $page->missing('navigation.contexts.3.groups.0.items.3'));
 
     boatDepartureEnable($property);
 
@@ -87,8 +87,8 @@ test('the Boats routes return 404 and the settings item is hidden while the feat
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/transportation/schedule')
-            ->where('navigation.contexts.3.groups.0.items.5.title', 'Transportation')
-            ->where('navigation.contexts.3.groups.0.items.5.active', true));
+            ->where('navigation.contexts.3.groups.0.items.3.title', 'Transportation')
+            ->where('navigation.contexts.3.groups.0.items.3.active', true));
 });
 
 test('the old Boats settings links open Routes, and the old Departures link opens Boat schedules', function () {
