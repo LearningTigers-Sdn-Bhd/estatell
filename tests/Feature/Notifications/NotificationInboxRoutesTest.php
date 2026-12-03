@@ -24,6 +24,8 @@ test('the list returns one tab, 20 rows a page, with the bell count', function (
         ->assertJsonCount(20, 'items')
         ->assertJsonPath('unreadCount', 21)
         ->assertJsonPath('items.0.feature', 'channel_manager')
+        ->assertJsonPath('items.0.featureIcon', 'waypoints')
+        ->assertJsonPath('items.0.tone', 'neutral')
         ->assertJsonPath('items.0.propertyName', $this->property->name)
         ->assertJsonPath('items.0.url', url('/p/'.$this->code.'/reservations'))
         ->assertJsonPath('items.0.read', false);
@@ -39,6 +41,16 @@ test('the list returns one tab, 20 rows a page, with the bell count', function (
         ->assertJsonPath('items.0.id', $archived->id)
         ->assertJsonPath('items.0.body', 'Arrival 5 Nov')
         ->assertJsonPath('items.0.archived', true);
+});
+
+test('rows that failed or need a check carry their tone', function () {
+    inboxRow($this->user, ['type' => 'night_audit_failed', 'property_code' => $this->code], ['created_at' => now()]);
+    inboxRow($this->user, ['type' => 'pos_low_stock_alert', 'property_code' => $this->code], ['created_at' => now()->subMinute()]);
+
+    $this->actingAs($this->user)->getJson(route('account.inbox.index'))
+        ->assertJsonPath('items.0.tone', 'danger')
+        ->assertJsonPath('items.1.tone', 'warning')
+        ->assertJsonPath('items.1.feature', 'pos');
 });
 
 test('Show all adds the hidden features to the list', function () {

@@ -40,7 +40,15 @@ Staff see what needs them without opening email. `notifications` rows are alread
 | Long lists     | 20 rows, then more on scroll                                                                 |
 | Properties     | Rows of every property the user can open                                                     |
 
-The details Dialog needs an exception to the [one overlay level](../design-system/05-form-containers.md#hard-rules) rule. Add it there in commit 3.
+The details Dialog is an exception to the [one overlay level](../design-system/05-form-containers.md#hard-rules) rule, recorded there.
+
+- Built in `components/pms/notifications/`: `NotificationBell`, `NotificationSheet`, `NotificationRow`, `NotificationDetailsDialog`. Icons come from `components/pms/notification-icon.tsx`, shared with the settings matrix.
+- The bell shows for staff (not admins, verified, with a property) on property and group pages. Account pages have no bell.
+- The bell checks `account.inbox.count` on load, every 60 seconds and when the tab becomes visible. When the count changes, an open sheet reloads its list.
+- Writes update the row at once, then take the bell count from the answer. A failed write shows a toast and reloads the list.
+- Opening a row in the Unread tab keeps it in the list until the list reloads, so closing the Dialog returns to the same place.
+- During support "view as", the row menu shows only View details and Mark all read is hidden.
+- The icon tone comes from `NotificationType::tone()` (danger, warning or neutral); the POS types are warning.
 
 ## Feature filter
 

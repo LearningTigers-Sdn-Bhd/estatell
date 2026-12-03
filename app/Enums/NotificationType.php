@@ -139,6 +139,19 @@ enum NotificationType: string
     }
 
     /**
+     * The colour of its icon in the in-app list: danger when something failed, warning when something needs a check,
+     * neutral otherwise. The title always says it too.
+     */
+    public function tone(): string
+    {
+        return match ($this) {
+            self::NightAuditFailed, self::OnlineRefundNeedsAttention => 'danger',
+            self::NightAuditExceptions, self::ChannelRemovalBlocked, self::PortalCancellationRequested, self::AiCapNearlyReached, self::GoLiveRejected => 'warning',
+            default => 'neutral',
+        };
+    }
+
+    /**
      * @return list<NotificationChannel>
      */
     public function channels(): array
