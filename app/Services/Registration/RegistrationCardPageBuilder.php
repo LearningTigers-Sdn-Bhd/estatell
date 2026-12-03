@@ -11,7 +11,7 @@ use App\Models\RegistrationCard;
 use App\Models\UnitGuest;
 
 /**
- * Collects what the staff card page, the guest screen and the thank-you screen need. It writes nothing.
+ * Collects what the staff card sheet, the guest screen and the thank-you screen need. It writes nothing.
  */
 class RegistrationCardPageBuilder
 {

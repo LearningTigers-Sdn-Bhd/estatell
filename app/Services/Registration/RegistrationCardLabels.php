@@ -8,7 +8,7 @@ use App\Enums\Locale;
 use App\Enums\RegistrationCardField;
 
 /**
- * The words on the card page, in one language, from `lang/{locale}.json`. Keys are the English text.
+ * The words on the card, in one language, from `lang/{locale}.json`. Keys are the English text.
  * A word with no translation stays in English.
  */
 class RegistrationCardLabels

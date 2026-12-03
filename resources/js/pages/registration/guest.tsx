@@ -5,7 +5,7 @@ import { show } from '@/routes/registration';
 
 type Card = App.Data.Registration.RegistrationCardPageData;
 
-/** The card a guest checks, ticks and signs, on the desk device. Staff open it from the staff card page. */
+/** The card a guest checks, ticks and signs, on the desk device. Staff open it from the staff card sheet. */
 export default function RegistrationGuestPage({
     card,
     genders,

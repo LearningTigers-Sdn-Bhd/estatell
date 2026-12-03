@@ -12,7 +12,7 @@ export type IdentityInput = {
 };
 
 /**
- * Pick one of the guest's ID documents, or type a different one. The staff page and the guest form share it.
+ * Pick one of the guest's ID documents, or type a different one. The staff card sheet and the guest form share it.
  * Render it inside a FieldGroup grid.
  */
 export function IdentityDocumentFields({

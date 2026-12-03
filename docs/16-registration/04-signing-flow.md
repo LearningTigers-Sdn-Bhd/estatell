@@ -35,10 +35,10 @@ registration_cards    id, property_id, unit_guest_id, number, status (Registrati
 ## Flow
 
 1. `PrepareRegistrationCard` finds or creates the draft card and pre-fills guest, ID document and stay details.
-2. Staff check the card on the staff page and, if needed, pick the ID document and type the vehicle plate and remarks (`SaveRegistrationCardDraft`).
+2. Staff check the card in the staff card sheet and, if needed, pick the ID document and type the vehicle plate and remarks (`SaveRegistrationCardDraft`).
 3. Hand to guest:
     - This device: staff open the guest screen. The guest checks the details, ticks the terms, signs and taps Sign card (`SignRegistrationCard`).
-    - Guest's phone (step 3): the staff page shows a QR code of the signed link. `SendRegistrationCardLink` also emails it. The link lasts 7 days and has a Resend button. The guest completes fields, uploads ID and signs on the same guest screen.
+    - Guest's phone (step 3): the staff card sheet shows a QR code of the signed link. `SendRegistrationCardLink` also emails it. The link lasts 7 days and has a Resend button. The guest completes fields, uploads ID and signs on the same guest screen.
 4. `CheckInUnit` (module 18) checks cards against `registration_card_scope` (PrimaryOnly, or EveryAdult, which skips a guest known to be under 18 on arrival) when `card_required_for_check_in` is on. Users with `front-desk.check-in-without-card` can override. The override is logged. `RegistrationCardRequirement` (a Service, step 1) tells it which guests still need a card.
 
 ## Actions
@@ -140,7 +140,7 @@ Tests:
 - The stay card at the top has the check-in and check-out dates large, with the weekday, and the night count between them. The booking number is small at the top right. The other visible stay fields sit in an even grid (4 columns, 2 on a phone). A field the Layout tab hides does not show. Prices, when visible, sit in their own row under a divider.
 - The sticky footer says what is missing ("5 boxes left", "signature needed") beside Sign card.
 - The fields follow the Layout tab. The ID document picked by staff shows masked and read-only. If none is picked and the field is Required, the guest types it.
-- Remarks is a textarea in the Preferences section, with a counter ("0/500") and a placeholder asking for requests or notes about the stay. The guest and staff can both write it, and staff see it on the staff page before handing over. A Hidden field does not show.
+- Remarks is a textarea in the Preferences section, with a counter ("0/500") and a placeholder asking for requests or notes about the stay. The guest and staff can both write it, and staff see it in the staff card sheet before handing over. A Hidden field does not show.
 - The language Select lists the languages from `RegistrationTermsResolver`. Switching resets the ticks and keeps the typed values.
 - The signature pad is on the page, not in a dialog. Clear sits above the pad, away from Sign card. ⤢ opens the pad full screen with the strokes so far. Done copies the strokes back to the page. Cancel (or Escape) drops what was drawn full screen and keeps the page as it was.
 - Sign card stays disabled until every Required field, every checklist box and the signature are done.
