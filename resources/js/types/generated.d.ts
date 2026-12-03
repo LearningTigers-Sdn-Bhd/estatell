@@ -4801,6 +4801,7 @@ childAmounts: Record<number, string>,
 export type PackagePriceRoomTypeData = {
 id: number,
 name: string,
+sellUnit: App.Enums.SellUnit,
 sellUnitLabel: string,
 };
 export type RateBulkPlanData = {

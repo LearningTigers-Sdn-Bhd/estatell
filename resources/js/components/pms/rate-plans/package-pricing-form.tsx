@@ -139,10 +139,13 @@ export function PackagePricingForm({
         ? 'tour'
         : `${ratePlan.fixedNights} ${ratePlan.fixedNights === 1 ? 'night' : 'nights'}`;
     // A day package has no room types: its prices are one group, with no room type.
-    const groups: { id: number | null; name: string; sellUnitLabel: string }[] =
-        isDayTour
-            ? [{ id: null, name: 'Tour', sellUnitLabel: 'Room' }]
-            : roomTypes;
+    const groups: {
+        id: number | null;
+        name: string;
+        sellUnit: App.Enums.SellUnit;
+    }[] = isDayTour
+        ? [{ id: null, name: 'Tour', sellUnit: 'room' }]
+        : roomTypes;
 
     const setRows = (next: Row[]) => form.setData('prices', next);
 
@@ -270,7 +273,7 @@ export function PackagePricingForm({
                             <p className="text-sm text-muted-foreground">
                                 Price of the {nights}{' '}
                                 {perGuest
-                                    ? roomType.sellUnitLabel === 'Bed'
+                                    ? roomType.sellUnit === 'bed'
                                         ? 'for each guest, one guest to a bed'
                                         : 'for each adult'
                                     : 'for the room'}

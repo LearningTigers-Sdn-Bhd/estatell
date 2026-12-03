@@ -28,7 +28,7 @@ export function RoomTypeCheckboxItem({
     checked: boolean;
     onCheckedChange: (checked: boolean) => void;
 }) {
-    const soldBy = `Sold by ${sellUnitLabel.toLowerCase()}`;
+    const soldBy = `Sold as ${sellUnitLabel.toLowerCase()}`;
 
     return (
         <FieldLabel

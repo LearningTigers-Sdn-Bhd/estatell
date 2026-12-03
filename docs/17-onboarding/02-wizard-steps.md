@@ -181,7 +181,7 @@ Two plain sections, one after the other: **Room numbers** and **Room types**. Ea
  Pick a type, then click rooms. Shift-click marks every room between.
  ╭─────────────────────────────╮ ╭─────────────────────────────╮ ╭─────────────────────────────╮
  │ ◉ ■ Standard Double Single  │ │ ○ ■ Standard Queen Room     │ │ ○ ■ 6-Bed Mixed Dorm        │
- │     Room                    │ │     SQ · 25 rooms           │ │     [Sold by bed]           │
+ │     Room                    │ │     SQ · 25 rooms           │ │     [Shared dorm]           │
  │     SDS · 30 rooms          │ │                             │ │     6BMD · 2 rooms · 12 beds│
  ╰─────────────────────────────╯ ╰─────────────────────────────╯ ├─────────────────────────────┤
                                                                  │      Beds per room  [  6 ]  │
@@ -217,7 +217,7 @@ Two plain sections, one after the other: **Room numbers** and **Room types**. Ea
 
 - `RoomTypePicker` (`components/pms/onboarding/`): one tile per active room type, in Room types order. Each tile is one card: the border, hover and selected background sit on the card, the radio label fills it, and a bed-sold tile's Beds per room row sits at the bottom of the same card, shown only while that tile is selected or its count has an error. The tile's bed total stays visible. Each tile keeps its own height. The "Sold by bed" `Badge` sits on the name line. It is built like `ChoiceCards`: `RadioGroup`, `RadioGroupItem` and `FieldLabel`, so arrow keys move between tiles and one tile is selected. The first room type starts selected.
 - A tile shows the category colour swatch, the full name, the short label and the rooms count. Tiles are as wide as their content and wrap in a row (`flex flex-wrap gap-2`), compact (`px-3 py-2`); on a phone each tile is full width.
-- A bed-sold tile adds a "Sold by bed" `Badge`, the bed total and a **Beds per room** `Input` (1 to 50, the `GenerateBeds` count). The input sits under the radio inside the same tile, never inside the radio label. An invalid count shows "Enter 1 to 50 beds." and blocks Save.
+- A bed-sold tile adds a "Shared dorm" `Badge`, the bed total and a **Beds per room** `Input` (1 to 50, the `GenerateBeds` count). The input sits under the radio inside the same tile, never inside the radio label. An invalid count shows "Enter 1 to 50 beds." and blocks Save.
 - Beds per room is not stored (beds have no stored capacity). It starts at the bed count of the type's first saved room with beds, or 4.
 - **Mark a run** and **Set all to selected type** are outline `Button`s under the tiles. Set all gives every room on the grid the selected type, except saved rooms the guards below refuse.
 
