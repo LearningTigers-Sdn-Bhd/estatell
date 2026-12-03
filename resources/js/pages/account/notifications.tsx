@@ -60,7 +60,7 @@ export default function AccountNotifications({
                 <Heading
                     variant="small"
                     title="Notifications"
-                    description="Choose how you receive notifications for your property."
+                    description="Choose how you receive notifications at all your properties."
                 />
                 {impersonating ? (
                     <p className="text-sm text-muted-foreground">

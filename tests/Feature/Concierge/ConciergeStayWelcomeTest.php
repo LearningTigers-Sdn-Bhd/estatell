@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Concierge\SendConciergeStayLink;
+use App\Actions\DoorLocks\NotifyDoorKeyFailed;
 use App\Actions\DoorLocks\SyncStayCards;
 use App\Actions\DoorLocks\SyncStayPasscodes;
 use App\Data\Webhooks\WebhookDeliveryData;
@@ -234,7 +235,7 @@ it('asks for the welcome again when a PIN sync ends, so a PIN that is ready is s
     ['unit' => $unit] = welcomeStay();
     fakeTtlock();
 
-    (new SyncStayPasscodesJob($unit->id))->handle(app(SyncStayPasscodes::class), app(SyncStayCards::class));
+    (new SyncStayPasscodesJob($unit->id))->handle(app(SyncStayPasscodes::class), app(SyncStayCards::class), app(NotifyDoorKeyFailed::class));
 
     Queue::assertPushed(SendStayWelcomeJob::class, fn (SendStayWelcomeJob $job) => $job->reservationUnitId === $unit->id && $job->deadlineFor === null);
 });

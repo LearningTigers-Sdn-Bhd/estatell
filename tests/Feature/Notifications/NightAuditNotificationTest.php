@@ -182,7 +182,7 @@ test('the message carries the figures, revenue, payments, meals and exceptions o
         ->toContain($exception->reservationUnit->reservation->reference, 'folio was closed')
         ->toContain(route('night-audit.show', $property->code))
         ->and(strpos($mail, 'Breakfast'))->toBeLessThan(strpos($mail, 'Dinner'))
-        ->and($array)->toMatchArray(['type' => 'night_audit_exceptions', 'business_date' => '2026-10-12', 'open_exceptions' => 1]);
+        ->and($array)->toMatchArray(['type' => 'night_audit_exceptions', 'business_date' => '2026-10-12', 'open_exceptions' => 1, 'property_code' => $property->code]);
 });
 
 test('a city ledger payment shows in the payments by method, merged with the folio payments of the same method', function () {

@@ -67,6 +67,7 @@ abstract class NightAuditResultNotification extends PropertyNotification
             'night_audit_id' => $this->audit->id,
             'business_date' => $summary->businessDate->toDateString(),
             'open_exceptions' => $summary->exceptions->count(),
+            'property_code' => $this->audit->property->code,
             'url' => $this->url(),
         ];
     }

@@ -170,7 +170,7 @@ Guest self check-in on the guest's own phone. Docs: [Concierge page](30-concierg
 - Moved: the AI concierge chat is now module 35. See [35 AI assistant](#35-ai-assistant).
 - [x] `feat(concierge): email the stay link after check-in` — `SendConciergeStayLink` and `ConciergeStayLink`. A WhatsApp message is not built.
 - [ ] `feat(concierge): add facility opening hours and fees` — needs a place on the amenity registry and the staff page that edits it.
-- [ ] `feat(concierge): tell staff when a guest sends a request` — a notification to the assigned or on-duty staff.
+- [x] `feat(concierge): tell staff when a guest sends a request` — built with in-app notifications: staff who view guest requests get `GuestRequestReceived`. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
 - [x] `feat(concierge): ask the front desk to check out` — `RequestConciergeCheckOut` and the Check-out asked state. Docs: [Bill and check-out](30-concierge/01-overview.md#bill-and-check-out).
 - [x] `feat(concierge): show the refund request status and remember the stay on the phone` — the status after check-out, and Continue your stay on the hub. Docs: [Returning guest](30-concierge/01-overview.md#returning-guest).
 - [x] `feat(concierge): let a guest request an e-invoice` — `ConciergeEInvoice`, `RequestConciergeEInvoice` and the e-invoice page at `/c/{token}/e-invoice`, using the staff buyer fields and `SubmitFolioEInvoice`. Docs: [E-invoice request](30-concierge/01-overview.md#e-invoice-request).
@@ -786,9 +786,22 @@ Smaller fixes and reverts are in `git log`.
 
 ### 04 Notifications
 
+In-app notifications planned on 2026-12-03, one branch `feat/in-app-notifications`, one PR with all 8 commits. Dropped on 2026-12-03: Reverb live updates (the bell checks every 60 seconds), and the POS settings and QR order types.
+
 - [x] `feat(notifications): add notification types and channels` — Docs: [Notification types](04-notifications/01-notification-types.md).
 - [x] `feat(notifications): add property and user notification preferences` — Docs: [Notification preferences](04-notifications/02-notification-preferences.md).
-- [ ] `feat(notifications): show in-app notifications` — a bell with the unread count and a list of the `notifications` rows for staff. Rows are already saved (for example `SupportAccessUsed`, onboarding reminders, portal and channel bookings) but nothing shows them yet. Docs: [Notification types](04-notifications/01-notification-types.md).
+- [x] `feat(notifications): add archive, features and the list service` — `archived_at`, the hidden features table, the feature groups, the unread count, the access check, rebuilt links, and `property_code` filled on old night audit rows. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [x] `feat(notifications): add list, read, archive and filter routes` — the routes and Actions, read only during support "view as". Needs: the list service. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [x] `feat(notifications): show the bell and sheet` — the bell, tabs, rows, row menu, details Dialog, the 60-second check and the one overlay level exception. Needs: the routes. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [x] `feat(notifications): add the saved feature filter` — the multiselect, Reset and the hidden unread line. Needs: the sheet. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [x] `feat(notifications): delete old notifications` — archived after 90 days, others after 1 year. Needs: the list service. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [x] `feat(notifications): notify guest requests and concierge` — new, assigned, check-out, refund, self check-in and walk-in. Also closes the concierge item "tell staff when a guest sends a request". Needs: the sheet. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [x] `feat(notifications): notify housekeeping` — room assigned to you, and room needs maintenance. Needs: the sheet. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [x] `feat(notifications): notify failed connections` — e-Invoice, accounting, door PIN or card, AI key, and OTA room or rate not matched. Needs: the sheet. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] Later: POS notifications — the three POS types in the settings matrix, the New QR order type, and deleting the unused `DormStrategyChanged` case. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] Later: door lock low battery and gateway offline notifications. They need a scheduled health check first; today staff press **Check health**. Docs: [Lock health](27-door-locks/01-ttlock-integration.md#lock-health).
+- [ ] Later: Reverb live updates, only when a feature needs instant updates. The bell can use them too. Docs: [Live updates](04-notifications/05-in-app-notifications.md#live-updates).
+- [ ] Later: a bell for platform admins and the other portals (POS, partners, company users, unit owners), with `WebhookEndpointDisabled` and the other types their readers get. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
 
 ### 05 Rooms
 

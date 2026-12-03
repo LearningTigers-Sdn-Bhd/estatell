@@ -10,6 +10,7 @@ use App\Actions\Channels\ScheduleChannelStructureSync;
 use App\Actions\Concierge\QueueStayWelcome;
 use App\Actions\DoorLocks\QueueStayKeyCards;
 use App\Actions\DoorLocks\QueueStayPasscodeSync;
+use App\Actions\EInvoice\NotifyEInvoiceRejected;
 use App\Actions\EInvoice\QueueFolioEInvoiceOnClose;
 use App\Actions\EInvoice\ReleasePosOrdersFromEInvoice;
 use App\Actions\Notifications\RecordMailEvent;
@@ -221,6 +222,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         EInvoiceSubmission::updated(fn (EInvoiceSubmission $submission) => app(ReleasePosOrdersFromEInvoice::class)($submission));
+        EInvoiceSubmission::updated(fn (EInvoiceSubmission $submission) => app(NotifyEInvoiceRejected::class)($submission));
 
         RatePlan::saved(function (RatePlan $ratePlan): void {
             $restored = $ratePlan->wasChanged('archived_at') && $ratePlan->archived_at === null;

@@ -97,6 +97,7 @@ It disappears when the room is Clean, so it can never be stale. For a Blocked ro
 - Raise: `housekeeping.update`. Dismiss: `rooms.block` (Owner, Manager, Front desk).
 - `CreateRoomBlock` clears the flag of the room it blocks (it calls `SetNeedsMaintenance`, not the model).
 - The flag does not change the status or the availability.
+- Raising it sends an in-app notification to staff with `rooms.block`, except the person who raised it. A bulk flag sends one message for all its rooms. See [In-app notifications](../04-notifications/05-in-app-notifications.md#notification-list).
 
 ## Maintenance blocks on the board
 
@@ -171,7 +172,7 @@ All in `app/Actions/Housekeeping/`. Each logs activity and returns a result for 
 | Action                | Does                                                                              | Logs                                                      |
 | --------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `UpdateRoomStatus`    | Moves a room to a legal next status, sets `last_changed_by` and `last_changed_at` | `room_status.changed`                                     |
-| `AssignHousekeeper`   | Sets or clears `assigned_to`                                                      | `room_status.assigned`                                    |
+| `AssignHousekeeper`   | Sets or clears `assigned_to`; tells the new assignee in-app                       | `room_status.assigned`                                    |
 | `SetRoomPriority`     | Sets `is_priority` and `priority_note`                                            | `room_status.priority_set`                                |
 | `SetDoNotDisturb`     | Sets or clears `do_not_disturb_on` (the business date)                            | `room_status.dnd_set`                                     |
 | `SetRoomRemark`       | Sets or clears `remark`                                                           | `room_status.remark_set`                                  |

@@ -2,8 +2,10 @@
 
 namespace App\Actions\Accounting;
 
+use App\Actions\Notifications\NotifyConnectionProblem;
 use App\Enums\AccountingSyncStatus;
 use App\Enums\BusinessDateStatus;
+use App\Enums\NotificationType;
 use App\Features\AccountingIntegration;
 use App\Models\AccountingSync;
 use App\Models\BusinessDate;
@@ -17,11 +19,12 @@ use Laravel\Pennant\Feature;
  * Push the journal of one closed business date to the property's accounting software. Safe to run again: a Pushed or
  * Skipped date is returned as it is, and a Failed date is tried again. Returns null when the property has no enabled
  * connection, the feature is off, or the date is not Closed. An expected failure (a missing account, a refusal by the
- * provider) is saved on the row as Failed and does not throw. See docs/26-accounting/01-daily-journal.md.
+ * provider) is saved on the row as Failed and does not throw. The first failure of a date tells staff who manage
+ * settings (`AccountingSyncFailed`); a retry that fails again does not. See docs/26-accounting/01-daily-journal.md.
  */
 class PushDailyJournal
 {
-    public function __construct(private readonly BuildDailyJournal $buildDailyJournal) {}
+    public function __construct(private readonly BuildDailyJournal $buildDailyJournal, private readonly NotifyConnectionProblem $notify) {}
 
     public function __invoke(Property $property, BusinessDate $businessDate): ?AccountingSync
     {
@@ -53,6 +56,7 @@ class PushDailyJournal
                 return $sync;
             }
 
+            $failedBefore = $sync->status === AccountingSyncStatus::Failed;
             $sync->forceFill(['attempts' => $sync->attempts + 1])->save();
 
             try {
@@ -74,6 +78,16 @@ class PushDailyJournal
                     ->event('accounting.journal-failed')
                     ->withProperties(['property_id' => $property->id, 'business_date' => $businessDate->date->toDateString(), 'error' => $exception->getMessage()])
                     ->log('Accounting journal failed');
+
+                if (! $failedBefore) {
+                    ($this->notify)(
+                        $property,
+                        NotificationType::AccountingSyncFailed,
+                        __('Accounting sync failed for :date', ['date' => $businessDate->date->toDateString()]),
+                        $exception->getMessage(),
+                        route('settings.accounting.history', ['property' => $property->code]),
+                    );
+                }
 
                 return $sync;
             }

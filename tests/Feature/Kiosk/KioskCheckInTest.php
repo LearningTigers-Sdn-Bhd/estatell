@@ -4,6 +4,7 @@ use App\Actions\Registration\SeedRegistrationCardFields;
 use App\Actions\Registration\SeedRegistrationTerms;
 use App\Enums\KioskKeyMode;
 use App\Enums\PaymentPurpose;
+use App\Enums\PermissionEnum;
 use App\Enums\PropertyType;
 use App\Enums\UnitStatus;
 use App\Models\Folio;
@@ -12,6 +13,8 @@ use App\Models\Property;
 use App\Models\Room;
 use App\Models\Tax;
 use App\Models\UnitNight;
+use App\Models\User;
+use Illuminate\Notifications\DatabaseNotification;
 use Laravel\Sanctum\PersonalAccessToken;
 use Spatie\Activitylog\Models\Activity;
 
@@ -235,4 +238,18 @@ it('does not open the key, cards or folio of a stay before its arrival day', fun
     kioskRead("/stays/{$early['unit']->id}/eligibility")->assertNotFound();
     kioskRead("/stays/{$early['unit']->id}/key")->assertNotFound();
     kioskPost("/stays/{$early['unit']->id}/check-in")->assertNotFound();
+});
+
+it('tells front desk staff once that the guest checked in on a kiosk', function () {
+    ['unit' => $unit, 'property' => $property] = kioskCheckInSetup();
+    $frontDesk = User::factory()->for($property)->withPermissions([PermissionEnum::FrontDeskView])->create();
+
+    kioskPost("/stays/{$unit->id}/check-in", headers: ['Idempotency-Key' => 'k-1'])->assertOk();
+    kioskPost("/stays/{$unit->id}/check-in", headers: ['Idempotency-Key' => 'k-2'])->assertOk();
+
+    $data = DatabaseNotification::query()->whereMorphedTo('notifiable', $frontDesk)->sole()->data;
+    expect($data['type'])->toBe('self_checked_in')
+        ->and($data['title'])->toBe('Aisha Rahman checked in')
+        ->and($data['body'])->toBe('Booking R-100 · Room 101 · On a kiosk')
+        ->and($data['url'])->toBe(route('reservations.show', ['property' => $property->code, 'reservation' => $unit->reservation_id]));
 });

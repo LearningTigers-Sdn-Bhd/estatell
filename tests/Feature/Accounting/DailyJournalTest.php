@@ -3,6 +3,7 @@
 use App\Actions\Accounting\PushDailyJournal;
 use App\Actions\NightAudit\RunNightAudit;
 use App\Enums\AccountingSyncStatus;
+use App\Enums\PermissionEnum;
 use App\Enums\SystemTransactionCode;
 use App\Features\AccountingIntegration;
 use App\Jobs\PushDailyJournalJob;
@@ -12,10 +13,12 @@ use App\Models\FolioLine;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\TransactionCode;
+use App\Models\User;
 use App\Services\Accounting\AccountingException;
 use App\Services\Accounting\BuildDailyJournal;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Pennant\Feature;
@@ -174,4 +177,22 @@ it('does not queue a push when the property has no accounting connection', funct
     app(RunNightAudit::class)($property);
 
     Queue::assertNotPushed(PushDailyJournalJob::class);
+});
+
+it('tells staff who manage settings when a date first fails, and not again when a retry fails too', function () {
+    Http::fake([
+        '*/api/Auth/Connect*' => Http::response(['code' => '0000', 'data' => ['token' => 'jwt']]),
+        '*/api/AccountCodes/Leaf/Query*' => Http::response(['code' => '0000', 'data' => ['count' => 0, 'value' => []]]),
+    ]);
+    ['property' => $property, 'date' => $date] = accountingSetup();
+    $manager = User::factory()->for($property)->withPermissions([PermissionEnum::SettingsManage])->create();
+
+    app(PushDailyJournal::class)($property, $date);
+    app(PushDailyJournal::class)($property, $date);
+
+    $data = DatabaseNotification::query()->whereMorphedTo('notifiable', $manager)->sole()->data;
+    expect($data['type'])->toBe('accounting_sync_failed')
+        ->and($data['title'])->toBe("Accounting sync failed for {$date->date->toDateString()}")
+        ->and($data['body'])->toContain('do not exist in the accounting software')
+        ->and($data['url'])->toBe(route('settings.accounting.history', ['property' => $property->code]));
 });

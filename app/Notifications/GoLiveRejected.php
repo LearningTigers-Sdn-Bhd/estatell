@@ -44,6 +44,7 @@ class GoLiveRejected extends PropertyNotification
             'type' => $this->type->value,
             'title' => __('Your setup needs changes'),
             'body' => $this->note,
+            'property_code' => $this->propertyCode,
         ];
     }
 }

@@ -10,6 +10,7 @@ use App\Actions\Commissions\GenerateDraftVouchers;
 use App\Actions\Commissions\RecordDueCommissions;
 use App\Actions\Guests\PurgeExpiredIdentityScans;
 use App\Actions\Notifications\PruneMailEvents;
+use App\Actions\Notifications\PruneNotifications;
 use App\Actions\Payments\ResendWaitingOnlineRefunds;
 use App\Actions\Webhooks\PruneWebhookDeliveries;
 use App\Jobs\ExpireDoorCredentials;
@@ -66,6 +67,8 @@ Schedule::command('horizon:snapshot')->everyFiveMinutes()->skip(fn (): bool => a
 Schedule::call(fn (): int => app(PurgeExpiredIdentityScans::class)())->name('purge-expired-identity-scans')->dailyAt('03:30')->onOneServer();
 
 Schedule::call(fn (): int => app(PruneMailEvents::class)())->name('prune-mail-events')->dailyAt('03:45')->onOneServer();
+
+Schedule::call(fn (): int => app(PruneNotifications::class)())->name('prune-notifications')->dailyAt('04:00')->onOneServer();
 
 Schedule::call(fn (): int => app(PruneSignInEvents::class)())->name('prune-sign-in-events')->dailyAt('03:40')->onOneServer();
 

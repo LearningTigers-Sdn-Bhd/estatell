@@ -34,10 +34,10 @@ The staff shell has three rows: the full-width navbar; the workspace label and b
 
 ### Navbar (`AppNavbar`)
 
-| Part  | Content                                                                                                                                                      |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Left  | Sidebar toggle, then the property icon (logo, or initials), name and "ID code". Clicking the identity opens the dashboard.                                   |
-| Right | Help icon (staff pages only), theme shortcut, then the user menu (`NavUser`): the avatar only, no name. It opens the name, Account, Help & docs and Log out. |
+| Part  | Content                                                                                                                                                                                                                                                                                 |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Left  | Sidebar toggle, then the property icon (logo, or initials), name and "ID code". Clicking the identity opens the dashboard.                                                                                                                                                              |
+| Right | Help icon (staff pages only), theme shortcut, the notification bell (staff pages only, see [In-app notifications](../04-notifications/05-in-app-notifications.md#bell)), then the user menu (`NavUser`): the avatar only, no name. It opens the name, Account, Help & docs and Log out. |
 
 The navbar is 3.5 rem high. In the staff shell, the navbar and workspace row stay outside the scrolling content. The shell is `h-svh`; the document cannot scroll or overscroll while that shell is mounted. Content and sidebar navigation scroll separately with `overscroll-none`, so reaching an edge does not move the navbar. Fixed grid pages keep their own internal scroll regions. Other layouts keep their existing scroll behavior.
 

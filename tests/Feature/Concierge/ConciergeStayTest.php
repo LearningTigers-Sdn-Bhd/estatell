@@ -2,6 +2,7 @@
 
 use App\Actions\Kiosk\IssueBookingPreCheckInToken;
 use App\Enums\PaymentPurpose;
+use App\Enums\PermissionEnum;
 use App\Enums\RegistrationCardStatus;
 use App\Enums\UnitStatus;
 use App\Features\Concierge;
@@ -11,8 +12,10 @@ use App\Models\GuestIdentityDocument;
 use App\Models\Payment;
 use App\Models\Property;
 use App\Models\RegistrationCard;
+use App\Models\User;
 use App\Services\Registration\RegistrationCardFieldRules;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\DatabaseNotification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
@@ -346,4 +349,17 @@ it('counts a saved ID photo only while the guest keeps that document', function 
 
     $this->post("/c/{$token}/identity", conciergeIdentityBody(['number' => 'B7654321']))->assertSessionHasErrors('scan');
     $this->post("/c/{$token}/identity", conciergeIdentityBody(['number' => '', 'keep_saved_document' => '1']))->assertSessionHasNoErrors();
+});
+
+it('tells front desk staff once that the guest checked in on the concierge page', function () {
+    ['token' => $token, 'guest' => $guest, 'property' => $property] = conciergeSetup();
+    $frontDesk = User::factory()->for($property)->withPermissions([PermissionEnum::FrontDeskView])->create();
+    conciergeIdentityDone($guest);
+
+    $this->post("/c/{$token}/check-in");
+    $this->post("/c/{$token}/check-in");
+
+    $data = DatabaseNotification::query()->whereMorphedTo('notifiable', $frontDesk)->sole()->data;
+    expect($data['type'])->toBe('self_checked_in')
+        ->and($data['body'])->toEndWith('On the concierge page');
 });

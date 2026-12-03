@@ -1,30 +1,7 @@
-import {
-    ArchiveX,
-    Ban,
-    BanknoteX,
-    BedDouble,
-    Bell,
-    CalendarClock,
-    CalendarPlus,
-    CalendarX,
-    ChevronDown,
-    ChevronRight,
-    CircleCheck,
-    CircleX,
-    Gauge,
-    IdCard,
-    Info,
-    LifeBuoy,
-    ListChecks,
-    MapPinOff,
-    MessagesSquare,
-    Receipt,
-    Rocket,
-    TriangleAlert,
-    Undo2,
-} from 'lucide-react';
+import { Ban, ChevronDown, ChevronRight, Info } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Fragment, useState } from 'react';
+import { NotificationIcon } from '@/components/pms/notification-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -45,28 +22,6 @@ import {
 
 type Preference = App.Data.Notifications.NotificationPreferenceData;
 type Cell = App.Data.Notifications.NotificationChannelPreferenceData;
-
-/** Icon names sent by `App\Enums\NotificationType::icon()`. */
-const icons: Record<string, LucideIcon> = {
-    'archive-x': ArchiveX,
-    'banknote-x': BanknoteX,
-    'bed-double': BedDouble,
-    'calendar-clock': CalendarClock,
-    'calendar-plus': CalendarPlus,
-    'calendar-x': CalendarX,
-    'circle-check': CircleCheck,
-    'circle-x': CircleX,
-    gauge: Gauge,
-    'id-card': IdCard,
-    'life-buoy': LifeBuoy,
-    'list-checks': ListChecks,
-    'map-pin-off': MapPinOff,
-    'messages-square': MessagesSquare,
-    receipt: Receipt,
-    rocket: Rocket,
-    'triangle-alert': TriangleAlert,
-    'undo-2': Undo2,
-};
 
 /** The preferences in the order the server sends them, one group per heading. */
 function byGroup(preferences: Preference[]): [string, Preference[]][] {
@@ -204,9 +159,6 @@ export function NotificationPreferenceMatrix({
                                 </TableRow>
                                 {!isCollapsed &&
                                     rows.map((preference) => {
-                                        const Icon =
-                                            icons[preference.icon] ?? Bell;
-
                                         return (
                                             <TableRow key={preference.type}>
                                                 <TableHead
@@ -215,8 +167,10 @@ export function NotificationPreferenceMatrix({
                                                 >
                                                     <span className="flex items-start gap-3">
                                                         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                                                            <Icon
-                                                                aria-hidden
+                                                            <NotificationIcon
+                                                                name={
+                                                                    preference.icon
+                                                                }
                                                                 className="size-4"
                                                             />
                                                         </span>

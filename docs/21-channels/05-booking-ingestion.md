@@ -83,8 +83,10 @@ A New or Modified revision with `payment_collect` = `ota` (the guest already pai
 | `non_acked_booking`     | Not acknowledged booking (with the booking ID) |
 | `booking_unmapped_room` | Unmapped room, with **Fix mapping**            |
 | `booking_unmapped_rate` | Unmapped rate, with **Fix mapping**            |
-| `sync_error`            | Sync error on the connection                   |
-| `rate_error`            | Rate error, with the dates                     |
+
+A new unmapped room or rate alert also sends the property's staff with `reservations.manage` an in-app notification, because the booking was not saved.
+| `sync_error` | Sync error on the connection |
+| `rate_error` | Rate error, with the dates |
 
 estatell also opens **OTA payment not posted** (`ota_payment_not_posted`) itself when an OTA collected payment is refused (see [OTA collected payments](#ota-collected-payments)). It is not tied to a revision, so an admin closes it with **Close**.
 
