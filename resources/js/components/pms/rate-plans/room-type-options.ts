@@ -8,7 +8,7 @@ export function roomTypeOption(
     fits: boolean,
     pricingLabel: string,
 ): MultiComboboxOption {
-    const soldBy = `Sold by ${roomType.sellUnitLabel.toLowerCase()}`;
+    const soldBy = `Sold as ${roomType.sellUnitLabel.toLowerCase()}`;
 
     return {
         value: String(roomType.id),

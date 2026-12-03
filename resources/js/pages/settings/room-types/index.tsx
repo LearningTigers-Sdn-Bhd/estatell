@@ -10,12 +10,7 @@ import { ArchiveRoomTypeDialog } from '@/components/pms/rooms/archive-room-type-
 import { GuestsIncludedLabel } from '@/components/pms/rooms/room-type-details-form';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import {
-    Field,
-    FieldDescription,
-    FieldError,
-    FieldLabel,
-} from '@/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -37,7 +32,7 @@ import {
 type RoomType = App.Data.Rooms.RoomTypeData;
 
 /**
- * Asks for the name only (and Sold by while beds are on). The other fields send their defaults, and create opens the
+ * Asks for the name only (and Sold as while beds are on). The other fields send their defaults, and create opens the
  * new room type's Details tab, where staff set the rest.
  */
 function NewRoomTypeDialog({
@@ -101,7 +96,7 @@ function NewRoomTypeDialog({
             {bedsOn && (
                 <Field data-invalid={!!form.errors.sell_unit}>
                     <FieldLabel htmlFor="new-room-type-sell-unit">
-                        Sold by
+                        Sold as
                     </FieldLabel>
                     <EnumSelect
                         id="new-room-type-sell-unit"
@@ -113,9 +108,6 @@ function NewRoomTypeDialog({
                         }
                         aria-invalid={!!form.errors.sell_unit}
                     />
-                    <FieldDescription>
-                        A Bed room type sells one bed at a time, for dorms.
-                    </FieldDescription>
                     <FieldError>{form.errors.sell_unit}</FieldError>
                 </Field>
             )}
@@ -183,7 +175,7 @@ function RoomTypeTable({
                     <TableRow>
                         <TableHead>Available</TableHead>
                         <TableHead>Room type</TableHead>
-                        {showSoldBy && <TableHead>Sold by</TableHead>}
+                        {showSoldBy && <TableHead>Sold as</TableHead>}
                         <TableHead className="text-right">
                             <GuestsIncludedLabel />
                         </TableHead>
@@ -360,7 +352,7 @@ export default function RoomTypesIndex({
             ),
         );
     }, [roomTypes, query]);
-    // Sold by shows while beds are on, or while a room type still sells beds.
+    // Sold as shows while beds are on, or while a room type still sells beds.
     const showSoldBy =
         bedsOn || roomTypes.some((roomType) => roomType.sellUnit === 'bed');
     const sellUnitLabel = (value: string) =>

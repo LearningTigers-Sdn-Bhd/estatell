@@ -3,9 +3,11 @@ import {
     ChevronsUpDown,
     PanelBottom,
     PanelTop,
+    Rows2,
     Rows3,
     Rows4,
     Settings2,
+    Sigma,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { EnumSelect } from '@/components/pms/enum-select';
@@ -30,7 +32,7 @@ import {
 } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { LAYOUT_OPTIONS, OCCUPANCY_POSITION_OPTIONS } from './row-label';
+import { LAYOUT_OPTIONS } from './row-label';
 import type { OccupancyPosition, TimelineLayout } from './row-label';
 
 type Option = { value: string; label: string };
@@ -41,6 +43,13 @@ const LAYOUT_ICONS: Record<TimelineLayout, LucideIcon> = {
     compact: Rows4,
 };
 
+/** The icon of each Occupancy rows choice: one row, two rows, or all three. */
+const ROWS_ICONS: Record<App.Enums.TimelineOccupancyRows, LucideIcon> = {
+    total: Sigma,
+    split: Rows2,
+    both: Rows3,
+};
+
 /** The icon of each Occupancy position choice. */
 const POSITION_ICONS: Record<OccupancyPosition, LucideIcon> = {
     top: PanelTop,
@@ -48,16 +57,25 @@ const POSITION_ICONS: Record<OccupancyPosition, LucideIcon> = {
 };
 
 /**
- * The Timeline's Settings button and Sheet: Layout, Occupancy position, Show room status, Show rates with Prices from (the rate plan) and Edit rates in the same card, Show activities & facilities, and Collapse all / Expand all.
- * They change how the grid looks, never which rooms show, so none is a filter. Changes apply as they are made and make
- * no request and are saved in this browser. Group by and Cell value are menus in the toolbar (`view-menus.tsx`).
+ * The Timeline's Settings button and Sheet. Occupancy rows (only when the property sells rooms and beds), Occupancy
+ * position and Default prices from come first and are saved for the property; staff without `settings.manage` see them
+ * disabled. The rest are remembered in this browser: Layout, Show
+ * room status, Show rates with Prices from (the plan for this visit) and Edit rates in the same card, Show activities
+ * & facilities, and Collapse all / Expand all. They change how the grid looks, never which rooms show, so none is a
+ * filter. Changes apply as they are made. Group by and Cell value are menus in the toolbar (`view-menus.tsx`).
  * See docs/18-front-desk/03-stay-view.md#timeline-settings.
  */
 export function StayViewSettings({
     layout,
     onLayoutChange,
+    occupancyRows,
+    occupancyRowsOptions,
+    onOccupancyRowsChange,
     occupancyPosition,
+    occupancyPositionOptions,
     onOccupancyPositionChange,
+    defaultRatePlanId,
+    onDefaultRatePlanChange,
     showRoomStatus,
     onShowRoomStatusChange,
     showRates,
@@ -73,13 +91,27 @@ export function StayViewSettings({
 }: {
     layout: TimelineLayout;
     onLayoutChange: (layout: TimelineLayout) => void;
+    occupancyRows: App.Enums.TimelineOccupancyRows;
+    /** Left out when the property does not sell both rooms and beds, so the choice does not show. */
+    occupancyRowsOptions?: {
+        value: App.Enums.TimelineOccupancyRows;
+        label: string;
+    }[];
+    /** Left out without `settings.manage`. */
+    onOccupancyRowsChange?: (rows: App.Enums.TimelineOccupancyRows) => void;
     occupancyPosition: OccupancyPosition;
-    onOccupancyPositionChange: (position: OccupancyPosition) => void;
+    occupancyPositionOptions: { value: OccupancyPosition; label: string }[];
+    /** Left out without `settings.manage`, so the property's choices show disabled. */
+    onOccupancyPositionChange?: (position: OccupancyPosition) => void;
+    /** The property's default plan, or '' for the first plan. */
+    defaultRatePlanId: string;
+    /** Left out without `settings.manage`. '' saves the first plan. */
+    onDefaultRatePlanChange?: (ratePlanId: number | null) => void;
     showRoomStatus: boolean;
     onShowRoomStatusChange: (show: boolean) => void;
     showRates: boolean;
     onShowRatesChange: (show: boolean) => void;
-    /** The rate plans the prices can show, and the one chosen. */
+    /** The rate plans the prices can show, and the one chosen for this visit. */
     planOptions: Option[];
     ratePlanId: string;
     onRatePlanChange: (ratePlanId: number) => void;
@@ -111,10 +143,106 @@ export function StayViewSettings({
                 <SheetHeader>
                     <SheetTitle>Timeline settings</SheetTitle>
                     <SheetDescription>
-                        Choose how the timeline looks. Saved in this browser.
+                        Choose how the timeline looks.
                     </SheetDescription>
                 </SheetHeader>
                 <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4">
+                    {occupancyRowsOptions && (
+                        <Field>
+                            <Label>Occupancy rows</Label>
+                            <ToggleGroup
+                                variant="outline"
+                                spacing={0}
+                                className="w-full *:flex-1"
+                                value={[occupancyRows]}
+                                onValueChange={(value) =>
+                                    value[0] &&
+                                    onOccupancyRowsChange?.(
+                                        value[0] as App.Enums.TimelineOccupancyRows,
+                                    )
+                                }
+                                disabled={!onOccupancyRowsChange}
+                                aria-label="Occupancy rows"
+                            >
+                                {occupancyRowsOptions.map((option) => {
+                                    const Icon = ROWS_ICONS[option.value];
+
+                                    return (
+                                        <ToggleGroupItem
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            <Icon aria-hidden />
+                                            {option.label}
+                                        </ToggleGroupItem>
+                                    );
+                                })}
+                            </ToggleGroup>
+                            <FieldDescription>
+                                Total counts every room and bed as one unit.
+                                Split shows private rooms and shared dorms
+                                apart. Both shows all three.
+                            </FieldDescription>
+                        </Field>
+                    )}
+                    <div className="flex flex-col gap-2">
+                        <Label>Occupancy position</Label>
+                        <ToggleGroup
+                            variant="outline"
+                            spacing={0}
+                            className="w-full *:flex-1"
+                            value={[occupancyPosition]}
+                            onValueChange={(value) =>
+                                value[0] &&
+                                onOccupancyPositionChange?.(
+                                    value[0] as OccupancyPosition,
+                                )
+                            }
+                            disabled={!onOccupancyPositionChange}
+                            aria-label="Occupancy position"
+                        >
+                            {occupancyPositionOptions.map((option) => {
+                                const Icon = POSITION_ICONS[option.value];
+
+                                return (
+                                    <ToggleGroupItem
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        <Icon aria-hidden />
+                                        {option.label}
+                                    </ToggleGroupItem>
+                                );
+                            })}
+                        </ToggleGroup>
+                    </div>
+                    {planOptions.length > 0 && (
+                        <Field>
+                            <FieldLabel htmlFor="stay-view-default-rate-plan">
+                                Default prices from
+                            </FieldLabel>
+                            <EnumSelect
+                                id="stay-view-default-rate-plan"
+                                className="w-full"
+                                options={planOptions}
+                                value={
+                                    defaultRatePlanId || planOptions[0].value
+                                }
+                                onValueChange={(value) =>
+                                    onDefaultRatePlanChange?.(
+                                        value === planOptions[0].value
+                                            ? null
+                                            : Number(value),
+                                    )
+                                }
+                                disabled={!onDefaultRatePlanChange}
+                            />
+                            <FieldDescription>
+                                The rate plan the prices show when the timeline
+                                opens.
+                            </FieldDescription>
+                        </Field>
+                    )}
                     <div className="flex flex-col gap-2">
                         <Label>Layout</Label>
                         <ToggleGroup
@@ -130,36 +258,6 @@ export function StayViewSettings({
                         >
                             {LAYOUT_OPTIONS.map((option) => {
                                 const Icon = LAYOUT_ICONS[option.value];
-
-                                return (
-                                    <ToggleGroupItem
-                                        key={option.value}
-                                        value={option.value}
-                                    >
-                                        <Icon aria-hidden />
-                                        {option.label}
-                                    </ToggleGroupItem>
-                                );
-                            })}
-                        </ToggleGroup>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <Label>Occupancy position</Label>
-                        <ToggleGroup
-                            variant="outline"
-                            spacing={0}
-                            className="w-full *:flex-1"
-                            value={[occupancyPosition]}
-                            onValueChange={(value) =>
-                                value[0] &&
-                                onOccupancyPositionChange(
-                                    value[0] as OccupancyPosition,
-                                )
-                            }
-                            aria-label="Occupancy position"
-                        >
-                            {OCCUPANCY_POSITION_OPTIONS.map((option) => {
-                                const Icon = POSITION_ICONS[option.value];
 
                                 return (
                                     <ToggleGroupItem

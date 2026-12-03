@@ -56,7 +56,14 @@ test('the list shows active room types in order, then archived ones', function (
             ->where('canManage', true));
 });
 
-test('bed room types are refused and Sold by is hidden until the feature is on for the property', function () {
+test('sell units read Private room and Shared dorm, each with a description', function () {
+    expect(SellUnit::options())->toBe([
+        ['value' => 'room', 'label' => 'Private room', 'description' => 'Guests book the whole room. Also for a dorm sold only as a whole.'],
+        ['value' => 'bed', 'label' => 'Shared dorm', 'description' => 'Guests book one bed at a time. A group can still buy out the whole dorm.'],
+    ]);
+});
+
+test('bed room types are refused and Sold as is hidden until the feature is on for the property', function () {
     $owner = User::factory()->owner()->create();
     $property = $owner->property;
     $url = route('settings.room-types.store', $property->code);

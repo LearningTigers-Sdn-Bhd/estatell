@@ -10,7 +10,7 @@ test('room types list', function () {
     $page = $this->open(route('settings.room-types.index', $this->property))
         ->assertSee('6-Bed Dorm');
 
-    $this->shoot($page, 'room-types', badges: ['New room type', 'Sold by', 'Capacity']);
+    $this->shoot($page, 'room-types', badges: ['New room type', 'Sold as', 'Capacity']);
 });
 
 test('new room type sheet', function () {

@@ -83,7 +83,7 @@ export function RoomTypePicker({
                                     {tile.name}
                                     {tile.soldByBed && (
                                         <Badge variant="secondary">
-                                            Sold by bed
+                                            Shared dorm
                                         </Badge>
                                     )}
                                 </span>

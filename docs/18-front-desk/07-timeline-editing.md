@@ -279,7 +279,7 @@ Some clients do not want rates changed from the Timeline, so it is off until a s
 
 ### Which prices
 
-- One plan at a time: the **Prices from** plan. While prices show, the corner of the date header holds a plan menu (`RatePlanMenu`): an outline button in the grid's colours, `Prices from: Room Only ▾`, like the toolbar's **Group by** menu. The menu's label reads "Prices from · MYR". Staff can switch plan without opening Settings. It is one menu for all room type headings, so the headings keep their own labels. The menu and Settings change the same preference. Everyone sees it, not only `rates.manage`.
+- One plan at a time: the **Prices from** plan. While prices show, the corner of the date header holds a plan menu (`RatePlanMenu`): an outline button in the grid's colours, `Prices from: Room Only ▾`, like the toolbar's **Group by** menu. The menu's label reads "Prices from · MYR". Staff can switch plan without opening Settings. It is one menu for all room type headings, so the headings keep their own labels. The menu and Settings change the same choice, which lasts for the visit; a reload goes back to the property's **Default prices from** (see [Timeline settings](03-stay-view.md#timeline-settings)). Everyone sees it, not only `rates.manage`.
 - Prices show only where they show today:
 
 | Group by                                    | Rate row                                                                                                                                                          | Editable            |

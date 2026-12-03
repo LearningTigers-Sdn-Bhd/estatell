@@ -2,6 +2,7 @@
 
 namespace App\Data\Rates;
 
+use App\Enums\SellUnit;
 use App\Models\RoomType;
 use Spatie\LaravelData\Data;
 
@@ -11,6 +12,7 @@ class PackagePriceRoomTypeData extends Data
     public function __construct(
         public int $id,
         public string $name,
+        public SellUnit $sellUnit,
         public string $sellUnitLabel,
     ) {}
 
@@ -19,6 +21,7 @@ class PackagePriceRoomTypeData extends Data
         return new self(
             id: $roomType->id,
             name: $roomType->name,
+            sellUnit: $roomType->sell_unit,
             sellUnitLabel: $roomType->sell_unit->label(),
         );
     }

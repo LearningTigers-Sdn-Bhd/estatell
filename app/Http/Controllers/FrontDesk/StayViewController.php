@@ -5,11 +5,14 @@ namespace App\Http\Controllers\FrontDesk;
 use App\Data\Property\CurrencyData;
 use App\Data\Shared\BadgeData;
 use App\Data\StayView\StayFolioData;
+use App\Data\StayView\TimelineSettingsData;
 use App\Enums\HousekeepingStatus;
+use App\Enums\OccupancyPosition;
 use App\Enums\PermissionEnum;
 use App\Enums\RoomBlockReason;
 use App\Enums\RoomDayState;
 use App\Enums\StayViewGrouping;
+use App\Enums\TimelineOccupancyRows;
 use App\Features\Facilities;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FrontDesk\StayViewRoomsRequest;
@@ -74,6 +77,10 @@ class StayViewController extends Controller
             'canViewSessionGuests' => $hasFacilities && $request->user()->can('viewSessionGuests'),
             'blockReasons' => RoomBlockReason::options(),
             'maxBlockNights' => RoomBlockRequest::MAX_NIGHTS,
+            'timelineSettings' => TimelineSettingsData::fromSetting($property->timelineSetting),
+            'occupancyPositionOptions' => OccupancyPosition::options(),
+            'occupancyRowsOptions' => TimelineOccupancyRows::options(),
+            'canManageTimelineSettings' => $request->user()->can(PermissionEnum::SettingsManage->value),
         ]);
     }
 
