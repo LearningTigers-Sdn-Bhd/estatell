@@ -5,6 +5,7 @@ namespace App\Services\Pos;
 use App\Enums\PermissionEnum;
 use App\Models\Property;
 use App\Models\User;
+use App\Services\Staff\PropertyStaff;
 use Illuminate\Support\Collection;
 
 /**
@@ -13,18 +14,14 @@ use Illuminate\Support\Collection;
  */
 class PosStaffRecipients
 {
-    public function __construct(private PosPinPolicy $policy) {}
+    public function __construct(private PropertyStaff $propertyStaff) {}
 
     /**
      * @return Collection<int, User>
      */
     public function holding(Property $property, PermissionEnum $permission): Collection
     {
-        return User::query()
-            ->where(fn ($query) => $query->where('property_id', $property->id)->orWhere('is_admin', true))
-            ->whereNull('deactivated_at')
-            ->get()
-            ->filter(fn (User $user): bool => $user->is_admin || $this->policy->withTeam($user, fn (): bool => $user->unsetRelation('roles')->unsetRelation('permissions')->checkPermissionTo($permission->value)))
-            ->values();
+        return $this->propertyStaff->withPermission($property->id, $permission->value)
+            ->merge(User::query()->where('is_admin', true)->whereNull('deactivated_at')->get());
     }
 }

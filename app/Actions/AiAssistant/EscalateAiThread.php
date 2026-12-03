@@ -9,6 +9,7 @@ use App\Models\AiThread;
 use App\Models\UnitGuest;
 use App\Models\User;
 use App\Notifications\AiThreadEscalated;
+use App\Services\Staff\PropertyStaff;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -24,7 +25,7 @@ class EscalateAiThread
 {
     private const SUMMARY_LIMIT = 500;
 
-    public function __construct(private TriggerWebhook $triggerWebhook) {}
+    public function __construct(private TriggerWebhook $triggerWebhook, private PropertyStaff $propertyStaff) {}
 
     public function __invoke(AiThread $thread, string $summary): bool
     {
@@ -68,18 +69,6 @@ class EscalateAiThread
      */
     private function staff(AiThread $thread, AiThreadEscalated $message): Collection
     {
-        $previousTeamId = getPermissionsTeamId();
-        setPermissionsTeamId($thread->property_id);
-
-        try {
-            return User::query()
-                ->where('property_id', $thread->property_id)
-                ->where('is_admin', false)
-                ->whereNull('deactivated_at')
-                ->permission((string) $message->type->recipientPermission())
-                ->get();
-        } finally {
-            setPermissionsTeamId($previousTeamId);
-        }
+        return $this->propertyStaff->withPermission($thread->property_id, (string) $message->type->recipientPermission());
     }
 }

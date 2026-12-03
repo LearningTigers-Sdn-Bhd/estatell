@@ -53,7 +53,7 @@ class NotificationPreferenceData extends Data
     /** @return list<self> */
     public static function forUser(User $user, NotificationPreferences $preferences): array
     {
-        $user->loadMissing(['notificationPreferences', 'property.notificationSettings']);
+        $user->loadMissing(['notificationPreferences', 'memberships.property.notificationSettings']);
 
         return array_map(fn (NotificationType $type): self => new self(
             type: $type,
@@ -64,14 +64,15 @@ class NotificationPreferenceData extends Data
             channels: array_map(function (NotificationChannel $channel) use ($preferences, $type, $user): NotificationChannelPreferenceData {
                 $supported = in_array($channel, $type->channels(), true);
                 $mandatory = $supported && ! $type->canOptOut($channel);
-                $propertyEnabled = $user->property !== null && $preferences->propertyEnabled($user->property, $type, $channel);
+                $enablingProperty = $preferences->enablingProperty($user, $type, $channel);
+                $propertyEnabled = $enablingProperty !== null;
                 $editable = $supported && ! $mandatory && $propertyEnabled;
 
                 return new NotificationChannelPreferenceData(
                     channel: $channel,
                     label: $channel->label(),
                     supported: $supported,
-                    enabled: $preferences->userEnabled($user, $type, $channel),
+                    enabled: $enablingProperty !== null && $preferences->userEnabled($user, $type, $channel, $enablingProperty),
                     editable: $editable,
                     disabledReason: ! $supported ? __('Not available') : ($mandatory ? __('Required') : (! $propertyEnabled ? __('Disabled by property') : null)),
                 );

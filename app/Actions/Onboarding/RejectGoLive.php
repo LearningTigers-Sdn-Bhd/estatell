@@ -52,7 +52,7 @@ class RejectGoLive
                 ->withProperties(['from' => PropertyStatus::PendingApproval->value, 'to' => PropertyStatus::Onboarding->value, 'go_live_review_id' => $review->id])
                 ->log('Go-live request sent back');
 
-            $this->propertyOwners->firstFor($property)?->notify(new GoLiveRejected($note));
+            $this->propertyOwners->firstFor($property)?->notify(new GoLiveRejected($note, $property->code));
 
             return true;
         });

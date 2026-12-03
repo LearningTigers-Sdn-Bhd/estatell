@@ -32,7 +32,11 @@ The migration gave every existing staff user one membership at their home proper
 - **Granting** (`GrantPropertyAccess`, Settings › Staff › Add staff › **Add from another property**, `staff.manage` at the target property): only for a staff member whose home property is in the same group as this one, whose home membership is active, and who has no membership here yet. The actor picks a role here from the roles they may give (only Owners give Owner). Logged as `staff.access-granted`.
 - **Deactivating** (`DeactivateStaff`) works per property: it deactivates the membership there. When no membership stays active, the account is deactivated too, so sign-in stops and sessions end (`LogoutDeactivatedUsers`). Owner rules count Owners with an active membership at that property. **Reactivating** (`ReactivateStaff`) restores the membership and the account.
 - **Changing the role** (`AssignStaffRole`) changes the role at that property only.
-- **Temp passwords** stay with the home property: only it resets or shares a user's temp password, because a password works at every property. The Staff page hides Reset password for staff from another property.
+- **Temp passwords** stay with the home property: only it resets or shares a user's temp password, because a password works at every property. The Staff page hides Reset password for staff from another property. **Nobody resets or shares the temp password of staff who may open another property**: a manager at home could otherwise sign in as them and get their role there. They use Forgot password. Go-live also leaves their temp password alone.
+- **Writes** ask `StaffProperties::mayWorkAt()` (a platform admin, or an active membership), never `users.property_id`: charges, event charges and payments, bill to guest and meals.
+- **Till PINs** need an active membership at the till's property, so they stop when staff are deactivated there, even if they still work elsewhere. A user sets one PIN, saved for every property with Native POS on that they may open; its length follows the strictest role. Invite staff given access later to set it again. Clocking in is at one property at a time.
+- **Notifications** follow the settings of the property the news is about. On the account page a user can turn off a channel that any of their properties has on.
+- **Setup**: any Owner with an active membership runs the onboarding wizard.
 - **Invitations** are unchanged: an email that already has an account cannot be invited; use Add from another property instead.
 - **Groups** are managed by platform admins in **Admin › Property groups** (`support.2fa` on every write): create, rename, add a property that has no group, take one out. Taking a property out is refused while any active membership crosses it (staff of another property with access here, or its staff with access elsewhere); deactivate those first. Being in a group gives nobody access by itself.
 
@@ -76,7 +80,8 @@ Every "staff of this property" read goes through memberships, so staff given acc
 - deactivating per property and the account
 - the switcher and the property sign-in lands on
 - staff lists and notifications
-- temp passwords at the home property only
+- temp passwords at the home property only, and never for staff who may open another property
+- check-in charges, event folios, bill to guest, meals and till PINs, in `MultiPropertyWritesTest.php`
 - admin groups, including refusing to take out a shared property
 - a constant query count however many properties a user has
 

@@ -11,7 +11,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  */
 class GoLiveRejected extends PropertyNotification
 {
-    public function __construct(public string $note)
+    public function __construct(public string $note, public ?string $propertyCode = null)
     {
         parent::__construct(NotificationType::GoLiveRejected);
     }
@@ -21,7 +21,7 @@ class GoLiveRejected extends PropertyNotification
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $property = $notifiable->property;
+        $property = $this->property() ?? $notifiable->property;
 
         return (new MailMessage)
             ->markdown('notifications::email', [

@@ -5,18 +5,20 @@ namespace App\Actions\Staff;
 use App\Enums\DefaultRoleEnum;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Staff\StaffProperties;
 use App\Services\Staff\TemporaryPasswordGenerator;
 use Illuminate\Support\Facades\DB;
 
 class ResetTemporaryPassword
 {
-    public function __construct(private TemporaryPasswordGenerator $generator) {}
+    public function __construct(private TemporaryPasswordGenerator $generator, private StaffProperties $staffProperties) {}
 
     /**
      * Replace a staff user's password with a new temp password that they must change after signing in.
      * The password changes, so `auth.session` signs them out everywhere.
      *
-     * Returns false for yourself, an Owner or a deactivated user.
+     * Returns false for yourself, an Owner, a deactivated user, or someone who may open another property: the temp password
+     * would open that property too, so they use Forgot password. See docs/03-staff/04-property-groups.md.
      */
     public function __invoke(User $actor, User $staff): bool
     {
@@ -27,7 +29,7 @@ class ResetTemporaryPassword
         return DB::transaction(function () use ($actor, $staff): bool {
             $staff = User::query()->lockForUpdate()->findOrFail($staff->id);
 
-            if ($staff->deactivated_at !== null) {
+            if ($staff->deactivated_at !== null || $this->staffProperties->opensOtherThan($staff, (int) $staff->property_id)) {
                 return false;
             }
 

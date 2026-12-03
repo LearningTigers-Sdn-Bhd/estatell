@@ -32,6 +32,7 @@ use App\Services\NightAudit\NextDocumentNumber;
 use App\Services\Payments\AvailablePaymentMethod;
 use App\Services\Payments\PaymentQuote;
 use App\Services\Payments\PaymentQuoteResult;
+use App\Services\Staff\StaffProperties;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -47,6 +48,7 @@ class RecordPayment
         private CloseSettledUnitFolio $closeSettledUnitFolio,
         private ServiceDateRange $serviceDateRange,
         private AvailablePaymentMethod $availablePaymentMethod,
+        private StaffProperties $staffProperties,
     ) {}
 
     /**
@@ -184,7 +186,7 @@ class RecordPayment
                     : PaymentResult::replayed($payment);
             }
 
-            if ($target->type !== FolioType::Event || ($target->property_id !== $actor->property_id && ! $actor->is_admin)) {
+            if ($target->type !== FolioType::Event || ! $this->staffProperties->mayWorkAt($actor, $target->property_id)) {
                 return PaymentResult::refused(PaymentResult::REFUSAL_PAYMENT_NOT_FOUND);
             }
 

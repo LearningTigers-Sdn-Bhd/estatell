@@ -441,7 +441,7 @@ function ActiveStaffActions({
                             Copy message
                         </DropdownMenuItem>
                     )}
-                    {!member.isOwner && member.homeProperty === null && (
+                    {member.canResetPassword && (
                         <DropdownMenuItem onClick={() => setDialog('reset')}>
                             <KeyRound />
                             Reset password

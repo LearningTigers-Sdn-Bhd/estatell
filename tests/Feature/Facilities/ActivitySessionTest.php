@@ -46,7 +46,7 @@ function activitySessionProp(array $setup, string $session): ?array
         'X-Inertia' => 'true',
         'X-Inertia-Partial-Component' => 'activities/index',
         'X-Inertia-Partial-Data' => 'session',
-        'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request()),
+        'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request()) ?? '',
     ])->assertOk()->json('props.session');
 }
 
@@ -158,12 +158,15 @@ test('the Session Sheet costs the same number of queries however many bookings i
         Model::preventLazyLoading();
         DB::flushQueryLog();
         DB::enableQueryLog();
-        activitySessionProp($setup, $key);
-        $queries = count(DB::getQueryLog());
-        DB::disableQueryLog();
-        Model::preventLazyLoading(false);
 
-        return $queries;
+        try {
+            activitySessionProp($setup, $key);
+
+            return count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            Model::preventLazyLoading(false);
+        }
     };
     facilityReportBooking($setup, $setup['walk'], false);
     facilityReportBooking($setup, $setup['walk'], true);

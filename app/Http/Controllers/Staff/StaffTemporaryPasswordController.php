@@ -56,7 +56,7 @@ class StaffTemporaryPasswordController extends Controller
         $skipped = count($request->validated('user_ids')) - $reset;
 
         Inertia::flash('toast', match (true) {
-            $reset === 0 => ['type' => 'error', 'message' => __('No temp password was reset. Owners, deactivated staff and your own account are skipped.')],
+            $reset === 0 => ['type' => 'error', 'message' => __('No temp password was reset. Owners, deactivated staff, staff who work at another property and your own account are skipped.')],
             $skipped > 0 => ['type' => 'success', 'message' => __('New temp password for :count staff. :skipped skipped.', ['count' => $reset, 'skipped' => $skipped])],
             default => ['type' => 'success', 'message' => __('New temp password for :count staff.', ['count' => $reset])],
         });

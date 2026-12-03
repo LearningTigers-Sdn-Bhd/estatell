@@ -14,7 +14,7 @@ class PosPinController extends Controller
 {
     public function switch(SwitchPosActorRequest $request, Property $property, SwitchPosActor $switchPosActor): RedirectResponse
     {
-        $target = User::query()->where('property_id', $property->id)->find((int) $request->validated('user_id'));
+        $target = User::query()->activeMemberOf($property)->find((int) $request->validated('user_id'));
 
         $result = $target === null
             ? null
