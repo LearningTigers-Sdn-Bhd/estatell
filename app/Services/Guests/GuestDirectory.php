@@ -131,6 +131,19 @@ class GuestDirectory
     }
 
     /**
+     * One guest of the property that is not merged or anonymized, or null. `$lock` locks the row for a write.
+     */
+    public function findActive(Property $property, int $guestId, bool $lock = false): ?Guest
+    {
+        return Guest::query()
+            ->where('property_id', $property->id)
+            ->notMerged()
+            ->whereNull('anonymized_at')
+            ->when($lock, fn (Builder $query) => $query->lockForUpdate())
+            ->find($guestId);
+    }
+
+    /**
      * The first guests whose name, email or phone contains the text, for a picker. Merged and anonymized guests are left out.
      *
      * @return Collection<int, Guest>

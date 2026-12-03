@@ -11,6 +11,7 @@ use App\Data\Portal\PortalSwitcherData;
 use App\Data\Property\PropertySummaryData;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
+use App\Features\AiAssistant;
 use App\Models\CompanyUser;
 use App\Models\Property;
 use App\Models\PropertyGroup;
@@ -31,6 +32,7 @@ use App\Services\Platform\Impersonation;
 use App\Services\Staff\StaffProperties;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Laravel\Pennant\Feature;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -112,8 +114,22 @@ class HandleInertiaRequests extends Middleware
             'propertyGroup' => fn () => $this->currentGroup($request),
             'channelRemovals' => fn () => app(ChannelRemovalProgress::class)->forUser($request->user()),
             'commandShortcuts' => fn () => $this->commandShortcuts($request),
+            'showChatHandovers' => fn () => $this->showChatHandovers($request),
             ...($this->isOnboardingPage($request) ? ['onboarding' => fn () => $this->onboardingProgress($request)] : []),
         ];
+    }
+
+    /**
+     * Whether the navbar shows the Chat handovers button: on a property page, with the AI assistant feature on and
+     * `front-desk.view`, the same rule as the nav item. See docs/35-ai-assistant/03-places-and-routes.md#chat-handovers-inbox.
+     */
+    private function showChatHandovers(Request $request): bool
+    {
+        $property = $request->route('property');
+
+        return $property instanceof Property
+            && $request->user()?->can(PermissionEnum::FrontDeskView->value) === true
+            && Feature::for($property)->active(AiAssistant::class);
     }
 
     /**

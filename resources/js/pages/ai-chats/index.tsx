@@ -1,5 +1,6 @@
 import { Head, router } from '@inertiajs/react';
-import { useCallback } from 'react';
+import { Settings2 } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { aiChatTabs } from '@/components/pms/ai-chats/ai-chat-tabs';
 import { AiThreadSheet } from '@/components/pms/ai-chats/ai-thread-sheet';
 import { AiThreadsTable } from '@/components/pms/ai-chats/ai-threads-table';
@@ -8,11 +9,14 @@ import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
+import { ReportLayoutSheet } from '@/components/pms/reports/report-layout-sheet';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
+import { Button } from '@/components/ui/button';
 import { all, index } from '@/routes/ai-chats';
 
 type Tab = 'handed-over' | 'all';
 type Filters = { place?: string; from?: string; to?: string };
+type Layout = App.Data.Reports.ReportLayoutData;
 
 type Props = {
     tab: Tab;
@@ -21,6 +25,8 @@ type Props = {
     places: EnumOption[];
     handedOverCount: number;
     selectedThread: App.Data.AiAssistant.AiThreadData | null;
+    layout: Layout;
+    canEditLayout: boolean;
 };
 
 export default function AiChatsIndex({
@@ -30,7 +36,10 @@ export default function AiChatsIndex({
     places,
     handedOverCount,
     selectedThread,
+    layout,
+    canEditLayout,
 }: Props) {
+    const [layoutDraft, setLayoutDraft] = useState<Layout | null>(null);
     const visit = useCallback(
         (changes: Filters & { thread?: string | null }, only?: string[]) => {
             const { thread, ...filterChanges } = changes;
@@ -69,6 +78,18 @@ export default function AiChatsIndex({
                 <PageHeader
                     title="Chat handovers"
                     description="Guest chats the AI assistant hands to staff. Contact the guest, then resolve the handover."
+                    actions={
+                        canEditLayout && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setLayoutDraft(layout)}
+                            >
+                                <Settings2 data-icon="inline-start" />
+                                Layout
+                            </Button>
+                        )
+                    }
                 />
 
                 <TabLinks
@@ -101,6 +122,7 @@ export default function AiChatsIndex({
 
                         <AiThreadsTable
                             threads={threads}
+                            layout={layoutDraft ?? layout}
                             handedOver={tab === 'handed-over'}
                             hasFilters={hasFilters}
                             onClearFilters={() =>
@@ -118,6 +140,27 @@ export default function AiChatsIndex({
                 thread={selectedThread}
                 onClose={() => visit({ thread: null }, ['selectedThread'])}
             />
+
+            {layoutDraft && (
+                <ReportLayoutSheet
+                    open
+                    onOpenChange={(next) => {
+                        if (!next) {
+                            setLayoutDraft(null);
+                        }
+                    }}
+                    report="ai-chats"
+                    reportLabel="Chat handovers"
+                    saved={layout}
+                    draft={layoutDraft}
+                    onDraftChange={setLayoutDraft}
+                    orientations={[]}
+                    dates={{}}
+                    onDone={() => setLayoutDraft(null)}
+                    printable={false}
+                    lockedKeys={['guest']}
+                />
+            )}
         </>
     );
 }

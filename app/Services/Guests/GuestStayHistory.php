@@ -108,6 +108,26 @@ class GuestStayHistory
     }
 
     /**
+     * How many stays each of the guests has. Guests with no stay are left out.
+     *
+     * @param  list<int>  $guestIds
+     * @return array<int, int>
+     */
+    public function stayCounts(Property $property, array $guestIds): array
+    {
+        return DB::table('unit_guests')
+            ->join('reservation_units as stay_units', 'stay_units.id', '=', 'unit_guests.reservation_unit_id')
+            ->where('stay_units.property_id', $property->id)
+            ->whereIn('stay_units.status', self::stayStatuses())
+            ->whereIn('unit_guests.guest_id', $guestIds)
+            ->groupBy('unit_guests.guest_id')
+            ->selectRaw('unit_guests.guest_id, COUNT(*) AS stays')
+            ->pluck('stays', 'guest_id')
+            ->map(fn (mixed $stays): int => (int) $stays)
+            ->all();
+    }
+
+    /**
      * One row per guest of the property with stays: `guest_id`, `stays`, `stays_last_year`, `nights`, `day_uses`,
      * `spend`, `last_visit` (latest checked-out departure), `latest_departure` (any stay, for sorting) and `in_house`.
      * The guest list joins it to its page query.

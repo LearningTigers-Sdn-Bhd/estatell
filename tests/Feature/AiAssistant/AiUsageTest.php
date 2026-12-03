@@ -202,6 +202,20 @@ test('message text and handover summaries older than 90 days are purged, and the
         ->and($turn->fresh())->not->toBeNull();
 });
 
+test('chat API guest names and phones are purged 90 days after the last message', function () {
+    $old = AiThread::factory()->create(['last_message_at' => now()->subDays(91), 'guest_name' => 'Aisha', 'guest_phone' => '+60123456789']);
+    $phoneOnly = AiThread::factory()->create(['last_message_at' => now()->subDays(91), 'guest_phone' => '+60198881234']);
+    $recent = AiThread::factory()->create(['last_message_at' => now()->subDays(89), 'guest_name' => 'John', 'guest_phone' => '+60191112222']);
+
+    app(PurgeAiMessageText::class)();
+
+    expect($old->fresh()->guest_name)->toBeNull()
+        ->and($old->fresh()->guest_phone)->toBeNull()
+        ->and($phoneOnly->fresh()->guest_phone)->toBeNull()
+        ->and($recent->fresh()->guest_name)->toBe('John')
+        ->and($recent->fresh()->guest_phone)->toBe('+60191112222');
+});
+
 test('open threads with no message for 7 days close, and handed-over threads wait for staff', function () {
     $quiet = AiThread::factory()->create(['last_message_at' => now()->subDays(7)]);
     $active = AiThread::factory()->create(['last_message_at' => now()->subDays(6)]);

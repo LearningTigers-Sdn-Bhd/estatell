@@ -2,7 +2,10 @@
 
 namespace App\Data\AiAssistant;
 
+use App\Enums\AiThreadStatus;
+use App\Enums\PermissionEnum;
 use App\Models\AiThread;
+use App\Models\User;
 use Spatie\LaravelData\Data;
 
 /**
@@ -26,14 +29,14 @@ class AiThreadData extends Data
     /**
      * @param  list<array<string, mixed>>  $messages
      */
-    public static function fromModel(AiThread $thread, array $messages, bool $canResolve, bool $canClose): self
+    public static function fromModel(AiThread $thread, array $messages, User $viewer): self
     {
         return new self(
             row: AiThreadRowData::fromModel($thread),
             resolvedAt: $thread->resolved_at?->toIso8601String(),
             resolvedByName: $thread->resolvedBy?->name,
-            canResolve: $canResolve,
-            canClose: $canClose,
+            canResolve: $thread->status === AiThreadStatus::Escalated,
+            canClose: $thread->status !== AiThreadStatus::Closed && $viewer->can(PermissionEnum::AiChatsClose->value),
             messages: $messages,
         );
     }
