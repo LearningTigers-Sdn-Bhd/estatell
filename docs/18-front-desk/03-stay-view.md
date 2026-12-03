@@ -143,7 +143,7 @@ A property that sells both rooms and beds gets two rows, so a full dorm does not
 | One row     | All, when only one kind is sold | Available / Occupancy       |
 
 - **Position.** Top keeps the rows under the dates. Bottom (the default) keeps them above the bottom edge. They never show in both places. At the top, they sit above the pinned rate row.
-- **Cell.** Normal: a bar, then percent and free / total on one line (`21% · 30/38`), 40 px a row. Compact: only the percent, 28 px a row, with the counts on hover. Group mode: percent over free / total.
+- **Cell.** Normal: a bar, then percent and free / total on one line (`21% (30/38)`), 40 px a row. Compact: only the percent, 28 px a row, with the counts on hover. Group mode: percent over free / total.
 - **Occupancy** is occupied ÷ (total − blocked). A night with no room yet counts as sold in the row of its room type.
 - The counts follow the filters. The property's rooms decide which rows there are, so a filter that hides every dorm keeps the Shared row and shows "–".
 - A dorm sold to one group counts as Shared, because its beds are sold.

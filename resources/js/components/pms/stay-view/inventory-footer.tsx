@@ -184,8 +184,8 @@ function InventoryKindCell({
                     <span className="font-semibold">{day.occupancy}%</span>
                     {style === 'line' ? (
                         <span className="text-grid-muted-foreground">
-                            {' · '}
-                            {free}
+                            {' '}
+                            ({free})
                         </span>
                     ) : (
                         <span className="sr-only">, {free} available</span>
