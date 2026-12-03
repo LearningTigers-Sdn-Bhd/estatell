@@ -14,6 +14,7 @@ use App\Models\RoomRevenuePolicy;
 use App\Models\TermsDocument;
 use App\Models\User;
 use App\Services\Reservations\ConfirmationLetterSheet;
+use App\Services\Reservations\ReservationActivityLog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -132,6 +133,24 @@ test('reset drops the edit, so the template prints again, and a second reset is 
         ->and(clDocument($setup)->textBefore)->toContain('Template for Tan Wei Ming.');
 
     $this->actingAs($setup['user'])->delete($url)->assertInertiaFlash('toast.type', 'error');
+});
+
+test('the first edit in a language and a reset are logged, later saves and a refused reset are not', function () {
+    $setup = clSetup();
+    clUnit($setup['reservation']);
+    $url = route('reservations.confirmation-letter.destroy', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id, 'locale' => 'en']);
+
+    cleSave($setup);
+    cleSave($setup, ['body' => 'Second try.']);
+    $this->actingAs($setup['user'])->delete($url);
+    $this->actingAs($setup['user'])->delete($url);
+
+    $texts = collect(app(ReservationActivityLog::class)->paginate($setup['reservation']->fresh())->items())->pluck('text');
+
+    expect($texts->filter(fn (string $text): bool => str_starts_with($text, 'Confirmation letter'))->values()->all())->toBe([
+        'Confirmation letter reset to its template (English)',
+        'Confirmation letter edited (English)',
+    ]);
 });
 
 test('an unknown placeholder or a tick box line is refused without saving', function (string $body) {

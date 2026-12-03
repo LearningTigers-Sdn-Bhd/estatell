@@ -4,7 +4,7 @@ version: 1
 
 Dear {{guest_name}},
 
-Thank you for choosing {{property_name}}. We are pleased to confirm your booking {{reference}}, from {{arrival_date}} to {{departure_date}} ({{nights}} nights).
+Thank you for choosing {{property_name}}. We are pleased to confirm your booking {{reference}}, from {{arrival_date}} to {{departure_date}}.
 
 {{booking_details}}
 

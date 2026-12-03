@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\BookingSummaryTitle;
+use App\Enums\ConfirmationLetterTitle;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\DocumentDetailLevel;
 use App\Models\Property;
@@ -54,6 +55,20 @@ test('the migration copies the switches the booking summary shared with the invo
         ->and(Schema::hasColumn('print_settings', 'show_cancellation_policy'))->toBeFalse();
 });
 
+test('the default title migration keeps the booking summary title of existing properties', function () {
+    $existing = Property::factory()->create();
+    $migration = require database_path('migrations/2026_12_03_120000_change_the_default_document_titles.php');
+    $migration->down();
+    $existing->bookingSummarySetting()->update(['title' => 'booking_summary']);
+    $existing->confirmationLetterSetting()->update(['title' => 'booking_confirmation']);
+
+    $migration->up();
+
+    expect($existing->bookingSummarySetting()->sole()->title)->toBe(BookingSummaryTitle::BookingSummary)
+        ->and($existing->confirmationLetterSetting()->sole()->title)->toBe(ConfirmationLetterTitle::ConfirmationLetter)
+        ->and(Property::factory()->create()->bookingSummarySetting->title)->toBe(BookingSummaryTitle::ProformaInvoice);
+});
+
 test('the detail level migration keeps every booking summary as it printed', function () {
     $nightly = Property::factory()->create();
     $merged = Property::factory()->create();
@@ -98,13 +113,13 @@ test('each tab saves only its own switches and the change logs the changed field
 test('staff pick the title from the fixed list', function () {
     [$owner, $property] = printingProperty();
 
-    expect($property->bookingSummarySetting->refresh()->title)->toBe(BookingSummaryTitle::BookingSummary);
+    expect($property->bookingSummarySetting->refresh()->title)->toBe(BookingSummaryTitle::ProformaInvoice);
 
     $this->actingAs($owner)
-        ->put(printSettingsUrl($property, 'booking-summary'), ['title' => 'proforma_invoice', 'show_cancellation_policy' => true, 'show_payment_details' => true])
+        ->put(printSettingsUrl($property, 'booking-summary'), ['title' => 'booking_summary', 'show_cancellation_policy' => true, 'show_payment_details' => true])
         ->assertSessionHasNoErrors();
 
-    expect($property->bookingSummarySetting->refresh()->title)->toBe(BookingSummaryTitle::ProformaInvoice)
+    expect($property->bookingSummarySetting->refresh()->title)->toBe(BookingSummaryTitle::BookingSummary)
         ->and(Activity::query()->where('event', 'booking_summary_settings.updated')->sole()->properties['changed'])->toBe(['title']);
 
     $this->actingAs($owner)
@@ -150,9 +165,9 @@ test('both tabs send the switches, the print look, the bank accounts and the men
             ->where('tab', $tab)
             ->where('settings.showAmountInWords', true)
             ->where('settings.showPaymentDetails', true)
-            ->where('settings.title', 'booking_summary')
+            ->where('settings.title', 'proforma_invoice')
             ->where('settings.showBillToAddress', true)
-            ->where('titles.1', ['value' => 'proforma_invoice', 'label' => 'Proforma invoice', 'description' => 'For companies and agents that pay before arrival.'])
+            ->where('titles.0', ['value' => 'proforma_invoice', 'label' => 'Proforma invoice', 'description' => 'The default. For guests, companies and agents that pay before arrival.'])
             ->where('print.tableStyle', 'shaded')
             ->where('print.bankDetails', 'Maybank 5141')
             ->where('bankAccounts', ['Maybank · Seaview Hospitality Sdn Bhd · 5123 4567 8901'])

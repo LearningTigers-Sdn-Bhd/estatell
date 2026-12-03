@@ -10,15 +10,15 @@ use Illuminate\Support\Str;
  */
 enum BookingSummaryTitle: string
 {
-    case BookingSummary = 'booking_summary';
     case ProformaInvoice = 'proforma_invoice';
+    case BookingSummary = 'booking_summary';
     case ReservationSummary = 'reservation_summary';
 
     public function label(): string
     {
         return match ($this) {
-            self::BookingSummary => __('Booking summary'),
             self::ProformaInvoice => __('Proforma invoice'),
+            self::BookingSummary => __('Booking summary'),
             self::ReservationSummary => __('Reservation summary'),
         };
     }
@@ -26,8 +26,8 @@ enum BookingSummaryTitle: string
     public function description(): string
     {
         return match ($this) {
-            self::BookingSummary => __('The default. Plain for guests and agents.'),
-            self::ProformaInvoice => __('For companies and agents that pay before arrival.'),
+            self::ProformaInvoice => __('The default. For guests, companies and agents that pay before arrival.'),
+            self::BookingSummary => __('Plain for guests and agents.'),
             self::ReservationSummary => __('For hotels that call bookings reservations.'),
         };
     }

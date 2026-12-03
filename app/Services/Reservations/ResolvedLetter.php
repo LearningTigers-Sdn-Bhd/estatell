@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
  * The confirmation letter of one reservation: the live units it confirms, the letter text in the chosen language,
  * and every language it can print in, the chosen one first. The text is the booking's own edit when it has one in that
  * language, else the latest published version. `body` is null when there is neither (the letter then prints the Your
- * booking details only), or when only the languages were asked for.
+ * booking details only).
  */
 final readonly class ResolvedLetter
 {

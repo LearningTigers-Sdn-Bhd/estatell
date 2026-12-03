@@ -54,7 +54,7 @@ registration_cards    id, property_id, unit_guest_id, number, status (Registrati
 
 ## Routes
 
-Routes are in `routes/registration.php`. All need `registration-card.sign`, except void.
+Routes are in `routes/registration.php`. All need `registration-card.sign`, except void. The staff card sheet is on the reservation page, so staff also need `reservations.view` to open it. The default Manager and Front desk roles have both; a custom role needs both.
 
 | Method and URL                           | Name                  | Does                                                                                        |
 | ---------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------- |

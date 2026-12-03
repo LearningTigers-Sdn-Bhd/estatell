@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * The confirmation letter's title and its blocks: which show, in what order. Every property gets the defaults.
+     * The confirmation letter's title and its blocks: which show, in what order. Every property gets the defaults,
+     * and its default letter when it has a type.
      * See docs/12-reservations/17-confirmation-letter.md#data-model.
      */
     public function up(): void
@@ -44,7 +45,7 @@ return new class extends Migration
     }
 
     /**
-     * Reverse the migrations.
+     * Reverse the migrations. The letters stay, as documents of their own kind.
      */
     public function down(): void
     {

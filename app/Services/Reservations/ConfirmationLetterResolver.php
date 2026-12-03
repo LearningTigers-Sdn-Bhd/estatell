@@ -42,26 +42,12 @@ class ConfirmationLetterResolver
     }
 
     /**
-     * The languages the reservation page offers in its menu, the one the letter would print in first. Null when no unit
-     * is live; empty when the property has no published letter.
-     *
-     * @param  Collection<int, ReservationUnit>  $units  every unit of the reservation, with its room type
-     * @return list<Locale>|null
-     */
-    public function locales(Property $property, Reservation $reservation, Collection $units): ?array
-    {
-        $live = $units->filter(fn (ReservationUnit $unit): bool => $unit->status->holdsInventory())->values();
-
-        return $live->isEmpty() ? null : $this->pick($property, $reservation, $live, null, withText: false)->locales;
-    }
-
-    /**
      * The template letter's languages and the languages the booking has its own edit in, together. The booking's edit
      * wins over the template in its language.
      *
      * @param  Collection<int, ReservationUnit>  $units  the live units
      */
-    private function pick(Property $property, Reservation $reservation, Collection $units, ?Locale $requested, bool $withText = true): ResolvedLetter
+    private function pick(Property $property, Reservation $reservation, Collection $units, ?Locale $requested): ResolvedLetter
     {
         $reservation->loadMissing('booker');
         $preferences = [$requested, $reservation->booker?->preferred_locale, $property->settings?->default_locale];
@@ -92,7 +78,6 @@ class ConfirmationLetterResolver
         $locale = $this->firstAvailable($offered, $preferences);
         $edit = $edits->get($locale->value);
         $body = match (true) {
-            ! $withText => null,
             $edit !== null => $edit->body,
             default => $template?->versions()->forLocale($locale)->orderByDesc('version')->first()?->body,
         };

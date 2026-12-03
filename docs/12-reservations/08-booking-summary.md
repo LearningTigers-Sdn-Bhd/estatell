@@ -10,14 +10,14 @@ It is not a tax invoice. The tax invoice of a stay is the [folio invoice](../13-
 
 ## Decisions
 
-| Decision    | Rule                                                                                                                                                                                                                                                                                  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Number      | None. The reservation `reference` identifies it, with "As at {date}, {time}" in the property time zone. Each print shows the current state, so a number of its own would either change on every print or stay the same while the content changes. A binding quote is a later feature. |
-| Stored      | Nothing. No table, no snapshot, no activity log. The route is a read-only GET, like the [voucher](../13-folio/05-folio-page.md#print-voucher).                                                                                                                                        |
-| Title       | Chosen per property on [Settings › Booking summary](#settings): "Booking summary" (default), "Proforma invoice" or "Reservation summary". "Not a tax invoice" always prints under it. Free text is not offered, so the document can never be titled "Invoice" or "Tax invoice".       |
-| Permission  | `reservations.view`. It shows nothing the reservation page does not. No new permission.                                                                                                                                                                                               |
-| Scope       | The whole reservation: every unit, every folio that is not Voided. A group prints as one document.                                                                                                                                                                                    |
-| Server-made | `BookingSummary` (service, `app/Services/Reservations/`) returns one readonly `BookingSummaryDocument` with every figure. The view only prints. See [How the rows are built](#how-the-rows-are-built).                                                                                |
+| Decision    | Rule                                                                                                                                                                                                                                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Number      | None. The reservation `reference` identifies it, with "As at {date}, {time}" in the property time zone. Each print shows the current state, so a number of its own would either change on every print or stay the same while the content changes. A binding quote is a later feature.                                                                        |
+| Stored      | Nothing. No table, no snapshot, no activity log. The route is a read-only GET, like the [voucher](../13-folio/05-folio-page.md#print-voucher).                                                                                                                                                                                                               |
+| Title       | Chosen per property on [Settings › Booking summary](#settings): "Proforma invoice" (default for new properties; properties from before 2026-12-03 keep "Booking summary"), "Booking summary" or "Reservation summary". "Not a tax invoice" always prints under it. Free text is not offered, so the document can never be titled "Invoice" or "Tax invoice". |
+| Permission  | `reservations.view`. It shows nothing the reservation page does not. No new permission.                                                                                                                                                                                                                                                                      |
+| Scope       | The whole reservation: every unit, every folio that is not Voided. A group prints as one document.                                                                                                                                                                                                                                                           |
+| Server-made | `BookingSummary` (service, `app/Services/Reservations/`) returns one readonly `BookingSummaryDocument` with every figure. The view only prints. See [How the rows are built](#how-the-rows-are-built).                                                                                                                                                       |
 
 ## Content
 
@@ -196,7 +196,7 @@ Planned on 2026-12-02 (branch `feat/document-settings`). **Booking summary** is 
 ```
 booking_summary_settings      one row per property
   id, property_id (unique FK)
-  title                     BookingSummaryTitle, default booking_summary
+  title                     BookingSummaryTitle, default proforma_invoice
   detail_level              DocumentDetailLevel, default standard
   show_unit_on_lines        bool, default true
   tax_breakdown             bool, default true
@@ -234,11 +234,11 @@ The grouper reads a `DocumentLineOptions` (unit on lines, nightly breakdown, tax
 
 ## Route and entry
 
-| Item  | Value                                                                                                                                                                                                                                                                                  |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Route | `GET /p/{code}/reservations/{reservation}/booking-summary` (`reservations.booking-summary`, `BookingSummaryController`), `?prices=0` for the print without prices (only for a reservation with a company; otherwise ignored)                                                           |
-| PDF   | Streams inline as `{title}-{reference}.pdf` (for example `booking-summary-WA1-0142.pdf`) through `PrintedPdf`, view `resources/views/pdf/booking-summary.blade.php`                                                                                                                    |
-| Menu  | **⋯ More** on the reservation page: **Print {title}** ("Print booking summary" by default), plus **Print without prices** when the reservation has a company. Both open the PDF in a new tab. Shown on closed reservations too, and to a user who can view but not manage reservations |
+| Item  | Value                                                                                                                                                                                                                                                                                   |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Route | `GET /p/{code}/reservations/{reservation}/booking-summary` (`reservations.booking-summary`, `BookingSummaryController`), `?prices=0` for the print without prices (only for a reservation with a company; otherwise ignored)                                                            |
+| PDF   | Streams inline as `{title}-{reference}.pdf` (for example `proforma-invoice-WA1-0142.pdf`) through `PrintedPdf`, view `resources/views/pdf/booking-summary.blade.php`                                                                                                                    |
+| Menu  | **⋯ More** on the reservation page: **Print {title}** ("Print proforma invoice" by default), plus **Print without prices** when the reservation has a company. Both open the PDF in a new tab. Shown on closed reservations too, and to a user who can view but not manage reservations |
 
 ## Tests
 

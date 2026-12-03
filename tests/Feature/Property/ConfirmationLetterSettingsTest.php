@@ -4,6 +4,8 @@ use App\Actions\Reservations\SeedConfirmationLetterLayout;
 use App\Enums\ConfirmationLetterBlock;
 use App\Enums\ConfirmationLetterTitle;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\PropertyType;
+use App\Enums\TermsDocumentKind;
 use App\Models\Property;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -19,7 +21,7 @@ require_once __DIR__.'/../Support/PrintingSetup.php';
  * @param  list<string>|null  $order
  * @return array<string, mixed>
  */
-function letterLayoutPayload(Property $property, array $visible = [], ?array $order = null, string $title = 'booking_confirmation'): array
+function letterLayoutPayload(Property $property, array $visible = [], ?array $order = null, string $title = 'confirmation_letter'): array
 {
     $rows = $property->confirmationLetterBlocks()->orderBy('position')->get();
 
@@ -34,7 +36,7 @@ test('new properties get the letter title and all thirteen blocks in their defau
     [, $property] = printingProperty();
     $rows = $property->confirmationLetterBlocks()->orderBy('position')->get();
 
-    expect($property->confirmationLetterSetting->title)->toBe(ConfirmationLetterTitle::BookingConfirmation)
+    expect($property->confirmationLetterSetting->title)->toBe(ConfirmationLetterTitle::ConfirmationLetter)
         ->and($rows->pluck('block')->all())->toBe(ConfirmationLetterBlock::cases())
         ->and($rows->mapWithKeys(fn ($row): array => [$row->block->value => $row->visible])->filter(fn (bool $visible): bool => ! $visible)->keys()->all())
         ->toBe(['rate_plan', 'balance_due', 'payment_details']);
@@ -53,6 +55,23 @@ test('seeding the layout again keeps the saved rows and adds a missing block at 
         ->and($rows->last()->block)->toBe(ConfirmationLetterBlock::PaymentDetails)
         ->and($rows->firstWhere('block', ConfirmationLetterBlock::Rooms)->visible)->toBeFalse()
         ->and($property->confirmationLetterSetting()->count())->toBe(1);
+});
+
+test('the migrations give an existing property its letter settings, blocks and default letter', function () {
+    $property = Property::factory()->create(['type' => PropertyType::Resort, 'country_code' => 'MY']);
+    $letters = fn () => $property->termsDocuments()->ofKind(TermsDocumentKind::ConfirmationLetter);
+    $room = require database_path('migrations/2026_12_02_231805_add_letter_document_to_room_types_table.php');
+    $settings = require database_path('migrations/2026_12_02_233021_create_confirmation_letter_settings_tables.php');
+    $settings->down();
+    $room->down();
+
+    $room->up();
+    $settings->up();
+
+    expect($property->confirmationLetterSetting()->count())->toBe(1)
+        ->and($property->confirmationLetterBlocks()->count())->toBe(13)
+        ->and($letters()->where('is_default', true)->count())->toBe(1)
+        ->and($letters()->sole()->versions()->count())->toBeGreaterThan(0);
 });
 
 test('the back-fill puts Main guest right after Rooms, shown, and keeps the saved order', function () {
@@ -82,7 +101,7 @@ test('the layout tab sends the title, the blocks in order and the sidebar item',
         ->get(printSettingsUrl($property, 'confirmation-letter'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/confirmation-letter/layout')
-            ->where('title', 'booking_confirmation')
+            ->where('title', 'confirmation_letter')
             ->has('titles', 3)
             ->has('blocks', 13)
             ->where('blocks.1.block', 'stay_dates')
@@ -127,7 +146,7 @@ test('saving refuses a hidden Stay dates, a block out of its section and a block
         ->assertInertiaFlash('toast.type', 'error');
 
     expect($property->confirmationLetterBlocks()->orderBy('position')->pluck('visible', 'block')->all())->toBe($before)
-        ->and($property->confirmationLetterSetting->refresh()->title)->toBe(ConfirmationLetterTitle::BookingConfirmation)
+        ->and($property->confirmationLetterSetting->refresh()->title)->toBe(ConfirmationLetterTitle::ConfirmationLetter)
         ->and(Activity::query()->where('event', 'confirmation_letter_layout.updated')->count())->toBe(0);
 })->with([
     'stay dates hidden' => [['stay_dates' => false], null],

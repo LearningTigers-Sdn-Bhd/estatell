@@ -18,6 +18,7 @@ use App\Models\UnitGuest;
 use App\Models\User;
 use App\Services\Reservations\BookingSummary;
 use App\Services\Reservations\ConfirmationLetterResolver;
+use App\Services\Reservations\ConfirmationLetterSheet;
 use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/../Support/ConfirmationLetterSetup.php';
@@ -38,8 +39,8 @@ test('the letter prints the default blocks in order with the booking summary mon
 
     $document = clDocument($setup);
 
-    expect($document->title)->toBe('Booking confirmation')
-        ->and($document->fileName)->toBe('booking-confirmation-'.$setup['reservation']->reference.'.pdf')
+    expect($document->title)->toBe('Confirmation letter')
+        ->and($document->fileName)->toBe('confirmation-letter-'.$setup['reservation']->reference.'.pdf')
         ->and($document->recipient)->toBe(['Tan Wei Ming', '12 Jalan Bunga', 'Malaysia'])
         ->and(array_keys(clRows($document)))->toBe(['Arrival', 'Departure', 'Length of stay', 'Rooms', 'Included', 'Your ref', 'Total', 'Deposit paid'])
         ->and(clRows($document)['Arrival'])->toBe(['Saturday, 10 October 2026, from 15:00'])
@@ -151,6 +152,18 @@ test('the booking details line places the box, and without it the box follows th
         ->and($document->textAfter)->toBe('');
 });
 
+test('the letter text prints a guest name as typed, and the times like the booking details', function () {
+    $setup = clSetup();
+    clUnit($setup['reservation'], 1);
+    $setup['reservation']->booker->forceFill(['full_name' => '*Tan* [Wei](https://example.com) www.example.com'])->save();
+    clPublish($setup['letter'], 'Dear {{guest_name}}, check in from {{check_in_time}}, check out by {{check_out_time}}.');
+
+    expect(clDocument($setup)->textBefore)
+        ->toContain('Dear *Tan* [Wei](https://example.com) www.example.com, check in from 15:00, check out by 12:00.')
+        ->not->toContain('<a ')
+        ->not->toContain('<em>');
+});
+
 test('a room type letter wins when every live unit shares it, and mixed room types use the default', function () {
     $setup = clSetup();
     $unit = clUnit($setup['reservation'], 1);
@@ -196,10 +209,10 @@ test('the PDF prints in the chosen language and puts the app locale back', funct
 
     $response = $this->actingAs($setup['user'])->get(clUrl($setup, ['locale' => 'ms']))->assertOk()->assertHeader('content-type', 'application/pdf');
 
-    expect($response->headers->get('content-disposition'))->toContain('inline')->toContain('pengesahan-tempahan-'.$setup['reservation']->reference.'.pdf')
+    expect($response->headers->get('content-disposition'))->toContain('inline')->toContain('surat-pengesahan-'.$setup['reservation']->reference.'.pdf')
         ->and(app()->getLocale())->toBe('en');
 
-    $this->get(clUrl($setup))->assertOk()->assertHeader('content-disposition', 'inline; filename="booking-confirmation-'.$setup['reservation']->reference.'.pdf"');
+    $this->get(clUrl($setup))->assertOk()->assertHeader('content-disposition', 'inline; filename="confirmation-letter-'.$setup['reservation']->reference.'.pdf"');
 });
 
 test('a reservation with no live unit has no letter and no menu item', function () {
@@ -208,19 +221,21 @@ test('a reservation with no live unit has no letter and no menu item', function 
 
     $this->actingAs($setup['user'])->get(clUrl($setup))->assertNotFound();
     $this->get(route('reservations.show', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))
-        ->assertInertia(fn (Assert $page) => $page->where('confirmationLetterLanguages', null));
+        ->assertInertia(fn (Assert $page) => $page->where('canPrintConfirmationLetter', false));
 });
 
-test('the reservation page offers the letter languages, the resolved one first', function () {
+test('the reservation page offers the letter, with the resolved language first in the sheet', function () {
     $setup = clSetup();
     clUnit($setup['reservation'], 1);
     $setup['reservation']->booker->forceFill(['preferred_locale' => Locale::Malay])->save();
 
     $this->actingAs($setup['user'])
         ->get(route('reservations.show', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('confirmationLetterLanguages.0.value', 'ms')
-            ->where('confirmationLetterLanguages.1.value', 'en'));
+        ->assertInertia(fn (Assert $page) => $page->where('canPrintConfirmationLetter', true));
+
+    $sheet = app(ConfirmationLetterSheet::class)->for($setup['property']->fresh(), $setup['reservation']->fresh(), null, true, true);
+
+    expect(array_column($sheet->locales, 'value'))->toBe(['ms', 'en']);
 });
 
 test('a user without reservations.view gets a 403 and another property\'s reservation a 404', function () {
@@ -239,6 +254,6 @@ test('the settings sample PDF prints with the property layout and needs settings
     $frontDesk = User::factory()->withRole(DefaultRoleEnum::FrontDesk)->create(['property_id' => $setup['property']->id]);
     $url = route('settings.confirmation-letter.sample', [$setup['property']->code, 'locale' => 'ms']);
 
-    $this->actingAs($setup['user'])->get($url)->assertOk()->assertHeader('content-disposition', 'inline; filename="pengesahan-tempahan-WA1-0142.pdf"');
+    $this->actingAs($setup['user'])->get($url)->assertOk()->assertHeader('content-disposition', 'inline; filename="surat-pengesahan-WA1-0142.pdf"');
     $this->actingAs($frontDesk)->get($url)->assertForbidden();
 });

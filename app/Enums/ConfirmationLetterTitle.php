@@ -9,15 +9,15 @@ use Illuminate\Support\Str;
  */
 enum ConfirmationLetterTitle: string
 {
-    case BookingConfirmation = 'booking_confirmation';
     case ConfirmationLetter = 'confirmation_letter';
+    case BookingConfirmation = 'booking_confirmation';
     case ReservationConfirmation = 'reservation_confirmation';
 
     public function label(): string
     {
         return match ($this) {
-            self::BookingConfirmation => __('Booking confirmation'),
             self::ConfirmationLetter => __('Confirmation letter'),
+            self::BookingConfirmation => __('Booking confirmation'),
             self::ReservationConfirmation => __('Reservation confirmation'),
         };
     }
@@ -25,13 +25,13 @@ enum ConfirmationLetterTitle: string
     public function description(): string
     {
         return match ($this) {
-            self::BookingConfirmation => __('The default. Plain for every guest.'),
-            self::ConfirmationLetter => __('For hotels that send a formal letter.'),
+            self::ConfirmationLetter => __('The default. A formal letter for every guest.'),
+            self::BookingConfirmation => __('Plain for every guest.'),
             self::ReservationConfirmation => __('For hotels that call bookings reservations.'),
         };
     }
 
-    /** The PDF file name: "booking-confirmation-WA1-0142.pdf". */
+    /** The PDF file name: "confirmation-letter-WA1-0142.pdf". */
     public function fileName(string $reference): string
     {
         return Str::slug($this->label()).'-'.$reference.'.pdf';

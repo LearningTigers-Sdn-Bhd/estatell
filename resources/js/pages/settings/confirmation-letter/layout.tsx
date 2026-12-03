@@ -88,7 +88,7 @@ export default function ConfirmationLetterLayout({
     const units = toUnits(form.value.blocks);
     const titleLabel =
         titles.find((option) => option.value === form.value.title)?.label ??
-        'Booking confirmation';
+        'Confirmation letter';
 
     const setVisible = (name: Block['block'], visible: boolean) =>
         form.change({

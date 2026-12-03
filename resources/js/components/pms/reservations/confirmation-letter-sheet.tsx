@@ -50,7 +50,7 @@ type Props = {
 };
 
 /** A save keeps the letter prop: the sheet's own copy is the truth while it is open. */
-const SAVE_ONLY = ['confirmationLetterLanguages'];
+const SAVE_ONLY = ['canPrintConfirmationLetter'];
 
 const TYPING_DELAY = 600;
 

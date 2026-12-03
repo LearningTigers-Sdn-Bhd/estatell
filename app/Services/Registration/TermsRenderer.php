@@ -26,18 +26,20 @@ class TermsRenderer
     private const ITEM_PATTERN = '/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]+(.+?)[ \t]*$/m';
 
     /**
-     * The values the placeholders take for a property. Needs the property settings.
+     * The values the placeholders take for a property. Needs the property settings. A letter prints 24-hour times, like
+     * its booking details.
      *
      * @return array<string, string> keyed by `TermsPlaceholder` value
      */
-    public function valuesFor(Property $property): array
+    public function valuesFor(Property $property, TermsDocumentKind $kind = TermsDocumentKind::RegistrationTerms): array
     {
         $settings = $property->settings;
+        $timeFormat = $kind === TermsDocumentKind::ConfirmationLetter ? 'H:i' : 'g:i A';
 
         return [
             TermsPlaceholder::PropertyName->value => $property->name,
-            TermsPlaceholder::CheckInTime->value => $settings === null ? '' : $this->time($settings->check_in_time),
-            TermsPlaceholder::CheckOutTime->value => $settings === null ? '' : $this->time($settings->check_out_time),
+            TermsPlaceholder::CheckInTime->value => $settings === null ? '' : Carbon::parse($settings->check_in_time)->format($timeFormat),
+            TermsPlaceholder::CheckOutTime->value => $settings === null ? '' : Carbon::parse($settings->check_out_time)->format($timeFormat),
             TermsPlaceholder::SecurityDeposit->value => $settings === null ? '' : "{$settings->currency->getCurrencyCode()} {$settings->security_deposit_amount}",
             TermsPlaceholder::TourismTaxRate->value => $settings === null ? '' : $this->tourismTax($property, $settings->currency->getCurrencyCode()),
         ];
@@ -51,7 +53,7 @@ class TermsRenderer
      */
     public function previewValuesFor(Property $property, TermsDocumentKind $kind, Locale $locale): array
     {
-        $values = $this->valuesFor($property);
+        $values = $this->valuesFor($property, $kind);
 
         if ($kind !== TermsDocumentKind::ConfirmationLetter) {
             return $values;
@@ -202,11 +204,6 @@ class TermsRenderer
             fn (array $match): string => $values[$match[1]] ?? $match[0],
             $body,
         ) ?? $body;
-    }
-
-    private function time(string $time): string
-    {
-        return Carbon::parse($time)->format('g:i A');
     }
 
     private function tourismTax(Property $property, string $currency): string

@@ -75,7 +75,7 @@ export function ReservationActions({
     units,
     taxWaiverOptions,
     bookingSummaryTitle,
-    confirmationLetterLanguages,
+    canPrintConfirmationLetter,
     confirmationLetter,
 }: {
     canManage: boolean;
@@ -111,8 +111,8 @@ export function ReservationActions({
     taxWaiverOptions?: App.Data.Reservations.UnitTaxWaiverFormData | null;
     /** The property's name for the booking summary, for example "Proforma invoice". */
     bookingSummaryTitle: string;
-    /** The confirmation letter's languages, the one it prints in first. Null hides the item: no unit is live. */
-    confirmationLetterLanguages: EnumOption[] | null;
+    /** False when no unit is live, which hides the item. */
+    canPrintConfirmationLetter: boolean;
     confirmationLetter?: App.Data.Reservations.ConfirmationLetterSheetData | null;
 }) {
     const [addingUnit, setAddingUnit] = useState(false);
@@ -292,7 +292,7 @@ export function ReservationActions({
                             Print without prices
                         </DropdownMenuItem>
                     )}
-                    {confirmationLetterLanguages !== null && (
+                    {canPrintConfirmationLetter && (
                         <DropdownMenuItem
                             onClick={() => setPrintingLetter(true)}
                         >
@@ -333,7 +333,7 @@ export function ReservationActions({
                 </DropdownMenuContent>
             </DropdownMenu>
 
-            {confirmationLetterLanguages !== null && (
+            {canPrintConfirmationLetter && (
                 <ConfirmationLetterSheet
                     open={printingLetter}
                     onOpenChange={setPrintingLetter}

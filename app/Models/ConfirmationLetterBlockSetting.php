@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Whether one confirmation letter block shows for a property, and where. Every property has all 12.
+ * Whether one confirmation letter block shows for a property, and where. Every property has all 13.
  *
  * @property int $id
  * @property int $property_id

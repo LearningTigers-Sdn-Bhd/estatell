@@ -581,7 +581,7 @@ test('the PDF streams inline under the reservation reference', function () {
 
     $response = $this->actingAs($setup['user'])->get($url)->assertOk()->assertHeader('content-type', 'application/pdf');
 
-    expect($response->headers->get('content-disposition'))->toContain('inline')->toContain('booking-summary-'.$setup['reservation']->reference.'.pdf');
+    expect($response->headers->get('content-disposition'))->toContain('inline')->toContain('proforma-invoice-'.$setup['reservation']->reference.'.pdf');
 });
 
 test('the chosen title prints with "Not a tax invoice", names the file and the print menu', function () {

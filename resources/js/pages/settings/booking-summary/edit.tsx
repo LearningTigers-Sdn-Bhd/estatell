@@ -166,7 +166,7 @@ export default function BookingSummarySettings({
         form.change({ ...form.value, [key]: checked });
     const titleLabel =
         titles.find((option) => option.value === form.value.title)?.label ??
-        'Booking summary';
+        'Proforma invoice';
     const isSummary = form.value.detailLevel === 'summary';
     const detailSwitches = lineSwitches.map((option) =>
         option.key === 'showUnitOnLines' && isSummary

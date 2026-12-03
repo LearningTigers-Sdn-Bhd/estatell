@@ -62,7 +62,7 @@ class ConfirmationLetterController extends Controller
     {
         $locale = Locale::from($request->validate(['locale' => ['required', Rule::enum(Locale::class)]])['locale']);
 
-        Inertia::flash('toast', $resetReservationConfirmationLetter($reservation, $locale)
+        Inertia::flash('toast', $resetReservationConfirmationLetter($reservation, $locale, $request->user())
             ? ['type' => 'success', 'message' => __('The letter is back to its template.')]
             : ['type' => 'error', 'message' => __('The letter already follows its template.')]);
 

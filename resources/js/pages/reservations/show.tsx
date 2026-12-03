@@ -72,8 +72,8 @@ type Props = {
     money: App.Data.Reservations.ReservationMoneyData;
     /** The property's name for the booking summary, for example "Proforma invoice". */
     bookingSummaryTitle: string;
-    /** The confirmation letter's languages, the one it prints in first. Null when no unit is live. */
-    confirmationLetterLanguages: EnumOption[] | null;
+    /** False when no unit is live. */
+    canPrintConfirmationLetter: boolean;
     confirmationLetter?: App.Data.Reservations.ConfirmationLetterSheetData | null;
     registrationCard?: App.Data.Registration.RegistrationCardSheetData | null;
     testBooking: App.Data.Shared.BadgeData | null;
@@ -228,7 +228,7 @@ export default function ReservationShow({
     reservation,
     money,
     bookingSummaryTitle,
-    confirmationLetterLanguages,
+    canPrintConfirmationLetter,
     confirmationLetter,
     registrationCard,
     testBooking,
@@ -540,8 +540,8 @@ export default function ReservationShow({
                             units={units}
                             taxWaiverOptions={taxWaiverOptions}
                             bookingSummaryTitle={bookingSummaryTitle}
-                            confirmationLetterLanguages={
-                                confirmationLetterLanguages
+                            canPrintConfirmationLetter={
+                                canPrintConfirmationLetter
                             }
                             confirmationLetter={confirmationLetter}
                             boatSetup={boatSetup}

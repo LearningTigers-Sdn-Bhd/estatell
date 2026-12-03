@@ -16,7 +16,7 @@ class SaveReservationConfirmationLetter
 
     /**
      * Save staff edits to one booking's letter in one language. The first save remembers the letter the text came
-     * from. Returns null, without writing, when the reservation has no live unit and so no letter.
+     * from and is logged; later saves are not, because the sheet saves while staff type. Returns null, without writing, when the reservation has no live unit and so no letter.
      * See docs/12-reservations/17-confirmation-letter.md#preview-sheet.
      *
      * @param  array{show_recipient: bool, show_prices: bool, show_cancellation_policy: bool, show_payment_details: bool}  $switches
@@ -44,11 +44,22 @@ class SaveReservationConfirmationLetter
                 ]);
             }
 
+            $first = ! $edit->exists;
+
             $edit->fill([
                 'body' => $body,
                 ...$switches,
                 'updated_by' => $actor->id,
             ])->save();
+
+            if ($first) {
+                activity()
+                    ->performedOn($reservation)
+                    ->causedBy($actor)
+                    ->event('reservation.confirmation_letter_edited')
+                    ->withProperties(['property_id' => $property->id, 'locale' => $locale->value])
+                    ->log('Confirmation letter edited');
+            }
 
             return $edit;
         });

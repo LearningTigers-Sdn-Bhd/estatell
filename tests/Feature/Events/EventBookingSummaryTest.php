@@ -159,7 +159,7 @@ test('the PDF streams inline under the event number with events.view, and anothe
 
     $response = $this->actingAs($viewer)->get($url)->assertOk()->assertHeader('content-type', 'application/pdf');
 
-    expect($response->headers->get('content-disposition'))->toContain('inline')->toContain('booking-summary-'.$setup['event']->number.'.pdf');
+    expect($response->headers->get('content-disposition'))->toContain('inline')->toContain('proforma-invoice-'.$setup['event']->number.'.pdf');
 
     $setup['property']->bookingSummarySetting->forceFill(['title' => BookingSummaryTitle::ReservationSummary])->save();
     $response = $this->actingAs($viewer)->get($url)->assertOk();

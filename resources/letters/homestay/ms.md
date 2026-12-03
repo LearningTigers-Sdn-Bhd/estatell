@@ -4,7 +4,7 @@ version: 1
 
 {{guest_name}} yang dihormati,
 
-Terima kasih kerana memilih {{property_name}}. Kami dengan sukacitanya mengesahkan tempahan anda {{reference}}, dari {{arrival_date}} hingga {{departure_date}} ({{nights}} malam).
+Terima kasih kerana memilih {{property_name}}. Kami dengan sukacitanya mengesahkan tempahan anda {{reference}}, dari {{arrival_date}} hingga {{departure_date}}.
 
 {{booking_details}}
 

@@ -18,6 +18,7 @@ use App\Services\Guests\GuestBillTo;
 use App\Services\Registration\TermsRenderer;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * Builds the confirmation letter of a reservation, or a sample one for the settings page. The labels follow the app
@@ -161,14 +162,15 @@ class ConfirmationLetterBuilder
     }
 
     /**
-     * The letter text, filled and rendered, split at the `{{booking_details}}` line.
+     * The letter text, filled and rendered, split at the `{{booking_details}}` line. The values print as typed: a
+     * guest's name is never read as markdown.
      *
      * @param  Facts  $facts
      * @return array{0: string, 1: string}
      */
     private function text(Property $property, Locale $locale, string $body, array $facts): array
     {
-        $values = $this->values($property, $locale, $facts);
+        $values = array_map($this->plainMarkdown(...), $this->values($property, $locale, $facts));
         $parts = preg_split(self::BOOKING_DETAILS_LINE, $body, 2) ?: [$body];
 
         return [
@@ -183,7 +185,7 @@ class ConfirmationLetterBuilder
      */
     private function values(Property $property, Locale $locale, array $facts): array
     {
-        return $this->renderer->valuesFor($property) + [
+        return $this->renderer->valuesFor($property, TermsDocumentKind::ConfirmationLetter) + [
             TermsPlaceholder::GuestName->value => $facts['guestName'],
             TermsPlaceholder::Reference->value => $facts['reference'],
             TermsPlaceholder::ArrivalDate->value => $this->date($facts['arrival'], $locale, 'l, j F Y'),
@@ -333,6 +335,12 @@ class ConfirmationLetterBuilder
                 ->unique()->values()->all()),
             'dates' => $ownDates ? DateRange::long(CarbonImmutable::parse($unit->arrival_date->toDateString()), CarbonImmutable::parse($unit->departure_date->toDateString())) : null,
         ];
+    }
+
+    /** One line with every ASCII punctuation mark escaped, so markdown prints the text as it is. */
+    private function plainMarkdown(string $value): string
+    {
+        return preg_replace('/[!-\/:-@\[-`{-~]/', '\\\\$0', Str::squish($value)) ?? '';
     }
 
     /** The shared labels separate with a middle dot, which is too informal for a letter. */
