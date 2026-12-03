@@ -247,7 +247,10 @@ export function PropertyCostForm({
                     rooms={rooms}
                     roomIds={data.room_ids}
                     error={roomError}
-                    onChange={(ids) => setData('room_ids', ids)}
+                    onChange={(ids) => {
+                        setData('room_ids', ids);
+                        form.clearErrors();
+                    }}
                 />
             )}
             <Field data-invalid={!!errors.allocation}>

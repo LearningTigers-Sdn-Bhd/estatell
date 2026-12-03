@@ -74,10 +74,14 @@ export function StatementUnitCard({
                                     currency={currency}
                                 />
                             </dd>
-                            <dt className="font-medium">Your amount</dt>
+                            <dt className="font-medium">
+                                {line.ownerAmount.startsWith('-')
+                                    ? 'Due from you'
+                                    : 'Your amount'}
+                            </dt>
                             <dd className="text-right font-medium">
                                 <MoneyText
-                                    amount={line.ownerAmount}
+                                    amount={line.ownerAmount.replace(/^-/, '')}
                                     currency={currency}
                                 />
                             </dd>
