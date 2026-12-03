@@ -5,7 +5,6 @@ import {
     Bus,
     CreditCard,
     History,
-    Compass,
     LayoutGrid,
     Receipt,
     Star,
