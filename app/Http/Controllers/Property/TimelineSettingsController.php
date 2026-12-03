@@ -9,7 +9,7 @@ use App\Models\Property;
 use Illuminate\Http\RedirectResponse;
 
 /**
- * The Timeline choices every staff member shares, saved from the For everyone part of the Timeline settings sheet.
+ * The Timeline choices every staff member shares, saved from the Timeline settings sheet.
  * The sheet saves on every change, so a success shows no toast. See docs/18-front-desk/03-stay-view.md#timeline-settings.
  */
 class TimelineSettingsController extends Controller

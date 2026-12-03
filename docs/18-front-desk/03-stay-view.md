@@ -65,25 +65,20 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 
 ### Timeline settings
 
-> **Built** (decided 2026-12-02). Split into For everyone and For this browser (decided 2026-12-04).
+> **Built** (decided 2026-12-02). Property and browser choices (decided 2026-12-04).
 
-The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid looks, never which rooms show, so nothing in it is a filter. Group by and Cell value are [toolbar menus](#toolbar-menus), not in the sheet. The sheet has two parts:
+The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid looks, never which rooms show, so nothing in it is a filter. Group by and Cell value are [toolbar menus](#toolbar-menus), not in the sheet. The sheet shows one list with no part headings (decided 2026-12-04); the property's choices come first:
 
-- **For everyone** is saved for the property in `timeline_settings`, so every staff member reads the Timeline the same way. Staff without `settings.manage` see these choices disabled, with "Only staff who manage settings can change these."
-- **For this browser** is remembered on this device (`estatell:stay-view:timeline`, `useStayViewPreferences`), never in the URL. Blocked storage falls back to the defaults. Cell value is saved with these. Group by keeps its own key and its `group_by` URL value, shared with the Room View (`useStayViewGrouping`).
+- **Property** choices are saved in `timeline_settings`, so every staff member reads the Timeline the same way. Staff without `settings.manage` see them disabled.
+- **Browser** choices are remembered on this device (`estatell:stay-view:timeline`, `useStayViewPreferences`), never in the URL. Blocked storage falls back to the defaults. Cell value is saved with these. Group by keeps its own key and its `group_by` URL value, shared with the Room View (`useStayViewGrouping`).
 
 ```
 ┌ Timeline settings ─────────────── ✕ ┐
-│ For everyone                        │
-│ Saved for the property.             │
 │ Occupancy rows                      │
 │ [ Σ Total | Split | Both ]          │
 │ Occupancy position                  │
 │ [ ⬆ Top | ⬇ Bottom ]                │
 │ Default prices from [ Room Only ▾ ] │
-│                                     │
-│ For this browser                    │
-│ Only on this device.                │
 │ Layout                              │
 │ [ ☰ Normal | ☷ Compact ]            │
 │ Show room status             [●  ]  │
@@ -96,24 +91,24 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 └─────────────────────────────────────┘
 ```
 
-| Setting                          | Part             | Options                   | Default     | Notes                                                                                                                                    |
-| -------------------------------- | ---------------- | ------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Occupancy rows**               | For everyone     | Total, Split, Both        | Split       | A toggle group (`Sigma`, `Rows2`, `Rows3`). Only when the property sells rooms and beds. See [Occupancy rows](#occupancy-rows)           |
-| **Occupancy position**           | For everyone     | Top, Bottom               | Bottom      | A toggle group (`OccupancyPosition` enum). Where the occupancy rows stay while the rooms scroll. See [Occupancy rows](#occupancy-rows)   |
-| **Default prices from**          | For everyone     | The property's rate plans | First plan  | The plan the prices show when the Timeline opens. Picking the first plan saves null, so a reorder keeps "first plan"                     |
-| **Layout**                       | For this browser | Normal, Compact           | Normal      | A toggle group, each choice with an icon (`Rows3`, `Rows4`). See [Compact layout](#compact-layout)                                       |
-| **Show room status**             | For this browser | Switch                    | On          | Shows or hides the housekeeping and do-not-disturb icons in the row labels                                                               |
-| **Show rates**                   | For this browser | Switch                    | On          | Shows or hides the rate row                                                                                                              |
-| **Prices from**                  | For this visit   | The property's rate plans | The default | Inside the Show rates card. Changes the plan until the page reloads; not saved. The rate row's plan menu changes the same choice         |
-| **Edit rates**                   | For this browser | Switch                    | Off         | Click a price to change it. Inside the Show rates card. Only for `rates.manage`. See [Rate editing](07-timeline-editing.md#rate-editing) |
-| **Show activities & facilities** | For this browser | Switch                    | On          | Shows only when the Facilities feature is on                                                                                             |
-| **Collapse all / Expand all**    | For this browser | Two buttons               | —           | Folds or opens every row and heading. See [Collapsible rows](#collapsible-rows)                                                          |
+| Setting                          | Saved    | Options                   | Default     | Notes                                                                                                                                    |
+| -------------------------------- | -------- | ------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Occupancy rows**               | Property | Total, Split, Both        | Split       | A toggle group (`Sigma`, `Rows2`, `Rows3`). Only when the property sells rooms and beds. See [Occupancy rows](#occupancy-rows)           |
+| **Occupancy position**           | Property | Top, Bottom               | Bottom      | A toggle group (`OccupancyPosition` enum). Where the occupancy rows stay while the rooms scroll. See [Occupancy rows](#occupancy-rows)   |
+| **Default prices from**          | Property | The property's rate plans | First plan  | The plan the prices show when the Timeline opens. Picking the first plan saves null, so a reorder keeps "first plan"                     |
+| **Layout**                       | Browser  | Normal, Compact           | Normal      | A toggle group, each choice with an icon (`Rows3`, `Rows4`). See [Compact layout](#compact-layout)                                       |
+| **Show room status**             | Browser  | Switch                    | On          | Shows or hides the housekeeping and do-not-disturb icons in the row labels                                                               |
+| **Show rates**                   | Browser  | Switch                    | On          | Shows or hides the rate row                                                                                                              |
+| **Prices from**                  | Visit    | The property's rate plans | The default | Inside the Show rates card. Changes the plan until the page reloads; not saved. The rate row's plan menu changes the same choice         |
+| **Edit rates**                   | Browser  | Switch                    | Off         | Click a price to change it. Inside the Show rates card. Only for `rates.manage`. See [Rate editing](07-timeline-editing.md#rate-editing) |
+| **Show activities & facilities** | Browser  | Switch                    | On          | Shows only when the Facilities feature is on                                                                                             |
+| **Collapse all / Expand all**    | Browser  | Two buttons               | —           | Folds or opens every row and heading. See [Collapsible rows](#collapsible-rows)                                                          |
 
-- **Saving.** A For everyone change saves at once through `PUT settings.timeline.update` (`can:settings.manage`, `UpdateTimelineSettings`), shown before the server answers (an optimistic update) and reloading only `timelineSettings`. A success shows no toast. Each change is logged (`timeline_settings.updated`).
+- **Saving.** A property choice saves at once through `PUT settings.timeline.update` (`can:settings.manage`, `UpdateTimelineSettings`), shown before the server answers (an optimistic update) and reloading only `timelineSettings`. A success shows no toast. Each change is logged (`timeline_settings.updated`).
 - **Table.** `timeline_settings`: `property_id` (unique), `occupancy_position` (`top` or `bottom`, default `bottom`), `occupancy_rows` (`total`, `split` or `both`, default `split`), `default_rate_plan_id` (nullable, null on delete), timestamps. No row means the defaults, so nothing is seeded; the first save creates it. The default plan must be an active plan of the property.
 - **Props.** The Timeline gets `timelineSettings` (`TimelineSettingsData`), `occupancyPositionOptions`, `occupancyRowsOptions` and `canManageTimelineSettings`.
 - The occupancy position and plan once saved in the browser are no longer read.
-- For this browser is per device, not per user. Two staff on one desk PC share it.
+- Browser choices are per device, not per user. Two staff on one desk PC share it.
 
 ### Compact layout
 
@@ -146,7 +141,7 @@ Compact shows more rooms on screen. Every label and stay bar is one line. Normal
 
 > **Built** (decided 2026-12-03). Total, Split and Both, and the new labels (decided 2026-12-04).
 
-A property that sells both private rooms and shared dorms chooses its rows with **Occupancy rows** in the [Timeline settings](#timeline-settings) (For everyone, `timeline_settings.occupancy_rows`, `TimelineOccupancyRows` enum). The room type's sell unit decides which row a room or bed counts in. The choice shows only for such a property; any other property always has one row.
+A property that sells both private rooms and shared dorms chooses its rows with **Occupancy rows** in the [Timeline settings](#timeline-settings) (a property choice, `timeline_settings.occupancy_rows`, `TimelineOccupancyRows` enum). The room type's sell unit decides which row a room or bed counts in. The choice shows only for such a property; any other property always has one row.
 
 | Choice              | Rows                                   |
 | ------------------- | -------------------------------------- |

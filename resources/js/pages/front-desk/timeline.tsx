@@ -121,7 +121,7 @@ export default function Timeline({
         value: App.Enums.TimelineOccupancyRows;
         label: string;
     }[];
-    /** `settings.manage`: the For everyone choices can be changed. */
+    /** `settings.manage`: the property's Timeline choices can be changed. */
     canManageTimelineSettings: boolean;
 }) {
     const gridRef = useRef<DateGridHandle>(null);
