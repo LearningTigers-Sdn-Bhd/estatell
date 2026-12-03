@@ -199,11 +199,14 @@ export function TermsDocumentPage({
     );
 }
 
-/** The page layout: fixed height, with the crumbs down to the document and its language tab. */
-export function termsDocumentPageLayout(props: {
+/**
+ * The page layout: fixed height, with the crumbs down to the document and its language tab. An arrow function on
+ * purpose: Inertia reads `Page.layout` as layout props only when it has no prototype, else it renders it as a component.
+ */
+export const termsDocumentPageLayout = (props: {
     document: Document;
     editor: Editor;
-}): { variant: 'fixed'; breadcrumbs: BreadcrumbItem[] } {
+}): { variant: 'fixed'; breadcrumbs: BreadcrumbItem[] } => {
     const config = termsDocumentKinds[props.document.kind];
 
     return {
@@ -220,4 +223,4 @@ export function termsDocumentPageLayout(props: {
             props.editor.locale,
         ),
     };
-}
+};
