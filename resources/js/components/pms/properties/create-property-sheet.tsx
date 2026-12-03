@@ -39,6 +39,11 @@ import { Switch } from '@/components/ui/switch';
 
 export type SetupMethod = EnumOption & { description: string };
 
+const ownershipOptions: EnumOption[] = [
+    { value: '0', label: 'One owner' },
+    { value: '1', label: 'Several owners' },
+];
+
 /**
  * The Create property Sheet shared by the admin and partner Properties pages. `form` is the `store.form()` of the
  * page's own route.
@@ -50,6 +55,7 @@ export function CreatePropertySheet({
     countries,
     setupMethods,
     passwordRules,
+    showOwnership = false,
 }: {
     form: { action: string; method: 'post' };
     /** The trigger button text. */
@@ -59,6 +65,8 @@ export function CreatePropertySheet({
     countries: EnumOption[];
     setupMethods: SetupMethod[];
     passwordRules: string;
+    /** Ask who owns the units. Only the admin page does: it turns the Unit owners feature on. */
+    showOwnership?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     const [country, setCountry] = useState('MY');
@@ -135,6 +143,55 @@ export function CreatePropertySheet({
                                     </Select>
                                     <FieldError>{errors.type}</FieldError>
                                 </Field>
+
+                                {showOwnership && (
+                                    <Field data-invalid={!!errors.unit_owners}>
+                                        <FieldLabel htmlFor="unit_owners">
+                                            Who owns the units?
+                                        </FieldLabel>
+                                        <Select
+                                            name="unit_owners"
+                                            items={ownershipOptions}
+                                            defaultValue="0"
+                                        >
+                                            <SelectTrigger
+                                                id="unit_owners"
+                                                className="w-full"
+                                                aria-invalid={
+                                                    !!errors.unit_owners
+                                                }
+                                            >
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectGroup>
+                                                    {ownershipOptions.map(
+                                                        (option) => (
+                                                            <SelectItem
+                                                                key={
+                                                                    option.value
+                                                                }
+                                                                value={
+                                                                    option.value
+                                                                }
+                                                            >
+                                                                {option.label}
+                                                            </SelectItem>
+                                                        ),
+                                                    )}
+                                                </SelectGroup>
+                                            </SelectContent>
+                                        </Select>
+                                        <FieldDescription>
+                                            Several owners turns on Unit owners:
+                                            each owner gets a read-only login
+                                            and monthly statements.
+                                        </FieldDescription>
+                                        <FieldError>
+                                            {errors.unit_owners}
+                                        </FieldError>
+                                    </Field>
+                                )}
 
                                 <Field data-invalid={!!errors.country_code}>
                                     <FieldLabel htmlFor="country_code">

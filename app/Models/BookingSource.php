@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $property_id
  * @property string $name
  * @property BookingSourceType $type
+ * @property string $ota_commission_percent
  * @property int|null $ota_channel_id
  * @property bool $is_system
  * @property bool $is_active
@@ -36,7 +37,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonImmutable|null $deleted_at
  */
 #[Fillable([
-    'name', 'type', 'ota_channel_id', 'is_active', 'sort_order', 'badge_icon', 'badge_letters', 'badge_color',
+    'name', 'type', 'ota_commission_percent', 'ota_channel_id', 'is_active', 'sort_order', 'badge_icon', 'badge_letters', 'badge_color',
 ])]
 class BookingSource extends Model
 {
@@ -50,6 +51,7 @@ class BookingSource extends Model
     {
         return [
             'type' => BookingSourceType::class,
+            'ota_commission_percent' => 'decimal:2',
             'is_system' => 'boolean',
             'is_active' => 'boolean',
             'sort_order' => 'integer',

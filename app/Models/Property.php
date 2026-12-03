@@ -467,6 +467,20 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
     }
 
     /**
+     * @return HasMany<UnitOwner, $this>
+     */
+    public function unitOwners(): HasMany
+    {
+        return $this->hasMany(UnitOwner::class);
+    }
+
+    /** @return HasMany<PropertyCost, $this> */
+    public function propertyCosts(): HasMany
+    {
+        return $this->hasMany(PropertyCost::class);
+    }
+
+    /**
      * @return HasMany<PropertyOtaCredential, $this>
      */
     public function otaCredentials(): HasMany

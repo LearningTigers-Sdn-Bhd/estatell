@@ -72,6 +72,8 @@ enum PermissionEnum: string
     case EInvoiceView = 'einvoice.view';
     case EInvoiceManage = 'einvoice.manage';
     case PayoutsView = 'payouts.view';
+    case OwnerStatementsView = 'owner_statements.view';
+    case OwnerStatementsManage = 'owner_statements.manage';
     case PosView = 'pos.view';
     case PosManage = 'pos.manage';
     case PosResolve = 'pos.resolve';
@@ -174,6 +176,8 @@ enum PermissionEnum: string
             self::EInvoiceView => __('View e-invoices and submissions'),
             self::EInvoiceManage => __('Submit, cancel, and configure e-invoices'),
             self::PayoutsView => __('View payouts and commission from Estatell'),
+            self::OwnerStatementsView => __('View owner statements and costs'),
+            self::OwnerStatementsManage => __('Issue owner statements and manage property costs'),
             self::PosView => __('View POS postings and receipt details'),
             self::PosManage => __('Manage POS outlets, connections and API access'),
             self::PosResolve => __('Attach or ignore POS postings that need review'),
@@ -202,7 +206,7 @@ enum PermissionEnum: string
             self::GuestsView, self::GuestsManage, self::GuestsBlacklist, self::GuestsViewDocuments, self::GuestsMerge, self::GuestsAnonymize, self::GuestRequestsView, self::GuestRequestsManage, self::GuestRequestsResolve, self::AiChatsClose => __('Guests'),
             self::FolioPostCharge, self::FolioReverse, self::FolioTransfer, self::FolioDiscount, self::FolioDiscountOpen, self::FolioClose, self::FolioReopen, self::FolioPrintVoucher, self::FolioManual, self::FolioViewManualEntries, self::FolioWaiveTax, self::PaymentRecord, self::PaymentRefund, self::PaymentRefundOtherMethod => __('Folio and payments'),
             self::RoomsView, self::RoomsManage, self::RoomsBlock, self::HousekeepingView, self::HousekeepingUpdate, self::HousekeepingInspect, self::HousekeepingEditTimes, self::NightAuditRun, self::NightAuditForce, self::NightAuditReceiveReport, self::ReportsView => __('Operations'),
-            self::CompanyView, self::CompanyManage, self::CompanyCreditOverride, self::CityLedgerInvoice, self::CityLedgerCreditNote, self::CityLedgerPayment, self::CityLedgerAllocate, self::EInvoiceView, self::EInvoiceManage, self::PayoutsView => __('Finance'),
+            self::CompanyView, self::CompanyManage, self::CompanyCreditOverride, self::CityLedgerInvoice, self::CityLedgerCreditNote, self::CityLedgerPayment, self::CityLedgerAllocate, self::EInvoiceView, self::EInvoiceManage, self::PayoutsView, self::OwnerStatementsView, self::OwnerStatementsManage => __('Finance'),
             self::PosView, self::PosManage, self::PosResolve, self::MealsRedeem, self::PosSell, self::PosShift, self::PosVoid, self::PosDiscount, self::PosRefund, self::PosKds, self::PosMenu, self::PosInventory, self::PosHardware, self::PosReports => __('POS and restaurant'),
             self::SettingsManage, self::NotificationManage, self::RegistrationCardManageTerms, self::BookingWebsiteManage, self::BookingWebsitePublish, self::BookingWebsiteApi, self::BookingWebsitePaymentMode, self::StaffView, self::StaffManage, self::RolesManage => __('Setup'),
         };

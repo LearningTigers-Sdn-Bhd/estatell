@@ -2,12 +2,14 @@
 
 use App\Actions\Platform\UpdatePartnerSignupMessage;
 use App\Enums\PartnerStatus;
+use App\Features\UnitOwners;
 use App\Models\Partner;
 use App\Models\Property;
 use App\Models\User;
 use App\Notifications\OwnerSetupNotification;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
 function newPropertyInput(array $overrides = []): array
@@ -271,4 +273,12 @@ test('the action refuses a suspended partner and writes nothing', function () {
     expect(app(UpdatePartnerSignupMessage::class)($this->user, $this->partner, 'Join {partner}: {link}'))->toBeFalse()
         ->and($this->partner->refresh()->signup_message_template)->toBeNull()
         ->and(Activity::query()->count())->toBe(0);
+});
+
+test('a partner cannot turn on unit owners for a property it creates', function () {
+    Notification::fake();
+    $this->partner->update(['can_create_properties' => true]);
+    $this->actingAs($this->user)->post(route('partner.properties.store'), newPropertyInput(['unit_owners' => '1']))->assertRedirect();
+
+    expect(Feature::for(Property::query()->where('name', 'Pulau Inn')->sole())->active(UnitOwners::class))->toBeFalse();
 });

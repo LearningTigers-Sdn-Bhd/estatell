@@ -67,7 +67,7 @@ class MailActorResolver
         $property = $request->route('property');
         $propertyId = $property instanceof Property ? $property->id : null;
 
-        if ($user instanceof User) {
+        if ($user instanceof User && ! $user->is_unit_owner) {
             return ['type' => $this->typeOf($user)->value, 'user_id' => $user->id, 'property_id' => $propertyId ?? $user->property_id];
         }
 

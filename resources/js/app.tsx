@@ -7,6 +7,7 @@ import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import GuestLayout from '@/layouts/guest-layout';
 import OnboardingLayout from '@/layouts/onboarding-layout';
+import OwnerLayout from '@/layouts/owner-layout';
 import PartnerLayout from '@/layouts/partner-layout';
 import PortalLayout from '@/layouts/portal-layout';
 import PosLayout from '@/layouts/pos-layout';
@@ -43,6 +44,8 @@ void createInertiaApp({
                 return AdminLayout;
             case name.startsWith('partner/'):
                 return PartnerLayout;
+            case name.startsWith('owner/'):
+                return OwnerLayout;
             case name.startsWith('portal/'):
                 return PortalLayout;
             case name === 'view-as/show':

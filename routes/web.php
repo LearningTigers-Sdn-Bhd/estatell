@@ -85,6 +85,7 @@ Route::prefix('p/{property:code}')->where(['property' => '[A-Za-z]{2}[0-9]{4,}']
         require __DIR__.'/settings.php';
         require __DIR__.'/transfers.php';
         require __DIR__.'/finance.php';
+        require __DIR__.'/owner-statements.php';
         require __DIR__.'/front-desk.php';
         require __DIR__.'/guest-requests.php';
         require __DIR__.'/guests.php';
@@ -93,6 +94,7 @@ Route::prefix('p/{property:code}')->where(['property' => '[A-Za-z]{2}[0-9]{4,}']
         require __DIR__.'/reports.php';
         require __DIR__.'/pos.php';
         require __DIR__.'/reservations.php';
+        require __DIR__.'/unit-owners.php';
     });
 });
 
@@ -105,6 +107,7 @@ require __DIR__.'/staff.php';
 require __DIR__.'/admin.php';
 require __DIR__.'/partner.php';
 require __DIR__.'/portal.php';
+require __DIR__.'/owner.php';
 require __DIR__.'/guest.php';
 require __DIR__.'/concierge.php';
 require __DIR__.'/receipt.php';

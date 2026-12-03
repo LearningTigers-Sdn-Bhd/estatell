@@ -17,6 +17,7 @@ import {
     Tablet,
     Tent,
     ToggleRight,
+    Users,
     Utensils,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -72,6 +73,7 @@ const featureIcons: Record<App.Enums.PlatformFeature, LucideIcon> = {
     pos: Utensils,
     facilities: Tent,
     'ai-assistant': Bot,
+    'unit-owners': Users,
 };
 
 /** On and Off for the partner's read-only rows. */

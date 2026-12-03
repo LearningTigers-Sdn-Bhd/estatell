@@ -150,6 +150,17 @@ class UserFactory extends Factory
     }
 
     /**
+     * Indicate that the user is a unit owner login: no property, no partner, linked to unit owners.
+     */
+    public function unitOwner(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_unit_owner' => true,
+            'property_id' => null,
+        ]);
+    }
+
+    /**
      * Seed the property's default roles and give the user the Owner role.
      */
     public function owner(): static

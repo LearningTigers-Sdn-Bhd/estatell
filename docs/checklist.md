@@ -157,6 +157,29 @@ Guest self check-in on the guest's own phone. Docs: [Concierge page](30-concierg
 - [ ] `feat(concierge): choose one room of a multi-room booking` — today a booking code that matches more than one room opens nothing.
 - [ ] `chore(concierge): check the Curlec checkout script address` — before the first live payment. Docs: [Payment](30-concierge/01-overview.md#payment).
 
+### 36 Unit owners
+
+Built on 2026-12-02. One operator, many strata units with different owners in one building; each owner sees only their own units. Built by parallel streams, see the [build plan](36-unit-owners/05-build-plan.md). Docs: [Unit owners](36-unit-owners/01-overview.md).
+
+- [x] `docs(unit-owners): plan unit owners and the owner portal`
+- [x] `feat(unit-owners): add unit owners, ownership dates and the owner scope` — the fifth user kind, `unit_owners`, `unit_owner_users`, `room_owner_contracts` with the no-overlap constraint, `property_settings.unit_owner_show_amounts`, the `UnitOwners` flag and its admin switch, the `unit-owners` and `unit-owner` middleware, `UnitOwnerScope`, route files, Data class shapes. Docs: [Data model](36-unit-owners/02-data-model.md).
+- [x] `feat(unit-owners): add the Settings Unit owners page` — owners, units, ownership dates, portal login, the amounts switch. Needs: the item above. Docs: [Staff pages](36-unit-owners/03-staff-pages.md).
+- [x] `feat(unit-owners): add the owner portal shell and dashboard` — `/owner`, invitations, `owner.show`, layout and navigation. Needs: the foundation item. Docs: [Owner portal](36-unit-owners/04-owner-portal.md).
+- [x] `feat(unit-owners): add the owner calendar and bookings` — `OwnerCalendar`, `OwnerStays`, two pages and the isolation tests. Needs: the foundation item.
+- [x] `feat(unit-owners): add the owner summary` — `OwnerSummary`, `OwnerDashboardStats`, the summary page. Needs: the foundation item.
+- [x] `feat(unit-owners): open the owner portal at sign-in and refuse mixed accounts` — sign-in landing, cross-kind refusals, no-leak tests. Needs: the foundation item.
+
+### 37 Owner statements
+
+Built on 2026-12-02. Revenue base (before or after OTA), a share per ownership, property costs, a monthly statement per owner with a PDF, and a 12-month forecast. Payment stays outside Estatell. Built by parallel streams, see the [build plan](37-owner-statements/06-build-plan.md). Docs: [Owner statements](37-owner-statements/01-overview.md).
+
+- [x] `feat(owner-statements): add owner shares, property costs and statement tables` — `owner_revenue_base`, `owner_default_share_percent`, `booking_sources.ota_commission_percent`, `room_owner_contracts.owner_share_percent`, `property_costs`, `property_cost_rooms`, `owner_statements`, enums, models, permissions, route stubs, Data shapes. Docs: [Data model](37-owner-statements/03-data-model.md).
+- [x] `feat(owner-statements): calculate owner statements and the forecast` — `OwnerStatementCalculator`, `CostAllocator`, rounding and forecast tests. Needs: the item above. Docs: [Calculation](37-owner-statements/02-calculation.md).
+- [x] `feat(owner-statements): record and share property costs` — cost Actions and the Finance › Property costs page. Needs: the foundation item. Docs: [Staff pages](37-owner-statements/04-staff-pages.md).
+- [x] `feat(owner-statements): issue owner statements and make a PDF` — `IssueOwnerStatement`, `IssueAllOwnerStatements`, the Owner statements pages, `OwnerStatementPdf`. Needs: the foundation item.
+- [x] `feat(owner-statements): set the revenue base and owner shares` — the settings card, OTA commission, the share on Add unit and the unit tile. Needs: the foundation item.
+- [x] `feat(owner-statements): show statements and the forecast to owners` — `OwnerStatements`, the owner Statements and Statement pages, owner PDF, forecast. Needs: the foundation item. Docs: [Owner portal](37-owner-statements/05-owner-portal.md).
+
 ### 33 Facilities
 
 Planned on 2026-11-18 for a two-lodge prospect (Sepilok and Kinabatangan). Build in this order. Docs: [Facilities and events](33-facilities/01-overview.md). Both [assumptions](33-facilities/01-overview.md#decided-assumptions) are decided: yes.

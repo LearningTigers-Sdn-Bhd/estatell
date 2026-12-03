@@ -17,6 +17,7 @@ use App\Models\PropertyGroup;
 use App\Navigation\AccountNavigation;
 use App\Navigation\AdminNavigation;
 use App\Navigation\GroupNavigation;
+use App\Navigation\OwnerNavigation;
 use App\Navigation\PartnerNavigation;
 use App\Navigation\PortalNavigation;
 use App\Navigation\PropertySwitcher;
@@ -66,16 +67,37 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        return [
+        $user = $request->user();
+        $shared = [
             ...parent::share($request),
             'name' => config('app.name'),
             'siteUrl' => ServicePages::url(),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user?->is_unit_owner
+                    ? $user->only(['id', 'name', 'email', 'email_verified_at', 'created_at', 'updated_at', 'is_unit_owner'])
+                    : $user,
             ],
+            'isDemo' => app()->environment('demo'),
+            'csrfToken' => fn () => csrf_token(),
+            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'accountNavigation' => fn () => $user !== null && $request->routeIs('account.*') ? app(AccountNavigation::class)->items($request) : null,
+        ];
+
+        if ($user?->is_unit_owner) {
+            return [
+                ...$shared,
+                'property' => null,
+                'supportTwoFactor' => null,
+                'ownerNavigation' => fn () => app(OwnerNavigation::class)->items($request),
+                'ownerProperty' => fn () => app(OwnerNavigation::class)->property($request),
+                'ownerSwitcher' => fn () => app(OwnerNavigation::class)->switcher($request, $user),
+            ];
+        }
+
+        return [
+            ...$shared,
             'impersonation' => fn () => $this->impersonation($request),
             'supportTwoFactor' => RequireSupportTwoFactor::sharedPropFor($request->user()),
-            'isDemo' => app()->environment('demo'),
             'docsUrl' => $request->user() !== null ? rtrim((string) config('estatell.docs_url'), '/').'/en/docs' : null,
             'property' => fn () => $this->currentProperty($request),
             'businessDate' => fn () => $this->businessDate($request),
@@ -84,15 +106,12 @@ class HandleInertiaRequests extends Middleware
             'portalCompany' => fn () => $this->portalCompany($request),
             'portalSwitcher' => fn () => $request->user()?->is_company_user ? app(PortalNavigation::class)->switcher($request, $request->user()) : null,
             'partnerNavigation' => fn () => $request->user()?->partner_id !== null ? app(PartnerNavigation::class)->items() : null,
-            'accountNavigation' => fn () => $request->user() !== null && $request->routeIs('account.*') ? app(AccountNavigation::class)->items($request) : null,
             'navigation' => fn () => $this->staffNavigation($request),
             'propertySwitcher' => fn () => app(PropertySwitcher::class)->properties($request, $this->resolveProperty($request)),
             'groupSwitcher' => fn () => app(PropertySwitcher::class)->groups($request),
             'propertyGroup' => fn () => $this->currentGroup($request),
             'channelRemovals' => fn () => app(ChannelRemovalProgress::class)->forUser($request->user()),
             'commandShortcuts' => fn () => $this->commandShortcuts($request),
-            'csrfToken' => fn () => csrf_token(),
-            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             ...($this->isOnboardingPage($request) ? ['onboarding' => fn () => $this->onboardingProgress($request)] : []),
         ];
     }

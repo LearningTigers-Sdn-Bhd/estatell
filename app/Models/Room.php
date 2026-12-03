@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -97,6 +98,20 @@ class Room extends Model
     public function blocks(): HasMany
     {
         return $this->hasMany(RoomBlock::class);
+    }
+
+    /**
+     * @return HasMany<RoomOwnerContract, $this>
+     */
+    public function ownerContracts(): HasMany
+    {
+        return $this->hasMany(RoomOwnerContract::class);
+    }
+
+    /** @return BelongsToMany<PropertyCost, $this> */
+    public function propertyCosts(): BelongsToMany
+    {
+        return $this->belongsToMany(PropertyCost::class, 'property_cost_rooms')->withPivot('property_id');
     }
 
     /**

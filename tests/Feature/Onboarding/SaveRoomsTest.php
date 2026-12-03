@@ -124,8 +124,8 @@ test('groups are created in table order and each row goes into its group', funct
     $groups = $this->property->roomGroups()->orderBy('position')->get();
 
     expect($groups->pluck('name')->all())->toBe(['Ground floor', 'Garden block'])
-        ->and($this->property->rooms()->where('room_group_id', $groups[0]->id)->pluck('number')->all())->toBe(['101', '102'])
-        ->and($this->property->rooms()->where('room_group_id', $groups[1]->id)->pluck('number')->all())->toBe(['201']);
+        ->and($this->property->rooms()->where('room_group_id', $groups[0]->id)->orderBy('number')->pluck('number')->all())->toBe(['101', '102'])
+        ->and($this->property->rooms()->where('room_group_id', $groups[1]->id)->orderBy('number')->pluck('number')->all())->toBe(['201']);
 });
 
 test('with groups a row with numbers needs a name, and names differ ignoring case', function () {

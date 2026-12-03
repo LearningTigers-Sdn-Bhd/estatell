@@ -19,7 +19,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
- * @property int|null $property_id The home property: where a staff user was invited. Null for admins, partner and company users.
+ * @property int|null $property_id The home property: where a staff user was invited. Null for admins, partner, company and unit owner users.
  * @property int|null $last_property_id The property the staff user opened last, where sign-in lands.
  * @property int|null $last_property_group_id The group the staff user last worked in (group mode); sign-in lands there while set.
  * @property int|null $partner_id
@@ -34,6 +34,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property bool $email_device_check
  * @property bool $is_admin
  * @property bool $is_company_user
+ * @property bool $is_unit_owner
  * @property CarbonImmutable|null $deactivated_at Set when the user may sign in nowhere; for staff, when no membership is active.
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
@@ -67,6 +68,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_device_check' => 'boolean',
             'is_admin' => 'boolean',
             'is_company_user' => 'boolean',
+            'is_unit_owner' => 'boolean',
             'deactivated_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
         ];
@@ -140,6 +142,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function companyUsers(): HasMany
     {
         return $this->hasMany(CompanyUser::class);
+    }
+
+    /**
+     * The unit owner links of a unit owner login, at any property.
+     *
+     * @return HasMany<UnitOwnerUser, $this>
+     */
+    public function unitOwnerLinks(): HasMany
+    {
+        return $this->hasMany(UnitOwnerUser::class);
     }
 
     /** @return HasMany<UserNotificationPreference, $this> */
