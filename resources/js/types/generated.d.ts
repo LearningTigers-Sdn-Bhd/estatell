@@ -3148,6 +3148,7 @@ setupMethod: App.Enums.OwnerSetupMethod,
 password: string | null,
 verifyOwnerEmail: boolean,
 countryCode: string,
+unitOwners: boolean,
 };
 export type NewPropertyOwnerData = {
 name: string,
@@ -3363,6 +3364,162 @@ value: string,
 label: string,
 }[],
 migrationWindowDays: number,
+};
+}
+namespace OwnerStatements {
+export type MonthOptionData = {
+value: string,
+label: string,
+inProgress: boolean,
+};
+export type OtaCommissionRowData = {
+id: number,
+name: string,
+percent: string,
+};
+export type OwnerForecastMonthData = {
+month: string,
+label: string,
+nights: number,
+revenue: string,
+costs: string,
+ownerAmount: string,
+};
+export type OwnerStatementData = {
+propertyName: string,
+ownerName: string,
+month: string,
+monthLabel: string,
+revenueBaseLabel: string,
+lines: App.Data.OwnerStatements.OwnerStatementOwnerLineData[],
+totals: {
+revenue: string,
+costs: string,
+net: string,
+ownerAmount: string,
+},
+issuedAt: string,
+revised: boolean,
+};
+export type OwnerStatementDetailData = {
+owner: {
+id: number,
+name: string,
+kind: App.Enums.UnitOwnerKind,
+},
+month: string,
+status: App.Enums.OwnerStatementRowStatus,
+revenueBase: App.Enums.OwnerRevenueBase,
+lines: App.Data.OwnerStatements.OwnerStatementLineData[],
+totals: {
+revenue: string,
+costs: string,
+net: string,
+ownerAmount: string,
+},
+operatorAmount: string,
+revisions: App.Data.OwnerStatements.OwnerStatementRevisionData[],
+isDraft: boolean,
+outOfDate: boolean,
+differences: {
+revenue: string,
+costs: string,
+ownerAmount: string,
+} | null,
+};
+export type OwnerStatementItemData = {
+month: string,
+label: string,
+ownerAmount: string,
+units: string[],
+issuedAt: string,
+revised: boolean,
+};
+export type OwnerStatementLineData = {
+roomNumber: string,
+roomTypeName: string,
+ownedFrom: string,
+ownedTo: string,
+nights: number,
+revenue: string,
+costs: {
+name: string,
+category: App.Enums.PropertyCostCategory,
+amount: string,
+}[],
+costsTotal: string,
+net: string,
+sharePercent: string,
+ownerAmount: string,
+operatorAmount: string,
+};
+export type OwnerStatementOwnerLineData = {
+roomNumber: string,
+roomTypeName: string,
+ownedFrom: string,
+ownedTo: string,
+nights: number,
+revenue: string,
+costs: {
+name: string,
+category: App.Enums.PropertyCostCategory,
+amount: string,
+}[],
+costsTotal: string,
+net: string,
+sharePercent: string,
+ownerAmount: string,
+};
+export type OwnerStatementRevisionData = {
+revision: number,
+status: App.Enums.OwnerStatementStatus,
+issuedAt: string,
+issuedBy: string | null,
+};
+export type OwnerStatementRoomOptionData = {
+id: number,
+number: string,
+roomTypeName: string,
+};
+export type OwnerStatementRowData = {
+unitOwnerId: number,
+ownerName: string,
+kind: App.Enums.UnitOwnerKind,
+units: string[],
+revenue: string,
+costs: string,
+ownerAmount: string,
+operatorAmount: string,
+status: App.Enums.OwnerStatementRowStatus,
+revision: number | null,
+issuedAt: string | null,
+};
+export type OwnerStatementTotalsData = {
+revenue: string,
+costs: string,
+net: string,
+ownerAmount: string,
+operatorAmount: string,
+};
+export type PropertyCostRowData = {
+id: number,
+name: string,
+category: App.Enums.PropertyCostCategory,
+amount: string,
+recurrence: App.Enums.CostRecurrence,
+startsOn: string,
+endsOn: string | null,
+scope: App.Enums.CostScope,
+roomIds: number[],
+roomNumbers: string[],
+allocation: App.Enums.CostAllocation,
+notes: string | null,
+archived: boolean,
+};
+export type StatementSettingsData = {
+revenueBase: App.Enums.OwnerRevenueBase,
+defaultSharePercent: string,
+otaSources: App.Data.OwnerStatements.OtaCommissionRowData[],
 };
 }
 namespace Packages {
@@ -7185,6 +7342,7 @@ roomNumber: string,
 roomTypeName: string,
 startsOn: string,
 endsOn: string | null,
+sharePercent: string,
 };
 }
 namespace Webhooks {
@@ -7303,6 +7461,9 @@ export type CompanyUserStatus = 'pending' | 'active' | 'revoked';
 export type ConciergeEInvoiceState = 'after_check_out' | 'unavailable' | 'window_closed' | 'in_summary' | 'open' | 'processing' | 'valid';
 export type ConciergeStep = 'identity' | 'card' | 'payment' | 'check_in' | 'key' | 'home' | 'checked_out' | 'not_open' | 'hold_expired' | 'desk';
 export type ContactEnquiryStatus = 'new' | 'contacted' | 'closed';
+export type CostAllocation = 'equally' | 'by_nights';
+export type CostRecurrence = 'once' | 'monthly';
+export type CostScope = 'all_units' | 'chosen_units';
 export type DashboardTab = 'performance' | 'today';
 export type DefaultMealPeriod = 'breakfast' | 'lunch' | 'dinner';
 export type DefaultRoleEnum = 'owner' | 'manager' | 'front_desk' | 'housekeeping' | 'finance';
@@ -7374,7 +7535,10 @@ export type OnboardingStep = 'basics' | 'check_in_essentials' | 'team' | 'room_t
 export type OtaCredentialStatus = 'pending' | 'processed';
 export type OverdueDeparturePolicy = 'extend_one_night' | 'block';
 export type OwnerNightState = 'booked' | 'free' | 'owner_stay' | 'blocked' | 'not_owned';
+export type OwnerRevenueBase = 'before_ota' | 'after_ota';
 export type OwnerSetupMethod = 'email_link' | 'initial_password';
+export type OwnerStatementRowStatus = 'not_issued' | 'issued' | 'out_of_date' | 'in_progress';
+export type OwnerStatementStatus = 'issued' | 'superseded';
 export type PackageDropOutPricing = 'keep_price' | 'reprice';
 export type PackageStayRole = 'seller' | 'partner';
 export type PackageUnit = 'per_guest' | 'per_room';
@@ -7399,7 +7563,7 @@ export type PdfFont = 'office' | 'modern' | 'fancy' | 'handwritten';
 export type PdfFontSize = 'small' | 'medium' | 'large';
 export type PdfTableStyle = 'minimal' | 'lined' | 'shaded';
 export type PerformancePreset = '7d' | '30d' | 'month' | 'last-month' | '12m';
-export type PermissionEnum = 'front-desk.view' | 'front-desk.check-in' | 'front-desk.check-out' | 'front-desk.check-in-without-card' | 'front-desk.waive-fees' | 'front-desk.undo-check-in' | 'front-desk.undo-check-out' | 'registration-card.sign' | 'registration-card.send-link' | 'registration-card.void' | 'reservations.view' | 'reservations.manage' | 'reservations.change-price' | 'events.view' | 'events.manage' | 'facilities.book' | 'rates.view' | 'rates.manage' | 'rates.override-restrictions' | 'guests.view' | 'guests.manage' | 'guests.blacklist' | 'guests.view-documents' | 'guests.merge' | 'guests.anonymize' | 'guest-requests.view' | 'guest-requests.manage' | 'guest-requests.resolve' | 'ai-chats.close' | 'folio.post-charge' | 'folio.reverse' | 'folio.transfer' | 'folio.discount' | 'folio.discount-open' | 'folio.close' | 'folio.reopen' | 'folio.print-voucher' | 'folio.manual' | 'folio.view-manual-entries' | 'folio.waive-tax' | 'payment.record' | 'payment.refund' | 'payment.refund-other-method' | 'rooms.view' | 'rooms.manage' | 'rooms.block' | 'housekeeping.view' | 'housekeeping.update' | 'housekeeping.inspect' | 'housekeeping.edit-times' | 'night-audit.run' | 'night-audit.force' | 'night-audit.receive-report' | 'reports.view' | 'company.view' | 'company.manage' | 'company.credit-override' | 'city-ledger.invoice' | 'city-ledger.credit-note' | 'city-ledger.payment' | 'city-ledger.allocate' | 'einvoice.view' | 'einvoice.manage' | 'payouts.view' | 'pos.view' | 'pos.manage' | 'pos.resolve' | 'meals.redeem' | 'pos.sell' | 'pos.shift' | 'pos.void' | 'pos.discount' | 'pos.refund' | 'pos.kds' | 'pos.menu' | 'pos.inventory' | 'pos.hardware' | 'pos.reports' | 'settings.manage' | 'notification.manage' | 'registration-card.manage-terms' | 'booking-website.manage' | 'booking-website.publish' | 'booking-website.api' | 'booking-website.payment-mode' | 'staff.view' | 'staff.manage' | 'roles.manage';
+export type PermissionEnum = 'front-desk.view' | 'front-desk.check-in' | 'front-desk.check-out' | 'front-desk.check-in-without-card' | 'front-desk.waive-fees' | 'front-desk.undo-check-in' | 'front-desk.undo-check-out' | 'registration-card.sign' | 'registration-card.send-link' | 'registration-card.void' | 'reservations.view' | 'reservations.manage' | 'reservations.change-price' | 'events.view' | 'events.manage' | 'facilities.book' | 'rates.view' | 'rates.manage' | 'rates.override-restrictions' | 'guests.view' | 'guests.manage' | 'guests.blacklist' | 'guests.view-documents' | 'guests.merge' | 'guests.anonymize' | 'guest-requests.view' | 'guest-requests.manage' | 'guest-requests.resolve' | 'ai-chats.close' | 'folio.post-charge' | 'folio.reverse' | 'folio.transfer' | 'folio.discount' | 'folio.discount-open' | 'folio.close' | 'folio.reopen' | 'folio.print-voucher' | 'folio.manual' | 'folio.view-manual-entries' | 'folio.waive-tax' | 'payment.record' | 'payment.refund' | 'payment.refund-other-method' | 'rooms.view' | 'rooms.manage' | 'rooms.block' | 'housekeeping.view' | 'housekeeping.update' | 'housekeeping.inspect' | 'housekeeping.edit-times' | 'night-audit.run' | 'night-audit.force' | 'night-audit.receive-report' | 'reports.view' | 'company.view' | 'company.manage' | 'company.credit-override' | 'city-ledger.invoice' | 'city-ledger.credit-note' | 'city-ledger.payment' | 'city-ledger.allocate' | 'einvoice.view' | 'einvoice.manage' | 'payouts.view' | 'owner_statements.view' | 'owner_statements.manage' | 'pos.view' | 'pos.manage' | 'pos.resolve' | 'meals.redeem' | 'pos.sell' | 'pos.shift' | 'pos.void' | 'pos.discount' | 'pos.refund' | 'pos.kds' | 'pos.menu' | 'pos.inventory' | 'pos.hardware' | 'pos.reports' | 'settings.manage' | 'notification.manage' | 'registration-card.manage-terms' | 'booking-website.manage' | 'booking-website.publish' | 'booking-website.api' | 'booking-website.payment-mode' | 'staff.view' | 'staff.manage' | 'roles.manage';
 export type PlatformFeature = 'channel-manager' | 'transportation' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant' | 'unit-owners';
 export type PolicyChargeMode = 'free' | 'fixed_amount' | 'percentage';
 export type PolicyRateBasis = 'booked_rate' | 'current_rate';
@@ -7439,6 +7603,7 @@ export type PosStocktakeStatus = 'draft' | 'closed';
 export type PosTableShape = 'square' | 'round' | 'rect';
 export type PosTenderType = 'cash' | 'card' | 'e_wallet' | 'duitnow_qr' | 'payment_voucher' | 'room_charge';
 export type PricingBasis = 'per_room' | 'per_guest' | 'per_bed' | 'package' | 'day_use';
+export type PropertyCostCategory = 'utilities' | 'maintenance' | 'cleaning' | 'supplies' | 'insurance' | 'management' | 'other';
 export type PropertyStatus = 'onboarding' | 'pending_approval' | 'live' | 'suspended';
 export type PropertyType = 'hotel' | 'hostel' | 'resort' | 'serviced_apartment' | 'homestay';
 export type RateDerivation = 'percent' | 'amount';

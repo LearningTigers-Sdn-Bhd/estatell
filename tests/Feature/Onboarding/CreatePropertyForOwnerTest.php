@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Onboarding\CreatePropertyForOwner;
+use App\Actions\Platform\SetPropertyFeature;
 use App\Actions\Property\GenerateDocumentPrefix;
 use App\Actions\Property\IssuePropertyCode;
 use App\Actions\Property\SeedPropertyDefaults;
@@ -10,6 +11,7 @@ use App\Enums\DefaultRoleEnum;
 use App\Enums\OwnerSetupMethod;
 use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
+use App\Features\UnitOwners;
 use App\Models\Property;
 use App\Models\User;
 use App\Notifications\OwnerSetupNotification;
@@ -19,6 +21,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
 beforeEach(function () {
@@ -72,7 +75,7 @@ test('a failure while seeding rolls back the property owner and activity', funct
     $seedPropertyDefaults = Mockery::mock(SeedPropertyDefaults::class);
     $seedPropertyDefaults->shouldReceive('__invoke')->once()->andThrow(new RuntimeException('Seeding failed.'));
     $assignOwnerRole = Mockery::mock(AssignOwnerRole::class);
-    $action = new CreatePropertyForOwner($seedPropertyDefaults, app(GenerateDocumentPrefix::class), app(IssuePropertyCode::class), $assignOwnerRole);
+    $action = new CreatePropertyForOwner($seedPropertyDefaults, app(GenerateDocumentPrefix::class), app(IssuePropertyCode::class), $assignOwnerRole, app(SetPropertyFeature::class));
     $propertiesBefore = Property::query()->count();
     $usersBefore = User::query()->count();
 
@@ -214,4 +217,24 @@ test('the create endpoint takes a country, defaults to Malaysia and rejects an u
     $this->post(route('admin.properties.store'), [...$payload, 'property_name' => 'Default Inn', 'owner_email' => 'other@example.com'])->assertRedirect();
 
     expect(Property::query()->where('name', 'Default Inn')->sole()->country_code)->toBe('MY');
+});
+
+test('an admin can turn on unit owners while creating a property, and it is off by default', function () {
+    config(['estatell.support_require_two_factor' => false]);
+    $payload = [
+        'property_name' => 'Sigar Hotel',
+        'type' => PropertyType::Hotel->value,
+        'owner_name' => 'Aina Rahman',
+        'owner_email' => 'aina@example.com',
+        'setup_method' => OwnerSetupMethod::EmailLink->value,
+    ];
+
+    $this->actingAs($this->admin)->post(route('admin.properties.store'), [...$payload, 'unit_owners' => '1'])->assertRedirect();
+    $this->post(route('admin.properties.store'), [...$payload, 'property_name' => 'Solo Inn', 'owner_email' => 'solo@example.com', 'unit_owners' => '0'])->assertRedirect();
+    $this->post(route('admin.properties.store'), [...$payload, 'property_name' => 'Plain Inn', 'owner_email' => 'plain@example.com'])->assertRedirect();
+
+    expect(Feature::for(Property::query()->where('name', 'Sigar Hotel')->sole())->active(UnitOwners::class))->toBeTrue()
+        ->and(Feature::for(Property::query()->where('name', 'Solo Inn')->sole())->active(UnitOwners::class))->toBeFalse()
+        ->and(Feature::for(Property::query()->where('name', 'Plain Inn')->sole())->active(UnitOwners::class))->toBeFalse()
+        ->and(Activity::query()->where('event', 'feature.activated')->count())->toBe(1);
 });

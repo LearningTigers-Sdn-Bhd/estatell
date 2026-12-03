@@ -244,6 +244,8 @@ Unit owner logins use `/owner`, not `/p/{code}`. The full table, with names and 
 
 Staff set unit owners up under `/p/{code}/settings/unit-owners` (`settings.unit-owners.*`, see [Staff pages](36-unit-owners/03-staff-pages.md#routes)).
 
+Owner statements add three owner routes: `GET /owner/{code}/statements` (`owner.statements`), `GET /owner/{code}/statements/{month}` (`owner.statement`) and `GET /owner/{code}/statements/{month}/pdf` (`owner.statement.pdf`). See [Owner portal](37-owner-statements/05-owner-portal.md#routes). Staff routes are under `/p/{code}/finance/owner-statements` and `/p/{code}/finance/property-costs` (`finance.owner-statements.*`, `finance.property-costs.*`), listed in [Staff pages](37-owner-statements/04-staff-pages.md#routes). Staff routes use `unit-owners`. Owner routes use `unit-owner`.
+
 ## Sessions
 
 - Sessions live in Redis. `SESSION_LIFETIME` stays 120 minutes. "Remember me" stays (Laravel's 400-day cookie).

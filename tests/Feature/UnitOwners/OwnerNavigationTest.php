@@ -35,13 +35,15 @@ test('inside a property the sidebar lists the unit owner pages and other accessi
 
     $this->actingAs($user)->get(route('owner.show', $current))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('ownerNavigation', 4)
+            ->has('ownerNavigation', 5)
             ->where('ownerNavigation.0.title', 'Dashboard')
             ->where('ownerNavigation.0.active', true)
             ->where('ownerNavigation.1.title', 'Calendar')
             ->where('ownerNavigation.1.href', route('owner.calendar', $current, absolute: false))
             ->where('ownerNavigation.2.title', 'Bookings')
             ->where('ownerNavigation.3.title', 'Summary')
+            ->where('ownerNavigation.4.title', 'Statements')
+            ->where('ownerNavigation.4.href', route('owner.statements', $current, absolute: false))
             ->where('ownerProperty.code', $current->code)
             ->where('ownerProperty.logoUrl', null)
             ->has('ownerSwitcher', 1)
@@ -55,7 +57,7 @@ test('unit owner shared props exclude staff and other account data even inside a
 
     $this->actingAs($user)->get(route('owner.show', $property))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('ownerNavigation', 4)
+            ->has('ownerNavigation', 5)
             ->where('auth.user.is_unit_owner', true)
             ->where('property', null)
             ->missing('auth.user.property_id')

@@ -10,7 +10,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { end, store } from '@/routes/settings/unit-owners/units';
+import { end, share, store } from '@/routes/settings/unit-owners/units';
+import { OwnerShareField } from './owner-share-field';
 
 type UnitOwner = App.Data.UnitOwners.UnitOwnerRowData;
 type Unit = App.Data.UnitOwners.UnitOwnerUnitData;
@@ -22,14 +23,20 @@ export function AddUnitForm({
     unitOwner,
     rooms,
     today,
+    defaultShare,
     onClose,
 }: {
     unitOwner: UnitOwner;
     rooms: Room[];
     today: string;
+    defaultShare: string;
     onClose: () => void;
 }) {
-    const form = useForm({ room_id: '', starts_on: today });
+    const form = useForm({
+        room_id: '',
+        starts_on: today,
+        share: defaultShare,
+    });
     const items = rooms.map((room) => ({
         value: String(room.id),
         label: `${room.number} · ${room.roomTypeName}`,
@@ -104,6 +111,58 @@ export function AddUnitForm({
                 />
                 <FieldError>{form.errors.starts_on}</FieldError>
             </Field>
+            <OwnerShareField
+                value={form.data.share}
+                error={form.errors.share}
+                onChange={(value) => form.setData('share', value)}
+            />
+        </FormOverlay>
+    );
+}
+
+export function EditOwnershipShareForm({
+    unitOwner,
+    unit,
+    onClose,
+}: {
+    unitOwner: UnitOwner;
+    unit: Unit;
+    onClose: () => void;
+}) {
+    const form = useForm({ share: unit.sharePercent });
+
+    return (
+        <FormOverlay
+            variant="dialog"
+            size="sm"
+            open
+            onOpenChange={(open) => {
+                if (!open) onClose();
+            }}
+            title="Edit owner share"
+            description={`${unitOwner.name} · ${unit.roomNumber}`}
+            errors={form.errors}
+            submitLabel="Save owner share"
+            processing={form.processing}
+            onSubmit={() =>
+                form.submit(
+                    share({
+                        unitOwner: unitOwner.id,
+                        contract: unit.contractId,
+                    }),
+                    {
+                        only: ['owners'],
+                        preserveScroll: true,
+                        onSuccess: onClose,
+                    },
+                )
+            }
+        >
+            <OwnerShareField
+                value={form.data.share}
+                error={form.errors.share}
+                onChange={(value) => form.setData('share', value)}
+            />
         </FormOverlay>
     );
 }

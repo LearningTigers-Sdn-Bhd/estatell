@@ -287,6 +287,7 @@ export default function PropertiesIndex({
                             countries={countries}
                             setupMethods={setupMethods}
                             passwordRules={passwordRules}
+                            showOwnership
                         />
                     }
                 />

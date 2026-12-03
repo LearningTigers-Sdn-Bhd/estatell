@@ -28,6 +28,7 @@ class CreatePropertyForOwnerRequest extends FormRequest
         $this->merge([
             'owner_email' => Str::lower(trim((string) $this->input('owner_email'))),
             'verify_owner_email' => $this->boolean('verify_owner_email'),
+            'unit_owners' => $this->boolean('unit_owners'),
             'country_code' => $this->filled('country_code') ? mb_strtoupper(trim((string) $this->input('country_code'))) : 'MY',
         ]);
     }
@@ -48,6 +49,7 @@ class CreatePropertyForOwnerRequest extends FormRequest
             password: isset($validated['password']) ? (string) $validated['password'] : null,
             verifyOwnerEmail: (bool) ($validated['verify_owner_email'] ?? false),
             countryCode: (string) $validated['country_code'],
+            unitOwners: (bool) $validated['unit_owners'],
         );
     }
 
@@ -75,6 +77,7 @@ class CreatePropertyForOwnerRequest extends FormRequest
                     }
                 },
             ],
+            'unit_owners' => ['required', 'boolean'],
             'setup_method' => ['required', Rule::enum(OwnerSetupMethod::class)],
             'verify_owner_email' => [
                 'required',

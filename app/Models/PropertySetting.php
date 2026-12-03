@@ -7,6 +7,7 @@ use App\Enums\KioskKeyMode;
 use App\Enums\Locale;
 use App\Enums\MissedArrivalPolicy;
 use App\Enums\OverdueDeparturePolicy;
+use App\Enums\OwnerRevenueBase;
 use App\Enums\RegistrationCardScope;
 use App\Enums\WeekendNights;
 use App\Models\Casts\AsCurrency;
@@ -29,6 +30,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $arrival_grace_minutes
  * @property bool $auto_assign_rooms
  * @property bool $unit_owner_show_amounts Unit owners see room amounts in the owner portal. See docs/36-unit-owners/01-overview.md.
+ * @property OwnerRevenueBase $owner_revenue_base
+ * @property string $owner_default_share_percent
  * @property string $audit_time
  * @property bool $auto_audit_enabled
  * @property bool $auto_clean_on_check_out A room goes Clean, not Dirty, when its last guest checks out.
@@ -81,7 +84,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'currency', 'time_zone', 'default_locale', 'check_in_time', 'check_out_time',
     'arrival_grace_minutes', 'auto_assign_rooms', 'unit_owner_show_amounts', 'audit_time', 'auto_audit_enabled', 'auto_clean_on_check_out',
-    'missed_arrival_policy', 'overdue_departure_policy',
+    'missed_arrival_policy', 'overdue_departure_policy', 'owner_revenue_base', 'owner_default_share_percent',
     'registration_card_scope', 'card_required_for_check_in', 'id_document_retention_days',
     'security_deposit_amount', 'allow_support_access', 'allow_support_money_corrections', 'weekend_nights',
     'migration_window_days', 'agent_deposit_percent', 'agent_deposit_hours', 'agent_full_payment_days',
@@ -105,6 +108,8 @@ class PropertySetting extends Model
             'arrival_grace_minutes' => 'integer',
             'auto_assign_rooms' => 'boolean',
             'unit_owner_show_amounts' => 'boolean',
+            'owner_revenue_base' => OwnerRevenueBase::class,
+            'owner_default_share_percent' => 'decimal:2',
             'auto_audit_enabled' => 'boolean',
             'auto_clean_on_check_out' => 'boolean',
             'missed_arrival_policy' => MissedArrivalPolicy::class,

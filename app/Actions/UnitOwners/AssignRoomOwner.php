@@ -12,14 +12,14 @@ use Illuminate\Support\Facades\DB;
 
 class AssignRoomOwner
 {
-    public function __invoke(User $actor, Property $property, UnitOwner $unitOwner, Room $room, string $startsOn): RoomOwnerResult
+    public function __invoke(User $actor, Property $property, UnitOwner $unitOwner, Room $room, string $startsOn, string $share): RoomOwnerResult
     {
         if ($unitOwner->property_id !== $property->id || $room->property_id !== $property->id) {
             return new RoomOwnerResult(refusal: __('This unit or unit owner is unavailable.'));
         }
 
         try {
-            return DB::transaction(function () use ($actor, $property, $unitOwner, $room, $startsOn): RoomOwnerResult {
+            return DB::transaction(function () use ($actor, $property, $unitOwner, $room, $startsOn, $share): RoomOwnerResult {
                 $unitOwner = $property->unitOwners()->lockForUpdate()->findOrFail($unitOwner->id);
                 $room = $property->rooms()->with('roomType')->lockForUpdate()->findOrFail($room->id);
 
@@ -39,10 +39,11 @@ class AssignRoomOwner
                     'property_id' => $property->id,
                     'unit_owner_id' => $unitOwner->id,
                     'starts_on' => $startsOn,
+                    'owner_share_percent' => $share,
                 ]);
 
                 activity()->performedOn($unitOwner)->causedBy($actor)->event('unit-owner.room-assigned')
-                    ->withProperties(['property_id' => $property->id, 'room_id' => $room->id, 'contract_id' => $contract->id])
+                    ->withProperties(['property_id' => $property->id, 'room_id' => $room->id, 'contract_id' => $contract->id, 'owner_share_percent' => $contract->owner_share_percent])
                     ->log(__('Unit assigned to unit owner'));
 
                 return new RoomOwnerResult($contract);

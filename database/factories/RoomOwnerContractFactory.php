@@ -25,6 +25,7 @@ class RoomOwnerContractFactory extends Factory
             'unit_owner_id' => fn (array $attributes): int => UnitOwner::factory()->create(['property_id' => $attributes['property_id']])->id,
             'starts_on' => '2026-01-01',
             'ends_on' => null,
+            'owner_share_percent' => '70.00',
         ];
     }
 
