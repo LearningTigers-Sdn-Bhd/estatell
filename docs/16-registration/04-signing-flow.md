@@ -100,7 +100,7 @@ Built on 2026-12-03. It replaces the staff card page. Staff check the card in a 
 - The chosen ID document, the plate and the remarks save by themselves (`use-auto-save` with `keepLocal`) through `registration.update` and `SaveRegistrationCardDraft`, with no toast. A refused save comes back as an error on the field or above the fields, and the typed text stays.
 - A **new** ID document has its own **Add ID** button, because saving it by itself would add half-typed numbers to the guest's profile. A MyKad scan fills the fields, and staff press the button. While the sheet is open, a scan does not fill a row of the Guests tab.
 - **Print** and **Hand to guest** (opens `registration.guest` in a new tab) wait for the last save, and stay off while a typed ID is not added. Closing the sheet saves first and asks inline in the footer before anything unsaved is lost.
-- **Preview**: `RegistrationCardPreview` filled with this card: the visible fields, the stay details and the terms in the card's language. It follows the fields as staff type.
+- **Preview**: `RegistrationCardPreview` filled with this card: the visible fields, the stay details and the terms in the card's language. It follows the fields as staff type, and all its text follows the Print design font and sizes, with the terms smaller as in the PDF.
 - **Print** opens `registration.blank` (the draft without a signature) with what staff typed. It replaces "Print blank form".
 - **Void card** asks for the reason inline at the top of the fields, not in an AlertDialog, because the sheet is already the one overlay. Needs `registration-card.void`.
 - A **signed** card shows the frozen snapshot in the preview, no fields, and **Download PDF** and **Void card** in the footer. Hand to guest is hidden.

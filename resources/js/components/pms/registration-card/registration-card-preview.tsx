@@ -160,7 +160,10 @@ export function RegistrationCardPreview({
 
             {remarks && (
                 <div className="flex flex-col gap-0.5 border-t pt-3">
-                    <span className="text-muted-foreground">
+                    <span
+                        className="tracking-wide text-muted-foreground uppercase"
+                        style={styles.overline}
+                    >
                         {remarks.label}
                     </span>
                     <span className="min-h-8 font-bold whitespace-pre-line">
@@ -171,7 +174,7 @@ export function RegistrationCardPreview({
 
             <div className="mt-2 flex flex-col gap-1">
                 <span className="h-8 border-b" aria-hidden />
-                <span className="text-muted-foreground">
+                <span className="text-muted-foreground" style={styles.label}>
                     {signer ?? word('Guest signature')}
                 </span>
             </div>

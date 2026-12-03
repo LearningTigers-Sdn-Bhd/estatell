@@ -31,6 +31,9 @@ export function documentStyles({
         },
         small: { fontSize: size(-1) },
         label: { fontSize: size(-1.5) },
+        /** The terms of the registration card print smaller than its body. */
+        terms: { fontSize: size(-1.5), lineHeight: 1.5 },
+        termsHeading: { fontSize: size(-0.5) },
         overline: { fontSize: size(-2) },
         heading: {
             fontFamily: family(headingFamily),

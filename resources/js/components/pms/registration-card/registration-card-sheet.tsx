@@ -6,6 +6,7 @@ import { DocumentPreviewSheet } from '@/components/pms/document-preview-sheet';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { FooterQuestion } from '@/components/pms/footer-question';
 import { MyKadScanner } from '@/components/pms/mykad-scanner';
+import { documentStyles } from '@/components/pms/print-styles';
 import { cardPreviewLines } from '@/components/pms/registration-card/card-preview-lines';
 import type { CardDraft } from '@/components/pms/registration-card/card-preview-lines';
 import { IdentityDocumentFields } from '@/components/pms/registration-card/identity-document-fields';
@@ -223,6 +224,7 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
         );
     }
 
+    const termsStyles = sheet?.look ? documentStyles(sheet.look) : null;
     const isDraft = card.status.value === 'draft';
     const shown = new Set(card.fields.map((field) => field.field));
     const word = (text: string) => card.labels[text] ?? text;
@@ -483,7 +485,8 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
                 </>
             }
             preview={
-                sheet?.look && (
+                sheet?.look &&
+                termsStyles && (
                     <RegistrationCardPreview
                         look={sheet.look}
                         header={sheet.header}
@@ -495,6 +498,10 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
                                 body={card.termsText}
                                 values={{}}
                                 ticks={card.signedTicks ?? []}
+                                styles={{
+                                    text: termsStyles.terms,
+                                    heading: termsStyles.termsHeading,
+                                }}
                             />
                         }
                         signer={isDraft ? null : card.signerName}
