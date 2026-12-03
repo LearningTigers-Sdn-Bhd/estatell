@@ -24,6 +24,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from '@/components/ui/toast';
 import {
     archive,
+    features,
     index,
     read,
     readAll,
@@ -32,11 +33,14 @@ import {
 } from '@/routes/account/inbox';
 import { edit as notificationSettings } from '@/routes/account/notifications';
 import { NotificationDetailsDialog } from './notification-details-dialog';
+import { NotificationFeatureFilter } from './notification-feature-filter';
 import { NotificationRow } from './notification-row';
 
 type Item = App.Data.Notifications.NotificationItemData;
 type List = App.Data.Notifications.NotificationListData;
 type Tab = App.Enums.NotificationInboxTab;
+type Filter = App.Data.Notifications.NotificationFilterData;
+type Feature = App.Enums.NotificationFeature;
 type CountResponse = { unreadCount: number };
 
 const tabs: { value: Tab; label: string }[] = [
@@ -75,9 +79,24 @@ export function NotificationSheet({
     const [loadingMore, setLoadingMore] = useState(false);
     const [details, setDetails] = useState<Item | null>(null);
     const [attempt, setAttempt] = useState(0);
+    const [filter, setFilter] = useState<Filter | null>(null);
+    const [showHidden, setShowHidden] = useState(false);
     const listHttp = useHttp<Record<string, never>, List>({});
     const writeHttp = useHttp<Record<string, never>, CountResponse>({});
-    const readAllHttp = useHttp<{ tab: Tab }, CountResponse>({ tab: 'all' });
+    const readAllHttp = useHttp<
+        { tab: Tab; show_hidden: boolean },
+        CountResponse
+    >({ tab: 'all', show_hidden: false });
+    const filterHttp = useHttp<{ hidden: Feature[] }, CountResponse>({
+        hidden: [],
+    });
+
+    // "Show all" lasts until the sheet closes.
+    useEffect(() => {
+        if (!open) {
+            setShowHidden(false);
+        }
+    }, [open]);
     const sentinel = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -91,9 +110,14 @@ export function NotificationSheet({
             previous.status === 'ready' ? previous : { status: 'loading' },
         );
         listHttp
-            .get(index.url({ query: { tab } }))
+            .get(
+                index.url({
+                    query: { tab, show_hidden: showHidden ? 1 : 0 },
+                }),
+            )
             .then((list) => {
                 if (current) {
+                    setFilter(list.filter);
                     setState({
                         status: 'ready',
                         items: list.items,
@@ -109,7 +133,7 @@ export function NotificationSheet({
         };
         // The list depends only on these; the http helper and the callback are stable enough.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open, tab, reloadKey, attempt]);
+    }, [open, tab, showHidden, reloadKey, attempt]);
 
     const nextCursor = state.status === 'ready' ? state.nextCursor : null;
 
@@ -120,7 +144,15 @@ export function NotificationSheet({
 
         setLoadingMore(true);
         listHttp
-            .get(index.url({ query: { tab, cursor: nextCursor } }))
+            .get(
+                index.url({
+                    query: {
+                        tab,
+                        cursor: nextCursor,
+                        show_hidden: showHidden ? 1 : 0,
+                    },
+                }),
+            )
             .then((list) =>
                 setState((previous) =>
                     previous.status === 'ready'
@@ -140,7 +172,7 @@ export function NotificationSheet({
             )
             .finally(() => setLoadingMore(false));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [nextCursor, loadingMore, tab]);
+    }, [nextCursor, loadingMore, tab, showHidden]);
 
     useEffect(() => {
         const target = sentinel.current;
@@ -222,8 +254,26 @@ export function NotificationSheet({
     };
 
     const markAllRead = () => {
-        readAllHttp.transform(() => ({ tab }));
+        readAllHttp.transform(() => ({ tab, show_hidden: showHidden }));
         void send(readAllHttp.post(readAll.url())).then(() =>
+            setAttempt((count) => count + 1),
+        );
+    };
+
+    const changeHidden = (hidden: Feature[]) => {
+        setFilter((previous) =>
+            previous === null
+                ? previous
+                : {
+                      ...previous,
+                      features: previous.features.map((feature) => ({
+                          ...feature,
+                          hidden: hidden.includes(feature.value),
+                      })),
+                  },
+        );
+        filterHttp.transform(() => ({ hidden }));
+        void send(filterHttp.put(features.url())).then(() =>
             setAttempt((count) => count + 1),
         );
     };
@@ -312,6 +362,12 @@ export function NotificationSheet({
                         )}
                     </div>
                 </SheetHeader>
+                {!readOnly && filter !== null && filter.features.length > 1 && (
+                    <NotificationFeatureFilter
+                        features={filter.features}
+                        onHiddenChange={changeHidden}
+                    />
+                )}
                 <div className="flex flex-1 flex-col overflow-y-auto">
                     {state.status === 'loading' && (
                         <div aria-busy="true" className="flex flex-col">
@@ -391,6 +447,26 @@ export function NotificationSheet({
                             ))}
                         </ul>
                     )}
+                    {!showHidden &&
+                        filter !== null &&
+                        filter.hiddenUnreadCount > 0 &&
+                        nextCursor === null &&
+                        state.status === 'ready' && (
+                            <div className="flex items-center justify-between gap-2 border-b px-4 py-3 text-muted-foreground">
+                                <span className="tabular-nums">
+                                    {filter.hiddenUnreadCount} unread in hidden
+                                    features
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setShowHidden(true)}
+                                >
+                                    Show all
+                                </Button>
+                            </div>
+                        )}
                     {nextCursor !== null && (
                         <div ref={sentinel} className="flex justify-center p-4">
                             {loadingMore && <Spinner />}

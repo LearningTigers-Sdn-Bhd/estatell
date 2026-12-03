@@ -3088,6 +3088,16 @@ enabled: boolean,
 editable: boolean,
 disabledReason: string | null,
 };
+export type NotificationFeatureOptionData = {
+value: App.Enums.NotificationFeature,
+label: string,
+icon: string,
+hidden: boolean,
+};
+export type NotificationFilterData = {
+features: App.Data.Notifications.NotificationFeatureOptionData[],
+hiddenUnreadCount: number,
+};
 export type NotificationItemData = {
 id: string,
 type: string,
@@ -3109,6 +3119,7 @@ export type NotificationListData = {
 items: App.Data.Notifications.NotificationItemData[],
 nextCursor: string | null,
 unreadCount: number,
+filter: App.Data.Notifications.NotificationFilterData | null,
 };
 export type NotificationPreferenceData = {
 type: App.Enums.NotificationType,

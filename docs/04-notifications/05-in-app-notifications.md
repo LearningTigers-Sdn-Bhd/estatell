@@ -62,6 +62,13 @@ A multiselect that says which features the list shows. It is a view choice: it n
 - **Show all** shows hidden features until the sheet closes.
 - Required types (`canOptOut(Database)` is false) always show.
 
+How it is built:
+
+- `NotificationFeatureOptions` decides the features offered. A feature needs notification types today (features without types are left out until their commit adds them). It must be on at one of the user's properties (`NotificationFeature::switches()`, the Pennant features; empty means always on) and the user's role there must hold one of `recipientPermissions()`. A feature of types sent to one person (the owner, the staff member who acted) shows once the user has received one.
+- The first page of the list carries `filter`: the offered features with `hidden`, and `hiddenUnreadCount` for the "N unread in hidden features" line.
+- The filter row shows only with two or more features, and not during support "view as". The Show all line shows at the end of the list.
+- "At least one stays ticked" counts the offered features. Saving every offered feature as hidden returns 422.
+
 ## Icons and colour
 
 The filter shows the feature icon. A row shows the type icon (`NotificationType::icon()`). The Dialog shows both.
@@ -177,8 +184,8 @@ JSON routes under `/account/inbox` (`account.inbox.*`), in `NotificationInboxCon
 | --- | ----- | ------------------------------------------------------------------- |
 | 1   | 1     | `feat(notifications): add archive, features and the list service` ✓ |
 | 2   | 1     | `feat(notifications): add list, read, archive and filter routes` ✓  |
-| 3   | 1     | `feat(notifications): show the bell and sheet`                      |
-| 4   | 1     | `feat(notifications): add the saved feature filter`                 |
+| 3   | 1     | `feat(notifications): show the bell and sheet` ✓                    |
+| 4   | 1     | `feat(notifications): add the saved feature filter` ✓               |
 | 5   | 1     | `feat(notifications): delete old notifications`                     |
 | 6   | 2     | `feat(notifications): send live updates with Reverb`                |
 | 7   | 3     | `feat(notifications): add POS types to the settings`                |

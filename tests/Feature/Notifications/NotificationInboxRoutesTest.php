@@ -106,20 +106,34 @@ test('mark all read marks only what the list shows', function () {
         ->and($archived->fresh()->read_at)->toBeNull();
 });
 
-test('the feature filter saves hidden features and keeps one shown', function () {
-    $this->actingAs($this->user);
+test('the feature filter saves hidden features and keeps one offered feature shown', function () {
+    $user = User::factory()->for($this->property)->withPermissions(['night-audit.receive-report', 'reservations.manage'])->create();
+    $this->actingAs($user);
 
     $this->putJson(route('account.inbox.features'), ['hidden' => ['night_audit', 'pos']])->assertOk();
-    expect($this->user->hiddenNotificationFeatures()->pluck('feature')->map->value->sort()->values()->all())->toBe(['night_audit', 'pos']);
+    expect($user->hiddenNotificationFeatures()->pluck('feature')->map->value->sort()->values()->all())->toBe(['night_audit', 'pos']);
 
     $this->putJson(route('account.inbox.features'), ['hidden' => ['pos']])->assertOk();
-    expect($this->user->hiddenNotificationFeatures()->pluck('feature')->map->value->all())->toBe(['pos']);
+    expect($user->hiddenNotificationFeatures()->pluck('feature')->map->value->all())->toBe(['pos']);
 
-    $this->putJson(route('account.inbox.features'), ['hidden' => array_map(fn (NotificationFeature $feature): string => $feature->value, NotificationFeature::cases())])
-        ->assertUnprocessable();
+    $this->putJson(route('account.inbox.features'), ['hidden' => ['night_audit', 'company_portal']])->assertUnprocessable();
     $this->putJson(route('account.inbox.features'), ['hidden' => ['not_a_feature']])->assertJsonValidationErrors('hidden.0');
 
-    expect($this->user->hiddenNotificationFeatures()->pluck('feature')->map->value->all())->toBe(['pos']);
+    expect($user->hiddenNotificationFeatures()->pluck('feature')->map->value->all())->toBe(['pos']);
+});
+
+test('the first page carries the filter with the hidden unread count', function () {
+    $user = User::factory()->for($this->property)->withPermissions(['night-audit.receive-report'])->create();
+    HiddenNotificationFeature::factory()->for($user)->create(['feature' => NotificationFeature::NightAudit]);
+    inboxRow($user, ['type' => 'night_audit_completed', 'property_code' => $this->code]);
+    inboxRow($user, ['type' => 'night_audit_exceptions', 'property_code' => $this->code], ['read_at' => now()]);
+    inboxRow($user, ['type' => 'night_audit_failed', 'property_code' => $this->code]);
+
+    $this->actingAs($user)->getJson(route('account.inbox.index'))
+        ->assertJsonPath('filter.hiddenUnreadCount', 1)
+        ->assertJsonPath('filter.features.0.value', 'night_audit')
+        ->assertJsonPath('filter.features.0.icon', 'moon')
+        ->assertJsonPath('filter.features.0.hidden', true);
 });
 
 test('admins have no bell', function () {

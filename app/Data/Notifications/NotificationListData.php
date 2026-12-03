@@ -5,12 +5,14 @@ namespace App\Data\Notifications;
 use App\Enums\NotificationInboxTab;
 use App\Models\Property;
 use App\Models\User;
+use App\Services\Notifications\NotificationFeatureOptions;
 use App\Services\Notifications\NotificationInbox;
 use Illuminate\Notifications\DatabaseNotification;
 use Spatie\LaravelData\Data;
 
 /**
- * A page of the in-app notification sheet: 20 rows of one tab, the cursor for the next page and the bell count.
+ * A page of the in-app notification sheet: 20 rows of one tab, the cursor for the next page, the bell count and, on
+ * the first page, the feature filter.
  * See docs/04-notifications/05-in-app-notifications.md#sheet.
  */
 class NotificationListData extends Data
@@ -24,9 +26,13 @@ class NotificationListData extends Data
         public array $items,
         public ?string $nextCursor,
         public int $unreadCount,
+        public ?NotificationFilterData $filter,
     ) {}
 
-    public static function forUser(User $user, NotificationInbox $inbox, NotificationInboxTab $tab, bool $showHidden, ?string $cursor): self
+    /**
+     * The first page also carries the feature filter; later pages leave it out.
+     */
+    public static function forUser(User $user, NotificationInbox $inbox, NotificationFeatureOptions $options, NotificationInboxTab $tab, bool $showHidden, ?string $cursor): self
     {
         $page = $inbox->tab($user, $tab, $showHidden)->reorder()->orderByDesc('created_at')->orderByDesc('id')->cursorPaginate(self::PER_PAGE, cursor: $cursor);
 
@@ -40,6 +46,7 @@ class NotificationListData extends Data
             items: array_map(fn (DatabaseNotification $row): NotificationItemData => NotificationItemData::fromModel($row, $inbox, $names), $rows),
             nextCursor: $page->nextCursor()?->encode(),
             unreadCount: $inbox->unreadCount($user),
+            filter: $cursor === null ? NotificationFilterData::forUser($user, $options, $inbox) : null,
         );
     }
 }

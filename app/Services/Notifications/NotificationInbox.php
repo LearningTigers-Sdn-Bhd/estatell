@@ -69,6 +69,25 @@ class NotificationInbox
     }
 
     /**
+     * Unread rows of the features the user hides, for the "N unread in hidden features" line. Required types never
+     * hide, so they are never counted here.
+     */
+    public function hiddenUnreadCount(User $user): int
+    {
+        return $this->tab($user, NotificationInboxTab::Unread, showHidden: true)->reorder()->count() - $this->unreadCount($user);
+    }
+
+    /**
+     * The stored types of every row the user may see, archived or not.
+     *
+     * @return list<string>
+     */
+    public function receivedTypes(User $user): array
+    {
+        return array_values(array_map(strval(...), $this->visible($user, showHidden: true)->reorder()->toBase()->selectRaw("data->>'type' as stored_type")->distinct()->pluck('stored_type')->all()));
+    }
+
+    /**
      * The row's link rebuilt on the current host, since saved links keep the host they were sent from. Null when the
      * notification has no link.
      */

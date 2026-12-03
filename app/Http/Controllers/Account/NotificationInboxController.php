@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Notifications\NotificationInboxRequest;
 use App\Http\Requests\Notifications\UpdateHiddenNotificationFeaturesRequest;
 use App\Models\User;
+use App\Services\Notifications\NotificationFeatureOptions;
 use App\Services\Notifications\NotificationInbox;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,9 +27,9 @@ class NotificationInboxController extends Controller
 {
     public function __construct(private NotificationInbox $inbox) {}
 
-    public function index(NotificationInboxRequest $request): JsonResponse
+    public function index(NotificationInboxRequest $request, NotificationFeatureOptions $options): JsonResponse
     {
-        return response()->json(NotificationListData::forUser($this->staff($request), $this->inbox, $request->tab(), $request->showHidden(), $request->cursor()));
+        return response()->json(NotificationListData::forUser($this->staff($request), $this->inbox, $options, $request->tab(), $request->showHidden(), $request->cursor()));
     }
 
     public function count(Request $request): JsonResponse

@@ -2,6 +2,16 @@
 
 namespace App\Enums;
 
+use App\Features\AccountingIntegration;
+use App\Features\AiAssistant;
+use App\Features\BookingEngine;
+use App\Features\ChannelManager;
+use App\Features\Concierge;
+use App\Features\DoorLocks;
+use App\Features\EInvoicing;
+use App\Features\Kiosks;
+use App\Features\Pos;
+
 /**
  * The feature a notification belongs to, for the in-app list and its feature filter. The filter only changes what the
  * list shows; it never stops a notification. See docs/04-notifications/05-in-app-notifications.md#feature-filter.
@@ -64,6 +74,49 @@ enum NotificationFeature: string
             self::DoorLocks => 'lock',
             self::AccountAndSetup => 'settings',
         };
+    }
+
+    /**
+     * The property features (Pennant) that turn it on: on when any of them is active. Empty means always on.
+     *
+     * @return list<class-string>
+     */
+    public function switches(): array
+    {
+        return match ($this) {
+            self::ChannelManager => [ChannelManager::class],
+            self::BookingWebsite => [BookingEngine::class],
+            self::GuestRequests => [Concierge::class],
+            self::SelfCheckIn => [Kiosks::class, Concierge::class],
+            self::AiAssistant => [AiAssistant::class],
+            self::Pos => [Pos::class],
+            self::Finance => [EInvoicing::class, AccountingIntegration::class],
+            self::DoorLocks => [DoorLocks::class],
+            self::NightAudit, self::CompanyPortal, self::Housekeeping, self::AccountAndSetup => [],
+        };
+    }
+
+    /**
+     * The permissions whose holders receive its notifications. Types sent to one person (the owner, the staff member
+     * who acted) have none; those count once the user has received one.
+     *
+     * @return list<string>
+     */
+    public function recipientPermissions(): array
+    {
+        $permissions = [];
+
+        foreach (NotificationType::cases() as $type) {
+            if ($type->feature() === $this && $type->recipientPermission() !== null) {
+                $permissions[] = $type->recipientPermission();
+            }
+        }
+
+        if ($this === self::Pos) {
+            array_push($permissions, PermissionEnum::PosInventory->value, PermissionEnum::PosManage->value, PermissionEnum::PosRefund->value, PermissionEnum::EInvoiceManage->value);
+        }
+
+        return array_values(array_unique($permissions));
     }
 
     /**
