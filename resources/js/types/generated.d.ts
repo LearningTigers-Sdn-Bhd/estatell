@@ -4569,6 +4569,16 @@ showContact: boolean,
 showRegistrationNumber: boolean,
 showTin: boolean,
 };
+export type PrintLookData = {
+headingFamily: string,
+bodyFamily: string,
+fontSize: App.Enums.PdfFontSize,
+legalName: string | null,
+addressLines: string[],
+contactLines: string[],
+registrationLines: string[],
+footerText: string | null,
+};
 export type PrintSettingsData = {
 font: App.Enums.PdfFont,
 fontSize: App.Enums.PdfFontSize,
@@ -5045,17 +5055,6 @@ label: string,
 group: string,
 description: string,
 };
-export type RegistrationCardLookData = {
-header: App.Enums.RegistrationCardHeader,
-headingFamily: string,
-bodyFamily: string,
-fontSize: App.Enums.PdfFontSize,
-legalName: string | null,
-addressLines: string[],
-contactLines: string[],
-registrationLines: string[],
-footerText: string | null,
-};
 export type RegistrationCardPageData = {
 unitGuestId: number,
 reservationId: number,
@@ -5112,7 +5111,8 @@ export type RegistrationCardSheetData = {
 card: App.Data.Registration.RegistrationCardPageData | null,
 problem: string | null,
 propertyName: string,
-look: App.Data.Registration.RegistrationCardLookData | null,
+look: App.Data.Property.PrintLookData | null,
+header: App.Enums.RegistrationCardHeader,
 identityTypes: {
 value: string,
 label: string,
@@ -6129,6 +6129,7 @@ title: string,
 reference: string,
 date: string,
 propertyName: string,
+look: App.Data.Property.PrintLookData,
 recipient: string[],
 body: string,
 placeholderValues: Record<string, string>,

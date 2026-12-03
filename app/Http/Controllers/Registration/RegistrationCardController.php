@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Registration;
 
 use App\Actions\Property\UpdatePropertySettings;
 use App\Actions\Registration\SaveRegistrationCardFields;
+use App\Data\Property\PrintLookData;
 use App\Data\Property\PropertySettingsData;
 use App\Data\Registration\RegistrationCardFieldData;
-use App\Data\Registration\RegistrationCardLookData;
 use App\Enums\PermissionEnum;
 use App\Enums\RegistrationCardHeader;
 use App\Enums\RegistrationCardScope;
@@ -47,7 +47,8 @@ class RegistrationCardController extends Controller
         }
 
         return $this->renderTab($property, $settingsLock, 'layout', [
-            'look' => RegistrationCardLookData::forProperty($property),
+            'look' => PrintLookData::forProperty($property),
+            'header' => $property->settings->registration_card_header ?? RegistrationCardHeader::Compact,
             'headers' => RegistrationCardHeader::options(),
             'fields' => $property->registrationCardFields()
                 ->ordered()

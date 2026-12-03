@@ -97,7 +97,7 @@ test('the layout tab lists the fields in card order', function () {
             ->where('fields.10.canRequire', false)
             ->where('fields.11.displayOnly', true)
             ->where('propertyName', $property->name)
-            ->where('look.header', 'compact')
+            ->where('header', 'compact')
             ->has('headers', 2)
             ->missing('registrationCardScopes'));
 });

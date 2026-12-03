@@ -6,8 +6,9 @@ import { cn } from '@/lib/utils';
 export type CardLine = { field: string; label: string; value: string };
 
 type Props = {
-    /** The header choice and the Print design. */
-    look: App.Data.Registration.RegistrationCardLookData;
+    /** The Print design. */
+    look: App.Data.Property.PrintLookData;
+    header: App.Enums.RegistrationCardHeader;
     propertyName: string;
     number?: string | null;
     guest: CardLine[];
@@ -92,6 +93,7 @@ function Lines({ lines, styles }: { lines: CardLine[]; styles: Styles }) {
  */
 export function RegistrationCardPreview({
     look,
+    header,
     number = null,
     propertyName,
     guest,
@@ -112,6 +114,7 @@ export function RegistrationCardPreview({
         >
             <RegistrationCardHeader
                 look={look}
+                header={header}
                 propertyName={propertyName}
                 number={number}
                 title={word('Registration card')}

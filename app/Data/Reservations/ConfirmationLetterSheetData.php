@@ -2,6 +2,7 @@
 
 namespace App\Data\Reservations;
 
+use App\Data\Property\PrintLookData;
 use App\Enums\ConfirmationLetterBlock;
 use App\Enums\Locale;
 use App\Enums\TermsPlaceholder;
@@ -33,6 +34,7 @@ class ConfirmationLetterSheetData extends Data
         public string $reference,
         public string $date,
         public string $propertyName,
+        public PrintLookData $look,
         public array $recipient,
         public string $body,
         public array $placeholderValues,
@@ -69,6 +71,7 @@ class ConfirmationLetterSheetData extends Data
             reference: $document->reference,
             date: $document->date->settings(['locale' => $letter->locale->value])->translatedFormat('j F Y'),
             propertyName: $property->name,
+            look: PrintLookData::forProperty($property),
             recipient: $document->recipient,
             body: $letter->body ?? TermsPlaceholder::BookingDetails->token(),
             placeholderValues: $placeholderValues,

@@ -102,7 +102,7 @@ The Layout tab has the table in the main panel and the preview in the rail:
 - A locked row shows its switch disabled with the reason.
 - An **Order** column has up and down arrows (no drag-and-drop package, like room types). A field moves only inside its group. The preview follows the new order at once, and the order saves automatically with the visibilities.
 - There is no Save button. Every change saves by itself 300 ms after the last click, as one request with all visibilities, the order and the header. The heading shows "Saving…" on the right and then "Changes save automatically." A success shows no toast. A refused save shows an error toast and the table snaps back to the server copy.
-- The preview is drawn in the browser from the table state, with sample data. The server sends the rows, the property name and the look (`RegistrationCardLookData`: the header and the Print design, without the logo).
+- The preview is drawn in the browser from the table state, with sample data. The server sends the rows, the property name, the header choice and the Print design (`PrintLookData`, without the logo).
 
 ## Actions
 

@@ -1,18 +1,17 @@
 <?php
 
-namespace App\Data\Registration;
+namespace App\Data\Property;
 
 use App\Enums\PdfFontSize;
-use App\Enums\RegistrationCardHeader;
 use App\Models\Property;
 use App\Services\Property\PrintProfile;
 use Spatie\LaravelData\Data;
 
 /**
- * What the browser previews draw around the card: the header choice and the Print design of the property. Like the
- * PDF, it holds only the lines that are switched on. The logo is left out, as in the other previews.
+ * The Print design of the property, for the browser previews of the confirmation letter and the registration card. Like
+ * the PDF, it holds only the lines that are switched on. The logo is left out, as in the other previews.
  */
-class RegistrationCardLookData extends Data
+class PrintLookData extends Data
 {
     /**
      * @param  list<string>  $addressLines
@@ -20,7 +19,6 @@ class RegistrationCardLookData extends Data
      * @param  list<string>  $registrationLines
      */
     public function __construct(
-        public RegistrationCardHeader $header,
         public string $headingFamily,
         public string $bodyFamily,
         public PdfFontSize $fontSize,
@@ -36,7 +34,6 @@ class RegistrationCardLookData extends Data
         $print = app(PrintProfile::class)->for($property, withLogo: false);
 
         return new self(
-            header: $property->settings->registration_card_header ?? RegistrationCardHeader::Compact,
             headingFamily: $print->font->headingFamily(),
             bodyFamily: $print->font->bodyFamily(),
             fontSize: $print->fontSize,

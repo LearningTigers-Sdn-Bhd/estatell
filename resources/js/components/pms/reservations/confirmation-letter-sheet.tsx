@@ -552,6 +552,7 @@ function LetterSheet({
             }
             preview={
                 <ConfirmationLetterPreview
+                    look={letter.look}
                     title={letter.title}
                     reference={letter.reference}
                     date={letter.date}

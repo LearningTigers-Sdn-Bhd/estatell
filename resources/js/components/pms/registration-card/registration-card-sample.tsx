@@ -29,11 +29,13 @@ const samples: Record<string, string> = {
  */
 export function RegistrationCardSample({
     look,
+    header,
     fields,
     visibilities,
     propertyName,
 }: {
-    look: App.Data.Registration.RegistrationCardLookData;
+    look: App.Data.Property.PrintLookData;
+    header: App.Enums.RegistrationCardHeader;
     fields: Field[];
     visibilities: Record<string, string>;
     propertyName: string;
@@ -61,6 +63,7 @@ export function RegistrationCardSample({
     return (
         <RegistrationCardPreview
             look={look}
+            header={header}
             propertyName={propertyName}
             number="RC-0001"
             guest={lines('guest')}

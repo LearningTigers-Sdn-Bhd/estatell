@@ -123,6 +123,8 @@ test('opening the card sheet starts one draft and reuses it', function () {
 
     expect($sheet['problem'])->toBeNull()
         ->and($sheet['propertyName'])->toBe($setup['property']->name)
+        ->and($sheet['header'])->toBe('compact')
+        ->and($sheet['look']['fontSize'])->toBe('medium')
         ->and($sheet['identityTypes'])->not->toBeEmpty()
         ->and($sheet['countries'])->not->toBeEmpty()
         ->and($sheet['card']['status']['value'])->toBe('draft')

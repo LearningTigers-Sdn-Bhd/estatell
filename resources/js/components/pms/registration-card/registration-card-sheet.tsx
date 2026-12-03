@@ -486,6 +486,7 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
                 sheet?.look && (
                     <RegistrationCardPreview
                         look={sheet.look}
+                        header={sheet.header}
                         propertyName={sheet.propertyName}
                         number={card.number}
                         {...cardPreviewLines(card, form.value)}

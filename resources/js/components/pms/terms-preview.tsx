@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
+import { cn } from '@/lib/utils';
 
 const placeholderPattern = /\{\{\s*([a-z_]+)\s*\}\}/g;
 const taskPattern = /^\s*[-*+]\s+\[[ xX]\]\s+(.+?)\s*$/;
@@ -114,6 +115,7 @@ export function TermsPreview({
     ticks = [],
     onToggle,
     bookingDetails,
+    styles,
 }: {
     body: string;
     values: Record<string, string>;
@@ -121,6 +123,8 @@ export function TermsPreview({
     ticks?: number[];
     onToggle?: (position: number, checked: boolean) => void;
     bookingDetails?: ReactNode;
+    /** The Print design sizes, inside a document preview. Without them the text is the app's small size. */
+    styles?: { text: CSSProperties; heading: CSSProperties };
 }) {
     const blocks = parse(
         fillPlaceholders(body, values),
@@ -129,15 +133,29 @@ export function TermsPreview({
     let nextPosition = 0;
 
     return (
-        <div className="flex flex-col gap-3 text-sm">
+        <div
+            className={cn('flex flex-col gap-3', !styles && 'text-sm')}
+            style={styles?.text}
+        >
             {blocks.map((block, index) => {
                 if (block.type === 'heading') {
                     return block.level === 1 ? (
-                        <h4 key={index} className="text-base font-semibold">
+                        <h4
+                            key={index}
+                            className={cn(
+                                'font-semibold',
+                                !styles && 'text-base',
+                            )}
+                            style={styles?.heading}
+                        >
                             {inline(block.text)}
                         </h4>
                     ) : (
-                        <h5 key={index} className="mt-1 font-semibold">
+                        <h5
+                            key={index}
+                            className="mt-1 font-semibold"
+                            style={styles?.heading}
+                        >
                             {inline(block.text)}
                         </h5>
                     );

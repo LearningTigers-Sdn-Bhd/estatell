@@ -39,11 +39,13 @@ const toVisibilities = (fields: Field[]) =>
 
 export function RegistrationCardLayoutForm({
     look,
+    header: savedHeader,
     headers,
     fields,
     propertyName,
 }: {
-    look: App.Data.Registration.RegistrationCardLookData;
+    look: App.Data.Property.PrintLookData;
+    header: App.Enums.RegistrationCardHeader;
     headers: (EnumOption & { description: string })[];
     fields: Field[];
     propertyName: string;
@@ -54,7 +56,7 @@ export function RegistrationCardLayoutForm({
     const [order, setOrder] = useState(() =>
         fields.map((field) => field.field),
     );
-    const [header, setHeader] = useState(look.header);
+    const [header, setHeader] = useState(savedHeader);
     const [saving, setSaving] = useState(false);
     // Bumped when the last save finishes, so the effect below re-reads the server copy.
     const [settled, setSettled] = useState(0);
@@ -74,8 +76,8 @@ export function RegistrationCardLayoutForm({
 
         setVisibilities(toVisibilities(fields));
         setOrder(fields.map((field) => field.field));
-        setHeader(look.header);
-    }, [fields, look.header, settled]);
+        setHeader(savedHeader);
+    }, [fields, savedHeader, settled]);
 
     useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -175,7 +177,8 @@ export function RegistrationCardLayoutForm({
                         description="The card with sample guest details. Fonts and footer come from Print design."
                     />
                     <RegistrationCardSample
-                        look={{ ...look, header }}
+                        look={look}
+                        header={header}
                         fields={ordered}
                         visibilities={visibilities}
                         propertyName={propertyName}

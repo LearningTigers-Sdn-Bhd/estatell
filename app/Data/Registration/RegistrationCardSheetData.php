@@ -2,8 +2,10 @@
 
 namespace App\Data\Registration;
 
+use App\Data\Property\PrintLookData;
 use App\Enums\IdentityDocumentType;
 use App\Enums\Locale;
+use App\Enums\RegistrationCardHeader;
 use App\Models\Property;
 use App\Services\Guests\CountryOptions;
 use Spatie\LaravelData\Data;
@@ -23,7 +25,8 @@ class RegistrationCardSheetData extends Data
         public ?RegistrationCardPageData $card,
         public ?string $problem,
         public string $propertyName,
-        public ?RegistrationCardLookData $look,
+        public ?PrintLookData $look,
+        public RegistrationCardHeader $header,
         public array $identityTypes,
         public array $countries,
         public array $guests,
@@ -38,7 +41,8 @@ class RegistrationCardSheetData extends Data
             card: $card,
             problem: null,
             propertyName: $property->name,
-            look: RegistrationCardLookData::forProperty($property),
+            look: PrintLookData::forProperty($property),
+            header: $property->settings->registration_card_header ?? RegistrationCardHeader::Compact,
             identityTypes: IdentityDocumentType::options(),
             countries: $countries->options(Locale::English->value),
             guests: $guests,
@@ -47,6 +51,6 @@ class RegistrationCardSheetData extends Data
 
     public static function withProblem(Property $property, string $problem): self
     {
-        return new self(card: null, problem: $problem, propertyName: $property->name, look: null, identityTypes: [], countries: [], guests: []);
+        return new self(card: null, problem: $problem, propertyName: $property->name, look: null, header: RegistrationCardHeader::Compact, identityTypes: [], countries: [], guests: []);
     }
 }

@@ -89,9 +89,10 @@ test('the layout tab sends the title, the blocks in order and the sidebar item',
             ->where('blocks.1.locked', true)
             ->where('blocks.2.parent', 'stay_dates')
             ->where('blocks.8.price', true)
-            ->where('print.font', 'office')
-            ->where('sampleDocument.profile.name', $property->name)
-            ->where('sampleDocument.currency', 'MYR')
+            ->where('look.fontSize', 'medium')
+            ->where('propertyName', $property->name)
+            ->where('currency', 'MYR')
+            ->has('paymentLines')
             ->where('navigation.contexts.3.groups.4.items.3.title', 'Confirmation letter')
             ->where('navigation.contexts.3.groups.4.items.3.active', true));
 });

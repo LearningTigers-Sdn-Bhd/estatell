@@ -1,34 +1,27 @@
-import type { DocumentSampleProps } from '@/components/pms/settings/document-sample-preview';
-import {
-    PrintLetterhead,
-    printStyles,
-} from '@/components/pms/settings/print-letterhead';
+import { ConfirmationLetterPreview } from '@/components/pms/confirmation-letter-preview';
 
 type Block = App.Data.Property.ConfirmationLetterBlockData;
 type BlockName = App.Enums.ConfirmationLetterBlock;
 
-/**
- * A browser drawing of `pdf/confirmation-letter.blade.php` with sample booking details, from the Layout table, so it
- * follows every click. The parts sit where the PDF prints them. The printed letter takes the text from the Letters
- * tab. Change both files together.
- */
+/** The letter with sample booking details, from the Layout table, so it follows every click. The printed letter takes the text from the Letters tab. */
 export function ConfirmationLetterSample({
     title,
     blocks,
     look,
-    sample,
-    bankAccounts,
+    propertyName,
+    currency,
+    paymentLines,
 }: {
     title: string;
     /** In letter order. */
     blocks: Block[];
-    /** The Print design settings: font, sizes, letterhead switches, payment notes and footer. */
-    look: App.Data.Property.PrintSettingsData;
-    sample: DocumentSampleProps;
-    bankAccounts: string[];
+    /** The Print design. */
+    look: App.Data.Property.PrintLookData;
+    propertyName: string;
+    currency: string;
+    /** The bank accounts and the payment notes. */
+    paymentLines: string[];
 }) {
-    const { profile, taxes, fonts, currency } = sample;
-    const styles = printStyles(look, fonts);
     const shows = (name: BlockName) =>
         blocks.some((block) => block.block === name && block.visible);
     const bookingRows = blocks.flatMap((block): [string, string][] => {
@@ -79,11 +72,6 @@ export function ConfirmationLetterSample({
                 return [];
         }
     });
-    const paymentLines = [
-        ...bankAccounts,
-        ...(look.bankDetails ? [look.bankDetails] : []),
-    ];
-
     const footer = blocks
         .filter((block) => block.section === 'footer' && block.visible)
         .map((block) =>
@@ -102,90 +90,36 @@ export function ConfirmationLetterSample({
         );
 
     return (
-        <div
-            className="flex flex-col rounded-xl border bg-card p-4 text-card-foreground"
-            style={styles.body}
-        >
-            <PrintLetterhead
-                settings={look}
-                profile={profile}
-                taxes={taxes}
-                fonts={fonts}
-            >
-                <p className="pb-1 font-bold" style={styles.title}>
-                    {title}
-                </p>
-                <p className="tabular-nums">WA1-0142</p>
-                <p
-                    className="text-muted-foreground tabular-nums"
-                    style={styles.small}
-                >
-                    2 October 2026
-                </p>
-            </PrintLetterhead>
-            {shows('recipient') && (
-                <div className="mt-4">
-                    <p>Tan Wei Ming</p>
-                    <p style={styles.small}>
-                        12 Jalan Bunga, 88000 Kota Kinabalu, Malaysia
-                    </p>
-                </div>
-            )}
-            <div className="mt-4 flex flex-col gap-2">
-                <p>Dear Tan Wei Ming,</p>
-                <p>
-                    Thank you for choosing {profile.name}. We are pleased to
-                    confirm your stay.
-                </p>
-            </div>
-            {bookingRows.length > 0 && (
-                <section className="mt-3 mb-3">
-                    <p className="font-bold" style={styles.heading}>
-                        Your booking
-                    </p>
-                    <dl className="mt-2 flex flex-col gap-1">
-                        {bookingRows.map(([label, value]) => (
-                            <div key={label} className="flex">
-                                <dt className="w-24 shrink-0 text-muted-foreground">
-                                    {label}
-                                </dt>
-                                <span aria-hidden="true" className="w-3">
-                                    :
-                                </span>
-                                <dd className="min-w-0 flex-1">{value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                </section>
-            )}
-            <p>We look forward to welcoming you.</p>
-            {footer.map((block, index) => (
-                <div
-                    key={block.heading}
-                    className={index === 0 ? 'mt-6' : 'mt-4'}
-                >
-                    <p className="font-bold" style={styles.heading}>
-                        {block.heading}
-                    </p>
-                    {block.lines.map((line) => (
-                        <p
-                            key={line}
-                            className="whitespace-pre-line"
-                            style={styles.small}
-                        >
-                            {line}
-                        </p>
-                    ))}
-                </div>
-            ))}
-            {look.footerText && (
-                <p
-                    className="mt-6 text-center text-muted-foreground"
-                    style={styles.small}
-                >
-                    {look.footerText}
-                </p>
-            )}
-        </div>
+        <ConfirmationLetterPreview
+            look={look}
+            title={title}
+            reference="WA1-0142"
+            date="2 October 2026"
+            propertyName={propertyName}
+            recipient={
+                shows('recipient')
+                    ? [
+                          'Tan Wei Ming',
+                          '12 Jalan Bunga, 88000 Kota Kinabalu, Malaysia',
+                      ]
+                    : []
+            }
+            body={[
+                'Dear {{guest_name}},',
+                'Thank you for choosing {{property_name}}. We are pleased to confirm your stay.',
+                '{{booking_details}}',
+                'We look forward to welcoming you.',
+            ].join('\n\n')}
+            placeholderValues={{
+                guest_name: 'Tan Wei Ming',
+                property_name: propertyName,
+            }}
+            bookingHeading="Your booking"
+            bookingRows={bookingRows.map(([label, value]) => ({
+                label,
+                lines: [value],
+            }))}
+            footer={footer}
+        />
     );
 }

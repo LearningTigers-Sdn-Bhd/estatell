@@ -17,7 +17,6 @@ import {
     confirmationLetterTabs,
 } from '@/components/pms/settings/confirmation-letter-tabs';
 import { ConfirmationLetterSample } from '@/components/pms/settings/confirmation-letter-sample';
-import type { DocumentSampleProps } from '@/components/pms/settings/document-sample-preview';
 import { TabLinks } from '@/components/pms/tab-links';
 import { Workspace } from '@/components/pms/workspace';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -71,16 +70,18 @@ export default function ConfirmationLetterLayout({
     title,
     titles,
     blocks,
-    print,
-    sampleDocument,
-    bankAccounts,
+    look,
+    propertyName,
+    currency,
+    paymentLines,
 }: {
     title: App.Enums.ConfirmationLetterTitle;
     titles: ChoiceOption[];
     blocks: Block[];
-    print: App.Data.Property.PrintSettingsData;
-    sampleDocument: DocumentSampleProps;
-    bankAccounts: string[];
+    look: App.Data.Property.PrintLookData;
+    propertyName: string;
+    currency: string;
+    paymentLines: string[];
 }) {
     // One object per server copy: the hook re-reads the server copy whenever this changes.
     const server = useMemo<Layout>(() => ({ title, blocks }), [title, blocks]);
@@ -198,9 +199,10 @@ export default function ConfirmationLetterLayout({
                                 <ConfirmationLetterSample
                                     title={titleLabel}
                                     blocks={form.value.blocks}
-                                    look={print}
-                                    sample={sampleDocument}
-                                    bankAccounts={bankAccounts}
+                                    look={look}
+                                    propertyName={propertyName}
+                                    currency={currency}
+                                    paymentLines={paymentLines}
                                 />
                                 <a
                                     href={sample.url()}

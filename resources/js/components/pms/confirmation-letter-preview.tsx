@@ -1,10 +1,14 @@
+import { DocumentLetterhead } from '@/components/pms/document-letterhead';
 import { LetterBookingDetails } from '@/components/pms/letter-booking-details';
+import { documentStyles } from '@/components/pms/print-styles';
 import {
     TermsPreview,
     hasBookingDetails,
 } from '@/components/pms/terms-preview';
 
 type Props = {
+    /** The Print design. */
+    look: App.Data.Property.PrintLookData;
     title: string;
     reference: string;
     date: string;
@@ -19,10 +23,11 @@ type Props = {
 };
 
 /**
- * The confirmation letter as it prints, drawn in the browser so it follows every change. Used in the preview sheet of a
- * booking; Settings draws its own sample.
+ * A browser drawing of `pdf/confirmation-letter.blade.php`, so it follows every change. Settings fills it with sample
+ * data, the preview sheet with a booking. Change both files together.
  */
 export function ConfirmationLetterPreview({
+    look,
     title,
     reference,
     date,
@@ -34,36 +39,42 @@ export function ConfirmationLetterPreview({
     bookingRows,
     footer,
 }: Props) {
+    const styles = documentStyles(look);
     const bookingDetails =
         bookingRows.length > 0 ? (
-            <LetterBookingDetails heading={bookingHeading} rows={bookingRows} />
+            <LetterBookingDetails
+                heading={bookingHeading}
+                rows={bookingRows}
+                styles={styles}
+            />
         ) : null;
 
     return (
-        <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 text-sm">
-            <div className="flex items-start justify-between gap-4 border-b pb-3">
-                <span className="font-semibold">{propertyName}</span>
-                <div className="flex flex-col items-end gap-0.5 text-right">
-                    <span className="font-semibold">{title}</span>
-                    <span className="tabular-nums">{reference}</span>
-                    <span className="text-muted-foreground tabular-nums">
-                        {date}
-                    </span>
-                </div>
-            </div>
+        <div
+            className="flex flex-col gap-4 rounded-xl border bg-card p-4 text-card-foreground"
+            style={styles.body}
+        >
+            <DocumentLetterhead look={look} propertyName={propertyName}>
+                <p className="pb-1 font-bold" style={styles.title}>
+                    {title}
+                </p>
+                <p className="tabular-nums">{reference}</p>
+                <p
+                    className="text-muted-foreground tabular-nums"
+                    style={styles.small}
+                >
+                    {date}
+                </p>
+            </DocumentLetterhead>
             {recipient.length > 0 && (
-                <div className="flex flex-col">
+                <div>
                     {recipient.map((line, index) => (
-                        <span
+                        <p
                             key={index}
-                            className={
-                                index === 0
-                                    ? 'font-medium'
-                                    : 'text-muted-foreground'
-                            }
+                            style={index === 0 ? undefined : styles.small}
                         >
                             {line}
-                        </span>
+                        </p>
                     ))}
                 </div>
             )}
@@ -71,24 +82,36 @@ export function ConfirmationLetterPreview({
                 body={body}
                 values={placeholderValues}
                 bookingDetails={bookingDetails}
+                styles={{ text: styles.body, heading: styles.heading }}
             />
             {!hasBookingDetails(body) && bookingDetails}
-            {footer.map((block) => (
+            {footer.map((block, index) => (
                 <div
                     key={block.heading}
-                    className="flex flex-col gap-0.5 border-t pt-3"
+                    className={index === 0 ? 'mt-2' : undefined}
                 >
-                    <span className="font-medium">{block.heading}</span>
-                    {block.lines.map((line, index) => (
-                        <span
-                            key={index}
-                            className="whitespace-pre-line text-muted-foreground"
+                    <p className="font-bold" style={styles.heading}>
+                        {block.heading}
+                    </p>
+                    {block.lines.map((line, lineIndex) => (
+                        <p
+                            key={lineIndex}
+                            className="whitespace-pre-line"
+                            style={styles.small}
                         >
                             {line}
-                        </span>
+                        </p>
                     ))}
                 </div>
             ))}
+            {look.footerText && (
+                <p
+                    className="mt-2 text-center text-muted-foreground"
+                    style={styles.small}
+                >
+                    {look.footerText}
+                </p>
+            )}
         </div>
     );
 }

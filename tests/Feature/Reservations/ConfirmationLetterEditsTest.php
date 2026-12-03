@@ -93,7 +93,9 @@ test('the Recipient and Cancellation policy switches hide their parts on the let
         ->and($sheet->showCancellationPolicy)->toBeFalse()
         ->and($sheet->offersRecipientSwitch)->toBeTrue()
         ->and($sheet->offersCancellationPolicySwitch)->toBeTrue()
-        ->and($sheet->recipient)->not->toBe([]);
+        ->and($sheet->recipient)->not->toBe([])
+        ->and($sheet->look->fontSize)->toBe($setup['property']->printSetting->font_size)
+        ->and($sheet->look->bodyFamily)->toBe($setup['property']->printSetting->font->bodyFamily());
 
     $setup['property']->confirmationLetterBlocks()->whereIn('block', ['recipient', 'cancellation_policy'])->update(['visible' => false]);
     $sheet = app(ConfirmationLetterSheet::class)->for($setup['property']->fresh(), $setup['reservation']->fresh(), Locale::English, true, true);
