@@ -62,7 +62,10 @@ export function NotificationRow({
     onToggleArchive: () => void;
 }) {
     return (
-        <li className="flex items-start gap-3 border-b px-4 py-3">
+        <li
+            data-notification-row
+            className="flex items-start gap-3 border-b px-4 py-3"
+        >
             <button
                 type="button"
                 onClick={onOpen}

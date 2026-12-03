@@ -26,19 +26,19 @@ Staff see what needs them without opening email. `notifications` rows are alread
 └──────────────────────────────────────────┘
 ```
 
-| Part           | Behavior                                                                                     |
-| -------------- | -------------------------------------------------------------------------------------------- |
-| Size           | Right Sheet, `md` (480 px). Full screen on a phone                                           |
-| Rows           | No cards. A `border-b` that touches both edges of the sheet                                  |
-| Row content    | Type icon, title, body, then feature, property and time. Unread: a dot and a bold title      |
-| Gear           | Opens `account.notifications.edit` in a new tab                                              |
-| Row menu (⋯)   | View details, Mark as read or unread, Archive or Restore                                     |
-| Row click      | Marks it as read and opens the details Dialog                                                |
-| Details Dialog | Opens over the sheet. Closing it returns to the same place in the list                       |
-| Open record    | Button in the Dialog. Opens the record in a new tab. Hidden when the notification has no URL |
-| Mark all read  | Marks only what the list shows                                                               |
-| Long lists     | 20 rows, then more on scroll                                                                 |
-| Properties     | Rows of every property the user can open                                                     |
+| Part           | Behavior                                                                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Size           | Right Sheet, `md` (480 px). Full screen on a phone                                                                                                         |
+| Rows           | No cards. A `border-b` that touches both edges of the sheet                                                                                                |
+| Row content    | Type icon, title, body, then feature, property and time. Unread: a dot and a bold title                                                                    |
+| Gear           | Opens `account.notifications.edit` in a new tab                                                                                                            |
+| Row menu (⋯)   | View details, Mark as read or unread, Archive or Restore                                                                                                   |
+| Row click      | Marks it as read and opens the details Dialog                                                                                                              |
+| Details Dialog | Opens over the sheet. Closing it returns to the same place in the list. Clicking another row while it is open closes it, then opens it again with that row |
+| Open record    | Button in the Dialog. Opens the record in a new tab. Hidden when the notification has no URL                                                               |
+| Mark all read  | Marks only what the list shows                                                                                                                             |
+| Long lists     | 20 rows, then more on scroll                                                                                                                               |
+| Properties     | Rows of every property the user can open                                                                                                                   |
 
 The details Dialog is an exception to the [one overlay level](../design-system/05-form-containers.md#hard-rules) rule, recorded there.
 
