@@ -265,7 +265,7 @@ class DemoOperationsSeeder extends Seeder
                 'default_amount' => $amount, 'charging_unit' => $unit->value, 'allow_override' => true, 'active' => true, 'tax_ids' => [],
             ]);
         $shared = $item('Airport shuttle (shared)', 'SHUTTLE_SHARED', '35.00', ChargingUnit::PerGuest);
-        $private = $item('Airport transfer (private van)', 'TRANSFER_PRIVATE', '120.00', ChargingUnit::PerStay);
+        $private = $item('Airport transfer (private van)', 'TRANSFER_PRIVATE', '120.00', ChargingUnit::PerItem);
         $route = TransportRoute::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('name', "Airport to {$short}")->first()
             ?? app(SaveTransportRoute::class)($owner, $property, [
                 'mode' => TransportMode::Road->value, 'name' => "Airport to {$short}", 'place' => 'Kota Kinabalu International Airport (BKI)', 'minutes' => 25,
