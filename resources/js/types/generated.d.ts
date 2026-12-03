@@ -3120,6 +3120,7 @@ setupMethod: App.Enums.OwnerSetupMethod,
 password: string | null,
 verifyOwnerEmail: boolean,
 countryCode: string,
+unitOwners: boolean,
 };
 export type NewPropertyOwnerData = {
 name: string,

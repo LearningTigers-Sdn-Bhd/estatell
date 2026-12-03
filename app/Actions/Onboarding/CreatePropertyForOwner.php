@@ -2,12 +2,14 @@
 
 namespace App\Actions\Onboarding;
 
+use App\Actions\Platform\SetPropertyFeature;
 use App\Actions\Property\GenerateDocumentPrefix;
 use App\Actions\Property\IssuePropertyCode;
 use App\Actions\Property\SeedPropertyDefaults;
 use App\Actions\Staff\AssignOwnerRole;
 use App\Data\Onboarding\NewOwnerPropertyData;
 use App\Enums\OwnerSetupMethod;
+use App\Enums\PlatformFeature;
 use App\Enums\PropertyStatus;
 use App\Models\Partner;
 use App\Models\Property;
@@ -25,11 +27,12 @@ class CreatePropertyForOwner
         private GenerateDocumentPrefix $generateDocumentPrefix,
         private IssuePropertyCode $issuePropertyCode,
         private AssignOwnerRole $assignOwnerRole,
+        private SetPropertyFeature $setPropertyFeature,
     ) {}
 
     /**
      * Create an onboarding property and its owner atomically, then send the selected account setup message.
-     * With a partner, the property gets the partner's code prefix and is linked to the partner.
+     * With `unitOwners`, the Unit owners feature is turned on for it. With a partner, the property gets the partner's code prefix and is linked to the partner.
      */
     public function __invoke(User $admin, NewOwnerPropertyData $data, ?Partner $partner = null): Property
     {
@@ -92,6 +95,10 @@ class CreatePropertyForOwner
 
             return [$property, $owner];
         });
+
+        if ($data->unitOwners) {
+            ($this->setPropertyFeature)($admin, $property, PlatformFeature::UnitOwners, true);
+        }
 
         if ($setupMethod === OwnerSetupMethod::EmailLink) {
             $owner->notify(new OwnerSetupNotification);
