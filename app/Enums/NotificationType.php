@@ -56,20 +56,12 @@ enum NotificationType: string
     }
 
     /**
-     * The heading it is listed under on the notification settings pages. Cases are declared in group order.
+     * The heading it is listed under on the notification settings pages: its feature, as in the in-app list, so both
+     * use the same headings. The guest-only registration card link is listed under Guests.
      */
     public function group(): string
     {
-        return match ($this) {
-            self::NightAuditCompleted, self::NightAuditExceptions, self::NightAuditFailed => __('Night audit'),
-            self::ChannelBookingReceived, self::ChannelBookingCancelled, self::ChannelRemovalBlocked => __('Channel manager'),
-            self::OnlineBookingReceived, self::OnlineBookingCancelled, self::OnlineRefundNeedsAttention => __('Booking website'),
-            self::PortalBookingCreated, self::PortalBookingCancelled, self::PortalCancellationRequested, self::PaymentSlipReceived => __('Company portal'),
-            self::RegistrationCardLink => __('Guests'),
-            self::AiThreadEscalated, self::AiCapNearlyReached => __('AI assistant'),
-            self::OnboardingReminder, self::GoLiveApproved, self::GoLiveRejected, self::SupportAccessUsed => __('Account and setup'),
-            self::DormStrategyChanged, self::NearbyPlaceRemoved => __('Property'),
-        };
+        return $this->feature()?->label() ?? __('Guests');
     }
 
     /**
