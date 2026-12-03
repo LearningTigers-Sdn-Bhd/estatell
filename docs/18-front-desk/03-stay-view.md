@@ -74,6 +74,9 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 │ Layout                              │
 │ [ ☰ Normal | ☷ Compact ]            │
 │                                     │
+│ Occupancy position                  │
+│ [ ⬆ Top | ⬇ Bottom ]                │
+│                                     │
 │ Show room status             [●  ]  │
 │ ┌ Show rates                 [●  ]┐│
 │ │ Prices from [ Room Only     ▾ ] ││
@@ -89,6 +92,7 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 | Setting                          | Options                   | Default    | Notes                                                                                                                                    |
 | -------------------------------- | ------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | **Layout**                       | Normal, Compact           | Normal     | A toggle group, each choice with an icon (`Rows3`, `Rows4`). See [Compact layout](#compact-layout)                                       |
+| **Occupancy position**           | Top, Bottom               | Bottom     | A toggle group. Where the occupancy rows stay while the rooms scroll. See [Occupancy rows](#occupancy-rows)                              |
 | **Show room status**             | Switch                    | On         | Shows or hides the housekeeping and do-not-disturb icons in the row labels                                                               |
 | **Show rates**                   | Switch                    | On         | Moved from the Filters sheet. Shows or hides the rate row                                                                                |
 | **Prices from**                  | The property's rate plans | First plan | The rate plan the prices come from. Inside the Show rates card, under a divider. Shows only while Show rates is on                       |
@@ -124,7 +128,26 @@ Compact shows more rooms on screen. Every label and stay bar is one line. Normal
 
 - **Stay bars.** One line: source badge, group ◆, name, then the muted adults, children and unit counts, then the status. The status shows from 3 nights (2 in Normal). On a short bar the name is cut first, then the counts. The hover card still has everything.
 - Block, day use and facility day bars are already one line. Occupancy and Availability, folding and the rate row work the same.
-- **Footer.** The occupancy bar fills the night, with 6 px on each side (40 px wide in Normal). The footer label reads "Available / Occupancy".
+- **Occupancy rows.** With one row, the occupancy bar fills the night, with 6 px on each side (40 px wide in Normal), and the label reads "Available / Occupancy". With Private and Shared, each row is one line with only the percent. See [Occupancy rows](#occupancy-rows).
+
+## Occupancy rows
+
+> **Built** (decided 2026-12-03).
+
+A property that sells both rooms and beds gets two rows, so a full dorm does not hide empty rooms. The room type's sell unit decides the row, so there is no new setting or column.
+
+| Row         | Counts                          | Label                       |
+| ----------- | ------------------------------- | --------------------------- |
+| **Private** | Rooms of Room room types        | Private, and how many rooms |
+| **Shared**  | Beds of Bed room types          | Shared, and how many beds   |
+| One row     | All, when only one kind is sold | Available / Occupancy       |
+
+- **Position.** Top keeps the rows under the dates. Bottom (the default) keeps them above the bottom edge. They never show in both places. At the top, they sit above the pinned rate row.
+- **Cell.** Normal: a bar, then percent and free / total on one line (`21% (30/38)`), 40 px a row. Compact: only the percent, 28 px a row, with the counts on hover. Group mode: percent over free / total.
+- **Occupancy** is occupied ÷ (total − blocked). A night with no room yet counts as sold in the row of its room type.
+- The counts follow the filters. The property's rooms decide which rows there are, so a filter that hides every dorm keeps the Shared row and shows "–".
+- A dorm sold to one group counts as Shared, because its beds are sold.
+- There is no total of both rows: rooms and beds are not the same unit.
 
 ## Cell values
 
@@ -225,8 +248,8 @@ The page is a Grid calendar: no `PageHeader`, the toolbar on top and the grid fi
 │   Bed A1      │▐ Sarah T ███▌ │       │▐ Tom K ██████████▌                       │
 │   Bed A2      │       │   +   │       │       │       │       │       │          │  empty cell → CellActions
 ├───────────────┼───────┼───────┼───────┼───────┼───────┼───────┼───────┼──────────┤
-│ Available     │  4/12 │  1/12 │  2/12 │  6/12 │  7/12 │  9/12 │  8/12 │          │  InventoryFooter
-│ Occupancy     │  67%  │  92%  │  83%  │  50%  │  42%  │  25%  │  33%  │          │
+│ Private 8     │  3/8  │  1/8  │  2/8  │  4/8  │  5/8  │  6/8  │  5/8  │          │  InventoryCells
+│ Shared 4      │  1/4  │  0/4  │  0/4  │  2/4  │  2/4  │  3/4  │  3/4  │          │
 └───────────────┴───────┴───────┴───────┴───────┴───────┴───────┴───────┴──────────┘
  ● clean  ◐ dirty  ✕ out of service   ▌ balance due   ◆ group   ⓘ legend             StatusLegend
 ```
@@ -238,7 +261,7 @@ The page is a Grid calendar: no `PageHeader`, the toolbar on top and the grid fi
 - The bar label is the guest and pax, with the unit status as a `StatusBadge`.
 - **Group bookings.** One bar per unit, each in its own room or bed. Every bar of a group has the `◆` marker and the group name. A label reads `ABC Corp · Tan Mei`, or `ABC Corp · Unit 2` with no named guest. Hovering a bar softly highlights the other bars with the same `reservationId`. A group booking is a reservation with a group name, so there is no separate group id. Status is per unit. The balance-due flag is the reservation's.
 - **Sticky group heading.** While the rooms of a group scroll, its heading stays under the date header, with its price cells, and the next heading pushes it up. `DateGrid` has an optional `stickyGroups` prop for this; the Timeline View turns it on.
-- The footer counts only the visible rows, so it matches the screen.
+- The occupancy rows count only the visible rows, so it matches the screen.
 - **Nightly rates.** A price is shown only next to the rooms it is for. A **Prices from** select (the rate plan) sits inside the **Show rates** card in the [Settings sheet](#timeline-settings) (default: the first plan in the property's plan order). Each price is that plan's price for a room type and night, or "–" when the plan has no price, does not sell that room type, or is closed that night. Derived plans use the same calculation as the rate calendar, so the numbers match. Package and day use plans are not listed: their price is not for one night.
     - **Group by Room type:** each group heading shows its own room type's prices in its date cells.
     - **Other grouping, with all rooms on screen of one room type** (for example a Room type filter with one type): one row under the date header. Its label reads "Nightly rate · {currency}" over the room type and plan.
@@ -371,13 +394,13 @@ The server sends compact, normalized data. The browser derives everything it sho
 
 ### Done in the browser (no request)
 
-| Work                                                       | Function or component                               |
-| ---------------------------------------------------------- | --------------------------------------------------- |
-| Place bars: column start, span, clipped left or right edge | `projectBars()` (pure function, unit tested)        |
-| Filter by room group, room type, status, search text       | `filterStays()` (pure function, unit tested)        |
-| Group rows or cards by room group or room type             | `StayViewTimeline`, `RoomsBoard`                    |
-| Footer availability and occupancy per date                 | `summarizeInventory()` (pure function, unit tested) |
-| Group highlight, group list, peek summary                  | From `stays`                                        |
+| Work                                                       | Function or component                                                        |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Place bars: column start, span, clipped left or right edge | `projectBars()` (pure function, unit tested)                                 |
+| Filter by room group, room type, status, search text       | `filterStays()` (pure function, unit tested)                                 |
+| Group rows or cards by room group or room type             | `StayViewTimeline`, `RoomsBoard`                                             |
+| Footer availability and occupancy per date                 | `inventoryByKind()` and `summarizeInventory()` (pure functions, unit tested) |
+| Group highlight, group list, peek summary                  | From `stays`                                                                 |
 
 ### Done on the server
 

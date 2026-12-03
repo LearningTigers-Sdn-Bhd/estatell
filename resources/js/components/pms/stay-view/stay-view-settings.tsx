@@ -1,6 +1,8 @@
 import {
     ChevronsDownUp,
     ChevronsUpDown,
+    PanelBottom,
+    PanelTop,
     Rows3,
     Rows4,
     Settings2,
@@ -28,8 +30,8 @@ import {
 } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { LAYOUT_OPTIONS } from './row-label';
-import type { TimelineLayout } from './row-label';
+import { LAYOUT_OPTIONS, OCCUPANCY_POSITION_OPTIONS } from './row-label';
+import type { OccupancyPosition, TimelineLayout } from './row-label';
 
 type Option = { value: string; label: string };
 
@@ -39,8 +41,14 @@ const LAYOUT_ICONS: Record<TimelineLayout, LucideIcon> = {
     compact: Rows4,
 };
 
+/** The icon of each Occupancy position choice. */
+const POSITION_ICONS: Record<OccupancyPosition, LucideIcon> = {
+    top: PanelTop,
+    bottom: PanelBottom,
+};
+
 /**
- * The Timeline's Settings button and Sheet: Layout, Show room status, Show rates with Prices from (the rate plan) and Edit rates in the same card, Show activities & facilities, and Collapse all / Expand all.
+ * The Timeline's Settings button and Sheet: Layout, Occupancy position, Show room status, Show rates with Prices from (the rate plan) and Edit rates in the same card, Show activities & facilities, and Collapse all / Expand all.
  * They change how the grid looks, never which rooms show, so none is a filter. Changes apply as they are made and make
  * no request and are saved in this browser. Group by and Cell value are menus in the toolbar (`view-menus.tsx`).
  * See docs/18-front-desk/03-stay-view.md#timeline-settings.
@@ -48,6 +56,8 @@ const LAYOUT_ICONS: Record<TimelineLayout, LucideIcon> = {
 export function StayViewSettings({
     layout,
     onLayoutChange,
+    occupancyPosition,
+    onOccupancyPositionChange,
     showRoomStatus,
     onShowRoomStatusChange,
     showRates,
@@ -63,6 +73,8 @@ export function StayViewSettings({
 }: {
     layout: TimelineLayout;
     onLayoutChange: (layout: TimelineLayout) => void;
+    occupancyPosition: OccupancyPosition;
+    onOccupancyPositionChange: (position: OccupancyPosition) => void;
     showRoomStatus: boolean;
     onShowRoomStatusChange: (show: boolean) => void;
     showRates: boolean;
@@ -118,6 +130,36 @@ export function StayViewSettings({
                         >
                             {LAYOUT_OPTIONS.map((option) => {
                                 const Icon = LAYOUT_ICONS[option.value];
+
+                                return (
+                                    <ToggleGroupItem
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        <Icon aria-hidden />
+                                        {option.label}
+                                    </ToggleGroupItem>
+                                );
+                            })}
+                        </ToggleGroup>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                        <Label>Occupancy position</Label>
+                        <ToggleGroup
+                            variant="outline"
+                            spacing={0}
+                            className="w-full *:flex-1"
+                            value={[occupancyPosition]}
+                            onValueChange={(value) =>
+                                value[0] &&
+                                onOccupancyPositionChange(
+                                    value[0] as OccupancyPosition,
+                                )
+                            }
+                            aria-label="Occupancy position"
+                        >
+                            {OCCUPANCY_POSITION_OPTIONS.map((option) => {
+                                const Icon = POSITION_ICONS[option.value];
 
                                 return (
                                     <ToggleGroupItem

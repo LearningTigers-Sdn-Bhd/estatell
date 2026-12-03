@@ -120,3 +120,54 @@ export function summarizeInventory(
         };
     });
 }
+
+/** The occupancy of what one kind of room type sells: whole rooms (private) or beds (shared). */
+export type InventoryKind = {
+    /** `all` when the property sells only one kind, so nothing is split. */
+    kind: 'all' | Room['sellUnit'];
+    /** Rows of this kind on screen. */
+    count: number;
+    byDate: Map<string, InventoryDay>;
+};
+
+/**
+ * The occupancy rows of the Timeline: Private and Shared when the property sells both rooms and beds, else one row.
+ * The property's rooms decide which rows there are, so a filter never adds or removes one. The rows on screen decide
+ * the counts.
+ */
+export function inventoryByKind({
+    rooms,
+    visibleRooms,
+    stays,
+    blocks,
+    dates,
+}: {
+    rooms: Room[];
+    visibleRooms: Room[];
+    stays: Stay[];
+    blocks: Block[];
+    dates: string[];
+}): InventoryKind[] {
+    const sold = (['room', 'bed'] as const).filter((unit) =>
+        rooms.some((room) => room.sellUnit === unit),
+    );
+    const kinds: InventoryKind['kind'][] = sold.length === 2 ? sold : ['all'];
+
+    return kinds.map((kind) => {
+        const shown =
+            kind === 'all'
+                ? visibleRooms
+                : visibleRooms.filter((room) => room.sellUnit === kind);
+
+        return {
+            kind,
+            count: shown.length,
+            byDate: new Map(
+                summarizeInventory(shown, stays, blocks, dates).map((day) => [
+                    day.date,
+                    day,
+                ]),
+            ),
+        };
+    });
+}

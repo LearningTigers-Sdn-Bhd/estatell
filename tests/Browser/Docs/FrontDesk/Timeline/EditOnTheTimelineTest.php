@@ -67,7 +67,7 @@ beforeEach(function () {
 
 test('a bar being dragged to another room', function () {
     $page = $this->open(route('front-desk.timeline', [$this->property, 'from' => '2026-10-11', 'to' => '2026-10-24']), height: 1100)
-        ->waitForText('Available / Occupancy')
+        ->waitForText('Private')
         ->wait(1);
 
     $this->shoot($page, 'timeline-before-drag', badges: ['Nur Izzati binti Azman', 'Daniel Liew']);
@@ -85,7 +85,7 @@ test('a bar being dragged to another room', function () {
 
 test('the right edge of a bar dragged one day later', function () {
     $page = $this->open(route('front-desk.timeline', $this->property), height: 1100)
-        ->waitForText('Available / Occupancy')
+        ->waitForText('Private')
         ->wait(2);
 
     ($this->drag)($page, 'button[aria-label^="Nur Izzati"]', 1, edge: 'right');
@@ -96,7 +96,7 @@ test('the right edge of a bar dragged one day later', function () {
 
 test('a bar dragged sideways and to another room', function () {
     $page = $this->open(route('front-desk.timeline', $this->property), height: 1100)
-        ->waitForText('Available / Occupancy')
+        ->waitForText('Private')
         ->wait(2);
 
     ($this->drag)($page, 'button[aria-label^="Nur Izzati"]', 1, ($this->rowKey)('107'));
@@ -107,7 +107,7 @@ test('a bar dragged sideways and to another room', function () {
 
 test('an empty cell', function () {
     $page = $this->open(route('front-desk.timeline', $this->property), height: 1100)
-        ->waitForText('Available / Occupancy')
+        ->waitForText('Private')
         ->wait(1);
 
     $page->click('[aria-label="Actions, Room 104, Sat, Oct 17"]')
