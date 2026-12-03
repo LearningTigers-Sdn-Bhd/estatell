@@ -1,0 +1,162 @@
+# In-app notifications
+
+**Planned on 2026-12-03. Not built yet.** One branch, `feat/in-app-notifications`, 10 commits in one PR (see the [build order](#build-order)).
+
+## Purpose
+
+Staff see what needs them without opening email. `notifications` rows are already saved, but no page shows them.
+
+## Bell
+
+- In the top bar (`AppNavbar`), between the theme switch and the profile menu. Staff pages only. POS terminals, admins, partners, company users and unit owners come later.
+- Shows the unread count, up to "99+". It counts only the features the user shows, plus required types (see [Feature filter](#feature-filter)).
+
+## Sheet
+
+```text
+┌ Notifications ──────────────────── ⚙  ✕ ┐
+│ All   Unread 4   Archived   Mark all read│
+│ [ Features: 3 of 12 ▾ ]            Reset │
+├──────────────────────────────────────────┤
+│ ● BookingCom booking GEH-26100001      ⋯ │
+│   Arrival 5 Nov 2026                     │
+│   Channel manager · Harimau · 5 min ago  │
+├──────────────────────────────────────────┤
+│ 6 unread in hidden features     Show all │
+└──────────────────────────────────────────┘
+```
+
+| Part           | Behavior                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| Size           | Right Sheet, `md` (480 px). Full screen on a phone                                           |
+| Rows           | No cards. A `border-b` that touches both edges of the sheet                                  |
+| Row content    | Type icon, title, body, then feature, property and time. Unread: a dot and a bold title      |
+| Gear           | Opens `account.notifications.edit` in a new tab                                              |
+| Row menu (⋯)   | View details, Mark as read or unread, Archive or Restore                                     |
+| Row click      | Marks it as read and opens the details Dialog                                                |
+| Details Dialog | Opens over the sheet. Closing it returns to the same place in the list                       |
+| Open record    | Button in the Dialog. Opens the record in a new tab. Hidden when the notification has no URL |
+| Mark all read  | Marks only what the list shows                                                               |
+| Long lists     | 20 rows, then more on scroll                                                                 |
+| Properties     | Rows of every property the user can open                                                     |
+
+The details Dialog needs an exception to the [one overlay level](../design-system/05-form-containers.md#hard-rules) rule. Add it there in commit 3.
+
+## Feature filter
+
+A multiselect that says which features the list shows. It is a view choice: it never stops a notification. [Personal preferences](02-notification-preferences.md) do that.
+
+- Saved on the account, so it follows the user to another device and covers all their properties. Not in the browser: the server needs it for the bell count, and front desk staff share computers.
+- Saved as the features the user **hides**, so a new feature shows by itself. Reset shows everything.
+- At least one feature stays ticked.
+- Applies to All, Unread and Archived.
+- The list has only the features turned on at one of the user's properties that their role can receive.
+- **Show all** shows hidden features until the sheet closes.
+- Required types (`canOptOut(Database)` is false) always show.
+
+## Icons and colour
+
+The filter shows the feature icon. A row shows the type icon (`NotificationType::icon()`). The Dialog shows both.
+
+| Feature           | Icon             |
+| ----------------- | ---------------- |
+| Night audit       | `moon`           |
+| Channel manager   | `waypoints`      |
+| Booking website   | `globe`          |
+| Company portal    | `building`       |
+| Guest requests    | `concierge-bell` |
+| Self check-in     | `tablet`         |
+| Housekeeping      | `spray-can`      |
+| AI assistant      | `bot`            |
+| POS               | `utensils`       |
+| Finance           | `wallet`         |
+| Door locks        | `lock`           |
+| Account and setup | `settings`       |
+
+Icons are grey. Red means something failed. Amber means something needs a check. The title always says it too.
+
+## Notification list
+
+**Ready**: already sent and saved. **New**: to build.
+
+| Feature           | Notification                                | Recipients                    | Status            |
+| ----------------- | ------------------------------------------- | ----------------------------- | ----------------- |
+| Night audit       | Completed                                   | `night-audit.receive-report`  | Ready             |
+|                   | Exceptions                                  | `night-audit.receive-report`  | Ready             |
+|                   | Failed                                      | `night-audit.run`             | Ready             |
+| Channel manager   | OTA booking received                        | `reservations.manage`         | Ready             |
+|                   | OTA booking cancelled                       | `reservations.manage`         | Ready             |
+|                   | Archive blocked by an OTA                   | The person who archived       | Ready             |
+|                   | OTA room or rate not matched                | `reservations.manage`         | New               |
+| Booking website   | Online booking received                     | `reservations.manage`         | Ready             |
+|                   | Online booking cancelled                    | `reservations.manage`         | Ready             |
+|                   | Refund problem, or late payment refunded    | `payment.refund`              | Ready             |
+|                   | Nearby place removed                        | Owner                         | Ready             |
+| Company portal    | Company booked                              | `reservations.manage`         | Ready             |
+|                   | Company cancelled                           | `reservations.manage`         | Ready             |
+|                   | Company asks to cancel                      | `reservations.manage`         | Ready             |
+|                   | Payment slip received                       | `city-ledger.payment`         | Ready             |
+| Guest requests    | New request from a guest                    | `guest-requests.view`         | New               |
+|                   | Request assigned to you                     | That person                   | New               |
+|                   | Guest asks to check out                     | `front-desk.check-out`        | New               |
+|                   | Guest asks for a refund                     | `payment.refund`              | New               |
+| Self check-in     | Guest checked in (kiosk or concierge)       | `front-desk.view`             | New               |
+|                   | Guest booked a walk-in (kiosk or concierge) | `reservations.manage`         | New               |
+| Housekeeping      | Room assigned to you                        | That person                   | New               |
+|                   | Room needs maintenance                      | `rooms.block`                 | New               |
+| AI assistant      | Chat handed to staff                        | `front-desk.view`             | Ready             |
+|                   | 80% of the monthly cap used                 | `settings.manage`             | Ready             |
+|                   | AI key stopped working                      | `settings.manage`             | New               |
+| POS               | Low stock                                   | `pos.inventory`, `pos.manage` | Ready, no opt-out |
+|                   | Payment not matched to a bill               | `pos.refund`                  | Ready, no opt-out |
+|                   | Refund needs an e-invoice note              | `einvoice.manage`             | Ready, no opt-out |
+|                   | New QR order                                | `pos.sell` at that outlet     | New               |
+| Finance           | e-Invoice rejected by LHDN                  | `einvoice.manage`             | New               |
+|                   | Daily accounting sync failed                | `settings.manage`             | New               |
+| Door locks        | Door PIN or card failed                     | `front-desk.check-in`         | New               |
+|                   | Low battery or gateway offline              | `settings.manage`             | New               |
+| Account and setup | Onboarding reminder                         | Owner                         | Ready             |
+|                   | Go-live approved                            | Owner                         | Ready             |
+|                   | Go-live sent back                           | Owner                         | Ready             |
+|                   | Support corrected money                     | Owner                         | Ready             |
+
+- New types are in-app only by default, so nobody gets more email.
+- **No opt-out** types skip the preference matrix today. Commit 7 adds them.
+- Saved, but outside this bell: `GoLiveRequested`, `OnlinePaymentNeedsAttention`, `CompanyLinkInvitation`, `UnitOwnerLinkInvitation`, and `WebhookEndpointDisabled` (sent to platform admins). Their readers are not staff. A bell for admins and the other portals comes later.
+- Removed: `DormStrategyChanged`. Nothing sends it, and admins change the dorm strategy in platform settings. Commit 7 deletes the enum case.
+- Not planned: check-ins, check-outs and payments done by staff. Too much noise.
+- Not planned: activity, facility, boat and transfer changes. Only staff can make them today. Add them when guests can book activities themselves.
+
+## Data model
+
+- `notifications.archived_at`, nullable.
+- A sparse table of hidden features: `user_id`, `feature`, unique together.
+- Links: stored URLs hold the host (old rows say `localhost:8000`). Rebuild the link with the current host.
+- Access: hide rows of a property the user can no longer open. Some types do not save `property_code` (the night audit types, for example). Commit 1 adds it and fills it on old night audit rows from `night_audits.property_id`. Rows still without a property stay hidden.
+- Cleanup, daily: archived rows after 90 days, all others after 1 year.
+- Support "view as" can read the list. It cannot mark, archive or change the filter.
+
+## Live updates
+
+- Phase 1 checks for new rows every 60 seconds.
+- Phase 2 adds Reverb. After a row is saved, a signal goes to that user's private channel. It has no guest details; the browser then reloads the list.
+- The 60-second check stays as the backup. A Reverb failure must not fail the notification.
+- Production gets a `reverb` service in `compose.yaml`. The demo has none and uses the 60-second check.
+- **Approved on 2026-12-03:** `laravel/reverb`, `laravel-echo`, `@laravel/echo-react`, `pusher-js`, and the `reverb` service. Check the versions when commit 6 is built.
+
+## Build order
+
+| #   | Phase | Commit                                                            |
+| --- | ----- | ----------------------------------------------------------------- |
+| 1   | 1     | `feat(notifications): add archive, features and the list service` |
+| 2   | 1     | `feat(notifications): add list, read, archive and filter routes`  |
+| 3   | 1     | `feat(notifications): show the bell and sheet`                    |
+| 4   | 1     | `feat(notifications): add the saved feature filter`               |
+| 5   | 1     | `feat(notifications): delete old notifications`                   |
+| 6   | 2     | `feat(notifications): send live updates with Reverb`              |
+| 7   | 3     | `feat(notifications): add POS types to the settings`              |
+| 8   | 3     | `feat(notifications): notify guest requests and concierge`        |
+| 9   | 4     | `feat(notifications): notify housekeeping and QR orders`          |
+| 10  | 4     | `feat(notifications): notify failed connections`                  |
+
+One PR with all 10 commits. Without Reverb, drop commit 6. The other nine still work.

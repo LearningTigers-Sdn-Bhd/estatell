@@ -786,9 +786,21 @@ Smaller fixes and reverts are in `git log`.
 
 ### 04 Notifications
 
+In-app notifications planned on 2026-12-03, one branch `feat/in-app-notifications`, one PR with all 10 commits.
+
 - [x] `feat(notifications): add notification types and channels` — Docs: [Notification types](04-notifications/01-notification-types.md).
 - [x] `feat(notifications): add property and user notification preferences` — Docs: [Notification preferences](04-notifications/02-notification-preferences.md).
-- [ ] `feat(notifications): show in-app notifications` — a bell with the unread count and a list of the `notifications` rows for staff. Rows are already saved (for example `SupportAccessUsed`, onboarding reminders, portal and channel bookings) but nothing shows them yet. Docs: [Notification types](04-notifications/01-notification-types.md).
+- [ ] `feat(notifications): add archive, features and the list service` — `archived_at`, the hidden features table, the feature groups, the unread count, the access check, rebuilt links, and `property_code` filled on old night audit rows. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] `feat(notifications): add list, read, archive and filter routes` — the routes and Actions, read only during support "view as". Needs: the list service. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] `feat(notifications): show the bell and sheet` — the bell, tabs, rows, row menu, details Dialog, the 60-second check and the one overlay level exception. Needs: the routes. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] `feat(notifications): add the saved feature filter` — the multiselect, Reset and the hidden unread line. Needs: the sheet. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] `feat(notifications): delete old notifications` — archived after 90 days, others after 1 year. Needs: the list service. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] `feat(notifications): send live updates with Reverb` — the packages and the production service were approved on 2026-12-03; check the versions. Needs: the sheet. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] `feat(notifications): add POS types to the settings` — the three POS types that skip the matrix. Also deletes the unused `DormStrategyChanged` case. Needs: the sheet. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] `feat(notifications): notify guest requests and concierge` — new, assigned, check-out, refund, self check-in and walk-in. Also closes the concierge item "tell staff when a guest sends a request". Needs: the sheet. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] `feat(notifications): notify housekeeping and QR orders` — the types in the list. Needs: the sheet. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] `feat(notifications): notify failed connections` — e-Invoice, accounting, door locks, AI key, and OTA room or rate not matched. Needs: the sheet. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
+- [ ] Later: a bell for platform admins and the other portals (POS, partners, company users, unit owners), with `WebhookEndpointDisabled` and the other types their readers get. Docs: [In-app notifications](04-notifications/05-in-app-notifications.md).
 
 ### 05 Rooms
 

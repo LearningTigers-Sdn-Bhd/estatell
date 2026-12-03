@@ -83,7 +83,7 @@ Messages to people outside the property's staff do not use it: `CompanyLinkInvit
 
 ## Storage
 
-In-app notifications use the framework `notifications` table. Its `data` column is json and is allowed.
+In-app notifications use the framework `notifications` table. Its `data` column is json and is allowed. The bell and the list that show them are planned: see [In-app notifications](05-in-app-notifications.md).
 
 ## Email layout
 
