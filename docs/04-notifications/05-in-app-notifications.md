@@ -150,7 +150,7 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 - Access: hide rows of a property the user can no longer open (`StaffProperties::activePropertyIds()`). The night audit types, `GoLiveRejected`, `SupportAccessUsed` and `NearbyPlaceRemoved` did not save `property_code`. Commit 1 adds it to all four, and fills it on old night audit rows from `night_audits.property_id`. Old rows of the other three, and any row without a property, stay hidden.
 - Features: `NotificationFeature` holds the 12 features. `NotificationType::feature()` maps each type, and the three POS types map by their stored `type` until commit 7. Rows of a type outside the staff features never show.
 - Reads: `NotificationInbox` builds the visible rows, the unread count and the rebuilt links. The unread count skips read and archived rows.
-- Cleanup, daily: archived rows after 90 days, all others after 1 year.
+- Cleanup, daily at 04:00 (`prune-notifications`, `PruneNotifications`): archived rows 90 days after they were archived, all others 1 year after they were saved, read or not. It covers every row of the `notifications` table, also those outside the bell.
 - Support "view as" can read the list. It cannot mark, archive or change the filter.
 
 ## Routes
@@ -186,7 +186,7 @@ JSON routes under `/account/inbox` (`account.inbox.*`), in `NotificationInboxCon
 | 2   | 1     | `feat(notifications): add list, read, archive and filter routes` ✓  |
 | 3   | 1     | `feat(notifications): show the bell and sheet` ✓                    |
 | 4   | 1     | `feat(notifications): add the saved feature filter` ✓               |
-| 5   | 1     | `feat(notifications): delete old notifications`                     |
+| 5   | 1     | `feat(notifications): delete old notifications` ✓                   |
 | 6   | 2     | `feat(notifications): send live updates with Reverb`                |
 | 7   | 3     | `feat(notifications): add POS types to the settings`                |
 | 8   | 3     | `feat(notifications): notify guest requests and concierge`          |

@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Notifications\PruneNotifications;
 use App\Enums\NotificationFeature;
 use App\Enums\NotificationType;
 use App\Models\BusinessDate;
@@ -9,6 +10,7 @@ use App\Models\Property;
 use App\Models\PropertyMembership;
 use App\Models\User;
 use App\Services\Notifications\NotificationInbox;
+use Illuminate\Notifications\DatabaseNotification;
 
 require_once __DIR__.'/../Support/InboxSetup.php';
 
@@ -104,4 +106,16 @@ test('old night audit rows get the property code of their audit', function () {
 
     expect($row->fresh()->data['property_code'])->toBe(Property::query()->findOrFail($audit->property_id)->code)
         ->and($other->fresh()->data)->not->toHaveKey('property_code');
+});
+
+test('old notifications are deleted: archived after 90 days, others after a year', function () {
+    $code = $this->property->code;
+    $archivedLongAgo = inboxRow($this->user, ['type' => 'channel_booking_received', 'property_code' => $code], ['archived_at' => now()->subDays(91)]);
+    $archivedRecently = inboxRow($this->user, ['type' => 'channel_booking_received', 'property_code' => $code], ['archived_at' => now()->subDays(89), 'created_at' => now()->subDays(200)]);
+    $yearOld = inboxRow($this->user, ['type' => 'channel_booking_received', 'property_code' => $code], ['created_at' => now()->subDays(366)]);
+    $recent = inboxRow($this->user, ['type' => 'channel_booking_received', 'property_code' => $code], ['created_at' => now()->subDays(364), 'read_at' => now()]);
+
+    expect(app(PruneNotifications::class)())->toBe(2)
+        ->and(DatabaseNotification::query()->pluck('id')->all())->toEqualCanonicalizing([$archivedRecently->id, $recent->id])
+        ->and(app(PruneNotifications::class)())->toBe(0);
 });
