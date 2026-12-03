@@ -268,7 +268,7 @@ class ChangeUnitDates
                     'fee' => $fee,
                     'did_not_charge' => $doNotCharge,
                     'reason' => filled($reason) ? trim((string) $reason) : null,
-                    'restriction_override_reason' => ($quotedNights !== [] || ($package?->extraDates ?? []) !== []) && filled($restrictionOverrideReason) ? trim((string) $restrictionOverrideReason) : null,
+                    'restriction_override_reason' => ($quotedNights !== [] || ($package->extraDates ?? []) !== []) && filled($restrictionOverrideReason) ? trim((string) $restrictionOverrideReason) : null,
                     'extra_night_rate_plan_id' => $package?->extraPlan?->id,
                     'unassigned_nights' => $unassigned,
                     'business_date' => $businessDate->toDateString(),

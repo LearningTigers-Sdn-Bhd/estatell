@@ -24,7 +24,7 @@ use App\Actions\Rates\UpdateRatePlan;
 use App\Actions\Rooms\CreateRoomType;
 use App\Actions\Rooms\GenerateBeds;
 use App\Actions\Rooms\GenerateRooms;
-use App\Actions\Transfers\SaveTransferRoute;
+use App\Actions\Transportation\SaveTransportRoute;
 use App\Data\Catalogues\TaxInputData;
 use App\Data\Packages\PackageBookingData;
 use App\Data\Packages\PackageLegInputData;
@@ -41,9 +41,9 @@ use App\Enums\FacilityRateBasis;
 use App\Enums\PropertyType;
 use App\Enums\SellUnit;
 use App\Enums\TransactionCategory;
-use App\Enums\TransferDirection;
+use App\Enums\TransportMode;
 use App\Features\Facilities;
-use App\Features\Transfers;
+use App\Features\Transportation;
 use App\Models\BookingSource;
 use App\Models\ChargeItem;
 use App\Models\Company;
@@ -58,7 +58,7 @@ use App\Models\Rate;
 use App\Models\RatePlan;
 use App\Models\RoomType;
 use App\Models\Tax;
-use App\Models\TransferRoute;
+use App\Models\TransportRoute;
 use App\Models\UnitNight;
 use App\Models\User;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -716,7 +716,7 @@ class DemoTaniniSeeder extends DemoGroupLodgesSeeder
     {
         foreach ([$property, Property::query()->where('name', self::SEPILOK)->firstOrFail()] as $lodge) {
             Feature::for($lodge)->activate(Facilities::class);
-            Feature::for($lodge)->activate(Transfers::class);
+            Feature::for($lodge)->activate(Transportation::class, [TransportMode::Road->value]);
         }
 
         $sst = Tax::query()->where('property_id', $property->id)->where('code', 'SST')->value('id');
@@ -746,26 +746,24 @@ class DemoTaniniSeeder extends DemoGroupLodgesSeeder
     }
 
     /**
-     * The pick-up points (Medan Selera Kota Kinabatangan, Sandakan, Sepilok) as transfer routes in and out of
-     * Kinabatangan, in the package (no charge). The private drive to Sandakan is the unscheduled transfer price.
+     * The pick-up points (Medan Selera Kota Kinabatangan, Sandakan, Sepilok) as road routes to and from Kinabatangan
+     * (each runs both ways), in the package (no charge). The private drive to Sandakan is the unscheduled transfer price.
      */
     private function transfers(Property $kinabatangan, Property $sepilok, User $owner): void
     {
-        if (TransferRoute::query()->where('property_id', $kinabatangan->id)->exists()) {
+        if (TransportRoute::query()->ofMode(TransportMode::Road)->where('property_id', $kinabatangan->id)->exists()) {
             return;
         }
 
         $sandakan = $this->item($kinabatangan, $owner, 'Transfer Tanini Kinabatangan – Sandakan', 'TR_TK_SANDAKAN', '550.00', ChargingUnit::PerItem, TransactionCategory::Transport);
 
         foreach ([['Medan Selera Kota Kinabatangan', 30, null], ['Sandakan (hotel or airport)', 150, $sandakan->id], ['Sepilok', 150, null]] as [$place, $minutes, $private]) {
-            foreach ([TransferDirection::In, TransferDirection::Out] as $direction) {
-                app(SaveTransferRoute::class)($owner, $kinabatangan, [
-                    'direction' => $direction->value,
-                    'name' => $direction === TransferDirection::In ? "{$place} to Kinabatangan" : "Kinabatangan to {$place}",
-                    'place' => $place, 'minutes' => $minutes, 'shared_charge_item_id' => null,
-                    'private_charge_item_id' => $direction === TransferDirection::Out ? $private : null, 'active' => true,
-                ]);
-            }
+            app(SaveTransportRoute::class)($owner, $kinabatangan, [
+                'mode' => TransportMode::Road->value,
+                'name' => "{$place} – Kinabatangan",
+                'place' => $place, 'minutes' => $minutes, 'seats' => null, 'per_person_charge_item_id' => null,
+                'private_charge_item_id' => $private, 'default_vehicle_id' => null, 'active' => true,
+            ]);
         }
     }
 
