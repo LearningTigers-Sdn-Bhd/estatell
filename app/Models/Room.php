@@ -100,6 +100,14 @@ class Room extends Model
     }
 
     /**
+     * @return HasMany<RoomOwnerContract, $this>
+     */
+    public function ownerContracts(): HasMany
+    {
+        return $this->hasMany(RoomOwnerContract::class);
+    }
+
+    /**
      * @param  Builder<Room>  $query
      */
     public function scopeActive(Builder $query): void

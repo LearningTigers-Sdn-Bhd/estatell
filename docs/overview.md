@@ -194,6 +194,10 @@ One word per idea, in docs, code and UI.
 | Company link      | One `company_users` row: company user ↔ company at one property, Pending, Active or Revoked                                                          |                                            |
 | Company portal    | The pages for company users, at `/portal`                                                                                                            | agent portal                               |
 | Company reference | The company's own voucher or file number (`reservations.external_reference`)                                                                         | agent reference                            |
+| Unit              | One strata unit run as part of a hotel. In estatell it is a `Room`; its number is `rooms.number`                                                     | apartment, lot (in code)                   |
+| Unit owner        | The person or company that owns one or more units at a property (`unit_owners`). Not the staff Owner role                                            | owner (alone), landlord, investor          |
+| Ownership         | A unit's dated link to its unit owner (`room_owner_contracts`)                                                                                       | contract (in UI), lease                    |
+| Owner portal      | The read-only pages for unit owner logins, at `/owner`                                                                                               | owner app                                  |
 | City ledger       | Money owed to the property by companies. UI name; tables keep `ar_*`                                                                                 | receivables (in UI)                        |
 | Partner           | A reseller who brings properties and helps them onboard. Sees only their own properties, at `/partner`                                               | super agent, agent, reseller (in code)     |
 | Property code     | `ES1142`: a 2-letter prefix (`ES` direct, or the partner's) and a number per prefix                                                                  | unique id, hotel prefix                    |
@@ -250,3 +254,4 @@ The build plan, as one commit per item, is in [checklist.md](checklist.md).
 | 33  | [POS integration](33-pos/)             | External POS outlets, room-charge postings, restaurant meal check-in, inbound `/api/pos/v1` and Loyverse adapter (feature flag)                              |
 | 34  | [Native POS](34-native-pos/)           | Built-in hospitality POS: menu, floor plan, shifts, MY SST/5-sen/LHDN, live room charge & meals, KDS, QR ordering and Posport bridge (feature flag, planned) |
 | 35  | [AI assistant](35-ai-assistant/)       | An AI chat on the Concierge page and through an API for n8n, with a usage log (feature flag). Booking website chat and staff helper are WIP                  |
+| 36  | [Unit owners](36-unit-owners/)         | Many owners of units in one building run as one hotel: owners, dated ownership, owner logins and a read-only owner portal (feature flag, planned)            |

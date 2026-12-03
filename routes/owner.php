@@ -1,0 +1,29 @@
+<?php
+
+use App\Http\Controllers\Property\PropertyLogoController;
+use App\Http\Controllers\UnitOwners\OwnerBookingController;
+use App\Http\Controllers\UnitOwners\OwnerCalendarController;
+use App\Http\Controllers\UnitOwners\OwnerController;
+use App\Http\Controllers\UnitOwners\OwnerLinkController;
+use App\Http\Controllers\UnitOwners\OwnerSummaryController;
+use Illuminate\Support\Facades\Route;
+
+/*
+ * The owner portal: read-only pages for unit owner logins. See docs/36-unit-owners/04-owner-portal.md#routes.
+ */
+Route::middleware(['auth', 'verified'])->prefix('owner')->name('owner.')->group(function () {
+    Route::get('/', [OwnerController::class, 'index'])->name('index');
+
+    Route::middleware('throttle:20,1')->prefix('links/{unitOwnerUser}')->name('links.')->group(function () {
+        Route::post('accept', [OwnerLinkController::class, 'accept'])->name('accept');
+        Route::post('decline', [OwnerLinkController::class, 'decline'])->name('decline');
+    });
+
+    Route::middleware('unit-owner')->prefix('{property:code}')->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->group(function () {
+        Route::get('/', [OwnerController::class, 'show'])->name('show');
+        Route::get('logo', [PropertyLogoController::class, 'show'])->name('logo');
+        Route::get('calendar', [OwnerCalendarController::class, 'show'])->name('calendar');
+        Route::get('bookings', [OwnerBookingController::class, 'index'])->name('bookings');
+        Route::get('summary', [OwnerSummaryController::class, 'show'])->name('summary');
+    });
+});

@@ -1,4 +1,4 @@
-import { Form, Head, setLayoutProps } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useEffect, useState } from 'react';
 import TextLink from '@/components/text-link';
@@ -25,12 +25,6 @@ type Props = {
 export default function VerifyDevice({ email, resendInSeconds }: Props) {
     const [code, setCode] = useState<string>('');
     const [secondsLeft, setSecondsLeft] = useState<number>(resendInSeconds);
-
-    setLayoutProps({
-        title: 'Verify new device',
-        description:
-            'Enter the 6-digit code sent to your email to verify this device.',
-    });
 
     useEffect(() => {
         setSecondsLeft(resendInSeconds);
@@ -143,3 +137,9 @@ export default function VerifyDevice({ email, resendInSeconds }: Props) {
         </>
     );
 }
+
+VerifyDevice.layout = {
+    title: 'Verify new device',
+    description:
+        'Enter the 6-digit code sent to your email to verify this device.',
+};

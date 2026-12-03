@@ -7089,6 +7089,104 @@ seats: number | null,
 active: boolean,
 };
 }
+namespace UnitOwners {
+export type OwnerCalendarCellData = {
+date: string,
+state: App.Enums.OwnerNightState,
+};
+export type OwnerCalendarRowData = {
+roomId: number,
+roomNumber: string,
+roomTypeName: string,
+cells: App.Data.UnitOwners.OwnerCalendarCellData[],
+};
+export type OwnerDashboardStatsData = {
+nightsBookedThisMonth: number,
+occupancyPercentThisMonth: number | null,
+arrivalsNext7Days: number,
+amountThisMonth: string | null,
+};
+export type OwnerInvitationData = {
+linkId: number,
+propertyName: string,
+unitOwnerName: string,
+};
+export type OwnerMonthSummaryData = {
+month: string,
+nightsOwned: number,
+nightsBlocked: number,
+nightsBooked: number,
+occupancyPercent: number | null,
+amount: string | null,
+};
+export type OwnerPropertyData = {
+code: string,
+name: string,
+logoUrl: string | null,
+unitCount: number,
+nightsBookedThisMonth: number,
+};
+export type OwnerStayRowData = {
+roomNumber: string,
+roomTypeName: string,
+firstNight: string,
+lastNight: string,
+nights: number,
+guests: string,
+status: App.Data.Shared.BadgeData,
+source: string | null,
+amount: string | null,
+};
+export type OwnerSwitcherData = {
+code: string,
+name: string,
+logoUrl: string | null,
+};
+export type OwnerUnitData = {
+roomId: number,
+roomNumber: string,
+roomTypeName: string,
+since: string,
+until: string | null,
+current: boolean,
+};
+export type UnitOwnerRoomOptionData = {
+id: number,
+number: string,
+roomTypeName: string,
+};
+export type UnitOwnerRowData = {
+id: number,
+kind: App.Enums.UnitOwnerKind,
+name: string,
+identityNumber: string | null,
+gender: App.Enums.Gender | null,
+phone: string | null,
+email: string | null,
+address: string | null,
+registrationNumber: string | null,
+picName: string | null,
+picIdentityNumber: string | null,
+picGender: App.Enums.Gender | null,
+picPhone: string | null,
+picEmail: string | null,
+notes: string | null,
+loginEmail: string | null,
+loginStatus: App.Data.Shared.BadgeData | null,
+canCopyMessage: boolean,
+canResend: boolean,
+canReset: boolean,
+units: App.Data.UnitOwners.UnitOwnerUnitData[],
+};
+export type UnitOwnerUnitData = {
+contractId: number,
+roomId: number,
+roomNumber: string,
+roomTypeName: string,
+startsOn: string,
+endsOn: string | null,
+};
+}
 namespace Webhooks {
 export type WebhookDeliveryData = {
 row: App.Data.Webhooks.WebhookDeliveryRowData,
@@ -7275,6 +7373,7 @@ export type OnboardingPhase = 'property' | 'rooms' | 'finance' | 'prices' | 'cha
 export type OnboardingStep = 'basics' | 'check_in_essentials' | 'team' | 'room_types' | 'rooms' | 'taxes' | 'payment_methods' | 'companies' | 'basic_rate' | 'charge_items' | 'discounts' | 'channel_manager' | 'review';
 export type OtaCredentialStatus = 'pending' | 'processed';
 export type OverdueDeparturePolicy = 'extend_one_night' | 'block';
+export type OwnerNightState = 'booked' | 'free' | 'owner_stay' | 'blocked' | 'not_owned';
 export type OwnerSetupMethod = 'email_link' | 'initial_password';
 export type PackageDropOutPricing = 'keep_price' | 'reprice';
 export type PackageStayRole = 'seller' | 'partner';
@@ -7301,7 +7400,7 @@ export type PdfFontSize = 'small' | 'medium' | 'large';
 export type PdfTableStyle = 'minimal' | 'lined' | 'shaded';
 export type PerformancePreset = '7d' | '30d' | 'month' | 'last-month' | '12m';
 export type PermissionEnum = 'front-desk.view' | 'front-desk.check-in' | 'front-desk.check-out' | 'front-desk.check-in-without-card' | 'front-desk.waive-fees' | 'front-desk.undo-check-in' | 'front-desk.undo-check-out' | 'registration-card.sign' | 'registration-card.send-link' | 'registration-card.void' | 'reservations.view' | 'reservations.manage' | 'reservations.change-price' | 'events.view' | 'events.manage' | 'facilities.book' | 'rates.view' | 'rates.manage' | 'rates.override-restrictions' | 'guests.view' | 'guests.manage' | 'guests.blacklist' | 'guests.view-documents' | 'guests.merge' | 'guests.anonymize' | 'guest-requests.view' | 'guest-requests.manage' | 'guest-requests.resolve' | 'ai-chats.close' | 'folio.post-charge' | 'folio.reverse' | 'folio.transfer' | 'folio.discount' | 'folio.discount-open' | 'folio.close' | 'folio.reopen' | 'folio.print-voucher' | 'folio.manual' | 'folio.view-manual-entries' | 'folio.waive-tax' | 'payment.record' | 'payment.refund' | 'payment.refund-other-method' | 'rooms.view' | 'rooms.manage' | 'rooms.block' | 'housekeeping.view' | 'housekeeping.update' | 'housekeeping.inspect' | 'housekeeping.edit-times' | 'night-audit.run' | 'night-audit.force' | 'night-audit.receive-report' | 'reports.view' | 'company.view' | 'company.manage' | 'company.credit-override' | 'city-ledger.invoice' | 'city-ledger.credit-note' | 'city-ledger.payment' | 'city-ledger.allocate' | 'einvoice.view' | 'einvoice.manage' | 'payouts.view' | 'pos.view' | 'pos.manage' | 'pos.resolve' | 'meals.redeem' | 'pos.sell' | 'pos.shift' | 'pos.void' | 'pos.discount' | 'pos.refund' | 'pos.kds' | 'pos.menu' | 'pos.inventory' | 'pos.hardware' | 'pos.reports' | 'settings.manage' | 'notification.manage' | 'registration-card.manage-terms' | 'booking-website.manage' | 'booking-website.publish' | 'booking-website.api' | 'booking-website.payment-mode' | 'staff.view' | 'staff.manage' | 'roles.manage';
-export type PlatformFeature = 'channel-manager' | 'transportation' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant';
+export type PlatformFeature = 'channel-manager' | 'transportation' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant' | 'unit-owners';
 export type PolicyChargeMode = 'free' | 'fixed_amount' | 'percentage';
 export type PolicyRateBasis = 'booked_rate' | 'current_rate';
 export type PolicyScope = 'first_night' | 'whole_stay' | 'unused_nights' | 'one_charge';
@@ -7389,6 +7488,10 @@ export type TransportDirection = 'in' | 'out';
 export type TransportMode = 'boat' | 'road';
 export type UnitAction = 'check-in' | 'check-out' | 'check-out-as-day-use' | 'late-check-out' | 'change-dates' | 'cancel' | 'no-show' | 'reinstate' | 'move-room' | 'undo-check-in' | 'undo-check-out' | 'waive-tax';
 export type UnitMovement = 'arrivals' | 'departures';
+export type UnitOwnerKind = 'individual' | 'company';
+export type UnitOwnerLinkStatus = 'pending' | 'active' | 'revoked';
+export type UnitOwnerLoginOutcome = 'unchanged' | 'removed' | 'created' | 'invited' | 'refused';
+export type UnitOwnerLoginRefusal = 'other_kind_of_account' | 'taken_by_other_owner' | 'not_available' | 'owner_archived';
 export type UnitStatus = 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'no_show';
 export type WastaysEventType = 'create' | 'check_in' | 'charge' | 'adjustment' | 'repair' | 'payment' | 'deposit' | 'refund' | 'reversal' | 'folio_movement' | 'stay_change' | 'early_departure' | 'check_out';
 export type WebhookDeliveryStatus = 'pending' | 'retrying' | 'delivered' | 'refused' | 'failed';

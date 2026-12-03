@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $check_out_time
  * @property int $arrival_grace_minutes
  * @property bool $auto_assign_rooms
+ * @property bool $unit_owner_show_amounts Unit owners see room amounts in the owner portal. See docs/36-unit-owners/01-overview.md.
  * @property string $audit_time
  * @property bool $auto_audit_enabled
  * @property bool $auto_clean_on_check_out A room goes Clean, not Dirty, when its last guest checks out.
@@ -79,7 +80,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'currency', 'time_zone', 'default_locale', 'check_in_time', 'check_out_time',
-    'arrival_grace_minutes', 'auto_assign_rooms', 'audit_time', 'auto_audit_enabled', 'auto_clean_on_check_out',
+    'arrival_grace_minutes', 'auto_assign_rooms', 'unit_owner_show_amounts', 'audit_time', 'auto_audit_enabled', 'auto_clean_on_check_out',
     'missed_arrival_policy', 'overdue_departure_policy',
     'registration_card_scope', 'card_required_for_check_in', 'id_document_retention_days',
     'security_deposit_amount', 'allow_support_access', 'allow_support_money_corrections', 'weekend_nights',
@@ -103,6 +104,7 @@ class PropertySetting extends Model
             'default_locale' => Locale::class,
             'arrival_grace_minutes' => 'integer',
             'auto_assign_rooms' => 'boolean',
+            'unit_owner_show_amounts' => 'boolean',
             'auto_audit_enabled' => 'boolean',
             'auto_clean_on_check_out' => 'boolean',
             'missed_arrival_policy' => MissedArrivalPolicy::class,

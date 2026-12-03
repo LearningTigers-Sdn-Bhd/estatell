@@ -16,6 +16,7 @@ class DocsAuthController extends Controller
     {
         $user = $request->user();
         abort_unless($user !== null, 401);
+        abort_if($user->is_unit_owner, 404);
 
         $targetUrl = $this->resolveTargetUrl($request->query('return_to'));
         $token = DocsAuthToken::generate($user);
