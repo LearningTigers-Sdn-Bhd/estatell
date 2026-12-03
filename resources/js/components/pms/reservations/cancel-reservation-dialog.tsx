@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -33,6 +33,8 @@ type Props = {
     /** The reason the form starts with, such as "Deposit not paid" from Agent payments due. */
     defaultReason?: string;
     currency: App.Data.Property.CurrencyData | null;
+    /** The other live stays of the package this reservation is part of. Cancelling here does not cancel them. */
+    linkedStays?: App.Data.Packages.ReservationPackageStayData[];
 };
 
 const cents = (amount: string | null) => Math.round(Number(amount ?? 0) * 100);
@@ -45,6 +47,7 @@ function CancelReservationForm({
     canWaiveFees,
     currency,
     defaultReason = '',
+    linkedStays = [],
 }: Props) {
     const key = { reservation: reservation.id };
     const { preview, reload } = useUnitPreview<Preview>(
@@ -155,6 +158,32 @@ function CancelReservationForm({
                 </>
             }
         >
+            {linkedStays.length > 0 && (
+                <Alert>
+                    <AlertDescription>
+                        This booking is part of a package. Cancelling it does
+                        not cancel{' '}
+                        {linkedStays.map((stay, position) => (
+                            <span key={stay.legOrder}>
+                                {position > 0 && ', '}
+                                {stay.href !== null ? (
+                                    <Link
+                                        href={stay.href}
+                                        className="underline underline-offset-4"
+                                    >
+                                        {stay.reference}
+                                    </Link>
+                                ) : (
+                                    stay.reference
+                                )}{' '}
+                                at {stay.name}
+                            </span>
+                        ))}
+                        . Cancel {linkedStays.length === 1 ? 'it' : 'them'}{' '}
+                        there too.
+                    </AlertDescription>
+                </Alert>
+            )}
             {preview !== null && (
                 <>
                     {preview.error !== null && (

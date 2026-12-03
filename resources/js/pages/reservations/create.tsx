@@ -6,6 +6,7 @@ import {
     BedDouble,
     CalendarPlus,
     Clock,
+    Compass,
     Footprints,
     History,
     LogIn,
@@ -49,6 +50,7 @@ import {
     emptyLine,
     nightsBetween,
     plansFor,
+    packageParties,
     roomsInBooking,
     switchGroupRates,
     totalUnits,
@@ -75,6 +77,12 @@ import {
 import type { BookingTab } from '@/components/pms/reservations/booking-tabs';
 import { announceFormError, FormError } from '@/components/pms/form-error';
 import { StayDateTime } from '@/components/pms/reservations/stay-date-time';
+import { PackageActivitiesSection } from '@/components/pms/reservations/package-activities-section';
+import {
+    activitiesPayload,
+    activityRows,
+} from '@/components/pms/reservations/package-activities';
+import type { ActivityChoice } from '@/components/pms/reservations/package-activities';
 import {
     isScheduled,
     pickedTime,
@@ -230,6 +238,8 @@ type Props = {
     boatDepartures: App.Data.Boats.BoatDepartureOptionData[];
     /** The active routes of every mode the property uses: road routes show the transfer legs, boat routes a charter's. */
     transportRoutes: App.Data.Transfers.TransferRouteData[];
+    /** The activities the property's packages suggest; empty while the Facilities feature is off. */
+    packageActivities: App.Data.Reservations.PackageActivityOptionData[];
     countries: EnumOption[];
     /** The property's country code: the nationality a new guest starts with. */
     defaultNationalityCode: string;
@@ -305,6 +315,7 @@ export default function ReservationCreate({
     hasBoats,
     boatDepartures,
     transportRoutes,
+    packageActivities,
     countries,
     defaultNationalityCode,
     genders,
@@ -370,6 +381,7 @@ export default function ReservationCreate({
         guests: [emptyGuest('', defaultNationalityCode)],
         lines: prefilledLines(),
         legs: NO_LEGS,
+        activity_choices: {},
         without_card: false,
         collect_room_charges: true,
         collect_deposit: true,
@@ -576,6 +588,11 @@ export default function ReservationCreate({
     const roomTypes = addUnitOptions.roomTypes;
     const units = totalUnits(data.lines, roomTypes);
     const roomCount = roomsInBooking(data.lines, roomTypes);
+    const parties = packageParties(
+        data.lines,
+        roomTypes,
+        addUnitOptions.ratePlans,
+    );
     const unitChoices = unitOptions(data.lines, roomTypes);
     const selectedCompany = companies.find(
         (company) => String(company.id) === data.company_id,
@@ -680,6 +697,24 @@ export default function ReservationCreate({
         hasBoats && !isDayUse ? departure : '',
     );
     const party = bookingSeats(data.lines, roomTypes);
+    const activities = isDayUse
+        ? []
+        : activityRows(
+              packageActivities,
+              data.lines,
+              data.arrival_date,
+              departure,
+              party,
+              data.activity_choices ?? {},
+          );
+    const setActivity = (optionId: number, choice: ActivityChoice) =>
+        form.setData((current) => ({
+            ...current,
+            activity_choices: {
+                ...current.activity_choices,
+                [String(optionId)]: choice,
+            },
+        }));
 
     /** The Transport block's legs. A scheduled boat also sets the Stay row time, which then locks. */
     const setLegs = (legs: LegChoices) =>
@@ -770,10 +805,13 @@ export default function ReservationCreate({
         event?.preventDefault();
         form.transform(
             (values) =>
-                bookingPayload(
-                    { ...values, departure_date: departure },
-                    roomTypes,
-                ) as unknown as BookingForm,
+                ({
+                    ...bookingPayload(
+                        { ...values, departure_date: departure },
+                        roomTypes,
+                    ),
+                    activities: activitiesPayload(activities),
+                }) as unknown as BookingForm,
         );
         form.post(
             (isPastStay ? storePast : isWalkIn ? storeWalkIn : store).url(),
@@ -1808,6 +1846,24 @@ export default function ReservationCreate({
                                             </Badge>
                                         )}
                                     </TabsTrigger>
+                                    {activities.length > 0 && (
+                                        <TabsTrigger
+                                            value="activities"
+                                            className={tabClass(
+                                                tabErrors.activities,
+                                            )}
+                                        >
+                                            <Compass data-icon="inline-start" />
+                                            Activities
+                                            <Badge variant="secondary">
+                                                {
+                                                    activities.filter(
+                                                        (row) => row.ticked,
+                                                    ).length
+                                                }
+                                            </Badge>
+                                        </TabsTrigger>
+                                    )}
                                     <TabsTrigger
                                         value="notes"
                                         className={tabClass(tabErrors.notes)}
@@ -1938,6 +1994,12 @@ export default function ReservationCreate({
                                                                         }
                                                                         roomCount={
                                                                             roomCount
+                                                                        }
+                                                                        party={
+                                                                            parties.get(
+                                                                                line.rate_plan_id,
+                                                                            ) ??
+                                                                            null
                                                                         }
                                                                         arrival={
                                                                             data.arrival_date
@@ -2197,6 +2259,21 @@ export default function ReservationCreate({
                                         }
                                     />
                                 </TabsContent>
+
+                                {activities.length > 0 && (
+                                    <TabsContent
+                                        value="activities"
+                                        className="pt-4"
+                                    >
+                                        <PackageActivitiesSection
+                                            rows={activities}
+                                            arrival={data.arrival_date}
+                                            departure={departure}
+                                            errors={errors}
+                                            onChange={setActivity}
+                                        />
+                                    </TabsContent>
+                                )}
 
                                 <TabsContent
                                     value="notes"

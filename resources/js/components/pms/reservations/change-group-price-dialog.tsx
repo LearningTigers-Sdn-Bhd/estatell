@@ -66,7 +66,7 @@ function ChangeGroupPriceForm({
     );
     const { data, errors } = form;
     const unitIds = data.unit_ids;
-    const { preview } = useUnitPreview<Preview>(
+    const { preview, errors: previewErrors } = useUnitPreview<Preview>(
         nightPricePreview.url(key),
         open && unitIds.length > 0,
         { unit_ids: unitIds, price: data.price },
@@ -79,8 +79,10 @@ function ChangeGroupPriceForm({
         unitIds.length > 0 &&
         data.price !== '' &&
         data.reason.trim() !== '' &&
+        previewErrors.price === undefined &&
         preview?.difference != null &&
         refused.length === 0;
+    const priceError = previewErrors.price ?? errors.price;
 
     const submit = () => {
         form.post(nightPrice.url(key), {
@@ -127,7 +129,7 @@ function ChangeGroupPriceForm({
                         />
                         <FieldError>{errors.unit_ids}</FieldError>
                     </Field>
-                    <Field data-invalid={!!errors.price}>
+                    <Field data-invalid={!!priceError}>
                         <FieldLabel htmlFor="group-price-price">
                             New price per night
                         </FieldLabel>
@@ -140,9 +142,9 @@ function ChangeGroupPriceForm({
                                 form.setData('price', event.target.value)
                             }
                             autoFocus
-                            aria-invalid={!!errors.price}
+                            aria-invalid={!!priceError}
                         />
-                        <FieldError>{errors.price}</FieldError>
+                        <FieldError>{priceError}</FieldError>
                     </Field>
                     <Field data-invalid={!!errors.reason}>
                         <FieldLabel htmlFor="group-price-reason">
@@ -212,6 +214,7 @@ function ChangeGroupPriceForm({
                     total={{
                         label: 'Total difference',
                         value:
+                            previewErrors.price !== undefined ||
                             preview?.difference == null ? (
                                 <span className="text-muted-foreground">—</span>
                             ) : (

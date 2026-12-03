@@ -50,6 +50,7 @@ class TaxRequest extends FormRequest
             registrationNumber: $this->filled('registration_number') ? $this->string('registration_number')->toString() : null,
             enabled: $this->boolean('enabled'),
             lhdnTaxType: $this->filled('lhdn_tax_type') ? $this->string('lhdn_tax_type')->toString() : null,
+            bedRate: $this->input('rate_type') === TaxRateType::Flat->value && $this->filled('bed_rate') ? $this->string('bed_rate')->toString() : null,
         );
     }
 
@@ -95,6 +96,7 @@ class TaxRequest extends FormRequest
                     }
                 },
             ],
+            'bed_rate' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'is_inclusive' => ['required', 'boolean'],
             'foreign_guests_only' => ['required', 'boolean'],
             'collect_at_check_in' => ['required', 'boolean'],

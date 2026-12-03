@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CompanyAccess;
 use App\Enums\CompanyRateMarket;
 use App\Enums\EarlyDeparturePolicy;
+use App\Enums\PackageDropOutPricing;
 use App\Enums\PackageUnit;
 use App\Enums\PricingBasis;
 use App\Enums\RateDerivation;
@@ -28,6 +29,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property PricingBasis $pricing_basis
  * @property int|null $fixed_nights
  * @property PackageUnit|null $package_unit
+ * @property int|null $extra_night_rate_plan_id A package's plan for nights added beyond the package to a room.
+ * @property int|null $extra_bed_night_rate_plan_id A package's plan for nights added beyond the package to a dorm bed.
+ * @property int|null $tour_facility_id A day package's facility: the boat or van whose places a tour takes.
+ * @property PackageDropOutPricing|null $drop_out_pricing A package's price when guests drop out; null keeps the price.
  * @property string $extra_adult_amount
  * @property string $extra_child_amount
  * @property string $single_supplement
@@ -56,7 +61,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read RatePlan|null $parent
  */
 #[Fillable([
-    'name', 'description', 'is_complimentary', 'pricing_basis', 'fixed_nights', 'package_unit', 'day_use_min_hours', 'day_use_max_hours', 'day_use_from', 'day_use_until', 'extra_adult_amount', 'extra_child_amount', 'single_supplement', 'min_rooms', 'max_rooms', 'group_rate_plan_id',
+    'name', 'description', 'is_complimentary', 'pricing_basis', 'fixed_nights', 'package_unit', 'extra_night_rate_plan_id', 'extra_bed_night_rate_plan_id', 'drop_out_pricing', 'tour_facility_id', 'day_use_min_hours', 'day_use_max_hours', 'day_use_from', 'day_use_until', 'extra_adult_amount', 'extra_child_amount', 'single_supplement', 'min_rooms', 'max_rooms', 'group_rate_plan_id',
     'parent_rate_plan_id', 'derivation', 'derivation_value', 'early_departure_policy', 'needs_child_price_review', 'position', 'archived_at',
 ])]
 class RatePlan extends Model
@@ -73,6 +78,7 @@ class RatePlan extends Model
             'pricing_basis' => PricingBasis::class,
             'fixed_nights' => 'integer',
             'package_unit' => PackageUnit::class,
+            'drop_out_pricing' => PackageDropOutPricing::class,
             'day_use_min_hours' => 'integer',
             'day_use_max_hours' => 'integer',
             'derivation' => RateDerivation::class,
@@ -101,6 +107,26 @@ class RatePlan extends Model
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    /**
+     * A day package's facility, whose places a tour booking takes.
+     *
+     * @return BelongsTo<Facility, $this>
+     */
+    public function tourFacility(): BelongsTo
+    {
+        return $this->belongsTo(Facility::class, 'tour_facility_id');
+    }
+
+    /**
+     * A package's plan for nights added beyond the package.
+     *
+     * @return BelongsTo<RatePlan, $this>
+     */
+    public function extraNightRatePlan(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'extra_night_rate_plan_id');
     }
 
     /**
@@ -152,6 +178,26 @@ class RatePlan extends Model
     public function stayDiscounts(): HasMany
     {
         return $this->hasMany(RatePlanStayDiscount::class);
+    }
+
+    /**
+     * A package's suggested itinerary across lodges, in order. See docs/09-packages/04-cross-property-packages.md.
+     *
+     * @return HasMany<RatePlanPackageLeg, $this>
+     */
+    public function packageLegs(): HasMany
+    {
+        return $this->hasMany(RatePlanPackageLeg::class)->orderBy('leg_order');
+    }
+
+    /**
+     * The activities the plan suggests on the booking form. See docs/09-packages/03-package-activities.md.
+     *
+     * @return HasMany<RatePlanActivity, $this>
+     */
+    public function activities(): HasMany
+    {
+        return $this->hasMany(RatePlanActivity::class)->orderBy('position')->orderBy('id');
     }
 
     /**
@@ -209,13 +255,13 @@ class RatePlan extends Model
     }
 
     /**
-     * Plans that sell nights. A Day use plan sells hours and is left out.
+     * Plans that sell nights. A Day use plan sells hours and a day package (a tour) sells a day, so both are left out.
      *
      * @param  Builder<RatePlan>  $query
      */
     public function scopeNightly(Builder $query): void
     {
-        $query->where('pricing_basis', '<>', PricingBasis::DayUse);
+        $query->where('pricing_basis', '<>', PricingBasis::DayUse)->forStays();
     }
 
     /**
@@ -236,6 +282,27 @@ class RatePlan extends Model
     public function scopeBookableOnline(Builder $query): void
     {
         $query->offerableOnline()->where('bookable_online', true);
+    }
+
+    /**
+     * Plans that sell stays: every plan but a day package (a package of 0 nights, a day tour). The booking form, the
+     * package page, the website, the agent portal and the channels offer only these.
+     *
+     * @param  Builder<RatePlan>  $query
+     */
+    public function scopeForStays(Builder $query): void
+    {
+        $query->where(fn (Builder $plans) => $plans->whereNull('fixed_nights')->orWhere('fixed_nights', '>', 0));
+    }
+
+    /**
+     * Day packages: packages of 0 nights, sold as tours on a non-room reservation or a guest's reservation.
+     *
+     * @param  Builder<RatePlan>  $query
+     */
+    public function scopeDayPackages(Builder $query): void
+    {
+        $query->where('pricing_basis', PricingBasis::Package)->where('fixed_nights', 0);
     }
 
     /**

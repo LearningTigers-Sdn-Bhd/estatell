@@ -15,7 +15,10 @@ use Spatie\LaravelData\Data;
  * `AddUnit` copies the first unit of the reservation, then the property times. A day use line has `stayType` DayUse and
  * `arrivalDate` equal to `departureDate`. It also has `startTime` (`H:i`), `hours` and `roomId`; the times of the unit come
  * from them, and `beds`, `overrideTotal` and `discountId` stay empty. A whole-dorm line has `wholeRoomId`: `beds` is that
- * dorm's active bed count and `overrideTotal` is the stay total of the whole dorm, split over its beds. See
+ * dorm's active bed count and `overrideTotal` is the stay total of the whole dorm, split over its beds. `packageLeg` marks
+ * one stay of a cross-property package: its `overrideTotal` is its share of the package price (0.00 at a partner lodge),
+ * so a stay the plan's quote refuses, such as 2 nights of a 4-night package, is accepted. Only
+ * `CreatePackageBooking` sets it. See docs/09-packages/04-cross-property-packages.md, and
  * docs/12-reservations/02-group-bookings.md and docs/12-reservations/03-bed-bookings.md.
  */
 class NewUnitData extends Data
@@ -51,5 +54,6 @@ class NewUnitData extends Data
         public array $declinedAutoAddOns = [],
         public array $legs = [],
         public ?int $wholeRoomId = null,
+        public bool $packageLeg = false,
     ) {}
 }

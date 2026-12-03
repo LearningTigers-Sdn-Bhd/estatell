@@ -28,7 +28,8 @@ use Spatie\Activitylog\Models\Activity;
  * - Sold units are the rooms and beds that a CheckedIn or CheckedOut unit sleeps in on the night. A unit checked out
  *   before the audit still holds the night it slept, because an early check-out deletes the nights it did not use.
  * - Occupancy, ADR and RevPAR count a room or a bed as one unit. Revenue is the net room revenue of
- *   `DailyRevenueQuery`.
+ *   `DailyRevenueQuery`. A room or bed whose nights are all on a complimentary rate plan is complimentary: it counts
+ *   for occupancy, and ADR leaves it out (room revenue ÷ the paid units), as History and forecast does.
  * - Arrivals, departures and no-shows are the front desk events logged with the business date, one for each unit.
  * - In-house guests are the adults and children of the CheckedIn units.
  * - Day use is counted apart: the CheckedIn and CheckedOut day use units of the date that still hold their block, and
@@ -49,8 +50,12 @@ class StatisticsCalculator
         $nights = $this->sleptNights($property, $date);
         $roomsSold = $nights->pluck('room_id')->filter()->unique()->count();
         $bedsSold = $nights->pluck('bed_id')->filter()->unique()->count();
+        $paid = $nights->where('is_complimentary', false);
+        $complimentarySold = $roomsSold - $paid->pluck('room_id')->filter()->unique()->count()
+            + $bedsSold - $paid->pluck('bed_id')->filter()->unique()->count();
 
         $sold = $roomsSold + $bedsSold;
+        $paidSold = $sold - $complimentarySold;
         $available = $roomsAvailable + $bedsAvailable;
         $roomRevenue = $this->revenue->roomRevenue($property, $date);
         $zero = Money::zero($roomRevenue->getCurrency());
@@ -60,8 +65,9 @@ class StatisticsCalculator
             $roomsSold,
             $bedsAvailable,
             $bedsSold,
+            $complimentarySold,
             $available === 0 ? '0.00' : (string) BigDecimal::of($sold)->multipliedBy(100)->dividedBy($available, 2, RoundingMode::HalfUp),
-            $sold === 0 ? $zero : $roomRevenue->dividedBy($sold, RoundingMode::HalfUp),
+            $paidSold === 0 ? $zero : $roomRevenue->dividedBy($paidSold, RoundingMode::HalfUp),
             $available === 0 ? $zero : $roomRevenue->dividedBy($available, RoundingMode::HalfUp),
             $this->events('reservation.unit_checked_in', $property, $date),
             $this->events('reservation.unit_checked_out', $property, $date),
@@ -97,16 +103,18 @@ class StatisticsCalculator
     }
 
     /**
-     * The night rows of the CheckedIn and CheckedOut units that sleep on the date.
+     * The night rows of the CheckedIn and CheckedOut units that sleep on the date, with whether the night's rate plan is
+     * complimentary.
      *
      * @return EloquentCollection<int, UnitNight>
      */
     private function sleptNights(Property $property, CarbonImmutable $date): Collection
     {
         return UnitNight::query()
-            ->whereDate('date', $date->toDateString())
+            ->join('rate_plans', 'rate_plans.id', '=', 'unit_nights.rate_plan_id')
+            ->whereDate('unit_nights.date', $date->toDateString())
             ->whereHas('reservationUnit', fn ($units) => $units->where('property_id', $property->id)->whereIn('status', [UnitStatus::CheckedIn->value, UnitStatus::CheckedOut->value]))
-            ->get(['room_id', 'bed_id']);
+            ->get(['unit_nights.room_id', 'unit_nights.bed_id', 'rate_plans.is_complimentary']);
     }
 
     private function inHouseGuests(Property $property): int

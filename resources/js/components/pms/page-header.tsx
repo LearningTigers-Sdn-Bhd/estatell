@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 
 type Props = {
-    title: string;
+    /** Text, or a link (a reservation's title opens the booker's guest page). */
+    title: ReactNode;
     description?: ReactNode;
     back?: { href: NonNullable<InertiaLinkProps['href']>; label: string };
     badge?: ReactNode;

@@ -2,16 +2,18 @@
 
 namespace App\Services\Reservations;
 
+use App\Actions\Facilities\FacilityBookingResult;
 use App\Actions\Reservations\AddOnResult;
 use App\Actions\Reservations\AttachGuestResult;
 use App\Actions\Reservations\BookingResult;
 use App\Actions\Reservations\ReservationResult;
 use App\Enums\TransportMode;
+use App\Services\Facilities\FacilityBookingRefusals;
 use App\Services\Transportation\TransportLegRefusals;
 
 /**
  * Turns the refusal of `CreateBooking` into form errors keyed by position, for the booking form: `lines.1.room_type_id`,
- * `lines.0.bed_ids.2`, `arrival_date`, `guests.0.guest_id` or `form`. The field and message come from
+ * `lines.0.bed_ids.2`, `arrival_date`, `guests.0.guest_id`, `activities.0` or `form`. The field and message come from
  * `ReservationRefusals`; the line comes from the line, or from the unit index of the result.
  */
 class BookingErrorKeys
@@ -22,7 +24,7 @@ class BookingErrorKeys
     /** The add-on fields: a refusal inside a line does not say which add-on, so they key the line's add-ons. */
     private const array ADD_ON_FIELDS = ['charge_item_id', 'quantity', 'unit_amount', 'service_date'];
 
-    public function __construct(private ReservationRefusals $refusals, private TransportLegRefusals $legRefusals) {}
+    public function __construct(private ReservationRefusals $refusals, private TransportLegRefusals $legRefusals, private FacilityBookingRefusals $facilityRefusals) {}
 
     /**
      * @param  list<int>  $unitsPerLine  How many units each line adds, in line order.
@@ -32,6 +34,10 @@ class BookingErrorKeys
     {
         if ($result->leg !== null) {
             return ['legs.'.$result->leg => $this->legRefusals->message((string) $result->refusal, TransportMode::from((string) strtok($result->leg, '.')))];
+        }
+
+        if ($result->activityIndex !== null) {
+            return ['activities.'.$result->activityIndex => $this->facilityRefusals->message(FacilityBookingResult::refused((string) $result->refusal, $result->activityName))];
         }
 
         $errors = $this->refusals->errors((string) $result->refusal, $result->date, $canOverrideRestrictions);

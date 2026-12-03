@@ -14,7 +14,6 @@ import {
     Receipt,
     Scale,
     StickyNote,
-    MessageSquareText,
     ChartPie,
     User,
     UserRound,
@@ -136,52 +135,56 @@ export function ReservationSummary({
 
     return (
         <div className="flex flex-col gap-4">
-            <section className="flex flex-col gap-1 ps-3 pt-2">
-                <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                    <User aria-hidden className="size-4" />
-                    Booker
-                </h2>
-                <p className="flex items-center gap-2 font-medium">
-                    {booker.id !== null ? (
-                        <Link
-                            href={showGuest.url({ guest: booker.id })}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="underline underline-offset-4"
-                        >
-                            {booker.name}
-                        </Link>
-                    ) : (
-                        booker.name
+            {(reservation.groupName !== null ||
+                booker.phone ||
+                booker.email) && (
+                <section
+                    aria-label="Booker"
+                    className="flex flex-col gap-1.5 ps-3 pt-2 text-sm"
+                >
+                    {reservation.groupName !== null && (
+                        <p className="flex flex-wrap items-center gap-2">
+                            <User
+                                aria-hidden
+                                className="size-4 text-muted-foreground"
+                            />
+                            <span className="text-muted-foreground">
+                                Booker
+                            </span>
+                            {booker.id !== null ? (
+                                <Link
+                                    href={showGuest.url({ guest: booker.id })}
+                                    className="font-medium underline underline-offset-4"
+                                >
+                                    {booker.name}
+                                </Link>
+                            ) : (
+                                <span className="font-medium">
+                                    {booker.name}
+                                </span>
+                            )}
+                        </p>
                     )}
-                    {booker.isVip && (
-                        <span className="text-xs text-warning">VIP</span>
+                    {booker.phone && (
+                        <p className="flex items-center gap-2">
+                            <Phone
+                                aria-hidden
+                                className="size-4 shrink-0 text-muted-foreground"
+                            />
+                            {booker.phone}
+                        </p>
                     )}
-                    {booker.isBlacklisted && (
-                        <span className="text-xs text-destructive">
-                            Blacklisted
-                        </span>
+                    {booker.email && (
+                        <p className="flex items-center gap-2 break-all">
+                            <Mail
+                                aria-hidden
+                                className="size-4 shrink-0 text-muted-foreground"
+                            />
+                            {booker.email}
+                        </p>
                     )}
-                </p>
-                {booker.phone && (
-                    <p className="flex items-center gap-2 text-sm">
-                        <Phone
-                            aria-hidden
-                            className="size-4 text-muted-foreground"
-                        />
-                        {booker.phone}
-                    </p>
-                )}
-                {booker.email && (
-                    <p className="flex items-center gap-2 text-sm break-all">
-                        <Mail
-                            aria-hidden
-                            className="size-4 shrink-0 text-muted-foreground"
-                        />
-                        {booker.email}
-                    </p>
-                )}
-            </section>
+                </section>
+            )}
             <Separator />
             <dl className="flex flex-col gap-2">
                 <Row icon={Wallet} label="Total">
@@ -333,26 +336,6 @@ export function ReservationSummary({
                     <p className="min-h-0 flex-1 overflow-y-auto text-sm whitespace-pre-line">
                         {reservation.notes}
                     </p>
-                </section>
-            )}
-            {reservation.remarks.length > 0 && (
-                <section className="flex flex-col gap-2 rounded-xl border p-3">
-                    <h2 className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                        <MessageSquareText aria-hidden className="size-4" />
-                        Remarks
-                    </h2>
-                    <dl className="flex flex-col gap-2 text-sm">
-                        {reservation.remarks.map((remark) => (
-                            <div key={remark.kind} className="flex flex-col">
-                                <dt className="text-muted-foreground">
-                                    {remark.label}
-                                </dt>
-                                <dd className="whitespace-pre-line">
-                                    {remark.body}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
                 </section>
             )}
         </div>

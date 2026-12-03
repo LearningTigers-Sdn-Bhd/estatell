@@ -7,6 +7,7 @@ use App\Data\Reservations\NewAddOnData;
 use App\Data\Reservations\NewBookingData;
 use App\Data\Reservations\NewBookingGuestData;
 use App\Data\Reservations\NewUnitData;
+use App\Data\Reservations\PackageActivityPickData;
 use App\Data\Reservations\UnitPickData;
 use App\Data\Transportation\TransportLegData;
 use App\Enums\BillingMode;
@@ -84,6 +85,12 @@ class StoreBookingRequest extends FormRequest
             'arrival_time' => ['nullable', 'date_format:H:i'],
             'departure_time' => ['nullable', 'date_format:H:i'],
             ...TransportLegRules::rules(),
+            'activities' => ['prohibited_if:stay_type,day_use', 'nullable', 'array', 'max:30'],
+            'activities.*.facility_id' => ['required', 'integer'],
+            'activities.*.booking_date' => ['required', 'date_format:Y-m-d'],
+            'activities.*.starts_at' => ['required', 'date_format:H:i'],
+            'activities.*.ends_at' => ['required', 'date_format:H:i', 'after:activities.*.starts_at'],
+            'activities.*.quantity' => ['required', 'integer', 'between:1,999'],
             'group_name' => ['nullable', 'string', 'max:150'],
             'company_id' => ['nullable', 'integer'],
             'sales_person_id' => ['nullable', 'integer'],
@@ -279,6 +286,7 @@ class StoreBookingRequest extends FormRequest
             salesPersonId: $this->filled('sales_person_id') ? $this->integer('sales_person_id') : null,
             marketSegmentId: $this->filled('market_segment_id') ? $this->integer('market_segment_id') : null,
             remarks: $this->remarks(),
+            activities: $isDayUse ? [] : $this->activities(),
         );
     }
 
@@ -364,6 +372,25 @@ class StoreBookingRequest extends FormRequest
         $modes = Transportation::allows($this->property(), TransportMode::Road) ? [TransportMode::Boat, TransportMode::Road] : [TransportMode::Boat];
 
         return TransportLegRules::inputs(is_array($legs) ? $legs : null, $modes);
+    }
+
+    /**
+     * The ticked package activities. `BookPackageActivities` checks that a plan of the booking suggests each one.
+     *
+     * @return list<PackageActivityPickData>
+     */
+    private function activities(): array
+    {
+        return array_map(
+            fn (array $pick): PackageActivityPickData => new PackageActivityPickData(
+                facilityId: (int) $pick['facility_id'],
+                bookingDate: (string) $pick['booking_date'],
+                startsAt: (string) $pick['starts_at'],
+                endsAt: (string) $pick['ends_at'],
+                quantity: (int) $pick['quantity'],
+            ),
+            array_values($this->validated('activities') ?? []),
+        );
     }
 
     /**

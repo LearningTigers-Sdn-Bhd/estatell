@@ -44,6 +44,7 @@ use App\Enums\ChannelRemovalKind;
 use App\Enums\ChargingUnit;
 use App\Enums\InclusionEnd;
 use App\Enums\InclusionStart;
+use App\Enums\PackageDropOutPricing;
 use App\Enums\PackageUnit;
 use App\Enums\PermissionEnum;
 use App\Enums\PricingBasis;
@@ -70,6 +71,7 @@ use App\Http\Requests\Rates\RatePlanStayDiscountsRequest;
 use App\Http\Requests\Rates\ReorderRatePlansRequest;
 use App\Http\Requests\Rates\SaveRatesRequest;
 use App\Models\ChargeItem;
+use App\Models\Facility;
 use App\Models\MealPeriod;
 use App\Models\PackagePrice;
 use App\Models\Property;
@@ -184,6 +186,14 @@ class RatePlanController extends Controller
                 ->map(fn (RatePlan $plan): array => ['value' => (string) $plan->id, 'label' => __(':name (from :count rooms)', ['name' => $plan->name, 'count' => $plan->min_rooms])])
                 ->values()->all(),
             'onlineBooking' => Feature::for($property)->active(BookingEngine::class) && $request->user()->can(PermissionEnum::BookingWebsiteManage->value),
+            'extraNightOptions' => $ratePlan->pricing_basis !== PricingBasis::Package ? [] : $property->ratePlans()->active()->whereKeyNot($ratePlan->id)
+                ->whereNotIn('pricing_basis', [PricingBasis::Package->value, PricingBasis::DayUse->value])
+                ->orderBy('position')->orderBy('id')->get()
+                ->map(fn (RatePlan $plan): array => ['value' => (string) $plan->id, 'label' => $plan->name])
+                ->values()->all(),
+            'dropOutPricings' => PackageDropOutPricing::options(),
+            'tourFacilityOptions' => $ratePlan->pricing_basis !== PricingBasis::Package ? [] : Facility::query()->where('property_id', $property->id)->where('active', true)->orderBy('position')
+                ->get(['id', 'name'])->map(fn (Facility $facility): array => ['value' => (string) $facility->id, 'label' => $facility->name])->values()->all(),
         ]);
     }
 
@@ -259,8 +269,11 @@ class RatePlanController extends Controller
             'ratePlanSwitch' => RatePlanSwitchData::forProperty($property, $ratePlan),
             'roomTypes' => $ratePlan->roomTypes()->whereNull('room_types.archived_at')->orderBy('room_types.position')->orderBy('room_types.id')->get()
                 ->map(fn (RoomType $roomType): PackagePriceRoomTypeData => PackagePriceRoomTypeData::fromModel($roomType)),
-            'prices' => $ratePlan->packagePrices()->get()
+            'prices' => $ratePlan->packagePrices()->with('childAmounts')->orderBy('arrival_from')->orderByRaw('min_pax NULLS FIRST')->get()
                 ->map(fn (PackagePrice $price): PackagePriceData => PackagePriceData::fromModel($price)),
+            'ageGroups' => $ratePlan->package_unit === PackageUnit::PerGuest
+                ? $property->ageGroups()->orderBy('min_age')->get()->map(PropertyAgeGroupData::fromModel(...))
+                : [],
             'weekdays' => $stored === [] ? array_map(fn (Weekday $day): string => $day->value, Weekday::cases()) : $stored,
             'weekdayOptions' => Weekday::options(),
             'derivation' => RatePlanDerivationData::forPlan($ratePlan, $derivedRatePlans),

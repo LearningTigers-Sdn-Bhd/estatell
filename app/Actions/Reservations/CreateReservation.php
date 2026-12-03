@@ -26,12 +26,14 @@ use App\Models\User;
 use App\Services\Availability\FreeUnits;
 use App\Services\CityLedger\CreditCheck;
 use App\Services\NightAudit\NextDocumentNumber;
+use App\Services\Rates\QuoteParty;
 use App\Services\Reservations\MarketSegments;
 use App\Services\Reservations\ReservationShortCode;
 use App\Services\Reservations\SalesPeople;
 use App\Services\Reservations\StayChargeTotal;
 use Brick\Money\Money;
 use Brick\Money\SplitMode;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -132,15 +134,19 @@ class CreateReservation
 
                 $roomCount = count(array_filter($data->units, fn (NewUnitData $line): bool => $line->stayType === StayType::Overnight && $roomTypes->get($line->roomTypeId)?->sell_unit === SellUnit::Room));
 
+                $parties = $this->parties($data->units, $roomTypes);
+
                 foreach ($data->units as $index => $line) {
+                    $party = $parties[$line->ratePlanId] ?? null;
+
                     if ($line->wholeRoomId !== null && $line->stayType === StayType::Overnight) {
-                        $this->addWholeRoom($actor, $reservation, $roomTypes->get($line->roomTypeId), $line, $index, $fromChannel, $allowPastArrival, $roomCount);
+                        $this->addWholeRoom($actor, $reservation, $roomTypes->get($line->roomTypeId), $line, $index, $fromChannel, $allowPastArrival, $roomCount, $party);
 
                         continue;
                     }
 
                     foreach (range(1, $this->unitCount($roomTypes->get($line->roomTypeId), $line, $index)) as $ignored) {
-                        $result = ($this->addUnit)($actor, $reservation, $line, $index, $fromChannel, $allowPastArrival, $roomCount);
+                        $result = ($this->addUnit)($actor, $reservation, $line, $index, $fromChannel, $allowPastArrival, $roomCount, $party);
 
                         if ($result->isRefused()) {
                             throw new ReservationRefused($result);
@@ -218,7 +224,7 @@ class CreateReservation
      *
      * @throws ReservationRefused
      */
-    private function addWholeRoom(?User $actor, Reservation $reservation, ?RoomType $roomType, NewUnitData $line, int $index, bool $fromChannel, bool $allowPastArrival, int $roomCount): void
+    private function addWholeRoom(?User $actor, Reservation $reservation, ?RoomType $roomType, NewUnitData $line, int $index, bool $fromChannel, bool $allowPastArrival, int $roomCount, ?QuoteParty $party): void
     {
         $refuse = fn (string $code): ReservationRefused => new ReservationRefused(ReservationResult::refused($code, $index));
 
@@ -245,7 +251,7 @@ class CreateReservation
             $bedLine = clone $line;
             $bedLine->beds = 1;
             $bedLine->overrideTotal = $shares[$position];
-            $result = ($this->addUnit)($actor, $reservation, $bedLine, $index, $fromChannel, $allowPastArrival, $roomCount);
+            $result = ($this->addUnit)($actor, $reservation, $bedLine, $index, $fromChannel, $allowPastArrival, $roomCount, $party);
 
             if ($result->isRefused()) {
                 throw new ReservationRefused($result);
@@ -267,6 +273,33 @@ class CreateReservation
      *
      * @throws ReservationRefused when the bed count does not fit the room type
      */
+    /**
+     * The whole party of the booking on each overnight rate plan, by plan id: every unit's adults (a bed counts as one)
+     * and child ages. A package priced by pax tier prices each unit from it.
+     *
+     * @param  list<NewUnitData>  $lines
+     * @param  Collection<int, RoomType>  $roomTypes
+     * @return array<int, QuoteParty>
+     */
+    private function parties(array $lines, Collection $roomTypes): array
+    {
+        $byPlan = [];
+
+        foreach ($lines as $line) {
+            if ($line->stayType !== StayType::Overnight) {
+                continue;
+            }
+
+            $units = $roomTypes->get($line->roomTypeId)?->sell_unit === SellUnit::Bed ? max(1, $line->beds) : 1;
+
+            foreach (range(1, $units) as $ignored) {
+                $byPlan[$line->ratePlanId][] = [$line->adults, $line->childAges];
+            }
+        }
+
+        return array_map(QuoteParty::ofLines(...), $byPlan);
+    }
+
     private function unitCount(?RoomType $roomType, NewUnitData $line, int $index): int
     {
         if ($roomType === null) {

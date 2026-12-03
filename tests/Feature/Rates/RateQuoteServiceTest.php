@@ -17,6 +17,7 @@ use App\Models\RoomType;
 use App\Services\Rates\RateQuote;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
+use App\Services\Rates\RestrictionCheck;
 use Illuminate\Support\Facades\Date;
 
 /**
@@ -125,7 +126,8 @@ test('a per guest fixed child price and the single supplement apply', function (
 
     expect(quoteTotal(quoteFor($plan, $roomType, adults: 1)))->toBe('130.00')
         ->and(quoteTotal(quoteFor($plan, $roomType, adults: 2)))->toBe('200.00')
-        ->and(quoteTotal(quoteFor($plan, $roomType, adults: 2, childAges: [5])))->toBe('235.00');
+        ->and(quoteTotal(quoteFor($plan, $roomType, adults: 2, childAges: [5])))->toBe('235.00')
+        ->and(quoteTotal(quoteFor($plan, $roomType, adults: 1, childAges: [5])))->toBe('135.00');
 });
 
 test('a per guest percent child price rounds half up to two decimals', function () {
@@ -323,4 +325,22 @@ test('a per-guest amount discount can be taken off once per room instead of per 
     $rule->update(['per_room' => true]);
 
     expect(quoteTotal(quoteFor($plan, $roomType, adults: 2, departure: '2026-11-05')))->toBe('3350.00');
+});
+
+test('a complimentary plan prices a night with no rate at 0.00, and a rate row still prices its night', function () {
+    [, $plan, $roomType] = quoteSetup(['is_complimentary' => true]);
+    quoteRate($plan, $roomType, '2026-11-03', '50.00');
+
+    $quote = quoteFor($plan, $roomType, departure: '2026-11-04');
+
+    expect($quote->isRefused())->toBeFalse()
+        ->and(array_map(fn ($night) => (string) $night->net()->getAmount(), $quote->nights))->toBe(['0.00', '50.00']);
+});
+
+test('a stop sell on a complimentary plan is still a restriction, though the night prices at 0.00', function () {
+    [, $plan, $roomType] = quoteSetup(['is_complimentary' => true]);
+    quoteRate($plan, $roomType, '2026-11-02', null)->forceFill(['stop_sell' => true])->save();
+
+    expect(quoteTotal(quoteFor($plan, $roomType)))->toBe('0.00')
+        ->and(app(RestrictionCheck::class)->violations($plan->id, $roomType->id, Date::parse('2026-11-02'), Date::parse('2026-11-03')))->toHaveCount(1);
 });

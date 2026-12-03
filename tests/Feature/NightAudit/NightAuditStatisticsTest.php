@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\NightAudit\SnapshotStatistics;
+use App\Data\Reports\ReportFilters;
 use App\Enums\StayType;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionKind;
@@ -11,6 +12,7 @@ use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Property;
 use App\Models\PropertySetting;
+use App\Models\RatePlan;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Room;
@@ -20,6 +22,7 @@ use App\Models\TransactionCode;
 use App\Models\UnitDayUse;
 use App\Services\NightAudit\StatisticsCalculator;
 use App\Services\Reports\DailyRevenueQuery;
+use App\Services\Reports\OccupancyReport;
 use Carbon\CarbonImmutable;
 
 /**
@@ -283,4 +286,30 @@ test('a date whose reversals exceed its charges is saved with a negative ADR and
     expect($statistic->rooms_sold)->toBe(0)
         ->and($statistic->adr)->toBe('0.00')
         ->and($statistic->revpar)->toBe('-50.00');
+});
+
+test('a room on a complimentary plan counts for occupancy and stays out of ADR, in the snapshot and the occupancy totals', function () {
+    ['property' => $property, 'room' => $room] = statsProperty();
+    $roomType = RoomType::factory()->for($property)->create();
+    $rooms = Room::factory()->count(4)->for($property)->create(['room_type_id' => $roomType->id]);
+    $packageStay = RatePlan::factory()->for($property)->create(['is_complimentary' => true]);
+    statsUnit($property, $roomType, 'checkedIn', '2026-10-12', $rooms[0]);
+    statsUnit($property, $roomType, 'checkedIn', '2026-10-12', $rooms[1], ['rate_plan_id' => $packageStay->id]);
+    statsLine($property, $room, '200.00', '2026-10-12');
+    $date = CarbonImmutable::parse('2026-10-12');
+
+    $figures = app(StatisticsCalculator::class)->forDate($property, $date);
+    app(SnapshotStatistics::class)($property, $date);
+    $statistic = DailyStatistic::query()->sole();
+    $report = app(OccupancyReport::class);
+    $totals = $report->totals($report->rows($property, new ReportFilters('2026-10-12', '2026-10-12')))->figures;
+
+    expect($figures->roomsSold)->toBe(2)
+        ->and($figures->complimentarySold)->toBe(1)
+        ->and($figures->occupancy)->toBe('50.00')
+        ->and((string) $figures->adr->getAmount())->toBe('200.00')
+        ->and((string) $figures->revpar->getAmount())->toBe('50.00')
+        ->and($statistic->complimentary_sold)->toBe(1)
+        ->and($statistic->adr)->toBe('200.00')
+        ->and($totals['adr'])->toBe('200.00');
 });

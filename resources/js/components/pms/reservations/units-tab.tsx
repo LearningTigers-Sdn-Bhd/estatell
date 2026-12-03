@@ -206,13 +206,17 @@ export function UnitsList({
 }
 
 /**
- * The Units tab: the panel of the open unit. The unit list is a separate slot of the workspace. `toolbar` sits above
- * the panel: the All / Grouped toggle of a group on the left and the summary toggle on the right.
+ * The Units tab: the panel of the open unit. The unit list is a separate slot of the workspace. `viewToggle` (the
+ * All / Grouped toggle of a group) sits above the panel when there is one; `summaryToggle` ends the unit's header row,
+ * so a one-unit reservation has no empty row on top. `showStatus` is false for a one-unit reservation, whose status
+ * the page header already shows.
  */
 export function UnitsTab({
     reservationId,
     unit,
-    toolbar,
+    viewToggle,
+    summaryToggle,
+    showStatus = true,
     doorPins,
     keyCards,
     roomQr = null,
@@ -227,7 +231,9 @@ export function UnitsTab({
 }: {
     reservationId: number;
     unit: Unit | null;
-    toolbar?: ReactNode;
+    viewToggle?: ReactNode;
+    summaryToggle?: ReactNode;
+    showStatus?: boolean;
     doorPins: App.Data.DoorLocks.UnitDoorPinsData | null;
     keyCards: App.Data.Keyport.UnitKeyCardsData | null;
     roomQr?: RoomQrData | null;
@@ -259,17 +265,13 @@ export function UnitsTab({
 
     return (
         <div className="flex flex-col gap-4">
-            {toolbar !== undefined && (
-                <div className="flex items-center justify-between gap-3">
-                    {toolbar}
-                </div>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-3 ps-3 pt-2">
-                <h2 className="font-heading text-base font-medium">
+            {viewToggle !== undefined && <div>{viewToggle}</div>}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 ps-3">
+                <h2 className="min-w-0 font-heading text-base font-medium">
                     {unit.roomType} · {unit.ratePlan}
                 </h2>
                 <div className="flex items-center gap-2">
-                    <StatusBadge status={unit.status} />
+                    {showStatus && <StatusBadge status={unit.status} />}
                     {unit.canChangePrice && (
                         <Button
                             variant="outline"
@@ -288,6 +290,7 @@ export function UnitsTab({
                         paymentOptions={paymentOptions}
                         currency={currency}
                     />
+                    {summaryToggle}
                 </div>
             </div>
             <div className="flex flex-col gap-2 ps-3 text-sm">

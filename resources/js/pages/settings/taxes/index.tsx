@@ -49,6 +49,7 @@ type FormData = {
     code: string;
     rate_type: string;
     rate: string;
+    bed_rate: string;
     is_inclusive: boolean;
     foreign_guests_only: boolean;
     collect_at_check_in: boolean;
@@ -64,6 +65,7 @@ function formValues(tax: Tax | null): FormData {
         code: tax?.code ?? '',
         rate_type: tax?.rateType ?? 'percent',
         rate: tax?.rate ?? '',
+        bed_rate: tax?.bedRate ?? '',
         is_inclusive: tax?.isInclusive ?? false,
         foreign_guests_only: tax?.foreignGuestsOnly ?? false,
         collect_at_check_in: tax?.collectAtCheckIn ?? false,
@@ -188,6 +190,36 @@ function TaxForm({
                     </InputGroup>
                     <FieldError>{form.errors.rate}</FieldError>
                 </Field>
+                {form.data.rate_type === 'flat' && (
+                    <Field data-invalid={!!form.errors.bed_rate}>
+                        <FieldLabel htmlFor="tax-bed-rate">
+                            Rate per dorm bed
+                        </FieldLabel>
+                        <InputGroup>
+                            <InputGroupAddon>{currency.code}</InputGroupAddon>
+                            <InputGroupInput
+                                id="tax-bed-rate"
+                                placeholder="Same as the rate"
+                                type="number"
+                                min="0"
+                                max="9999999999.99"
+                                step="0.01"
+                                inputMode="decimal"
+                                value={form.data.bed_rate}
+                                onChange={(event) =>
+                                    form.setData('bed_rate', event.target.value)
+                                }
+                                aria-invalid={!!form.errors.bed_rate}
+                            />
+                        </InputGroup>
+                        <FieldDescription>
+                            A night in a room type sold by the bed. Leave it
+                            empty to charge each bed like a room, or enter 0 for
+                            no tax on dorm beds.
+                        </FieldDescription>
+                        <FieldError>{form.errors.bed_rate}</FieldError>
+                    </Field>
+                )}
                 <Field data-invalid={!!form.errors.registration_number}>
                     <FieldLabel htmlFor="tax-registration-number">
                         Registration number

@@ -222,7 +222,7 @@ The build plan, as one commit per item, is in [checklist.md](checklist.md).
 | 06  | [Catalogues](06-catalogues/)           | Transaction codes, charge items, taxes, payment methods, discounts, room revenue, bank accounts, code rename                                                 |
 | 07  | [Meals](07-meals/)                     | Meal periods and entitlements                                                                                                                                |
 | 08  | [Rates](08-rates/)                     | Rate plans, daily rates, pricing strategies, derived plans, long-stay discounts                                                                              |
-| 09  | [Packages](09-packages/)               | Inclusions and package prices                                                                                                                                |
+| 09  | [Packages](09-packages/)               | Inclusions, package prices, package activities, cross-property packages and day packages (tours)                                                             |
 | 10  | [Availability](10-availability/)       | Availability calculation                                                                                                                                     |
 | 11  | [Guests](11-guests/)                   | Guest CRM, identity documents, privacy                                                                                                                       |
 | 12  | [Reservations](12-reservations/)       | Shape, groups, beds, add-ons, booking form, reservation page, booking summary, booking sources                                                               |

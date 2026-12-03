@@ -1,7 +1,10 @@
 import { useHttp } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { quotePayload } from '@/components/pms/reservations/booking-lines';
-import type { BookingLine } from '@/components/pms/reservations/booking-lines';
+import type {
+    BookingLine,
+    QuoteParty,
+} from '@/components/pms/reservations/booking-lines';
 import { dayUseQuotePayload } from '@/components/pms/reservations/day-use';
 import { quote as quoteRoute } from '@/routes/reservations';
 
@@ -13,7 +16,8 @@ type Payload =
 /**
  * Asks the server what a line costs. The request waits for a pause in typing, answers are cached by what was asked,
  * and a slow answer to an older request never replaces a newer one. A line that cannot be quoted yet has no quote.
- * A day use line passes its start time and is quoted by hours.
+ * A day use line passes its start time and is quoted by hours. A line on a package plan passes the booking's whole
+ * party, so a pax tier counts every room. A refused request (422) leaves the line with no quote.
  */
 export function useBookingQuote(
     line: BookingLine,
@@ -22,6 +26,7 @@ export function useBookingQuote(
     isBed: boolean,
     quotable: boolean,
     dayUseStart: string | null = null,
+    party: QuoteParty | null = null,
 ): { quote: Quote | null; loading: boolean } {
     const [quote, setQuote] = useState<Quote | null>(null);
     const [loading, setLoading] = useState(false);
@@ -39,7 +44,12 @@ export function useBookingQuote(
     const key = quotable
         ? JSON.stringify(
               dayUseStart === null
-                  ? quotePayload(line, arrival, departure, isBed)
+                  ? {
+                        ...quotePayload(line, arrival, departure, isBed),
+                        ...(party === null || party.adults < 1
+                            ? {}
+                            : { party }),
+                    }
                   : dayUseQuotePayload(line, arrival, dayUseStart),
           )
         : '';
@@ -70,6 +80,15 @@ export function useBookingQuote(
             transform(() => payload.current as Payload);
             submit()
                 .then((response) => {
+                    // A 422 resolves with no data rather than rejecting.
+                    if (response === undefined) {
+                        if (request === latest.current) {
+                            setQuote(null);
+                        }
+
+                        return;
+                    }
+
                     cache.current.set(key, response);
 
                     if (request === latest.current) {

@@ -3,6 +3,7 @@
 use App\Enums\PermissionEnum;
 use App\Http\Controllers\Facilities\FacilityBookingController;
 use App\Http\Controllers\Facilities\FacilityOwnerController;
+use App\Http\Controllers\Facilities\TourController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -34,4 +35,15 @@ Route::prefix('facility-bookings')
         Route::post('reservations/{reservation}/folios', [FacilityBookingController::class, 'storeFolio'])
             ->middleware('can:'.PermissionEnum::FolioTransfer->value)
             ->name('folios.store');
+    });
+
+/*
+ * Tours: day packages booked on an event or a reservation. See docs/09-packages/05-day-packages.md#book-a-tour.
+ */
+Route::prefix('tours')
+    ->name('tours.')
+    ->middleware(['facilities', 'can:'.PermissionEnum::FacilitiesBook->value])
+    ->group(function () {
+        Route::post('/', [TourController::class, 'store'])->name('store');
+        Route::post('quote', [TourController::class, 'quote'])->name('quote');
     });

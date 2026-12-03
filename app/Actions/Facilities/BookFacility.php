@@ -111,16 +111,24 @@ class BookFacility
     }
 
     /**
-     * Save the booking with its price and log it on its owner. `children` is kept only on a Person facility. The list price is copied unless staff changed it (null
-     * for "Charge by hand"). A private booking's list price is the facility's private price.
+     * Save the booking with its price and log it on its owner. `children` is kept only on a Person facility or a tour. The list
+     * price is copied unless staff changed it (null for "Charge by hand"). A private booking's list price is the
+     * facility's private price. A booking in the package has no price: the plan's inclusion carries the revenue, so it
+     * never posts.
      */
     private function save(User $actor, Event|Reservation $owner, Facility $facility, Folio $folio, FacilityBookingInputData $data, FacilityBookingStatus $status): FacilityBooking
     {
         $listPrice = $data->private ? $facility->private_amount : $facility->chargeItem->default_amount;
-        $unitAmount = $listPrice === null ? null : ($data->unitAmount ?? (string) $listPrice);
+        $unitAmount = match (true) {
+            $data->tourRatePlanId !== null => $data->unitAmount,
+            $data->includedInPackage || $listPrice === null => null,
+            default => $data->unitAmount ?? (string) $listPrice,
+        };
 
         $booking = new FacilityBooking([
             'facility_id' => $facility->id,
+            'tour_rate_plan_id' => $data->tourRatePlanId,
+            'tour_adults' => $data->tourRatePlanId === null ? null : $data->tourAdults,
             'event_id' => $owner instanceof Event ? $owner->id : null,
             'reservation_id' => $owner instanceof Reservation ? $owner->id : null,
             'folio_id' => $folio->id,
@@ -128,15 +136,20 @@ class BookFacility
             'starts_at' => $data->startsAt,
             'ends_at' => $data->endsAt,
             'quantity' => $data->quantity,
-            'children' => $facility->booked_by === FacilityBookedBy::Person ? $data->children : 0,
+            'children' => $facility->booked_by === FacilityBookedBy::Person || $data->tourRatePlanId !== null ? $data->children : 0,
             'private' => $data->private,
             'unit_amount' => $unitAmount,
+            'included_in_package' => $data->includedInPackage,
             'status' => $status,
             'notes' => filled($data->notes) ? trim((string) $data->notes) : null,
             'created_by' => $actor->id,
         ]);
         $booking->property_id = $owner->property_id;
         $booking->save();
+
+        foreach ($data->tourRatePlanId === null ? [] : $data->tourChildAges as $age) {
+            $booking->childAges()->create(['age' => $age]);
+        }
 
         activity()
             ->performedOn($owner)
@@ -152,10 +165,11 @@ class BookFacility
                 'quantity' => $data->quantity,
                 'children' => $booking->children,
                 'private' => $data->private,
+                'included_in_package' => $data->includedInPackage,
             ])
             ->log('Facility booked');
 
-        if ($unitAmount !== null && ! BigDecimal::of($unitAmount)->isEqualTo(BigDecimal::of((string) $listPrice))) {
+        if ($data->tourRatePlanId === null && $unitAmount !== null && ! BigDecimal::of($unitAmount)->isEqualTo(BigDecimal::of((string) $listPrice))) {
             activity()
                 ->performedOn($owner)
                 ->causedBy($actor)

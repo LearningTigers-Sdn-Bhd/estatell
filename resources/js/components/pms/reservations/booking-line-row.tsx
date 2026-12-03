@@ -12,7 +12,10 @@ import {
     resizeBeds,
     roomTypeOf,
 } from '@/components/pms/reservations/booking-lines';
-import type { BookingLine } from '@/components/pms/reservations/booking-lines';
+import type {
+    BookingLine,
+    QuoteParty,
+} from '@/components/pms/reservations/booking-lines';
 import { useBookingQuote } from '@/components/pms/reservations/use-booking-quote';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -68,6 +71,7 @@ export function BookingLineRow({
     goLiveDate = null,
     walkIn = false,
     roomCount = null,
+    party = null,
 }: {
     index: number;
     line: BookingLine;
@@ -90,6 +94,8 @@ export function BookingLineRow({
     walkIn?: boolean;
     /** Rooms in the booking: plans with Rooms per booking that do not fit are hidden, except the one picked. */
     roomCount?: number | null;
+    /** The booking's whole party on this line's package plan, for a pax tier. */
+    party?: QuoteParty | null;
 }) {
     const roomType = roomTypeOf(line, options.roomTypes);
     const isBed = roomType?.isBed === true;
@@ -108,6 +114,8 @@ export function BookingLineRow({
         departure,
         isBed,
         quotable,
+        null,
+        party,
     );
     const quote = useMemo(
         () =>

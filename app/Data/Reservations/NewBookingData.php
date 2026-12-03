@@ -20,6 +20,7 @@ class NewBookingData extends Data
      * @param  list<NewBookingGuestData>  $guests
      * @param  list<UnitPickData>  $picks
      * @param  array<string, string>  $remarks  The remark of each `RemarkKind` value that has one.
+     * @param  list<PackageActivityPickData>  $activities  The ticked package activities, booked In package.
      */
     public function __construct(
         #[LiteralTypeScriptType('{ id: number, name: string }')]
@@ -38,5 +39,6 @@ class NewBookingData extends Data
         public ?int $marketSegmentId = null,
         #[LiteralTypeScriptType('Partial<Record<App.Enums.RemarkKind, string>>')]
         public array $remarks = [],
+        public array $activities = [],
     ) {}
 }

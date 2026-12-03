@@ -209,7 +209,8 @@ class RateCalendarService
         $allowed = $plan->arrivalWeekdays->map(fn ($row): Weekday => $row->weekday);
         $cells = $byDate->map(fn (Rate $rate): RateCalendarCellData => RateCalendarCellData::fromRate($rate, null))->all();
 
-        foreach ($prices as $price) {
+        // With pax tiers, a date shows the row for the fewest guests: it is written last.
+        foreach ($prices->sortByDesc(fn (PackagePrice $price): int => $price->min_pax ?? 0) as $price) {
             $last = min($price->arrival_to->toDateString(), $end->toDateString());
 
             for ($date = CarbonImmutable::parse(max($price->arrival_from->toDateString(), $start->toDateString())); $date->toDateString() <= $last; $date = $date->addDay()) {

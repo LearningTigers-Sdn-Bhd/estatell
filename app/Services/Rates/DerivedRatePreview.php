@@ -36,6 +36,7 @@ class DerivedRatePreview
                 ->whereIn('room_type_id', $roomTypes->pluck('id'))
                 ->whereDate('arrival_from', '<=', $date->toDateString())
                 ->whereDate('arrival_to', '>=', $date->toDateString())
+                ->orderByRaw('min_pax DESC NULLS LAST')
                 ->pluck('amount', 'room_type_id')
             : Rate::query()
                 ->where('rate_plan_id', $parent->id)

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Rates;
 
+use App\Enums\PackageDropOutPricing;
 use App\Enums\PackageUnit;
 use App\Enums\PricingBasis;
 use App\Models\Property;
@@ -10,6 +11,7 @@ use App\Services\Rates\DerivedRatePlans;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class RatePlanRequest extends FormRequest
 {
@@ -95,7 +97,7 @@ class RatePlanRequest extends FormRequest
                 PricingBasis::DayUse => $this->dayUseRules(),
                 PricingBasis::Package => [
                     'fixed_nights' => [
-                        'required', 'integer', 'between:1,30',
+                        'required', 'integer', 'between:0,30',
                         function (string $attribute, mixed $value, Closure $fail) use ($current): void {
                             $locked = (int) $value === $current->fixed_nights ? null : app(DerivedRatePlans::class)->nightsLockMessage($current);
 
@@ -104,10 +106,32 @@ class RatePlanRequest extends FormRequest
                             }
                         },
                     ],
-                    ...($current->package_unit === PackageUnit::PerRoom ? ['extra_adult_amount' => $amount, 'extra_child_amount' => $amount] : []),
+                    ...($current->package_unit === PackageUnit::PerRoom ? ['extra_adult_amount' => $amount, 'extra_child_amount' => $amount] : ['single_supplement' => ['sometimes', 'decimal:0,2', 'min:0', 'max:9999999999']]),
+                    'extra_night_rate_plan_id' => ['sometimes', 'nullable', 'integer', $this->extraNightPlan($property, $current)],
+                    'extra_bed_night_rate_plan_id' => ['sometimes', 'nullable', 'integer', $this->extraNightPlan($property, $current)],
+                    'drop_out_pricing' => ['sometimes', 'nullable', Rule::enum(PackageDropOutPricing::class)],
+                    'tour_facility_id' => [
+                        'sometimes', 'nullable', 'integer',
+                        Rule::prohibitedIf(fn (): bool => (int) $this->input('fixed_nights', $current->fixed_nights) !== 0),
+                        Rule::exists('facilities', 'id')->where('property_id', $property->id),
+                    ],
                 ],
             },
         ];
+    }
+
+    /**
+     * An Extra nights plan of a package: an active nightly plan of the property, not a package or day use plan.
+     */
+    private function extraNightPlan(Property $property, RatePlan $current): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($property, $current): void {
+            $plan = RatePlan::query()->where('property_id', $property->id)->active()->whereKeyNot($current->id)->find((int) $value);
+
+            if ($plan === null || in_array($plan->pricing_basis, [PricingBasis::Package, PricingBasis::DayUse], true)) {
+                $fail(__('Pick an active nightly rate plan of this property.'));
+            }
+        };
     }
 
     /**
