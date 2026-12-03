@@ -65,7 +65,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import { show as showGuest } from '@/routes/guests';
-import { show as showCard } from '@/routes/registration';
 import { update as updateBooker } from '@/routes/reservations/booker';
 import {
     replace as replaceGuest,
@@ -153,6 +152,7 @@ function RowMenu({
     row,
     canChange,
     canMove,
+    onOpenCard,
     onBill,
     onReplace,
     onMove,
@@ -163,6 +163,7 @@ function RowMenu({
     canChange: boolean;
     /** Move to unit, or Add to a unit for the booker who does not stay: another open unit to go to. */
     canMove: boolean;
+    onOpenCard: (row: Row) => void;
     onBill: (row: Row) => void;
     onReplace: (row: Row) => void;
     onMove: (row: Row) => void;
@@ -194,15 +195,7 @@ function RowMenu({
                 {hasCard && row.cardUnitGuestId !== null && (
                     <DropdownMenuGroup>
                         <DropdownMenuLabel>Registration</DropdownMenuLabel>
-                        <DropdownMenuItem
-                            render={
-                                <Link
-                                    href={showCard.url({
-                                        unitGuest: row.cardUnitGuestId,
-                                    })}
-                                />
-                            }
-                        >
+                        <DropdownMenuItem onClick={() => onOpenCard(row)}>
                             <IdCard />
                             Registration card
                         </DropdownMenuItem>
@@ -274,6 +267,7 @@ export function SavedGuestRow({
     genders,
     locales,
     onAdd,
+    onOpenCard,
     onBill,
     onReplace,
     onMove,
@@ -298,6 +292,7 @@ export function SavedGuestRow({
     genders: EnumOption[];
     locales: EnumOption[];
     onAdd: (unitId: number) => void;
+    onOpenCard: (row: Row) => void;
     onBill: (row: Row) => void;
     onReplace: (row: Row) => void;
     onMove: (row: Row) => void;
@@ -419,6 +414,7 @@ export function SavedGuestRow({
                     row={row}
                     canChange={canChange}
                     canMove={canMove}
+                    onOpenCard={onOpenCard}
                     onBill={onBill}
                     onReplace={onReplace}
                     onMove={onMove}
@@ -559,6 +555,7 @@ export function SavedGuestRow({
                             row={row}
                             canChange={canChange}
                             canMove={canMove}
+                            onOpenCard={onOpenCard}
                             onBill={onBill}
                             onReplace={onReplace}
                             onMove={onMove}

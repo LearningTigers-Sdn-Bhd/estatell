@@ -32,6 +32,7 @@ use App\Services\Registration\RegistrationCardStay;
 use App\Services\Registration\TermsRenderer;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
@@ -75,34 +76,77 @@ function cardPayload(array $setup, array $changes = []): array
     ];
 }
 
+/** The staff card sheet's data, as the reservation page sends it when the sheet opens. */
+function cardSheet(array $setup, ?UnitGuest $unitGuest = null): ?array
+{
+    $url = route('reservations.show', [$setup['property']->code, $setup['unit']->reservation_id, 'card' => ($unitGuest ?? $setup['unitGuest'])->id]);
+    test()->get($url)->assertOk();
+
+    return test()->get($url, [
+        'X-Inertia' => 'true',
+        'X-Inertia-Partial-Component' => 'reservations/show',
+        'X-Inertia-Partial-Data' => 'registrationCard',
+        'X-Inertia-Version' => Inertia::getVersion(),
+    ])->assertOk()->json('props.registrationCard');
+}
+
 function signUrl(array $setup): string
 {
     return route('registration.sign', [$setup['property']->code, $setup['unitGuest']]);
 }
 
-test('opening the card starts one draft and reuses it', function () {
+test('opening the card sheet starts one draft and reuses it', function () {
+    $setup = cardSetup();
+    $this->actingAs($setup['owner']);
+
+    $this->get(route('reservations.show', [$setup['property']->code, $setup['unit']->reservation_id]))
+        ->assertInertia(fn (Assert $page) => $page->missing('registrationCard'));
+
+    expect(RegistrationCard::query()->count())->toBe(0);
+
+    $sheet = cardSheet($setup);
+    cardSheet($setup);
+
+    expect($sheet['problem'])->toBeNull()
+        ->and($sheet['propertyName'])->toBe($setup['property']->name)
+        ->and($sheet['identityTypes'])->not->toBeEmpty()
+        ->and($sheet['countries'])->not->toBeEmpty()
+        ->and($sheet['card']['status']['value'])->toBe('draft')
+        ->and($sheet['card']['locale'])->toBe('en')
+        ->and($sheet['card']['guestName'])->toBe($setup['guest']->full_name)
+        ->and($sheet['card']['fields'][0]['field'])->toBe('full_name')
+        ->and($sheet['card']['draftFields'][0])->toBe(['field' => 'full_name', 'group' => 'guest', 'label' => 'Full name', 'value' => $setup['guest']->full_name])
+        ->and(RegistrationCard::query()->count())->toBe(1);
+});
+
+test('the old card link opens the reservation with the card sheet', function () {
     $setup = cardSetup();
 
     $this->actingAs($setup['owner'])
         ->get(route('registration.show', [$setup['property']->code, $setup['unitGuest']]))
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('registration/card')
-            ->where('card.status.value', 'draft')
-            ->where('card.locale', 'en')
-            ->where('card.guestName', $setup['guest']->full_name)
-            ->has('card.checklist')
-            ->has('card.labels')
-            ->where('card.fields.0.field', 'full_name'));
-    $this->get(route('registration.show', [$setup['property']->code, $setup['unitGuest']]))->assertOk();
+        ->assertRedirect(route('reservations.show', [$setup['property']->code, $setup['unit']->reservation_id, 'card' => $setup['unitGuest']->id]));
 
-    expect(RegistrationCard::query()->count())->toBe(1);
+    expect(RegistrationCard::query()->count())->toBe(0);
+});
+
+test('the sheet has no card for another reservation\'s guest or without the sign permission', function () {
+    $setup = cardSetup();
+    $other = cardSetup();
+    $viewer = User::factory()->for($setup['property'])->withPermissions(['reservations.view'])->create();
+
+    $this->actingAs($setup['owner']);
+    expect(cardSheet($setup, $other['unitGuest']))->toBeNull();
+
+    $this->actingAs($viewer);
+    expect(cardSheet($setup))->toBeNull()
+        ->and(RegistrationCard::query()->count())->toBe(0);
 });
 
 test('the language in the URL changes the terms and the labels', function () {
     $setup = cardSetup();
 
     $this->actingAs($setup['owner'])
-        ->get(route('registration.show', [$setup['property']->code, $setup['unitGuest'], 'locale' => 'ms']))
+        ->get(route('registration.guest', [$setup['property']->code, $setup['unitGuest'], 'locale' => 'ms']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('card.locale', 'ms')
             ->where('card.labels.Full name', 'Nama penuh')
@@ -130,11 +174,15 @@ test('a cancelled unit cannot have a card', function () {
     $setup = cardSetup();
     $setup['unit']->forceFill(['status' => 'cancelled'])->save();
 
-    $this->actingAs($setup['owner'])
-        ->get(route('registration.show', [$setup['property']->code, $setup['unitGuest']]))
-        ->assertRedirect(route('reservations.show', [$setup['property']->code, $setup['unit']->reservation_id]));
+    $this->actingAs($setup['owner']);
+    $sheet = cardSheet($setup);
 
-    expect(RegistrationCard::query()->count())->toBe(0);
+    expect($sheet['card'])->toBeNull()
+        ->and($sheet['problem'])->toBe('This guest cannot have a registration card now.')
+        ->and(RegistrationCard::query()->count())->toBe(0);
+
+    $this->get(route('registration.guest', [$setup['property']->code, $setup['unitGuest']]))
+        ->assertRedirect(route('reservations.show', [$setup['property']->code, $setup['unit']->reservation_id]));
 });
 
 test('signing saves the guest, freezes the snapshot, stores the signature and numbers the card', function () {
@@ -308,7 +356,8 @@ test('front desk can sign but not void, and finance can do neither', function ()
     $frontDesk = User::factory()->withRole(DefaultRoleEnum::FrontDesk)->create();
     $setup = cardSetup($frontDesk);
 
-    $this->actingAs($frontDesk)->get(route('registration.show', [$setup['property']->code, $setup['unitGuest']]))->assertOk();
+    $this->actingAs($frontDesk);
+    expect(cardSheet($setup)['card']['canVoid'])->toBeFalse();
     $this->post(route('registration.void', [$setup['property']->code, $setup['unitGuest']]), ['reason' => 'x'])->assertForbidden();
 
     $finance = User::factory()->withRole(DefaultRoleEnum::Finance)->create();
@@ -413,16 +462,11 @@ test('every action refuses a card that is not a draft, without writing', functio
         ->and($card->refresh()->vehicle_plate)->toBeNull();
 });
 
-test('the staff page shows a draft read-only and the guest screen shows the card to sign', function () {
+test('the guest screen shows the card to sign', function () {
     $setup = cardSetup();
 
     $this->actingAs($setup['owner'])
-        ->get(route('registration.show', [$setup['property']->code, $setup['unitGuest']]))
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('registration/card')
-            ->where('card.draftFields.0.value', $setup['guest']->full_name));
-
-    $this->get(route('registration.guest', [$setup['property']->code, $setup['unitGuest'], 'locale' => 'ms']))
+        ->get(route('registration.guest', [$setup['property']->code, $setup['unitGuest'], 'locale' => 'ms']))
         ->assertInertia(fn (Assert $page) => $page
             ->component('registration/guest')
             ->where('card.locale', 'ms')
@@ -439,7 +483,7 @@ test('staff save the ID document and the vehicle plate on a draft, and the guest
     $this->actingAs($setup['owner'])
         ->put($url, ['identity' => ['type' => 'mykad', 'number' => '900101-14-1234'], 'vehicle_plate' => 'WXY 1234'])
         ->assertSessionHasNoErrors()
-        ->assertSessionHas('inertia.flash_data.toast.type', 'success');
+        ->assertSessionMissing('inertia.flash_data.toast');
 
     $card = RegistrationCard::query()->sole();
     $document = $setup['guest']->documents()->sole();
@@ -459,7 +503,7 @@ test('staff save the ID document and the vehicle plate on a draft, and the guest
         ->and($card->identity_document_id)->toBe($document->id)
         ->and($setup['guest']->documents()->count())->toBe(1);
 
-    $this->put($url, ['vehicle_plate' => 'Changed'])->assertSessionHas('inertia.flash_data.toast.type', 'error');
+    $this->put($url, ['vehicle_plate' => 'Changed'])->assertSessionHasErrors('form');
 
     expect($card->refresh()->vehicle_plate)->toBe('WXY 1234');
 });
@@ -596,15 +640,17 @@ function signedCard(array $setup, array $changes = []): RegistrationCard
     return RegistrationCard::query()->sole()->refresh();
 }
 
-test('the staff page of a signed card sends the checklist items ticked at signing', function () {
+test('the sheet of a signed card sends the checklist items ticked at signing', function () {
     $setup = cardSetup();
     $card = signedCard($setup);
     $ticked = array_column($card->snapshot['terms']['items'], 'position');
 
-    $this->get(route('registration.show', [$setup['property']->code, $setup['unitGuest']]))
-        ->assertInertia(fn (Assert $page) => $page->where('card.signedTicks', $ticked));
+    $sheet = cardSheet($setup);
 
-    expect($ticked)->not->toBeEmpty();
+    expect($ticked)->not->toBeEmpty()
+        ->and($sheet['card']['signedTicks'])->toBe($ticked)
+        ->and($sheet['card']['draftFields'])->toBeNull()
+        ->and($sheet['card']['signedFields'][0]['field'])->toBe('full_name');
 });
 
 test('the signed card downloads as a PDF that is rendered once and kept', function () {
@@ -628,7 +674,8 @@ test('the signed card downloads as a PDF that is rendered once and kept', functi
 
 test('a draft card has no PDF to download', function () {
     $setup = cardSetup();
-    $this->actingAs($setup['owner'])->get(route('registration.show', [$setup['property']->code, $setup['unitGuest']]));
+    $this->actingAs($setup['owner']);
+    app(PrepareRegistrationCard::class)($setup['unitGuest']);
 
     $this->get(route('registration.pdf', [$setup['property']->code, $setup['unitGuest']]))
         ->assertRedirect(route('registration.show', [$setup['property']->code, $setup['unitGuest']]))

@@ -1,27 +1,22 @@
+import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-type Field = App.Data.Registration.RegistrationCardFieldData;
+export type CardLine = { field: string; label: string; value: string };
 
-/** Made-up values, so the preview shows what each line looks like. */
-const samples: Record<string, string> = {
-    full_name: 'Aisyah Rahman',
-    nationality: 'Malaysia',
-    identity_document: 'Passport A1234567',
-    date_of_birth: '14 Mar 1990',
-    gender: 'Female',
-    address: '12 Jalan Ampang, Kuala Lumpur',
-    phone: '+60 12 345 6789',
-    email: 'aisyah@example.com',
-    vehicle_plate: 'WXY 1234',
-    remarks: 'Late arrival, extra pillow',
-    booking_number: 'BK-0142',
-    check_in: '12 Jun 2026, 15:00',
-    check_out: '15 Jun 2026, 11:00',
-    nights: '3',
-    guest_count: '2 adults',
-    room: 'Deluxe Queen · 204',
-    rate_per_night: 'RM 220.00',
-    total_charges: 'RM 660.00',
+type Props = {
+    propertyName: string;
+    guest: CardLine[];
+    stay: CardLine[];
+    prices: CardLine[];
+    /** The offers tick box. Null leaves the line out. */
+    offers: boolean | null;
+    /** The remarks box before the signature. Null leaves it out. */
+    remarks?: CardLine | null;
+    terms: ReactNode;
+    /** The name under the signature line of a signed card. */
+    signer?: string | null;
+    /** Translates a label to the language of the card. */
+    word?: (text: string) => string;
 };
 
 function Line({ label, value }: { label: string; value: string }) {
@@ -40,7 +35,7 @@ function Section({
 }: {
     title: string;
     className?: string;
-    children: React.ReactNode;
+    children: ReactNode;
 }) {
     return (
         <section className="flex flex-col gap-2 border-t pt-3">
@@ -54,96 +49,86 @@ function Section({
     );
 }
 
+function Lines({ lines }: { lines: CardLine[] }) {
+    return lines.map((line) => (
+        <Line key={line.field} label={line.label} value={line.value} />
+    ));
+}
+
 /**
- * A rough picture of the registration card, drawn from the unsaved table.
- * It uses sample data. The real card comes with the signing flow.
+ * The registration card as it prints. Settings fills it with sample data, the staff sheet with the guest's card.
  */
 export function RegistrationCardPreview({
-    fields,
-    visibilities,
     propertyName,
-}: {
-    fields: Field[];
-    visibilities: Record<string, string>;
-    propertyName: string;
-}) {
-    const shown = (group: string) =>
-        fields.filter(
-            (field) =>
-                field.group === group && visibilities[field.field] !== 'hidden',
-        );
-    const label = (field: Field) =>
-        visibilities[field.field] === 'required'
-            ? `${field.label} *`
-            : field.label;
-    const guest = shown('guest');
-    const marketing = guest.find(
-        (field) => field.field === 'marketing_consent',
-    );
-    const stay = shown('stay');
-    const prices = shown('prices');
-
+    guest,
+    stay,
+    prices,
+    offers,
+    remarks = null,
+    terms,
+    signer = null,
+    word = (text) => text,
+}: Props) {
     return (
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-xs text-card-foreground">
             <header className="flex flex-col gap-0.5">
                 <p className="text-sm font-medium">{propertyName}</p>
-                <p className="text-muted-foreground">Registration card</p>
+                <p className="text-muted-foreground">
+                    {word('Registration card')}
+                </p>
             </header>
 
-            <Section title="Guest details">
-                {guest
-                    .filter((field) => field !== marketing)
-                    .map((field) => (
-                        <Line
-                            key={field.field}
-                            label={label(field)}
-                            value={samples[field.field]}
-                        />
-                    ))}
+            <Section title={word('Guest details')}>
+                <Lines lines={guest} />
             </Section>
 
             {stay.length > 0 && (
-                <Section title="Stay details">
-                    {stay.map((field) => (
-                        <Line
-                            key={field.field}
-                            label={field.label}
-                            value={samples[field.field]}
-                        />
-                    ))}
+                <Section title={word('Stay details')}>
+                    <Lines lines={stay} />
                 </Section>
             )}
 
             {prices.length > 0 && (
-                <Section title="Estimated charges at booking">
-                    {prices.map((field) => (
-                        <Line
-                            key={field.field}
-                            label={field.label}
-                            value={samples[field.field]}
-                        />
-                    ))}
+                <Section title={word('Estimated charges at booking')}>
+                    <Lines lines={prices} />
                 </Section>
             )}
 
-            {marketing && (
+            {offers !== null && (
                 <p className="flex items-center gap-2 border-t pt-3">
                     <span
                         aria-hidden
-                        className="size-3.5 shrink-0 rounded-sm border"
-                    />
-                    <span>I agree to receive offers from {propertyName}.</span>
+                        className="flex size-3.5 shrink-0 items-center justify-center rounded-sm border"
+                    >
+                        {offers ? '✓' : ''}
+                    </span>
+                    <span>
+                        {word('I agree to receive offers from :name.').replace(
+                            ':name',
+                            propertyName,
+                        )}
+                    </span>
                 </p>
             )}
 
-            <div className="flex flex-col gap-1.5 border-t pt-3" aria-hidden>
-                <span className="h-1.5 w-full rounded-full bg-muted" />
-                <span className="h-1.5 w-11/12 rounded-full bg-muted" />
-                <span className="h-1.5 w-3/5 rounded-full bg-muted" />
-            </div>
+            <div className="border-t pt-3">{terms}</div>
+
+            {remarks && (
+                <div className="flex flex-col gap-0.5 border-t pt-3">
+                    <span className="text-muted-foreground">
+                        {remarks.label}
+                    </span>
+                    <span className="min-h-8 font-medium whitespace-pre-line">
+                        {remarks.value}
+                    </span>
+                </div>
+            )}
+
             <div className="mt-2 flex flex-col gap-1">
                 <span className="h-8 border-b" aria-hidden />
-                <span className="text-muted-foreground">Guest signature</span>
+                <span className="text-muted-foreground">
+                    {signer ?? word('Guest signature')}
+                </span>
             </div>
         </div>
     );

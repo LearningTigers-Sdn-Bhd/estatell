@@ -7,6 +7,7 @@ import { DocumentPreviewSheet } from '@/components/pms/document-preview-sheet';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { shownLetterBlocks } from '@/components/pms/reservations/confirmation-letter-blocks';
 import type { LetterEdit } from '@/components/pms/reservations/confirmation-letter-blocks';
+import { FooterQuestion } from '@/components/pms/footer-question';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -147,33 +148,6 @@ function SaveAsLetterForm({
                 </Button>
             </div>
         </form>
-    );
-}
-
-/** A question in the footer. The sheet is already the one overlay, so it cannot open an AlertDialog. */
-function FooterQuestion({
-    question,
-    confirmLabel,
-    cancelLabel,
-    onConfirm,
-    onCancel,
-}: {
-    question: string;
-    confirmLabel: string;
-    cancelLabel: string;
-    onConfirm: () => void;
-    onCancel: () => void;
-}) {
-    return (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-            <span>{question}</span>
-            <Button variant="destructive" size="sm" onClick={onConfirm}>
-                {confirmLabel}
-            </Button>
-            <Button variant="outline" size="sm" onClick={onCancel}>
-                {cancelLabel}
-            </Button>
-        </div>
     );
 }
 

@@ -52,14 +52,14 @@ test('signed card', function () {
     registrationCardsSign($this, $this->property, $this->unitGuest, $this->unitGuest->guest->full_name);
 
     $page = $this->open(route('registration.show', [$this->property, $this->unitGuest]), height: 1000)
-        ->assertSee('Download PDF');
+        ->waitForText('Download PDF');
 
     $page->script('document.fonts.ready.then(() => true)');
 
     $this->shoot($page, 'signed-card', badges: ['Download PDF', 'Void card'], checkErrors: false);
 
     $page->click('Void card')
-        ->waitForText('Void this card?');
+        ->waitForText('Why void this card?');
 
-    $this->shoot($page, 'void-card', frame: '[role="alertdialog"]', checkErrors: false);
+    $this->shoot($page, 'void-card', frame: '[role="dialog"]', checkErrors: false);
 });

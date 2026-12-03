@@ -69,7 +69,7 @@ Routes are in `routes/registration.php`. All need `registration-card.sign`, exce
 
 ## Staff card sheet
 
-Planned on 2026-12-03 to replace the staff card page. Staff check the card in a [preview sheet](../design-system/05-form-containers.md#preview-sheet) on the reservation page. Nobody signs here.
+Built on 2026-12-03. It replaces the staff card page. Staff check the card in a [preview sheet](../design-system/05-form-containers.md#preview-sheet) on the reservation page. Nobody signs here.
 
 ```
  reservation page          ┌ Aisyah Rahman · Draft ──────────────────────────────────── ✕ ┐
@@ -93,13 +93,15 @@ Planned on 2026-12-03 to replace the staff card page. Staff check the card in a 
 
 - The guest row on the reservation page opens it (`guest-table-row.tsx`, where it linked to the page before).
 - **Fields**: the "Before handing over" form of the page: the MyKad reader status, ID document, document number, issuing country, vehicle plate and remarks. Only on a draft.
-- They save by themselves (`use-auto-save`) through `registration.update` and `SaveRegistrationCardDraft`. The Save button goes away. **Hand to guest** waits for a save in flight before it opens `registration.guest` in a new tab, as before.
+- The chosen ID document, the plate and the remarks save by themselves (`use-auto-save` with `keepLocal`) through `registration.update` and `SaveRegistrationCardDraft`, with no toast. A refused save comes back as an error on the field or above the fields, and the typed text stays.
+- A **new** ID document has its own **Add ID** button, because saving it by itself would add half-typed numbers to the guest's profile. A MyKad scan fills the fields, and staff press the button. While the sheet is open, a scan does not fill a row of the Guests tab.
+- **Print** and **Hand to guest** (opens `registration.guest` in a new tab) wait for the last save, and stay off while a typed ID is not added. Closing the sheet saves first and asks inline in the footer before anything unsaved is lost.
 - **Preview**: `RegistrationCardPreview` filled with this card: the visible fields, the stay details and the terms in the card's language. It follows the fields as staff type.
 - **Print** opens `registration.blank` (the draft without a signature) with what staff typed. It replaces "Print blank form".
-- **Void card** asks inline in the footer, not in an AlertDialog, because the sheet is already the one overlay. Needs `registration-card.void`.
+- **Void card** asks for the reason inline at the top of the fields, not in an AlertDialog, because the sheet is already the one overlay. Needs `registration-card.void`.
 - A **signed** card shows the frozen snapshot in the preview, no fields, and **Download PDF** and **Void card** in the footer. Hand to guest is hidden.
-- A unit that is cancelled, a no-show or checked out has no card, and neither has a guest who was merged or anonymized.
-- The sheet gets its data from an optional prop on the reservation page (`registrationCard`, `Inertia::optional()`), read when the sheet opens.
+- A unit that is cancelled, a no-show or checked out has no card, and neither has a guest who was merged or anonymized. The sheet shows the reason (`problem`), as it does when no terms are published.
+- The sheet gets its data from an optional prop on the reservation page (`registrationCard`, `Inertia::optional()`, `RegistrationCardSheetData`), read with `?card=` when the sheet opens. It is null without `registration-card.sign` or for a guest of another reservation.
 
 ### Old links
 
@@ -109,7 +111,7 @@ Tests:
 
 - `registration.show` redirects to the card's reservation with `card` set.
 - A unit guest of another property is a 404. A user without `registration-card.sign` is a 403.
-- The reservation page sends the card data when `card` is in the URL, and not without it.
+- The reservation page sends the card data only when the sheet asks for it with `card`.
 - `registration.guest`, `.done`, `.sign`, `.update`, `.blank`, `.pdf` and `.void` keep working.
 
 ## Guest screen

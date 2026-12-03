@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, Eye, TableProperties } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { PanelHeading } from '@/components/pms/panel-heading';
-import { RegistrationCardPreview } from '@/components/pms/registration-card/registration-card-preview';
+import { RegistrationCardSample } from '@/components/pms/registration-card/registration-card-sample';
 import { Workspace } from '@/components/pms/workspace';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -143,7 +143,7 @@ export function RegistrationCardLayoutForm({
                         title="Preview"
                         description="A rough picture of the card, with sample guest details."
                     />
-                    <RegistrationCardPreview
+                    <RegistrationCardSample
                         fields={ordered}
                         visibilities={visibilities}
                         propertyName={propertyName}

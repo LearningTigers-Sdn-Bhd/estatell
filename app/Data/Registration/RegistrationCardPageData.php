@@ -5,6 +5,8 @@ namespace App\Data\Registration;
 use App\Data\Shared\BadgeData;
 use App\Enums\FieldVisibility;
 use App\Enums\Locale;
+use App\Enums\RegistrationCardField;
+use App\Enums\RegistrationCardFieldGroup;
 use App\Enums\RegistrationCardStatus;
 use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
@@ -16,7 +18,7 @@ use Illuminate\Support\Collection;
 use Spatie\LaravelData\Data;
 
 /**
- * Everything the staff registration card page shows for one guest on one unit.
+ * Everything the staff card sheet and the guest screen show for one guest on one unit.
  * A signed card sends only what it froze at signing.
  */
 class RegistrationCardPageData extends Data
@@ -28,9 +30,9 @@ class RegistrationCardPageData extends Data
      * @param  list<array{position: int, text: string}>  $checklist
      * @param  list<array{value: string, label: string}>  $localeOptions
      * @param  array<string, string>  $labels  English text to the text in the open language
-     * @param  list<array{label: string, value: string|null}>|null  $signedFields  Set once the card is signed
+     * @param  list<array{field: string, group: string, label: string, value: string|null}>|null  $signedFields  Set once the card is signed
      * @param  list<int>|null  $signedTicks  Positions of the checklist items ticked at signing, set once the card is signed
-     * @param  list<array{label: string, value: string}>|null  $draftFields  The current answers of a draft, for the staff page
+     * @param  list<array{field: string, group: string, label: string, value: string|null}>|null  $draftFields  The current answers of a draft, for the staff sheet
      * @param  int|null  $walkPosition  This guest's place among the unit's guests that need a card, or null when not one of them
      */
     public function __construct(
@@ -130,12 +132,26 @@ class RegistrationCardPageData extends Data
             checklist: $rendered['items'],
             labels: $labels,
             canVoid: $canVoid && $card->status !== RegistrationCardStatus::Void,
-            signedFields: $signed === null ? null : array_values(array_map(fn (array $field): array => ['label' => $field['label'], 'value' => $field['value']], $signed['fields'])),
+            signedFields: $signed === null ? null : self::printedFields($signed['fields']),
             signedTicks: $signed === null ? null : array_values(array_map(fn (array $item): int => $item['position'], array_filter($signed['terms']['items'], fn (array $item): bool => $item['ticked_at'] !== null))),
-            draftFields: $draftFields === null ? null : array_map(fn (array $field): array => ['label' => $field['label'], 'value' => $field['value']], $draftFields),
+            draftFields: $draftFields === null ? null : self::printedFields($draftFields),
             cardDocumentId: $card->identity_document_id,
             walkPosition: $walkPosition,
             walkTotal: $walkTotal,
         );
+    }
+
+    /**
+     * @param  array<int, array{field: string, label: string, value: string|null}>  $fields
+     * @return list<array{field: string, group: string, label: string, value: string|null}>
+     */
+    private static function printedFields(array $fields): array
+    {
+        return array_values(array_map(fn (array $field): array => [
+            'field' => $field['field'],
+            'group' => RegistrationCardField::tryFrom($field['field'])?->group()->value ?? RegistrationCardFieldGroup::Guest->value,
+            'label' => $field['label'],
+            'value' => $field['value'],
+        ], $fields));
     }
 }

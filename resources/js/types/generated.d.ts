@@ -5075,17 +5075,34 @@ text: string,
 labels: Record<string, string>,
 canVoid: boolean,
 signedFields: {
+field: string,
+group: string,
 label: string,
 value: string | null,
 }[] | null,
 signedTicks: number[] | null,
 draftFields: {
+field: string,
+group: string,
 label: string,
-value: string,
+value: string | null,
 }[] | null,
 cardDocumentId: number | null,
 walkPosition: number | null,
 walkTotal: number,
+};
+export type RegistrationCardSheetData = {
+card: App.Data.Registration.RegistrationCardPageData | null,
+problem: string | null,
+propertyName: string,
+identityTypes: {
+value: string,
+label: string,
+}[],
+countries: {
+value: string,
+label: string,
+}[],
 };
 export type SignRegistrationCardData = {
 profile: Record<string, any>,
