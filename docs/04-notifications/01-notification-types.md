@@ -52,6 +52,11 @@ Define every notification once, with its channels, defaults and recipients.
 | WalkInBooked                | No   | On            | In-app     | Reservation staff (module 12 permission) |
 | RoomAssigned                | No   | On            | In-app     | The housekeeper it is assigned to        |
 | RoomNeedsMaintenance        | No   | On            | In-app     | Staff with `rooms.block`                 |
+| ChannelBookingNotMatched    | No   | On            | In-app     | Reservation staff (module 12 permission) |
+| AiKeyFailing                | No   | On            | In-app     | Staff with `settings.manage`             |
+| EInvoiceRejected            | No   | On            | In-app     | Staff with `einvoice.manage`             |
+| AccountingSyncFailed        | No   | On            | In-app     | Staff with `settings.manage`             |
+| DoorKeyFailed               | No   | On            | In-app     | Staff with `front-desk.check-in`         |
 
 `PortalBookingCreated`, `PortalBookingCancelled` and `PortalCancellationRequested` are built (`PortalReservationNotification`, sent by `NotifyReservationStaff` after the save). The recipients are the active staff of the property with `reservations.manage`; each message names the company and the reference and links to the reservation. The matrix check constraints list the three types.
 
@@ -77,7 +82,7 @@ Define every notification once, with its channels, defaults and recipients.
 
 `SupportAccessUsed` (label "Money correction by support") is in-app only. It is sent once for each money correction (refund, void, credit note, allocation reversal) that a partner user makes while viewing a property as its staff (a platform admin's corrections send nothing), right when the activity log entry is created (`NotifySupportMoneyCorrection`). The recipient is the property's first active Owner. It names the support user, the partner, the action, the amount and the reference. Starting and ending a session send nothing. The enum value stays `support_access_used`, so the check constraints are unchanged.
 
-`GuestRequestReceived`, `GuestRequestAssigned`, `CheckOutRequested`, `RefundRequested`, `SelfCheckedIn`, `WalkInBooked`, `RoomAssigned` and `RoomNeedsMaintenance` are built and in-app only. Staff can turn each off. See [In-app notifications](05-in-app-notifications.md#notification-list). The matrix check constraints list them.
+`GuestRequestReceived`, `GuestRequestAssigned`, `CheckOutRequested`, `RefundRequested`, `SelfCheckedIn`, `WalkInBooked`, `RoomAssigned`, `RoomNeedsMaintenance`, `ChannelBookingNotMatched`, `AiKeyFailing`, `EInvoiceRejected`, `AccountingSyncFailed` and `DoorKeyFailed` are built and in-app only. Staff can turn each off. See [In-app notifications](05-in-app-notifications.md#notification-list). The matrix check constraints list them.
 
 `EInvoiceForGuest` is a plain notification class, like `OnlineBookingConfirmed`: staff send it to a guest from an e-invoice, with the property's own wording. See [Guest emails](04-guest-emails.md).
 

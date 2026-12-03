@@ -1,9 +1,12 @@
 <?php
 
 use App\Enums\ChannelAlertEvent;
+use App\Enums\PermissionEnum;
 use App\Features\ChannelManager;
 use App\Jobs\PullChannelRevisionsJob;
 use App\Models\ChannelAlert;
+use App\Models\User;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Pennant\Feature;
 
@@ -95,4 +98,20 @@ test('an event kind we do not use is answered 200 and dropped', function () {
 
     Queue::assertNothingPushed();
     expect(ChannelAlert::query()->count())->toBe(0);
+});
+
+test('an unmatched room or rate tells reservation staff once, and other alerts tell nobody', function () {
+    $setup = channelBookingSetup();
+    Feature::for($setup['property'])->activate(ChannelManager::class);
+    $staff = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::ReservationsManage])->create();
+    $body = ['event' => 'booking_unmapped_room', 'property_id' => 'prop-1', 'payload' => ['booking_id' => 'b-1', 'booking_revision_id' => 'rev-1']];
+
+    postChannexWebhook($this, $body)->assertOk();
+    postChannexWebhook($this, $body)->assertOk();
+    postChannexWebhook($this, ['event' => 'sync_error', 'property_id' => 'prop-1', 'payload' => ['revision_id' => 'rev-2']])->assertOk();
+
+    $data = DatabaseNotification::query()->whereMorphedTo('notifiable', $staff)->sole()->data;
+    expect($data['type'])->toBe('channel_booking_not_matched')
+        ->and($data['title'])->toBe('OTA booking not saved')
+        ->and($data['body'])->toStartWith('Booking b-1 has a room that is not linked');
 });

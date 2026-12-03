@@ -1,6 +1,6 @@
 # In-app notifications
 
-**Planned on 2026-12-03. Being built:** commits 1–7 of 8 are done. One branch, `feat/in-app-notifications`, 8 commits in one PR (see the [build order](#build-order)).
+**Planned on 2026-12-03. Built:** all 8 commits are done, not pushed yet. One branch, `feat/in-app-notifications`, 8 commits in one PR (see the [build order](#build-order)).
 
 ## Purpose
 
@@ -102,7 +102,7 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 | Channel manager   | OTA booking received                        | `reservations.manage`         | Ready             |
 |                   | OTA booking cancelled                       | `reservations.manage`         | Ready             |
 |                   | Archive blocked by an OTA                   | The person who archived       | Ready             |
-|                   | OTA room or rate not matched                | `reservations.manage`         | New               |
+|                   | OTA room or rate not matched                | `reservations.manage`         | Ready             |
 | Booking website   | Online booking received                     | `reservations.manage`         | Ready             |
 |                   | Online booking cancelled                    | `reservations.manage`         | Ready             |
 |                   | Refund problem, or late payment refunded    | `payment.refund`              | Ready             |
@@ -121,15 +121,15 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 |                   | Room needs maintenance                      | `rooms.block`                 | Ready             |
 | AI assistant      | Chat handed to staff                        | `front-desk.view`             | Ready             |
 |                   | 80% of the monthly cap used                 | `settings.manage`             | Ready             |
-|                   | AI key stopped working                      | `settings.manage`             | New               |
+|                   | AI key stopped working                      | `settings.manage`             | Ready             |
 | POS               | Low stock                                   | `pos.inventory`, `pos.manage` | Ready, no opt-out |
 |                   | Payment not matched to a bill               | `pos.refund`                  | Ready, no opt-out |
 |                   | Refund needs an e-invoice note              | `einvoice.manage`             | Ready, no opt-out |
 |                   | New QR order                                | `pos.sell` at that outlet     | Later             |
-| Finance           | e-Invoice rejected by LHDN                  | `einvoice.manage`             | New               |
-|                   | Daily accounting sync failed                | `settings.manage`             | New               |
-| Door locks        | Door PIN or card failed                     | `front-desk.check-in`         | New               |
-|                   | Low battery or gateway offline              | `settings.manage`             | New               |
+| Finance           | e-Invoice rejected by LHDN                  | `einvoice.manage`             | Ready             |
+|                   | Daily accounting sync failed                | `settings.manage`             | Ready             |
+| Door locks        | Door PIN or card failed                     | `front-desk.check-in`         | Ready             |
+|                   | Low battery or gateway offline              | `settings.manage`             | Later             |
 | Account and setup | Onboarding reminder                         | Owner                         | Ready             |
 |                   | Go-live approved                            | Owner                         | Ready             |
 |                   | Go-live sent back                           | Owner                         | Ready             |
@@ -139,6 +139,13 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 - Guest requests and self check-in (commit 6) are in-app only: they have no email. `GuestRequestNotification` covers new, assigned, check-out and refund requests, sent by `NotifyGuestRequest`. New and assigned requests open the Requests list; check-out and refund requests open the reservation. `SelfServiceStayNotification` covers check-in and walk-in, sent by `NotifySelfServiceStay`, and opens the reservation.
 - Senders: `SubmitConciergeRequest` (also the AI assistant's request tool), `RequestConciergeCheckOut`, `RequestConciergeRefund`, `AssignGuestRequest` (not when someone takes the request themselves), the kiosk `CheckInStay` and `CheckInConciergeStay` (once, not on a retry), and `AnnounceWalkInBooking` (once, when the walk-in hold is kept). Requests staff record send nothing.
 - Housekeeping (commit 7) is in-app only. `HousekeepingNotification`, sent by `NotifyHousekeepingStaff`, opens the housekeeping board. One message covers all the rooms of one action, so a bulk assign or bulk flag sends one. `AssignHousekeeper` tells the new assignee, unless they assigned themselves; Start cleaning sends nothing. `SetNeedsMaintenance` tells staff with `rooms.block` when the flag is raised, except the person who raised it.
+- Failed connections (commit 8) are in-app only. `ConnectionProblemNotification`, sent by `NotifyConnectionProblem`, takes its title, body and link from the sender, once per failure:
+    - OTA room or rate not matched: `RecordChannelAlert`, for a new `booking_unmapped_room` or `booking_unmapped_rate` alert. Opens Reservations.
+    - AI key stopped working: `MarkAiKeyFailing`, when a chat finds the key refused. Testing a key on the settings page sends nothing. Opens Settings › AI assistant.
+    - e-Invoice rejected by LHDN: `NotifyEInvoiceRejected`, when a submission's status changes to Invalid (also "did not reach LHDN"). Opens the submission.
+    - Daily accounting sync failed: `PushDailyJournal`, on the first failure of a date only. Opens the accounting history.
+    - Door PIN or card failed: `NotifyDoorKeyFailed`, from `SyncStayPasscodesJob` once no retry is left, for a checked-in stay with a Failed PIN or card, at most once in 12 hours per stay. Opens the reservation.
+- **Decided on 2026-12-03:** low battery and gateway offline are not built. Nothing checks lock health on its own (staff press **Check health**), so they need a scheduled health check first.
 - **No opt-out** types skip the preference matrix. They show in the bell, but staff cannot turn them off.
 - **Decided on 2026-12-03:** POS is skipped in this PR. The POS types stay out of the matrix, and the New QR order type is not built. Both come later.
 - Saved, but outside this bell: `GoLiveRequested`, `OnlinePaymentNeedsAttention`, `CompanyLinkInvitation`, `UnitOwnerLinkInvitation`, and `WebhookEndpointDisabled` (sent to platform admins). Their readers are not staff. A bell for admins and the other portals comes later.
@@ -191,6 +198,6 @@ JSON routes under `/account/inbox` (`account.inbox.*`), in `NotificationInboxCon
 | 5   | 1     | `feat(notifications): delete old notifications` ✓                   |
 | 6   | 2     | `feat(notifications): notify guest requests and concierge` ✓        |
 | 7   | 3     | `feat(notifications): notify housekeeping` ✓                        |
-| 8   | 3     | `feat(notifications): notify failed connections`                    |
+| 8   | 3     | `feat(notifications): notify failed connections` ✓                  |
 
 One PR with all 8 commits. Dropped on 2026-12-03: live updates with Reverb (see [Live updates](#live-updates)), and the POS settings and QR order types (see [Notification list](#notification-list)).

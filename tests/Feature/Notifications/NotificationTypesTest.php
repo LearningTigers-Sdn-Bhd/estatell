@@ -63,6 +63,11 @@ test('notification types define their delivery rules', function (
     'walk-in booked by a guest' => [NotificationType::WalkInBooked, ['database'], ['mail' => false, 'database' => true], 'reservations.manage'],
     'room assigned' => [NotificationType::RoomAssigned, ['database'], ['mail' => false, 'database' => true], null],
     'room needs maintenance' => [NotificationType::RoomNeedsMaintenance, ['database'], ['mail' => false, 'database' => true], 'rooms.block'],
+    'OTA booking not matched' => [NotificationType::ChannelBookingNotMatched, ['database'], ['mail' => false, 'database' => true], 'reservations.manage'],
+    'AI key failing' => [NotificationType::AiKeyFailing, ['database'], ['mail' => false, 'database' => true], 'settings.manage'],
+    'e-invoice rejected' => [NotificationType::EInvoiceRejected, ['database'], ['mail' => false, 'database' => true], 'einvoice.manage'],
+    'accounting sync failed' => [NotificationType::AccountingSyncFailed, ['database'], ['mail' => false, 'database' => true], 'settings.manage'],
+    'door key failed' => [NotificationType::DoorKeyFailed, ['database'], ['mail' => false, 'database' => true], 'front-desk.check-in'],
 ]);
 
 test('notification enums expose labelled options', function () {
@@ -76,6 +81,7 @@ test('notification enums expose labelled options', function () {
         ['value' => 'channel_booking_received', 'label' => 'Channel booking received'],
         ['value' => 'channel_booking_cancelled', 'label' => 'Channel booking cancelled'],
         ['value' => 'channel_removal_blocked', 'label' => 'Archive blocked by a channel'],
+        ['value' => 'channel_booking_not_matched', 'label' => 'OTA room or rate not matched'],
         ['value' => 'online_booking_received', 'label' => 'Online booking received'],
         ['value' => 'online_booking_cancelled', 'label' => 'Online booking cancelled'],
         ['value' => 'online_refund_needs_attention', 'label' => 'Online refund needs attention'],
@@ -94,6 +100,10 @@ test('notification enums expose labelled options', function () {
         ['value' => 'registration_card_link', 'label' => 'Registration card link'],
         ['value' => 'ai_thread_escalated', 'label' => 'Chat handed over'],
         ['value' => 'ai_cap_nearly_reached', 'label' => 'AI assistant near its monthly cap'],
+        ['value' => 'ai_key_failing', 'label' => 'AI key stopped working'],
+        ['value' => 'einvoice_rejected', 'label' => 'e-Invoice rejected by LHDN'],
+        ['value' => 'accounting_sync_failed', 'label' => 'Daily accounting sync failed'],
+        ['value' => 'door_key_failed', 'label' => 'Door PIN or card failed'],
         ['value' => 'onboarding_reminder', 'label' => 'Onboarding reminder'],
         ['value' => 'go_live_approved', 'label' => 'Go-live approved'],
         ['value' => 'go_live_rejected', 'label' => 'Go-live sent back'],
