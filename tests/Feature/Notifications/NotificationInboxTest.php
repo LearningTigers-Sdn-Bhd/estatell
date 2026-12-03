@@ -108,6 +108,18 @@ test('old night audit rows get the property code of their audit', function () {
         ->and($other->fresh()->data)->not->toHaveKey('property_code');
 });
 
+test('the bell starts at 0: notifications saved before it shipped are marked read, and read ones keep their time', function () {
+    $code = $this->property->code;
+    $unread = inboxRow($this->user, ['type' => 'channel_booking_received', 'property_code' => $code]);
+    $read = inboxRow($this->user, ['type' => 'channel_booking_received', 'property_code' => $code], ['read_at' => now()->subDays(3)]);
+
+    (require database_path('migrations/2026_12_03_170000_mark_old_notifications_read.php'))->up();
+
+    expect($unread->fresh()->read_at)->not->toBeNull()
+        ->and($read->fresh()->read_at->toDateTimeString())->toBe(now()->subDays(3)->toDateTimeString())
+        ->and(app(NotificationInbox::class)->unreadCount($this->user))->toBe(0);
+});
+
 test('old notifications are deleted: archived after 90 days, others after a year', function () {
     $code = $this->property->code;
     $archivedLongAgo = inboxRow($this->user, ['type' => 'channel_booking_received', 'property_code' => $code], ['archived_at' => now()->subDays(91)]);

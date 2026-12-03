@@ -163,6 +163,7 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 - Reads: `NotificationInbox` builds the visible rows, the unread count and the rebuilt links. The unread count skips read and archived rows.
 - Cleanup, daily at 04:00 (`prune-notifications`, `PruneNotifications`): archived rows 90 days after they were archived, all others 1 year after they were saved, read or not. It covers every row of the `notifications` table, also those outside the bell.
 - Support "view as" can read the list. It cannot mark, archive or change the filter.
+- **Start at 0 (decided on 2026-12-03):** a migration marks every notification saved before the deploy as read (`2026_12_03_170000_mark_old_notifications_read`), so staff do not open the bell to months of unread rows. The old rows stay in All. Rows already read keep their time. It cannot be undone.
 
 ## Routes
 
