@@ -4,6 +4,7 @@ import AppLogo from '@/components/app-logo';
 import { AppearanceToggle } from '@/components/appearance-toggle';
 import { NavUser } from '@/components/nav-user';
 import { CommandPalette } from '@/components/pms/command-palette';
+import { ChatHandoversButton } from '@/components/pms/ai-chats/chat-handovers-button';
 import { NotificationBell } from '@/components/pms/notifications/notification-bell';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { buttonVariants } from '@/components/ui/button';
@@ -105,6 +106,7 @@ export function AppNavbar({
         propertyGroup,
         docsUrl,
         auth,
+        showChatHandovers,
     } = usePage().props;
     const property = identity === 'property' ? currentProperty : null;
     const group = identity === 'property' ? propertyGroup : null;
@@ -240,6 +242,9 @@ export function AppNavbar({
                     </Tooltip>
                 )}
                 <AppearanceToggle />
+                {showBell && property && showChatHandovers && (
+                    <ChatHandoversButton propertyCode={property.code} />
+                )}
                 {showBell && <NotificationBell />}
                 <NavUser />
             </div>

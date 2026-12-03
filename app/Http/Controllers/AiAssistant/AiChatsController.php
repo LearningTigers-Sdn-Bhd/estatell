@@ -14,6 +14,7 @@ use App\Models\AiThread;
 use App\Models\Property;
 use App\Services\AiAssistant\AiThreadList;
 use App\Services\AiAssistant\AiThreads;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -22,7 +23,7 @@ use Inertia\Response;
 use Spatie\LaravelData\PaginatedDataCollection;
 
 /**
- * The AI chats inbox: the Handed over and All tabs, the chat Sheet (`?thread={id}`), Resolve and Close. Behind `ai-assistant`
+ * The AI chats inbox: the Handed over and All tabs, the chat Sheet (`?thread={id}`), Resolve and Close, and the navbar count. Behind `ai-assistant`
  * and `front-desk.view`. See docs/35-ai-assistant/03-places-and-routes.md#ai-chats-inbox.
  */
 class AiChatsController extends Controller
@@ -35,6 +36,14 @@ class AiChatsController extends Controller
     public function all(Request $request, Property $property, AiThreadList $list, AiThreads $threads): Response
     {
         return $this->page($request, $property, 'all', $list->all($property, $this->filters($request)), $list, $threads);
+    }
+
+    /**
+     * The Handed over count for the navbar button, checked every 60 seconds like the bell.
+     */
+    public function count(Property $property, AiThreadList $list): JsonResponse
+    {
+        return response()->json(['handedOverCount' => $list->handedOverCount($property)]);
     }
 
     public function resolve(Request $request, Property $property, string $thread, AiThreadList $list, ResolveAiThread $resolve): RedirectResponse

@@ -142,6 +142,42 @@ test('the inbox needs the AI assistant feature and front-desk.view', function ()
     $this->actingAs($staff)->get(route('ai-chats.index', $property))->assertNotFound();
 });
 
+test('the navbar count is the property own handed-over chats', function () {
+    ['property' => $property, 'staff' => $staff] = aiInboxSetup();
+    AiThread::factory()->for($property)->count(2)->create(['status' => AiThreadStatus::Escalated, 'escalated_at' => now()]);
+    AiThread::factory()->for($property)->create();
+    AiThread::factory()->for($property)->create(['place' => AiPlace::Staff, 'user_id' => $staff->id, 'status' => AiThreadStatus::Escalated, 'escalated_at' => now()]);
+    AiThread::factory()->for(Property::factory())->create(['status' => AiThreadStatus::Escalated, 'escalated_at' => now()]);
+
+    $this->actingAs($staff)->getJson(route('ai-chats.count', $property))
+        ->assertOk()
+        ->assertExactJson(['handedOverCount' => 2]);
+});
+
+test('the navbar count needs the AI assistant feature and front-desk.view', function () {
+    ['property' => $property, 'staff' => $staff] = aiInboxSetup();
+    $housekeeper = User::factory()->for($property)->withPermissions(['housekeeping.view'])->create();
+
+    $this->actingAs($housekeeper)->getJson(route('ai-chats.count', $property))->assertForbidden();
+
+    Feature::for($property)->deactivate(AiAssistant::class);
+    $this->actingAs($staff)->getJson(route('ai-chats.count', $property))->assertNotFound();
+});
+
+test('the navbar shows the Chat handovers button only with the feature and front-desk.view', function () {
+    ['property' => $property, 'staff' => $staff] = aiInboxSetup();
+    $housekeeper = User::factory()->for($property)->withPermissions(['housekeeping.view'])->create();
+
+    $this->actingAs($staff)->get(route('ai-chats.index', $property))
+        ->assertInertia(fn (Assert $page) => $page->where('showChatHandovers', true));
+    $this->actingAs($housekeeper)->get(route('housekeeping.index', $property))
+        ->assertInertia(fn (Assert $page) => $page->where('showChatHandovers', false));
+
+    Feature::for($property)->deactivate(AiAssistant::class);
+    $this->actingAs($staff)->get(route('front-desk.timeline', $property))
+        ->assertInertia(fn (Assert $page) => $page->where('showChatHandovers', false));
+});
+
 test('resolve moves a handed-over chat back to Open once and logs it', function () {
     ['property' => $property, 'staff' => $staff] = aiInboxSetup();
     $thread = AiThread::factory()->for($property)->create(['status' => AiThreadStatus::Escalated, 'escalated_at' => now()]);
