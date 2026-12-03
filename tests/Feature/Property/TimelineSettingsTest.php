@@ -2,6 +2,7 @@
 
 use App\Enums\OccupancyPosition;
 use App\Enums\PermissionEnum;
+use App\Enums\TimelineOccupancyRows;
 use App\Models\BusinessDate;
 use App\Models\Property;
 use App\Models\PropertySetting;
@@ -29,8 +30,9 @@ test('the Timeline gets the defaults while the property has no saved settings', 
     $this->actingAs($owner)
         ->get(route('front-desk.timeline', $owner->property->code))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('timelineSettings', ['occupancyPosition' => 'bottom', 'defaultRatePlanId' => null])
+            ->where('timelineSettings', ['occupancyPosition' => 'bottom', 'occupancyRows' => 'split', 'defaultRatePlanId' => null])
             ->where('occupancyPositionOptions', OccupancyPosition::options())
+            ->where('occupancyRowsOptions', TimelineOccupancyRows::options())
             ->where('canManageTimelineSettings', true));
 
     expect(TimelineSetting::query()->count())->toBe(0);
@@ -45,17 +47,18 @@ test('an owner saves the shared Timeline settings, and the Timeline shows them',
     $this->actingAs($owner)->from($timeline)
         ->put(route('settings.timeline.update', $property->code), ['occupancy_position' => 'top'])
         ->assertRedirect($timeline);
-    $this->put(route('settings.timeline.update', $property->code), ['default_rate_plan_id' => $plan->id]);
+    $this->put(route('settings.timeline.update', $property->code), ['default_rate_plan_id' => $plan->id, 'occupancy_rows' => 'both']);
 
     $settings = $property->timelineSetting()->sole();
 
     expect($settings->occupancy_position)->toBe(OccupancyPosition::Top)
+        ->and($settings->occupancy_rows)->toBe(TimelineOccupancyRows::Both)
         ->and($settings->default_rate_plan_id)->toBe($plan->id)
         ->and(Activity::query()->where('event', 'timeline_settings.updated')->count())->toBe(2);
 
     $this->get($timeline)
         ->assertInertia(fn (Assert $page) => $page
-            ->where('timelineSettings', ['occupancyPosition' => 'top', 'defaultRatePlanId' => $plan->id]));
+            ->where('timelineSettings', ['occupancyPosition' => 'top', 'occupancyRows' => 'both', 'defaultRatePlanId' => $plan->id]));
 });
 
 test('saving the same values writes and logs nothing', function () {
@@ -82,13 +85,13 @@ test('the default rate plan must be an active plan of the property', function (C
     'archived' => [fn (Property $property) => RatePlan::factory()->for($property)->archived()->create()],
 ]);
 
-test('an unknown occupancy position is refused', function () {
+test('an unknown occupancy position or rows choice is refused', function (string $field) {
     $owner = User::factory()->owner()->create();
 
     $this->actingAs($owner)
-        ->put(route('settings.timeline.update', $owner->property->code), ['occupancy_position' => 'middle'])
-        ->assertSessionHasErrors('occupancy_position');
-});
+        ->put(route('settings.timeline.update', $owner->property->code), [$field => 'middle'])
+        ->assertSessionHasErrors($field);
+})->with(['occupancy_position', 'occupancy_rows']);
 
 test('front desk staff see the shared settings but cannot change them', function () {
     $property = timelineSettingsOwner()->property;

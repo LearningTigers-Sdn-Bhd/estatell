@@ -72,7 +72,7 @@ import { PickCell } from './pick-cell';
 import { dayAfter, dayLabel, placeLabel } from './stay-places';
 import type { OccupancyPosition, TimelineLayout } from './row-label';
 import { StayBar } from './stay-bar';
-import { inventoryByKind } from './summarize-inventory';
+import { inventoryByKind, orderForPosition } from './summarize-inventory';
 import { TimelineDatesDialog } from './timeline-dates-dialog';
 import { TimelineMoveDialog } from './timeline-move-dialog';
 import { TimelineMoveStayDialog } from './timeline-move-stay-dialog';
@@ -168,6 +168,7 @@ export function StayViewTimeline({
     onRatePlanChange,
     density = 'default',
     occupancyPosition = 'bottom',
+    occupancyRows = 'split',
     showRoomStatus = true,
     renderAfterDates,
     columnWidth,
@@ -221,6 +222,8 @@ export function StayViewTimeline({
     density?: keyof typeof SIZES;
     /** Where the occupancy rows stay while the rooms scroll. */
     occupancyPosition?: OccupancyPosition;
+    /** Which occupancy rows a property that sells rooms and beds shows: Total, Split or Both. */
+    occupancyRows?: App.Enums.TimelineOccupancyRows;
     /** Whether room rows show their housekeeping and do-not-disturb icons. */
     showRoomStatus?: boolean;
     /** The links after the last night, shown when the nights leave space on the right. */
@@ -371,14 +374,26 @@ export function StayViewTimeline({
     ]);
     const inventory = useMemo(
         () =>
-            inventoryByKind({
-                rooms,
-                visibleRooms: visible.rooms,
-                stays: visible.stays,
-                blocks,
-                dates,
-            }),
-        [rooms, visible.rooms, visible.stays, blocks, dates],
+            orderForPosition(
+                inventoryByKind({
+                    rooms,
+                    visibleRooms: visible.rooms,
+                    stays: visible.stays,
+                    blocks,
+                    dates,
+                    mode: occupancyRows,
+                }),
+                occupancyPosition,
+            ),
+        [
+            rooms,
+            visible.rooms,
+            visible.stays,
+            blocks,
+            dates,
+            occupancyRows,
+            occupancyPosition,
+        ],
     );
     const occupancyStyle: InventoryRowStyle =
         layout === 'compact'

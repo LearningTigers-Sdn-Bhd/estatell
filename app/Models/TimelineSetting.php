@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OccupancyPosition;
+use App\Enums\TimelineOccupancyRows;
 use Database\Factories\TimelineSettingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,9 +17,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $property_id
  * @property OccupancyPosition $occupancy_position
+ * @property TimelineOccupancyRows $occupancy_rows
  * @property int|null $default_rate_plan_id
  */
-#[Fillable(['occupancy_position', 'default_rate_plan_id'])]
+#[Fillable(['occupancy_position', 'occupancy_rows', 'default_rate_plan_id'])]
 class TimelineSetting extends Model
 {
     /** @use HasFactory<TimelineSettingFactory> */
@@ -31,6 +33,7 @@ class TimelineSetting extends Model
     {
         return [
             'occupancy_position' => OccupancyPosition::class,
+            'occupancy_rows' => TimelineOccupancyRows::class,
         ];
     }
 

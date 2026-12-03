@@ -3,9 +3,11 @@ import {
     ChevronsUpDown,
     PanelBottom,
     PanelTop,
+    Rows2,
     Rows3,
     Rows4,
     Settings2,
+    Sigma,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { EnumSelect } from '@/components/pms/enum-select';
@@ -43,6 +45,13 @@ const LAYOUT_ICONS: Record<TimelineLayout, LucideIcon> = {
     compact: Rows4,
 };
 
+/** The icon of each Occupancy rows choice: one row, two rows, or all three. */
+const ROWS_ICONS: Record<App.Enums.TimelineOccupancyRows, LucideIcon> = {
+    total: Sigma,
+    split: Rows2,
+    both: Rows3,
+};
+
 /** The icon of each Occupancy position choice. */
 const POSITION_ICONS: Record<OccupancyPosition, LucideIcon> = {
     top: PanelTop,
@@ -50,8 +59,8 @@ const POSITION_ICONS: Record<OccupancyPosition, LucideIcon> = {
 };
 
 /**
- * The Timeline's Settings button and Sheet, in two parts. **For everyone**: Occupancy position and Default prices
- * from, saved for the property; staff without `settings.manage` see them disabled. **For this browser**: Layout, Show
+ * The Timeline's Settings button and Sheet, in two parts. **For everyone**: Occupancy rows (only when the property
+ * sells rooms and beds), Occupancy position and Default prices from, saved for the property; staff without `settings.manage` see them disabled. **For this browser**: Layout, Show
  * room status, Show rates with Prices from (the plan for this visit) and Edit rates in the same card, Show activities
  * & facilities, and Collapse all / Expand all. They change how the grid looks, never which rooms show, so none is a
  * filter. Changes apply as they are made. Group by and Cell value are menus in the toolbar (`view-menus.tsx`).
@@ -60,6 +69,9 @@ const POSITION_ICONS: Record<OccupancyPosition, LucideIcon> = {
 export function StayViewSettings({
     layout,
     onLayoutChange,
+    occupancyRows,
+    occupancyRowsOptions,
+    onOccupancyRowsChange,
     occupancyPosition,
     occupancyPositionOptions,
     onOccupancyPositionChange,
@@ -80,6 +92,14 @@ export function StayViewSettings({
 }: {
     layout: TimelineLayout;
     onLayoutChange: (layout: TimelineLayout) => void;
+    occupancyRows: App.Enums.TimelineOccupancyRows;
+    /** Left out when the property does not sell both rooms and beds, so the choice does not show. */
+    occupancyRowsOptions?: {
+        value: App.Enums.TimelineOccupancyRows;
+        label: string;
+    }[];
+    /** Left out without `settings.manage`. */
+    onOccupancyRowsChange?: (rows: App.Enums.TimelineOccupancyRows) => void;
     occupancyPosition: OccupancyPosition;
     occupancyPositionOptions: { value: OccupancyPosition; label: string }[];
     /** Left out without `settings.manage`, so the For everyone choices show disabled. */
@@ -137,6 +157,44 @@ export function StayViewSettings({
                                     : 'Saved for the property. Only staff who manage settings can change these.'}
                             </FieldDescription>
                         </div>
+                        {occupancyRowsOptions && (
+                            <Field>
+                                <Label>Occupancy rows</Label>
+                                <ToggleGroup
+                                    variant="outline"
+                                    spacing={0}
+                                    className="w-full *:flex-1"
+                                    value={[occupancyRows]}
+                                    onValueChange={(value) =>
+                                        value[0] &&
+                                        onOccupancyRowsChange?.(
+                                            value[0] as App.Enums.TimelineOccupancyRows,
+                                        )
+                                    }
+                                    disabled={!onOccupancyRowsChange}
+                                    aria-label="Occupancy rows"
+                                >
+                                    {occupancyRowsOptions.map((option) => {
+                                        const Icon = ROWS_ICONS[option.value];
+
+                                        return (
+                                            <ToggleGroupItem
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                <Icon aria-hidden />
+                                                {option.label}
+                                            </ToggleGroupItem>
+                                        );
+                                    })}
+                                </ToggleGroup>
+                                <FieldDescription>
+                                    Total counts every room and bed as one unit.
+                                    Split shows private rooms and shared dorms
+                                    apart. Both shows all three.
+                                </FieldDescription>
+                            </Field>
+                        )}
                         <div className="flex flex-col gap-2">
                             <Label>Occupancy position</Label>
                             <ToggleGroup

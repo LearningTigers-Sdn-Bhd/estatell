@@ -1,4 +1,4 @@
-import { BedDouble, BedSingle } from 'lucide-react';
+import { BedDouble, BedSingle, Building2 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import type { InventoryDay, InventoryKind } from './summarize-inventory';
@@ -68,11 +68,15 @@ export function inventoryHeight(
 }
 
 const KINDS = {
-    room: { label: 'Private', unit: ['room', 'rooms'], icon: BedDouble },
-    bed: { label: 'Shared', unit: ['bed', 'beds'], icon: BedSingle },
+    all: { label: 'All units', unit: ['unit', 'units'], icon: Building2 },
+    room: { label: 'Private rooms', unit: ['room', 'rooms'], icon: BedDouble },
+    bed: { label: 'Shared dorms', unit: ['bed', 'beds'], icon: BedSingle },
 } as const;
 
-/** The labels of the occupancy rows: one label, or Private and Shared with how many rooms or beds each counts. */
+/**
+ * The labels of the occupancy rows: one label, or All units, Private rooms and Shared dorms with how many units,
+ * rooms or beds each counts.
+ */
 export function InventoryLabels({ kinds }: { kinds: InventoryKind[] }) {
     if (kinds.length === 1) {
         return <InventoryFooterLabel />;
@@ -81,10 +85,6 @@ export function InventoryLabels({ kinds }: { kinds: InventoryKind[] }) {
     return (
         <div className="-mx-3 flex h-full min-w-0 flex-1 flex-col divide-y divide-grid-line">
             {kinds.map(({ kind, count }) => {
-                if (kind === 'all') {
-                    return null;
-                }
-
                 const { label, unit, icon: Icon } = KINDS[kind];
 
                 return (
@@ -144,7 +144,7 @@ export function InventoryCells({
     );
 }
 
-/** One date of Private or Shared. A dash when the filters hide every room or bed of that kind. */
+/** One date of one occupancy row. A dash when the filters hide every room or bed of that kind. */
 function InventoryKindCell({
     day,
     style,

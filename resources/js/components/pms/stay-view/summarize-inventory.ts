@@ -121,19 +121,36 @@ export function summarizeInventory(
     });
 }
 
-/** The occupancy of what one kind of room type sells: whole rooms (private) or beds (shared). */
+/** The occupancy of what one kind of room type sells: whole rooms (Private rooms) or beds (Shared dorms), or all units. */
 export type InventoryKind = {
-    /** `all` when the property sells only one kind, so nothing is split. */
+    /** `all` counts every room and bed as one unit: the only row, or the Total row. */
     kind: 'all' | Room['sellUnit'];
     /** Rows of this kind on screen. */
     count: number;
     byDate: Map<string, InventoryDay>;
 };
 
+/** Whether the property sells both private rooms and shared dorms, so its occupancy can be split. */
+export function sellsBothKinds(rooms: Room[]): boolean {
+    return (
+        rooms.some((room) => room.sellUnit === 'room') &&
+        rooms.some((room) => room.sellUnit === 'bed')
+    );
+}
+
+const KINDS_BY_MODE: Record<
+    App.Enums.TimelineOccupancyRows,
+    InventoryKind['kind'][]
+> = {
+    total: ['all'],
+    split: ['room', 'bed'],
+    both: ['all', 'room', 'bed'],
+};
+
 /**
- * The occupancy rows of the Timeline: Private and Shared when the property sells both rooms and beds, else one row.
- * The property's rooms decide which rows there are, so a filter never adds or removes one. The rows on screen decide
- * the counts.
+ * The occupancy rows of the Timeline. A property that sells both rooms and beds gets the rows of `mode`: Total, Split
+ * (Private rooms and Shared dorms) or Both, with Total first. Any other property gets one row. The property's rooms
+ * decide which rows there are, so a filter never adds or removes one. The rows on screen decide the counts.
  */
 export function inventoryByKind({
     rooms,
@@ -141,17 +158,18 @@ export function inventoryByKind({
     stays,
     blocks,
     dates,
+    mode,
 }: {
     rooms: Room[];
     visibleRooms: Room[];
     stays: Stay[];
     blocks: Block[];
     dates: string[];
+    mode: App.Enums.TimelineOccupancyRows;
 }): InventoryKind[] {
-    const sold = (['room', 'bed'] as const).filter((unit) =>
-        rooms.some((room) => room.sellUnit === unit),
-    );
-    const kinds: InventoryKind['kind'][] = sold.length === 2 ? sold : ['all'];
+    const kinds = sellsBothKinds(rooms)
+        ? KINDS_BY_MODE[mode]
+        : ['all' as const];
 
     return kinds.map((kind) => {
         const shown =
@@ -170,4 +188,22 @@ export function inventoryByKind({
             ),
         };
     });
+}
+
+/**
+ * The rows in screen order. The Total row sits on the outer edge: first at the top, under the dates, and last at the
+ * bottom, above the bottom edge.
+ */
+export function orderForPosition(
+    kinds: InventoryKind[],
+    position: App.Enums.OccupancyPosition,
+): InventoryKind[] {
+    if (position === 'top') {
+        return kinds;
+    }
+
+    return [
+        ...kinds.filter((kind) => kind.kind !== 'all'),
+        ...kinds.filter((kind) => kind.kind === 'all'),
+    ];
 }

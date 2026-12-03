@@ -12,6 +12,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\RoomBlockReason;
 use App\Enums\RoomDayState;
 use App\Enums\StayViewGrouping;
+use App\Enums\TimelineOccupancyRows;
 use App\Features\Facilities;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FrontDesk\StayViewRoomsRequest;
@@ -78,6 +79,7 @@ class StayViewController extends Controller
             'maxBlockNights' => RoomBlockRequest::MAX_NIGHTS,
             'timelineSettings' => TimelineSettingsData::fromSetting($property->timelineSetting),
             'occupancyPositionOptions' => OccupancyPosition::options(),
+            'occupancyRowsOptions' => TimelineOccupancyRows::options(),
             'canManageTimelineSettings' => $request->user()->can(PermissionEnum::SettingsManage->value),
         ]);
     }

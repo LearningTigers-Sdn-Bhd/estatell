@@ -1,5 +1,9 @@
 import { expect, test } from 'vite-plus/test';
-import { inventoryByKind, summarizeInventory } from './summarize-inventory';
+import {
+    inventoryByKind,
+    orderForPosition,
+    summarizeInventory,
+} from './summarize-inventory';
 
 const rooms = ['room-1', 'room-2', 'bed-3', 'bed-4'].map((key, index) => ({
     key,
@@ -119,7 +123,13 @@ test('rooms and beds are counted apart, with each unassigned night in its own ki
         stay('room-1', '2026-10-14', '2026-10-14'),
         stay('unassigned-8', '2026-10-14', '2026-10-14'),
     ];
-    const input = { rooms: mixed, stays, blocks: [], dates };
+    const input = {
+        rooms: mixed,
+        stays,
+        blocks: [],
+        dates,
+        mode: 'split' as const,
+    };
     const [rooms, beds] = inventoryByKind({ ...input, visibleRooms: mixed });
 
     expect(rooms).toMatchObject({ kind: 'room', count: 2 });
@@ -155,7 +165,55 @@ test('a property that sells one kind keeps one row', () => {
         stays: [],
         blocks: [],
         dates,
+        mode: 'both',
     });
 
     expect(kinds.map(({ kind }) => kind)).toEqual(['all']);
+});
+
+const mixedRooms = [
+    { key: 'room-1', roomTypeId: 7, sellUnit: 'room' },
+    { key: 'bed-1', roomTypeId: 8, sellUnit: 'bed' },
+    { key: 'bed-2', roomTypeId: 8, sellUnit: 'bed' },
+] as App.Data.StayView.RoomRowData[];
+
+const kindsFor = (mode: App.Enums.TimelineOccupancyRows) =>
+    inventoryByKind({
+        rooms: mixedRooms,
+        visibleRooms: mixedRooms,
+        stays: [stay('room-1', '2026-10-14', '2026-10-14')],
+        blocks: [],
+        dates,
+        mode,
+    });
+
+test('Total, Split and Both choose the rows of a property that sells rooms and beds', () => {
+    expect(kindsFor('total').map(({ kind }) => kind)).toEqual(['all']);
+    expect(kindsFor('split').map(({ kind }) => kind)).toEqual(['room', 'bed']);
+    expect(kindsFor('both').map(({ kind }) => kind)).toEqual([
+        'all',
+        'room',
+        'bed',
+    ]);
+
+    // Total counts every room and bed as one unit.
+    const [total] = kindsFor('total');
+
+    expect(total.count).toBe(3);
+    expect(total.byDate.get('2026-10-14')).toMatchObject({
+        occupied: 1,
+        available: 2,
+        occupancy: 33,
+    });
+});
+
+test('the Total row sits first at the top and last at the bottom', () => {
+    const order = (position: App.Enums.OccupancyPosition) =>
+        orderForPosition(kindsFor('both'), position).map(({ kind }) => kind);
+
+    expect(order('top')).toEqual(['all', 'room', 'bed']);
+    expect(order('bottom')).toEqual(['room', 'bed', 'all']);
+    expect(
+        orderForPosition(kindsFor('split'), 'bottom').map(({ kind }) => kind),
+    ).toEqual(['room', 'bed']);
 });

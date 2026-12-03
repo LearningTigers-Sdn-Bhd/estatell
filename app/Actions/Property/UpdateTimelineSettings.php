@@ -12,7 +12,7 @@ class UpdateTimelineSettings
      * Save the Timeline choices every staff member shares. The first save creates the property's row. See
      * docs/18-front-desk/03-stay-view.md#timeline-settings.
      *
-     * @param  array{occupancy_position?: string, default_rate_plan_id?: int|null}  $attributes  Validated fields.
+     * @param  array{occupancy_position?: string, occupancy_rows?: string, default_rate_plan_id?: int|null}  $attributes  Validated fields.
      */
     public function __invoke(User $actor, Property $property, array $attributes): void
     {

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Property;
 
 use App\Enums\OccupancyPosition;
+use App\Enums\TimelineOccupancyRows;
 use App\Models\Property;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -29,6 +30,7 @@ class UpdateTimelineSettingsRequest extends FormRequest
 
         return [
             'occupancy_position' => ['sometimes', Rule::enum(OccupancyPosition::class)],
+            'occupancy_rows' => ['sometimes', Rule::enum(TimelineOccupancyRows::class)],
             'default_rate_plan_id' => [
                 'sometimes',
                 'nullable',

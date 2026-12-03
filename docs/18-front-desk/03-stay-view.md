@@ -76,6 +76,8 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 ┌ Timeline settings ─────────────── ✕ ┐
 │ For everyone                        │
 │ Saved for the property.             │
+│ Occupancy rows                      │
+│ [ Σ Total | Split | Both ]          │
 │ Occupancy position                  │
 │ [ ⬆ Top | ⬇ Bottom ]                │
 │ Default prices from [ Room Only ▾ ] │
@@ -96,6 +98,7 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 
 | Setting                          | Part             | Options                   | Default     | Notes                                                                                                                                    |
 | -------------------------------- | ---------------- | ------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Occupancy rows**               | For everyone     | Total, Split, Both        | Split       | A toggle group (`Sigma`, `Rows2`, `Rows3`). Only when the property sells rooms and beds. See [Occupancy rows](#occupancy-rows)           |
 | **Occupancy position**           | For everyone     | Top, Bottom               | Bottom      | A toggle group (`OccupancyPosition` enum). Where the occupancy rows stay while the rooms scroll. See [Occupancy rows](#occupancy-rows)   |
 | **Default prices from**          | For everyone     | The property's rate plans | First plan  | The plan the prices show when the Timeline opens. Picking the first plan saves null, so a reorder keeps "first plan"                     |
 | **Layout**                       | For this browser | Normal, Compact           | Normal      | A toggle group, each choice with an icon (`Rows3`, `Rows4`). See [Compact layout](#compact-layout)                                       |
@@ -107,8 +110,8 @@ The ⚙ button opens a **Settings** Sheet on the right. It changes how the grid 
 | **Collapse all / Expand all**    | For this browser | Two buttons               | —           | Folds or opens every row and heading. See [Collapsible rows](#collapsible-rows)                                                          |
 
 - **Saving.** A For everyone change saves at once through `PUT settings.timeline.update` (`can:settings.manage`, `UpdateTimelineSettings`), shown before the server answers (an optimistic update) and reloading only `timelineSettings`. A success shows no toast. Each change is logged (`timeline_settings.updated`).
-- **Table.** `timeline_settings`: `property_id` (unique), `occupancy_position` (`top` or `bottom`, default `bottom`), `default_rate_plan_id` (nullable, null on delete), timestamps. No row means the defaults, so nothing is seeded; the first save creates it. The default plan must be an active plan of the property.
-- **Props.** The Timeline gets `timelineSettings` (`TimelineSettingsData`), `occupancyPositionOptions` and `canManageTimelineSettings`.
+- **Table.** `timeline_settings`: `property_id` (unique), `occupancy_position` (`top` or `bottom`, default `bottom`), `occupancy_rows` (`total`, `split` or `both`, default `split`), `default_rate_plan_id` (nullable, null on delete), timestamps. No row means the defaults, so nothing is seeded; the first save creates it. The default plan must be an active plan of the property.
+- **Props.** The Timeline gets `timelineSettings` (`TimelineSettingsData`), `occupancyPositionOptions`, `occupancyRowsOptions` and `canManageTimelineSettings`.
 - The occupancy position and plan once saved in the browser are no longer read.
 - For this browser is per device, not per user. Two staff on one desk PC share it.
 
@@ -137,26 +140,34 @@ Compact shows more rooms on screen. Every label and stay bar is one line. Normal
 
 - **Stay bars.** One line: source badge, group ◆, name, then the muted adults, children and unit counts, then the status. The status shows from 3 nights (2 in Normal). On a short bar the name is cut first, then the counts. The hover card still has everything.
 - Block, day use and facility day bars are already one line. Occupancy and Availability, folding and the rate row work the same.
-- **Occupancy rows.** With one row, the occupancy bar fills the night, with 6 px on each side (40 px wide in Normal), and the label reads "Available / Occupancy". With Private and Shared, each row is one line with only the percent. See [Occupancy rows](#occupancy-rows).
+- **Occupancy rows.** With one row, the occupancy bar fills the night, with 6 px on each side (40 px wide in Normal), and the label reads "Available / Occupancy". With two or three rows, each row is one line with only the percent. See [Occupancy rows](#occupancy-rows).
 
 ## Occupancy rows
 
-> **Built** (decided 2026-12-03).
+> **Built** (decided 2026-12-03). Total, Split and Both, and the new labels (decided 2026-12-04).
 
-A property that sells both rooms and beds gets two rows, so a full dorm does not hide empty rooms. The room type's sell unit decides the row, so there is no new setting or column.
+A property that sells both private rooms and shared dorms chooses its rows with **Occupancy rows** in the [Timeline settings](#timeline-settings) (For everyone, `timeline_settings.occupancy_rows`, `TimelineOccupancyRows` enum). The room type's sell unit decides which row a room or bed counts in. The choice shows only for such a property; any other property always has one row.
 
-| Row         | Counts                          | Label                       |
-| ----------- | ------------------------------- | --------------------------- |
-| **Private** | Rooms of Room room types        | Private, and how many rooms |
-| **Shared**  | Beds of Bed room types          | Shared, and how many beds   |
-| One row     | All, when only one kind is sold | Available / Occupancy       |
+| Choice              | Rows                                   |
+| ------------------- | -------------------------------------- |
+| **Total**           | All units                              |
+| **Split** (default) | Private rooms, Shared dorms            |
+| **Both**            | All units, Private rooms, Shared dorms |
 
+| Row               | Counts                                              | Label                             |
+| ----------------- | --------------------------------------------------- | --------------------------------- |
+| **All units**     | Every room and bed as one unit, as before the split | All units, and how many units     |
+| **Private rooms** | Rooms of Private room types (`sell_unit = room`)    | Private rooms, and how many rooms |
+| **Shared dorms**  | Beds of Shared dorm types (`sell_unit = bed`)       | Shared dorms, and how many beds   |
+| One row           | Every unit, when there is only one row              | Available / Occupancy             |
+
+- **Order.** The All units row sits on the outer edge: first at the Top, under the dates, and last at the Bottom, above the bottom edge (`orderForPosition()`, unit tested). Private rooms is always above Shared dorms.
 - **Position.** Top keeps the rows under the dates. Bottom (the default) keeps them above the bottom edge. They never show in both places. At the top, they sit above the pinned rate row.
 - **Cell.** Normal: a bar, then percent and free / total on one line (`21% (30/38)`), 40 px a row. Compact: only the percent, 28 px a row, with the counts on hover. Group mode: percent over free / total.
-- **Occupancy** is occupied ÷ (total − blocked). A night with no room yet counts as sold in the row of its room type.
-- The counts follow the filters. The property's rooms decide which rows there are, so a filter that hides every dorm keeps the Shared row and shows "–".
-- A dorm sold to one group counts as Shared, because its beds are sold.
-- There is no total of both rows: rooms and beds are not the same unit.
+- **Occupancy** is occupied ÷ (total − blocked). A night with no room yet counts as sold in the row of its room type, and in All units.
+- The counts follow the filters. The property's rooms decide which rows there are, so a filter that hides every dorm keeps the Shared dorms row and shows "–".
+- A Shared dorm bought out by one group counts in Shared dorms, because its beds are sold.
+- **All units mixes rooms and beds.** A room and a bed each count as one unit, so the percent is of units, not of rooms or guests. The label says "units" for that reason. This reverses the 2026-12-03 decision that there is no total.
 
 ## Cell values
 
@@ -257,8 +268,8 @@ The page is a Grid calendar: no `PageHeader`, the toolbar on top and the grid fi
 │   Bed A1      │▐ Sarah T ███▌ │       │▐ Tom K ██████████▌                       │
 │   Bed A2      │       │   +   │       │       │       │       │       │          │  empty cell → CellActions
 ├───────────────┼───────┼───────┼───────┼───────┼───────┼───────┼───────┼──────────┤
-│ Private 8     │  3/8  │  1/8  │  2/8  │  4/8  │  5/8  │  6/8  │  5/8  │          │  InventoryCells
-│ Shared 4      │  1/4  │  0/4  │  0/4  │  2/4  │  2/4  │  3/4  │  3/4  │          │
+│ Private rooms │  3/8  │  1/8  │  2/8  │  4/8  │  5/8  │  6/8  │  5/8  │          │  InventoryCells
+│ Shared dorms  │  1/4  │  0/4  │  0/4  │  2/4  │  2/4  │  3/4  │  3/4  │          │
 └───────────────┴───────┴───────┴───────┴───────┴───────┴───────┴───────┴──────────┘
  ● clean  ◐ dirty  ✕ out of service   ▌ balance due   ◆ group   ⓘ legend             StatusLegend
 ```

@@ -23,6 +23,7 @@ import {
     GroupByMenu,
 } from '@/components/pms/stay-view/view-menus';
 import { StayViewTimeline } from '@/components/pms/stay-view/stay-view-timeline';
+import { sellsBothKinds } from '@/components/pms/stay-view/summarize-inventory';
 import {
     ExtendDaysMenu,
     StayViewToolbar,
@@ -75,6 +76,7 @@ export default function Timeline({
     maxBlockNights,
     timelineSettings,
     occupancyPositionOptions,
+    occupancyRowsOptions,
     canManageTimelineSettings,
 }: {
     window: App.Data.StayView.StayViewWindowData;
@@ -115,6 +117,10 @@ export default function Timeline({
         value: App.Enums.OccupancyPosition;
         label: string;
     }[];
+    occupancyRowsOptions: {
+        value: App.Enums.TimelineOccupancyRows;
+        label: string;
+    }[];
     /** `settings.manage`: the For everyone choices can be changed. */
     canManageTimelineSettings: boolean;
 }) {
@@ -136,6 +142,7 @@ export default function Timeline({
     // Saved for the property at once, shown before the server answers.
     const saveShared = (change: {
         occupancy_position?: App.Enums.OccupancyPosition;
+        occupancy_rows?: App.Enums.TimelineOccupancyRows;
         default_rate_plan_id?: number | null;
     }) =>
         router
@@ -146,6 +153,9 @@ export default function Timeline({
                     occupancyPosition:
                         change.occupancy_position ??
                         props.timelineSettings.occupancyPosition,
+                    occupancyRows:
+                        change.occupancy_rows ??
+                        props.timelineSettings.occupancyRows,
                     defaultRatePlanId:
                         change.default_rate_plan_id === undefined
                             ? props.timelineSettings.defaultRatePlanId
@@ -238,6 +248,20 @@ export default function Timeline({
                                     layout={preferences.layout}
                                     onLayoutChange={(layout) =>
                                         updatePreferences({ layout })
+                                    }
+                                    occupancyRows={
+                                        timelineSettings.occupancyRows
+                                    }
+                                    occupancyRowsOptions={
+                                        sellsBothKinds(rooms)
+                                            ? occupancyRowsOptions
+                                            : undefined
+                                    }
+                                    onOccupancyRowsChange={
+                                        canManageTimelineSettings
+                                            ? (occupancy_rows) =>
+                                                  saveShared({ occupancy_rows })
+                                            : undefined
                                     }
                                     occupancyPosition={
                                         timelineSettings.occupancyPosition
@@ -347,6 +371,7 @@ export default function Timeline({
                             occupancyPosition={
                                 timelineSettings.occupancyPosition
                             }
+                            occupancyRows={timelineSettings.occupancyRows}
                             density={
                                 preferences.layout === 'compact'
                                     ? 'oneLine'
