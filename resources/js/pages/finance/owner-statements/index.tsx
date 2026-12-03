@@ -66,7 +66,7 @@ export default function OwnerStatementsIndex({
     ];
 
     return (
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4">
             <Head title="Owner statements" />
             <PageHeader
                 title="Owner statements"
