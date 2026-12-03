@@ -156,7 +156,10 @@ test('both tabs send the switches, the print look, the bank accounts and the men
             ->where('print.tableStyle', 'shaded')
             ->where('print.bankDetails', 'Maybank 5141')
             ->where('bankAccounts', ['Maybank · Seaview Hospitality Sdn Bhd · 5123 4567 8901'])
-            ->has('fonts', 4)
+            ->has('sampleDocument.fonts', 4)
+            ->where('sampleDocument.profile.name', $property->name)
+            ->where('sampleDocument.currency', 'MYR')
+            ->where('sampleDocument.totalInWords', 'Ringgit Malaysia two thousand and four only')
             ->where('navigation.contexts.3.groups.4.items.2.title', 'Booking summary')
             ->where('navigation.contexts.3.groups.4.items.2.active', true));
 })->with([['booking-summary', 'general'], ['booking-summary/details', 'details']]);

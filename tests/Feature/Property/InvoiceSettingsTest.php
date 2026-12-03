@@ -84,7 +84,10 @@ test('the invoices page sends the switches and the menu item, and the sample is 
             ->component('settings/invoices/edit')
             ->where('settings.showSignatureLines', true)
             ->has('bankAccounts')
-            ->has('fonts', 4)
+            ->has('sampleDocument.fonts', 4)
+            ->where('sampleDocument.profile.name', $property->name)
+            ->where('sampleDocument.currency', 'MYR')
+            ->where('sampleDocument.totalInWords', 'Ringgit Malaysia two thousand and four only')
             ->where('navigation.contexts.3.groups.4.items.4.title', 'Invoices')
             ->where('navigation.contexts.3.groups.4.items.4.active', true));
 

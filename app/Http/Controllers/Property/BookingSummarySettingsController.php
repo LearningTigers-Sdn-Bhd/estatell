@@ -7,7 +7,6 @@ use App\Data\Property\BookingSummarySettingsData;
 use App\Data\Property\PrintSettingsData;
 use App\Enums\BookingSummaryTitle;
 use App\Enums\DocumentDetailLevel;
-use App\Enums\PdfFont;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Property\UpdateBookingSummarySettingsRequest;
 use App\Models\Property;
@@ -87,7 +86,7 @@ class BookingSummarySettingsController extends Controller
     }
 
     /**
-     * Both tabs draw the same preview, so both get the switches, the print look, the bank accounts and the fonts.
+     * Both tabs draw the same preview, so both get the switches, the print look, the bank accounts and the sample.
      *
      * @param  'general'|'details'  $tab
      */
@@ -99,9 +98,8 @@ class BookingSummarySettingsController extends Controller
             'tab' => $tab,
             'settings' => BookingSummarySettingsData::fromModel($property->bookingSummarySetting),
             'print' => PrintSettingsData::fromModel($property->printSetting),
-            'propertyName' => $property->name,
             'bankAccounts' => $bankAccountLines->for($property),
-            'fonts' => PdfFont::options(),
+            'sampleDocument' => app(SampleDocument::class)->previewProps($property),
             'titles' => BookingSummaryTitle::options(),
             'detailLevels' => DocumentDetailLevel::options(),
         ]);

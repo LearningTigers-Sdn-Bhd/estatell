@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Property;
 
 use App\Actions\Property\UpdateInvoiceSettings;
 use App\Data\Property\PrintSettingsData;
-use App\Enums\PdfFont;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Property\UpdateInvoiceSettingsRequest;
 use App\Models\Property;
@@ -25,7 +24,7 @@ use Inertia\Response as InertiaResponse;
  */
 class InvoiceSettingsController extends Controller
 {
-    public function edit(Property $property, BankAccountLines $bankAccountLines): InertiaResponse|RedirectResponse
+    public function edit(Property $property, BankAccountLines $bankAccountLines, SampleDocument $sampleDocument): InertiaResponse|RedirectResponse
     {
         if ($property->printSetting === null) {
             return to_route('settings.edit', $property);
@@ -35,9 +34,8 @@ class InvoiceSettingsController extends Controller
 
         return Inertia::render('settings/invoices/edit', [
             'settings' => PrintSettingsData::fromModel($property->printSetting),
-            'propertyName' => $property->name,
             'bankAccounts' => $bankAccountLines->for($property),
-            'fonts' => PdfFont::options(),
+            'sampleDocument' => $sampleDocument->previewProps($property),
         ]);
     }
 

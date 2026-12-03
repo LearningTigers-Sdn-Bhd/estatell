@@ -3,13 +3,13 @@ import { Eye, Receipt } from 'lucide-react';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
 import { AutoSaveStatus } from '@/components/pms/auto-save-status';
+import type { DocumentSampleProps } from '@/components/pms/settings/document-sample-preview';
 import { DocumentSamplePreview } from '@/components/pms/settings/document-sample-preview';
 import {
     BankAccountsField,
     DocumentSwitchList,
 } from '@/components/pms/settings/document-switches';
 import type { DocumentSwitchOption } from '@/components/pms/settings/document-switches';
-import type { FontStyleOption } from '@/components/pms/settings/print-general-form';
 import { Workspace } from '@/components/pms/workspace';
 import { useAutoSave } from '@/hooks/use-auto-save';
 import { edit, sample, update } from '@/routes/settings/invoices';
@@ -72,14 +72,12 @@ const request = (value: Settings) => ({
  */
 export default function InvoiceSettings({
     settings,
-    propertyName,
     bankAccounts,
-    fonts,
+    sampleDocument,
 }: {
     settings: Settings;
-    propertyName: string;
     bankAccounts: string[];
-    fonts: FontStyleOption[];
+    sampleDocument: DocumentSampleProps;
 }) {
     const form = useAutoSave(settings, request);
     const toggle = (key: SwitchKey, checked: boolean) =>
@@ -107,8 +105,7 @@ export default function InvoiceSettings({
                                 title="Invoice"
                                 look={form.value}
                                 settings={form.value}
-                                fonts={fonts}
-                                propertyName={propertyName}
+                                sample={sampleDocument}
                                 showCancellationPolicy={false}
                                 bankAccounts={bankAccounts}
                                 paymentNotes={form.value.bankDetails}

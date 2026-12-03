@@ -1,9 +1,12 @@
 import { ExternalLink } from 'lucide-react';
 import type { FontStyleOption } from '@/components/pms/settings/print-general-form';
+import {
+    PrintLetterhead,
+    printStyles,
+} from '@/components/pms/settings/print-letterhead';
 import type { PrintSampleColumn } from '@/components/pms/settings/print-sample-table';
 import { PrintSampleTable } from '@/components/pms/settings/print-sample-table';
 import { buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 
 /** The switches that change the sample lines. */
 export type DocumentLineSwitches = {
@@ -13,6 +16,16 @@ export type DocumentLineSwitches = {
     oneRowPerUnit?: boolean;
     taxBreakdown: boolean;
     showAmountInWords: boolean;
+};
+
+/** What both settings pages send for the sample, beside their own switches. Built by `SampleDocument::previewProps()`. */
+export type DocumentSampleProps = {
+    profile: App.Data.Property.PropertyProfileData;
+    taxes: App.Data.Property.PrintTaxData[];
+    fonts: FontStyleOption[];
+    currency: string;
+    /** The sample total in words. */
+    totalInWords: string;
 };
 
 type Night = {
@@ -134,15 +147,16 @@ function summaryRowFor(nights: Night[]): Row {
 }
 
 /**
- * A browser drawing of a sample document from the form state: a booking summary or an invoice. Browser fonts differ
- * from dompdf fonts, so it is close but not exact; Open sample PDF shows the real output of the saved settings.
+ * A browser drawing of `pdf/document-sample.blade.php` from the form state: a booking summary or an invoice. It prints
+ * the same parts in the same places as the PDF. Browser fonts differ from dompdf fonts, so lines can break elsewhere.
+ * Open sample PDF shows the real output of the saved settings. Change both files together.
  */
 export function DocumentSamplePreview({
     title,
     look,
     settings,
-    fonts,
-    propertyName,
+    sample,
+    notTaxInvoice = false,
     showCancellationPolicy,
     bankAccounts,
     paymentNotes,
@@ -150,11 +164,11 @@ export function DocumentSamplePreview({
     sampleHref,
 }: {
     title: string;
-    /** The Print design look: font and table style. */
-    look: Pick<App.Data.Property.PrintSettingsData, 'font' | 'tableStyle'>;
+    /** The Print design settings: font, sizes, table style, letterhead switches and footer. */
+    look: App.Data.Property.PrintSettingsData;
     settings: DocumentLineSwitches;
-    fonts: FontStyleOption[];
-    propertyName: string;
+    sample: DocumentSampleProps;
+    notTaxInvoice?: boolean;
     showCancellationPolicy: boolean;
     /** Empty when the document prints no bank accounts. */
     bankAccounts: string[];
@@ -163,7 +177,14 @@ export function DocumentSamplePreview({
     billToLines?: string[];
     sampleHref: string;
 }) {
-    const font = fonts.find((option) => option.value === look.font);
+    const {
+        profile,
+        taxes: printTaxes,
+        fonts,
+        currency,
+        totalInWords,
+    } = sample;
+    const styles = printStyles(look, fonts);
     const units = [...new Set(sampleNights.map((night) => night.unit))];
     const flat = [...sampleNights].sort(
         (a, b) => a.day - b.day || a.room.localeCompare(b.room),
@@ -179,40 +200,65 @@ export function DocumentSamplePreview({
               },
           ];
     const total = 2004;
+    const strip = [
+        {
+            label: 'Bill to',
+            value: 'Acme Travel Sdn Bhd',
+            lines: billToLines,
+        },
+        { label: 'Stay', value: '12–15 Oct 2026', lines: [] },
+        { label: 'Guests', value: '2 adults', lines: [] },
+        { label: 'Rooms', value: '2', lines: [] },
+    ];
 
     return (
         <div className="flex flex-col gap-3">
             <div
-                className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground"
-                style={{ fontFamily: font?.bodyFamily }}
+                className="flex flex-col rounded-xl border bg-card p-4 text-card-foreground"
+                style={styles.body}
             >
-                <p
-                    className="text-base font-bold"
-                    style={{ fontFamily: font?.headingFamily }}
+                <PrintLetterhead
+                    settings={look}
+                    profile={profile}
+                    taxes={printTaxes}
+                    fonts={fonts}
                 >
-                    {propertyName}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                    {title} · Sample
-                </p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div>
-                        <p className="text-muted-foreground">Bill to</p>
-                        <p>Acme Travel Sdn Bhd</p>
-                        {billToLines.map((line) => (
-                            <p key={line} className="text-muted-foreground">
-                                {line}
+                    <p className="pb-1 font-bold" style={styles.title}>
+                        {title}
+                    </p>
+                    <p className="text-muted-foreground" style={styles.small}>
+                        Sample
+                    </p>
+                    {notTaxInvoice && (
+                        <p
+                            className="text-muted-foreground"
+                            style={styles.small}
+                        >
+                            Not a tax invoice
+                        </p>
+                    )}
+                </PrintLetterhead>
+                <div className="mt-4 grid grid-cols-4 gap-3">
+                    {strip.map((cell) => (
+                        <div key={cell.label} className="min-w-0">
+                            <p
+                                className="pb-1 text-muted-foreground"
+                                style={styles.small}
+                            >
+                                {cell.label}
                             </p>
-                        ))}
-                    </div>
-                    <div>
-                        <p className="text-muted-foreground">Stay</p>
-                        <p>12–15 Oct</p>
-                    </div>
+                            <p>{cell.value}</p>
+                            {cell.lines.map((line) => (
+                                <p key={line} style={styles.small}>
+                                    {line}
+                                </p>
+                            ))}
+                        </div>
+                    ))}
                 </div>
                 <PrintSampleTable
                     tableStyle={look.tableStyle}
-                    className="text-sm"
+                    className="mt-4"
                     showHead={showRoom}
                     columns={lineColumns(showRoom)}
                     groups={
@@ -255,44 +301,57 @@ export function DocumentSamplePreview({
                         label: tax.label,
                         amount: money(tax.amount),
                     }))}
-                    total={{ label: 'Total MYR', amount: money(total) }}
+                    total={{
+                        label: `Total ${currency}`,
+                        amount: money(total),
+                    }}
                 />
                 {settings.showAmountInWords && (
-                    <p className="-mt-2 text-xs text-muted-foreground">
-                        Ringgit Malaysia two thousand and four only
+                    <p
+                        className="mt-2 text-muted-foreground"
+                        style={styles.small}
+                    >
+                        {totalInWords}
                     </p>
                 )}
                 {showCancellationPolicy && (
-                    <div className="border-t pt-2">
-                        <p className="font-bold">Cancellation policy</p>
-                        <p className="text-xs text-muted-foreground">
+                    <div className="mt-6">
+                        <p className="font-bold" style={styles.heading}>
+                            Cancellation policy
+                        </p>
+                        <p style={styles.small}>
                             Free cancellation until 2 days before arrival. After
                             that, one night is charged.
                         </p>
                     </div>
                 )}
                 {(bankAccounts.length > 0 || paymentNotes) && (
-                    <div
-                        className={cn(
-                            'pt-2',
-                            !showCancellationPolicy && 'border-t',
-                        )}
-                    >
-                        <p className="font-bold">Payment details</p>
+                    <div className="mt-4">
+                        <p className="font-bold" style={styles.heading}>
+                            Payment details
+                        </p>
                         {bankAccounts.map((line) => (
-                            <p
-                                key={line}
-                                className="text-xs text-muted-foreground"
-                            >
+                            <p key={line} style={styles.small}>
                                 {line}
                             </p>
                         ))}
                         {paymentNotes && (
-                            <p className="text-xs whitespace-pre-line text-muted-foreground">
+                            <p
+                                className="whitespace-pre-line"
+                                style={styles.small}
+                            >
                                 {paymentNotes}
                             </p>
                         )}
                     </div>
+                )}
+                {look.footerText && (
+                    <p
+                        className="mt-6 text-center text-muted-foreground"
+                        style={styles.small}
+                    >
+                        {look.footerText}
+                    </p>
                 )}
             </div>
             <a
@@ -317,13 +376,18 @@ function lineColumns(showRoom: boolean): PrintSampleColumn[] {
         {
             key: 'dates',
             label: 'Date',
-            className: 'w-16 whitespace-nowrap text-muted-foreground',
+            className: 'w-22/100 whitespace-nowrap text-muted-foreground',
         },
         ...(showRoom
-            ? [{ key: 'room', label: 'Room', className: 'w-10' }]
+            ? [{ key: 'room', label: 'Room', className: 'w-10/100' }]
             : []),
         { key: 'text', label: 'Description' },
-        { key: 'amount', label: 'Amount', align: 'right' as const },
+        {
+            key: 'amount',
+            label: 'Amount',
+            align: 'right' as const,
+            className: 'w-22/100',
+        },
     ];
 }
 

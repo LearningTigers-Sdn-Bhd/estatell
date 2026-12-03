@@ -6,13 +6,13 @@ import { PanelHeading } from '@/components/pms/panel-heading';
 import { AutoSaveStatus } from '@/components/pms/auto-save-status';
 import { ChoiceCards } from '@/components/pms/settings/choice-cards';
 import type { ChoiceOption } from '@/components/pms/settings/choice-cards';
+import type { DocumentSampleProps } from '@/components/pms/settings/document-sample-preview';
 import { DocumentSamplePreview } from '@/components/pms/settings/document-sample-preview';
 import {
     BankAccountsField,
     DocumentSwitchList,
 } from '@/components/pms/settings/document-switches';
 import type { DocumentSwitchOption } from '@/components/pms/settings/document-switches';
-import type { FontStyleOption } from '@/components/pms/settings/print-general-form';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { Workspace } from '@/components/pms/workspace';
@@ -147,18 +147,16 @@ export default function BookingSummarySettings({
     tab,
     settings,
     print,
-    propertyName,
     bankAccounts,
-    fonts,
+    sampleDocument,
     titles,
     detailLevels,
 }: {
     tab: Tab;
     settings: Settings;
     print: App.Data.Property.PrintSettingsData;
-    propertyName: string;
     bankAccounts: string[];
-    fonts: FontStyleOption[];
+    sampleDocument: DocumentSampleProps;
     /** Both tabs: the preview prints the chosen title. */
     titles: ChoiceOption[];
     detailLevels: ChoiceOption[];
@@ -215,8 +213,8 @@ export default function BookingSummarySettings({
                                             'detailed',
                                         oneRowPerUnit: isSummary,
                                     }}
-                                    fonts={fonts}
-                                    propertyName={propertyName}
+                                    sample={sampleDocument}
+                                    notTaxInvoice
                                     showCancellationPolicy={
                                         form.value.showCancellationPolicy
                                     }

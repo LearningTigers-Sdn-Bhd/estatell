@@ -2,11 +2,17 @@
 
 namespace App\Services\Property;
 
+use App\Data\Property\PrintTaxData;
+use App\Data\Property\PropertyProfileData;
+use App\Enums\PdfFont;
 use App\Enums\TransactionKind;
+use App\Models\Property;
+use App\Models\Tax;
 use App\Services\Folio\DocumentLineGroups;
 use App\Services\Folio\DocumentLineOptions;
 use App\Services\Folio\DocumentLines;
 use App\Services\Folio\DocumentRow;
+use Brick\Money\Currency;
 use Carbon\CarbonImmutable;
 
 /**
@@ -15,7 +21,31 @@ use Carbon\CarbonImmutable;
  */
 class SampleDocument
 {
-    public function __construct(private DocumentLines $documentLines) {}
+    private const string TOTAL = '2004.00';
+
+    public function __construct(private DocumentLines $documentLines, private AmountInWords $amountInWords) {}
+
+    /**
+     * What the browser preview draws around the lines: the letterhead values, the fonts and the currency.
+     *
+     * @return array{profile: PropertyProfileData, taxes: list<PrintTaxData>, fonts: list<array{value: string, label: string, headingFamily: string, bodyFamily: string}>, currency: string, totalInWords: string}
+     */
+    public function previewProps(Property $property): array
+    {
+        $currency = $property->settings->currency ?? Currency::of('MYR');
+
+        return [
+            'profile' => PropertyProfileData::fromModel($property),
+            'taxes' => array_values($property->taxes()
+                ->orderByDesc('enabled')->orderBy('name')->orderBy('id')
+                ->get()
+                ->map(fn (Tax $tax): PrintTaxData => PrintTaxData::fromModel($tax))
+                ->all()),
+            'fonts' => PdfFont::options(),
+            'currency' => $currency->getCurrencyCode(),
+            'totalInWords' => $this->amountInWords->for(self::TOTAL, $currency),
+        ];
+    }
 
     public function groups(DocumentLineOptions $options): DocumentLineGroups
     {
