@@ -16,6 +16,7 @@ Route::prefix('settings/unit-owners')
     ->scopeBindings()
     ->group(function () {
         Route::get('/', [UnitOwnerController::class, 'index'])->name('index');
+        Route::get('configuration', [UnitOwnerController::class, 'configuration'])->name('configuration');
         Route::post('/', [UnitOwnerController::class, 'store'])->name('store');
         Route::put('amounts', [UnitOwnerController::class, 'amounts'])->name('amounts.update');
         Route::put('statements', [UnitOwnerController::class, 'statements'])->name('statements.update');

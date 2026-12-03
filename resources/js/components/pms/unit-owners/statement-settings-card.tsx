@@ -1,7 +1,8 @@
 import { router } from '@inertiajs/react';
+import { ReceiptText, Check } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type { EnumOption } from '@/components/pms/enum-select';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PanelHeading } from '@/components/pms/panel-heading';
 import {
     Field,
     FieldDescription,
@@ -75,13 +76,9 @@ export function StatementSettingsCard({
     }
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>
-                    <h2>Owner statements</h2>
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+        <section className="grid min-w-0 gap-3 rounded-xl border bg-card p-1.5">
+            <PanelHeading icon={ReceiptText} title="Owner statements" />
+            <div className="flex min-w-0 flex-col gap-4 px-2 pb-3">
                 <Field data-invalid={!!baseError}>
                     <FieldTitle id="owner-revenue-base-label">
                         Revenue base
@@ -94,11 +91,29 @@ export function StatementSettingsCard({
                             value={[pendingBase ?? settings.revenueBase]}
                             disabled={pendingBase !== null}
                             onValueChange={saveBase}
-                            className="flex-wrap"
+                            className="grid w-full gap-2 sm:grid-cols-2"
                         >
                             {revenueBases.map(({ value, label }) => (
-                                <ToggleGroupItem key={value} value={value}>
-                                    {label}
+                                <ToggleGroupItem
+                                    key={value}
+                                    value={value}
+                                    className="h-auto min-h-16 w-full justify-between rounded-lg border px-3 py-2 text-left whitespace-normal data-pressed:border-primary data-pressed:bg-primary/5"
+                                >
+                                    <span className="flex flex-col gap-1">
+                                        <span>{label}</span>
+                                        <span className="text-xs font-normal text-muted-foreground">
+                                            {value === 'after_ota'
+                                                ? 'Deduct the booking source’s commission.'
+                                                : 'Use the full room revenue.'}
+                                        </span>
+                                    </span>
+                                    {(pendingBase ?? settings.revenueBase) ===
+                                        value && (
+                                        <Check
+                                            aria-hidden
+                                            className="size-4 shrink-0 text-primary"
+                                        />
+                                    )}
                                 </ToggleGroupItem>
                             ))}
                         </ToggleGroup>
@@ -107,12 +122,11 @@ export function StatementSettingsCard({
                         )}
                     </div>
                     <FieldDescription id="owner-revenue-base-help">
-                        Before OTA uses full room revenue. After OTA deducts the
-                        booking source’s commission. Applies to statements you
-                        issue from now on. Issued statements keep their numbers.
+                        Changes apply to future statements only.
                     </FieldDescription>
                     <FieldError>{baseError}</FieldError>
                 </Field>
+                <Separator />
                 <PercentSetting
                     label="Default owner share"
                     description="Fills the share when you add a unit. Each unit keeps its own share."
@@ -139,7 +153,7 @@ export function StatementSettingsCard({
                                     No OTA sources yet.
                                 </p>
                             )}
-                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <div className="grid gap-3 sm:grid-cols-2">
                                 {settings.otaSources.map((source) => (
                                     <PercentSetting
                                         key={source.id}
@@ -156,8 +170,8 @@ export function StatementSettingsCard({
                         </section>
                     </>
                 )}
-            </CardContent>
-        </Card>
+            </div>
+        </section>
     );
 }
 

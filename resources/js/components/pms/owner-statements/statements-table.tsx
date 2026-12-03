@@ -41,11 +41,17 @@ export function StatementsTable({
     const currencyLabel = currency ? ` (${currency.code})` : '';
 
     return (
-        <div className="min-w-0 rounded-lg border">
+        <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
+            <header className="flex items-baseline gap-2 px-4 py-4">
+                <h2 className="text-base font-semibold">Statements by owner</h2>
+                <span className="text-sm text-muted-foreground">
+                    {rows.length}
+                </span>
+            </header>
             <Table>
-                <TableHeader>
+                <TableHeader className="border-t bg-muted/50">
                     <TableRow>
-                        <TableHead>Owner</TableHead>
+                        <TableHead className="ps-4">Owner</TableHead>
                         <TableHead>Units</TableHead>
                         <TableHead className="text-right">
                             Revenue{currencyLabel}
@@ -57,6 +63,7 @@ export function StatementsTable({
                             Owner amount{currencyLabel}
                         </TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead>Revision</TableHead>
                         <TableHead>
                             <span className="sr-only">Actions</span>
                         </TableHead>
@@ -68,10 +75,10 @@ export function StatementsTable({
 
                         return (
                             <TableRow key={row.unitOwnerId}>
-                                <TableCell>
+                                <TableCell className="py-4 ps-4">
                                     <Link
                                         href={show(route)}
-                                        className="font-medium hover:underline"
+                                        className="font-semibold text-primary hover:underline"
                                     >
                                         {row.ownerName}
                                     </Link>
@@ -99,16 +106,14 @@ export function StatementsTable({
                                     />
                                 </TableCell>
                                 <TableCell>
-                                    <div className="flex items-center gap-2">
-                                        <StatusBadge
-                                            status={statuses[row.status]}
-                                        />
-                                        {row.revision !== null && (
-                                            <span className="text-xs text-muted-foreground">
-                                                R{row.revision}
-                                            </span>
-                                        )}
-                                    </div>
+                                    <StatusBadge
+                                        status={statuses[row.status]}
+                                    />
+                                </TableCell>
+                                <TableCell className="text-muted-foreground">
+                                    {row.revision === null
+                                        ? '—'
+                                        : `Revision ${row.revision}`}
                                 </TableCell>
                                 <TableCell className="text-right">
                                     <DropdownMenu>

@@ -86,47 +86,60 @@ export function StatementLine({
         <Card>
             <CardHeader>
                 <CardTitle>
-                    {line.roomNumber} · {line.roomTypeName}
+                    <span className="inline-flex items-baseline gap-2">
+                        <span className="rounded-md bg-primary/10 px-2 py-1 text-primary">
+                            {line.roomNumber}
+                        </span>
+                        {line.roomTypeName}
+                    </span>
                 </CardTitle>
-                {partial && (
-                    <CardDescription>
-                        {formatDate(line.ownedFrom)} –{' '}
-                        {formatDate(line.ownedTo)}
-                    </CardDescription>
-                )}
+                <CardDescription>
+                    {line.nights} {line.nights === 1 ? 'night' : 'nights'}
+                    {partial && (
+                        <>
+                            {' '}
+                            ·{formatDate(line.ownedFrom)} –{' '}
+                            {formatDate(line.ownedTo)}
+                        </>
+                    )}
+                </CardDescription>
             </CardHeader>
             <CardContent>
-                <dl className="flex flex-col gap-2 text-sm">
-                    <AmountRow
-                        label="Nights"
-                        value={
-                            <span className="tabular-nums">{line.nights}</span>
-                        }
-                    />
-                    <AmountRow label="Revenue" value={money(line.revenue)} />
-                    {line.costs.map((cost, position) => (
+                <div className="grid gap-4 md:grid-cols-2">
+                    <dl className="flex flex-col gap-2 text-sm">
                         <AmountRow
-                            key={`${cost.name}-${position}`}
-                            label={cost.name}
-                            value={money(cost.amount)}
+                            label="Revenue"
+                            value={money(line.revenue)}
                         />
-                    ))}
-                    <AmountRow
-                        label="Costs"
-                        value={money(line.costsTotal)}
-                        strong={line.costs.length > 0}
-                    />
-                    <AmountRow label="Distributable" value={money(line.net)} />
-                    <OwnerAmount
-                        amount={line.ownerAmount}
-                        currency={currency}
-                        share={line.sharePercent}
-                    />
-                    <AmountRow
-                        label={`Operator amount (${operatorShare}%)`}
-                        value={money(line.operatorAmount)}
-                    />
-                </dl>
+                        {line.costs.map((cost, position) => (
+                            <AmountRow
+                                key={`${cost.name}-${position}`}
+                                label={cost.name}
+                                value={money(cost.amount)}
+                            />
+                        ))}
+                        <AmountRow
+                            label="Costs"
+                            value={money(line.costsTotal)}
+                            strong={line.costs.length > 0}
+                        />
+                    </dl>
+                    <dl className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3 text-sm">
+                        <AmountRow
+                            label="Distributable"
+                            value={money(line.net)}
+                        />
+                        <OwnerAmount
+                            amount={line.ownerAmount}
+                            currency={currency}
+                            share={line.sharePercent}
+                        />
+                        <AmountRow
+                            label={`Operator amount (${operatorShare}%)`}
+                            value={money(line.operatorAmount)}
+                        />
+                    </dl>
+                </div>
             </CardContent>
         </Card>
     );
@@ -147,19 +160,25 @@ export function StatementTotals({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Totals</CardTitle>
+                <CardTitle>Statement totals</CardTitle>
             </CardHeader>
             <CardContent>
+                <div className="mb-4 rounded-lg bg-primary/10 p-4">
+                    <div className="text-sm font-medium">
+                        {totals.ownerAmount.startsWith('-')
+                            ? 'Due from owner'
+                            : 'Owner amount'}
+                    </div>
+                    <div className="mt-1 text-2xl font-semibold tracking-tight">
+                        {money(totals.ownerAmount.replace(/^-/, ''))}
+                    </div>
+                </div>
                 <dl className="flex flex-col gap-2 text-sm">
                     <AmountRow label="Revenue" value={money(totals.revenue)} />
                     <AmountRow label="Costs" value={money(totals.costs)} />
                     <AmountRow
                         label="Distributable"
                         value={money(totals.net)}
-                    />
-                    <OwnerAmount
-                        amount={totals.ownerAmount}
-                        currency={currency}
                     />
                     <AmountRow
                         label="Operator amount"

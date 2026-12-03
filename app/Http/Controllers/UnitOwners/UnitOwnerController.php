@@ -49,10 +49,17 @@ class UnitOwnerController extends Controller
             'rooms' => fn () => UnitOwnerRoomOptionData::forProperty($property, $today),
             'kinds' => UnitOwnerKind::options(),
             'genders' => Gender::options(),
+            'defaultShare' => $property->settings->owner_default_share_percent ?? '70.00',
+            'today' => $today->toDateString(),
+        ]);
+    }
+
+    public function configuration(Property $property): Response
+    {
+        return Inertia::render('settings/unit-owners/configuration', [
             'showAmounts' => $property->settings->unit_owner_show_amounts ?? false,
             'settings' => fn () => $this->statementSettings($property),
             'revenueBases' => OwnerRevenueBase::options(),
-            'today' => $today->toDateString(),
         ]);
     }
 
@@ -120,7 +127,7 @@ class UnitOwnerController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Owner statement settings saved.')]);
 
-        return to_route('settings.unit-owners.index', ['property' => $property]);
+        return to_route('settings.unit-owners.configuration', ['property' => $property]);
     }
 
     public function otaCommission(OtaCommissionRequest $request, Property $property, BookingSource $bookingSource, SetOtaCommission $setCommission): RedirectResponse
@@ -129,12 +136,12 @@ class UnitOwnerController extends Controller
             $message = __('Only OTA booking sources can have a commission.');
             Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
 
-            return to_route('settings.unit-owners.index', ['property' => $property])->withErrors(['percent' => $message]);
+            return to_route('settings.unit-owners.configuration', ['property' => $property])->withErrors(['percent' => $message]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('OTA commission saved.')]);
 
-        return to_route('settings.unit-owners.index', ['property' => $property]);
+        return to_route('settings.unit-owners.configuration', ['property' => $property]);
     }
 
     public function amounts(UnitOwnerAmountsRequest $request, Property $property, SetUnitOwnerAmountsVisible $setVisibility): RedirectResponse
@@ -143,7 +150,7 @@ class UnitOwnerController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Room amounts visibility saved.')]);
 
-        return to_route('settings.unit-owners.index', ['property' => $property]);
+        return to_route('settings.unit-owners.configuration', ['property' => $property]);
     }
 
     private function saved(UnitOwnerRequest $request, Property $property, UnitOwnerLoginResult $result, string $message): RedirectResponse

@@ -121,8 +121,9 @@ export default function OwnerStatementShow({
                     </AlertDescription>
                 </Alert>
             )}
-            <div className="grid min-w-0 gap-4 lg:grid-cols-3">
+            <div className="grid min-w-0 items-start gap-4 lg:grid-cols-3">
                 <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+                    <h2 className="text-base font-semibold">Unit breakdown</h2>
                     {lines.map((line, position) => (
                         <StatementLine
                             key={`${line.roomNumber}-${line.ownedFrom}-${position}`}
@@ -132,7 +133,7 @@ export default function OwnerStatementShow({
                 </div>
                 <aside
                     aria-label="Statement summary"
-                    className="flex min-w-0 flex-col gap-4"
+                    className="order-first flex min-w-0 flex-col gap-4 lg:order-last"
                 >
                     <StatementTotals {...{ statement, currency }} />
                     {revisions.length > 0 && (
@@ -165,7 +166,7 @@ export default function OwnerStatementShow({
                                                             ? 'page'
                                                             : undefined
                                                     }
-                                                    className="w-fit font-medium underline"
+                                                    className="w-fit font-medium text-primary underline-offset-4 hover:underline"
                                                 >
                                                     Revision {revision}
                                                 </Link>
@@ -197,3 +198,25 @@ export default function OwnerStatementShow({
         </div>
     );
 }
+
+OwnerStatementShow.layout = ({
+    statement,
+    selectedRevision,
+    latestRevision,
+}: Props) => ({
+    breadcrumbs: [
+        {
+            title: 'Owner statements',
+            href: index(undefined, { query: { month: statement.month } }),
+        },
+        {
+            title: statement.owner.name,
+            href: show(
+                { unitOwner: statement.owner.id, month: statement.month },
+                selectedRevision !== null && selectedRevision !== latestRevision
+                    ? { query: { revision: selectedRevision } }
+                    : undefined,
+            ),
+        },
+    ],
+});

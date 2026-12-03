@@ -93,14 +93,14 @@ test('the amounts switch defaults off and saves to the property settings', funct
 
     $this->get($this->url)->assertInertia(fn (Assert $page) => $page
         ->component('settings/unit-owners/index')
-        ->where('showAmounts', false)
+        ->missing('showAmounts')
         ->where('today', '2026-10-12'));
 
-    $this->put("$this->url/amounts", ['show_amounts' => true])->assertRedirect($this->url);
-    $this->get($this->url)->assertInertia(fn (Assert $page) => $page->where('showAmounts', true));
+    $this->put("$this->url/amounts", ['show_amounts' => true])->assertRedirect("$this->url/configuration");
+    $this->get("$this->url/configuration")->assertInertia(fn (Assert $page) => $page->component('settings/unit-owners/configuration')->missing('owners')->where('showAmounts', true));
 
-    $this->put("$this->url/amounts", ['show_amounts' => false])->assertRedirect($this->url);
-    $this->get($this->url)->assertInertia(fn (Assert $page) => $page->where('showAmounts', false));
+    $this->put("$this->url/amounts", ['show_amounts' => false])->assertRedirect("$this->url/configuration");
+    $this->get("$this->url/configuration")->assertInertia(fn (Assert $page) => $page->component('settings/unit-owners/configuration')->missing('owners')->where('showAmounts', false));
 
     expect(Activity::forSubject($this->property)->where('event', 'unit-owner.amounts-visibility-set')->count())->toBe(2);
 });

@@ -36,10 +36,13 @@ test('staff save the revenue base and default share independently and issued fig
     $this->put($url, ['default_share_percent' => '62.5'])
         ->assertRedirect()->assertInertiaFlash('toast.type', 'success');
 
-    $this->get(route('settings.unit-owners.index', ['property' => $property]))
+    $this->get(route('settings.unit-owners.configuration', ['property' => $property]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('settings.revenueBase', 'after_ota')
-            ->where('settings.defaultSharePercent', '62.50')
+            ->where('settings.defaultSharePercent', '62.50'));
+
+    $this->get(route('settings.unit-owners.index', ['property' => $property]))
+        ->assertInertia(fn (Assert $page) => $page->where('defaultShare', '62.50')
             ->where('owners.0.units.0.sharePercent', '70.00'));
 
     expect($property->settings()->sole()->owner_revenue_base)->toBe(OwnerRevenueBase::AfterOta);
@@ -88,7 +91,7 @@ test('staff can only save and see their own OTA source commissions', function ()
     expect($otherOta->refresh()->ota_commission_percent)->toBe('18.00');
     expect(Activity::query()->where('event', 'owner-statement.ota-commission-set')->sole()->getProperty('ota_commission_percent'))->toBe('100.00');
 
-    $this->get(route('settings.unit-owners.index', ['property' => $property]))
+    $this->get(route('settings.unit-owners.configuration', ['property' => $property]))
         ->assertInertia(fn (Assert $page) => $page
             ->has('settings.otaSources', 1)
             ->where('settings.otaSources.0.id', $ota->id)

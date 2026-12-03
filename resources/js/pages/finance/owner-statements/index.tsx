@@ -70,63 +70,69 @@ export default function OwnerStatementsIndex({
             <Head title="Owner statements" />
             <PageHeader
                 title="Owner statements"
+                description="Monthly revenue, costs and balances by unit owner."
                 actions={
-                    canManage &&
-                    !current &&
-                    (newCount > 0 || revisionCount > 0) && (
-                        <Button onClick={() => setIssuing('all')}>
-                            Issue all
-                        </Button>
-                    )
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Select
+                            items={months}
+                            value={month}
+                            onValueChange={(value) => {
+                                if (value !== null)
+                                    router.get(
+                                        index.url(undefined, {
+                                            query:
+                                                value === defaultMonth
+                                                    ? {}
+                                                    : { month: value },
+                                        }),
+                                    );
+                            }}
+                        >
+                            <SelectTrigger aria-label="Statement month">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent alignItemWithTrigger={false}>
+                                <SelectGroup>
+                                    {months.map((option) => (
+                                        <SelectItem
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                            {option.inProgress && (
+                                                <span className="text-muted-foreground">
+                                                    {' '}
+                                                    · In progress
+                                                </span>
+                                            )}
+                                        </SelectItem>
+                                    ))}
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                        {current && (
+                            <StatusBadge status={statuses.in_progress} />
+                        )}
+                        {canManage &&
+                            !current &&
+                            (newCount > 0 || revisionCount > 0) && (
+                                <Button onClick={() => setIssuing('all')}>
+                                    Issue all
+                                </Button>
+                            )}
+                    </div>
                 }
             />
-            <div className="flex flex-wrap items-center gap-2">
-                <Select
-                    items={months}
-                    value={month}
-                    onValueChange={(value) => {
-                        if (value !== null)
-                            router.get(
-                                index.url(undefined, {
-                                    query:
-                                        value === defaultMonth
-                                            ? {}
-                                            : { month: value },
-                                }),
-                            );
-                    }}
-                >
-                    <SelectTrigger aria-label="Statement month">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                            {months.map((option) => (
-                                <SelectItem
-                                    key={option.value}
-                                    value={option.value}
-                                >
-                                    {option.label}
-                                    {option.inProgress && (
-                                        <span className="text-muted-foreground">
-                                            {' '}
-                                            · In progress
-                                        </span>
-                                    )}
-                                </SelectItem>
-                            ))}
-                        </SelectGroup>
-                    </SelectContent>
-                </Select>
-                {current && <StatusBadge status={statuses.in_progress} />}
-            </div>
-            <dl className="grid grid-cols-2 gap-4 rounded-lg border p-4 md:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
                 {summary.map(({ label, amount }) => (
-                    <div key={label} className="flex flex-col gap-1">
+                    <div
+                        key={label}
+                        className="flex min-w-0 flex-col gap-2 bg-card p-4 sm:p-5"
+                    >
                         <dt className="text-sm text-muted-foreground">
                             {label}
                         </dt>
-                        <dd className="font-medium">
+                        <dd className="text-lg font-semibold tracking-tight tabular-nums sm:text-xl">
                             <MoneyText amount={amount} currency={currency} />
                         </dd>
                     </div>
@@ -192,3 +198,12 @@ export default function OwnerStatementsIndex({
         </div>
     );
 }
+
+OwnerStatementsIndex.layout = ({ month }: Props) => ({
+    breadcrumbs: [
+        {
+            title: 'Owner statements',
+            href: index(undefined, { query: { month } }),
+        },
+    ],
+});

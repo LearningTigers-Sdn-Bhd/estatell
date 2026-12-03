@@ -4,12 +4,12 @@ Where staff record costs, set the split and issue statements. Needs the `UnitOwn
 
 ## Pages
 
-| Page               | URL                                                      | Component                        | Archetype                   | Needs                                         |
-| ------------------ | -------------------------------------------------------- | -------------------------------- | --------------------------- | --------------------------------------------- |
-| Owner statements   | `/p/{code}/finance/owner-statements`                     | `finance/owner-statements/index` | Index                       | `owner_statements.view`                       |
-| One owner's month  | `/p/{code}/finance/owner-statements/{unitOwner}/{month}` | `finance/owner-statements/show`  | Detail                      | `owner_statements.view`                       |
-| Property costs     | `/p/{code}/finance/property-costs`                       | `finance/property-costs/index`   | Index with Sheet            | `owner_statements.view`, writes need `manage` |
-| Statement settings | Settings › Unit owners (existing page)                   | `settings/unit-owners/index`     | A card above the owner list | `settings.manage`                             |
+| Page               | URL                                                      | Component                            | Archetype        | Needs                                         |
+| ------------------ | -------------------------------------------------------- | ------------------------------------ | ---------------- | --------------------------------------------- |
+| Owner statements   | `/p/{code}/finance/owner-statements`                     | `finance/owner-statements/index`     | Index            | `owner_statements.view`                       |
+| One owner's month  | `/p/{code}/finance/owner-statements/{unitOwner}/{month}` | `finance/owner-statements/show`      | Detail           | `owner_statements.view`                       |
+| Property costs     | `/p/{code}/finance/property-costs`                       | `finance/property-costs/index`       | Index with Sheet | `owner_statements.view`, writes need `manage` |
+| Statement settings | Settings › Unit owners › Configuration                   | `settings/unit-owners/configuration` | Settings section | `settings.manage`                             |
 
 Both Finance pages join `FinanceNavigation` as **Owner statements** and **Property costs**, shown when the flag is on and the user has `owner_statements.view`. All pages follow [DESIGN.md](../../DESIGN.md) and the design-system parts. Reuse `PageHeader`, `FormOverlay`, `EnumSelect`, `ToggleGroup`, `StatusBadge` and the money formatter.
 
@@ -17,17 +17,17 @@ Both Finance pages join `FinanceNavigation` as **Owner statements** and **Proper
 
 Query `?month=YYYY-MM`. Default: the last completed month. Allowed: from the month of the first ownership up to the current month. Else 404.
 
-| Part               | Behaviour                                                                                                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Month picker       | A Select of months, newest first. A badge "In progress" on the current month                                                                                                               |
-| Summary strip      | Four cells: **Revenue**, **Costs**, **Owner amount**, **Operator amount** for the month, as calculated now                                                                                 |
-| Table              | One row per unit owner who held a unit in the month: **Owner**, **Units**, **Revenue**, **Costs**, **Owner amount**, **Status**, row menu                                                  |
-| Status             | **Not issued**, **Issued** (with revision, "R2"), **Out of date** (issued, but today's numbers differ). The current month shows **In progress** and cannot be issued                       |
-| Row menu           | **View** (opens the show page), **Issue** or **Reissue**, **Download PDF** (issued only)                                                                                                   |
-| **Issue all**      | A button above the table. A Dialog lists how many statements will be issued (Not issued) and how many reissued (Out of date). Up to date ones are skipped. Needs `manage`, month completed |
-| Costs not recorded | If the month has no property cost at all, a quiet note: "No property costs recorded for this month." with a link to Property costs. It does not block anything                             |
-| Unconfirmed nights | A note when a completed month has Confirmed nights: "N nights are still Confirmed. Check them in or mark them no-show first."                                                              |
-| Empty state        | No owners with units: "Add unit owners and assign their units first." with a link to Settings › Unit owners                                                                                |
+| Part               | Behaviour                                                                                                                                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Month picker       | A Select of months, newest first. A badge "In progress" on the current month                                                                                                                             |
+| Summary strip      | Four cells: **Revenue**, **Costs**, **Owner amount**, **Operator amount** for the month, as calculated now                                                                                               |
+| Table              | One row per unit owner who held a unit in the month: **Owner**, **Units**, **Revenue**, **Costs**, **Owner amount**, **Status**, **Revision** ("Revision 2", or a dash when nothing is issued), row menu |
+| Status             | **Not issued**, **Issued**, **Out of date** (issued, but today's numbers differ). The current month shows **In progress** and cannot be issued                                                           |
+| Row menu           | **View** (opens the show page), **Issue** or **Reissue**, **Download PDF** (issued only)                                                                                                                 |
+| **Issue all**      | A button above the table. A Dialog lists how many statements will be issued (Not issued) and how many reissued (Out of date). Up to date ones are skipped. Needs `manage`, month completed               |
+| Costs not recorded | If the month has no property cost at all, a quiet note: "No property costs recorded for this month." with a link to Property costs. It does not block anything                                           |
+| Unconfirmed nights | A note when a completed month has Confirmed nights: "N nights are still Confirmed. Check them in or mark them no-show first."                                                                            |
+| Empty state        | No owners with units: "Add unit owners and assign their units first." with a link to Settings › Unit owners                                                                                              |
 
 ### One owner's month `finance/owner-statements/show`
 
@@ -58,7 +58,7 @@ The statement as the owner will see it, with staff extras.
 
 ### Statement settings, on Settings › Unit owners
 
-A card between the amounts switch and the owner list, headed **Owner statements**.
+The **Owner statements** section sits below **Owner portal** on the Configuration tab.
 
 | Part                    | Behaviour                                                                                                                                                                                                                                                 |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
