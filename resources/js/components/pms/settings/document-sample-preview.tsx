@@ -150,7 +150,7 @@ export function DocumentSamplePreview({
     sampleHref,
 }: {
     title: string;
-    /** The Printing look: font and table style. */
+    /** The Print design look: font and table style. */
     look: Pick<App.Data.Property.PrintSettingsData, 'font' | 'tableStyle'>;
     settings: DocumentLineSwitches;
     fonts: FontStyleOption[];

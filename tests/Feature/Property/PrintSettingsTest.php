@@ -356,7 +356,7 @@ test('the printing tabs send the settings, the profile and the taxes in the Taxe
             ->where('settings.tableStyle', 'minimal')
             ->where('tableStyles.1', ['value' => 'lined', 'label' => 'Lined', 'description' => 'A border around every cell'])
             ->where('navigation.contexts.3.groups.4.label', 'Documents')
-            ->where('navigation.contexts.3.groups.4.items.0.title', 'Printing')
+            ->where('navigation.contexts.3.groups.4.items.0.title', 'Print design')
             ->where('navigation.contexts.3.groups.4.items.0.active', true));
 
     $this->actingAs($owner)

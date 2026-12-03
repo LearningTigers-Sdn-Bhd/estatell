@@ -57,7 +57,7 @@ enum ConfirmationLetterBlock: string
             self::DepositPaid => __('Payments so far, less refunds.'),
             self::BalanceDue => __('What is left to pay.'),
             self::CancellationPolicy => __('The cancellation and no-show policy texts.'),
-            self::PaymentDetails => __('The bank accounts and the payment notes from Printing.'),
+            self::PaymentDetails => __('The bank accounts and the payment notes from Print design.'),
         };
     }
 

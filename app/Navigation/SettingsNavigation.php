@@ -186,7 +186,7 @@ class SettingsNavigation
             ]))),
             new NavGroupData(label: __('Documents'), items: $user->can(PermissionEnum::SettingsManage->value) ? [
                 new NavItemData(
-                    title: __('Printing'),
+                    title: __('Print design'),
                     href: route('settings.printing.general', ['property' => $property->code], absolute: false),
                     icon: 'printer',
                     active: request()->routeIs('settings.printing.*'),

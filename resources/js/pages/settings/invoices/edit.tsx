@@ -139,7 +139,7 @@ export default function InvoiceSettings({
                             />
                             <BankAccountsField
                                 bankAccounts={bankAccounts}
-                                description="The available accounts and the payment notes from Printing print under Payment details on the AR invoice."
+                                description="The available accounts and the payment notes from Print design print under Payment details on the AR invoice."
                             />
                         </div>
                     </section>

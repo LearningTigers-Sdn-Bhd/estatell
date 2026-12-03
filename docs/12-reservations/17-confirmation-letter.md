@@ -18,7 +18,7 @@ It is not the [booking summary](08-booking-summary.md). The booking summary is a
 | Number        | None, like the booking summary. The reservation `reference` identifies it.                                                                                                                |
 | Stored        | Only staff edits for one booking: the text and two switches, per reservation and language (`reservation_confirmation_letters`). No PDF snapshot, no number.                               |
 | Edit          | In the [preview sheet](#preview-sheet) before printing. Edits stay with the booking until **Reset to template**. **Save as new letter** turns them into a letter template.                |
-| Look          | The [Printing](../02-property/05-printing-settings.md) look: letterhead, font, size, footer.                                                                                              |
+| Look          | The [Print design](../02-property/05-printing-settings.md) look: letterhead, font, size, footer.                                                                                          |
 | Email         | Later. The first version prints only.                                                                                                                                                     |
 
 ## Content

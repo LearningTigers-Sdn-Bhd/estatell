@@ -55,7 +55,7 @@ const generalSwitches: DocumentSwitchOption<SwitchKey>[] = [
         key: 'showPaymentDetails',
         label: 'Payment details',
         description:
-            'Prints the bank accounts and the payment notes from Printing. Left out of the print without prices.',
+            'Prints the bank accounts and the payment notes from Print design. Left out of the print without prices.',
     },
 ];
 

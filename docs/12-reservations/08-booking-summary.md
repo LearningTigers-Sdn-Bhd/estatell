@@ -140,7 +140,7 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 ### Footer blocks
 
 - **Cancellation policy**: the `CANCEL` and `NO_SHOW` [room revenue policy](../06-catalogues/06-room-revenue.md#policies) texts in `property_settings.default_locale` (`text_ms` for Malay, else `text_en`; an empty Malay text falls back to English). Left out when the General tab switch is off or both texts are empty.
-- **Payment details** (when its General tab switch is on): the available [bank accounts](../06-catalogues/07-bank-accounts.md), one per line (bank, account name, number, SWIFT when set), then the **Payment notes** text from Settings › Printing › General, through the `pdf.partials.payment-details` partial. Left out when both are empty. `BookingSummary::for(..., forPrint: true)` reads the accounts, so the reservation page, which reads the same summary for its money, runs no extra query.
+- **Payment details** (when its General tab switch is on): the available [bank accounts](../06-catalogues/07-bank-accounts.md), one per line (bank, account name, number, SWIFT when set), then the **Payment notes** text from Settings › Print design › General, through the `pdf.partials.payment-details` partial. Left out when both are empty. `BookingSummary::for(..., forPrint: true)` reads the accounts, so the reservation page, which reads the same summary for its money, runs no extra query.
 - **Amount in words** under Balance due, when the switch is on.
 - The property `footer_text` on every page, as on every PDF.
 
@@ -186,9 +186,9 @@ Planned on 2026-12-02 (branch `feat/document-settings`). **Booking summary** is 
 
 - Routes (`settings.manage`, `BookingSummarySettingsController`): `settings.booking-summary.general` and `.details` (GET), `.update` (PUT, each tab sends only its own switches, so every field is `sometimes`), `.sample` (the sample PDF). `UpdateBookingSummarySettings` logs `booking_summary_settings.updated` with the changed fields. The sidebar item is Settings › Documents › Booking summary.
 - The [event booking summary](../33-facilities/03-events-and-event-folios.md#booking-summary) is the same document, so it reads these settings too.
-- The Title is three radio cards (`BookingSummaryTitle::options()`, label and description), at the top of the General tab. Every change saves by itself (`use-auto-save`), as on the Printing page. Built: `booking_summary_settings.title` with a CHECK on the three values.
+- The Title is three radio cards (`BookingSummaryTitle::options()`, label and description), at the top of the General tab. Every change saves by itself (`use-auto-save`), as on the Print design page. Built: `booking_summary_settings.title` with a CHECK on the three values.
 - **Where the title shows** (decided 2026-12-02): the PDF header and page title, the PDF file name (`BookingSummaryTitle::fileName()`: `proforma-invoice-WA1-0142.pdf`), the staff print menu on the reservation and event pages (**Print proforma invoice**, from the `bookingSummaryTitle` page prop), the guest's [concierge documents](../30-concierge/01-overview.md) list, the settings preview and the sample PDF. The settings page name and the sidebar item stay "Booking summary": they name the feature.
-- **Payment details** is a new switch, default on. It still prints only when there is an account or a Payment notes text, so existing summaries do not change. The bank accounts stay in Settings › Bank accounts and the Payment notes text moves to Printing › General.
+- **Payment details** is a new switch, default on. It still prints only when there is an account or a Payment notes text, so existing summaries do not change. The bank accounts stay in Settings › Bank accounts and the Payment notes text moves to Print design › General.
 - **Room and guest on lines** is disabled at the Summary level, which always prints one row per room.
 
 ### Data model

@@ -4,7 +4,7 @@
 
 How every PDF of a property looks: the letterhead, the font style, the font size, the table style and the footer. Reports, receipts, AR invoices, AR statements and the aging report all use it.
 
-**Documents settings split (2026-12-02, branch `feat/document-settings`).** Each customer document gets its own Settings page in a new **Documents** sidebar group: Printing, Registration card, [Booking summary](../12-reservations/08-booking-summary.md#settings), [Confirmation letter](../12-reservations/17-confirmation-letter.md#settings-ui) and Invoices. Printing keeps only the shared look. The Documents tab becomes the **Invoices** page (folio invoice and AR invoice), and the booking summary moves to its own table. See [Invoices page](#invoices-page).
+**Documents settings split (2026-12-02, branch `feat/document-settings`).** Each customer document gets its own Settings page in a new **Documents** sidebar group: Print design, Registration card, [Booking summary](../12-reservations/08-booking-summary.md#settings), [Confirmation letter](../12-reservations/17-confirmation-letter.md#settings-ui) and Invoices. Print design keeps only the shared look. The Documents tab becomes the **Invoices** page (folio invoice and AR invoice), and the booking summary moves to its own table. See [Invoices page](#invoices-page).
 
 ## Data model
 
@@ -97,7 +97,7 @@ The font style sets a heading font (the property name, the document title and se
 - Chinese has no bold file. Bold Chinese text prints with the regular file.
 - Fancy and Handwritten change only the headings' look; amounts stay in the body font.
 - The TTF files are in `resources/fonts/` (Google Fonts, OFL licence, about 21 MB with the full Noto Sans SC and TC). `PdfFont::fontFaces()` lists the files the layout declares for a style.
-- The browser preview loads the same Latin files through the Vite fonts plugin (`local()`, not preloaded), so it downloads them only on the Printing page. It uses the system Chinese font.
+- The browser preview loads the same Latin files through the Vite fonts plugin (`local()`, not preloaded), so it downloads them only on the Print design page. It uses the system Chinese font.
 - `PrintedPdf` (`app/Services/Property/`) renders every PDF that uses the shared layout and sets the paper, the orientation and font subsetting. Controllers call it instead of repeating `Pdf::loadView()->setPaper()->setOption()`.
 - Thai, Tamil, Jawi and other scripts that need shaping are not covered. dompdf has no complex-script shaping. Covering them needs a Chromium-based PDF engine (for example a Gotenberg container), a decision for later.
 
@@ -131,7 +131,7 @@ The Header switches control only the letterhead, and the Documents switches only
 
 ## Invoices page
 
-Built 2026-12-02: this was the Documents tab of Printing. It is now **Settings › Invoices** (`/p/{code}/settings/invoices`, `InvoiceSettingsController`: `settings.invoices.edit`, `.update`, `.sample`), in the Documents group, and it sets only the folio invoice and the AR invoice: Room and guest on lines, Nightly breakdown, Tax breakdown, Amount in words and Signature lines, with the bank accounts read only. `UpdateInvoiceSettings` (was `UpdatePrintDocuments`) saves them and logs `print_settings.updated`. The old `…/printing/documents` URL redirects to it. The booking summary has its own [settings](../12-reservations/08-booking-summary.md#settings), and `show_cancellation_policy` moved there. Invoice titles are fixed (see [Legal fields](#legal-fields)). The table below is the state before the split. The sample PDF view `pdf/document-sample.blade.php` takes a title, the options, the cancellation flag and the payment notes, so both pages use it.
+Built 2026-12-02: this was the Documents tab of Print design (named Printing until 2026-12-03). It is now **Settings › Invoices** (`/p/{code}/settings/invoices`, `InvoiceSettingsController`: `settings.invoices.edit`, `.update`, `.sample`), in the Documents group, and it sets only the folio invoice and the AR invoice: Room and guest on lines, Nightly breakdown, Tax breakdown, Amount in words and Signature lines, with the bank accounts read only. `UpdateInvoiceSettings` (was `UpdatePrintDocuments`) saves them and logs `print_settings.updated`. The old `…/printing/documents` URL redirects to it. The booking summary has its own [settings](../12-reservations/08-booking-summary.md#settings), and `show_cancellation_policy` moved there. Invoice titles are fixed (see [Legal fields](#legal-fields)). The table below is the state before the split. The sample PDF view `pdf/document-sample.blade.php` takes a title, the options, the cancellation flag and the payment notes, so both pages use it.
 
 What the customer documents show. One set of switches: each applies to every document where it fits. There is no column-count setting: a document's info strip leaves out empty cells and shares the width between the rest (2 to 4 cells).
 
@@ -233,7 +233,7 @@ The booking summary always has a Rooms section. The folio invoice and the AR inv
 
 ## UI
 
-**Printing** is its own Settings sidebar item (`settings.manage`, icon `printer`). After the split it is the first item of the **Documents** group, which moves Registration card and Printing out of the Property group and adds Booking summary, Confirmation letter and Invoices. Printing then has two tabs (General with Payment notes, and Header); the Documents tab below becomes the Invoices page. Before the split it has three tabs with their own URLs:
+**Print design** (named Printing until 2026-12-03) is its own Settings sidebar item (`settings.manage`, icon `printer`). After the split it is the first item of the **Documents** group, which moves Registration card and Print design out of the Property group and adds Booking summary, Confirmation letter and Invoices. Print design then has two tabs (General with Payment notes, and Header); the Documents tab below becomes the Invoices page. Before the split it has three tabs with their own URLs:
 
 | Tab       | URL                                     | Content                                         |
 | --------- | --------------------------------------- | ----------------------------------------------- |
