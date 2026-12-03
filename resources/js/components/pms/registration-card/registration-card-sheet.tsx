@@ -3,6 +3,7 @@ import { Ban, Download, Printer, Tablet } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DocumentPreviewSheet } from '@/components/pms/document-preview-sheet';
+import { EnumSelect } from '@/components/pms/enum-select';
 import { FooterQuestion } from '@/components/pms/footer-question';
 import { MyKadScanner } from '@/components/pms/mykad-scanner';
 import { cardPreviewLines } from '@/components/pms/registration-card/card-preview-lines';
@@ -41,7 +42,7 @@ type Errors = Partial<Record<string, string>>;
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** The guest whose card is open. */
+    /** The guest whose card opens first. The Guest menu switches to another one inside the sheet. */
     unitGuestId: number | null;
     /** The optional `registrationCard` prop. */
     sheet?: Sheet | null;
@@ -153,12 +154,13 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
     const [identity, setIdentity] = useState(EMPTY_IDENTITY);
     const [savingId, setSavingId] = useState(false);
     const [voiding, setVoiding] = useState(false);
-    const [confirmClose, setConfirmClose] = useState(false);
+    // What to do once the user agrees to lose a change that is not saved.
+    const [leave, setLeave] = useState<(() => void) | null>(null);
     const [server] = useState(() => toDraft());
     const form = useAutoSave(
         server,
         (value) => ({
-            url: update.url({ unitGuest: unitGuestId ?? 0 }),
+            url: update.url({ unitGuest: card?.unitGuestId ?? 0 }),
             data: toPayload(value),
         }),
         {
@@ -170,11 +172,11 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
         },
     );
 
-    const load = () => {
+    const load = (guestId: number) => {
         setLoading(true);
         router.reload({
             only: ['registrationCard'],
-            data: { card: unitGuestId },
+            data: { card: guestId },
             preserveUrl: true,
             onSuccess: (page) => {
                 const next = page.props.registrationCard as Sheet | null;
@@ -184,7 +186,7 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
                 setIdentity(EMPTY_IDENTITY);
                 setAddingId(next?.card?.cardDocumentId === null);
                 setVoiding(false);
-                setConfirmClose(false);
+                setLeave(null);
                 setLoaded(true);
             },
             onFinish: () => setLoading(false),
@@ -193,7 +195,7 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
 
     useEffect(() => {
         if (open && unitGuestId !== null) {
-            load();
+            load(unitGuestId);
         }
         // Once per opening: the sheet remounts (by key) each time it opens.
     }, [open, unitGuestId]);
@@ -224,26 +226,27 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
     const isDraft = card.status.value === 'draft';
     const shown = new Set(card.fields.map((field) => field.field));
     const word = (text: string) => card.labels[text] ?? text;
+    const guests = sheet?.guests ?? [];
     const idTyped = addingId && identity.number !== '';
     const unsaved = loading || form.pending || form.refused || idTyped;
     const route = { unitGuest: card.unitGuestId };
 
     const change = (next: Partial<CardDraft>, delay?: number) => {
-        setConfirmClose(false);
+        setLeave(null);
         form.change({ ...form.value, ...next }, { delay });
     };
 
     const changeIdentity = (next: IdentityInput) => {
-        setConfirmClose(false);
+        setLeave(null);
         setIdentity(next);
     };
 
     /** Saves first. What is not saved stays on screen, and the footer asks before it is lost. */
-    const close = async () => {
+    const saveThen = async (action: () => void) => {
         if ((await form.flush()) && !idTyped) {
-            onOpenChange(false);
+            action();
         } else {
-            setConfirmClose(true);
+            setLeave(() => action);
         }
     };
 
@@ -261,7 +264,7 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
                 preserveState: true,
                 onStart: () => setSavingId(true),
                 onError: setErrors,
-                onSuccess: load,
+                onSuccess: () => load(card.unitGuestId),
                 onFinish: () => setSavingId(false),
             },
         );
@@ -436,23 +439,43 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
     return (
         <DocumentPreviewSheet
             open={open}
-            onOpenChange={(next) => (next ? onOpenChange(true) : void close())}
-            title={card.guestName}
-            description={
-                <span className="flex flex-wrap items-center gap-2">
-                    <StatusBadge status={card.status} />
-                    {[card.unitLabel, card.number].filter(Boolean).join(' · ')}
-                </span>
+            onOpenChange={(next) =>
+                next
+                    ? onOpenChange(true)
+                    : void saveThen(() => onOpenChange(false))
             }
+            title={card.guestName}
+            badge={<StatusBadge status={card.status} />}
+            description={[card.unitLabel, card.number]
+                .filter(Boolean)
+                .join(' · ')}
             saving={isDraft ? form.pending : undefined}
             errors={errors}
             loading={loading}
             form={
                 <>
+                    {guests.length > 1 && (
+                        <Field>
+                            <FieldLabel htmlFor="card-guest">Guest</FieldLabel>
+                            <EnumSelect
+                                id="card-guest"
+                                name="card"
+                                options={guests}
+                                value={String(card.unitGuestId)}
+                                onValueChange={(guestId) => {
+                                    if (guestId !== String(card.unitGuestId)) {
+                                        void saveThen(() =>
+                                            load(Number(guestId)),
+                                        );
+                                    }
+                                }}
+                            />
+                        </Field>
+                    )}
                     {voiding && (
                         <VoidForm
                             unitGuestId={card.unitGuestId}
-                            onVoided={load}
+                            onVoided={() => load(card.unitGuestId)}
                             onCancel={() => setVoiding(false)}
                         />
                     )}
@@ -475,13 +498,13 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
                 />
             }
             footerStart={
-                confirmClose ? (
+                leave !== null ? (
                     <FooterQuestion
                         question="The last change is not saved. Discard it?"
                         confirmLabel="Discard"
                         cancelLabel="Keep editing"
-                        onConfirm={() => onOpenChange(false)}
-                        onCancel={() => setConfirmClose(false)}
+                        onConfirm={leave}
+                        onCancel={() => setLeave(null)}
                     />
                 ) : (
                     card.canVoid &&

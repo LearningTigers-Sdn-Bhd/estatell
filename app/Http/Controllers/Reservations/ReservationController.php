@@ -85,6 +85,7 @@ use App\Services\Payments\ProofPaymentMethods;
 use App\Services\Platform\Impersonation;
 use App\Services\Pos\PosReceiptClaimQr;
 use App\Services\Property\MigrationWindow;
+use App\Services\Registration\RegistrationCardGuests;
 use App\Services\Registration\RegistrationCardPageBuilder;
 use App\Services\Reservations\AgentBill;
 use App\Services\Reservations\BookingSourceOptions;
@@ -559,7 +560,7 @@ class ReservationController extends Controller
 
         return $page === null
             ? RegistrationCardSheetData::withProblem($property, __('Publish the registration terms first, in Settings.'))
-            : RegistrationCardSheetData::forCard($property, $page, app(CountryOptions::class));
+            : RegistrationCardSheetData::forCard($property, $page, app(CountryOptions::class), app(RegistrationCardGuests::class)->for($reservation));
     }
 
     /**

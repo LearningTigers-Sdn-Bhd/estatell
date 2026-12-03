@@ -17,6 +17,7 @@ class RegistrationCardSheetData extends Data
     /**
      * @param  list<array{value: string, label: string}>  $identityTypes
      * @param  list<array{value: string, label: string}>  $countries
+     * @param  list<RegistrationCardGuestData>  $guests  The guests of the reservation staff can switch to
      */
     public function __construct(
         public ?RegistrationCardPageData $card,
@@ -24,9 +25,13 @@ class RegistrationCardSheetData extends Data
         public string $propertyName,
         public array $identityTypes,
         public array $countries,
+        public array $guests,
     ) {}
 
-    public static function forCard(Property $property, RegistrationCardPageData $card, CountryOptions $countries): self
+    /**
+     * @param  list<RegistrationCardGuestData>  $guests
+     */
+    public static function forCard(Property $property, RegistrationCardPageData $card, CountryOptions $countries, array $guests): self
     {
         return new self(
             card: $card,
@@ -34,11 +39,12 @@ class RegistrationCardSheetData extends Data
             propertyName: $property->name,
             identityTypes: IdentityDocumentType::options(),
             countries: $countries->options(Locale::English->value),
+            guests: $guests,
         );
     }
 
     public static function withProblem(Property $property, string $problem): self
     {
-        return new self(card: null, problem: $problem, propertyName: $property->name, identityTypes: [], countries: []);
+        return new self(card: null, problem: $problem, propertyName: $property->name, identityTypes: [], countries: [], guests: []);
     }
 }

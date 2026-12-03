@@ -14,6 +14,7 @@ use App\Enums\PropertyType;
 use App\Enums\RegistrationCardScope;
 use App\Enums\RegistrationCardStatus;
 use App\Enums\TermsDocumentKind;
+use App\Enums\UnitStatus;
 use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
 use App\Models\Property;
@@ -117,6 +118,40 @@ test('opening the card sheet starts one draft and reuses it', function () {
         ->and($sheet['card']['fields'][0]['field'])->toBe('full_name')
         ->and($sheet['card']['draftFields'][0])->toBe(['field' => 'full_name', 'group' => 'guest', 'label' => 'Full name', 'value' => $setup['guest']->full_name])
         ->and(RegistrationCard::query()->count())->toBe(1);
+});
+
+test('the sheet lists the guests staff can switch to, with their card status', function () {
+    $setup = cardSetup();
+    $second = UnitGuest::factory()->for($setup['unit'])->create();
+    UnitGuest::factory()->for($setup['unit'])->for(Guest::factory()->for($setup['property'])->state(['anonymized_at' => now()]))->create();
+    $cancelled = ReservationUnit::factory()->for($setup['unit']->reservation)->withNights()->create(['status' => UnitStatus::Cancelled]);
+    UnitGuest::factory()->for($cancelled)->primary()->create();
+    cardSetup();
+
+    $this->actingAs($setup['owner']);
+    $guests = cardSheet($setup)['guests'];
+
+    expect($guests)->toHaveCount(2)
+        ->and($guests[0])->toMatchArray(['value' => (string) $setup['unitGuest']->id, 'label' => $setup['guest']->full_name, 'description' => 'Draft'])
+        ->and($guests[1])->toMatchArray(['value' => (string) $second->id, 'label' => $second->guest->full_name, 'description' => 'No card yet'])
+        ->and($guests[0]['group'])->toContain($setup['unit']->roomType->name);
+});
+
+test('a guest in two unassigned units of one type is told apart by unit', function () {
+    $setup = cardSetup();
+    $twin = ReservationUnit::factory()->for($setup['unit']->reservation)->for($setup['unit']->roomType)->withNights()->create();
+    UnitGuest::factory()->for($twin)->for($setup['guest'])->primary()->create();
+    $unitLabel = $setup['unit']->roomType->name.' · Not assigned';
+
+    $this->actingAs($setup['owner']);
+    $guests = cardSheet($setup)['guests'];
+
+    expect(array_column($guests, 'group'))->toBe([$unitLabel.' · Unit 1', $unitLabel.' · Unit 2'])
+        ->and(array_column($guests, 'label'))->toBe([
+            $setup['guest']->full_name.' · '.$unitLabel.' · Unit 1',
+            $setup['guest']->full_name.' · '.$unitLabel.' · Unit 2',
+        ])
+        ->and(array_column($guests, 'description'))->toBe(['Draft', 'No card yet']);
 });
 
 test('the old card link opens the reservation with the card sheet', function () {

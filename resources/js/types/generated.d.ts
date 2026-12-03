@@ -5039,6 +5039,12 @@ canHide: boolean,
 canRequire: boolean,
 note: string | null,
 };
+export type RegistrationCardGuestData = {
+value: string,
+label: string,
+group: string,
+description: string,
+};
 export type RegistrationCardPageData = {
 unitGuestId: number,
 reservationId: number,
@@ -5103,6 +5109,7 @@ countries: {
 value: string,
 label: string,
 }[],
+guests: App.Data.Registration.RegistrationCardGuestData[],
 };
 export type SignRegistrationCardData = {
 profile: Record<string, any>,

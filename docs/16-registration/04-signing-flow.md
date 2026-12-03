@@ -75,7 +75,9 @@ Built on 2026-12-03. It replaces the staff card page. Staff check the card in a 
  reservation page          ┌ Aisyah Rahman · Draft ──────────────────────────────────── ✕ ┐
  (stays visible)           │ Deluxe King · 204 · 02 Dec – 04 Dec 2026 · Changes save …    │
                            ├────────────────────────┬─────────────────────────────────────┤
-                           │ Before handing over    │  ┌───────────────────────────────┐  │
+                           │ Guest                  │  ┌───────────────────────────────┐  │
+                           │ [Aisyah Rahman      ▾] │  │                               │  │
+                           │ Before handing over    │  │                               │  │
                            │ ○ MyKad Reader isn't   │  │ Registration card             │  │
                            │   running              │  │ Name     Aisyah Rahman        │  │
                            │ ID document            │  │ Room     Deluxe King · 204    │  │
@@ -92,6 +94,8 @@ Built on 2026-12-03. It replaces the staff card page. Staff check the card in a 
 ```
 
 - The guest row on the reservation page opens it (`guest-table-row.tsx`, where it linked to the page before).
+- **Guest** menu: first in the fields column, when the reservation has more than one guest who can have a card. Guests are listed by unit with their card status (`RegistrationCardGuests`). A guest who stays in more than one unit has one card per unit, and the menu adds the room to the name. Units that share a label (two unassigned rooms of one type) are numbered "Unit 1", "Unit 2". Switching saves first, loads the other guest's card, and asks in the footer before anything unsaved is lost, like closing does.
+- The status badge is beside the guest name in the header.
 - **Fields**: the "Before handing over" form of the page: the MyKad reader status, ID document, document number, issuing country, vehicle plate and remarks. Only on a draft.
 - The chosen ID document, the plate and the remarks save by themselves (`use-auto-save` with `keepLocal`) through `registration.update` and `SaveRegistrationCardDraft`, with no toast. A refused save comes back as an error on the field or above the fields, and the typed text stays.
 - A **new** ID document has its own **Add ID** button, because saving it by itself would add half-typed numbers to the guest's profile. A MyKad scan fills the fields, and staff press the button. While the sheet is open, a scan does not fill a row of the Guests tab.

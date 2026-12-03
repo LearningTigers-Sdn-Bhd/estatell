@@ -20,6 +20,8 @@ type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     title: string;
+    /** The document's status, beside the title. */
+    badge?: ReactNode;
     description?: ReactNode;
     /** True while an auto-save is in flight. Undefined hides the status line, for a document with nothing to edit. */
     saving?: boolean;
@@ -56,6 +58,7 @@ export function DocumentPreviewSheet({
     open,
     onOpenChange,
     title,
+    badge,
     description,
     saving,
     errors = {},
@@ -71,7 +74,10 @@ export function DocumentPreviewSheet({
         <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-none data-[side=right]:md:w-3/4">
                 <SheetHeader className="border-b pr-12">
-                    <SheetTitle>{title}</SheetTitle>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <SheetTitle>{title}</SheetTitle>
+                        {badge}
+                    </div>
                     {description && (
                         <SheetDescription>{description}</SheetDescription>
                     )}
