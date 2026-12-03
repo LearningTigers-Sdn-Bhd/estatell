@@ -7,7 +7,6 @@ use App\Actions\AiAssistant\ResolveAiThread;
 use App\Data\AiAssistant\AiThreadData;
 use App\Data\AiAssistant\AiThreadRowData;
 use App\Enums\AiPlace;
-use App\Enums\AiThreadStatus;
 use App\Enums\PermissionEnum;
 use App\Enums\ReportKey;
 use App\Http\Controllers\Controller;
@@ -115,11 +114,6 @@ class AiChatsController extends Controller
             return null;
         }
 
-        return AiThreadData::fromModel(
-            $thread,
-            $messages->uiMessages($thread),
-            canResolve: $thread->status === AiThreadStatus::Escalated,
-            canClose: $thread->status !== AiThreadStatus::Closed && $request->user()->can(PermissionEnum::AiChatsClose->value),
-        );
+        return AiThreadData::fromModel($thread, $messages->uiMessages($thread), $request->user());
     }
 }

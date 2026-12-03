@@ -18,27 +18,38 @@ type Guest = App.Data.Guests.GuestOptionData;
 /**
  * Pick one existing guest. The server searches name, email and phone and sends the first few matches, so the list
  * is never filtered in the browser. The request waits for a pause in typing, and a slow answer to an older request
- * never replaces a newer one.
+ * never replaces a newer one. `suggestions` show before anything is typed, and come first in the results.
  */
 export function GuestPicker({
     id,
     value,
     onChange,
     invalid,
+    suggestions = [],
 }: {
     id?: string;
     value: Guest | null;
     onChange: (guest: Guest | null) => void;
     invalid?: boolean;
+    suggestions?: Guest[];
 }) {
     const [query, setQuery] = useState('');
     const { results, searching } = useGuestSearch(query);
     const text = query.trim();
 
+    const isSuggested = (guest: Guest) =>
+        suggestions.some((suggestion) => suggestion.id === guest.id);
+    const found =
+        text.length < GUEST_SEARCH_MIN_LENGTH
+            ? suggestions
+            : [
+                  ...results.filter(isSuggested),
+                  ...results.filter((guest) => !isSuggested(guest)),
+              ];
     const items =
-        value && !results.some((guest) => guest.id === value.id)
-            ? [...results, value]
-            : results;
+        value && !found.some((guest) => guest.id === value.id)
+            ? [...found, value]
+            : found;
 
     return (
         <Combobox

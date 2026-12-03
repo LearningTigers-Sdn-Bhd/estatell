@@ -23,6 +23,8 @@ Every chat shows "You are chatting with an AI assistant" and a link to contact t
 | `POST /api/ai/v1/messages`                                                           | API                  | AI connection token (`ai:chat`)                     |
 | `GET /p/{property:code}/ai-chats` (`?thread={id}` opens one)                         | Chat handovers inbox | `front-desk.view`                                   |
 | `GET /p/{property:code}/ai-chats/contacts`                                           | Chat handovers inbox | `front-desk.view`                                   |
+| `GET /p/{property:code}/ai-chats/contacts/{contact}`, `/details`                     | Contact page         | `front-desk.view`                                   |
+| `POST`, `DELETE /p/{property:code}/ai-chats/contacts/{contact}/link`                 | Contact page         | `front-desk.view` and `guests.manage`               |
 | `POST /p/{property:code}/ai-chats/{thread}/resolve`                                  | Chat handovers inbox | `front-desk.view`                                   |
 | `GET /p/{property:code}/settings/ai-assistant` (General), `/places`, `/capabilities` | Settings             | `settings.manage`                                   |
 | `PUT /p/{property:code}/settings/ai-assistant/scopes`, `/handover-message`           | Settings             | `settings.manage`                                   |

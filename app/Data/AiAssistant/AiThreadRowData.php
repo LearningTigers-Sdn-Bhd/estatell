@@ -29,6 +29,7 @@ class AiThreadRowData extends Data
         public ?string $preview,
         public bool $hasSummary,
         public int $turns,
+        public string $startedAt,
         public string $lastMessageAt,
         public ?string $escalatedAt,
     ) {}
@@ -52,6 +53,7 @@ class AiThreadRowData extends Data
             preview: $thread->handover_summary ?? (is_string($lastGuestMessage) ? $lastGuestMessage : null),
             hasSummary: $thread->handover_summary !== null,
             turns: (int) $thread->getAttribute('turns_count'),
+            startedAt: ($thread->created_at ?? $thread->last_message_at)->toIso8601String(),
             lastMessageAt: $thread->last_message_at->toIso8601String(),
             escalatedAt: $thread->escalated_at?->toIso8601String(),
         );

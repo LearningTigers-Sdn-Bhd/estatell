@@ -1,6 +1,6 @@
 # Chat contacts
 
-> **Planned** on 2026-12-03. The data and the Contacts tab are built. The contact page and linking are not. The build items are in [checklist.md](../checklist.md#35-ai-assistant).
+> **Built** on 2026-12-03. The build items are in [checklist.md](../checklist.md#35-ai-assistant).
 
 ## Purpose
 
@@ -46,7 +46,7 @@ A third tab in the [Chat handovers inbox](03-places-and-routes.md#chat-handovers
 
 - ✓ marks a contact linked to a guest. Its name is the guest's name.
 - Filters: channel and a date range on the last message. Search matches the shown name, or the phone by its digits (at least 3, part of the number is enough, and a leading 0 is ignored). The phone is encrypted, so `AiContactList` decrypts the property's contact phones and compares them in PHP.
-- Last message first, 25 a page. A row opens the contact page (it comes with that page).
+- Last message first, 25 a page. A row opens the contact page.
 
 ## Contact page
 
@@ -73,7 +73,7 @@ A third tab in the [Chat handovers inbox](03-places-and-routes.md#chat-handovers
 | Part    | What it is                                                                                                                                                            |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Header  | Name, a Linked or Not linked badge, channel, phone and first chat. **Link to guest** when not linked; **Open guest profile** and a ⋯ menu with **Unlink** when linked |
-| Match   | When not linked and guests of the property have the same phone, an alert lists them, each with **Link**                                                               |
+| Match   | When not linked and guests of the property have the same phone, an alert lists them, each with **Link**. Only staff with `guests.manage` see it                       |
 | Threads | The contact's threads, newest first. A row opens the same read-only thread Sheet as the inbox (`?thread={id}`), with Resolve and Close chat                           |
 | Details | Name, channel, phone, guest, first and last chat, thread and handover counts                                                                                          |
 
@@ -82,7 +82,8 @@ A third tab in the [Chat handovers inbox](03-places-and-routes.md#chat-handovers
 - A phone number never proves who the guest is, so nothing links by itself. The match is only a suggestion.
 - **Link to guest** opens a guest search, with phone matches first. `LinkAiContactToGuest` sets `guest_id` and logs `ai-assistant.contact-linked`.
 - **Unlink** asks first ("The chats stay. Only the link to the guest is removed."). `UnlinkAiContact` clears `guest_id` and logs `ai-assistant.contact-unlinked`.
-- The guest is read through the Guests module's Services, never its models directly.
+- The guest to link is read through the Guests module's Services (`GuestDirectory::findActive()` and `GuestMatcher`). A merged or archived guest cannot be linked.
+- When two guests are merged, `MergeGuests` calls `RepointGuestAiContacts` inside its transaction, so contacts linked to the merged guest move to the guest that stays.
 - An anonymized guest stays linked and shows as Archived.
 - Later: a Chats panel on the guest profile that lists the linked contacts' threads.
 

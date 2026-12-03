@@ -92,6 +92,24 @@ lastUsedAt: string | null,
 revokedAt: string | null,
 canRevoke: boolean,
 };
+export type AiContactData = {
+id: number,
+name: string | null,
+chatName: string | null,
+guestId: number | null,
+guestName: string | null,
+isGuestArchived: boolean,
+phone: string | null,
+channelLabel: string,
+threads: number,
+handovers: number,
+firstSeenAt: string,
+lastSeenAt: string,
+};
+export type AiContactMatchData = {
+guest: App.Data.Guests.GuestOptionData,
+stays: number,
+};
 export type AiContactRowData = {
 id: number,
 name: string | null,
@@ -138,6 +156,7 @@ reservationId: number | null,
 preview: string | null,
 hasSummary: boolean,
 turns: number,
+startedAt: string,
 lastMessageAt: string,
 escalatedAt: string | null,
 };

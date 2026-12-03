@@ -29,7 +29,7 @@ class AiContactList
     {
         $search = trim($filters['search'] ?? '');
 
-        return $this->query($property, $filters)
+        return $this->withRowDetails($this->query($property, $filters))
             ->when($search !== '', function (Builder $query) use ($property, $filters, $search): void {
                 $like = '%'.addcslashes($search, '\\%_').'%';
                 $phoneMatches = $this->phoneMatches($property, $filters, $search);
@@ -39,12 +39,29 @@ class AiContactList
                     ->orWhereHas('guest', fn (Builder $guest) => $guest->whereLike('full_name', $like))
                     ->orWhereIn('id', $phoneMatches));
             })
-            ->with('guest:id,full_name')
-            ->withCount(['threads', 'threads as handovers_count' => fn (Builder $threads) => $threads->whereNotNull('escalated_at')])
             ->orderByDesc('last_seen_at')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString();
+    }
+
+    /**
+     * One contact of the property with its guest and counts, or null when it is not this property's.
+     */
+    public function find(Property $property, int $contactId): ?AiContact
+    {
+        return $this->withRowDetails($this->query($property, []))->find($contactId);
+    }
+
+    /**
+     * @param  Builder<AiContact>  $query
+     * @return Builder<AiContact>
+     */
+    private function withRowDetails(Builder $query): Builder
+    {
+        return $query
+            ->with('guest:id,full_name,anonymized_at')
+            ->withCount(['threads', 'threads as handovers_count' => fn (Builder $threads) => $threads->whereNotNull('escalated_at')]);
     }
 
     /**

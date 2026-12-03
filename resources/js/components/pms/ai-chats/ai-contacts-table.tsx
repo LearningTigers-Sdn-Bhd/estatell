@@ -1,7 +1,10 @@
+import { router } from '@inertiajs/react';
 import { CircleCheck, Contact } from 'lucide-react';
+import { ContactDateTime } from '@/components/pms/ai-chats/contact-date-time';
 import { DataTable, dataTableColumns } from '@/components/pms/data-table';
 import { EmptyState } from '@/components/pms/empty-state';
 import { Button } from '@/components/ui/button';
+import { show } from '@/routes/ai-chats/contacts';
 
 type Row = App.Data.AiAssistant.AiContactRowData;
 
@@ -14,7 +17,7 @@ const columns = [
         enableSorting: false,
         cell: (info) => (
             <span className="flex max-w-56 items-center gap-1.5">
-                <span className="truncate font-medium">
+                <span className="truncate font-medium group-hover/row:underline">
                     {info.getValue() ?? 'Guest'}
                 </span>
                 {info.row.original.isLinked && (
@@ -56,18 +59,11 @@ const columns = [
         id: 'last_message',
         header: 'Last message',
         enableSorting: false,
-        cell: (info) => (
-            <time dateTime={info.getValue()} className="tabular-nums">
-                {new Date(info.getValue()).toLocaleString('en-GB', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                })}
-            </time>
-        ),
+        cell: (info) => <ContactDateTime at={info.getValue()} />,
     }),
 ];
 
-/** A server-paginated list of chat contacts. */
+/** A server-paginated list of chat contacts. A row opens the contact page. */
 export function AiContactsTable({
     contacts,
     hasFilters,
@@ -84,6 +80,7 @@ export function AiContactsTable({
             getRowId={(row) => String(row.id)}
             sort=""
             onSortChange={() => undefined}
+            onRowClick={(row) => router.visit(show.url({ contact: row.id }))}
             pagination={{
                 currentPage: contacts.meta.current_page,
                 lastPage: contacts.meta.last_page,
