@@ -4801,6 +4801,7 @@ childAmounts: Record<number, string>,
 export type PackagePriceRoomTypeData = {
 id: number,
 name: string,
+sellUnit: App.Enums.SellUnit,
 sellUnitLabel: string,
 };
 export type RateBulkPlanData = {
@@ -7249,6 +7250,11 @@ to: string,
 today: string,
 businessDate: string,
 };
+export type TimelineSettingsData = {
+occupancyPosition: App.Enums.OccupancyPosition,
+occupancyRows: App.Enums.TimelineOccupancyRows,
+defaultRatePlanId: number | null,
+};
 }
 namespace Transfers {
 export type TransferDriverData = {
@@ -7700,6 +7706,7 @@ export type NotificationChannel = 'mail' | 'database';
 export type NotificationFeature = 'night_audit' | 'channel_manager' | 'booking_website' | 'company_portal' | 'guest_requests' | 'self_check_in' | 'housekeeping' | 'ai_assistant' | 'pos' | 'finance' | 'door_locks' | 'account_and_setup';
 export type NotificationInboxTab = 'all' | 'unread' | 'archived';
 export type NotificationType = 'night_audit_completed' | 'night_audit_exceptions' | 'night_audit_failed' | 'channel_booking_received' | 'channel_booking_cancelled' | 'channel_removal_blocked' | 'channel_booking_not_matched' | 'online_booking_received' | 'online_booking_cancelled' | 'online_refund_needs_attention' | 'portal_booking_created' | 'portal_booking_cancelled' | 'portal_cancellation_requested' | 'payment_slip_received' | 'guest_request_received' | 'guest_request_assigned' | 'check_out_requested' | 'refund_requested' | 'self_checked_in' | 'walk_in_booked' | 'room_assigned' | 'room_needs_maintenance' | 'registration_card_link' | 'ai_thread_escalated' | 'ai_cap_nearly_reached' | 'ai_key_failing' | 'einvoice_rejected' | 'accounting_sync_failed' | 'door_key_failed' | 'onboarding_reminder' | 'go_live_approved' | 'go_live_rejected' | 'support_access_used' | 'dorm_strategy_changed' | 'nearby_place_removed';
+export type OccupancyPosition = 'top' | 'bottom';
 export type OldFolioMode = 'one_amount' | 'copy_line_by_line';
 export type OldFolioRowKind = 'room' | 'charge' | 'tax' | 'payment';
 export type OnboardingPhase = 'property' | 'rooms' | 'finance' | 'prices' | 'channels' | 'review';
@@ -7819,6 +7826,7 @@ export type TemporaryPasswordExportFormat = 'message' | 'csv' | 'xlsx' | 'pdf';
 export type TermsDocumentKind = 'registration_terms' | 'confirmation_letter';
 export type TermsPlaceholder = 'property_name' | 'check_in_time' | 'check_out_time' | 'security_deposit' | 'tourism_tax_rate' | 'guest_name' | 'reference' | 'arrival_date' | 'departure_date' | 'nights' | 'booking_details';
 export type TermsPreset = 'standard_hotel' | 'hostel' | 'resort' | 'serviced_apartment' | 'homestay';
+export type TimelineOccupancyRows = 'total' | 'split' | 'both';
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 export type TransactionCategory = 'room' | 'food_and_beverage' | 'laundry' | 'minibar' | 'transport' | 'facility' | 'fee' | 'tax' | 'discount' | 'cash' | 'card' | 'bank_transfer' | 'e_wallet' | 'ota_collected' | 'direct_bill' | 'deposit' | 'refund' | 'adjustment' | 'opening_balance' | 'old_system' | 'online' | 'other';
 export type TransactionKind = 'charge' | 'payment' | 'adjustment' | 'tax';

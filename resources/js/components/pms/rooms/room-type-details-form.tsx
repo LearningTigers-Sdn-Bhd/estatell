@@ -63,7 +63,7 @@ export function RoomTypeDetailsForm({
 }: {
     roomType: RoomType;
     sellUnits: EnumOption[];
-    /** The property can sell beds. While off, Sold by is hidden, or shown as text on a type that already sells beds. */
+    /** The property can sell beds. While off, Sold as is hidden, or shown as text on a type that already sells beds. */
     bedsOn: boolean;
     termsDocuments: { value: number; label: string }[];
     letterDocuments: { value: number; label: string }[];
@@ -108,11 +108,10 @@ export function RoomTypeDetailsForm({
                     {bedsOn ? (
                         <SettingsSelect
                             name="sell_unit"
-                            label="Sold by"
+                            label="Sold as"
                             value={roomType.sellUnit}
                             options={sellUnits}
                             error={errors.sell_unit}
-                            description="A Bed room type sells one bed at a time, for dorms."
                             disabled={readOnly}
                         />
                     ) : (
@@ -124,7 +123,7 @@ export function RoomTypeDetailsForm({
                     )}
                     {!bedsOn && roomType.sellUnit === 'bed' && (
                         <Field>
-                            <FieldLabel>Sold by</FieldLabel>
+                            <FieldLabel>Sold as</FieldLabel>
                             <p className="text-sm">
                                 {sellUnits.find(
                                     (option) =>

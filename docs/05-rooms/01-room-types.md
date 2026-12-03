@@ -15,7 +15,14 @@ room_types    id, property_id, name, description, sell_unit (SellUnit),
 
 ## Enums
 
-`SellUnit`: Room, Bed.
+`SellUnit`: Room, Bed. Staff see them as **Private room** and **Shared dorm** (decided 2026-12-04), under the field **Sold as**. Each option has a second line in the menu:
+
+| Value  | Label        | Description                                                              |
+| ------ | ------------ | ------------------------------------------------------------------------ |
+| `room` | Private room | Guests book the whole room. Also for a dorm sold only as a whole.        |
+| `bed`  | Shared dorm  | Guests book one bed at a time. A group can still buy out the whole dorm. |
+
+The label says how the room type is sold, not who shares it. A dorm sold only as a whole is a Private room. A Shared dorm bought out by one group ([Whole dorm](../12-reservations/03-bed-bookings.md#whole-dorm-decided-2026-11-23)) stays a Shared dorm, because its beds are sold.
 
 ## Rules
 
@@ -34,7 +41,7 @@ room_types    id, property_id, name, description, sell_unit (SellUnit),
 - `terms_document_id` has a foreign key to `terms_documents` (null on delete). The room type form has a **Terms document** Select, shown when the property has a second document. See [Terms documents](../16-registration/02-terms-documents-and-presets.md#ui).
 - Archive hides a room type without deleting it. Restore puts it at the end of the list, and is refused when an active room type has the same name. The guard against future reservations arrives with reservations. A room type mapped on an active OTA cannot be archived (see [Archive guard](../21-channels/02-mappings-and-capability.md#archive-guard)).
 - `sell_unit` is locked once the room type has any room (see [Rooms](02-rooms-and-groups.md)).
-- **Bed is off by default** (decided 2026-11-16). A new or changed room type can pick Bed only when the property has the `BedRoomTypes` [feature](../01-platform/03-feature-flags.md) on. The pages get `bedsOn`. While it is off, the **Sold by** field is hidden (the form sends the type's current unit), and the list hides the Sold by column unless a room type still sells beds. `RoomTypeRequest` refuses a new `bed` with "Bed room types are not available yet." A room type that already sells beds keeps Bed and saves as before; its Details tab shows "Sold by: Bed" as text. `SellUnit::availableFor($property)` gives the pickable units.
+- **Bed is off by default** (decided 2026-11-16). A new or changed room type can pick Bed only when the property has the `BedRoomTypes` [feature](../01-platform/03-feature-flags.md) on. The pages get `bedsOn`. While it is off, the **Sold as** field is hidden (the form sends the type's current unit), and the list hides the Sold as column unless a room type still sells beds. `RoomTypeRequest` refuses a new `bed` with "Bed room types are not available yet." A room type that already sells beds keeps Bed and saves as before; its Details tab shows "Sold as: Shared dorm" as text. `SellUnit::availableFor($property)` gives the pickable units.
 - The migration `turn_on_bed_room_types_where_beds_are_used` turned the feature on for every property that had a bed room type or a PerBed plan, archived ones included.
 
 ## Colour and short label
@@ -55,7 +62,7 @@ Settings > Room types (`settings.room-types.index`) is one table in the Charge i
 
 - Turning **Available** off opens the archive confirm. The switch moves only after the server answers, because archive can queue a channel removal instead, or be refused. Turning it on restores at once; a name clash shows an error toast and the switch stays off.
 - Up and down buttons reorder available room types only.
-- **New room type** opens a dialog with Name, and Sold by while beds are on. The other fields send their defaults (2 adults, 0 children, 2 included, smoking and pets off, default terms). After create, the new room type's Details tab opens.
+- **New room type** opens a dialog with Name, and Sold as while beds are on. The other fields send their defaults (2 adults, 0 children, 2 included, smoking and pets off, default terms). After create, the new room type's Details tab opens.
 - The page gets `canManage`. Staff with only `rooms.view` see the switch disabled, no New or reorder buttons, and **View** in place of Edit.
 
 The list has no edit Sheet. The "N rate plans" link is not built yet; it needs the rate calendar. It has no price fields.
@@ -82,7 +89,7 @@ Deluxe King                               [⋯ More actions]
 
 ### Details tab
 
-One `SettingsSection` with `guardUnsavedChanges` and the floating Save bar (Discard and Save while there are unsaved changes). Fields in rows: Name and Print label, Sold by, Description, then Max adults, Max children and Guests included in one row, Terms document, then Smoking and Pets. Print label, Description and Terms document show an Optional badge. `PUT settings.room-types.update` saves and returns to this tab.
+One `SettingsSection` with `guardUnsavedChanges` and the floating Save bar (Discard and Save while there are unsaved changes). Fields in rows: Name and Print label, Sold as, Description, then Max adults, Max children and Guests included in one row, Terms document, then Smoking and Pets. Print label, Description and Terms document show an Optional badge. `PUT settings.room-types.update` saves and returns to this tab.
 
 ### Rooms tab
 

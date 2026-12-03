@@ -13,7 +13,7 @@ use LogicException;
 
 /**
  * The room types table of onboarding. Each row asks for a name, what it sells and the guest limits; the bounds are
- * those of RoomTypeRequest. A row id must be an active room type of this property. Sold by cannot change on a saved
+ * those of RoomTypeRequest. A row id must be an active room type of this property. Sold as cannot change on a saved
  * room type that has rooms, as in RoomTypeRequest.
  */
 class SaveRoomTypesRequest extends OnboardingStepRequest
@@ -138,7 +138,7 @@ class SaveRoomTypesRequest extends OnboardingStepRequest
             ->exists();
 
         if ($locked) {
-            $fail(__('Sold by cannot change while this room type has rooms.'));
+            $fail(__('Sold as cannot change while this room type has rooms.'));
         }
     }
 

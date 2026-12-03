@@ -72,7 +72,7 @@ class RoomTypeRequest extends FormRequest
                 'required', Rule::enum(SellUnit::class),
                 function (string $attribute, mixed $value, Closure $fail) use ($property, $current): void {
                     if ($current instanceof RoomType && $current->sell_unit->value !== $value && $current->rooms()->exists()) {
-                        $fail(__('Sold by cannot change while this room type has rooms.'));
+                        $fail(__('Sold as cannot change while this room type has rooms.'));
 
                         return;
                     }

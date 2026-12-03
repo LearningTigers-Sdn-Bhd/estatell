@@ -133,7 +133,7 @@ test('sold by changes on a saved room type without rooms and is fixed once it ha
     ($this->save)([
         roomTypeRow('Empty', ['id' => $empty->id]),
         roomTypeRow('With room', ['id' => $withRoom->id, 'sell_unit' => 'bed']),
-    ])->assertSessionHasErrors(['rows.1.sell_unit' => 'Sold by cannot change while this room type has rooms.']);
+    ])->assertSessionHasErrors(['rows.1.sell_unit' => 'Sold as cannot change while this room type has rooms.']);
 
     expect($withRoom->refresh()->sell_unit)->toBe(SellUnit::Room);
 

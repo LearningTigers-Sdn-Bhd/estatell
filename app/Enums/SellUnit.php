@@ -17,8 +17,19 @@ enum SellUnit: string
     public function label(): string
     {
         return match ($this) {
-            self::Room => __('Room'),
-            self::Bed => __('Bed'),
+            self::Room => __('Private room'),
+            self::Bed => __('Shared dorm'),
+        };
+    }
+
+    /**
+     * One line under the label in a picker, so staff know which to pick for a dorm.
+     */
+    public function description(): string
+    {
+        return match ($this) {
+            self::Room => __('Guests book the whole room. Also for a dorm sold only as a whole.'),
+            self::Bed => __('Guests book one bed at a time. A group can still buy out the whole dorm.'),
         };
     }
 
@@ -34,12 +45,12 @@ enum SellUnit: string
     }
 
     /**
-     * @return list<array{value: string, label: string}>
+     * @return list<array{value: string, label: string, description: string}>
      */
     public static function options(): array
     {
         return array_map(
-            fn (self $unit): array => ['value' => $unit->value, 'label' => $unit->label()],
+            fn (self $unit): array => ['value' => $unit->value, 'label' => $unit->label(), 'description' => $unit->description()],
             self::cases(),
         );
     }
