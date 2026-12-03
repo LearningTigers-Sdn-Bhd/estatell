@@ -8,6 +8,7 @@ use App\Actions\Rates\ReorderRatePlans;
 use App\Actions\Rates\SeedRatePlans;
 use App\Enums\AgeBandPricing;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\PackageUnit;
 use App\Enums\PricingBasis;
 use App\Enums\PropertyType;
 use App\Features\BedRoomTypes;
@@ -208,7 +209,7 @@ test('plan creation is validated', function (array $payload, string $field) {
     'name is unique among active plans, ignoring case' => [['name' => 'basic RATE', 'pricing_basis' => 'per_room'], 'name'],
     'basis is a known value' => [['name' => 'X', 'pricing_basis' => 'per_night'], 'pricing_basis'],
     'a package needs its nights' => [['name' => 'X', 'pricing_basis' => 'package', 'package_unit' => 'per_guest'], 'fixed_nights'],
-    'a package has at least one night' => [['name' => 'X', 'pricing_basis' => 'package', 'package_unit' => 'per_guest', 'fixed_nights' => 0], 'fixed_nights'],
+    'a package has no negative nights (0 is a day tour)' => [['name' => 'X', 'pricing_basis' => 'package', 'package_unit' => 'per_guest', 'fixed_nights' => -1], 'fixed_nights'],
     'a package has at most 30 nights' => [['name' => 'X', 'pricing_basis' => 'package', 'package_unit' => 'per_guest', 'fixed_nights' => 31], 'fixed_nights'],
     'a package needs its charging unit' => [['name' => 'X', 'pricing_basis' => 'package', 'fixed_nights' => 2], 'package_unit'],
     'a package unit is a known value' => [['name' => 'X', 'pricing_basis' => 'package', 'fixed_nights' => 2, 'package_unit' => 'per_bed'], 'package_unit'],
@@ -296,6 +297,21 @@ test('a per-guest plan takes a single supplement and no extra guest charges', fu
         ->assertSessionHasNoErrors();
 
     expect($plan->refresh()->single_supplement)->toBe('40.00')->and($plan->extra_adult_amount)->toBe('0.00');
+});
+
+test('a package charged per guest takes a single supplement for the stay, and one charged per room does not', function () {
+    [$owner, $property] = ratePlanOwner();
+    $perGuest = RatePlan::factory()->for($property)->package(nights: 4)->create();
+    $perRoom = RatePlan::factory()->for($property)->package(PackageUnit::PerRoom, 4)->create();
+
+    foreach ([$perGuest, $perRoom] as $plan) {
+        $this->actingAs($owner)
+            ->put(route('settings.rate-plans.update', [$property->code, $plan]), ['name' => $plan->name, 'fixed_nights' => 4, 'single_supplement' => '1455', 'extra_adult_amount' => '0', 'extra_child_amount' => '0'])
+            ->assertSessionHasNoErrors();
+    }
+
+    expect($perGuest->refresh()->single_supplement)->toBe('1455.00')
+        ->and($perRoom->refresh()->single_supplement)->toBe('0.00');
 });
 
 test('details are validated and an archived plan cannot be edited', function () {

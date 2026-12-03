@@ -5,10 +5,13 @@ namespace App\Services\Rates\Pricing;
 use App\Models\Rate;
 use App\Services\Packages\InclusionAllocator;
 use App\Services\Rates\RateQuote;
+use Brick\Money\Money;
 use Carbon\CarbonImmutable;
 
 /**
- * A strategy that prices each night from that night's `rates` row. A night with no row or no amount is refused.
+ * A strategy that prices each night from that night's `rates` row. A night with no row or no amount is refused,
+ * except on a complimentary plan (`is_complimentary`), where it is 0.00: a partner lodge's "Package stay" plan needs no
+ * rates to change dates, extend, change the party or reinstate. A rate row on a complimentary plan still prices the night.
  */
 abstract class NightlyPricing implements StayPricing
 {
@@ -29,6 +32,13 @@ abstract class NightlyPricing implements StayPricing
 
         for ($date = $arrival; $date->lt($departure); $date = $date->addDay()) {
             $rate = $rates->get($date->toDateString());
+
+            if (($rate === null || $rate->amount === null) && $stay->ratePlan->is_complimentary) {
+                $zero = Money::zero($stay->currency);
+                $nights[] = NightPrice::of($date, $zero, $zero, $zero);
+
+                continue;
+            }
 
             if ($rate === null || $rate->amount === null) {
                 throw new QuoteRefused(RateQuote::REFUSAL_RATE_MISSING, $date);

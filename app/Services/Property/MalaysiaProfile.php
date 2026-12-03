@@ -62,8 +62,8 @@ class MalaysiaProfile extends CountryProfile
     public function taxPresets(): array
     {
         return [
-            ['systemCode' => SystemTransactionCode::SstTax, 'name' => 'Service Tax (SST)', 'code' => 'SST', 'rateType' => TaxRateType::Percent, 'rate' => '8.00', 'foreignGuestsOnly' => false],
-            ['systemCode' => SystemTransactionCode::TourismTax, 'name' => 'Tourism tax', 'code' => 'TTX', 'rateType' => TaxRateType::Flat, 'rate' => '10.00', 'foreignGuestsOnly' => true],
+            ['systemCode' => SystemTransactionCode::SstTax, 'name' => 'Service Tax (SST)', 'code' => 'SST', 'rateType' => TaxRateType::Percent, 'rate' => '8.00', 'foreignGuestsOnly' => false, 'collectAtCheckIn' => false],
+            ['systemCode' => SystemTransactionCode::TourismTax, 'name' => 'Tourism tax', 'code' => 'TTX', 'rateType' => TaxRateType::Flat, 'rate' => '10.00', 'foreignGuestsOnly' => true, 'collectAtCheckIn' => true],
         ];
     }
 

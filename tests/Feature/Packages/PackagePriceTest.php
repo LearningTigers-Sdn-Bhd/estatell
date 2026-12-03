@@ -6,7 +6,9 @@ use App\Enums\DefaultRoleEnum;
 use App\Enums\PackageUnit;
 use App\Enums\PricingBasis;
 use App\Models\PackagePrice;
+use App\Models\PackagePriceChildAmount;
 use App\Models\Property;
+use App\Models\PropertyAgeGroup;
 use App\Models\PropertySetting;
 use App\Models\RatePlan;
 use App\Models\RoomType;
@@ -368,3 +370,62 @@ test('overlap finds the first period that clashes with an earlier one of the sam
     'same dates, another room type' => [[[1, '2026-06-01', '2026-06-10'], [2, '2026-06-01', '2026-06-10']], null],
     'the later row clashes, not the earlier' => [[[1, '2026-06-01', '2026-06-10'], [2, '2026-06-01', '2026-06-10'], [1, '2026-06-05', '2026-06-06']], 2],
 ]);
+
+test('rows of one period save side by side by pax range, with their own child amounts', function () {
+    [$owner, $property, $plan, $roomType] = packageSetup();
+    $child = PropertyAgeGroup::factory()->create(['property_id' => $property->id, 'label' => 'Child', 'min_age' => 4, 'max_age' => 12]);
+
+    $this->actingAs($owner)->put(packageUrl($property, $plan), ['weekdays' => ALL_WEEKDAYS, 'prices' => [
+        packageRow($roomType, ['min_pax' => 2, 'max_pax' => 2, 'amount' => '3589', 'child_amounts' => [['property_age_group_id' => $child->id, 'amount' => '2871']]]),
+        packageRow($roomType, ['min_pax' => 3, 'max_pax' => 5, 'amount' => '3539', 'child_amounts' => [['property_age_group_id' => $child->id, 'amount' => '']]]),
+    ]])->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
+
+    $rows = PackagePrice::query()->with('childAmounts')->orderBy('min_pax')->get();
+
+    expect($rows->map(fn (PackagePrice $row) => [$row->min_pax, $row->max_pax, $row->amount])->all())->toBe([[2, 2, '3589.00'], [3, 5, '3539.00']])
+        ->and($rows[0]->childAmounts->pluck('amount', 'property_age_group_id')->all())->toBe([$child->id => '2871.00'])
+        ->and($rows[1]->childAmounts)->toBeEmpty();
+
+    $this->actingAs($owner)->put(packageUrl($property, $plan), ['weekdays' => ALL_WEEKDAYS, 'prices' => [
+        packageRow($roomType, ['id' => $rows[0]->id, 'min_pax' => 2, 'max_pax' => 2, 'amount' => '3589']),
+    ]])->assertSessionHasNoErrors();
+
+    expect(PackagePriceChildAmount::query()->exists())->toBeFalse()
+        ->and(PackagePrice::query()->count())->toBe(1);
+});
+
+test('rows of one period whose pax ranges overlap, or a range that runs backwards, are refused', function (array $first, array $second, string $field) {
+    [$owner, $property, $plan, $roomType] = packageSetup();
+
+    $this->actingAs($owner)->put(packageUrl($property, $plan), ['weekdays' => ALL_WEEKDAYS, 'prices' => [packageRow($roomType, $first), packageRow($roomType, $second)]])
+        ->assertSessionHasErrors($field);
+
+    expect(PackagePrice::query()->exists())->toBeFalse();
+})->with([
+    'overlapping ranges' => [['min_pax' => 2, 'max_pax' => 3], ['min_pax' => 3, 'max_pax' => 5], 'prices.1.arrival_from'],
+    'an open range and a tier' => [[], ['min_pax' => 3, 'max_pax' => 5], 'prices.1.arrival_from'],
+    'fewest above most' => [['min_pax' => 5, 'max_pax' => 3], ['min_pax' => 6], 'prices.0.max_pax'],
+]);
+
+test('a child amount for an age group of another property is refused', function () {
+    [$owner, $property, $plan, $roomType] = packageSetup();
+    $other = PropertyAgeGroup::factory()->create();
+
+    $this->actingAs($owner)->put(packageUrl($property, $plan), ['weekdays' => ALL_WEEKDAYS, 'prices' => [
+        packageRow($roomType, ['child_amounts' => [['property_age_group_id' => $other->id, 'amount' => '100']]]),
+    ]])->assertSessionHasErrors('prices.0.child_amounts.0.property_age_group_id');
+
+    expect(PackagePrice::query()->exists())->toBeFalse();
+});
+
+test('removing an age group removes its child amounts from the package rows', function () {
+    [$owner, $property, $plan, $roomType] = packageSetup();
+    app(SeedAgeGroups::class)($property);
+    [$infant, $child] = $property->ageGroups()->orderBy('min_age')->get()->all();
+    $row = PackagePrice::factory()->for($plan)->create(['room_type_id' => $roomType->id, 'arrival_from' => '2026-06-01', 'arrival_to' => '2026-06-30']);
+    $row->childAmounts()->create(['property_age_group_id' => $child->id, 'amount' => '300.00']);
+
+    expect(app(SaveAgeGroups::class)($property, $owner, [['id' => $infant->id, 'label' => $infant->label, 'max_age' => 17]]))->toBeTrue()
+        ->and(PackagePriceChildAmount::query()->exists())->toBeFalse()
+        ->and($row->fresh())->not->toBeNull();
+});

@@ -36,5 +36,6 @@ reservation_remarks  id, property_id (FK cascade), reservation_id (FK cascade), 
 
 ## Where it shows
 
-- Reservation page, summary card: a **Remarks** box with each remark under its label.
+- Reservation page: **Remarks** under the page header, on every tab (`ReservationRemarksStrip`), in one row from laptop width up (2 columns on a tablet, stacked on a phone), so the work area keeps its height. Each kind is a chip: its icon, its first line and **+N** for the other lines. A click or tap opens the whole remark, one bullet per line (blank lines dropped), under the kind's label. Dietary uses the warning tone. No remarks, nothing shown.
+- All reservations, **Diet** tab: the reservations with a dietary remark (see [List](06-reservation-page.md)). Every card shows the dietary remark in a warning strip, and the List view on the Diet tab adds a **Dietary remarks** column with the full text. `ReservationListItemData.dietary` carries it; the list loads only the dietary remark, in one query.
 - Arrivals report: one column per kind (hidden by default). See [Arrivals columns](../22-reports/01-core-reports.md#arrivals-columns).

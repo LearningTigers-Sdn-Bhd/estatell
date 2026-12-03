@@ -35,7 +35,8 @@ class FacilityBookingCharge
 
         $facility = $booking->facility;
         $code = $facility->chargeItem->transactionCode;
-        $quantity = $facility->rate_basis->quantity($booking->starts_at, $booking->ends_at, $booking->quantity, $facility->booked_by, $booking->private);
+        // A tour's price is for its whole party, charged once.
+        $quantity = $booking->tour_rate_plan_id !== null ? 1 : $facility->rate_basis->quantity($booking->starts_at, $booking->ends_at, $booking->quantity, $facility->booked_by, $booking->private);
         $unitAmount = Money::of($booking->unit_amount, $property->settings->currency->getCurrencyCode());
         $nationality = $booking->folio->payerGuest->nationality_code
             ?? $booking->event->payerGuest->nationality_code
@@ -57,7 +58,7 @@ class FacilityBookingCharge
      */
     public static function relations(): array
     {
-        return ['facility.chargeItem.transactionCode', 'folio.payerGuest', 'event.payerGuest', 'reservation.booker'];
+        return ['facility.chargeItem.transactionCode', 'folio.payerGuest', 'event.payerGuest', 'reservation.booker', 'tourRatePlan'];
     }
 
     /**
@@ -89,6 +90,14 @@ class FacilityBookingCharge
 
     public static function description(FacilityBooking $booking): string
     {
-        return $booking->facility->name.' · '.substr($booking->starts_at, 0, 5).'–'.substr($booking->ends_at, 0, 5);
+        $times = substr($booking->starts_at, 0, 5).'–'.substr($booking->ends_at, 0, 5);
+
+        if ($booking->tour_rate_plan_id === null) {
+            return $booking->facility->name.' · '.$times;
+        }
+
+        $party = trans_choice(':count adult|:count adults', (int) $booking->tour_adults).($booking->children > 0 ? ', '.trans_choice(':count child|:count children', $booking->children) : '');
+
+        return $booking->tourRatePlan->name.' · '.$times.' · '.$party;
     }
 }

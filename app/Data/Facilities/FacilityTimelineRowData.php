@@ -10,7 +10,7 @@ use Spatie\LaravelData\Data;
 /**
  * One row in the Activities or Facilities section of the Timeline View; `kind` picks the section. `capacity` is its How many. `single` is true for a
  * facility booked by item with 1 item (a hall): its cells name the booking instead of counting. `unit` names what is
- * counted, for the cell title ("people", "items").
+ * counted, for the cell title ("people", "items"), and `bookedBy` picks the bar's icon.
  */
 class FacilityTimelineRowData extends Data
 {
@@ -21,6 +21,7 @@ class FacilityTimelineRowData extends Data
         public int $capacity,
         public bool $single,
         public string $unit,
+        public FacilityBookedBy $bookedBy,
     ) {}
 
     public static function fromModel(Facility $facility): self
@@ -32,6 +33,7 @@ class FacilityTimelineRowData extends Data
             capacity: $facility->capacity,
             single: $facility->booked_by === FacilityBookedBy::Item && $facility->capacity === 1,
             unit: $facility->booked_by->unit($facility->capacity),
+            bookedBy: $facility->booked_by,
         );
     }
 }

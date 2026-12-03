@@ -148,11 +148,11 @@ class StayViewQuery
     }
 
     /**
-     * Open blocks that share a night with the window.
+     * Open blocks that share a night with the window. `$withNotes` for staff with `rooms.block` only.
      *
      * @return list<BlockData>
      */
-    public function blocks(Property $property, CarbonImmutable $from, CarbonImmutable $to): array
+    public function blocks(Property $property, CarbonImmutable $from, CarbonImmutable $to, bool $withNotes = false): array
     {
         $blocks = RoomBlock::query()
             ->where('property_id', $property->id)
@@ -160,7 +160,7 @@ class StayViewQuery
             ->orderBy('starts_on')->orderBy('id')
             ->get();
 
-        return array_values($blocks->map(fn (RoomBlock $block): BlockData => BlockData::fromModel($block))->all());
+        return array_values($blocks->map(fn (RoomBlock $block): BlockData => BlockData::fromModel($block, $withNotes))->all());
     }
 
     /**
@@ -185,6 +185,11 @@ class StayViewQuery
                     roomTypeName: $group['roomType']->name,
                     ratePlanId: $plan->id,
                     ratePlanName: $plan->name,
+                    derived: $plan->derived,
+                    followsId: $plan->followsId,
+                    followsName: $plan->followsName,
+                    derivation: $plan->derivation,
+                    derivationValue: $plan->derivationValue,
                     days: array_map(DateRateData::fromCell(...), $plan->cells),
                 );
             }

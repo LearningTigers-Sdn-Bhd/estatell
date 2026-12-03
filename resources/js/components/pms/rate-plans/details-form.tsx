@@ -75,6 +75,9 @@ export function DetailsForm({
     nightsLockedReason = null,
     groupRateOptions = [],
     onlineBooking = false,
+    extraNightOptions = [],
+    dropOutPricings = [],
+    tourFacilityOptions = [],
 }: {
     ratePlan: RatePlan;
     currency: App.Data.Property.CurrencyData;
@@ -84,6 +87,12 @@ export function DetailsForm({
     nightsLockedReason?: string | null;
     /** Show the Book online switch (the Booking engine is on and the user can manage the booking website). */
     onlineBooking?: boolean;
+    /** A package's choices for nights added beyond it: the active nightly plans. */
+    extraNightOptions?: EnumOption[];
+    /** A package's choices for its price when guests drop out. */
+    dropOutPricings?: EnumOption[];
+    /** A day package's choices for the facility whose places a tour takes. */
+    tourFacilityOptions?: EnumOption[];
 }) {
     const form = useForm({
         name: ratePlan.name,
@@ -104,6 +113,23 @@ export function DetailsForm({
                 : String(ratePlan.groupRatePlanId),
         bookable_online: ratePlan.bookableOnline,
         is_complimentary: ratePlan.isComplimentary,
+        ...(ratePlan.pricingBasis === 'package'
+            ? {
+                  extra_night_rate_plan_id:
+                      ratePlan.extraNightRatePlanId === null
+                          ? ''
+                          : String(ratePlan.extraNightRatePlanId),
+                  extra_bed_night_rate_plan_id:
+                      ratePlan.extraBedNightRatePlanId === null
+                          ? ''
+                          : String(ratePlan.extraBedNightRatePlanId),
+                  drop_out_pricing: ratePlan.dropOutPricing as string,
+                  tour_facility_id:
+                      ratePlan.tourFacilityId === null
+                          ? ''
+                          : String(ratePlan.tourFacilityId),
+              }
+            : {}),
     });
     const guard = useUnsavedChanges(form.isDirty);
     const basis = ratePlan.pricingBasis;
@@ -264,7 +290,7 @@ export function DetailsForm({
                         <Input
                             id="fixed_nights"
                             type="number"
-                            min="1"
+                            min="0"
                             max="30"
                             inputMode="numeric"
                             className="sm:max-w-32"
@@ -277,9 +303,120 @@ export function DetailsForm({
                         />
                         <FieldDescription>
                             {nightsLockedReason ??
-                                'The stay is fixed. The booking form sets departure to arrival plus these nights. Existing bookings keep their prices.'}
+                                "The stay is fixed. The booking form sets departure to arrival plus these nights. 0 makes it a day tour, booked on a non-room reservation or a guest's reservation. Existing bookings keep their prices."}
                         </FieldDescription>
                         <FieldError>{form.errors.fixed_nights}</FieldError>
+                    </Field>
+                )}
+                {isPackage && form.data.fixed_nights === '0' && (
+                    <Field data-invalid={!!form.errors.tour_facility_id}>
+                        <FieldLabel htmlFor="tour_facility_id">
+                            Tour facility
+                        </FieldLabel>
+                        <EnumSelect
+                            id="tour_facility_id"
+                            className="sm:max-w-sm"
+                            options={tourFacilityOptions}
+                            allLabel="None (price only)"
+                            value={form.data.tour_facility_id ?? ''}
+                            onValueChange={(value) =>
+                                form.setData('tour_facility_id', value)
+                            }
+                            aria-invalid={!!form.errors.tour_facility_id}
+                        />
+                        <FieldDescription>
+                            The boat or van a tour takes places on, so it shows
+                            on the run sheet and stops when full.
+                        </FieldDescription>
+                        <FieldError>{form.errors.tour_facility_id}</FieldError>
+                    </Field>
+                )}
+                {isPackage && form.data.fixed_nights !== '0' && (
+                    <Field
+                        data-invalid={!!form.errors.extra_night_rate_plan_id}
+                    >
+                        <FieldLabel htmlFor="extra_night_rate_plan_id">
+                            Extra nights
+                        </FieldLabel>
+                        <EnumSelect
+                            id="extra_night_rate_plan_id"
+                            className="sm:max-w-sm"
+                            options={extraNightOptions}
+                            allLabel="Not allowed"
+                            value={form.data.extra_night_rate_plan_id ?? ''}
+                            onValueChange={(value) =>
+                                form.setData('extra_night_rate_plan_id', value)
+                            }
+                            aria-invalid={
+                                !!form.errors.extra_night_rate_plan_id
+                            }
+                        />
+                        <FieldDescription>
+                            Nights added to a package booking (Extend, Change
+                            dates) are priced on this plan. Moving or shortening
+                            a booking keeps the package price.
+                        </FieldDescription>
+                        <FieldError>
+                            {form.errors.extra_night_rate_plan_id}
+                        </FieldError>
+                    </Field>
+                )}
+                {isPackage && form.data.fixed_nights !== '0' && (
+                    <Field
+                        data-invalid={
+                            !!form.errors.extra_bed_night_rate_plan_id
+                        }
+                    >
+                        <FieldLabel htmlFor="extra_bed_night_rate_plan_id">
+                            Extra nights for dorm beds
+                        </FieldLabel>
+                        <EnumSelect
+                            id="extra_bed_night_rate_plan_id"
+                            className="sm:max-w-sm"
+                            options={extraNightOptions}
+                            allLabel="Not allowed"
+                            value={form.data.extra_bed_night_rate_plan_id ?? ''}
+                            onValueChange={(value) =>
+                                form.setData(
+                                    'extra_bed_night_rate_plan_id',
+                                    value,
+                                )
+                            }
+                            aria-invalid={
+                                !!form.errors.extra_bed_night_rate_plan_id
+                            }
+                        />
+                        <FieldDescription>
+                            The same for a guest on a bed of a room type sold by
+                            the bed (a dorm).
+                        </FieldDescription>
+                        <FieldError>
+                            {form.errors.extra_bed_night_rate_plan_id}
+                        </FieldError>
+                    </Field>
+                )}
+                {isPackage && (
+                    <Field data-invalid={!!form.errors.drop_out_pricing}>
+                        <FieldLabel htmlFor="drop_out_pricing">
+                            When guests drop out
+                        </FieldLabel>
+                        <EnumSelect
+                            id="drop_out_pricing"
+                            className="sm:max-w-sm"
+                            options={dropOutPricings}
+                            value={form.data.drop_out_pricing ?? 'keep_price'}
+                            onValueChange={(value) =>
+                                form.setData('drop_out_pricing', value)
+                            }
+                            aria-invalid={!!form.errors.drop_out_pricing}
+                        />
+                        <FieldDescription>
+                            When fewer guests come, the booking keeps its price
+                            or the guests left pay their own tier. A guest added
+                            always pays their price at the booking&apos;s new
+                            pax tier.
+                        </FieldDescription>
+                        <FieldError>{form.errors.drop_out_pricing}</FieldError>
                     </Field>
                 )}
                 {isDayUse && (
@@ -420,11 +557,16 @@ export function DetailsForm({
                         />
                     </>
                 )}
-                {basis === 'per_guest' && (
+                {(basis === 'per_guest' ||
+                    (isPackage && ratePlan.packageUnit === 'per_guest')) && (
                     <AmountField
                         id="single_supplement"
                         label="Single supplement"
-                        description="Per night, added when one adult stays alone and no price is set for one adult."
+                        description={
+                            isPackage
+                                ? 'Per stay, added when one adult has the room. Not for beds.'
+                                : 'Per night, added when one adult stays alone and no price is set for one adult.'
+                        }
                         currency={currency}
                         value={form.data.single_supplement}
                         error={form.errors.single_supplement}

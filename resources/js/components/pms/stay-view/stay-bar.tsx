@@ -45,6 +45,7 @@ export function StayBar({
     dates,
     labelWidth,
     columnWidth,
+    oneLine = false,
     highlighted,
     canDrag,
     handles,
@@ -58,6 +59,8 @@ export function StayBar({
     dates: string[];
     labelWidth: number;
     columnWidth: number;
+    /** Compact layout: the guest counts sit after the name on one line. */
+    oneLine?: boolean;
     highlighted: boolean;
     canDrag: boolean;
     handles: EdgeHandles;
@@ -83,7 +86,10 @@ export function StayBar({
                             type="button"
                             aria-label={stayLabel(stay, bar, dates)}
                             className={cn(
-                                'pointer-events-auto absolute inset-y-0 isolate flex cursor-pointer flex-col justify-center gap-0.5 overflow-hidden border-y border-l-4 bg-background px-2 text-left text-xs text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                                'pointer-events-auto absolute inset-y-0 isolate flex cursor-pointer gap-0.5 overflow-hidden border-y border-l-4 bg-background px-2 text-left text-xs text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                                oneLine
+                                    ? 'items-center'
+                                    : 'flex-col justify-center',
                                 tone.border,
                                 bar.openStart && 'border-l-0',
                                 !bar.openEnd && 'border-r',
@@ -117,7 +123,12 @@ export function StayBar({
                             )}
                         />
                     )}
-                    <span className="flex min-w-0 items-center gap-1">
+                    <span
+                        className={cn(
+                            'flex min-w-0 items-center gap-1',
+                            oneLine && 'flex-1',
+                        )}
+                    >
                         <BookingSourceBadge
                             source={stay.source}
                             size="sm"
@@ -130,7 +141,12 @@ export function StayBar({
                                 className="size-3 shrink-0 fill-current"
                             />
                         )}
-                        <span className="min-w-0 flex-1 truncate">
+                        <span
+                            className={cn(
+                                'min-w-0 truncate',
+                                oneLine ? 'shrink' : 'flex-1',
+                            )}
+                        >
                             {grouped && (
                                 <span className="font-medium">
                                     {stay.groupName} ·{' '}
@@ -138,33 +154,19 @@ export function StayBar({
                             )}
                             {stay.guestLabel ?? 'No guest named'}
                         </span>
-                        {bar.span >= 2 && (
+                        {oneLine && (
+                            <GuestCounts
+                                stay={stay}
+                                className="shrink-0 grow pl-1"
+                            />
+                        )}
+                        {bar.span >= (oneLine ? 3 : 2) && (
                             <span className="shrink-0 text-muted-foreground">
                                 {stay.status.label}
                             </span>
                         )}
                     </span>
-                    <span
-                        aria-hidden
-                        className="flex items-center gap-2 pl-6 text-muted-foreground tabular-nums"
-                    >
-                        <span className="flex items-center gap-0.5">
-                            <User className="size-3" />
-                            {stay.adults}
-                        </span>
-                        {stay.children > 0 && (
-                            <span className="flex items-center gap-0.5">
-                                <Baby className="size-3" />
-                                {stay.children}
-                            </span>
-                        )}
-                        {stay.unitCount > 1 && (
-                            <span className="flex items-center gap-0.5">
-                                <Layers className="size-3" />
-                                {stay.unitCount}
-                            </span>
-                        )}
-                    </span>
+                    {!oneLine && <GuestCounts stay={stay} className="pl-6" />}
                     {stay.balanceDue && (
                         <span
                             aria-hidden
@@ -192,5 +194,35 @@ export function StayBar({
                     ),
             )}
         </>
+    );
+}
+
+/** Adults, children and, for a stay of more than one unit, the unit count, each with its icon. */
+function GuestCounts({ stay, className }: { stay: Stay; className?: string }) {
+    return (
+        <span
+            aria-hidden
+            className={cn(
+                'flex items-center gap-2 text-muted-foreground tabular-nums',
+                className,
+            )}
+        >
+            <span className="flex shrink-0 items-center gap-0.5">
+                <User className="size-3" />
+                {stay.adults}
+            </span>
+            {stay.children > 0 && (
+                <span className="flex shrink-0 items-center gap-0.5">
+                    <Baby className="size-3" />
+                    {stay.children}
+                </span>
+            )}
+            {stay.unitCount > 1 && (
+                <span className="flex shrink-0 items-center gap-0.5">
+                    <Layers className="size-3" />
+                    {stay.unitCount}
+                </span>
+            )}
+        </span>
     );
 }

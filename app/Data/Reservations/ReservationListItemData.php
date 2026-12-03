@@ -2,7 +2,9 @@
 
 namespace App\Data\Reservations;
 
+use App\Data\Packages\ReservationPackageTagData;
 use App\Data\Shared\BadgeData;
+use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
 use App\Enums\StayType;
 use App\Enums\Tone;
@@ -16,7 +18,7 @@ use Spatie\LaravelData\Data;
 /**
  * One card or row of the reservations list. Expects the list query of `ReservationDirectory`: the `booker` and
  * `units.roomType` relations and the aggregate columns (`first_arrival`, `last_departure`, `live_units`, `all_units`,
- * `adults`, `children`, `stay_total`, `paid`, `billed`, `balance`). Dates, counts and the total come from units that hold
+ * `adults`, `children`, `stay_total`, `paid`, `billed`, `balance`), and `remarks` limited to the dietary one (`dietary`). Dates, counts and the total come from units that hold
  * inventory. `paid` (real payments), `billedToCompany` (the DIRECT_BILL line of a folio settled to the city ledger) and `balance` come from the folios that are not Voided, and are 0.00 while the reservation has none. `depositHeld` is set when the balance is below 0.
  */
 class ReservationListItemData extends Data
@@ -56,13 +58,16 @@ class ReservationListItemData extends Data
         public ReservationRoomBoxData $roomBox,
         public ?string $boatIn,
         public ?string $boatOut,
+        public ?string $dietary,
+        public ?ReservationPackageTagData $package,
     ) {}
 
     /**
      * @param  bool  $canViewGuest  Whether the user may open the booker's guest page. Without it the id is left out.
      * @param  array{in: string, out: string}|null  $boat  The boat text for the card, or null to leave the boat line out.
+     * @param  ReservationPackageTagData|null  $package  The package line, or null when the reservation is not part of a package.
      */
-    public static function fromModel(Reservation $reservation, ReservationRoomBoxData $roomBox, bool $isRepeat, bool $canViewGuest, ?array $boat = null): self
+    public static function fromModel(Reservation $reservation, ReservationRoomBoxData $roomBox, bool $isRepeat, bool $canViewGuest, ?array $boat = null, ?ReservationPackageTagData $package = null): self
     {
         $booker = $reservation->booker;
         $liveUnits = (int) $reservation->getAttribute('live_units');
@@ -107,6 +112,8 @@ class ReservationListItemData extends Data
             roomBox: $roomBox,
             boatIn: $boat['in'] ?? null,
             boatOut: $boat['out'] ?? null,
+            dietary: $reservation->relationLoaded('remarks') ? $reservation->remarks->firstWhere('kind', RemarkKind::Dietary)?->body : null,
+            package: $package,
         );
     }
 }

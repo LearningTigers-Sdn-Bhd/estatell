@@ -6,6 +6,7 @@ use App\Enums\AgeBandPricing;
 use App\Enums\PackageUnit;
 use App\Enums\SellUnit;
 use App\Models\PackagePrice;
+use App\Models\PropertyAgeGroup;
 use App\Models\RatePlanInclusion;
 use App\Services\Packages\InclusionAllocator;
 use App\Services\Rates\RateQuote;
@@ -18,10 +19,13 @@ use Carbon\CarbonImmutable;
 /**
  * The stay price of a package for the arrival date, split across the nights so the cents always add up.
  *
- * - Charged per guest: the price for each adult, plus each child by age group. A Percent child price is a percent of the
- *   adult price, a Fixed one is an amount for the stay.
+ * - The price row is the one whose arrival period holds the arrival and whose pax range holds the party's paying guests.
+ * - Charged per guest: the price for each adult, plus each child by age group: the row's child amount for the group if
+ *   set, else the plan's child price. A Percent child price is a percent of the adult price, a Fixed one is an amount
+ *   for the stay. One adult in the room adds the plan's single supplement, once
+ *   for the stay.
  * - Charged per room: the room price, plus the plan's extra adult and extra child amounts for the stay.
- * - A Bed room type: the price for each bed.
+ * - A Bed room type: the price for each bed. A bed of its own for a child (no adults, one child) is the child price.
  *
  * The adults or room part goes to `base` and the children or extra guests part goes to `extra`, each split on its own.
  * `fitInclusions()` then moves price onto the nights that post more inclusions.
@@ -39,17 +43,7 @@ class PackagePricing implements StayPricing
             throw new QuoteRefused(RateQuote::REFUSAL_STAY_LENGTH_MISMATCH);
         }
 
-        $price = PackagePrice::query()
-            ->where('rate_plan_id', $plan->id)
-            ->where('room_type_id', $stay->roomType->id)
-            ->where('arrival_from', '<=', $arrival->toDateString())
-            ->where('arrival_to', '>=', $arrival->toDateString())
-            ->first();
-
-        if ($price === null) {
-            throw new QuoteRefused(RateQuote::REFUSAL_PACKAGE_PRICE_MISSING, $arrival);
-        }
-
+        $price = $this->priceRow($stay, $arrival);
         [$base, $extra] = $this->stayAmounts($stay, $price, $arrival);
 
         $ratios = array_fill(0, $nights, 1);
@@ -134,45 +128,107 @@ class PackagePricing implements StayPricing
     }
 
     /**
-     * @return array{0: Money, 1: Money} The base and the extra for the whole stay
+     * The price row for the stay: its arrival period holds the arrival and its pax range the party's paying guests. A day
+     * package (a tour, priced with an unsaved room type) reads the rows with no room type.
+     *
+     * @throws QuoteRefused when no row fits
      */
-    private function stayAmounts(StayContext $stay, PackagePrice $price, CarbonImmutable $arrival): array
+    public function priceRow(StayContext $stay, CarbonImmutable $arrival): PackagePrice
+    {
+        return PackagePrice::query()
+            ->with('childAmounts')
+            ->where('rate_plan_id', $stay->ratePlan->id)
+            ->when($stay->roomType->exists, fn ($rows) => $rows->where('room_type_id', $stay->roomType->id), fn ($rows) => $rows->whereNull('room_type_id'))
+            ->where('arrival_from', '<=', $arrival->toDateString())
+            ->where('arrival_to', '>=', $arrival->toDateString())
+            ->where(fn ($query) => $query->whereNull('min_pax')->orWhere('min_pax', '<=', $stay->partyPax))
+            ->where(fn ($query) => $query->whereNull('max_pax')->orWhere('max_pax', '>=', $stay->partyPax))
+            ->first() ?? throw new QuoteRefused(RateQuote::REFUSAL_PACKAGE_PRICE_MISSING, $arrival);
+    }
+
+    /**
+     * The parts of the stay price, the same the quote adds up: what the page's breakdown shows.
+     *
+     * @return list<PackagePricePart>
+     *
+     * @throws QuoteRefused when a child's age group has no price
+     */
+    public function parts(StayContext $stay, PackagePrice $price, CarbonImmutable $arrival): array
     {
         $plan = $stay->ratePlan;
         $amount = Money::of($price->amount, $stay->currency);
-        $zero = Money::zero($stay->currency);
+        $part = fn (string $label, int $quantity, Money $unit, bool $extra = false): PackagePricePart => new PackagePricePart($label, $quantity, $unit, $unit->multipliedBy($quantity), $extra);
+        $groups = $stay->childAgeGroupIds === [] ? collect() : PropertyAgeGroup::query()->whereIn('id', $stay->childAgeGroupIds)->pluck('label', 'id');
 
         if ($stay->roomType->sell_unit === SellUnit::Bed) {
-            return [$amount->multipliedBy($stay->beds), $zero];
+            return $stay->adults === 0 && count($stay->childAgeGroupIds) === 1
+                ? [$part(__(':group bed', ['group' => $groups[$stay->childAgeGroupIds[0]] ?? __('Child')]), 1, $this->childPrice($stay, $price, $stay->childAgeGroupIds[0], $amount, $arrival), true)]
+                : [$part(trans_choice('Bed|Beds', $stay->beds), $stay->beds, $amount), ...array_map(fn (int $groupId): PackagePricePart => $part(__(':group (shares a bed)', ['group' => $groups[$groupId] ?? __('Child')]), 1, Money::zero($stay->currency), true), $stay->childAgeGroupIds)];
         }
 
         if ($plan->package_unit === PackageUnit::PerRoom) {
             $extraAdults = max(0, $stay->adults - $stay->roomType->base_occupancy);
 
-            return [
-                $amount,
-                Money::of($plan->extra_adult_amount, $stay->currency)->multipliedBy($extraAdults)
-                    ->plus(Money::of($plan->extra_child_amount, $stay->currency)->multipliedBy(count($stay->childAgeGroupIds))),
-            ];
+            return array_values(array_filter([
+                $part(__('Room'), 1, $amount),
+                $extraAdults > 0 ? $part(__('Extra adult'), $extraAdults, Money::of($plan->extra_adult_amount, $stay->currency), true) : null,
+                $stay->childAgeGroupIds !== [] ? $part(__('Extra child'), count($stay->childAgeGroupIds), Money::of($plan->extra_child_amount, $stay->currency), true) : null,
+            ]));
         }
 
-        $childPrices = $plan->childPrices->keyBy('property_age_group_id');
-        $children = $zero;
+        $parts = [$part(trans_choice('Adult|Adults', $stay->adults), $stay->adults, $amount)];
 
         foreach ($stay->childAgeGroupIds as $groupId) {
-            $childPrice = $childPrices->get($groupId);
-
-            if ($childPrice === null || ($childPrice->pricing !== AgeBandPricing::Free && $childPrice->value === null)) {
-                throw new QuoteRefused(RateQuote::REFUSAL_CHILD_PRICE_MISSING, $arrival);
-            }
-
-            $children = $children->plus(match ($childPrice->pricing) {
-                AgeBandPricing::Free => $zero,
-                AgeBandPricing::Percent => $amount->multipliedBy(BigDecimal::of($childPrice->value)->dividedBy(100, 8), RoundingMode::HalfUp),
-                AgeBandPricing::Fixed => Money::of($childPrice->value, $stay->currency),
-            });
+            $parts[] = $part($groups[$groupId] ?? __('Child'), 1, $this->childPrice($stay, $price, $groupId, $amount, $arrival), true);
         }
 
-        return [$amount->multipliedBy($stay->adults), $children];
+        if ($stay->adults === 1 && ! $stay->sharesWithChild && BigDecimal::of($plan->single_supplement)->isPositive()) {
+            $parts[] = $part(__('Single supplement'), 1, Money::of($plan->single_supplement, $stay->currency));
+        }
+
+        return $parts;
+    }
+
+    /**
+     * @return array{0: Money, 1: Money} The base and the extra for the whole stay
+     */
+    private function stayAmounts(StayContext $stay, PackagePrice $price, CarbonImmutable $arrival): array
+    {
+        $zero = Money::zero($stay->currency);
+        $base = $zero;
+        $extra = $zero;
+
+        foreach ($this->parts($stay, $price, $arrival) as $part) {
+            $part->extra ? $extra = $extra->plus($part->amount) : $base = $base->plus($part->amount);
+        }
+
+        return [$base, $extra];
+    }
+
+    /**
+     * A child's stay price: the row's child amount for the age group if set, else the plan's child price (Free,
+     * Percent of the adult or bed price, or a Fixed amount for the stay).
+     *
+     * @throws QuoteRefused when neither prices the age group
+     */
+    private function childPrice(StayContext $stay, PackagePrice $price, int $groupId, Money $adultAmount, CarbonImmutable $arrival): Money
+    {
+        $rowAmount = $price->childAmounts->firstWhere('property_age_group_id', $groupId);
+
+        if ($rowAmount !== null) {
+            return Money::of($rowAmount->amount, $stay->currency);
+        }
+
+        $childPrice = $stay->ratePlan->childPrices->firstWhere('property_age_group_id', $groupId);
+
+        if ($childPrice === null || ($childPrice->pricing !== AgeBandPricing::Free && $childPrice->value === null)) {
+            throw new QuoteRefused(RateQuote::REFUSAL_CHILD_PRICE_MISSING, $arrival);
+        }
+
+        return match ($childPrice->pricing) {
+            AgeBandPricing::Free => Money::zero($stay->currency),
+            AgeBandPricing::Percent => $adultAmount->multipliedBy(BigDecimal::of($childPrice->value)->dividedBy(100, 8), RoundingMode::HalfUp),
+            AgeBandPricing::Fixed => Money::of($childPrice->value, $stay->currency),
+        };
     }
 }

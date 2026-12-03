@@ -10,7 +10,8 @@ use Spatie\LaravelData\Data;
 
 /**
  * One row of an event's Bookings tab, and what the Book facility Sheet needs to edit it. Times are `HH:MM`. `amount`
- * is the price before tax (the unit price times the rate basis quantity), or null when charged by hand. The `can*`
+ * is the price before tax (the unit price times the rate basis quantity), or null when charged by hand or in the package
+ * (`includedInPackage`). The `can*`
  * flags already combine the status and the user's `facilities.book`. A reservation's booking also names its folio:
  * `chargeTo` is its Charge to value (`f{folio id}`) and `chargeToLabel` the folio's name with its payer. An event's
  * booking has neither (always the event folio). `posted` is true once its charge is on the folio; a posted booking
@@ -42,17 +43,21 @@ class FacilityBookingRowData extends Data
         public ?string $chargeToLabel = null,
         public bool $private = false,
         public int $children = 0,
+        public bool $includedInPackage = false,
+        public ?string $tourName = null,
     ) {}
 
     /**
-     * Expects `facility` to be loaded. `$canChange` is false when the user lacks `facilities.book` or the owner takes
+     * Expects `facility` to be loaded. A tour (a day package) shows its tour name, is charged once at its price, and is
+     * not edited (cancel and book again). `$canChange` is false when the user lacks `facilities.book` or the owner takes
      * no bookings. `$canPost` is the user's `folio.post-charge`.
      */
     public static function fromModel(FacilityBooking $booking, bool $canChange, ?string $chargeToLabel = null, bool $posted = false, bool $canPost = false): self
     {
         $facility = $booking->facility;
         $live = $booking->status !== FacilityBookingStatus::Cancelled;
-        $units = $facility->rate_basis->quantity($booking->starts_at, $booking->ends_at, $booking->quantity, $facility->booked_by, $booking->private);
+        $isTour = $booking->tour_rate_plan_id !== null;
+        $units = $isTour ? 1 : $facility->rate_basis->quantity($booking->starts_at, $booking->ends_at, $booking->quantity, $facility->booked_by, $booking->private);
 
         return new self(
             id: $booking->id,
@@ -65,10 +70,14 @@ class FacilityBookingRowData extends Data
             capacityUnitLabel: $facility->booked_by->unit($booking->quantity),
             unitAmount: $booking->unit_amount,
             amount: $booking->unit_amount === null ? null : (string) BigDecimal::of($booking->unit_amount)->multipliedBy($units)->toScale(2),
-            rateBasisLabel: $booking->private ? __('Private') : $facility->rate_basis->label($facility->booked_by),
+            rateBasisLabel: match (true) {
+                $isTour => __('Tour'),
+                $booking->private => __('Private'),
+                default => $facility->rate_basis->label($facility->booked_by),
+            },
             notes: $booking->notes,
             status: BadgeData::fromFacilityBookingStatus($booking->status),
-            canEdit: $canChange && $live && ! $posted,
+            canEdit: $canChange && $live && ! $posted && ! $isTour,
             canCancel: $canChange && $live,
             posted: $posted,
             canPostNow: $canChange && $canPost && ! $posted && $booking->status === FacilityBookingStatus::Confirmed && $booking->unit_amount !== null,
@@ -76,6 +85,8 @@ class FacilityBookingRowData extends Data
             chargeToLabel: $chargeToLabel,
             private: $booking->private,
             children: $booking->children,
+            includedInPackage: $booking->included_in_package,
+            tourName: ! $isTour ? null : ($booking->relationLoaded('tourRatePlan') ? $booking->tourRatePlan->name : $booking->tourRatePlan()->value('name')),
         );
     }
 }

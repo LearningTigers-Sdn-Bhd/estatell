@@ -10,6 +10,6 @@ use Illuminate\Support\Facades\Route;
  */
 Route::prefix('activities')->name('activities.')->middleware('facilities')->scopeBindings()->group(function () {
     Route::get('/', [ActivityRunSheetController::class, 'index'])->middleware('can:'.PermissionEnum::FrontDeskView->value)->name('index');
-    Route::get('session.pdf', [ActivityRunSheetController::class, 'sessionPdf'])->middleware('can:'.PermissionEnum::ReportsView->value)->name('session-pdf');
+    Route::get('session.pdf', [ActivityRunSheetController::class, 'sessionPdf'])->middleware(['can:'.PermissionEnum::ReportsView->value, 'can:viewSessionGuests'])->name('session-pdf');
     Route::put('{facility}/crew', [ActivityRunSheetController::class, 'assign'])->whereNumber('facility')->middleware('can:'.PermissionEnum::FacilitiesBook->value)->name('assign');
 });

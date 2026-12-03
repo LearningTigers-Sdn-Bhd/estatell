@@ -56,13 +56,17 @@ function ChangeNightPriceForm({
         reason: string;
     }>({ night_ids: initialNightIds, price: '', reason: '' });
     const { data, errors } = form;
-    const { preview } = useUnitPreview<Preview>(
+    const { preview, errors: previewErrors } = useUnitPreview<Preview>(
         nightPricePreview.url(key),
         open,
         { night_ids: data.night_ids, price: data.price },
         300,
     );
-    const priced = data.price !== '' && preview !== null;
+    const priceError = previewErrors.price ?? errors.price;
+    const priced =
+        data.price !== '' &&
+        preview !== null &&
+        previewErrors.price === undefined;
     const difference = preview?.difference ?? null;
     const ready =
         data.night_ids.length > 0 &&
@@ -118,7 +122,7 @@ function ChangeNightPriceForm({
                         />
                         <FieldError>{errors.night_ids}</FieldError>
                     </Field>
-                    <Field data-invalid={!!errors.price}>
+                    <Field data-invalid={!!priceError}>
                         <FieldLabel htmlFor="night-price-price">
                             New price per night
                         </FieldLabel>
@@ -131,7 +135,7 @@ function ChangeNightPriceForm({
                                 form.setData('price', event.target.value)
                             }
                             autoFocus
-                            aria-invalid={!!errors.price}
+                            aria-invalid={!!priceError}
                         />
                         {preview.was !== null && (
                             <FieldDescription>
@@ -153,7 +157,7 @@ function ChangeNightPriceForm({
                                 . Price 0 is a complimentary night.
                             </FieldDescription>
                         )}
-                        <FieldError>{errors.price}</FieldError>
+                        <FieldError>{priceError}</FieldError>
                     </Field>
                     <Field data-invalid={!!errors.reason}>
                         <FieldLabel htmlFor="night-price-reason">

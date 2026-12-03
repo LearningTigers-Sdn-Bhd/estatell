@@ -35,6 +35,20 @@ export function shiftWindow(window: DateWindow, direction: 1 | -1): DateWindow {
     };
 }
 
+/**
+ * The window with its end moved `days` later, up to the longest window. Null when it is already that long.
+ */
+export function extendWindow(
+    window: DateWindow,
+    days: number,
+): DateWindow | null {
+    const added = Math.min(days, MAX_WINDOW_DAYS - windowLength(window));
+
+    return added > 0
+        ? { from: window.from, to: addDays(window.to, added) }
+        : null;
+}
+
 /** A window of the same length that starts today. */
 export function windowFromToday(today: string, window: DateWindow): DateWindow {
     return {

@@ -18,6 +18,8 @@ use App\Http\Requests\Rooms\RoomBlockRequest;
 use App\Models\Facility;
 use App\Models\Property;
 use App\Models\Reservation;
+use App\Services\Channels\ChannelAriWindow;
+use App\Services\Facilities\FacilityDayBookings;
 use App\Services\Facilities\FacilityTimeline;
 use App\Services\Housekeeping\HousekeepingDate;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -37,18 +39,19 @@ class StayViewController extends Controller
      * options are bounded lists the page filters in the browser. Only a change of window asks the server again. With
      * the Facilities feature on, the facility rows and their day cells come too; otherwise `facilities` is null.
      */
-    public function timeline(StayViewTimelineRequest $request, Property $property, PropertyToday $propertyToday, StayViewQuery $query, FacilityTimeline $facilities): Response
+    public function timeline(StayViewTimelineRequest $request, Property $property, PropertyToday $propertyToday, StayViewQuery $query, FacilityTimeline $facilities, ChannelAriWindow $channelAriWindow): Response
     {
         [$from, $to] = $request->window($propertyToday->date($property));
         $window = $query->window($property, $from, $to);
         $hasFacilities = Feature::for($property)->active(Facilities::class);
+        $canEditRates = $request->user()->can(PermissionEnum::RatesManage->value);
 
         return Inertia::render('front-desk/timeline', [
             'window' => $window,
             'rooms' => $query->rows($property, $from),
             'stays' => $query->stays($property, $from, $to),
             'dayUses' => $query->dayUses($property, $from, $to),
-            'blocks' => $query->blocks($property, $from, $to),
+            'blocks' => $query->blocks($property, $from, $to, withNotes: $request->user()->can(PermissionEnum::RoomsBlock->value)),
             'rates' => $query->rates($property, $from, $to),
             'facilities' => $hasFacilities ? $facilities->rows($property, $from, $to) : null,
             'facilityCells' => $hasFacilities ? $facilities->cells($property, $from, $to) : [],
@@ -65,6 +68,10 @@ class StayViewController extends Controller
             'canOverrideRestrictions' => $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value),
             'canWaiveFees' => $request->user()->can(PermissionEnum::FrontDeskWaiveFees->value),
             'canBlockRooms' => $request->user()->can(PermissionEnum::RoomsBlock->value),
+            'canEditRates' => $canEditRates,
+            'ratesReachChannels' => $canEditRates && $channelAriWindow->isOnChannelManager($property),
+            'canViewReports' => $request->user()->can(PermissionEnum::ReportsView->value),
+            'canViewSessionGuests' => $hasFacilities && $request->user()->can('viewSessionGuests'),
             'blockReasons' => RoomBlockReason::options(),
             'maxBlockNights' => RoomBlockRequest::MAX_NIGHTS,
         ]);
@@ -111,14 +118,14 @@ class StayViewController extends Controller
     }
 
     /**
-     * The live bookings of one facility on one date, loaded when the Timeline's facility day peek opens. The
-     * `facilities` middleware returns 404 when the feature is off.
+     * The bookings of one activity or facility on one date, one table for each activity session, loaded when the
+     * Timeline's day Sheet opens. The `facilities` middleware returns 404 when the feature is off.
      */
-    public function facilityDay(Property $property, Facility $facility, string $date, FacilityTimeline $facilities): JsonResponse
+    public function facilityDay(Property $property, Facility $facility, string $date, FacilityDayBookings $bookings): JsonResponse
     {
         $day = CarbonImmutable::createFromFormat('!Y-m-d', $date);
         abort_unless($day instanceof CarbonImmutable && $day->toDateString() === $date, 404);
 
-        return response()->json($facilities->day($facility, $day));
+        return response()->json($bookings->for($facility, $day));
     }
 }

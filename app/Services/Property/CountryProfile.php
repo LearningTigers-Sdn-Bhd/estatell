@@ -48,7 +48,7 @@ abstract class CountryProfile
     /** @return list<SystemTransactionCode> */
     abstract public function transactionCodes(): array;
 
-    /** @return list<array{systemCode: SystemTransactionCode, name: string, code: string, rateType: TaxRateType, rate: string, foreignGuestsOnly: bool}> */
+    /** @return list<array{systemCode: SystemTransactionCode, name: string, code: string, rateType: TaxRateType, rate: string, foreignGuestsOnly: bool, collectAtCheckIn: bool}> `collectAtCheckIn` is on for a tax the guest pays at check-in even when a company pays the room (the tourism tax), and off for a tax that follows the room charge (SST). */
     abstract public function taxPresets(): array;
 
     /** @return list<array{systemCode: SystemTransactionCode, type: PaymentMethodType, requiresReference: bool, active: bool}> In display order. */

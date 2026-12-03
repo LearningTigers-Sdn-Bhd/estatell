@@ -24,7 +24,7 @@ class PerGuestPricing extends NightlyPricing
         $base = $occupancy !== null
             ? Money::of($occupancy->amount, $currency)
             : Money::of($rate->amount, $currency)->multipliedBy($stay->adults);
-        $supplement = $occupancy === null && $stay->adults === 1
+        $supplement = $occupancy === null && $stay->adults === 1 && ! $stay->sharesWithChild
             ? Money::of($plan->single_supplement, $currency)
             : Money::zero($currency);
 

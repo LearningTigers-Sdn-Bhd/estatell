@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One booking of a property: one or more units (a room or a bed each). A group is a reservation with `group_name` set.
@@ -141,6 +142,26 @@ class Reservation extends Model
     public function marketSegment(): BelongsTo
     {
         return $this->belongsTo(MarketSegment::class)->withTrashed();
+    }
+
+    /**
+     * This reservation's place in a cross-property package, if it is part of one.
+     *
+     * @return HasOne<PackageStay, $this>
+     */
+    public function packageStay(): HasOne
+    {
+        return $this->hasOne(PackageStay::class);
+    }
+
+    /**
+     * The third-party hotel stays of a package this reservation sold.
+     *
+     * @return HasMany<PackageExternalLeg, $this>
+     */
+    public function packageExternalLegs(): HasMany
+    {
+        return $this->hasMany(PackageExternalLeg::class, 'selling_reservation_id')->orderBy('leg_order');
     }
 
     /**

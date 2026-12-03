@@ -10,6 +10,7 @@ use App\Models\ReservationUnit;
 use App\Models\Tax;
 use App\Models\TransactionCode;
 use App\Models\UnitNight;
+use App\Services\Catalogues\BedTaxRates;
 use App\Services\Catalogues\TaxCalculationResult;
 use App\Services\Catalogues\TaxCalculator;
 use App\Services\Catalogues\TaxWaivers;
@@ -35,6 +36,7 @@ class NightChargeQuote
         private TaxCalculator $taxCalculator,
         private InclusionAllocator $inclusionAllocator,
         private TaxWaivers $taxWaivers,
+        private BedTaxRates $bedTaxRates,
     ) {}
 
     /**
@@ -55,7 +57,7 @@ class NightChargeQuote
      */
     public function quote(Property $property, Collection $propertyTaxes, ReservationUnit $unit, UnitNight $night, bool $firstNight, TransactionCode $roomCode, ?string $nationality, ?string $key = null): NightQuote
     {
-        $propertyTaxes = $this->taxWaivers->without($propertyTaxes, $unit);
+        $propertyTaxes = $this->bedTaxRates->for($this->taxWaivers->without($propertyTaxes, $unit), $unit);
         $currency = $property->settings->currency->getCurrencyCode();
         $overridden = $night->override_amount !== null;
         $gross = $overridden ? Money::of($night->override_amount, $currency) : Money::of($night->base_amount, $currency)->plus($night->extra_amount)->plus($night->supplement_amount);

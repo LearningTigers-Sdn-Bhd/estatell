@@ -41,6 +41,7 @@ use App\Services\Folio\FolioStatement;
 use App\Services\Folio\FolioVoucher;
 use App\Services\Guests\CountryOptions;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Packages\TourOptions;
 use App\Services\Platform\Impersonation;
 use App\Services\Property\PrintedPdf;
 use App\Services\Property\PropertyToday;
@@ -217,6 +218,7 @@ class EventController extends Controller
             'bookings' => $bookings->map(fn (FacilityBooking $booking): FacilityBookingRowData => FacilityBookingRowData::fromModel($booking, $canBook, null, isset($posted[$booking->id]), $canPost))->values()->all(),
             'canBook' => $canBook,
             'facilities' => $canBook ? $this->facilityOptions($property) : [],
+            'tours' => $canBook ? app(TourOptions::class)->for($property, $event->payer_company_id) : [],
         ]);
     }
 

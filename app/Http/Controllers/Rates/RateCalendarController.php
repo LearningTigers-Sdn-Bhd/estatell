@@ -10,12 +10,14 @@ use App\Data\Property\CurrencyData;
 use App\Data\Property\WeekendNightsOptionData;
 use App\Data\Rates\RateBulkPlanData;
 use App\Data\Rates\RatePlanData;
+use App\Data\Rates\RatePlanSavedPricesData;
 use App\Data\Rates\RatePricingRoomTypeData;
 use App\Enums\PermissionEnum;
 use App\Enums\WeekendNights;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Rates\RateBulkRequest;
 use App\Http\Requests\Rates\RateCalendarRequest;
+use App\Http\Requests\Rates\RateNightRequest;
 use App\Http\Requests\Rates\SaveBulkRatesRequest;
 use App\Http\Requests\Rates\SaveRateCalendarChangesRequest;
 use App\Http\Requests\Rates\SaveRatesRequest;
@@ -128,6 +130,17 @@ class RateCalendarController extends Controller
         $lastShown = Date::parse($from)->addDays(RateCalendarRequest::MAX_DAYS - 1)->min(Date::parse($to));
 
         return to_route('rates.calendar', ['property' => $property, 'from' => $from, 'to' => $lastShown->toDateString()]);
+    }
+
+    /**
+     * One night of one plan, for each room type it sells: the price, the prices by adults and the restrictions. The
+     * Timeline's rate row reads it when its edit sheet opens.
+     */
+    public function night(RateNightRequest $request, Property $property, RatePlan $ratePlan, RateCalendarService $rateCalendarService): RatePlanSavedPricesData
+    {
+        $date = Date::parse($request->string('date')->toString());
+
+        return $rateCalendarService->forPlan($property, $ratePlan, $date, $date, $property->settings->currency->getCurrencyCode());
     }
 
     /**

@@ -23,6 +23,7 @@ use App\Services\Rates\DayUseOffers;
 use App\Services\Rates\Pricing\NightPrice;
 use App\Services\Rates\Pricing\PackagePricing;
 use App\Services\Rates\Pricing\QuoteRefused;
+use App\Services\Rates\QuoteParty;
 use App\Services\Rates\RateQuote;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
@@ -36,7 +37,8 @@ use Carbon\CarbonImmutable;
  * Prices one booking line for the booking form, with the same services `AddUnit` and `AddUnitAddOn` use, so the form
  * shows what the save will charge. It reads only. A Bed room type is priced for one bed, and the totals are that times
  * `$beds`. A price override replaces the quote: the stay total of one unit, or of the whole line for a whole dorm
- * (`$wholeRoom`), which is split over the beds as `CreateReservation` does. The catalogue discount is not part of the preview. An add-on that
+ * (`$wholeRoom`), which is split over the beds as `CreateReservation` does. `$party` is the whole booking on a package
+ * plan, so a pax tier counts every room as the save does. The catalogue discount is not part of the preview. An add-on that
  * cannot be priced (an unknown item, or no amount) is left out of the total, and the save refuses it.
  */
 class BookingQuote
@@ -59,7 +61,7 @@ class BookingQuote
      * @param  list<int>  $childAges
      * @param  list<NewAddOnData>  $addOns
      */
-    public function line(Property $property, int $roomTypeId, int $ratePlanId, CarbonImmutable $arrival, CarbonImmutable $departure, int $adults, array $childAges, int $beds, array $addOns = [], ?string $overrideTotal = null, bool $wholeRoom = false): BookingQuoteData
+    public function line(Property $property, int $roomTypeId, int $ratePlanId, CarbonImmutable $arrival, CarbonImmutable $departure, int $adults, array $childAges, int $beds, array $addOns = [], ?string $overrideTotal = null, bool $wholeRoom = false, ?QuoteParty $party = null): BookingQuoteData
     {
         $beds = max(1, $beds);
         $roomType = RoomType::query()->where('property_id', $property->id)->active()->find($roomTypeId);
@@ -80,7 +82,7 @@ class BookingQuote
             return BookingQuoteData::refused($this->refusals->errors(ReservationResult::REFUSAL_INVALID_STAY), $beds);
         }
 
-        $quote = $this->rateQuoteService->quote(new RateQuoteRequest($ratePlan, $roomType, $arrival, $departure, $adults, $childAges, 1));
+        $quote = $this->rateQuoteService->quote(new RateQuoteRequest($ratePlan, $roomType, $arrival, $departure, $adults, $childAges, 1, $party));
 
         if ($quote->isRefused()) {
             return BookingQuoteData::refused($this->refusals->errors((string) $quote->refusal, $quote->refusalDate), $beds);

@@ -8,9 +8,16 @@ test('each error goes to the tab it is shown on', () => {
             'guests.1.full_name': 'x',
             'lines.0.discount_id': 'x',
             'lines.2.add_ons': 'x',
+            'activities.0': 'x',
             notes: 'x',
         }),
-    ).toEqual({ rooms: true, discounts: true, 'add-ons': true, notes: true });
+    ).toEqual({
+        rooms: true,
+        discounts: true,
+        'add-ons': true,
+        activities: true,
+        notes: true,
+    });
 });
 
 test('errors outside the tabs do not mark one', () => {
@@ -24,6 +31,7 @@ test('errors outside the tabs do not mark one', () => {
         rooms: false,
         discounts: false,
         'add-ons': false,
+        activities: false,
         notes: false,
     });
     expect(firstErrorTab(tabs)).toBeNull();
@@ -36,4 +44,7 @@ test('the first tab with an error opens, left to right', () => {
     expect(
         firstErrorTab(errorTabs({ notes: 'x', 'lines.0.adults': 'x' })),
     ).toBe('rooms');
+    expect(firstErrorTab(errorTabs({ notes: 'x', 'activities.1': 'x' }))).toBe(
+        'activities',
+    );
 });

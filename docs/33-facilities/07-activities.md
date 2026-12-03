@@ -268,7 +268,7 @@ A Sheet from the right (`sm:max-w-3xl`), opened from a week card or the Day view
 - Empty: "No one has booked this session yet." A key that is no longer a session shows "Session not found".
 - **URL**: `?session={facility id}.{Y-m-d}.{H:i}-{H:i}`. The `session` prop is filled only while the key is in the URL, so the page loads without guest data. Opening and closing the Sheet are partial reloads of `session`. Opening shows the title, the sentence (without the room and non-room split) and the Guide and Boat pickers at once from the calendar's slot; only the bookings wait, with skeleton rows when the answer takes longer than 200 ms, so a fast answer never flashes them. Closing keeps the last session on screen while the Sheet slides out, so it never turns into "Session not found" on the way out. A crew pick or a booking redirects back to the same URL, so the Sheet stays current, and a shared link opens it.
 - A key that does not parse, a date that does not exist, a time that is no slot of the date, a facility, or another property's activity gives `session = null`, never an error.
-- The Sheet needs only `front-desk.view`, like the page.
+- **Who sees it** (decided 2026-12-02, replacing "only `front-desk.view`"): the Sheet shows guest phones, notes, dietary remarks and stays, so it needs `reservations.view` or `events.view` on top of the page's `front-desk.view` (the `viewSessionGuests` gate). Without it the `session` prop stays null, the week cards are not buttons and the Day view has no list button; the calendar itself still shows. Print needs `reports.view` as well. Every default role with `front-desk.view` (Owner, Manager, Front desk) already has both, so only custom roles see a change. A role that should pick guides and boats needs one of the two, because the pickers are in the Sheet.
 
 ### Server
 
@@ -319,7 +319,7 @@ Units  Guests  Add-ons  [Activities & facilities]  Transport  Folio  Activity lo
 
 ## Timeline View
 
-The Facilities section becomes two sections, **Activities** first, then **Facilities**. `FacilityTimelineRowData` sends each row's `kind`, and `buildFacilityRows` splits them. Each section folds on its own (keys `activities` and `facilities`) and is left out when it has no rows. The cells are unchanged. The peek's button is **+ Book**. The filter is renamed **Show activities & facilities** and still hides both (decided 2026-12-01).
+The Facilities section becomes two sections, **Activities** first, then **Facilities**. `FacilityTimelineRowData` sends each row's `kind`, and `buildFacilityRows` splits them. Each section folds on its own (keys `activities` and `facilities`) and is left out when it has no rows. The cells are unchanged. The peek's button is **+ Book**. (Since 2026-12-02 the cells are day bars and a click opens a menu with the day Sheet: see [Cell menu](05-timeline-and-report.md#cell-menu).) The filter is renamed **Show activities & facilities** and still hides both (decided 2026-12-01).
 
 ## Facility bookings report
 

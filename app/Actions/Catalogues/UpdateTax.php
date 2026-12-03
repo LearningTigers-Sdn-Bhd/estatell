@@ -3,6 +3,7 @@
 namespace App\Actions\Catalogues;
 
 use App\Data\Catalogues\TaxInputData;
+use App\Enums\TaxRateType;
 use App\Models\Tax;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ class UpdateTax
                 'lhdn_tax_type' => $data->lhdnTaxType,
                 'rate_type' => $data->rateType,
                 'rate' => $data->rate,
+                'bed_rate' => $data->rateType === TaxRateType::Flat ? $data->bedRate : null,
                 'is_inclusive' => $data->isInclusive,
                 'foreign_guests_only' => $data->foreignGuestsOnly,
                 'collect_at_check_in' => $data->collectAtCheckIn,

@@ -195,7 +195,7 @@ export function NewRatePlanSheet({
                                         <Input
                                             id="rate-plan-nights"
                                             type="number"
-                                            min="1"
+                                            min="0"
                                             max="30"
                                             inputMode="numeric"
                                             className="sm:max-w-32"
@@ -211,7 +211,8 @@ export function NewRatePlanSheet({
                                             }
                                         />
                                         <FieldDescription>
-                                            The stay is fixed. 3D2N is 2 nights.
+                                            The stay is fixed. 3D2N is 2 nights;
+                                            0 is a day tour.
                                         </FieldDescription>
                                         <FieldError>
                                             {form.errors.fixed_nights}

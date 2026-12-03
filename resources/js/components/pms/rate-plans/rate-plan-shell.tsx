@@ -4,6 +4,8 @@ import {
     CalendarDays,
     CircleDollarSign,
     Building2,
+    Compass,
+    Route as RouteIcon,
     FileText,
     PackagePlus,
     Percent,
@@ -15,9 +17,11 @@ import type { TabLink } from '@/components/pms/tab-links';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { Badge } from '@/components/ui/badge';
 import { edit, index } from '@/routes/settings/rate-plans';
+import { edit as editActivities } from '@/routes/settings/rate-plans/activities';
 import { edit as editChildPrices } from '@/routes/settings/rate-plans/child-prices';
 import { edit as editDiscounts } from '@/routes/settings/rate-plans/discounts';
 import { edit as editInclusions } from '@/routes/settings/rate-plans/inclusions';
+import { edit as editItinerary } from '@/routes/settings/rate-plans/itinerary';
 import { edit as editCompanies } from '@/routes/settings/rate-plans/companies';
 import { edit as editPricing } from '@/routes/settings/rate-plans/pricing';
 import { edit as editRoomTypes } from '@/routes/settings/rate-plans/room-types';
@@ -32,14 +36,16 @@ export type RatePlanTab =
     | 'saved-prices'
     | 'children'
     | 'inclusions'
+    | 'activities'
+    | 'itinerary'
     | 'discounts'
     | 'companies';
 
 type RatePlanSwitch = App.Data.Rates.RatePlanSwitchData;
 
 /**
- * The tabs a plan has. Children shows only for plans priced by age group, Discounts not for packages or day use,
- * and Companies not for day use. The tab bar and the breadcrumbs use the same list.
+ * The tabs a plan has. Children shows only for plans priced by age group, Activities and Itinerary only for packages, Discounts not
+ * for packages or day use, and Companies not for day use. The tab bar and the breadcrumbs use the same list.
  */
 export function ratePlanTabs(
     plan: Pick<RatePlan, 'id' | 'pricingBasis' | 'usesChildPrices'> & {
@@ -95,6 +101,22 @@ export function ratePlanTabs(
             icon: PackagePlus,
             href: editInclusions.url({ ratePlan: plan.id }),
         },
+        ...(plan.pricingBasis === 'package'
+            ? [
+                  {
+                      value: 'activities',
+                      label: 'Activities',
+                      icon: Compass,
+                      href: editActivities.url({ ratePlan: plan.id }),
+                  },
+                  {
+                      value: 'itinerary',
+                      label: 'Itinerary',
+                      icon: RouteIcon,
+                      href: editItinerary.url({ ratePlan: plan.id }),
+                  },
+              ]
+            : []),
         ...(plan.pricingBasis !== 'package' && plan.pricingBasis !== 'day_use'
             ? [
                   {

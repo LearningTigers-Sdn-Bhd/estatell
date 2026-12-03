@@ -66,6 +66,7 @@ export function ReservationActions({
     hasMarketSegments,
     remarkKinds,
     currency,
+    linkedStays = [],
     hasBoats,
     boatSetup,
     boatDepartures,
@@ -96,6 +97,8 @@ export function ReservationActions({
     hasMarketSegments: boolean;
     remarkKinds: EnumOption[];
     currency: App.Data.Property.CurrencyData | null;
+    /** The other live stays of this reservation's package; the Cancel reservation dialog warns about them. */
+    linkedStays?: App.Data.Packages.ReservationPackageStayData[];
     hasBoats: boolean;
     boatSetup?: App.Data.Boats.BoatSetupUnitData[];
     boatDepartures?: App.Data.Boats.BoatDepartureOptionData[];
@@ -387,6 +390,7 @@ export function ReservationActions({
                     reservation={reservation}
                     canWaiveFees={canWaiveFees}
                     currency={currency}
+                    linkedStays={linkedStays}
                 />
             )}
             {canManage && (

@@ -17,6 +17,8 @@ use App\Actions\Reservations\NightPriceResult;
 use App\Actions\Reservations\ReservationResult;
 use App\Services\Folio\IncomingScheduledCharges;
 use App\Services\Packages\InclusionSplit;
+use App\Services\Packages\PackagePartyPrice;
+use App\Services\Packages\PackageStayDates;
 use App\Services\Rates\RateQuote;
 use Carbon\CarbonInterface;
 
@@ -140,6 +142,8 @@ class ReservationRefusals
             UnitPartyChangePreview::REFUSAL_BED_UNIT => __('A bed takes one guest. Add or remove beds instead.'),
             UnitPartyChangePreview::REFUSAL_TOO_MANY_GUESTS => __('This room type takes fewer guests.'),
             UnitPartyChangePreview::REFUSAL_NOTHING_CHANGED => __('The guests are the same as now.'),
+            PackagePartyPrice::REFUSAL_NIGHTS_CHARGED => __('Every package night is charged. Post the difference as a charge on the folio.'),
+            RateQuote::REFUSAL_PACKAGE_PRICE_MISSING => __('The package has no price for this party. Check its pax tiers in Settings › Rate plans.'),
             default => (string) array_values($this->unitErrors($code))[0],
         };
     }
@@ -202,7 +206,7 @@ class ReservationRefusals
             'folio_not_open' => [self::FORM, __('The unit folio is closed, so it cannot change.')],
             PostingResult::REFUSAL_FOLIO_SETTLED => [self::FORM, __('A folio of these nights is settled to the city ledger, so it cannot change. Issue a credit note on its AR invoice instead.')],
             NightPriceResult::REFUSAL_NIGHTS_INVALID => ['night_ids', __('Tick at least one night of this unit.')],
-            NightPriceResult::REFUSAL_PRICE_INVALID => ['price', __('Enter a price of 0 or more, with up to two decimals.')],
+            NightPriceResult::REFUSAL_PRICE_INVALID => ['price', __('Enter a valid price, numbers only, e.g. 220.50.')],
             InclusionSplit::REFUSAL_EXCEEDS_NIGHT_AMOUNT => ['price', __('The price is less than the inclusions of the night.')],
             UnitStayResult::REFUSAL_REASON_REQUIRED => ['reason', __('Enter a reason.')],
             UnitStayResult::REFUSAL_FEE_CHANGED => ['expected_fee', __('The fee changed while this form was open. Check the new amount and confirm again.')],
@@ -218,6 +222,7 @@ class ReservationRefusals
             UnitStayResult::REFUSAL_DEPARTURE_IN_PAST => ['departure_date', __('Departure cannot be before the business date.')],
             UnitStayResult::REFUSAL_ENDED_BEFORE_TODAY => ['departure_date', __('This stay ended before the business date. Enter it as a Past stay instead.')],
             UnitStayResult::REFUSAL_PACKAGE_PLAN => [self::FORM, __('A package plan sells a fixed number of nights, so its dates cannot change here.')],
+            PackageStayDates::REFUSAL_EXTRA_PLAN_MISSING => [self::FORM, __('Nights beyond the package need an Extra nights plan for this room type. Set one on the package in Settings › Rate plans.')],
             UnitStayResult::REFUSAL_DAY_USE_UNIT => [self::FORM, __('A day use has one date and fixed hours, so its dates cannot change.')],
             UnitStayResult::REFUSAL_RESTRICTED => $canOverrideRestrictions
                 ? ['restriction_override_reason', __('The new nights break a rate restriction. Enter a reason to change the dates anyway.')]

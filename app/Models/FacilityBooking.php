@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One booking of one facility for a time, a quantity and a folio (Charge to). It belongs to an event or a
@@ -18,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $property_id
  * @property int $facility_id
+ * @property int|null $tour_rate_plan_id A tour: the day package it was priced from. `unit_amount` is then the tour's price, charged once.
+ * @property int|null $tour_adults A tour's adults; its children are `children`.
  * @property int|null $event_id
  * @property int|null $reservation_id
  * @property int $folio_id
@@ -27,7 +30,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $quantity
  * @property int $children How many of a Person booking's `quantity` are children; adults are the rest. Always 0 on an Item booking.
  * @property bool $private A private booking (a charter) of a Person facility: it takes the whole facility at its time, at one price.
- * @property string|null $unit_amount Null when the facility is charged by hand.
+ * @property string|null $unit_amount Null when the facility is charged by hand, or when the booking is in the package.
+ * @property bool $included_in_package Part of the guest's package: holds the seats, posts no charge.
  * @property FacilityBookingStatus $status
  * @property string|null $notes
  * @property int|null $created_by
@@ -36,7 +40,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['facility_id', 'event_id', 'reservation_id', 'folio_id', 'booking_date', 'starts_at', 'ends_at', 'quantity', 'children', 'private', 'unit_amount', 'status', 'notes', 'created_by', 'cancelled_at', 'cancelled_by'])]
+#[Fillable(['facility_id', 'tour_rate_plan_id', 'tour_adults', 'event_id', 'reservation_id', 'folio_id', 'booking_date', 'starts_at', 'ends_at', 'quantity', 'children', 'private', 'unit_amount', 'included_in_package', 'status', 'notes', 'created_by', 'cancelled_at', 'cancelled_by'])]
 class FacilityBooking extends Model
 {
     /** @use HasFactory<FacilityBookingFactory> */
@@ -51,6 +55,7 @@ class FacilityBooking extends Model
             'children' => 'integer',
             'private' => 'boolean',
             'unit_amount' => 'decimal:2',
+            'included_in_package' => 'boolean',
             'status' => FacilityBookingStatus::class,
             'cancelled_at' => 'immutable_datetime',
         ];
@@ -72,6 +77,24 @@ class FacilityBooking extends Model
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * @return BelongsTo<RatePlan, $this>
+     */
+    public function tourRatePlan(): BelongsTo
+    {
+        return $this->belongsTo(RatePlan::class, 'tour_rate_plan_id');
+    }
+
+    /**
+     * A tour's children, by age. Their count is `children`.
+     *
+     * @return HasMany<FacilityBookingChild, $this>
+     */
+    public function childAges(): HasMany
+    {
+        return $this->hasMany(FacilityBookingChild::class)->orderBy('age');
     }
 
     /** @return BelongsTo<Reservation, $this> */

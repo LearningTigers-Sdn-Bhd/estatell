@@ -26,7 +26,7 @@ class ChannelStructurePreview
             ->withCount(['rooms as active_rooms_count' => fn ($rooms) => $rooms->active()])
             ->addSelect(['active_beds_count' => Bed::query()->active()->selectRaw('COUNT(*)')
                 ->whereHas('room', fn ($rooms) => $rooms->active()->whereColumn('rooms.room_type_id', 'room_types.id'))])
-            ->with(['ratePlans' => fn ($plans) => $plans->active()->ordered()->with(['packagePrices', 'arrivalWeekdays'])])
+            ->with(['ratePlans' => fn ($plans) => $plans->active()->forStays()->ordered()->with(['packagePrices', 'arrivalWeekdays'])])
             ->get();
 
         $pairs = [];

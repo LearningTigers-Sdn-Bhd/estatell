@@ -46,7 +46,7 @@ class ChangeNightPriceRequest extends FormRequest
         return [
             'night_ids.required' => __('Tick at least one night.'),
             'night_ids.*.exists' => __('Tick at least one night of this unit.'),
-            'price.regex' => __('Enter a price of 0 or more, with up to two decimals.'),
+            'price.regex' => __('Enter a valid price, numbers only, e.g. 220.50.'),
         ];
     }
 

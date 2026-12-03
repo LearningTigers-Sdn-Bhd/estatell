@@ -7,7 +7,8 @@ use App\Models\RoomType;
 use Carbon\CarbonInterface;
 
 /**
- * What to price: one plan and room type, the dates and the party. Departure is the check-out date.
+ * What to price: one plan and room type, the dates and the party. Departure is the check-out date. `party` is the whole
+ * booking on this plan, for a package priced by pax tier; null means this stay's own guests.
  */
 class RateQuoteRequest
 {
@@ -22,5 +23,6 @@ class RateQuoteRequest
         public readonly int $adults,
         public readonly array $childAges = [],
         public readonly int $beds = 1,
+        public readonly ?QuoteParty $party = null,
     ) {}
 }

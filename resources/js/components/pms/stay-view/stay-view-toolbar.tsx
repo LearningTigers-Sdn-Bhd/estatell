@@ -1,26 +1,32 @@
 import { Link, router } from '@inertiajs/react';
 import {
-    BedDouble,
+    CalendarPlus,
+    ChevronDown,
     ChevronLeft,
     ChevronRight,
-    Layers,
-    List,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { MultiCombobox } from '@/components/pms/multi-combobox';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { GroupingToggle } from './grouping-toggle';
 import { StatusLegend } from './status-legend';
 import {
+    extendWindow,
     MAX_WINDOW_DAYS,
     shiftWindow,
     windowContains,
     windowFromToday,
+    windowLength,
 } from './stay-view-url';
 import type { DateWindow } from './stay-view-url';
 
@@ -28,22 +34,16 @@ type Filters = App.Data.StayView.StayViewFiltersData;
 type Option = { value: string; label: string };
 
 /** The props a visit to another window needs, so the page keeps its state and reloads only the window's data. */
-const WINDOW_ONLY = {
+export const WINDOW_ONLY = {
     timeline: ['window', 'rooms', 'stays', 'blocks', 'rates'],
     rooms: ['window', 'rooms', 'stays', 'blocks'],
 };
 
-const GROUPING_ICONS: Record<App.Enums.StayViewGrouping, LucideIcon> = {
-    none: List,
-    room_group: Layers,
-    room_type: BedDouble,
-};
-
 /**
- * The top of the Timeline View and the Room View: the step arrows, the date range (one date on the Room View), Today,
- * Group by and the legend. A change of window asks the server for it and the neighbouring windows are prefetched.
- * Group by changes the loaded data in the browser. On the Timeline the filters are in the corner of the grid; the Room
- * View adds the Show filter and the Filters button here.
+ * The top of the Timeline View and the Room View: the step arrows, the date range (one date on the Room View), Today
+ * and the legend. A change of window asks the server for it and the neighbouring windows are prefetched.
+ * The Room View adds the Show filter, the Filters button and Group by here. The Timeline adds its Filters toggle,
+ * which opens the filter row under the toolbar, and on the right its Group by and Cell value menus and Settings.
  */
 export function StayViewToolbar({
     window,
@@ -56,6 +56,8 @@ export function StayViewToolbar({
     view = 'timeline',
     showOptions,
     filtersButton,
+    viewMenus,
+    settingsButton,
 }: {
     window: DateWindow;
     today: string;
@@ -69,8 +71,12 @@ export function StayViewToolbar({
     view?: 'timeline' | 'rooms';
     /** Room View only: the card states the Show filter offers. */
     showOptions?: Option[];
-    /** Room View only: the button that opens the filters. */
+    /** The button that opens the filters: a Sheet on the Room View, the filter row on the Timeline. */
     filtersButton?: ReactNode;
+    /** Timeline only: the Group by and Cell value menus, left of Settings. */
+    viewMenus?: ReactNode;
+    /** Timeline only: the button that opens its Settings sheet. With it, Group by leaves the left of the toolbar. */
+    settingsButton?: ReactNode;
 }) {
     const [draft, setDraft] = useState(window);
 
@@ -177,42 +183,80 @@ export function StayViewToolbar({
                 </div>
             )}
             {filtersButton}
-            <div className="flex items-center gap-2">
-                <Label className="text-muted-foreground">Group by</Label>
-                <ToggleGroup
-                    variant="outline"
-                    spacing={0}
-                    value={[filters.groupBy]}
-                    onValueChange={(value) =>
-                        value[0] &&
-                        onFiltersChange({
-                            ...filters,
-                            groupBy: value[0] as App.Enums.StayViewGrouping,
-                        })
-                    }
-                    aria-label="Group by"
-                >
-                    {groupingOptions.map((option) => {
-                        const Icon =
-                            GROUPING_ICONS[
-                                option.value as App.Enums.StayViewGrouping
-                            ];
-
-                        return (
-                            <ToggleGroupItem
-                                key={option.value}
-                                value={option.value}
-                            >
-                                <Icon aria-hidden />
-                                {option.label}
-                            </ToggleGroupItem>
-                        );
-                    })}
-                </ToggleGroup>
-            </div>
-            <div className="ml-auto">
+            {settingsButton === undefined && (
+                <div className="flex items-center gap-2">
+                    <Label className="text-muted-foreground">Group by</Label>
+                    <GroupingToggle
+                        filters={filters}
+                        onFiltersChange={onFiltersChange}
+                        groupingOptions={groupingOptions}
+                    />
+                </div>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+                {viewMenus}
+                {settingsButton}
                 <StatusLegend />
             </div>
         </div>
+    );
+}
+
+/** The choices of the Extend days menu. */
+const EXTEND_DAYS = [7, 14, 21];
+
+/**
+ * The Timeline's **Extend days** menu after the last night, when the nights leave space on the right: 7, 14 or 21
+ * days keeps the start and moves the end later. A choice that would pass the longest window is disabled, and the
+ * menu hides once the window is that long.
+ */
+export function ExtendDaysMenu({
+    window,
+    hrefFor,
+}: {
+    window: DateWindow;
+    hrefFor: (window: DateWindow) => string;
+}) {
+    const left = MAX_WINDOW_DAYS - windowLength(window);
+
+    if (left <= 0) {
+        return null;
+    }
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+                <CalendarPlus data-icon="inline-start" />
+                Extend days
+                <ChevronDown data-icon="inline-end" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+                {EXTEND_DAYS.map((days) => {
+                    const extended = extendWindow(window, days);
+
+                    return days > left || extended === null ? (
+                        <DropdownMenuItem key={days} disabled>
+                            {days} days
+                        </DropdownMenuItem>
+                    ) : (
+                        <DropdownMenuItem
+                            key={days}
+                            render={
+                                <Link
+                                    href={hrefFor(extended)}
+                                    preserveState
+                                    preserveScroll
+                                    only={WINDOW_ONLY.timeline}
+                                />
+                            }
+                        >
+                            {days} days
+                        </DropdownMenuItem>
+                    );
+                })}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }

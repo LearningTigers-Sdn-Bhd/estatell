@@ -17,6 +17,15 @@ N beds = N units in one reservation, one occupant per unit.
 - Each backpacker can check in, move bed, check out or be marked no-show independently.
 - With EachPays, each unit gets its own folio.
 
+## Children
+
+A dorm sells one occupant per bed, so a child takes a bed of its own: a bed unit of **no adults and one child** (database CHECK: `adults >= 1 OR (adults = 0 AND children = 1)`). `AddUnit` and the quote accept that shape only on a Bed room type (`RateQuoteService::isChildBed()`).
+
+- A nightly Per bed plan charges a child bed the bed rate.
+- A package charged per guest charges it the child price: the price row's child amount, else the plan's child price (Percent is of the bed price).
+- A child the package lets stay free (an infant priced Free on the plan or its parent) shares an adult's bed instead: that bed unit has 1 adult and 1 child (`PackageBedSharing`, used by the package quote and `CreatePackageBooking`). A free 0.00 bed could not carry its share of the meals, and the dorm keeps the bed. With no adult bed to share, the infant keeps a bed of its own.
+- Today the package booking page books child beds (a room's children on a dorm room type). The normal booking form's dorm line has no children yet.
+
 ## Build status
 
 Built with `CreateReservation` and `AddUnit` (see [Group bookings](02-group-bookings.md)). `AttachGuest` comes with the reservation page; assigning a bed (`bed_id`) comes with the booking form.

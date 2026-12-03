@@ -12,6 +12,7 @@ export default function RatePlanPackagePricing({
     ratePlan,
     roomTypes,
     prices,
+    ageGroups,
     weekdays,
     weekdayOptions,
     derivation,
@@ -21,6 +22,7 @@ export default function RatePlanPackagePricing({
     ratePlan: RatePlan;
     roomTypes: App.Data.Rates.PackagePriceRoomTypeData[];
     prices: App.Data.Rates.PackagePriceData[];
+    ageGroups: App.Data.Property.PropertyAgeGroupData[];
     weekdays: string[];
     weekdayOptions: { value: string; label: string; shortLabel: string }[];
     derivation: App.Data.Rates.RatePlanDerivationData;
@@ -32,6 +34,7 @@ export default function RatePlanPackagePricing({
             ratePlan={ratePlan}
             roomTypes={roomTypes}
             prices={prices}
+            ageGroups={ageGroups}
             weekdays={weekdays}
             weekdayOptions={weekdayOptions}
             currency={currency}

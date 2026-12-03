@@ -63,17 +63,18 @@ class ReservationActivityLog
 
     /**
      * The latest price override of a unit: the one logged when the unit was added, or a later Change price. Its reason
-     * (null when none or only blank text was given) and who set it. Null when the unit has none.
+     * (null when none or only blank text was given) and who set it. Null when the unit has none. `$skipBookingPrice`
+     * leaves out the one logged when the unit was added (a package set that price), so only a later Change price counts.
      *
      * @return array{reason: ?string, by: ?string}|null
      */
-    public function priceOverride(Reservation $reservation, int $unitId): ?array
+    public function priceOverride(Reservation $reservation, int $unitId, bool $skipBookingPrice = false): ?array
     {
         $activity = Activity::query()
             ->where('subject_type', $reservation->getMorphClass())
             ->where('subject_id', $reservation->id)
             ->where(fn ($query) => $query
-                ->where(fn ($added) => $added->where('event', 'reservation.unit_added')->whereNotNull('properties->override_total'))
+                ->when(! $skipBookingPrice, fn ($booked) => $booked->where(fn ($added) => $added->where('event', 'reservation.unit_added')->whereNotNull('properties->override_total')))
                 ->orWhere('event', 'reservation.night_price_changed'))
             ->where('properties->reservation_unit_id', $unitId)
             ->with('causer')

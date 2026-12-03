@@ -1,10 +1,29 @@
-import type { ReactNode } from 'react';
+import { ChevronDown, Link2, Pencil } from 'lucide-react';
+import { cloneElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import {
     HoverCard,
     HoverCardContent,
     HoverCardTrigger,
 } from '@/components/ui/hover-card';
+import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuLabel,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import type { PlanFollows, PlanOnDate } from './nightly-rate';
 import { dayLabel } from './stay-places';
 
 type Day = App.Data.StayView.DateRateData;
@@ -46,6 +65,98 @@ export function NightlyRateLabel({
     );
 }
 
+/** The look of the plan menu's trigger: an outline button in the grid's colours. */
+const PLAN_TRIGGER = cn(
+    buttonVariants({ variant: 'outline', size: 'sm' }),
+    'max-w-full border-grid-line bg-grid-surface text-grid-foreground hover:bg-grid-hover aria-expanded:bg-grid-hover',
+);
+
+/**
+ * The rate plan menu in the date header's corner, while rates show: "Prices from: Room Only". Picking a plan changes
+ * the same choice as **Prices from** in Settings, so it makes no request. With `disabledReason`, the trigger is
+ * disabled and a tooltip says why: several room types are on screen, so no one price is right.
+ */
+export function RatePlanMenu({
+    plans,
+    ratePlanId,
+    currencyCode,
+    onRatePlanChange,
+    disabledReason,
+}: {
+    plans: { id: number; name: string }[];
+    ratePlanId: number | null;
+    currencyCode: string | null;
+    onRatePlanChange: (ratePlanId: number) => void;
+    disabledReason?: string;
+}) {
+    const current = plans.find((plan) => plan.id === ratePlanId);
+    const label = (
+        <>
+            <span className="text-grid-muted-foreground">Prices from:</span>
+            <span className="truncate">{current?.name}</span>
+            <ChevronDown data-icon="inline-end" />
+        </>
+    );
+
+    if (disabledReason) {
+        return (
+            <Tooltip>
+                <TooltipTrigger
+                    render={
+                        <button
+                            type="button"
+                            aria-disabled
+                            className={cn(
+                                PLAN_TRIGGER,
+                                'cursor-not-allowed opacity-50 hover:bg-grid-surface',
+                            )}
+                        />
+                    }
+                    aria-label={`Prices from ${current?.name ?? ''}. ${disabledReason}`}
+                >
+                    {label}
+                </TooltipTrigger>
+                <TooltipContent className="max-w-56">
+                    {disabledReason}
+                </TooltipContent>
+            </Tooltip>
+        );
+    }
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                aria-label={`Prices from ${current?.name ?? ''}. Change the rate plan`}
+                className={PLAN_TRIGGER}
+            >
+                {label}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuGroup>
+                    <DropdownMenuLabel>
+                        Prices from{currencyCode ? ` · ${currencyCode}` : ''}
+                    </DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                        value={String(ratePlanId)}
+                        onValueChange={(value) =>
+                            onRatePlanChange(Number(value))
+                        }
+                    >
+                        {plans.map((plan) => (
+                            <DropdownMenuRadioItem
+                                key={plan.id}
+                                value={String(plan.id)}
+                            >
+                                {plan.name}
+                            </DropdownMenuRadioItem>
+                        ))}
+                    </DropdownMenuRadioGroup>
+                </DropdownMenuGroup>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
 /** One night's price. A night with no price shows a dash, and a stop sell night is struck through. */
 export function NightlyRateCell({
     day,
@@ -78,7 +189,9 @@ export function NightlyRateCell({
 
 /**
  * Hover on a price to see every rate plan of the room type for that night, not only the chosen plan. The chosen
- * plan is marked, a night with no price shows a dash and a stop sell night is struck through.
+ * plan is marked, a night with no price shows a dash and a stop sell night is struck through. With `onEdit`, the price
+ * is a button that opens its edit sheet, with a pencil on hover. With `onEditPlan`, each plan in the card is a button
+ * too, and a derived plan shows a link icon: its price follows another plan.
  */
 export function NightlyRateHoverCard({
     roomTypeName,
@@ -86,65 +199,190 @@ export function NightlyRateHoverCard({
     plans,
     chosenPlanId,
     currency,
+    onEdit,
+    onEditPlan,
     children,
 }: {
     roomTypeName: string;
     date: string;
-    plans: { id: number; name: string; day: Day | undefined }[];
+    plans: PlanOnDate[];
     chosenPlanId: number | null;
     currency: App.Data.Property.CurrencyData | null;
+    /** Opens the edit sheet of the chosen plan's price. Left out when prices cannot be edited. */
+    onEdit?: () => void;
+    /** Opens the edit sheet of one plan's price, from its row in the card. Left out when prices cannot be edited. */
+    onEditPlan?: (ratePlanId: number) => void;
     children: ReactNode;
 }) {
     return (
-        <HoverCard>
+        // A new card when the trigger turns into a button or back: Base UI keeps the trigger element it first saw, so
+        // swapping it in place (Edit rates turned on or off) leaves the card with no hover.
+        <HoverCard key={onEdit ? 'edit' : 'view'}>
             <HoverCardTrigger
                 delay={200}
-                render={<div className="h-full w-full cursor-default" />}
+                render={
+                    onEdit ? (
+                        <button
+                            type="button"
+                            aria-label={`Edit the rate of ${roomTypeName} on ${dayLabel(date)}`}
+                            className="group/rate relative h-full w-full cursor-pointer outline-none hover:bg-grid-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                            onClick={onEdit}
+                        />
+                    ) : (
+                        <div className="h-full w-full cursor-default" />
+                    )
+                }
             >
                 {children}
+                {onEdit && (
+                    <Pencil
+                        aria-hidden
+                        className="absolute top-1 right-1 size-3 text-grid-muted-foreground opacity-0 group-hover/rate:opacity-100 group-focus-visible/rate:opacity-100"
+                    />
+                )}
             </HoverCardTrigger>
-            <HoverCardContent className="flex w-60 flex-col gap-2">
-                <div className="flex flex-col">
+            <HoverCardContent className="flex w-64 flex-col gap-2 p-2">
+                <div className="flex flex-col px-2 pt-1">
                     <span className="text-sm font-medium">{roomTypeName}</span>
                     <span className="text-xs text-muted-foreground">
                         {dayLabel(date)}
                         {currency ? ` · ${currency.code}` : ''}
                     </span>
                 </div>
-                <ul className="flex flex-col gap-1 text-sm tabular-nums">
-                    {plans.map((plan) => (
-                        <li
-                            key={plan.id}
-                            className="flex items-center justify-between gap-3"
-                        >
-                            <span
-                                className={cn(
-                                    'truncate',
-                                    plan.id === chosenPlanId && 'font-medium',
+                <ul className="flex flex-col text-sm tabular-nums">
+                    {plans.map((plan) => {
+                        const chosen = plan.id === chosenPlanId;
+                        const follows = plan.follows
+                            ? followsText(plan.follows, currency)
+                            : null;
+                        const price = (
+                            <PlanPrice
+                                plan={plan}
+                                chosen={chosen}
+                                currency={currency}
+                            />
+                        );
+                        const row = onEditPlan ? (
+                            <button
+                                type="button"
+                                aria-label={`Edit the ${plan.name} rate of ${roomTypeName} on ${dayLabel(date)}${follows ? `. ${follows}` : ''}`}
+                                className="group/plan flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                                onClick={() => onEditPlan(plan.id)}
+                            />
+                        ) : (
+                            <span className="flex h-7 items-center gap-2 rounded-md px-2" />
+                        );
+                        const pencil = onEditPlan && (
+                            <Pencil
+                                aria-hidden
+                                className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/plan:opacity-100 group-focus-visible/plan:opacity-100"
+                            />
+                        );
+
+                        return (
+                            <li key={plan.id}>
+                                {follows ? (
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            render={row}
+                                            delay={200}
+                                        >
+                                            {price}
+                                            {pencil}
+                                        </TooltipTrigger>
+                                        <TooltipContent side="right">
+                                            {follows}
+                                        </TooltipContent>
+                                    </Tooltip>
+                                ) : (
+                                    cloneRow(row, price, pencil)
                                 )}
-                            >
-                                {plan.name}
-                            </span>
-                            <span
-                                className={cn(
-                                    plan.day?.closed &&
-                                        'text-muted-foreground line-through',
-                                )}
-                            >
-                                {plan.day?.amount
-                                    ? formatNightly(plan.day.amount, currency)
-                                    : '–'}
-                                {plan.day?.closed && (
-                                    <span className="sr-only">
-                                        {' '}
-                                        (stop sell)
-                                    </span>
-                                )}
-                            </span>
-                        </li>
-                    ))}
+                            </li>
+                        );
+                    })}
                 </ul>
+                {onEditPlan && (
+                    <p className="border-t px-2 pt-2 pb-1 text-xs text-muted-foreground">
+                        Click a plan to edit its rate.
+                    </p>
+                )}
             </HoverCardContent>
         </HoverCard>
+    );
+}
+
+/** The row element with its content: a button or a plain line. */
+function cloneRow(row: ReactElement, ...children: ReactNode[]) {
+    return cloneElement(row, undefined, ...children);
+}
+
+/** "Follows Half Board: 350 −10%": the followed plan, its price that night, and the change. */
+export function followsText(
+    follows: PlanFollows,
+    currency: App.Data.Property.CurrencyData | null,
+): string {
+    const parts = [`Follows ${follows.name}`];
+
+    if (follows.amount !== null) {
+        parts[0] += `: ${formatNightly(follows.amount, currency)}`;
+    }
+
+    if (follows.value !== null && follows.derivation !== null) {
+        const value = Number(follows.value);
+        const size = Math.abs(value);
+        const sign = value < 0 ? '−' : '+';
+
+        parts.push(
+            follows.derivation === 'percent'
+                ? `${sign}${Number.isInteger(size) ? size : size.toFixed(2)}%`
+                : `${sign}${formatNightly(String(size), currency)}`,
+        );
+    }
+
+    return parts.join(' ');
+}
+
+/**
+ * One plan's name and price in the hover card. The plan the rate row shows has a Current badge, and a derived plan has a link
+ * icon after its name: its price follows another plan.
+ */
+function PlanPrice({
+    plan,
+    chosen,
+    currency,
+}: {
+    plan: { name: string; derived: boolean; day: Day | undefined };
+    chosen: boolean;
+    currency: App.Data.Property.CurrencyData | null;
+}) {
+    return (
+        <>
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                <span className={cn('truncate', chosen && 'font-medium')}>
+                    {plan.name}
+                </span>
+                {chosen && <Badge variant="secondary">Current</Badge>}
+                {plan.derived && (
+                    <Link2
+                        aria-label="Follows another plan"
+                        className="size-3.5 shrink-0 text-muted-foreground"
+                    />
+                )}
+            </span>
+            <span
+                className={cn(
+                    'shrink-0 text-right',
+                    chosen && 'font-medium',
+                    plan.day?.closed && 'text-muted-foreground line-through',
+                )}
+            >
+                {plan.day?.amount
+                    ? formatNightly(plan.day.amount, currency)
+                    : '–'}
+                {plan.day?.closed && (
+                    <span className="sr-only"> (stop sell)</span>
+                )}
+            </span>
+        </>
     );
 }

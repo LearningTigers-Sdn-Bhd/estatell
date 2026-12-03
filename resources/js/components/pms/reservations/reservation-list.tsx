@@ -11,6 +11,7 @@ import { StatusBadge } from '@/components/pms/status-badge';
 import { cn } from '@/lib/utils';
 import {
     ReservationMarkers,
+    ReservationPackageLine,
     ExternalReference,
     reservationSubtitle,
 } from './reservation-parts';
@@ -22,7 +23,8 @@ type Item = App.Data.Reservations.ReservationListItemData;
 const column = dataTableColumns<Item>();
 
 /**
- * The List view: one row per reservation, sorted by column header on the server.
+ * The List view: one row per reservation, sorted by column header on the server. With `withDietary` (the Diet tab) a
+ * Dietary remarks column shows the full text after the booker.
  */
 export function ReservationList({
     reservations,
@@ -31,9 +33,11 @@ export function ReservationList({
     onSortChange,
     pagination,
     empty,
+    withDietary = false,
 }: {
     reservations: Item[];
     currency: App.Data.Property.CurrencyData | null;
+    withDietary?: boolean;
     sort: string;
     onSortChange: (sort: string) => void;
     pagination: DataTablePagination;
@@ -71,9 +75,26 @@ export function ReservationList({
                                 withReference: false,
                             })}
                         </span>
+                        <ReservationPackageLine
+                            reservation={info.row.original}
+                            className="max-w-96"
+                        />
                     </span>
                 ),
             }),
+            ...(withDietary
+                ? [
+                      column.accessor('dietary', {
+                          header: 'Dietary remarks',
+                          enableSorting: false,
+                          cell: (info) => (
+                              <span className="block max-w-80 text-sm break-words whitespace-normal">
+                                  {info.getValue()}
+                              </span>
+                          ),
+                      }),
+                  ]
+                : []),
             column.accessor('firstArrival', {
                 id: 'arrival',
                 header: 'Stay',
@@ -179,7 +200,7 @@ export function ReservationList({
                 ),
             }),
         ],
-        [currency],
+        [currency, withDietary],
     );
 
     return (

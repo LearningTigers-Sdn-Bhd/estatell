@@ -37,6 +37,7 @@ class SnapshotStatistics
                 'rooms_sold' => $figures->roomsSold,
                 'beds_available' => $figures->bedsAvailable,
                 'beds_sold' => $figures->bedsSold,
+                'complimentary_sold' => $figures->complimentarySold,
                 'occupancy' => $figures->occupancy,
                 'adr' => $figures->adr->getAmount(),
                 'revpar' => $figures->revpar->getAmount(),
@@ -49,7 +50,7 @@ class SnapshotStatistics
                 'created_at' => $now,
                 'updated_at' => $now,
             ]], ['property_id', 'business_date'], [
-                'rooms_available', 'rooms_sold', 'beds_available', 'beds_sold', 'occupancy', 'adr', 'revpar',
+                'rooms_available', 'rooms_sold', 'beds_available', 'beds_sold', 'complimentary_sold', 'occupancy', 'adr', 'revpar',
                 'arrivals', 'departures', 'no_shows', 'in_house_guests', 'day_use_sold', 'day_use_revenue', 'updated_at',
             ]);
 

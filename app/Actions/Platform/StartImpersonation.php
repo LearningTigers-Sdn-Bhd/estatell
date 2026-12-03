@@ -33,7 +33,7 @@ class StartImpersonation
             return null;
         }
 
-        if ($staff->property_id !== $property->id || $staff->deactivated_at !== null) {
+        if (! User::query()->whereKey($staff->id)->activeMemberOf($property)->exists()) {
             return null;
         }
 
