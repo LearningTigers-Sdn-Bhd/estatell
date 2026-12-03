@@ -6083,6 +6083,38 @@ taxes: string[],
 companyDefaultPays: boolean,
 bookingPayer: string | null,
 };
+export type ConfirmationLetterSheetData = {
+locale: string,
+locales: {
+value: string,
+label: string,
+}[],
+title: string,
+reference: string,
+date: string,
+propertyName: string,
+recipient: string[],
+body: string,
+placeholderValues: Record<string, string>,
+bookingRows: {
+block: string,
+label: string,
+lines: string[],
+}[],
+footer: {
+block: string,
+heading: string,
+lines: string[],
+}[],
+edited: boolean,
+sourceName: string | null,
+showPrices: boolean,
+showPaymentDetails: boolean,
+offersPricesSwitch: boolean,
+offersPaymentDetailsSwitch: boolean,
+priceBlocks: string[],
+canSaveAsTemplate: boolean,
+};
 export type DayUseOfferData = {
 hours: number,
 amount: string,

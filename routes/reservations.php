@@ -76,7 +76,7 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
             Route::get('folio', [ReservationController::class, 'folio'])->name('folio');
             Route::get('activity', [ReservationController::class, 'activity'])->name('activity');
             Route::get('booking-summary', BookingSummaryController::class)->name('booking-summary');
-            Route::get('confirmation-letter', ConfirmationLetterController::class)->name('confirmation-letter');
+            Route::get('confirmation-letter', [ConfirmationLetterController::class, 'show'])->name('confirmation-letter');
 
             Route::middleware('can:'.PermissionEnum::FolioManual->value)->prefix('old-folio')->name('old-folio')->group(function () {
                 Route::get('/', [ReservationOldFolioController::class, 'show']);
@@ -212,6 +212,9 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
         Route::put('sales-person', [ReservationSalesPersonController::class, 'update'])->name('sales-person.update');
         Route::put('market-segment', [ReservationMarketSegmentController::class, 'update'])->name('market-segment.update');
         Route::put('remarks', [ReservationRemarksController::class, 'update'])->name('remarks.update');
+        Route::put('confirmation-letter', [ConfirmationLetterController::class, 'update'])->name('confirmation-letter.update');
+        Route::delete('confirmation-letter', [ConfirmationLetterController::class, 'destroy'])->name('confirmation-letter.destroy');
+        Route::post('confirmation-letter/template', [ConfirmationLetterController::class, 'storeTemplate'])->middleware('can:'.PermissionEnum::SettingsManage->value)->name('confirmation-letter.template.store');
         Route::put('booker', [ReservationBookerController::class, 'update'])->middleware('can:'.PermissionEnum::GuestsManage->value)->name('booker.update');
         Route::put('company', [ReservationCompanyController::class, 'update'])->middleware('can:'.PermissionEnum::CompanyView->value)->name('company.update');
         Route::middleware('transportation')->put('transport', [ReservationTransportController::class, 'setMany'])->name('transport.set-many');

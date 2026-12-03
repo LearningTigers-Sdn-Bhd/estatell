@@ -6,12 +6,14 @@ use App\Enums\Locale;
 use App\Enums\TermsDocumentKind;
 use App\Models\Property;
 use App\Models\Reservation;
+use App\Models\ReservationConfirmationLetter;
 use App\Models\ReservationUnit;
 use App\Models\TermsDocument;
 use Illuminate\Support\Collection;
 
 /**
- * Finds the confirmation letter of a reservation: the letter document, its language and its latest version.
+ * Finds the confirmation letter of a reservation: the letter document, its language, and the booking's own edit or
+ * the latest version.
  * See docs/12-reservations/17-confirmation-letter.md#letter-resolution.
  */
 class ConfirmationLetterResolver
@@ -54,31 +56,55 @@ class ConfirmationLetterResolver
     }
 
     /**
+     * The template letter's languages and the languages the booking has its own edit in, together. The booking's edit
+     * wins over the template in its language.
+     *
      * @param  Collection<int, ReservationUnit>  $units  the live units
      */
     private function pick(Property $property, Reservation $reservation, Collection $units, ?Locale $requested, bool $withText = true): ResolvedLetter
     {
         $reservation->loadMissing('booker');
         $preferences = [$requested, $reservation->booker?->preferred_locale, $property->settings?->default_locale];
+        $edits = $reservation->confirmationLetters()->with('termsDocument')->get()
+            ->keyBy(fn (ReservationConfirmationLetter $edit): string => $edit->locale->value);
+        $template = null;
+        $published = [];
 
         foreach ($this->candidates($property, $units) as $document) {
-            $locales = $this->localesOf($document);
+            $published = $this->localesOf($document);
 
-            if ($locales === []) {
-                continue;
+            if ($published !== []) {
+                $template = $document;
+
+                break;
             }
-
-            $locale = $this->firstAvailable($locales, $preferences);
-
-            return new ResolvedLetter(
-                $units,
-                $locale,
-                $withText ? $document->versions()->forLocale($locale)->orderByDesc('version')->firstOrFail() : null,
-                [$locale, ...array_values(array_filter($locales, fn (Locale $other): bool => $other !== $locale))],
-            );
         }
 
-        return new ResolvedLetter($units, $requested ?? $preferences[1] ?? $preferences[2] ?? Locale::English, null, []);
+        $offered = array_values(array_filter(
+            Locale::cases(),
+            fn (Locale $locale): bool => in_array($locale, $published, true) || $edits->has($locale->value),
+        ));
+
+        if ($offered === []) {
+            return new ResolvedLetter($units, $requested ?? $preferences[1] ?? $preferences[2] ?? Locale::English, null, []);
+        }
+
+        $locale = $this->firstAvailable($offered, $preferences);
+        $edit = $edits->get($locale->value);
+        $body = match (true) {
+            ! $withText => null,
+            $edit !== null => $edit->body,
+            default => $template?->versions()->forLocale($locale)->orderByDesc('version')->first()?->body,
+        };
+
+        return new ResolvedLetter(
+            $units,
+            $locale,
+            $body,
+            [$locale, ...array_values(array_filter($offered, fn (Locale $other): bool => $other !== $locale))],
+            $edit,
+            $edit !== null ? $edit->termsDocument : $template,
+        );
     }
 
     /**

@@ -89,6 +89,17 @@ enum ConfirmationLetterBlock: string
     }
 
     /** A price block never prints for a company booking, whatever the Layout says: a negotiated rate never reaches the guest. */
+    /**
+     * The blocks a booking's Prices switch hides in its preview sheet. The rate plan is a name, not an amount, so it
+     * stays.
+     *
+     * @return list<self>
+     */
+    public static function switchedByPrices(): array
+    {
+        return [self::TotalPrice, self::DepositPaid, self::BalanceDue];
+    }
+
     public function isPrice(): bool
     {
         return in_array($this, [self::RatePlan, self::TotalPrice, self::DepositPaid, self::BalanceDue, self::PaymentDetails], true);

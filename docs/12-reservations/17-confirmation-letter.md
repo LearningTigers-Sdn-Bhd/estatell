@@ -219,10 +219,17 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 - The preview is `ConfirmationLetterPreview` filled with this booking. The server sends the booking box rows and the placeholder values. The browser fills the placeholders for display only.
 - **Print** opens the PDF in a new tab, and **Download PDF** downloads it. Both use the saved edits.
 - **Reset to template** asks inline in the footer ("Reset this language? Reset · Cancel"), not in an AlertDialog, because the sheet is already the one overlay. `ResetReservationConfirmationLetter` deletes the row for this language.
-- **Save as new letter**: a name field opens inline at the top of the fields column, with **Save** and **Cancel**. `SaveConfirmationLetterAsTemplate` runs `CreateTermsDocument` (kind `confirmation_letter`) and `PublishRegistrationTerms` with the text in this language, then points this booking's row at the new letter. The new letter is linked to no room type, so no other booking changes. A note links to Settings › Confirmation letter › Letters to link room types. Needs `settings.manage`; without it the button is hidden.
+- **Save as new letter**: a name field opens inline at the top of the fields column, with **Save** and **Cancel**. `SaveConfirmationLetterAsTemplate` runs `CreateTermsDocument` (kind `confirmation_letter`) and `PublishRegistrationTerms` with the text in this language, then points this booking's row at the new letter. Its other languages get the property type's template, as a new letter from the Letters tab does. The new letter is linked to no room type, so no other booking changes. A note links to Settings › Confirmation letter › Letters to link room types. Needs `settings.manage`; without it the button is hidden.
 - **Send to guest** goes next to Print when [email](#later) is built.
 
-The sheet gets its data from an optional prop on the reservation page (`confirmationLetter`, `Inertia::optional()`), read when the sheet opens and when the language changes.
+The sheet gets its data from an optional prop on the reservation page (`confirmationLetter`, `Inertia::optional()`, `ConfirmationLetterSheetData`), read when the sheet opens and when the language changes (`?letter_locale=`). `ConfirmationLetterSheet` builds it in the letter's language:
+
+- `body` is the raw text with placeholders, and `placeholderValues` fills it in the browser.
+- `bookingRows` and `footer` carry each row's `block`. They keep the rows the booking's switches hide (`ConfirmationLetterBuilder::for(…, withEditSwitches: false)`), so the preview shows and hides them as the switches move. `priceBlocks` names the rows the Prices switch hides (`ConfirmationLetterBlock::switchedByPrices()`).
+- `offersPricesSwitch` and `offersPaymentDetailsSwitch` are false when no such row would print (a company booking, or the Layout hides them).
+- `edited`, `sourceName` and `canSaveAsTemplate` (`settings.manage`).
+
+The text checks are `TermsRenderer::bodyErrors()`, shared with publishing a letter version.
 
 ## Route and entry
 

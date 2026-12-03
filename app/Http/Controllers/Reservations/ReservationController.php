@@ -8,6 +8,7 @@ use App\Data\Folio\RoutingRulesData;
 use App\Data\Keyport\UnitKeyCardsData;
 use App\Data\Payments\PaymentProofData;
 use App\Data\Property\CurrencyData;
+use App\Data\Reservations\ConfirmationLetterSheetData;
 use App\Data\Reservations\PaymentScheduleData;
 use App\Data\Reservations\ReservationActivityData;
 use App\Data\Reservations\ReservationAddOnData;
@@ -85,6 +86,7 @@ use App\Services\Reservations\AgentBill;
 use App\Services\Reservations\BookingSourceOptions;
 use App\Services\Reservations\BookingSummary;
 use App\Services\Reservations\ConfirmationLetterResolver;
+use App\Services\Reservations\ConfirmationLetterSheet;
 use App\Services\Reservations\MarketSegments;
 use App\Services\Reservations\ReservationActivityLog;
 use App\Services\Reservations\ReservationBoatSetup;
@@ -568,6 +570,12 @@ class ReservationController extends Controller
             'money' => $money,
             'bookingSummaryTitle' => $property->bookingSummarySetting->title->label(),
             'confirmationLetterLanguages' => $this->letterLanguages($property, $reservation, $overview['models']),
+            'confirmationLetter' => Inertia::optional(fn (): ?ConfirmationLetterSheetData => app(ConfirmationLetterSheet::class)->for(
+                $property,
+                $reservation,
+                Locale::tryFrom((string) request()->query('letter_locale')),
+                $user->can(PermissionEnum::SettingsManage->value),
+            )),
             'testBooking' => app(TestBookings::class)->isTest($reservation) ? BadgeData::fromPaymentMode(PaymentMode::Test) : null,
             'paymentSchedule' => PaymentScheduleData::forReservation($reservation),
             'agentBill' => $reservation->deposit_due_at === null ? null : app(AgentBill::class)->for($reservation),

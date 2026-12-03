@@ -14,8 +14,8 @@ final readonly class ConfirmationLetterDocument
 {
     /**
      * @param  list<string>  $recipient  the name, then the address lines; empty when the Recipient block is hidden
-     * @param  list<array{label: string, lines: list<string>}>  $bookingRows  the Your booking box, in Layout order
-     * @param  list<array{heading: string, lines: list<string>}>  $footer  the footer blocks, in Layout order
+     * @param  list<array{block: string, label: string, lines: list<string>}>  $bookingRows  the Your booking box, in Layout order
+     * @param  list<array{block: string, heading: string, lines: list<string>}>  $footer  the footer blocks, in Layout order
      */
     public function __construct(
         public string $title,

@@ -26,7 +26,7 @@ use Illuminate\Support\Carbon;
  * See docs/12-reservations/17-confirmation-letter.md.
  *
  * @phpstan-type Room array{name: string, guests: string, plan: ?string, inclusions: list<string>, dates: ?string}
- * @phpstan-type Facts array{recipient: list<string>, guestName: string, reference: string, arrival: CarbonImmutable, departure: CarbonImmutable, dayUse: ?string, rooms: list<Room>, externalReference: ?string, total: ?string, paid: ?string, balanceDue: ?string, showPrices: bool}
+ * @phpstan-type Facts array{recipient: list<string>, guestName: string, reference: string, arrival: CarbonImmutable, departure: CarbonImmutable, dayUse: ?string, rooms: list<Room>, externalReference: ?string, total: ?string, paid: ?string, balanceDue: ?string, showPrices: bool, hidden: list<ConfirmationLetterBlock>}
  */
 class ConfirmationLetterBuilder
 {
@@ -41,17 +41,49 @@ class ConfirmationLetterBuilder
         private BankAccountLines $bankAccountLines,
     ) {}
 
-    public function for(Property $property, Reservation $reservation, ResolvedLetter $letter): ConfirmationLetterDocument
+    /**
+     * The booking's letter. With `$withEditSwitches` off, the blocks that the booking's Prices and Payment details
+     * switches hide stay in, so the preview sheet can show and hide them as the switches move.
+     */
+    public function for(Property $property, Reservation $reservation, ResolvedLetter $letter, bool $withEditSwitches = true): ConfirmationLetterDocument
+    {
+        $facts = $this->facts($property, $reservation, $letter, withMoney: true);
+
+        if ($withEditSwitches && $letter->edit !== null) {
+            $facts['hidden'] = [
+                ...($letter->edit->show_prices ? [] : ConfirmationLetterBlock::switchedByPrices()),
+                ...($letter->edit->show_payment_details ? [] : [ConfirmationLetterBlock::PaymentDetails]),
+            ];
+        }
+
+        return $this->build($property, $letter->locale, $letter->body, $facts);
+    }
+
+    /**
+     * The placeholder values of the booking's letter, keyed by placeholder name, for the preview sheet: the browser
+     * fills the text as staff type. The labels follow the app locale, as in `for()`.
+     *
+     * @return array<string, string>
+     */
+    public function placeholderValues(Property $property, Reservation $reservation, ResolvedLetter $letter): array
+    {
+        return $this->values($property, $letter->locale, $this->facts($property, $reservation, $letter, withMoney: false));
+    }
+
+    /**
+     * @return Facts
+     */
+    private function facts(Property $property, Reservation $reservation, ResolvedLetter $letter, bool $withMoney): array
     {
         $reservation->loadMissing('booker');
         $units = $letter->units;
         $showPrices = $reservation->company_id === null;
-        $summary = $showPrices ? $this->bookingSummary->for($property, $reservation) : null;
+        $summary = $showPrices && $withMoney ? $this->bookingSummary->for($property, $reservation) : null;
         $arrival = CarbonImmutable::parse($units->min(fn (ReservationUnit $unit): string => $unit->arrival_date->toDateString()));
         $departure = CarbonImmutable::parse($units->max(fn (ReservationUnit $unit): string => $unit->departure_date->toDateString()));
         $booker = $reservation->booker;
 
-        return $this->build($property, $letter->locale, $letter->text?->body, [
+        return [
             'recipient' => $booker === null ? [] : [$booker->full_name, ...$this->guestBillTo->addressLines($booker)],
             'guestName' => $booker->full_name ?? '',
             'reference' => $reservation->reference,
@@ -64,7 +96,8 @@ class ConfirmationLetterBuilder
             'paid' => $summary?->paid,
             'balanceDue' => $summary?->balanceDue,
             'showPrices' => $showPrices,
-        ]);
+            'hidden' => [],
+        ];
     }
 
     /**
@@ -91,6 +124,7 @@ class ConfirmationLetterBuilder
             'paid' => '500.00',
             'balanceDue' => '1504.00',
             'showPrices' => true,
+            'hidden' => [],
         ]);
     }
 
@@ -103,7 +137,9 @@ class ConfirmationLetterBuilder
         $title = $property->confirmationLetterSetting->title;
         $visible = array_values($property->confirmationLetterBlocks
             ->sortBy('position')
-            ->filter(fn (ConfirmationLetterBlockSetting $row): bool => $row->visible && ($facts['showPrices'] || ! $row->block->isPrice()))
+            ->filter(fn (ConfirmationLetterBlockSetting $row): bool => $row->visible
+                && ($facts['showPrices'] || ! $row->block->isPrice())
+                && ! in_array($row->block, $facts['hidden'], true))
             ->map(fn (ConfirmationLetterBlockSetting $row): ConfirmationLetterBlock => $row->block)
             ->all());
         [$before, $after] = $this->text($property, $locale, $body ?? TermsPlaceholder::BookingDetails->token(), $facts);
@@ -130,13 +166,7 @@ class ConfirmationLetterBuilder
      */
     private function text(Property $property, Locale $locale, string $body, array $facts): array
     {
-        $values = $this->renderer->valuesFor($property) + [
-            TermsPlaceholder::GuestName->value => $facts['guestName'],
-            TermsPlaceholder::Reference->value => $facts['reference'],
-            TermsPlaceholder::ArrivalDate->value => $this->date($facts['arrival'], $locale, 'l, j F Y'),
-            TermsPlaceholder::DepartureDate->value => $this->date($facts['departure'], $locale, 'l, j F Y'),
-            TermsPlaceholder::Nights->value => (string) (int) $facts['arrival']->diffInDays($facts['departure']),
-        ];
+        $values = $this->values($property, $locale, $facts);
         $parts = preg_split(self::BOOKING_DETAILS_LINE, $body, 2) ?: [$body];
 
         return [
@@ -146,9 +176,24 @@ class ConfirmationLetterBuilder
     }
 
     /**
+     * @param  Facts  $facts
+     * @return array<string, string>
+     */
+    private function values(Property $property, Locale $locale, array $facts): array
+    {
+        return $this->renderer->valuesFor($property) + [
+            TermsPlaceholder::GuestName->value => $facts['guestName'],
+            TermsPlaceholder::Reference->value => $facts['reference'],
+            TermsPlaceholder::ArrivalDate->value => $this->date($facts['arrival'], $locale, 'l, j F Y'),
+            TermsPlaceholder::DepartureDate->value => $this->date($facts['departure'], $locale, 'l, j F Y'),
+            TermsPlaceholder::Nights->value => (string) (int) $facts['arrival']->diffInDays($facts['departure']),
+        ];
+    }
+
+    /**
      * @param  list<ConfirmationLetterBlock>  $visible
      * @param  Facts  $facts
-     * @return list<array{label: string, lines: list<string>}>
+     * @return list<array{block: string, label: string, lines: list<string>}>
      */
     private function bookingRows(Property $property, Locale $locale, array $visible, array $facts): array
     {
@@ -162,7 +207,7 @@ class ConfirmationLetterBuilder
                 continue;
             }
 
-            $rows = [...$rows, ...match ($block) {
+            $blockRows = match ($block) {
                 ConfirmationLetterBlock::StayDates => $this->stayRows($property, $locale, $facts, $shows(ConfirmationLetterBlock::CheckInOutTimes)),
                 ConfirmationLetterBlock::Rooms => [[__('Rooms'), array_map(fn (array $room): string => implode(' · ', array_filter([
                     $room['name'],
@@ -176,11 +221,15 @@ class ConfirmationLetterBuilder
                 ConfirmationLetterBlock::DepositPaid => [[__('Deposit paid'), [$money($facts['paid'])]]],
                 ConfirmationLetterBlock::BalanceDue => [[__('Balance due'), [$money($facts['balanceDue'])]]],
                 default => [],
-            }];
+            };
+
+            foreach ($blockRows as [$label, $lines]) {
+                $rows[] = ['block' => $block->value, 'label' => $label, 'lines' => array_values(array_filter($lines, filled(...)))];
+            }
         }
 
         return array_values(array_filter(
-            array_map(fn (array $row): array => ['label' => $row[0], 'lines' => array_values(array_filter($row[1], filled(...)))], $rows),
+            $rows,
             fn (array $row): bool => $row['lines'] !== [],
         ));
     }
@@ -209,7 +258,7 @@ class ConfirmationLetterBuilder
 
     /**
      * @param  list<ConfirmationLetterBlock>  $visible
-     * @return list<array{heading: string, lines: list<string>}>
+     * @return list<array{block: string, heading: string, lines: list<string>}>
      */
     private function footer(Property $property, Locale $locale, array $visible): array
     {
@@ -226,7 +275,7 @@ class ConfirmationLetterBuilder
             };
 
             if ($lines !== []) {
-                $footer[] = ['heading' => $block->label(), 'lines' => $lines];
+                $footer[] = ['block' => $block->value, 'heading' => $block->label(), 'lines' => $lines];
             }
         }
 

@@ -18,6 +18,9 @@ use Illuminate\Support\Str;
  */
 class TermsRenderer
 {
+    /** The most tick boxes one version can have. */
+    public const MAX_CHECKLIST_ITEMS = 10;
+
     private const PLACEHOLDER_PATTERN = '/\{\{\s*([a-z_]+)\s*\}\}/';
 
     private const ITEM_PATTERN = '/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]+(.+?)[ \t]*$/m';
@@ -155,6 +158,38 @@ class TermsRenderer
         $known = array_column(TermsPlaceholder::forKind($kind), 'value');
 
         return array_values(array_unique(array_diff($matches[1], $known)));
+    }
+
+    /**
+     * Why a text cannot be saved as a document of this kind: an unknown placeholder, tick boxes in a letter, a misplaced
+     * `{{booking_details}}` or too many tick boxes. Empty when it can. Publishing a version and editing one booking's
+     * letter both check this.
+     *
+     * @return list<string>
+     */
+    public function bodyErrors(string $body, TermsDocumentKind $kind): array
+    {
+        $errors = [];
+        $unknown = $this->unknownPlaceholders($body, $kind);
+        $items = $this->items($body);
+
+        if ($unknown !== []) {
+            $errors[] = __('Unknown placeholder: :names.', ['names' => implode(', ', array_map(fn (string $name): string => '{{'.$name.'}}', $unknown))]);
+        }
+
+        if (! $kind->allowsChecklistItems() && $items !== []) {
+            $errors[] = __('A letter has no tick boxes. Remove the lines that start with "- [ ]".');
+        }
+
+        if (! $this->placesBookingDetailsOnce($body)) {
+            $errors[] = __('Put {{booking_details}} on a line of its own, once at most.');
+        }
+
+        if (count($items) > self::MAX_CHECKLIST_ITEMS) {
+            $errors[] = __('A version can have at most :max checklist items.', ['max' => self::MAX_CHECKLIST_ITEMS]);
+        }
+
+        return $errors;
     }
 
     /**
