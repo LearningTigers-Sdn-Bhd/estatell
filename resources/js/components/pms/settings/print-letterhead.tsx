@@ -5,7 +5,7 @@ type Settings = App.Data.Property.PrintSettingsData;
 type Profile = App.Data.Property.PropertyProfileData;
 type Tax = App.Data.Property.PrintTaxData;
 
-/** The body size of the PDF in points. Every other size is a step from it, like `pdf/layout.blade.php`. */
+/** The body size of the PDF in points. Every other size is a step from it, close to `pdf/layout.blade.php`. */
 const bodyPoints: Record<App.Enums.PdfFontSize, number> = {
     small: 8,
     medium: 9,
@@ -41,7 +41,8 @@ export function printStyles(
         },
         title: {
             fontFamily: headingFamily,
-            fontSize: size(7),
+            // The PDF title is 7 pt above the body, too big for the narrow rail.
+            fontSize: size(4),
             lineHeight: 1.2,
         },
     };

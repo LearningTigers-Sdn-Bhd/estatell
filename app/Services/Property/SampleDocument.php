@@ -16,7 +16,7 @@ use Brick\Money\Currency;
 use Carbon\CarbonImmutable;
 
 /**
- * The sample lines of the sample PDFs on the Booking summary and Invoices pages. They go through the same line grouper
+ * The sample lines of the sample PDFs on the Booking summary and Invoices pages, and the values their browser previews (and the confirmation letter preview) draw. The lines go through the same line grouper
  * as the real documents, so the switches change the sample the way they change a real document.
  */
 class SampleDocument

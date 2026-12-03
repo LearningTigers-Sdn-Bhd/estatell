@@ -189,6 +189,7 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 - The rows sit under three section rows: Above the letter (Recipient), Your booking, and After the letter (Cancellation policy, Payment details). A block moves only inside its section (`ConfirmationLetterSection`).
 - A block that adds to another block's line has a `parent()`: Check-in and check-out times on Stay dates, and Main guest, Rate plan and Inclusions on Rooms. It shows indented under its parent with no arrows, and moves with it.
 - Every change saves by itself 300 ms after the last click (`use-auto-save`). One `PUT /settings/confirmation-letter` sends the title, every block's visibility and the order. `SaveConfirmationLetterLayout` refuses, without writing, a hidden Stay dates, a block out of its section, or a child away from its parent. A CHECK in the database also keeps Stay dates visible.
+- The Layout preview (`ConfirmationLetterSample`) places and styles the parts like the PDF, in the Print design fonts and sizes, without the logo. Change it together with `pdf/confirmation-letter.blade.php`.
 - The Letters tab is the terms documents list and editor with `kind = confirmation_letter`: the same table, **New letter** dialog, language tabs, Publish in the Save bar, Version history and Delete. The editor preview draws the booking details with sample data where `{{booking_details}}` is.
 - The room type form shows a **Confirmation letter** Select only when a second letter document exists, like its Terms document Select.
 

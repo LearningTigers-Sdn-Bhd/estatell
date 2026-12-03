@@ -19,8 +19,8 @@ type Props = {
 };
 
 /**
- * The confirmation letter as it prints, drawn in the browser so it follows every change. Used with sample data in
- * Settings and with the booking's own data in its preview sheet.
+ * The confirmation letter as it prints, drawn in the browser so it follows every change. Used in the preview sheet of a
+ * booking; Settings draws its own sample.
  */
 export function ConfirmationLetterPreview({
     title,
