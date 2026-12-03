@@ -1,3 +1,4 @@
+import { formatDate } from '@/components/pms/date-text';
 import { Fragment } from 'react';
 import { MoneyText } from '@/components/pms/money-text';
 import {
@@ -31,10 +32,12 @@ export function StatementUnitCard({
                     >
                         <p className="text-sm text-muted-foreground tabular-nums">
                             <time dateTime={line.ownedFrom}>
-                                {line.ownedFrom}
+                                {formatDate(line.ownedFrom)}
                             </time>
                             {' – '}
-                            <time dateTime={line.ownedTo}>{line.ownedTo}</time>
+                            <time dateTime={line.ownedTo}>
+                                {formatDate(line.ownedTo)}
+                            </time>
                             {' · '}
                             {line.nights}{' '}
                             {line.nights === 1 ? 'night' : 'nights'} booked

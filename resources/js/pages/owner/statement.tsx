@@ -12,8 +12,10 @@ type Props = {
     ownerProperty: App.Data.UnitOwners.OwnerSwitcherData;
 };
 
-const issueDate = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
+const issueDate = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
     timeZone: 'UTC',
 });
 
