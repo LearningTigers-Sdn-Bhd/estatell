@@ -33,25 +33,31 @@ export function ConfirmationLetterSample({
                 return [
                     [
                         'Arrival',
-                        `Sat 12 Oct 2026${shows('check_in_out_times') ? ', from 15:00' : ''}`,
+                        `Monday, 12 October 2026${shows('check_in_out_times') ? ', from 15:00' : ''}`,
                     ],
                     [
                         'Departure',
-                        `Tue 15 Oct 2026${shows('check_in_out_times') ? ', by 12:00' : ''} · 3 nights`,
+                        `Thursday, 15 October 2026${shows('check_in_out_times') ? ', by 12:00' : ''}`,
                     ],
+                    ['Length of stay', '3 nights'],
                 ];
             case 'rooms':
                 return [
                     [
                         'Rooms',
-                        [
-                            'Deluxe King · 2 adults',
-                            shows('rate_plan') && 'Bed and breakfast',
-                            shows('inclusions') && 'Breakfast included',
-                        ]
-                            .filter(Boolean)
-                            .join(' · '),
+                        `Deluxe King, 2 adults${shows('main_guest') ? ' (Tan Wei Ming)' : ''}`,
                     ],
+                    ...(shows('rate_plan')
+                        ? [
+                              ['Rate plan', 'Bed and breakfast'] as [
+                                  string,
+                                  string,
+                              ],
+                          ]
+                        : []),
+                    ...(shows('inclusions')
+                        ? [['Included', 'Breakfast'] as [string, string]]
+                        : []),
                 ];
             case 'external_reference':
                 return [['Your ref', 'BK-559812']];
@@ -74,7 +80,7 @@ export function ConfirmationLetterSample({
         <ConfirmationLetterPreview
             title={title}
             reference="WA1-0142"
-            date="2 Oct 2026"
+            date="2 October 2026"
             propertyName={propertyName}
             recipient={
                 shows('recipient')

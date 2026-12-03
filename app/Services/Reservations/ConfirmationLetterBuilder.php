@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
  * `BookingSummary`, so the letter and the booking summary agree. It writes nothing.
  * See docs/12-reservations/17-confirmation-letter.md.
  *
- * @phpstan-type Room array{name: string, guests: string, plan: ?string, inclusions: list<string>, dates: ?string}
+ * @phpstan-type Room array{name: string, guests: string, mainGuest: ?string, plan: string, inclusions: list<string>, dates: ?string}
  * @phpstan-type Facts array{recipient: list<string>, guestName: string, reference: string, arrival: CarbonImmutable, departure: CarbonImmutable, dayUse: ?string, rooms: list<Room>, externalReference: ?string, total: ?string, paid: ?string, balanceDue: ?string, showPrices: bool, hidden: list<ConfirmationLetterBlock>}
  */
 class ConfirmationLetterBuilder
@@ -42,8 +42,8 @@ class ConfirmationLetterBuilder
     ) {}
 
     /**
-     * The booking's letter. With `$withEditSwitches` off, the blocks that the booking's Prices and Payment details
-     * switches hide stay in, so the preview sheet can show and hide them as the switches move.
+     * The booking's letter. With `$withEditSwitches` off, the blocks that the booking's switches hide stay
+     * in, so the preview sheet can show and hide them as the switches move.
      */
     public function for(Property $property, Reservation $reservation, ResolvedLetter $letter, bool $withEditSwitches = true): ConfirmationLetterDocument
     {
@@ -51,7 +51,9 @@ class ConfirmationLetterBuilder
 
         if ($withEditSwitches && $letter->edit !== null) {
             $facts['hidden'] = [
+                ...($letter->edit->show_recipient ? [] : [ConfirmationLetterBlock::Recipient]),
                 ...($letter->edit->show_prices ? [] : ConfirmationLetterBlock::switchedByPrices()),
+                ...($letter->edit->show_cancellation_policy ? [] : [ConfirmationLetterBlock::CancellationPolicy]),
                 ...($letter->edit->show_payment_details ? [] : [ConfirmationLetterBlock::PaymentDetails]),
             ];
         }
@@ -89,7 +91,7 @@ class ConfirmationLetterBuilder
             'reference' => $reservation->reference,
             'arrival' => $arrival,
             'departure' => $departure,
-            'dayUse' => $this->stayLabel->forUnits($units),
+            'dayUse' => $this->withoutDots($this->stayLabel->forUnits($units)),
             'rooms' => array_values($units->map(fn (ReservationUnit $unit): array => $this->room($unit, $arrival, $departure))->all()),
             'externalReference' => trim((string) $reservation->external_reference) ?: null,
             'total' => $summary?->total(),
@@ -118,7 +120,7 @@ class ConfirmationLetterBuilder
             'arrival' => $arrival,
             'departure' => $arrival->addDays(3),
             'dayUse' => null,
-            'rooms' => [['name' => 'Deluxe King', 'guests' => trans_choice(':count adult|:count adults', 2), 'plan' => 'Bed and breakfast', 'inclusions' => ['Breakfast'], 'dates' => null]],
+            'rooms' => [['name' => 'Deluxe King', 'guests' => trans_choice(':count adult|:count adults', 2), 'mainGuest' => 'Tan Wei Ming', 'plan' => 'Bed and breakfast', 'inclusions' => ['Breakfast'], 'dates' => null]],
             'externalReference' => 'BK-559812',
             'total' => '2004.00',
             'paid' => '500.00',
@@ -209,22 +211,16 @@ class ConfirmationLetterBuilder
 
             $blockRows = match ($block) {
                 ConfirmationLetterBlock::StayDates => $this->stayRows($property, $locale, $facts, $shows(ConfirmationLetterBlock::CheckInOutTimes)),
-                ConfirmationLetterBlock::Rooms => [[__('Rooms'), array_map(fn (array $room): string => implode(' · ', array_filter([
-                    $room['name'],
-                    $room['guests'],
-                    $shows(ConfirmationLetterBlock::RatePlan) ? $room['plan'] : null,
-                    $shows(ConfirmationLetterBlock::Inclusions) && $room['inclusions'] !== [] ? __(':items included', ['items' => implode(', ', $room['inclusions'])]) : null,
-                    $room['dates'],
-                ], filled(...))), $facts['rooms'])]],
-                ConfirmationLetterBlock::ExternalReference => [[__('Your ref'), [$facts['externalReference']]]],
-                ConfirmationLetterBlock::TotalPrice => [[__('Total'), [$money($facts['total'])]]],
-                ConfirmationLetterBlock::DepositPaid => [[__('Deposit paid'), [$money($facts['paid'])]]],
-                ConfirmationLetterBlock::BalanceDue => [[__('Balance due'), [$money($facts['balanceDue'])]]],
+                ConfirmationLetterBlock::Rooms => $this->roomRows($visible, $facts['rooms']),
+                ConfirmationLetterBlock::ExternalReference => [[$block, __('Your ref'), [$facts['externalReference']]]],
+                ConfirmationLetterBlock::TotalPrice => [[$block, __('Total'), [$money($facts['total'])]]],
+                ConfirmationLetterBlock::DepositPaid => [[$block, __('Deposit paid'), [$money($facts['paid'])]]],
+                ConfirmationLetterBlock::BalanceDue => [[$block, __('Balance due'), [$money($facts['balanceDue'])]]],
                 default => [],
             };
 
-            foreach ($blockRows as [$label, $lines]) {
-                $rows[] = ['block' => $block->value, 'label' => $label, 'lines' => array_values(array_filter($lines, filled(...)))];
+            foreach ($blockRows as [$rowBlock, $label, $lines]) {
+                $rows[] = ['block' => $rowBlock->value, 'label' => $label, 'lines' => array_values(array_filter($lines, filled(...)))];
             }
         }
 
@@ -236,23 +232,60 @@ class ConfirmationLetterBuilder
 
     /**
      * @param  Facts  $facts
-     * @return list<array{0: string, 1: list<string|null>}>
+     * @return list<array{0: ConfirmationLetterBlock, 1: string, 2: list<string|null>}>
      */
     private function stayRows(Property $property, Locale $locale, array $facts, bool $withTimes): array
     {
         $settings = $property->settings;
-        $arrival = $this->date($facts['arrival'], $locale, 'D j M Y');
+        $block = ConfirmationLetterBlock::StayDates;
+        $arrival = $this->date($facts['arrival'], $locale, 'l, j F Y');
 
         if ($facts['dayUse'] !== null) {
-            return [[__('Date'), [$arrival.' · '.$facts['dayUse']]]];
+            return [
+                [$block, __('Date'), [$arrival]],
+                [$block, __('Length of stay'), [$facts['dayUse']]],
+            ];
         }
 
         $nights = trans_choice(':count night|:count nights', (int) $facts['arrival']->diffInDays($facts['departure']));
-        $departure = $this->date($facts['departure'], $locale, 'D j M Y');
+        $departure = $this->date($facts['departure'], $locale, 'l, j F Y');
 
         return [
-            [__('Arrival'), [$withTimes ? __(':date, from :time', ['date' => $arrival, 'time' => Carbon::parse($settings->check_in_time)->format('H:i')]) : $arrival]],
-            [__('Departure'), [($withTimes ? __(':date, by :time', ['date' => $departure, 'time' => Carbon::parse($settings->check_out_time)->format('H:i')]) : $departure).' · '.$nights]],
+            [$block, __('Arrival'), [$withTimes ? __(':date, from :time', ['date' => $arrival, 'time' => Carbon::parse($settings->check_in_time)->format('H:i')]) : $arrival]],
+            [$block, __('Departure'), [$withTimes ? __(':date, by :time', ['date' => $departure, 'time' => Carbon::parse($settings->check_out_time)->format('H:i')]) : $departure]],
+            [$block, __('Length of stay'), [$nights]],
+        ];
+    }
+
+    /**
+     * One line per room, then the rate plan and what it includes. A fact that differs between the rooms goes on the
+     * room lines instead.
+     *
+     * @param  list<ConfirmationLetterBlock>  $visible
+     * @param  list<Room>  $rooms
+     * @return list<array{0: ConfirmationLetterBlock, 1: string, 2: list<string|null>}>
+     */
+    private function roomRows(array $visible, array $rooms): array
+    {
+        $shows = fn (ConfirmationLetterBlock $block): bool => in_array($block, $visible, true);
+        $included = fn (array $room): string => implode(', ', $room['inclusions']);
+        $withPlan = $shows(ConfirmationLetterBlock::RatePlan);
+        $withInclusions = $shows(ConfirmationLetterBlock::Inclusions);
+        $samePlan = count(array_unique(array_column($rooms, 'plan'))) === 1;
+        $sameInclusions = count(array_unique(array_map($included, $rooms))) === 1;
+
+        $lines = array_map(fn (array $room): string => implode(', ', array_filter([
+            $room['name'],
+            $room['guests'].($shows(ConfirmationLetterBlock::MainGuest) && filled($room['mainGuest']) ? " ({$room['mainGuest']})" : ''),
+            $withPlan && ! $samePlan ? $room['plan'] : null,
+            $withInclusions && ! $sameInclusions && $room['inclusions'] !== [] ? __(':items included', ['items' => $included($room)]) : null,
+            $room['dates'],
+        ], filled(...))), $rooms);
+
+        return [
+            [ConfirmationLetterBlock::Rooms, __('Rooms'), $lines],
+            ...($withPlan && $samePlan ? [[ConfirmationLetterBlock::RatePlan, __('Rate plan'), [$rooms[0]['plan']]]] : []),
+            ...($withInclusions && $sameInclusions ? [[ConfirmationLetterBlock::Inclusions, __('Included'), [$included($rooms[0])]]] : []),
         ];
     }
 
@@ -268,7 +301,7 @@ class ConfirmationLetterBuilder
             $lines = match ($block) {
                 ConfirmationLetterBlock::CancellationPolicy => $this->cancellationPolicyTexts->for($property, $locale),
                 ConfirmationLetterBlock::PaymentDetails => [
-                    ...$this->bankAccountLines->for($property),
+                    ...$this->bankAccountLines->for($property, ', '),
                     ...(filled($property->printSetting?->bank_details) ? [(string) $property->printSetting->bank_details] : []),
                 ],
                 default => [],
@@ -288,18 +321,24 @@ class ConfirmationLetterBuilder
     private function room(ReservationUnit $unit, CarbonImmutable $arrival, CarbonImmutable $departure): array
     {
         $counts = trans_choice(':count adult|:count adults', $unit->adults).($unit->children > 0 ? ', '.trans_choice(':count child|:count children', $unit->children) : '');
-        $primary = $unit->guests->firstWhere('is_primary', true)?->guest?->full_name;
         $ownDates = ! ($unit->arrival_date->isSameDay($arrival) && $unit->departure_date->isSameDay($departure));
 
         return [
             'name' => $unit->roomType->name,
-            'guests' => implode(', ', array_filter([$primary, $counts], filled(...))),
+            'guests' => $counts,
+            'mainGuest' => $unit->guests->firstWhere('is_primary', true)?->guest?->full_name,
             'plan' => $this->stayLabel->planForUnit($unit),
             'inclusions' => array_values($unit->ratePlan->inclusions->sortBy('position')
                 ->map(fn (RatePlanInclusion $inclusion): string => $inclusion->chargeItem->name)
                 ->unique()->values()->all()),
             'dates' => $ownDates ? DateRange::long(CarbonImmutable::parse($unit->arrival_date->toDateString()), CarbonImmutable::parse($unit->departure_date->toDateString())) : null,
         ];
+    }
+
+    /** The shared labels separate with a middle dot, which is too informal for a letter. */
+    private function withoutDots(?string $label): ?string
+    {
+        return $label === null ? null : str_replace(' · ', ', ', $label);
     }
 
     private function date(CarbonImmutable $date, Locale $locale, string $format): string

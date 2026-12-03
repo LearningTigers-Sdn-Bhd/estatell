@@ -27,7 +27,7 @@ It is not the [booking summary](08-booking-summary.md). The booking summary is a
 ┌──────────────────────────────────────────────────────────────────────┐
 │ [LOGO] Sandbay Resort                        Booking confirmation    │
 │ Lot 12, Jalan Pantai, Kota Kinabalu          WA1-0142                │
-│                                              2 Dec 2026              │
+│                                              2 December 2026         │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Tan Wei Ming                                                         │
 │ 12 Jalan Bunga, 88000 Kota Kinabalu, Malaysia                        │
@@ -35,13 +35,17 @@ It is not the [booking summary](08-booking-summary.md). The booking summary is a
 │ Dear Tan Wei Ming,                                  ← letter text    │
 │ Thank you for choosing Sandbay Resort. We are pleased to confirm     │
 │ your stay.                                                           │
-│ ┌ Your booking ─────────────────────────────────────────────────┐    │
-│ │ Arrival   Sat 12 Oct 2026, from 15:00                         │    │
-│ │ Departure Tue 15 Oct 2026, by 12:00 · 3 nights                │    │
-│ │ Rooms     Deluxe King · 2 adults · Breakfast included         │    │
-│ │           Deluxe Twin · 2 adults · Breakfast included         │    │
-│ │ Total     MYR 2,004.00   Deposit paid  MYR 500.00             │    │
-│ └───────────────────────────────────────────────────────────────┘    │
+│                                                                      │
+│ Your booking                                                         │
+│ Arrival        : Monday, 12 October 2026, from 15:00                 │
+│ Departure      : Thursday, 15 October 2026, by 12:00                 │
+│ Length of stay : 3 nights                                            │
+│ Rooms          : Deluxe King, 2 adults (Tan Wei Ming)                │
+│                  Deluxe Twin, 2 adults (Lee Mei Ling)                │
+│ Included       : Breakfast                                           │
+│ Total          : MYR 2,004.00                                        │
+│ Deposit paid   : MYR 500.00                                          │
+│                                                                      │
 │ Our boat leaves the jetty at 14:00. Please arrive by 13:30.          │
 │ We look forward to welcoming you.                   ← letter text    │
 │ Front Office Team                                                    │
@@ -49,38 +53,39 @@ It is not the [booking summary](08-booking-summary.md). The booking summary is a
 │ Cancellation policy                                                  │
 │ Free cancellation until 2 days before arrival. …                     │
 │ Payment details                                                      │
-│ Maybank · Sandbay Resort Sdn Bhd · 5141 2233 4455                    │
+│ Maybank, Sandbay Resort Sdn Bhd, 5141 2233 4455                      │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Header**: the letterhead. Its right slot holds the title (Layout tab), the reservation `reference` and today's date in the property time zone.
 - **Recipient**: the booker's name and address (`guests.address_line1` … `country_code`). Empty lines never print.
-- **Letter text**: the reservation's edited text when it has one in this language, else the published letter version, placeholders filled. The `{{booking_details}}` line marks where the **Your booking** box goes. Without that line, the box prints after the text.
-- **Your booking**: the visible blocks, in the Layout tab order.
+- **Letter text**: the reservation's edited text when it has one in this language, else the published letter version, placeholders filled. The `{{booking_details}}` line marks where the **Your booking** details go. Without that line, they print after the text.
+- **Your booking**: the visible blocks, in the Layout tab order, as plain "label : value" lines. No border and no table. The letter uses no middle dots, because they are too informal: bank accounts and the day use length use commas here (`BankAccountLines::for($property, ', ')`). The booking summary and the invoices keep their dots.
 - **Footer blocks**: the cancellation policy and the payment details, when visible.
-- **Without a published letter**: the Your booking box prints alone.
+- **Without a published letter**: the Your booking details print alone.
 
 ## Blocks
 
 `ConfirmationLetterBlock` (enum), with `label()`, `defaultVisible()` and `isLocked()`.
 
-| Block              | Prints                                                                                  | Default | Locked |
-| ------------------ | --------------------------------------------------------------------------------------- | ------- | ------ |
-| Recipient          | The booker's name and address                                                           | Shown   | –      |
-| StayDates          | Arrival and departure with weekday, and the nights                                      | Shown   | Shown  |
-| CheckInOutTimes    | "from 15:00" and "by 12:00" after the dates (`property_settings.check_in_time` / out)   | Shown   | –      |
-| Rooms              | One line per live unit: room type, guest count, primary guest                           | Shown   | –      |
-| RatePlan           | The rate plan name on each room line                                                    | Hidden  | –      |
-| Inclusions         | The rate plan's inclusions by charge item name on each room line ("Breakfast included") | Shown   | –      |
-| ExternalReference  | "Your ref" with `external_reference`, when set                                          | Shown   | –      |
-| TotalPrice         | The booking summary Total                                                               | Shown   | –      |
-| DepositPaid        | Payments so far, net of refunds                                                         | Shown   | –      |
-| BalanceDue         | The booking summary Balance due                                                         | Hidden  | –      |
-| CancellationPolicy | The `CANCEL` and `NO_SHOW` policy texts in the letter's language                        | Shown   | –      |
-| PaymentDetails     | The bank accounts and the Payment notes text                                            | Hidden  | –      |
+| Block              | Prints                                                                                                                                        | Default | Locked |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------ |
+| Recipient          | The booker's name and address                                                                                                                 | Shown   | –      |
+| StayDates          | Arrival and departure with the weekday, and Length of stay (the nights, or the day use length) on its own line                                | Shown   | Shown  |
+| CheckInOutTimes    | "from 15:00" and "by 12:00" after the dates (`property_settings.check_in_time` / out)                                                         | Shown   | –      |
+| Rooms              | One line per live unit: room type, guest count, and its dates when they differ from the booking's                                             | Shown   | –      |
+| MainGuest          | The unit's primary guest in brackets after the guest count                                                                                    | Shown   | –      |
+| RatePlan           | "Rate plan" on its own line when every unit has the same one, else on each room line                                                          | Hidden  | –      |
+| Inclusions         | "Included" with the rate plan's charge item names on its own line when every unit has the same, else on each room line ("Breakfast included") | Shown   | –      |
+| ExternalReference  | "Your ref" with `external_reference`, when set                                                                                                | Shown   | –      |
+| TotalPrice         | The booking summary Total                                                                                                                     | Shown   | –      |
+| DepositPaid        | Payments so far, net of refunds                                                                                                               | Shown   | –      |
+| BalanceDue         | The booking summary Balance due                                                                                                               | Hidden  | –      |
+| CancellationPolicy | The `CANCEL` and `NO_SHOW` policy texts in the letter's language                                                                              | Shown   | –      |
+| PaymentDetails     | The bank accounts and the Payment notes text                                                                                                  | Hidden  | –      |
 
 - The figures come from `BookingSummary::for()`, so the letter, the booking summary and the reservation page cannot disagree. Deposit paid is its `paid`.
-- A child block (CheckInOutTimes, RatePlan, Inclusions) adds to its parent's line, so it prints only when the parent does.
+- A child block (CheckInOutTimes, MainGuest, RatePlan, Inclusions) prints with its parent, right after it, and only when the parent does.
 - **Prices are hidden for a company booking**: a reservation with a `company_id` prints no RatePlan, TotalPrice, DepositPaid, BalanceDue or PaymentDetails, whatever the Layout says. This is the [registration card rule](../16-registration/01-card-fields.md#booking-summary): a negotiated rate never reaches the guest.
 - Cancelled and NoShow units are left out. A reservation with no live unit has no letter (see [Route and entry](#route-and-entry)).
 - Empty values never print.
@@ -93,7 +98,7 @@ confirmation_letter_settings   one row per property
   title              ConfirmationLetterTitle, default booking_confirmation
   timestamps
 
-confirmation_letter_blocks     one row per block per property, always all 12
+confirmation_letter_blocks     one row per block per property, always all 13
   id, property_id, block (ConfirmationLetterBlock), visible (bool), position
   unique (property_id, block)
 
@@ -104,7 +109,9 @@ reservation_confirmation_letters   staff edits for one booking, one row per lang
   locale                 Locale
   terms_document_id      nullable FK to terms_documents, null on delete: the letter the text came from
   body                   text, the letter text with placeholders
+  show_recipient         bool, default true
   show_prices            bool, default true
+  show_cancellation_policy  bool, default true
   show_payment_details   bool, default true
   updated_by             FK to users
   timestamps
@@ -112,10 +119,10 @@ reservation_confirmation_letters   staff edits for one booking, one row per lang
 ```
 
 - A row exists only after the first edit. **Reset to template** deletes it.
-- `show_prices` hides TotalPrice, DepositPaid and BalanceDue for this booking. `show_payment_details` hides PaymentDetails. Neither can show a block that the Layout hides, and a company booking still prints no price.
+- `show_prices` hides TotalPrice, DepositPaid and BalanceDue for this booking. `show_recipient`, `show_cancellation_policy` and `show_payment_details` hide their own block. No switch can show a block that the Layout hides, and a company booking still prints no price.
 
 - `ConfirmationLetterTitle`: BookingConfirmation ("Booking confirmation"), ConfirmationLetter ("Confirmation letter"), ReservationConfirmation ("Reservation confirmation").
-- `SeedConfirmationLetterLayout` creates the settings row and the 12 block rows, and adds a missing block at the end. `SeedConfirmationLetter` runs it, then creates the "Standard" letter document from the property type's preset. A back-fill migration runs it for existing properties. `PropertyFactory` runs only the layout seeder in tests.
+- `SeedConfirmationLetterLayout` creates the settings row and the 13 block rows, and adds a missing block at the end. `SeedConfirmationLetter` runs it, then creates the "Standard" letter document from the property type's preset. A back-fill migration runs it for existing properties. A second one adds MainGuest right after Rooms. `PropertyFactory` runs only the layout seeder in tests.
 - The letter documents and versions live in `terms_documents` and `registration_card_terms` with `kind = confirmation_letter`. See [Kinds](../16-registration/02-terms-documents-and-presets.md#kinds).
 
 ## Letter resolution
@@ -133,14 +140,14 @@ The block labels ("Arrival", "Your booking") print in the same locale. `Confirma
 
 Letters use the terms placeholders plus their own. `TermsPlaceholder::forKind()` returns the allowed set, and the Form Request rejects any other.
 
-| Placeholder           | Source                                          |
-| --------------------- | ----------------------------------------------- |
-| `{{guest_name}}`      | The booker's full name                          |
-| `{{reference}}`       | `reservations.reference`                        |
-| `{{arrival_date}}`    | Earliest arrival, long date in the locale       |
-| `{{departure_date}}`  | Latest departure, long date in the locale       |
-| `{{nights}}`          | Nights between them                             |
-| `{{booking_details}}` | Not text: marks where the Your booking box goes |
+| Placeholder           | Source                                       |
+| --------------------- | -------------------------------------------- |
+| `{{guest_name}}`      | The booker's full name                       |
+| `{{reference}}`       | `reservations.reference`                     |
+| `{{arrival_date}}`    | Earliest arrival, long date in the locale    |
+| `{{departure_date}}`  | Latest departure, long date in the locale    |
+| `{{nights}}`          | Nights between them                          |
+| `{{booking_details}}` | Not text: marks where the booking details go |
 
 `{{property_name}}`, `{{check_in_time}}` and `{{check_out_time}}` work as in terms. A letter has no tick-box items: the Form Request rejects `- [ ]` lines.
 
@@ -165,23 +172,24 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 ```
 ┌ Layout ──────────────────────────────────────┬ Preview (rail) ──────────┐
 │ Title  (●) Booking confirmation  ( ) …       │ Booking confirmation     │
-│                                              │ WA1-0142 · 2 Dec 2026    │
+│                                              │ WA1-0142                 │
 │ Visibility │ Block                 │ Order   │ Tan Wei Ming             │
 │ ●          │ Recipient             │ ↑ ↓     │ Dear Tan Wei Ming, …     │
-│ ● (locked) │ Stay dates            │ ↑ ↓     │ ┌ Your booking ───────┐  │
-│ ●          │ Check-in/out times    │ ↑ ↓     │ │ Arrival  Sat 12 Oct │  │
-│ ●          │ Rooms                 │ ↑ ↓     │ │ Rooms    Deluxe King│  │
-│ ○          │ Rate plan             │ ↑ ↓     │ └─────────────────────┘  │
+│ ● (locked) │ Stay dates            │ ↑ ↓     │ Your booking             │
+│ ●          │   Check-in/out times  │         │ Arrival : Monday, 12 Oct…│
+│ ●          │ Rooms                 │ ↑ ↓     │ Rooms   : Deluxe King, … │
+│ ●          │   Main guest          │         │                          │
+│ ○          │   Rate plan           │         │                          │
 │ …                                            │ [Open sample PDF ↗]      │
 └──────────────────────────────────────────────┴──────────────────────────┘
 ```
 
 - The title is three radio cards (`ChoiceCards`), as on Booking summary › General.
 - The table follows the registration card Layout table: Visibility switch first, then the block name, then up and down arrows. A locked block shows its switch disabled with the reason. A price block says "Hidden for company bookings" in its description.
-- The rows sit under three section rows: Above the letter (Recipient), Your booking box, and After the letter (Cancellation policy, Payment details). A block moves only inside its section (`ConfirmationLetterSection`).
-- A block that adds to another block's line has a `parent()`: Check-in and check-out times on Stay dates, and Rate plan and Inclusions on Rooms. It shows indented under its parent with no arrows, and moves with it.
+- The rows sit under three section rows: Above the letter (Recipient), Your booking, and After the letter (Cancellation policy, Payment details). A block moves only inside its section (`ConfirmationLetterSection`).
+- A block that adds to another block's line has a `parent()`: Check-in and check-out times on Stay dates, and Main guest, Rate plan and Inclusions on Rooms. It shows indented under its parent with no arrows, and moves with it.
 - Every change saves by itself 300 ms after the last click (`use-auto-save`). One `PUT /settings/confirmation-letter` sends the title, every block's visibility and the order. `SaveConfirmationLetterLayout` refuses, without writing, a hidden Stay dates, a block out of its section, or a child away from its parent. A CHECK in the database also keeps Stay dates visible.
-- The Letters tab is the terms documents list and editor with `kind = confirmation_letter`: the same table, **New letter** dialog, language tabs, Publish in the Save bar, Version history and Delete. The editor preview draws the Your booking box with sample data where `{{booking_details}}` is.
+- The Letters tab is the terms documents list and editor with `kind = confirmation_letter`: the same table, **New letter** dialog, language tabs, Publish in the Save bar, Version history and Delete. The editor preview draws the booking details with sample data where `{{booking_details}}` is.
 - The room type form shows a **Confirmation letter** Select only when a second letter document exists, like its Terms document Select.
 
 ## Preview sheet
@@ -195,17 +203,14 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 │ Language               │  ┌───────────────────────────────────────────┐  │
 │ [English            ▾] │  │ [LOGO] Sandbay Resort  Booking confirmation│ │
 │                        │  │ Tan Wei Ming                              │  │
-│ Letter text            │  │ Dear Tan Wei Ming,                        │  │
-│ ┌────────────────────┐ │  │ Thank you for choosing …                  │  │
-│ │Dear {{guest_name}},│ │  │ ┌ Your booking ─────────────────────────┐ │  │
-│ │Thank you for …     │ │  │ │ Arrival   Sat 12 Oct 2026, from 15:00 │ │  │
-│ │{{booking_details}} │ │  │ │ Total     MYR 2,004.00                │ │  │
-│ └────────────────────┘ │  │ └───────────────────────────────────────┘ │  │
-│ From: Standard letter  │  │ We look forward to welcoming you.         │  │
-│                        │  └───────────────────────────────────────────┘  │
-│ Show                   │                                                 │
-│ [●] Prices             │                                                 │
-│ [●] Payment details    │                                                 │
+│ ( Text )  ( Show )     │  │ Dear Tan Wei Ming,                        │  │
+│ Letter text            │  │ Thank you for choosing …                  │  │
+│ ┌────────────────────┐ │  │ Your booking                              │  │
+│ │Dear {{guest_name}},│ │  │ Arrival : Monday, 12 October 2026, …      │  │
+│ │Thank you for …     │ │  │ Total   : MYR 2,004.00                    │  │
+│ │{{booking_details}} │ │  │                                           │  │
+│ └────────────────────┘ │  │ We look forward to welcoming you.         │  │
+│ From: Standard letter  │  └───────────────────────────────────────────┘  │
 ├────────────────────────┴─────────────────────────────────────────────────┤
 │ Reset to template   Save as new letter          [Download PDF]  [Print]  │
 └──────────────────────────────────────────────────────────────────────────┘
@@ -213,12 +218,13 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 
 - **Language**: the letter's languages, the resolved one first. It replaces the language submenu. Changing it loads that language's text.
 - **Letter text**: the editor field of the Letters tab, with the same placeholders and checks: an unknown placeholder or a `- [ ]` line is refused. It starts from the published version in that language. "From: Standard letter" names the letter the text came from.
-- **Show**: Prices and Payment details. Hidden for a company booking, which never prints prices. A switch for a block the Layout hides is left out.
+- **Text** and **Show** are pill tabs (icon and label) under the language, so each gets the full height. The sheet opens on Text. A red mark on Text says the text was refused, so it shows from the Show tab too.
+- **Show** has one switch per part, grouped by where it prints: Above the letter (Recipient), Your booking (Prices), After the letter (Cancellation policy, Payment details). They are for this booking and language only, and can only hide. A part the Layout hides, or that has nothing to print, has no switch. Without any switch, there are no tabs. A company booking has no Prices or Payment details switch.
 - Dates, rooms and money are read-only. They come from `BookingSummary::for()`, as in the PDF.
 - Every change saves by itself after the last keystroke (`use-auto-save` with `keepLocal`), through `SaveReservationConfirmationLetter`. A refused save shows the reason under the field and keeps the text. The server copy never replaces the text while staff type.
 - Closing the sheet or changing the language saves a waiting change first. If the server refused it, the footer asks inline before it is lost ("Discard · Keep editing").
 - Without `reservations.manage` the sheet is read-only (`canEdit` is false): the language, the preview, **Download PDF** and **Print** only.
-- The preview is `ConfirmationLetterPreview` filled with this booking. The server sends the booking box rows and the placeholder values. The browser fills the placeholders for display only.
+- The preview is `ConfirmationLetterPreview` filled with this booking. The server sends the booking rows and the placeholder values. The browser fills the placeholders for display only.
 - **Print** opens the PDF in a new tab, and **Download PDF** downloads it. Both use the saved edits, so they wait for the last save and stay off while a change is refused.
 - **Reset to template** asks inline in the footer ("Reset this language? Reset · Cancel"), not in an AlertDialog, because the sheet is already the one overlay. `ResetReservationConfirmationLetter` deletes the row for this language.
 - **Save as new letter**: a name field opens inline at the top of the fields column, with **Save** and **Cancel**. `SaveConfirmationLetterAsTemplate` runs `CreateTermsDocument` (kind `confirmation_letter`) and `PublishRegistrationTerms` with the text in this language, then points this booking's row at the new letter. Its other languages get the property type's template, as a new letter from the Letters tab does. The new letter is linked to no room type, so no other booking changes. A note links to Settings › Confirmation letter › Letters to link room types. The button is off until this language has a saved edit. Needs `settings.manage`; without it the button is hidden.
@@ -228,7 +234,7 @@ The sheet gets its data from an optional prop on the reservation page (`confirma
 
 - `body` is the raw text with placeholders, and `placeholderValues` fills it in the browser.
 - `bookingRows` and `footer` carry each row's `block`. They keep the rows the booking's switches hide (`ConfirmationLetterBuilder::for(…, withEditSwitches: false)`), so the preview shows and hides them as the switches move. `priceBlocks` names the rows the Prices switch hides (`ConfirmationLetterBlock::switchedByPrices()`).
-- `offersPricesSwitch` and `offersPaymentDetailsSwitch` are false when no such row would print (a company booking, or the Layout hides them).
+- `offersRecipientSwitch`, `offersPricesSwitch`, `offersCancellationPolicySwitch` and `offersPaymentDetailsSwitch` are false when no such part would print (a company booking, or the Layout hides it).
 - `edited`, `sourceName`, `bookingHeading`, `canEdit` (`reservations.manage`) and `canSaveAsTemplate` (also `settings.manage`).
 
 The text checks are `TermsRenderer::bodyErrors()`, shared with publishing a letter version.
@@ -249,9 +255,11 @@ The text checks are `TermsRenderer::bodyErrors()`, shared with publishing a lett
 - The blocks follow the Layout order and visibility; StayDates cannot be hidden.
 - A company reservation prints no price block even when they are visible.
 - Resolution: a shared room type letter wins; mixed room types fall back to the default; the locale falls back as listed.
-- `{{booking_details}}` places the box; without it the box follows the text. An unknown placeholder or a `- [ ]` line is refused on publish.
+- A rate plan, inclusion or date that differs between the rooms goes on the room lines. Main guest off leaves the name out. No line has a middle dot.
+- The back-fill puts Main guest right after Rooms.
+- `{{booking_details}}` places the booking details; without it they follow the text. An unknown placeholder or a `- [ ]` line is refused on publish.
 - A reservation of another property is a 404. A user without `reservations.view` is a 403.
-- Edits: saving creates one row per language and updates it after; the PDF prints the edited text and honours both switches; Reset deletes the row and the PDF prints the template again; a company booking prints no price even with Prices on.
+- Edits: saving creates one row per language and updates it after; the PDF prints the edited text and honours the four switches; Reset deletes the row and the PDF prints the template again; a company booking prints no price even with Prices on.
 - Save as new letter creates a published letter in that language, linked to no room type; other bookings print as before; it needs `settings.manage`.
 - A user without `reservations.manage` gets `canEdit` false in the sheet data.
 - Edit routes refuse a reservation of another property (404) and a user without `reservations.manage` (403).

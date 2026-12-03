@@ -2,24 +2,34 @@ type Sheet = App.Data.Reservations.ConfirmationLetterSheetData;
 
 export type LetterEdit = {
     body: string;
+    showRecipient: boolean;
     showPrices: boolean;
+    showCancellationPolicy: boolean;
     showPaymentDetails: boolean;
 };
 
-const paymentDetails: App.Enums.ConfirmationLetterBlock = 'payment_details';
-
-/** The booking rows and footer blocks the letter prints while the two switches are as given. */
+/** The recipient, booking rows and footer blocks the letter prints while the switches are as given. */
 export function shownLetterBlocks(
-    sheet: Pick<Sheet, 'bookingRows' | 'footer' | 'priceBlocks'>,
-    edit: Pick<LetterEdit, 'showPrices' | 'showPaymentDetails'>,
-): Pick<Sheet, 'bookingRows' | 'footer'> {
+    sheet: Pick<Sheet, 'recipient' | 'bookingRows' | 'footer' | 'priceBlocks'>,
+    edit: Omit<LetterEdit, 'body'>,
+): Pick<Sheet, 'recipient' | 'bookingRows' | 'footer'> {
+    const footerSwitches: Partial<
+        Record<App.Enums.ConfirmationLetterBlock, boolean>
+    > = {
+        cancellation_policy: edit.showCancellationPolicy,
+        payment_details: edit.showPaymentDetails,
+    };
+
     return {
+        recipient: edit.showRecipient ? sheet.recipient : [],
         bookingRows: sheet.bookingRows.filter(
             (row) => edit.showPrices || !sheet.priceBlocks.includes(row.block),
         ),
         footer: sheet.footer.filter(
             (block) =>
-                edit.showPaymentDetails || block.block !== paymentDetails,
+                footerSwitches[
+                    block.block as App.Enums.ConfirmationLetterBlock
+                ] ?? true,
         ),
     };
 }

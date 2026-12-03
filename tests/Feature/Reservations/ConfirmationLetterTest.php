@@ -7,6 +7,8 @@ use App\Enums\SystemTransactionCode;
 use App\Models\ChargeItem;
 use App\Models\Company;
 use App\Models\Guest;
+use App\Models\PropertyBankAccount;
+use App\Models\RatePlan;
 use App\Models\RatePlanInclusion;
 use App\Models\Reservation;
 use App\Models\RoomRevenuePolicy;
@@ -39,10 +41,12 @@ test('the letter prints the default blocks in order with the booking summary mon
     expect($document->title)->toBe('Booking confirmation')
         ->and($document->fileName)->toBe('booking-confirmation-'.$setup['reservation']->reference.'.pdf')
         ->and($document->recipient)->toBe(['Tan Wei Ming', '12 Jalan Bunga', 'Malaysia'])
-        ->and(array_keys(clRows($document)))->toBe(['Arrival', 'Departure', 'Rooms', 'Your ref', 'Total', 'Deposit paid'])
-        ->and(clRows($document)['Arrival'])->toBe(['Sat 10 Oct 2026, from 15:00'])
-        ->and(clRows($document)['Departure'])->toBe(['Tue 13 Oct 2026, by 12:00 · 3 nights'])
-        ->and(clRows($document)['Rooms'][0])->toBe($unit->roomType->name.' · Lee Mei Ling, '.trans_choice(':count adult|:count adults', $unit->adults).' · Breakfast included')
+        ->and(array_keys(clRows($document)))->toBe(['Arrival', 'Departure', 'Length of stay', 'Rooms', 'Included', 'Your ref', 'Total', 'Deposit paid'])
+        ->and(clRows($document)['Arrival'])->toBe(['Saturday, 10 October 2026, from 15:00'])
+        ->and(clRows($document)['Departure'])->toBe(['Tuesday, 13 October 2026, by 12:00'])
+        ->and(clRows($document)['Length of stay'])->toBe(['3 nights'])
+        ->and(clRows($document)['Rooms'])->toBe([$unit->roomType->name.', '.trans_choice(':count adult|:count adults', $unit->adults).' (Lee Mei Ling)'])
+        ->and(clRows($document)['Included'])->toBe(['Breakfast'])
         ->and(clRows($document)['Total'])->toBe(['MYR '.number_format((float) $summary->total(), 2)])
         ->and(clRows($document)['Deposit paid'])->toBe(['MYR 50.00'])
         ->and($document->textBefore)->toContain('Tan Wei Ming');
@@ -63,14 +67,56 @@ test('the Layout order and visibility decide the booking rows and the footer', f
 
     $document = clDocument($setup);
 
-    expect(array_keys(clRows($document)))->toBe(['Rooms', 'Deposit paid', 'Balance due', 'Arrival', 'Departure'])
-        ->and(clRows($document)['Arrival'])->toBe(['Sat 10 Oct 2026'])
-        ->and(clRows($document)['Rooms'][0])->toContain(' · '.$setup['reservation']->units()->first()->ratePlan->name)
+    expect(array_keys(clRows($document)))->toBe(['Rooms', 'Rate plan', 'Deposit paid', 'Balance due', 'Arrival', 'Departure', 'Length of stay'])
+        ->and(clRows($document)['Arrival'])->toBe(['Saturday, 10 October 2026'])
+        ->and(clRows($document)['Rate plan'])->toBe([$setup['reservation']->units()->first()->ratePlan->name])
         ->and($document->recipient)->toBe([])
         ->and($document->footer)->toBe([
             ['block' => 'payment_details', 'heading' => 'Payment details', 'lines' => ['Pay by transfer.']],
             ['block' => 'cancellation_policy', 'heading' => 'Cancellation policy', 'lines' => ['Free until 2 days before.']],
         ]);
+});
+
+test('rooms with different plans, inclusions or dates say so on their own lines', function () {
+    $setup = clSetup();
+    $first = clUnit($setup['reservation'], 2);
+    $second = clUnit($setup['reservation'], 3);
+    $second->forceFill(['rate_plan_id' => RatePlan::factory()->for($setup['property'])->create(['name' => 'Half board'])->id])->save();
+    $inclusion = ChargeItem::factory()->create(['property_id' => $setup['property']->id, 'name' => 'Dinner']);
+    RatePlanInclusion::factory()->create(['rate_plan_id' => $second->rate_plan_id, 'charge_item_id' => $inclusion->id]);
+    $setup['property']->confirmationLetterBlocks()->where('block', 'rate_plan')->update(['visible' => true]);
+
+    $rows = clRows(clDocument($setup));
+
+    expect($rows)->not->toHaveKey('Rate plan')
+        ->not->toHaveKey('Included')
+        ->and($rows['Rooms'][0])->toContain(', '.$first->ratePlan->name.', ')
+        ->and($rows['Rooms'][1])->toEndWith(', Half board, Dinner included')
+        ->and(json_encode($rows, JSON_UNESCAPED_UNICODE))->not->toContain('·');
+});
+
+test('Main guest off leaves the name out, and hidden Rooms hide the blocks under it', function () {
+    $setup = clSetup();
+    $unit = clUnit($setup['reservation'], 1);
+    (new UnitGuest)->forceFill(['reservation_unit_id' => $unit->id, 'guest_id' => Guest::factory()->create(['property_id' => $unit->property_id, 'full_name' => 'Lee Mei Ling'])->id, 'is_primary' => true])->save();
+    $blocks = $setup['property']->confirmationLetterBlocks();
+    (clone $blocks)->update(['visible' => true]);
+    (clone $blocks)->where('block', 'main_guest')->update(['visible' => false]);
+
+    expect(clRows(clDocument($setup))['Rooms'][0])->not->toContain('Lee Mei Ling');
+
+    (clone $blocks)->where('block', 'rooms')->update(['visible' => false]);
+
+    expect(array_keys(clRows(clDocument($setup))))->not->toContain('Rooms', 'Rate plan', 'Included');
+});
+
+test('the bank accounts print without dots', function () {
+    $setup = clSetup();
+    clUnit($setup['reservation'], 1);
+    PropertyBankAccount::factory()->create(['property_id' => $setup['property']->id, 'bank_name' => 'Maybank', 'account_name' => 'Sand Bay', 'account_number' => '5123', 'swift_code' => null]);
+    $setup['property']->confirmationLetterBlocks()->where('block', 'payment_details')->update(['visible' => true]);
+
+    expect(collect(clDocument($setup)->footer)->firstWhere('block', 'payment_details')['lines'])->toContain('Maybank, Sand Bay, 5123');
 });
 
 test('a company booking prints no price block even when the Layout shows them', function () {
@@ -82,7 +128,7 @@ test('a company booking prints no price block even when the Layout shows them', 
 
     $document = clDocument($setup);
 
-    expect(array_keys(clRows($document)))->toBe(['Arrival', 'Departure', 'Rooms'])
+    expect(array_keys(clRows($document)))->toBe(['Arrival', 'Departure', 'Length of stay', 'Rooms'])
         ->and(clRows($document)['Rooms'][0])->not->toContain($setup['reservation']->units()->first()->ratePlan->name)
         ->and($document->footer)->toBe([]);
 });

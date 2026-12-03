@@ -38,7 +38,7 @@ class ConfirmationLetterSettingsController extends Controller
                 ->get()
                 ->map(fn (ConfirmationLetterBlockSetting $row): ConfirmationLetterBlockData => ConfirmationLetterBlockData::fromModel($row)),
             'propertyName' => $property->name,
-            'bankAccounts' => $bankAccountLines->for($property),
+            'bankAccounts' => $bankAccountLines->for($property, ', '),
             'paymentNotes' => $property->printSetting->bank_details,
         ]);
     }

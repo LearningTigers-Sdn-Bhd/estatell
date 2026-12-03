@@ -6126,9 +6126,13 @@ lines: string[],
 }[],
 edited: boolean,
 sourceName: string | null,
+showRecipient: boolean,
 showPrices: boolean,
+showCancellationPolicy: boolean,
 showPaymentDetails: boolean,
+offersRecipientSwitch: boolean,
 offersPricesSwitch: boolean,
+offersCancellationPolicySwitch: boolean,
 offersPaymentDetailsSwitch: boolean,
 priceBlocks: string[],
 canEdit: boolean,
@@ -7537,7 +7541,7 @@ export type CompanyType = 'corporate' | 'travel_agent' | 'government';
 export type CompanyUserStatus = 'pending' | 'active' | 'revoked';
 export type ConciergeEInvoiceState = 'after_check_out' | 'unavailable' | 'window_closed' | 'in_summary' | 'open' | 'processing' | 'valid';
 export type ConciergeStep = 'identity' | 'card' | 'payment' | 'check_in' | 'key' | 'home' | 'checked_out' | 'not_open' | 'hold_expired' | 'desk';
-export type ConfirmationLetterBlock = 'recipient' | 'stay_dates' | 'check_in_out_times' | 'rooms' | 'rate_plan' | 'inclusions' | 'external_reference' | 'total_price' | 'deposit_paid' | 'balance_due' | 'cancellation_policy' | 'payment_details';
+export type ConfirmationLetterBlock = 'recipient' | 'stay_dates' | 'check_in_out_times' | 'rooms' | 'main_guest' | 'rate_plan' | 'inclusions' | 'external_reference' | 'total_price' | 'deposit_paid' | 'balance_due' | 'cancellation_policy' | 'payment_details';
 export type ConfirmationLetterSection = 'recipient' | 'booking' | 'footer';
 export type ConfirmationLetterTitle = 'booking_confirmation' | 'confirmation_letter' | 'reservation_confirmation';
 export type ContactEnquiryStatus = 'new' | 'contacted' | 'closed';

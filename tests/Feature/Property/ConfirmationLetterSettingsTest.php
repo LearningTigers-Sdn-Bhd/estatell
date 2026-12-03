@@ -30,7 +30,7 @@ function letterLayoutPayload(Property $property, array $visible = [], ?array $or
     ];
 }
 
-test('new properties get the letter title and all twelve blocks in their default order and visibility', function () {
+test('new properties get the letter title and all thirteen blocks in their default order and visibility', function () {
     [, $property] = printingProperty();
     $rows = $property->confirmationLetterBlocks()->orderBy('position')->get();
 
@@ -49,10 +49,24 @@ test('seeding the layout again keeps the saved rows and adds a missing block at 
 
     $rows = $property->confirmationLetterBlocks()->orderBy('position')->get();
 
-    expect($rows)->toHaveCount(12)
+    expect($rows)->toHaveCount(13)
         ->and($rows->last()->block)->toBe(ConfirmationLetterBlock::PaymentDetails)
         ->and($rows->firstWhere('block', ConfirmationLetterBlock::Rooms)->visible)->toBeFalse()
         ->and($property->confirmationLetterSetting()->count())->toBe(1);
+});
+
+test('the back-fill puts Main guest right after Rooms, shown, and keeps the saved order', function () {
+    [, $property] = printingProperty();
+    $order = fn (): array => $property->confirmationLetterBlocks()->orderBy('position')->get()->map(fn ($row): string => $row->block->value)->all();
+    $before = $order();
+    $property->confirmationLetterBlocks()->where('block', 'main_guest')->delete();
+    $migration = require database_path('migrations/2026_12_03_090000_add_main_guest_to_confirmation_letter_blocks.php');
+
+    $migration->up();
+    $migration->up();
+
+    expect($order())->toBe($before)
+        ->and($property->confirmationLetterBlocks()->where('block', 'main_guest')->sole()->visible)->toBeTrue();
 });
 
 test('the database refuses a hidden Stay dates block', function () {
@@ -70,18 +84,18 @@ test('the layout tab sends the title, the blocks in order and the sidebar item',
             ->component('settings/confirmation-letter/layout')
             ->where('title', 'booking_confirmation')
             ->has('titles', 3)
-            ->has('blocks', 12)
+            ->has('blocks', 13)
             ->where('blocks.1.block', 'stay_dates')
             ->where('blocks.1.locked', true)
             ->where('blocks.2.parent', 'stay_dates')
-            ->where('blocks.7.price', true)
+            ->where('blocks.8.price', true)
             ->where('navigation.contexts.3.groups.4.items.3.title', 'Confirmation letter')
             ->where('navigation.contexts.3.groups.4.items.3.active', true));
 });
 
 test('saving stores the title, the visibilities and the order, and logs only a real change', function () {
     [$owner, $property] = printingProperty();
-    $order = ['recipient', 'rooms', 'rate_plan', 'inclusions', 'stay_dates', 'check_in_out_times', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'payment_details', 'cancellation_policy'];
+    $order = ['recipient', 'rooms', 'main_guest', 'rate_plan', 'inclusions', 'stay_dates', 'check_in_out_times', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'payment_details', 'cancellation_policy'];
 
     $this->actingAs($owner)
         ->put(printSettingsUrl($property, 'confirmation-letter'), letterLayoutPayload($property, ['balance_due' => true, 'recipient' => false], $order, 'reservation_confirmation'))
@@ -114,8 +128,8 @@ test('saving refuses a hidden Stay dates, a block out of its section and a block
         ->and(Activity::query()->where('event', 'confirmation_letter_layout.updated')->count())->toBe(0);
 })->with([
     'stay dates hidden' => [['stay_dates' => false], null],
-    'footer block in the box' => [[], ['recipient', 'cancellation_policy', 'stay_dates', 'check_in_out_times', 'rooms', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'payment_details']],
-    'times away from the dates' => [[], ['recipient', 'stay_dates', 'rooms', 'check_in_out_times', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'cancellation_policy', 'payment_details']],
+    'footer block in the box' => [[], ['recipient', 'cancellation_policy', 'stay_dates', 'check_in_out_times', 'rooms', 'main_guest', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'payment_details']],
+    'times away from the dates' => [[], ['recipient', 'stay_dates', 'rooms', 'check_in_out_times', 'main_guest', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'cancellation_policy', 'payment_details']],
 ]);
 
 test('saving needs every block once', function () {

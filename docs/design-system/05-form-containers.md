@@ -63,7 +63,7 @@ One Dialog exception: the [check-out Dialog](../18-front-desk/01-check-in-and-ch
 ```
 
 - About 75% of the window wide (`w-3/4`, no `max-w`), the widest Sheet. The page behind stays visible on the left.
-- From 1024 px: two columns, the fields (about 360 px) and the preview on a muted panel. Each column scrolls by itself. Below 1024 px: **Edit** and **Preview** tabs. Under 768 px it is full screen, like every Sheet.
+- From 1024 px: two columns, the fields (360 px, and 440 px from 1280 px) and the preview on a muted panel. Each column scrolls by itself. Below 1024 px: **Edit** and **Preview** tabs. Under 768 px it is full screen, like every Sheet.
 - Slots: `title`, `description`, `form`, `preview`, `footer` and `footerStart` (a secondary action such as Reset or Void, at the start). `saving` shows the auto-save status, `loading` shows skeletons while the document's optional prop loads, and `errors.form` shows above the fields. The page owns the data, the saves and the footer buttons.
 - The preview is the browser preview of the document (the same component as its settings page) filled with the real data. It follows every change at once. The PDF is made only when the user prints.
 - Fields save by themselves (`use-auto-save`), so there is no Save button and no discard confirm. The header shows "Saving…" and then "Changes save automatically."

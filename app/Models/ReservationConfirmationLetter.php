@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Staff edits to one booking's confirmation letter in one language: the text and two switches. It prints instead of
+ * Staff edits to one booking's confirmation letter in one language: the text and four switches. It prints instead of
  * the letter template until it is reset. See docs/12-reservations/17-confirmation-letter.md#data-model.
  *
  * @property int $id
@@ -20,7 +20,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property Locale $locale
  * @property int|null $terms_document_id the letter the text came from
  * @property string $body
+ * @property bool $show_recipient
  * @property bool $show_prices
+ * @property bool $show_cancellation_policy
  * @property bool $show_payment_details
  * @property int|null $updated_by
  * @property CarbonImmutable|null $created_at
@@ -28,7 +30,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read Reservation $reservation
  * @property-read TermsDocument|null $termsDocument
  */
-#[Fillable(['property_id', 'reservation_id', 'locale', 'terms_document_id', 'body', 'show_prices', 'show_payment_details', 'updated_by'])]
+#[Fillable(['property_id', 'reservation_id', 'locale', 'terms_document_id', 'body', 'show_recipient', 'show_prices', 'show_cancellation_policy', 'show_payment_details', 'updated_by'])]
 class ReservationConfirmationLetter extends Model
 {
     /** @use HasFactory<ReservationConfirmationLetterFactory> */
@@ -39,7 +41,9 @@ class ReservationConfirmationLetter extends Model
     {
         return [
             'locale' => Locale::class,
+            'show_recipient' => 'boolean',
             'show_prices' => 'boolean',
+            'show_cancellation_policy' => 'boolean',
             'show_payment_details' => 'boolean',
         ];
     }

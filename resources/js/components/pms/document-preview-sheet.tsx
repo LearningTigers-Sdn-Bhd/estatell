@@ -92,7 +92,7 @@ export function DocumentPreviewSheet({
                 <div className="flex min-h-0 flex-1">
                     <div
                         className={cn(
-                            'min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:flex lg:w-90 lg:flex-none lg:border-r',
+                            'min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:flex lg:w-90 lg:flex-none lg:border-r xl:w-110',
                             view === 'edit' ? 'flex' : 'hidden',
                         )}
                     >

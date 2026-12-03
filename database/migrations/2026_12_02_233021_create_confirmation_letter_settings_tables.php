@@ -35,7 +35,7 @@ return new class extends Migration
             $table->unique(['property_id', 'block']);
         });
 
-        DB::statement("ALTER TABLE confirmation_letter_blocks ADD CONSTRAINT confirmation_letter_blocks_block_check CHECK (block IN ('recipient', 'stay_dates', 'check_in_out_times', 'rooms', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'cancellation_policy', 'payment_details'))");
+        DB::statement("ALTER TABLE confirmation_letter_blocks ADD CONSTRAINT confirmation_letter_blocks_block_check CHECK (block IN ('recipient', 'stay_dates', 'check_in_out_times', 'rooms', 'main_guest', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'cancellation_policy', 'payment_details'))");
         DB::statement("ALTER TABLE confirmation_letter_blocks ADD CONSTRAINT confirmation_letter_blocks_stay_dates_visible_check CHECK (block <> 'stay_dates' OR visible)");
 
         Property::query()->orderBy('id')->each(

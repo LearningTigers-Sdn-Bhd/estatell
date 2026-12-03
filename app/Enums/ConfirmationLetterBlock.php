@@ -4,7 +4,7 @@ namespace App\Enums;
 
 /**
  * A block the confirmation letter can print. A block with a parent adds to its parent's line ("from 15:00" after the
- * dates, the rate plan on each room line), so it follows its parent and has no order of its own.
+ * dates, the main guest on each room line, the rate plan after the rooms), so it follows its parent and has no order of its own.
  * See docs/12-reservations/17-confirmation-letter.md#blocks.
  */
 enum ConfirmationLetterBlock: string
@@ -13,6 +13,7 @@ enum ConfirmationLetterBlock: string
     case StayDates = 'stay_dates';
     case CheckInOutTimes = 'check_in_out_times';
     case Rooms = 'rooms';
+    case MainGuest = 'main_guest';
     case RatePlan = 'rate_plan';
     case Inclusions = 'inclusions';
     case ExternalReference = 'external_reference';
@@ -29,6 +30,7 @@ enum ConfirmationLetterBlock: string
             self::StayDates => __('Stay dates'),
             self::CheckInOutTimes => __('Check-in and check-out times'),
             self::Rooms => __('Rooms'),
+            self::MainGuest => __('Main guest'),
             self::RatePlan => __('Rate plan'),
             self::Inclusions => __('Inclusions'),
             self::ExternalReference => __('Your reference'),
@@ -44,11 +46,12 @@ enum ConfirmationLetterBlock: string
     {
         return match ($this) {
             self::Recipient => __("The booker's name and address."),
-            self::StayDates => __('Arrival and departure with the weekday, and the nights.'),
+            self::StayDates => __('Arrival and departure with the weekday, and the length of stay.'),
             self::CheckInOutTimes => __('"from 15:00" and "by 12:00" after the dates.'),
-            self::Rooms => __('One line per room: room type, guests and the main guest.'),
-            self::RatePlan => __('The rate plan name on each room line.'),
-            self::Inclusions => __('What the rate includes on each room line, such as breakfast.'),
+            self::Rooms => __('One line per room: room type and number of guests.'),
+            self::MainGuest => __('The main guest of each room, in brackets after the guests.'),
+            self::RatePlan => __('The rate plan name, once when every room has the same one.'),
+            self::Inclusions => __('What the rate includes, such as breakfast, once when every room has the same.'),
             self::ExternalReference => __("The booking channel's or agent's reference, when set."),
             self::TotalPrice => __('The booking total.'),
             self::DepositPaid => __('Payments so far, less refunds.'),
@@ -72,7 +75,7 @@ enum ConfirmationLetterBlock: string
     {
         return match ($this) {
             self::CheckInOutTimes => self::StayDates,
-            self::RatePlan, self::Inclusions => self::Rooms,
+            self::MainGuest, self::RatePlan, self::Inclusions => self::Rooms,
             default => null,
         };
     }
@@ -88,7 +91,6 @@ enum ConfirmationLetterBlock: string
         return $this === self::StayDates;
     }
 
-    /** A price block never prints for a company booking, whatever the Layout says: a negotiated rate never reaches the guest. */
     /**
      * The blocks a booking's Prices switch hides in its preview sheet. The rate plan is a name, not an amount, so it
      * stays.
@@ -100,6 +102,7 @@ enum ConfirmationLetterBlock: string
         return [self::TotalPrice, self::DepositPaid, self::BalanceDue];
     }
 
+    /** A price block never prints for a company booking, whatever the Layout says: a negotiated rate never reaches the guest. */
     public function isPrice(): bool
     {
         return in_array($this, [self::RatePlan, self::TotalPrice, self::DepositPaid, self::BalanceDue, self::PaymentDetails], true);

@@ -1,5 +1,11 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { ArrowUpRight, Download, Printer } from 'lucide-react';
+import {
+    ArrowUpRight,
+    Download,
+    FileText,
+    Printer,
+    SlidersHorizontal,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConfirmationLetterPreview } from '@/components/pms/confirmation-letter-preview';
@@ -22,6 +28,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useAutoSave } from '@/hooks/use-auto-save';
 import { confirmationLetter } from '@/routes/reservations';
@@ -31,6 +38,8 @@ import { letters } from '@/routes/settings/confirmation-letter';
 
 type Reservation = App.Data.Reservations.ReservationData;
 type Letter = App.Data.Reservations.ConfirmationLetterSheetData;
+
+type Tab = 'text' | 'show';
 
 type Props = {
     open: boolean;
@@ -153,9 +162,60 @@ function SaveAsLetterForm({
 
 const toEdit = (letter?: Letter | null): LetterEdit => ({
     body: letter?.body ?? '',
+    showRecipient: letter?.showRecipient ?? true,
     showPrices: letter?.showPrices ?? true,
+    showCancellationPolicy: letter?.showCancellationPolicy ?? true,
     showPaymentDetails: letter?.showPaymentDetails ?? true,
 });
+
+/** The switches this booking's letter offers, in the order the parts print. A part the Layout hides has none. */
+const offeredSwitches = (letter: Letter) =>
+    [
+        {
+            legend: 'Above the letter',
+            switches: [
+                {
+                    name: 'showRecipient' as const,
+                    offered: letter.offersRecipientSwitch,
+                    label: 'Recipient',
+                    description: "The booker's name and address.",
+                },
+            ],
+        },
+        {
+            legend: 'Your booking',
+            switches: [
+                {
+                    name: 'showPrices' as const,
+                    offered: letter.offersPricesSwitch,
+                    label: 'Prices',
+                    description: 'The total, the deposit and the balance.',
+                },
+            ],
+        },
+        {
+            legend: 'After the letter',
+            switches: [
+                {
+                    name: 'showCancellationPolicy' as const,
+                    offered: letter.offersCancellationPolicySwitch,
+                    label: 'Cancellation policy',
+                    description: 'The cancellation and no-show policy texts.',
+                },
+                {
+                    name: 'showPaymentDetails' as const,
+                    offered: letter.offersPaymentDetailsSwitch,
+                    label: 'Payment details',
+                    description: 'The bank accounts and payment notes.',
+                },
+            ],
+        },
+    ]
+        .map((group) => ({
+            ...group,
+            switches: group.switches.filter((item) => item.offered),
+        }))
+        .filter((group) => group.switches.length > 0);
 
 function LetterSheet({
     open,
@@ -171,6 +231,7 @@ function LetterSheet({
     const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
     const [edited, setEdited] = useState(false);
     const [savedAsLetter, setSavedAsLetter] = useState(false);
+    const [tab, setTab] = useState<Tab>('text');
     const [naming, setNaming] = useState(false);
     const [resetting, setResetting] = useState(false);
     // What to do once the user agrees to lose a change the server refused.
@@ -182,7 +243,9 @@ function LetterSheet({
             data: {
                 locale: letter?.locale,
                 body: value.body,
+                show_recipient: value.showRecipient,
                 show_prices: value.showPrices,
+                show_cancellation_policy: value.showCancellationPolicy,
                 show_payment_details: value.showPaymentDetails,
             },
         }),
@@ -283,6 +346,7 @@ function LetterSheet({
         );
     }
 
+    const switchGroups = offeredSwitches(letter);
     const shown = shownLetterBlocks(letter, form.value);
     const unsaved = loading || form.pending || form.refused;
     const pdf = confirmationLetter.url(
@@ -398,64 +462,92 @@ function LetterSheet({
                         />
                     </Field>
                     {letter.canEdit && (
-                        <Field>
-                            <FieldLabel htmlFor="letter-body">
-                                Letter text
-                            </FieldLabel>
-                            <Textarea
-                                id="letter-body"
-                                className="field-sizing-fixed h-96 resize-y overflow-y-auto font-mono"
-                                value={form.value.body}
-                                onChange={(event) =>
-                                    change(
-                                        { body: event.target.value },
-                                        TYPING_DELAY,
-                                    )
-                                }
-                                aria-invalid={!!errors.body}
-                            />
-                            <FieldError>{errors.body}</FieldError>
-                            <FieldDescription>
-                                {letter.sourceName &&
-                                    `From: ${letter.sourceName}. `}
-                                Placeholders:{' '}
-                                {Object.keys(letter.placeholderValues)
-                                    .map((name) => `{{${name}}}`)
-                                    .join(', ')}
-                                . Put {'{{booking_details}}'} on a line of its
-                                own where the booking box goes.
-                            </FieldDescription>
-                        </Field>
+                        <Tabs
+                            value={switchGroups.length > 0 ? tab : 'text'}
+                            onValueChange={(next) => setTab(next as Tab)}
+                            className="flex-auto gap-4"
+                        >
+                            {switchGroups.length > 0 && (
+                                <TabsList className="w-full">
+                                    <TabsTrigger value="text">
+                                        <FileText data-icon="inline-start" />
+                                        Text
+                                        {errors.body && (
+                                            <span className="size-2 rounded-full bg-destructive">
+                                                <span className="sr-only">
+                                                    Has an error
+                                                </span>
+                                            </span>
+                                        )}
+                                    </TabsTrigger>
+                                    <TabsTrigger value="show">
+                                        <SlidersHorizontal data-icon="inline-start" />
+                                        Show
+                                    </TabsTrigger>
+                                </TabsList>
+                            )}
+                            <TabsContent
+                                value="text"
+                                keepMounted
+                                className="flex flex-auto flex-col"
+                            >
+                                <Field className="flex-auto">
+                                    <FieldLabel htmlFor="letter-body">
+                                        Letter text
+                                    </FieldLabel>
+                                    <Textarea
+                                        id="letter-body"
+                                        className="field-sizing-fixed min-h-80 flex-auto resize-none overflow-y-auto font-mono"
+                                        value={form.value.body}
+                                        onChange={(event) =>
+                                            change(
+                                                { body: event.target.value },
+                                                TYPING_DELAY,
+                                            )
+                                        }
+                                        aria-invalid={!!errors.body}
+                                    />
+                                    <FieldError>{errors.body}</FieldError>
+                                    <FieldDescription>
+                                        {letter.sourceName &&
+                                            `From: ${letter.sourceName}. `}
+                                        Placeholders:{' '}
+                                        {Object.keys(letter.placeholderValues)
+                                            .map((name) => `{{${name}}}`)
+                                            .join(', ')}
+                                        . Put {'{{booking_details}}'} on a line
+                                        of its own where the booking details go.
+                                    </FieldDescription>
+                                </Field>
+                            </TabsContent>
+                            <TabsContent
+                                value="show"
+                                className="flex flex-col gap-6"
+                            >
+                                {switchGroups.map((group) => (
+                                    <FieldSet key={group.legend}>
+                                        <FieldLegend variant="label">
+                                            {group.legend}
+                                        </FieldLegend>
+                                        {group.switches.map((item) => (
+                                            <SwitchField
+                                                key={item.name}
+                                                id={`letter-${item.name}`}
+                                                label={item.label}
+                                                description={item.description}
+                                                checked={form.value[item.name]}
+                                                onChange={(checked) =>
+                                                    change({
+                                                        [item.name]: checked,
+                                                    })
+                                                }
+                                            />
+                                        ))}
+                                    </FieldSet>
+                                ))}
+                            </TabsContent>
+                        </Tabs>
                     )}
-                    {letter.canEdit &&
-                        (letter.offersPricesSwitch ||
-                            letter.offersPaymentDetailsSwitch) && (
-                            <FieldSet>
-                                <FieldLegend variant="label">Show</FieldLegend>
-                                {letter.offersPricesSwitch && (
-                                    <SwitchField
-                                        id="letter-prices"
-                                        label="Prices"
-                                        description="The total, the deposit and the balance."
-                                        checked={form.value.showPrices}
-                                        onChange={(showPrices) =>
-                                            change({ showPrices })
-                                        }
-                                    />
-                                )}
-                                {letter.offersPaymentDetailsSwitch && (
-                                    <SwitchField
-                                        id="letter-payment-details"
-                                        label="Payment details"
-                                        description="The bank accounts and payment notes."
-                                        checked={form.value.showPaymentDetails}
-                                        onChange={(showPaymentDetails) =>
-                                            change({ showPaymentDetails })
-                                        }
-                                    />
-                                )}
-                            </FieldSet>
-                        )}
                 </>
             }
             preview={
@@ -464,7 +556,7 @@ function LetterSheet({
                     reference={letter.reference}
                     date={letter.date}
                     propertyName={letter.propertyName}
-                    recipient={letter.recipient}
+                    recipient={shown.recipient}
                     body={form.value.body}
                     placeholderValues={letter.placeholderValues}
                     bookingHeading={letter.bookingHeading}

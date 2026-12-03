@@ -2,12 +2,16 @@
 
 use App\Enums\DefaultRoleEnum;
 use App\Enums\Locale;
+use App\Enums\PolicyScope;
+use App\Enums\SystemTransactionCode;
 use App\Enums\TermsDocumentKind;
 use App\Models\Company;
 use App\Models\Reservation;
 use App\Models\ReservationConfirmationLetter;
+use App\Models\RoomRevenuePolicy;
 use App\Models\TermsDocument;
 use App\Models\User;
+use App\Services\Reservations\ConfirmationLetterSheet;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
 
@@ -22,7 +26,7 @@ function cleSave(array $setup, array $data = []): TestResponse
 {
     return test()->actingAs($setup['user'])->put(
         route('reservations.confirmation-letter.update', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]),
-        ['locale' => 'en', 'body' => "Hello {{guest_name}},\n\n{{booking_details}}\n\nSee you soon.", 'show_prices' => true, 'show_payment_details' => true, ...$data],
+        ['locale' => 'en', 'body' => "Hello {{guest_name}},\n\n{{booking_details}}\n\nSee you soon.", 'show_recipient' => true, 'show_prices' => true, 'show_cancellation_policy' => true, 'show_payment_details' => true, ...$data],
     );
 }
 
@@ -63,7 +67,7 @@ test('the letter prints the edited text and honours both switches', function () 
     expect($document->textBefore)->toContain('Hello Tan Wei Ming,')
         ->and($document->textAfter)->toContain('See you soon.')
         ->and(array_keys(clRows($document)))->not->toContain('Total', 'Deposit paid', 'Balance due')
-        ->and(clRows($document)['Rooms'][0])->toContain($setup['reservation']->units()->first()->ratePlan->name)
+        ->and(clRows($document)['Rate plan'])->toBe([$setup['reservation']->units()->first()->ratePlan->name])
         ->and(collect($document->footer)->pluck('block')->all())->not->toContain('payment_details');
 
     cleSave($setup);
@@ -72,6 +76,30 @@ test('the letter prints the edited text and honours both switches', function () 
         ->and(collect(clDocument($setup)->footer)->pluck('block')->all())->toContain('payment_details');
 
     $this->actingAs($setup['user'])->get(clUrl($setup))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+});
+
+test('the Recipient and Cancellation policy switches hide their parts on the letter, and stay offered in the sheet', function () {
+    $setup = clSetup();
+    clUnit($setup['reservation'], 2);
+    RoomRevenuePolicy::factory()->forCode(SystemTransactionCode::CancellationRevenue, PolicyScope::FirstNight)->create(['property_id' => $setup['property']->id, 'text_en' => 'Free until 2 days before.']);
+
+    cleSave($setup, ['show_recipient' => false, 'show_cancellation_policy' => false]);
+    $document = clDocument($setup);
+    $sheet = app(ConfirmationLetterSheet::class)->for($setup['property']->fresh(), $setup['reservation']->fresh(), Locale::English, true, true);
+
+    expect($document->recipient)->toBe([])
+        ->and(collect($document->footer)->pluck('block')->all())->not->toContain('cancellation_policy')
+        ->and($sheet->showRecipient)->toBeFalse()
+        ->and($sheet->showCancellationPolicy)->toBeFalse()
+        ->and($sheet->offersRecipientSwitch)->toBeTrue()
+        ->and($sheet->offersCancellationPolicySwitch)->toBeTrue()
+        ->and($sheet->recipient)->not->toBe([]);
+
+    $setup['property']->confirmationLetterBlocks()->whereIn('block', ['recipient', 'cancellation_policy'])->update(['visible' => false]);
+    $sheet = app(ConfirmationLetterSheet::class)->for($setup['property']->fresh(), $setup['reservation']->fresh(), Locale::English, true, true);
+
+    expect($sheet->offersRecipientSwitch)->toBeFalse()
+        ->and($sheet->offersCancellationPolicySwitch)->toBeFalse();
 });
 
 test('a company booking prints no price even with the Prices switch on', function () {
@@ -168,8 +196,8 @@ test('the edit routes need reservations.manage and refuse another property\'s re
     $other = Reservation::factory()->create(['property_id' => $stranger->property_id]);
     $otherUrl = route('reservations.confirmation-letter.update', ['property' => $setup['property']->code, 'reservation' => $other->id]);
 
-    $this->actingAs($viewer)->put(route('reservations.confirmation-letter.update', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]), ['locale' => 'en', 'body' => 'x', 'show_prices' => true, 'show_payment_details' => true])->assertForbidden();
-    $this->actingAs($setup['user'])->put($otherUrl, ['locale' => 'en', 'body' => 'x', 'show_prices' => true, 'show_payment_details' => true])->assertNotFound();
+    $this->actingAs($viewer)->put(route('reservations.confirmation-letter.update', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]), ['locale' => 'en', 'body' => 'x', 'show_recipient' => true, 'show_prices' => true, 'show_cancellation_policy' => true, 'show_payment_details' => true])->assertForbidden();
+    $this->actingAs($setup['user'])->put($otherUrl, ['locale' => 'en', 'body' => 'x', 'show_recipient' => true, 'show_prices' => true, 'show_cancellation_policy' => true, 'show_payment_details' => true])->assertNotFound();
     $this->actingAs($setup['user'])->delete($otherUrl.'?locale=en')->assertNotFound();
 
     expect(ReservationConfirmationLetter::query()->count())->toBe(0);

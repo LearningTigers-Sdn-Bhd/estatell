@@ -36,7 +36,9 @@ class SaveReservationConfirmationLetterRequest extends FormRequest
                     }
                 },
             ],
+            'show_recipient' => ['required', 'boolean'],
             'show_prices' => ['required', 'boolean'],
+            'show_cancellation_policy' => ['required', 'boolean'],
             'show_payment_details' => ['required', 'boolean'],
         ];
     }
@@ -44,5 +46,16 @@ class SaveReservationConfirmationLetterRequest extends FormRequest
     public function locale(): Locale
     {
         return Locale::from($this->validated('locale'));
+    }
+
+    /** @return array{show_recipient: bool, show_prices: bool, show_cancellation_policy: bool, show_payment_details: bool} */
+    public function switches(): array
+    {
+        return [
+            'show_recipient' => $this->boolean('show_recipient'),
+            'show_prices' => $this->boolean('show_prices'),
+            'show_cancellation_policy' => $this->boolean('show_cancellation_policy'),
+            'show_payment_details' => $this->boolean('show_payment_details'),
+        ];
     }
 }

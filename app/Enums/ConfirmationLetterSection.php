@@ -15,7 +15,7 @@ enum ConfirmationLetterSection: string
     {
         return match ($this) {
             self::Recipient => __('Above the letter'),
-            self::Booking => __('Your booking box'),
+            self::Booking => __('Your booking'),
             self::Footer => __('After the letter'),
         };
     }

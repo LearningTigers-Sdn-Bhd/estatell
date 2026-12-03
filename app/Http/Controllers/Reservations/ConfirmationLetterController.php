@@ -48,8 +48,7 @@ class ConfirmationLetterController extends Controller
             $request->locale(),
             $request->user(),
             $request->validated('body'),
-            $request->boolean('show_prices'),
-            $request->boolean('show_payment_details'),
+            $request->switches(),
         );
 
         if ($edit === null) {

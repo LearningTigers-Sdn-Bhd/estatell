@@ -1,3 +1,4 @@
+import { LetterBookingDetails } from '@/components/pms/letter-booking-details';
 import {
     TermsPreview,
     hasBookingDetails,
@@ -33,28 +34,9 @@ export function ConfirmationLetterPreview({
     bookingRows,
     footer,
 }: Props) {
-    const bookingBox =
+    const bookingDetails =
         bookingRows.length > 0 ? (
-            <section
-                aria-label={bookingHeading}
-                className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3 text-sm"
-            >
-                <h5 className="font-semibold">{bookingHeading}</h5>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                    {bookingRows.map((row) => (
-                        <div key={row.label} className="contents">
-                            <dt className="text-muted-foreground">
-                                {row.label}
-                            </dt>
-                            <dd className="flex flex-col">
-                                {row.lines.map((line, index) => (
-                                    <span key={index}>{line}</span>
-                                ))}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
-            </section>
+            <LetterBookingDetails heading={bookingHeading} rows={bookingRows} />
         ) : null;
 
     return (
@@ -63,8 +45,9 @@ export function ConfirmationLetterPreview({
                 <span className="font-semibold">{propertyName}</span>
                 <div className="flex flex-col items-end gap-0.5 text-right">
                     <span className="font-semibold">{title}</span>
+                    <span className="tabular-nums">{reference}</span>
                     <span className="text-muted-foreground tabular-nums">
-                        {reference} · {date}
+                        {date}
                     </span>
                 </div>
             </div>
@@ -87,9 +70,9 @@ export function ConfirmationLetterPreview({
             <TermsPreview
                 body={body}
                 values={placeholderValues}
-                bookingDetails={bookingBox}
+                bookingDetails={bookingDetails}
             />
-            {!hasBookingDetails(body) && bookingBox}
+            {!hasBookingDetails(body) && bookingDetails}
             {footer.map((block) => (
                 <div
                     key={block.heading}

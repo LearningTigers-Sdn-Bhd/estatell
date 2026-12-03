@@ -222,8 +222,8 @@ export function TermsDocumentEditor({
                                 .map((name) => `{{${name}}}`)
                                 .join(', ')}
                             . Put {'{{booking_details}}'} on a line of its own
-                            where the Your booking box goes. Without it, the box
-                            prints after the text.
+                            where the booking details go. Without it, they print
+                            after the text.
                         </FieldDescription>
                     ) : (
                         <FieldDescription>

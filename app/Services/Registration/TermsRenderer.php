@@ -135,7 +135,7 @@ class TermsRenderer
 
     /**
      * Whether `{{booking_details}}` appears at most once, and only on a line of its own. A letter prints the
-     * Your booking box at that line.
+     * booking details at that line.
      */
     public function placesBookingDetailsOnce(string $body): bool
     {
