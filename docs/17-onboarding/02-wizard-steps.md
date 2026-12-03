@@ -116,7 +116,7 @@ Setup started (another section is no longer Not started):
 
 - **Registered business name** (`properties.legal_name`), the registration number and TIN (`registration_number`, `tin`), labelled by the country profile ("SSM registration no." and "TIN (LHDN)" for Malaysia, "Business registration no." and "Tax ID (TIN)" otherwise). They save with the Profile tab rules.
 - **Licences**: a table of `property_licences` rows (issued by, licence no., optional expiry), for example the local council licence from Dewan Bandaraya Kota Kinabalu or a MOTAC registration. Issuer is free text with the placeholder "e.g. Dewan Bandaraya Kota Kinabalu". Licence no. is required when the row has an issuer. No starting rows: "No licences yet" with **Add licence** in the `TableFooter`. 🗑 deletes a row.
-- ⓘ opens a Popover: "These can appear on invoices, receipts and the registration card. After you go live, you can choose which ones to show in Settings, under Printing."
+- ⓘ opens a Popover: "These can appear on invoices, receipts and the registration card. After you go live, you can choose which ones to show in Settings, under Print design."
 - All optional. They never block Basics.
 - Admin- and partner-created properties arrive with type and country filled ([Account creation](01-account-creation.md)). The owner can still change them here.
 

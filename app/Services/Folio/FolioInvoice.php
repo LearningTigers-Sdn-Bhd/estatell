@@ -48,8 +48,9 @@ class FolioInvoice
         $lines = $folio->lines()->orderBy('service_date')->orderBy('id')->get();
         $oldRows = $this->documentRows->for($property, $lines->where('migrated', true), $units, $places);
         $rows = $this->documentRows->for($property, $lines->where('migrated', false), $units, $places);
-        $groups = $this->documentLines->group($rows, $settings);
-        $old = $oldRows === [] ? null : $this->documentLines->group($oldRows, $settings);
+        $options = DocumentLineOptions::forInvoices($settings);
+        $groups = $this->documentLines->group($rows, $options);
+        $old = $oldRows === [] ? null : $this->documentLines->group($oldRows, $options);
         $onFolio = $this->documentRows->unitsOnFolio($folio, [...$oldRows, ...$rows], $units);
         $total = BigDecimal::of($groups->total)->plus($old->total ?? '0');
 

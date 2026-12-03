@@ -8,6 +8,7 @@ use App\Actions\Folio\ReverseLine;
 use App\Actions\Folio\TransferLines;
 use App\Actions\NightAudit\PostRoomCharges;
 use App\Data\Folio\NewChargeData;
+use App\Enums\BookingSummaryTitle;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\Locale;
 use App\Enums\PermissionEnum;
@@ -40,6 +41,7 @@ use App\Models\UnitGuest;
 use App\Models\UnitNight;
 use App\Models\User;
 use App\Services\Folio\FolioStatement;
+use App\Services\Property\PrintProfile;
 use App\Services\Reservations\BookingSummary;
 use App\Services\Reservations\BookingSummaryDocument;
 use App\Services\Reservations\ReservationDirectory;
@@ -47,6 +49,7 @@ use App\Services\Reservations\ReservationOverview;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->travelTo(now()->setDate(2026, 10, 10)->setTime(12, 0));
@@ -350,7 +353,7 @@ test('a posted night and scheduled nights at the same price merge into one row',
 
 test('the room column shows for two units and not for one when the grouping is off', function () {
     $setup = bsSetup();
-    $setup['property']->printSetting->forceFill(['show_unit_on_lines' => false])->save();
+    $setup['property']->bookingSummarySetting->forceFill(['show_unit_on_lines' => false])->save();
     $one = bsUnit($setup['reservation'], 2, '100.00', '103');
     $summary = bsSummary($setup);
 
@@ -396,6 +399,46 @@ test('the info strip leaves out an empty cell and shows the company, the stay an
     expect(collect($full->strip)->pluck('value', 'label')->all())->toMatchArray(['Bill to' => 'Acme Sdn Bhd', 'Your ref' => 'PO-7781']);
 });
 
+test('the bill-to address and the company tax numbers print under the payer by default, each by its own switch', function () {
+    $setup = bsSetup();
+    bsUnit($setup['reservation'], 1);
+    $setup['reservation']->booker->forceFill(['address_line1' => '12 Jalan Bunga', 'address_line2' => null, 'postal_code' => '88000', 'city' => 'Kota Kinabalu', 'state' => 'Sabah', 'country_code' => 'MY'])->save();
+    $settings = $setup['property']->bookingSummarySetting;
+
+    expect(bsSummary($setup)->strip[0]['lines'])->toBe(['12 Jalan Bunga', '88000 Kota Kinabalu', 'Sabah', 'Malaysia']);
+
+    $company = Company::factory()->for($setup['property'])->create([
+        'name' => 'Acme Sdn Bhd', 'billing_address_line1' => 'Level 5, Menara Acme', 'billing_address_line2' => null, 'billing_postal_code' => '88000',
+        'billing_city' => 'Kota Kinabalu', 'billing_state_code' => null, 'billing_country_code' => 'MY', 'brn' => '202301012345', 'tin' => null, 'sst_registration_number' => 'W10-1808-32000123',
+    ]);
+    $setup['reservation']->forceFill(['company_id' => $company->id])->save();
+
+    expect(bsSummary($setup)->strip[0]['lines'])->toBe(['Level 5, Menara Acme', '88000 Kota Kinabalu', 'Malaysia', 'Registration no. 202301012345', 'SST no. W10-1808-32000123'])
+        ->and(bsSummary($setup, false)->strip[0]['lines'])->toHaveCount(5);
+
+    $settings->forceFill(['show_bill_to_address' => false])->save();
+
+    expect(bsSummary($setup)->strip[0]['lines'])->toBe(['Registration no. 202301012345', 'SST no. W10-1808-32000123']);
+
+    $settings->forceFill(['show_bill_to_address' => true, 'show_company_tax_numbers' => false])->save();
+    $html = view('pdf.booking-summary', ['summary' => bsSummary($setup), 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
+
+    expect($html)->toContain('Level 5, Menara Acme')->not->toContain('W10-1808-32000123');
+
+    $settings->forceFill(['show_bill_to_address' => false])->save();
+
+    expect(bsSummary($setup)->strip[0]['lines'])->toBe([]);
+});
+
+test('a booker with only a country prints the name alone, and tax numbers never print for a guest', function () {
+    $setup = bsSetup();
+    bsUnit($setup['reservation'], 1);
+    $setup['reservation']->booker->forceFill(['address_line1' => null, 'address_line2' => null, 'postal_code' => null, 'city' => null, 'state' => null, 'country_code' => 'MY'])->save();
+    $setup['property']->bookingSummarySetting->forceFill(['show_bill_to_address' => true, 'show_company_tax_numbers' => true])->save();
+
+    expect(bsSummary($setup)->strip[0]['lines'])->toBe([]);
+});
+
 test('the cancellation policy follows the language and falls back to English', function () {
     $setup = bsSetup();
     bsUnit($setup['reservation'], 1);
@@ -408,7 +451,7 @@ test('the cancellation policy follows the language and falls back to English', f
 
     expect(bsSummary($setup)->cancellationPolicy)->toBe(['Percuma sehingga 2 hari.', 'No-show pays one night.']);
 
-    $setup['property']->printSetting->forceFill(['show_cancellation_policy' => false])->save();
+    $setup['property']->bookingSummarySetting->forceFill(['show_cancellation_policy' => false])->save();
 
     expect(bsSummary($setup)->cancellationPolicy)->toBe([]);
 });
@@ -420,7 +463,8 @@ test('payment details and the amount in words print under the balance when switc
     expect(bsSummary($setup)->paymentDetails)->toBeNull()
         ->and(bsSummary($setup)->balanceInWords)->toBeNull();
 
-    $setup['property']->printSetting->forceFill(['bank_details' => 'Maybank 5141 2233 4455', 'show_amount_in_words' => true])->save();
+    $setup['property']->printSetting->forceFill(['bank_details' => 'Maybank 5141 2233 4455'])->save();
+    $setup['property']->bookingSummarySetting->forceFill(['show_amount_in_words' => true])->save();
     $summary = bsSummary($setup);
 
     expect($summary->paymentDetails)->toBe('Maybank 5141 2233 4455')
@@ -431,6 +475,46 @@ test('payment details and the amount in words print under the balance when switc
 
     expect(bsSummary($setup, forPrint: true)->bankAccounts)->toBe(['CIMB Bank · Seaview Hospitality Sdn Bhd · 8001 2233 44 · SWIFT CIBBMYKL'])
         ->and(bsSummary($setup)->bankAccounts)->toBe([]);
+
+    $setup['property']->bookingSummarySetting->forceFill(['show_payment_details' => false])->save();
+    $hidden = bsSummary($setup, forPrint: true);
+
+    expect($hidden->paymentDetails)->toBeNull()
+        ->and($hidden->bankAccounts)->toBe([])
+        ->and($hidden->balanceInWords)->toBe('Ringgit Malaysia one hundred and eight only');
+});
+
+test('the booking summary reads its own switches, not the invoice ones', function () {
+    $setup = bsSetup();
+    bsUnit($setup['reservation'], 3, '100.00', '103');
+    $setup['property']->printSetting->forceFill(['nightly_breakdown' => true, 'tax_breakdown' => false, 'show_amount_in_words' => true])->save();
+    $summary = bsSummary($setup);
+
+    expect($summary->lines->groups[0]->rows)->toHaveCount(1)
+        ->and($summary->lines->taxBreakdown)->toBeTrue()
+        ->and($summary->balanceInWords)->toBeNull();
+
+    $setup['property']->bookingSummarySetting->forceFill(['detail_level' => 'detailed', 'tax_breakdown' => false])->save();
+    $summary = bsSummary($setup);
+
+    expect($summary->lines->groups[0]->rows)->toHaveCount(3)
+        ->and($summary->lines->taxBreakdown)->toBeFalse();
+});
+
+test('the Summary level prints one row per unit with its room type and nights', function () {
+    $setup = bsSetup();
+    $unit = bsUnit($setup['reservation'], 3, '100.00', '103', true);
+    app(CreateFolio::class)($setup['reservation'], $unit);
+    bsCharge($setup, $unit, '40.00', 'Laundry');
+    $setup['property']->bookingSummarySetting->forceFill(['detail_level' => 'summary'])->save();
+    $summary = bsSummary($setup);
+    $row = $summary->lines->groups[0]->rows[0];
+
+    expect($summary->lines->groups)->toHaveCount(1)
+        ->and($summary->lines->groups[0]->heading)->toBeNull()
+        ->and($summary->lines->groups[0]->rows)->toHaveCount(1)
+        ->and($row->text())->toBe('Room 103 · '.$unit->roomType->name.' · 3 nights')
+        ->and($row->amount)->toBe('340.00');
 });
 
 test('a balance below zero is a credit', function () {
@@ -497,14 +581,36 @@ test('the PDF streams inline under the reservation reference', function () {
 
     $response = $this->actingAs($setup['user'])->get($url)->assertOk()->assertHeader('content-type', 'application/pdf');
 
-    expect($response->headers->get('content-disposition'))->toContain('inline')->toContain('booking-summary-'.$setup['reservation']->reference.'.pdf');
+    expect($response->headers->get('content-disposition'))->toContain('inline')->toContain('proforma-invoice-'.$setup['reservation']->reference.'.pdf');
+});
+
+test('the chosen title prints with "Not a tax invoice", names the file and the print menu', function () {
+    $setup = bsSetup();
+    bsUnit($setup['reservation'], 1);
+    $setup['property']->bookingSummarySetting->forceFill(['title' => BookingSummaryTitle::ProformaInvoice])->save();
+    $url = route('reservations.booking-summary', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+
+    $response = $this->actingAs($setup['user'])->get($url)->assertOk();
+    $summary = bsSummary($setup);
+    $html = view('pdf.booking-summary', ['summary' => $summary, 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
+
+    expect($response->headers->get('content-disposition'))->toContain('proforma-invoice-'.$setup['reservation']->reference.'.pdf')
+        ->and($summary->title)->toBe('Proforma invoice')
+        ->and($html)->toContain('Proforma invoice')
+        ->and($html)->toContain('Not a tax invoice')
+        ->and($html)->not->toContain('Booking summary');
+
+    $this->actingAs($setup['user'])
+        ->get(route('reservations.show', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))
+        ->assertInertia(fn (Assert $page) => $page->where('bookingSummaryTitle', 'Proforma invoice'));
 });
 
 test('the PDF prints with every section filled', function () {
     $setup = bsSetup();
     $company = Company::factory()->for($setup['property'])->create();
     $setup['reservation']->forceFill(['company_id' => $company->id, 'external_reference' => 'PO-1', 'status' => 'cancelled'])->save();
-    $setup['property']->printSetting->forceFill(['bank_details' => 'Maybank', 'show_amount_in_words' => true])->save();
+    $setup['property']->printSetting->forceFill(['bank_details' => 'Maybank'])->save();
+    $setup['property']->bookingSummarySetting->forceFill(['show_amount_in_words' => true])->save();
     PropertyBankAccount::factory()->for($setup['property'])->create(['swift_code' => 'MBBEMYKL']);
     $unit = bsUnit($setup['reservation'], 2, '100.00', '103');
     bsGuest($unit, 'Tan Wei Ming');

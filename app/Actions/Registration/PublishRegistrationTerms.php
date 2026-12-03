@@ -39,9 +39,9 @@ class PublishRegistrationTerms
             activity()
                 ->performedOn($document)
                 ->causedBy($actor)
-                ->event('registration_terms.published')
+                ->event("{$document->kind->value}.published")
                 ->withProperties(['property_id' => $document->property_id, 'locale' => $locale->value, 'version' => $terms->version])
-                ->log('Registration terms published');
+                ->log("{$document->kind->label()} published");
 
             return $terms;
         });

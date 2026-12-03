@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Registration;
 
 use App\Actions\Property\UpdatePropertySettings;
 use App\Actions\Registration\SaveRegistrationCardFields;
+use App\Data\Property\PrintLookData;
 use App\Data\Property\PropertySettingsData;
 use App\Data\Registration\RegistrationCardFieldData;
 use App\Enums\PermissionEnum;
+use App\Enums\RegistrationCardHeader;
 use App\Enums\RegistrationCardScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registration\SaveRegistrationCardFieldsRequest;
@@ -45,6 +47,9 @@ class RegistrationCardController extends Controller
         }
 
         return $this->renderTab($property, $settingsLock, 'layout', [
+            'look' => PrintLookData::forProperty($property),
+            'header' => $property->settings->registration_card_header ?? RegistrationCardHeader::Compact,
+            'headers' => RegistrationCardHeader::options(),
             'fields' => $property->registrationCardFields()
                 ->ordered()
                 ->get()
@@ -65,7 +70,9 @@ class RegistrationCardController extends Controller
 
     public function updateFields(SaveRegistrationCardFieldsRequest $request, Property $property, SaveRegistrationCardFields $saveRegistrationCardFields): RedirectResponse
     {
-        if (! $saveRegistrationCardFields($property, $request->user(), $request->visibilities(), $request->order())) {
+        abort_if($property->settings === null, 404);
+
+        if (! $saveRegistrationCardFields($property, $request->user(), $request->visibilities(), $request->order(), $request->cardHeader())) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('The card fields could not be saved. Reload the page and try again.')]);
 
             return to_route('settings.registration-card.layout', $property);

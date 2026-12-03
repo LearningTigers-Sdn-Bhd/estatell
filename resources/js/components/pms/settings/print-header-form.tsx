@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import {
     addressLines,
     contactLine,
-} from '@/components/pms/settings/print-preview';
+} from '@/components/pms/settings/print-letterhead';
 import {
     Field,
     FieldContent,

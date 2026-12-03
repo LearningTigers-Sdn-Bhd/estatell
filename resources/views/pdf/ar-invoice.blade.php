@@ -2,7 +2,6 @@
 
 @php
     /** @var \App\Services\CityLedger\ArInvoiceDocument $document */
-    /** @var \App\Models\PrintSetting $settings */
     $code = $document->currencyCode();
     $money = fn (string $amount): string => trim($code.' '.number_format((float) $amount, 2));
     $plain = fn (string $amount): string => number_format((float) $amount, 2);
@@ -71,7 +70,7 @@
         @include('pdf.partials.rooms-block', ['rooms' => $document->rooms])
 
         @if ($document->lines !== null)
-            @include('pdf.partials.document-lines', ['groups' => $document->lines, 'currency' => $document->currency, 'settings' => $settings, 'words' => false])
+            @include('pdf.partials.document-lines', ['groups' => $document->lines, 'currency' => $document->currency])
         @endif
 
         @if ($document->payments !== [])

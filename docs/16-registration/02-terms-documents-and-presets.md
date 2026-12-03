@@ -19,6 +19,27 @@ room_types.terms_document_id (nullable, foreign key, null on delete)
 - `room_types.terms_document_id` exists already. This item adds its foreign key.
 - Versions count per document and language. Publishing makes version N+1.
 
+## Kinds
+
+Planned on 2026-12-02 (branch `feat/document-settings`). The same engine holds the [confirmation letter](../12-reservations/17-confirmation-letter.md) texts, so letters get versions, languages, presets and the editor page without a second engine.
+
+```
+terms_documents.kind        TermsDocumentKind, default registration_terms
+                            partial unique: one is_default per property and kind
+room_types.letter_document_id  nullable FK to terms_documents, null on delete
+```
+
+| Kind                  | Used by                 | Tick-box items | Placeholders                         | Presets              |
+| --------------------- | ----------------------- | -------------- | ------------------------------------ | -------------------- |
+| `registration_terms`  | The registration card   | Yes, up to 10  | The five below                       | `resources/terms/`   |
+| `confirmation_letter` | The confirmation letter | No             | The five below plus the letter's own | `resources/letters/` |
+
+- Existing rows become `registration_terms` in the migration. Nothing changes for the registration card.
+- Every query, Action and route of this page filters by kind. A room type's `terms_document_id` must point to a `registration_terms` document, and its `letter_document_id` to a `confirmation_letter` one: the Form Request refuses another kind.
+- `TermsPlaceholder::forKind()` returns the allowed placeholders, and `TermsPreset::path(locale, kind)` the preset file.
+- The version table keeps its name, `registration_card_terms`, to avoid a rename across signed cards.
+- The Letters tab of Settings › Confirmation letter reuses the list and the editor page of this doc with `kind = confirmation_letter`. Its routes are `settings.confirmation-letter.letters.*` and need `settings.manage`, not `registration-card.manage-terms`.
+
 ## Presets
 
 - Markdown files in the repository: `resources/terms/{preset}/{locale}.md`, version in front-matter (one `version: 1` line, read by the app without a YAML package).

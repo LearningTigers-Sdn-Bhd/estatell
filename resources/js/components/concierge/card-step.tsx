@@ -2,7 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { ArrowRight, FileCheck2, PenLine } from 'lucide-react';
 import { SignatureField } from '@/components/pms/registration-card/signature-field';
-import { TermsPreview } from '@/components/pms/registration-card/terms-preview';
+import { TermsPreview } from '@/components/pms/terms-preview';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FieldError } from '@/components/ui/field';

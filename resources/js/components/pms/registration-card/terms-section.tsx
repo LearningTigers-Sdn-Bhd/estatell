@@ -1,6 +1,6 @@
 import { CheckCheck, ListX } from 'lucide-react';
 import { CardSection } from '@/components/pms/registration-card/card-section';
-import { TermsPreview } from '@/components/pms/registration-card/terms-preview';
+import { TermsPreview } from '@/components/pms/terms-preview';
 import type { CardSectionProps } from '@/components/pms/registration-card/use-card-form';
 import { Button } from '@/components/ui/button';
 

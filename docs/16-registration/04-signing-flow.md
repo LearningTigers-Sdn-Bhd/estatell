@@ -35,10 +35,10 @@ registration_cards    id, property_id, unit_guest_id, number, status (Registrati
 ## Flow
 
 1. `PrepareRegistrationCard` finds or creates the draft card and pre-fills guest, ID document and stay details.
-2. Staff check the card on the staff page and, if needed, pick the ID document and type the vehicle plate and remarks (`SaveRegistrationCardDraft`).
+2. Staff check the card in the staff card sheet and, if needed, pick the ID document and type the vehicle plate and remarks (`SaveRegistrationCardDraft`).
 3. Hand to guest:
     - This device: staff open the guest screen. The guest checks the details, ticks the terms, signs and taps Sign card (`SignRegistrationCard`).
-    - Guest's phone (step 3): the staff page shows a QR code of the signed link. `SendRegistrationCardLink` also emails it. The link lasts 7 days and has a Resend button. The guest completes fields, uploads ID and signs on the same guest screen.
+    - Guest's phone (step 3): the staff card sheet shows a QR code of the signed link. `SendRegistrationCardLink` also emails it. The link lasts 7 days and has a Resend button. The guest completes fields, uploads ID and signs on the same guest screen.
 4. `CheckInUnit` (module 18) checks cards against `registration_card_scope` (PrimaryOnly, or EveryAdult, which skips a guest known to be under 18 on arrival) when `card_required_for_check_in` is on. Users with `front-desk.check-in-without-card` can override. The override is logged. `RegistrationCardRequirement` (a Service, step 1) tells it which guests still need a card.
 
 ## Actions
@@ -54,11 +54,11 @@ registration_cards    id, property_id, unit_guest_id, number, status (Registrati
 
 ## Routes
 
-Routes are in `routes/registration.php`. All need `registration-card.sign`, except void.
+Routes are in `routes/registration.php`. All need `registration-card.sign`, except void. The staff card sheet is on the reservation page, so staff also need `reservations.view` to open it. The default Manager and Front desk roles have both; a custom role needs both.
 
 | Method and URL                           | Name                  | Does                                                                                        |
 | ---------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
-| `GET /p/{code}/registration/{unitGuest}` | `registration.show`   | Staff page                                                                                  |
+| `GET /p/{code}/registration/{unitGuest}` | `registration.show`   | Redirects to the reservation with the [card sheet](#staff-card-sheet) open                  |
 | `PUT …/{unitGuest}`                      | `registration.update` | Saves the ID document, vehicle plate and remarks on the draft                               |
 | `GET …/{unitGuest}/guest`                | `registration.guest`  | Guest screen, with `?locale=`                                                               |
 | `POST …/{unitGuest}/sign`                | `registration.sign`   | Signs. Success goes to `registration.done`, a refusal back to the guest screen with a toast |
@@ -67,26 +67,56 @@ Routes are in `routes/registration.php`. All need `registration-card.sign`, exce
 | `GET …/{unitGuest}/blank`                | `registration.blank`  | Prints the draft as a PDF without a signature, with `?locale=`                              |
 | `POST …/{unitGuest}/void`                | `registration.void`   | Voids, needs `registration-card.void`                                                       |
 
-## Staff card page
+## Staff card sheet
 
-`pages/registration/card.tsx`, in the app layout. The guest row on the reservation page links to it. Staff check the card here. Nobody signs here.
+Built on 2026-12-03. It replaces the staff card page. Staff check the card in a [preview sheet](../design-system/05-form-containers.md#preview-sheet) on the reservation page. Nobody signs here.
 
 ```
-┌ Aisyah Rahman · Room 204 · RC-0012   [Draft] ────────────────┐
-│ Details (read-only)                 │ Hand to guest          │
-│ ID document  [MyKad •••• 1234 ▾]    │  This device           │
-│ Vehicle plate [WXY 1234]   [Save]   │  Guest's phone (QR)    │ (step 3)
-│ Remarks       [Late arrival…]       │                        │
-│                                     │ Print blank form       │ (step 2)
-│                                     │ Void                   │
-└─────────────────────────────────────┴────────────────────────┘
+ reservation page          ┌ Aisyah Rahman · Draft ──────────────────────────────────── ✕ ┐
+ (stays visible)           │ Deluxe King · 204 · 02 Dec – 04 Dec 2026 · Changes save …    │
+                           ├────────────────────────┬─────────────────────────────────────┤
+                           │ Guest                  │  ┌───────────────────────────────┐  │
+                           │ [Aisyah Rahman      ▾] │  │                               │  │
+                           │ Before handing over    │  │                               │  │
+                           │ ○ MyKad Reader isn't   │  │ Registration card             │  │
+                           │   running              │  │ Name     Aisyah Rahman        │  │
+                           │ ID document            │  │ Room     Deluxe King · 204    │  │
+                           │ [MyKad •••• 1234    ▾] │  │ ID       MyKad •••• 1234      │  │
+                           │ Issuing country        │  │ Vehicle  WXY 1234             │  │
+                           │ [Malaysia           ▾] │  │ Terms …                       │  │
+                           │ Vehicle plate          │  │ Remarks  Late arrival         │  │
+                           │ [WXY 1234            ] │  │ Guest signature ____________  │  │
+                           │ Remarks                │  └───────────────────────────────┘  │
+                           │ [Late arrival…   0/500]│                                     │
+                           ├────────────────────────┴─────────────────────────────────────┤
+                           │ Void card                        [Print]  [Hand to guest]    │
+                           └──────────────────────────────────────────────────────────────┘
 ```
 
-- On wide screens the page is two columns: the details on the left, the card on the right (the "Before handing over" form on a draft, the frozen terms on a signed card). On a phone they stack.
-- The details are the visible fields and the stay details, read-only. Only the ID document, the vehicle plate and the remarks (a textarea with a character counter) can be edited here, and only on a draft.
-- "This device" (the Hand to guest button) opens `registration.guest` in a new tab, so the staff page stays open at the desk.
-- A signed card shows what was frozen at signing and Void. Hand to guest is hidden.
-- A unit that is cancelled, a no-show or checked out has no card, and neither has a guest who was merged or anonymized.
+- The guest row on the reservation page opens it (`guest-table-row.tsx`, where it linked to the page before).
+- **Guest** menu: first in the fields column, when the reservation has more than one guest who can have a card. Guests are listed by unit with their card status (`RegistrationCardGuests`). A guest who stays in more than one unit has one card per unit, and the menu adds the room to the name. Units that share a label (two unassigned rooms of one type) are numbered "Unit 1", "Unit 2". Switching saves first, loads the other guest's card, and asks in the footer before anything unsaved is lost, like closing does.
+- The status badge is beside the guest name in the header.
+- **Fields**: the "Before handing over" form of the page: the MyKad reader status, ID document, document number, issuing country, vehicle plate and remarks. Only on a draft.
+- The chosen ID document, the plate and the remarks save by themselves (`use-auto-save` with `keepLocal`) through `registration.update` and `SaveRegistrationCardDraft`, with no toast. A refused save comes back as an error on the field or above the fields, and the typed text stays.
+- A **new** ID document has its own **Add ID** button, because saving it by itself would add half-typed numbers to the guest's profile. A MyKad scan fills the fields, and staff press the button. While the sheet is open, a scan does not fill a row of the Guests tab.
+- **Print** and **Hand to guest** (opens `registration.guest` in a new tab) wait for the last save, and stay off while a typed ID is not added. Closing the sheet saves first and asks inline in the footer before anything unsaved is lost.
+- **Preview**: `RegistrationCardPreview` filled with this card: the visible fields, the stay details and the terms in the card's language. It follows the fields as staff type, and all its text follows the Print design font and sizes, with the terms smaller as in the PDF. It shows the logo when **Show logo** is on. The Settings preview has no logo.
+- **Print** opens `registration.blank` (the draft without a signature) with what staff typed. It replaces "Print blank form".
+- **Void card** asks for the reason inline at the top of the fields, not in an AlertDialog, because the sheet is already the one overlay. Needs `registration-card.void`.
+- A **signed** card shows the frozen snapshot in the preview, no fields, and **Download PDF** and **Void card** in the footer. Hand to guest is hidden.
+- A unit that is cancelled, a no-show or checked out has no card, and neither has a guest who was merged or anonymized. The sheet shows the reason (`problem`), as it does when no terms are published.
+- The sheet gets its data from an optional prop on the reservation page (`registrationCard`, `Inertia::optional()`, `RegistrationCardSheetData`), read with `?card=` when the sheet opens. It is null without `registration-card.sign` or for a guest of another reservation.
+
+### Old links
+
+`GET /p/{code}/registration/{unitGuest}` (`registration.show`) stays as a route and redirects to `reservations.show` with `?card={unitGuest}`. The reservation page opens the sheet for that card when `card` is in the URL, then removes it from the URL. This keeps the guest screen's "Staff: back to desk" link and any saved links working. It is the one overlay that opens from a URL (see [Hard rules](../design-system/05-form-containers.md#hard-rules)).
+
+Tests:
+
+- `registration.show` redirects to the card's reservation with `card` set.
+- A unit guest of another property is a 404. A user without `registration-card.sign` is a 403.
+- The reservation page sends the card data only when the sheet asks for it with `card`.
+- `registration.guest`, `.done`, `.sign`, `.update`, `.blank`, `.pdf` and `.void` keep working.
 
 ## Guest screen
 
@@ -114,7 +144,7 @@ Routes are in `routes/registration.php`. All need `registration-card.sign`, exce
 - The stay card at the top has the check-in and check-out dates large, with the weekday, and the night count between them. The booking number is small at the top right. The other visible stay fields sit in an even grid (4 columns, 2 on a phone). A field the Layout tab hides does not show. Prices, when visible, sit in their own row under a divider.
 - The sticky footer says what is missing ("5 boxes left", "signature needed") beside Sign card.
 - The fields follow the Layout tab. The ID document picked by staff shows masked and read-only. If none is picked and the field is Required, the guest types it.
-- Remarks is a textarea in the Preferences section, with a counter ("0/500") and a placeholder asking for requests or notes about the stay. The guest and staff can both write it, and staff see it on the staff page before handing over. A Hidden field does not show.
+- Remarks is a textarea in the Preferences section, with a counter ("0/500") and a placeholder asking for requests or notes about the stay. The guest and staff can both write it, and staff see it in the staff card sheet before handing over. A Hidden field does not show.
 - The language Select lists the languages from `RegistrationTermsResolver`. Switching resets the ticks and keeps the typed values.
 - The signature pad is on the page, not in a dialog. Clear sits above the pad, away from Sign card. ⤢ opens the pad full screen with the strokes so far. Done copies the strokes back to the page. Cancel (or Escape) drops what was drawn full screen and keeps the page as it was.
 - Sign card stays disabled until every Required field, every checklist box and the signature are done.
@@ -149,9 +179,9 @@ The card's labels are in `lang/ms.json` (new folder `lang/` at the project root,
 ## Rules
 
 - Signed cards are never edited. Changes void the card and a new card is signed.
-- The PDF is rendered with dompdf in the signed locale, from the snapshot only. `StoreRegistrationCardPdf` keeps it as the `pdf` media on the first download. A signed card never changes, so the stored file is reused.
-- The PDF layout follows the preview on the Layout tab: property name and "Registration card", sections (Guest details, Stay details, Estimated charges at booking) with a small heading and two columns of label over value, the offers line as a checkbox, Terms with each checklist box drawn where the terms put it, then Remarks as a full-width box just before the signature (the blank form shows it empty to write in), then the signature line with "Guest signature" below it.
-- Fonts are in `resources/fonts`. The body uses DejaVu Sans, and switches to Noto Sans SC when the text has Chinese, Japanese or Korean characters. The checkboxes use Noto Sans Symbols 2. dompdf runs out of memory at 128 MB on the full 10 MB Noto Sans SC, so the bundle is a static Regular subset (2 MB): the 6,763 GB2312 hanzi, Latin and common punctuation. Traditional-only and rare characters print as blanks. Bold is not available in that font. dompdf keeps its font cache in `storage/fonts` (git-ignored).
+- The PDF is rendered with dompdf in the signed locale, with its content from the snapshot only. The header lines (address, contact, tax numbers), the fonts and the footer come from [Print design](../02-property/05-printing-settings.md) and the [header choice](01-card-fields.md#ui) at the first download. The property name is the signed one. `StoreRegistrationCardPdf` keeps it as the `pdf` media on the first download. A signed card never changes, so the stored file is reused.
+- The PDF layout follows the preview on the Layout tab: the header with "Registration card" and the number, sections (Guest details, Stay details, Estimated charges at booking) with a small heading and two columns of label over value, the offers line as a checkbox, Terms with each checklist box drawn where the terms put it, then Remarks as a full-width box just before the signature (the blank form shows it empty to write in), then the signature line with "Guest signature" below it.
+- The card prints with the font style, font size and footer text of Print design (decided 2026-12-03; before, it kept its own fonts). Labels, terms and headings are steps from the body size. The table style changes nothing, because the card has no row tables. The card number line sits under the footer text. The checkboxes use Noto Sans Symbols 2. Chinese text falls back to Noto Sans SC and TC, like every document.
 - The signature block never splits across pages and the footer sits in the page margin, so long terms never overlap it.
 - Print blank form renders the draft as a PDF without a signature, for a guest who signs on paper. It lists every visible field (empty when unanswered), unticked boxes and a signature line, in the open language.
 - `snapshot` jsonb is allowed: it is an issued document.

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Locale;
+use App\Enums\TermsDocumentKind;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\UnitGuest;
@@ -26,7 +27,7 @@ if (! function_exists('registrationCardsSign')) {
      */
     function registrationCardsSign($test, Property $property, UnitGuest $unitGuest, string $name): void
     {
-        $body = $property->termsDocuments()->where('is_default', true)->firstOrFail()->versions()->forLocale(Locale::English)->orderByDesc('version')->firstOrFail()->body;
+        $body = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->where('is_default', true)->firstOrFail()->versions()->forLocale(Locale::English)->orderByDesc('version')->firstOrFail()->body;
 
         $test->post(route('registration.sign', [$property->code, $unitGuest]), [
             'full_name' => $name,
@@ -51,14 +52,14 @@ test('signed card', function () {
     registrationCardsSign($this, $this->property, $this->unitGuest, $this->unitGuest->guest->full_name);
 
     $page = $this->open(route('registration.show', [$this->property, $this->unitGuest]), height: 1000)
-        ->assertSee('Download PDF');
+        ->waitForText('Download PDF');
 
     $page->script('document.fonts.ready.then(() => true)');
 
     $this->shoot($page, 'signed-card', badges: ['Download PDF', 'Void card'], checkErrors: false);
 
     $page->click('Void card')
-        ->waitForText('Void this card?');
+        ->waitForText('Why void this card?');
 
-    $this->shoot($page, 'void-card', frame: '[role="alertdialog"]', checkErrors: false);
+    $this->shoot($page, 'void-card', frame: '[role="dialog"]', checkErrors: false);
 });

@@ -72,7 +72,7 @@ The Registration card page is its own Settings sidebar item (`settings.manage`),
 | Tab     | URL                                    | Content                                                                                                                                                 |
 | ------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | General | `/p/{code}/settings/registration-card` | Who completes a card, card required for check-in, ID retention, security deposit. These left the Details page.                                          |
-| Layout  | `…/registration-card/layout`           | The fields table and a live preview.                                                                                                                    |
+| Layout  | `…/registration-card/layout`           | The header choice, the fields table and a live preview.                                                                                                 |
 | Terms   | `…/registration-card/terms`            | The terms editor, with a language Select. See [Terms documents and presets](02-terms-documents-and-presets.md). Needs `registration-card.manage-terms`. |
 
 The page uses a fixed-height `Workspace`, like Settings › Property: each panel scrolls on its own. Each section heading has an icon box. Layout and Terms show their preview in a 28rem right rail; General has no rail, so its form takes the full width.
@@ -96,16 +96,17 @@ The Layout tab has the table in the main panel and the preview in the rail:
 └───────────────────────────────────────┴───────────────────────┘
 ```
 
+- **Header** is a pair of radio cards above the table, saved as `property_settings.registration_card_header` (`RegistrationCardHeader`). **Compact** (default): a small logo and the property name on one line, with "Registration card" and the number on the right. **Normal**: the letterhead other documents print. Both follow the logo switch in Print design.
 - The table follows the charge items table. The switch is in the first column, headed **Visibility**, then the field name, then a **Required** switch.
 - Required applies to guest-detail fields only, and only when the field is visible. Visible and not required is Optional.
 - A locked row shows its switch disabled with the reason.
 - An **Order** column has up and down arrows (no drag-and-drop package, like room types). A field moves only inside its group. The preview follows the new order at once, and the order saves automatically with the visibilities.
-- There is no Save button. Every change saves by itself 300 ms after the last click, as one request with all visibilities and the order. The heading shows "Saving…" on the right and then "Changes save automatically." A success shows no toast. A refused save shows an error toast and the table snaps back to the server copy.
-- The preview is drawn in the browser from the table state, with sample data. The server sends the rows and the property name.
+- There is no Save button. Every change saves by itself 300 ms after the last click, as one request with all visibilities, the order and the header. The heading shows "Saving…" on the right and then "Changes save automatically." A success shows no toast. A refused save shows an error toast and the table snaps back to the server copy.
+- The preview is drawn in the browser from the table state, with sample data. The server sends the rows, the property name, the header choice and the Print design (`PrintLookData`, without the logo).
 
 ## Actions
 
-`SeedRegistrationCardFields`, `SaveRegistrationCardFields` (saves the visibility and order of all 19 rows in one transaction, returns false without writing when Nationality would be hidden while a foreign-only tax is enabled or the order moves a field out of its group, logs `registration_card_fields.updated` when something changed).
+`SeedRegistrationCardFields`, `SaveRegistrationCardFields` (saves the header, and the visibility and order of all 19 rows, in one transaction, returns false without writing when Nationality would be hidden while a foreign-only tax is enabled or the order moves a field out of its group, logs `registration_card_fields.updated` when something changed).
 
 ## Lessons from wastays
 

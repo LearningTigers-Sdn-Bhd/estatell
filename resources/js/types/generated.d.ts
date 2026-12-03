@@ -4518,6 +4518,28 @@ note: string | null,
 };
 }
 namespace Property {
+export type BookingSummarySettingsData = {
+title: App.Enums.BookingSummaryTitle,
+showUnitOnLines: boolean,
+detailLevel: App.Enums.DocumentDetailLevel,
+taxBreakdown: boolean,
+showAmountInWords: boolean,
+showCancellationPolicy: boolean,
+showPaymentDetails: boolean,
+showBillToAddress: boolean,
+showCompanyTaxNumbers: boolean,
+};
+export type ConfirmationLetterBlockData = {
+block: App.Enums.ConfirmationLetterBlock,
+label: string,
+description: string,
+section: App.Enums.ConfirmationLetterSection,
+sectionLabel: string,
+parent: App.Enums.ConfirmationLetterBlock | null,
+visible: boolean,
+locked: boolean,
+price: boolean,
+};
 export type CountryChangeCountsData = {
 taxes: number,
 paymentMethods: number,
@@ -4526,6 +4548,7 @@ discounts: number,
 prices: number,
 inclusions: number,
 termsDocuments: number,
+confirmationLetters: number,
 skippedSteps: number,
 };
 export type CountryProfileData = {
@@ -4546,6 +4569,17 @@ showContact: boolean,
 showRegistrationNumber: boolean,
 showTin: boolean,
 };
+export type PrintLookData = {
+headingFamily: string,
+bodyFamily: string,
+fontSize: App.Enums.PdfFontSize,
+legalName: string | null,
+addressLines: string[],
+contactLines: string[],
+registrationLines: string[],
+footerText: string | null,
+logoUrl: string | null,
+};
 export type PrintSettingsData = {
 font: App.Enums.PdfFont,
 fontSize: App.Enums.PdfFontSize,
@@ -4560,7 +4594,6 @@ showUnitOnLines: boolean,
 nightlyBreakdown: boolean,
 taxBreakdown: boolean,
 showAmountInWords: boolean,
-showCancellationPolicy: boolean,
 showSignatureLines: boolean,
 bankDetails: string | null,
 taxIds: number[],
@@ -5017,6 +5050,12 @@ canHide: boolean,
 canRequire: boolean,
 note: string | null,
 };
+export type RegistrationCardGuestData = {
+value: string,
+label: string,
+group: string,
+description: string,
+};
 export type RegistrationCardPageData = {
 unitGuestId: number,
 reservationId: number,
@@ -5053,17 +5092,37 @@ text: string,
 labels: Record<string, string>,
 canVoid: boolean,
 signedFields: {
+field: string,
+group: string,
 label: string,
 value: string | null,
 }[] | null,
 signedTicks: number[] | null,
 draftFields: {
+field: string,
+group: string,
 label: string,
-value: string,
+value: string | null,
 }[] | null,
 cardDocumentId: number | null,
 walkPosition: number | null,
 walkTotal: number,
+};
+export type RegistrationCardSheetData = {
+card: App.Data.Registration.RegistrationCardPageData | null,
+problem: string | null,
+propertyName: string,
+look: App.Data.Property.PrintLookData | null,
+header: App.Enums.RegistrationCardHeader,
+identityTypes: {
+value: string,
+label: string,
+}[],
+countries: {
+value: string,
+label: string,
+}[],
+guests: App.Data.Registration.RegistrationCardGuestData[],
 };
 export type SignRegistrationCardData = {
 profile: Record<string, any>,
@@ -5079,6 +5138,7 @@ signerName: string,
 };
 export type TermsDocumentData = {
 id: number,
+kind: App.Enums.TermsDocumentKind,
 name: string,
 isDefault: boolean,
 canDelete: boolean,
@@ -5092,6 +5152,7 @@ lastPublishedAt: string | null,
 };
 export type TermsEditorData = {
 documentId: number,
+kind: App.Enums.TermsDocumentKind,
 locale: string,
 localeOptions: {
 value: string,
@@ -6059,6 +6120,45 @@ taxes: string[],
 companyDefaultPays: boolean,
 bookingPayer: string | null,
 };
+export type ConfirmationLetterSheetData = {
+locale: string,
+locales: {
+value: string,
+label: string,
+}[],
+title: string,
+reference: string,
+date: string,
+propertyName: string,
+look: App.Data.Property.PrintLookData,
+recipient: string[],
+body: string,
+placeholderValues: Record<string, string>,
+bookingHeading: string,
+bookingRows: {
+block: string,
+label: string,
+lines: string[],
+}[],
+footer: {
+block: string,
+heading: string,
+lines: string[],
+}[],
+edited: boolean,
+sourceName: string | null,
+showRecipient: boolean,
+showPrices: boolean,
+showCancellationPolicy: boolean,
+showPaymentDetails: boolean,
+offersRecipientSwitch: boolean,
+offersPricesSwitch: boolean,
+offersCancellationPolicySwitch: boolean,
+offersPaymentDetailsSwitch: boolean,
+priceBlocks: string[],
+canEdit: boolean,
+canSaveAsTemplate: boolean,
+};
 export type DayUseOfferData = {
 hours: number,
 amount: string,
@@ -6885,6 +6985,7 @@ baseOccupancy: number,
 smokingAllowed: boolean,
 petsAllowed: boolean,
 termsDocumentId: number | null,
+letterDocumentId: number | null,
 archived: boolean,
 };
 export type RoomTypePhotoData = {
@@ -7430,6 +7531,7 @@ export type BookingEngineMode = 'microsite' | 'api-only';
 export type BookingHoldStatus = 'held' | 'paid' | 'confirmed' | 'expired';
 export type BookingSourceIcon = 'phone' | 'message-circle' | 'mail' | 'globe' | 'users' | 'handshake' | 'briefcase-business' | 'building-2' | 'footprints' | 'ticket' | 'megaphone' | 'star';
 export type BookingSourceType = 'direct' | 'ota' | 'company' | 'walk_in' | 'booking_engine';
+export type BookingSummaryTitle = 'proforma_invoice' | 'booking_summary' | 'reservation_summary';
 export type BusinessDateStatus = 'open' | 'auditing' | 'closed';
 export type ChannelAlertEvent = 'non_acked_booking' | 'booking_unmapped_room' | 'booking_unmapped_rate' | 'sync_error' | 'rate_error' | 'structure_sync_failed' | 'removal_blocked' | 'ota_payment_not_posted';
 export type ChannelConnectionStatus = 'draft' | 'mapped' | 'active' | 'paused' | 'error';
@@ -7460,6 +7562,9 @@ export type CompanyType = 'corporate' | 'travel_agent' | 'government';
 export type CompanyUserStatus = 'pending' | 'active' | 'revoked';
 export type ConciergeEInvoiceState = 'after_check_out' | 'unavailable' | 'window_closed' | 'in_summary' | 'open' | 'processing' | 'valid';
 export type ConciergeStep = 'identity' | 'card' | 'payment' | 'check_in' | 'key' | 'home' | 'checked_out' | 'not_open' | 'hold_expired' | 'desk';
+export type ConfirmationLetterBlock = 'recipient' | 'stay_dates' | 'check_in_out_times' | 'rooms' | 'main_guest' | 'rate_plan' | 'inclusions' | 'external_reference' | 'total_price' | 'deposit_paid' | 'balance_due' | 'cancellation_policy' | 'payment_details';
+export type ConfirmationLetterSection = 'recipient' | 'booking' | 'footer';
+export type ConfirmationLetterTitle = 'confirmation_letter' | 'booking_confirmation' | 'reservation_confirmation';
 export type ContactEnquiryStatus = 'new' | 'contacted' | 'closed';
 export type CostAllocation = 'equally' | 'by_nights';
 export type CostRecurrence = 'once' | 'monthly';
@@ -7469,6 +7574,7 @@ export type DefaultMealPeriod = 'breakfast' | 'lunch' | 'dinner';
 export type DefaultRoleEnum = 'owner' | 'manager' | 'front_desk' | 'housekeeping' | 'finance';
 export type DiscountScope = 'room_only' | 'all_charges' | 'selected';
 export type DiscountType = 'percent' | 'fixed' | 'open';
+export type DocumentDetailLevel = 'summary' | 'standard' | 'detailed';
 export type DocumentType = 'reservation' | 'folio' | 'invoice' | 'credit_note' | 'receipt' | 'registration_card' | 'event' | 'pos_order' | 'pos_shift';
 export type DormStrategy = 'bed_as_unit' | 'native_dorm';
 export type EInvoiceDocumentType = '01' | '02' | '03' | '04' | '11';
@@ -7610,6 +7716,7 @@ export type RateDerivation = 'percent' | 'amount';
 export type RatePlanStatus = 'active' | 'archived';
 export type RegistrationCardField = 'full_name' | 'nationality' | 'identity_document' | 'date_of_birth' | 'gender' | 'address' | 'phone' | 'email' | 'vehicle_plate' | 'remarks' | 'marketing_consent' | 'booking_number' | 'check_in' | 'check_out' | 'nights' | 'guest_count' | 'room' | 'rate_per_night' | 'total_charges';
 export type RegistrationCardFieldGroup = 'guest' | 'stay' | 'prices';
+export type RegistrationCardHeader = 'compact' | 'normal';
 export type RegistrationCardScope = 'primary_only' | 'every_adult';
 export type RegistrationCardStatus = 'draft' | 'signed' | 'void';
 export type RemarkKind = 'housekeeping' | 'dietary' | 'package' | 'payment';
@@ -7643,7 +7750,8 @@ export type TabbedReport = 'guest-list' | 'daily-report' | 'housekeeping' | 'roo
 export type TaxRateType = 'percent' | 'flat';
 export type TaxWaiverReason = 'paid_elsewhere' | 'guest_receipt';
 export type TemporaryPasswordExportFormat = 'message' | 'csv' | 'xlsx' | 'pdf';
-export type TermsPlaceholder = 'property_name' | 'check_in_time' | 'check_out_time' | 'security_deposit' | 'tourism_tax_rate';
+export type TermsDocumentKind = 'registration_terms' | 'confirmation_letter';
+export type TermsPlaceholder = 'property_name' | 'check_in_time' | 'check_out_time' | 'security_deposit' | 'tourism_tax_rate' | 'guest_name' | 'reference' | 'arrival_date' | 'departure_date' | 'nights' | 'booking_details';
 export type TermsPreset = 'standard_hotel' | 'hostel' | 'resort' | 'serviced_apartment' | 'homestay';
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 export type TransactionCategory = 'room' | 'food_and_beverage' | 'laundry' | 'minibar' | 'transport' | 'facility' | 'fee' | 'tax' | 'discount' | 'cash' | 'card' | 'bank_transfer' | 'e_wallet' | 'ota_collected' | 'direct_bill' | 'deposit' | 'refund' | 'adjustment' | 'opening_balance' | 'old_system' | 'online' | 'other';

@@ -80,6 +80,8 @@ export function GuestsTab({
     activeGroup,
     summaryHidden,
     onToggleSummary,
+    cardOpen,
+    onOpenCard,
 }: {
     reservationId: number;
     guests: Row[];
@@ -98,6 +100,9 @@ export function GuestsTab({
     activeGroup: string;
     summaryHidden: boolean;
     onToggleSummary: () => void;
+    /** True while the card sheet is open. A MyKad scan then belongs to the card, not to a row here. */
+    cardOpen: boolean;
+    onOpenCard: (unitGuestId: number) => void;
 }) {
     const [drafts, setDrafts] = useState<BookingGuest[]>([]);
     /** The rail entry each draft was added in, so it stays there while it is typed. */
@@ -143,7 +148,7 @@ export function GuestsTab({
         ),
     );
     const mykadTarget = useMykadTarget(
-        canManage && canManageGuests
+        canManage && canManageGuests && !cardOpen
             ? [
                   ...shownRows.map((row, index) => ({
                       key: rowKey(row, index),
@@ -381,6 +386,10 @@ export function GuestsTab({
                                 genders={genders}
                                 locales={locales}
                                 onAdd={addDraft}
+                                onOpenCard={(one) =>
+                                    one.cardUnitGuestId !== null &&
+                                    onOpenCard(one.cardUnitGuestId)
+                                }
                                 onBill={bill}
                                 onReplace={(one) => startReplace(one, key)}
                                 onMove={startMove}

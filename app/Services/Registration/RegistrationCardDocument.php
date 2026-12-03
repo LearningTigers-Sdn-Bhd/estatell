@@ -29,12 +29,4 @@ class RegistrationCardDocument
         public readonly ?bool $marketing = null,
         public readonly ?array $termsParts = null,
     ) {}
-
-    /** True when any text needs Noto Sans SC, which DejaVu Sans does not cover. */
-    public function needsCjk(): bool
-    {
-        $text = $this->termsHtml.implode('', array_column($this->items, 'text')).implode('', array_column($this->fields, 'value'));
-
-        return preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', $text) === 1;
-    }
 }

@@ -9,7 +9,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PanelSection } from '@/components/pms/concierge/guide-layout';
-import { AutoSaveStatus } from '@/components/pms/settings/auto-save-status';
+import { AutoSaveStatus } from '@/components/pms/auto-save-status';
 import { Switch } from '@/components/ui/switch';
 import {
     Table,

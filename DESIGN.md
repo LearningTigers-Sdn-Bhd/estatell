@@ -57,6 +57,8 @@ The staff app has four core areas: **Front desk, Finance, Reports, Settings**, p
 
 Always a full page for repeating rows, uploads, multiple steps, needing a URL, or long editing (one exception: the portal Pay dialog takes one slip). One overlay level only. Mobile handled by `FormOverlay`.
 
+**Preview sheet** (`DocumentPreviewSheet`): a Sheet about 75% of the window wide, with the fields on the left and a live preview of the printed document on the right. Only for editing a document before it prints: the confirmation letter and the registration card. See docs/design-system/05-form-containers.md#preview-sheet.
+
 ## 6. Base UI rules
 
 - Triggers: `render={<Button />}`, never `asChild`.

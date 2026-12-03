@@ -1,8 +1,17 @@
 import { router } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Eye, TableProperties } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    Eye,
+    PanelTop,
+    RectangleHorizontal,
+    TableProperties,
+} from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { ChoiceCards } from '@/components/pms/choice-cards';
+import type { EnumOption } from '@/components/pms/enum-select';
 import { PanelHeading } from '@/components/pms/panel-heading';
-import { RegistrationCardPreview } from '@/components/pms/registration-card/registration-card-preview';
+import { RegistrationCardSample } from '@/components/pms/registration-card/registration-card-sample';
 import { Workspace } from '@/components/pms/workspace';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -17,15 +26,27 @@ import {
 } from '@/components/ui/table';
 import { update } from '@/routes/settings/registration-card/fields';
 
+type Header = App.Enums.RegistrationCardHeader;
 type Field = App.Data.Registration.RegistrationCardFieldData;
+
+const headerIcons: Record<Header, typeof PanelTop> = {
+    compact: RectangleHorizontal,
+    normal: PanelTop,
+};
 
 const toVisibilities = (fields: Field[]) =>
     Object.fromEntries(fields.map((field) => [field.field, field.visibility]));
 
 export function RegistrationCardLayoutForm({
+    look,
+    header: savedHeader,
+    headers,
     fields,
     propertyName,
 }: {
+    look: App.Data.Property.PrintLookData;
+    header: App.Enums.RegistrationCardHeader;
+    headers: (EnumOption & { description: string })[];
     fields: Field[];
     propertyName: string;
 }) {
@@ -35,6 +56,7 @@ export function RegistrationCardLayoutForm({
     const [order, setOrder] = useState(() =>
         fields.map((field) => field.field),
     );
+    const [header, setHeader] = useState(savedHeader);
     const [saving, setSaving] = useState(false);
     // Bumped when the last save finishes, so the effect below re-reads the server copy.
     const [settled, setSettled] = useState(0);
@@ -54,7 +76,8 @@ export function RegistrationCardLayoutForm({
 
         setVisibilities(toVisibilities(fields));
         setOrder(fields.map((field) => field.field));
-    }, [fields, settled]);
+        setHeader(savedHeader);
+    }, [fields, savedHeader, settled]);
 
     useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -62,6 +85,7 @@ export function RegistrationCardLayoutForm({
     const queueSave = (
         nextVisibilities: Record<string, string>,
         nextOrder: string[],
+        nextHeader: Header,
     ) => {
         const edit = ++edits.current;
 
@@ -70,7 +94,11 @@ export function RegistrationCardLayoutForm({
             setSaving(true);
             router.put(
                 update.url(),
-                { fields: nextVisibilities, order: nextOrder },
+                {
+                    fields: nextVisibilities,
+                    order: nextOrder,
+                    header: nextHeader,
+                },
                 {
                     preserveScroll: true,
                     preserveState: true,
@@ -88,7 +116,12 @@ export function RegistrationCardLayoutForm({
         const next = { ...visibilities, [field]: visibility };
 
         setVisibilities(next);
-        queueSave(next, order);
+        queueSave(next, order, header);
+    };
+
+    const chooseHeader = (next: Header) => {
+        setHeader(next);
+        queueSave(visibilities, order, next);
     };
 
     // A field moves only inside its group, so the sections keep their order.
@@ -97,7 +130,7 @@ export function RegistrationCardLayoutForm({
         [next[index], next[index + step]] = [next[index + step], next[index]];
 
         setOrder(next);
-        queueSave(visibilities, next);
+        queueSave(visibilities, next, header);
     };
     const canMove = (index: number, step: -1 | 1) =>
         ordered[index + step]?.group === ordered[index].group;
@@ -141,9 +174,11 @@ export function RegistrationCardLayoutForm({
                     <PanelHeading
                         icon={Eye}
                         title="Preview"
-                        description="A rough picture of the card, with sample guest details."
+                        description="The card with sample guest details. Fonts and footer come from Print design."
                     />
-                    <RegistrationCardPreview
+                    <RegistrationCardSample
+                        look={look}
+                        header={header}
                         fields={ordered}
                         visibilities={visibilities}
                         propertyName={propertyName}
@@ -171,6 +206,16 @@ export function RegistrationCardLayoutForm({
                             )}
                         </p>
                     }
+                />
+                <ChoiceCards
+                    id="header"
+                    legend="Header"
+                    choices={headers.map((option) => ({
+                        ...option,
+                        icon: headerIcons[option.value as Header],
+                    }))}
+                    value={header}
+                    onValueChange={(next) => chooseHeader(next as Header)}
                 />
                 <div className="overflow-auto rounded-xl border">
                     <Table>

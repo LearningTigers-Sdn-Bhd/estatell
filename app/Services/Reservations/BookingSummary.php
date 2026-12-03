@@ -4,9 +4,7 @@ namespace App\Services\Reservations;
 
 use App\Data\Folio\FolioRowData;
 use App\Enums\FolioStatus;
-use App\Enums\Locale;
 use App\Enums\ReservationStatus;
-use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionKind;
 use App\Enums\UnitStatus;
 use App\Models\Folio;
@@ -14,11 +12,11 @@ use App\Models\FolioLine;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
-use App\Models\RoomRevenuePolicy;
 use App\Models\UnitAddOn;
 use App\Services\Catalogues\BankAccountLines;
 use App\Services\Catalogues\TaxWaiverNotes;
 use App\Services\Folio\DateRange;
+use App\Services\Folio\DocumentLineOptions;
 use App\Services\Folio\DocumentLines;
 use App\Services\Folio\DocumentRow;
 use App\Services\Folio\FolioDocumentRows;
@@ -47,6 +45,8 @@ class BookingSummary
         private StayLabel $stayLabel,
         private BankAccountLines $bankAccountLines,
         private TaxWaiverNotes $taxWaiverNotes,
+        private BillToLines $billToLines,
+        private CancellationPolicyTexts $cancellationPolicyTexts,
     ) {}
 
     /**
@@ -56,9 +56,9 @@ class BookingSummary
      */
     public function for(Property $property, Reservation $reservation, bool $withPrices = true, bool $forPrint = false): BookingSummaryDocument
     {
-        $property->loadMissing(['settings', 'printSetting']);
+        $property->loadMissing(['settings', 'printSetting', 'bookingSummarySetting']);
         $reservation->loadMissing(['booker', 'company']);
-        $settings = $property->printSetting;
+        $settings = $property->bookingSummarySetting;
         $timeZone = $property->settings->time_zone;
         $showPrices = $withPrices || $reservation->company_id === null;
 
@@ -74,7 +74,7 @@ class BookingSummary
         $paid = $billed = $balance = $words = null;
 
         if ($showPrices) {
-            $lines = $this->documentLines->group($this->rows($property, $reservation, $units, $places), $settings);
+            $lines = $this->documentLines->group($this->rows($property, $reservation, $units, $places), DocumentLineOptions::forBookingSummary($settings));
             [$payments, $paid, $billed] = $this->paymentRows->for($property, $this->folios($property, $reservation), $reservation->company?->name);
 
             if ($lines->groups !== [] || $lines->taxes !== [] || $payments !== []) {
@@ -84,12 +84,13 @@ class BookingSummary
         }
 
         return new BookingSummaryDocument(
+            title: $settings->title->label(),
             reference: $reservation->reference,
             asAt: now()->setTimezone($timeZone),
             currency: $property->settings->currency,
             stamp: $this->stamp($reservation, $units),
             showPrices: $showPrices,
-            strip: $this->strip($reservation, $from, $to, $timeZone, $this->stayLabel->forUnits($dated)),
+            strip: $this->strip($reservation, $from, $to, $timeZone, $this->stayLabel->forUnits($dated), $this->billToLines->for($reservation->company, $reservation->booker, $settings)),
             rooms: array_values($units->map(fn (ReservationUnit $unit): string => $this->roomLine($unit, $places[$unit->id]['place'], $from, $to, $showPrices))->all()),
             lines: $lines,
             payments: $payments,
@@ -97,9 +98,9 @@ class BookingSummary
             billed: $billed,
             balanceDue: $balance,
             balanceInWords: $words,
-            cancellationPolicy: $settings->show_cancellation_policy ? $this->policyTexts($property) : [],
-            paymentDetails: $showPrices && filled($settings->bank_details) ? $settings->bank_details : null,
-            bankAccounts: $showPrices && $forPrint ? $this->bankAccountLines->for($property) : [],
+            cancellationPolicy: $settings->show_cancellation_policy ? $this->cancellationPolicyTexts->for($property, $property->settings->default_locale) : [],
+            paymentDetails: $showPrices && $settings->show_payment_details && filled($property->printSetting->bank_details) ? $property->printSetting->bank_details : null,
+            bankAccounts: $showPrices && $settings->show_payment_details && $forPrint ? $this->bankAccountLines->for($property) : [],
             taxNotes: $showPrices && $forPrint ? $this->taxWaiverNotes->for($units) : [],
         );
     }
@@ -120,7 +121,7 @@ class BookingSummary
 
     /**
      * @param  EloquentCollection<int, ReservationUnit>  $units
-     * @param  array<int, array{place: ?string, room: string, heading: string}>  $places
+     * @param  array<int, array{place: ?string, room: string, heading: string, summary: string}>  $places
      * @return list<DocumentRow>
      */
     private function rows(Property $property, Reservation $reservation, Collection $units, array $places): array
@@ -159,6 +160,7 @@ class BookingSummary
                         $places[$unitId]['heading'] ?? null,
                         nightly: $nightly,
                         room: $places[$unitId]['room'] ?? null,
+                        unitSummary: $places[$unitId]['summary'] ?? null,
                     ),
                 ];
             }
@@ -184,19 +186,20 @@ class BookingSummary
     }
 
     /**
-     * @return list<array{label: string, value: string}>
+     * @param  list<string>  $billToLines  Printed under the payer's name.
+     * @return list<array{label: string, value: string, lines: list<string>}>
      */
-    private function strip(Reservation $reservation, ?CarbonImmutable $from, ?CarbonImmutable $to, string $timeZone, ?string $dayUseLabel): array
+    private function strip(Reservation $reservation, ?CarbonImmutable $from, ?CarbonImmutable $to, string $timeZone, ?string $dayUseLabel, array $billToLines): array
     {
         $cells = [
-            [__('Bill to'), $reservation->company->name ?? $reservation->booker->full_name],
+            [__('Bill to'), $reservation->company->name ?? $reservation->booker->full_name, $billToLines],
             [__('Stay'), $from === null || $to === null ? '' : ($dayUseLabel !== null ? $from->format('d M Y').' · '.$dayUseLabel : DateRange::long($from, $to).' · '.trans_choice(':count night|:count nights', (int) $from->diffInDays($to)))],
             [__('Booked on'), $reservation->created_at->setTimezone($timeZone)->format('d M Y')],
             [__('Your ref'), trim((string) $reservation->external_reference)],
         ];
 
         return array_values(array_map(
-            fn (array $cell): array => ['label' => $cell[0], 'value' => $cell[1]],
+            fn (array $cell): array => ['label' => $cell[0], 'value' => $cell[1], 'lines' => $cell[2] ?? []],
             array_filter($cells, fn (array $cell): bool => filled($cell[1])),
         ));
     }
@@ -212,37 +215,5 @@ class BookingSummary
             : null;
 
         return implode(' · ', array_filter([$place, $unit->roomType->name, $showPrices ? $this->stayLabel->planForUnit($unit) : null, implode(', ', $guests), $dates, $unit->status->holdsInventory() ? null : $unit->status->label()], filled(...)));
-    }
-
-    /**
-     * The Cancellation and No-show policy texts, in Malay when the property default is Malay and that text is set.
-     *
-     * @return list<string>
-     */
-    private function policyTexts(Property $property): array
-    {
-        $policies = RoomRevenuePolicy::query()
-            ->where('property_id', $property->id)
-            ->whereIn('code', [SystemTransactionCode::CancellationRevenue, SystemTransactionCode::NoShowRevenue])
-            ->get()
-            ->keyBy(fn (RoomRevenuePolicy $policy): string => $policy->code->value);
-        $malay = $property->settings->default_locale === Locale::Malay;
-        $texts = [];
-
-        foreach ([SystemTransactionCode::CancellationRevenue, SystemTransactionCode::NoShowRevenue] as $code) {
-            $policy = $policies->get($code->value);
-
-            if ($policy === null) {
-                continue;
-            }
-
-            $text = trim($malay && filled(trim($policy->text_ms)) ? $policy->text_ms : $policy->text_en);
-
-            if ($text !== '') {
-                $texts[] = $text;
-            }
-        }
-
-        return $texts;
     }
 }

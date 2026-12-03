@@ -15,7 +15,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { PanelHeading } from '@/components/pms/panel-heading';
-import { AutoSaveStatus } from '@/components/pms/settings/auto-save-status';
+import { AutoSaveStatus } from '@/components/pms/auto-save-status';
 import { Switch } from '@/components/ui/switch';
 import {
     Table,

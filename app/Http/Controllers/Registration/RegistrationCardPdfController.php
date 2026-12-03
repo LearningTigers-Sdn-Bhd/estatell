@@ -60,7 +60,7 @@ class RegistrationCardPdfController extends Controller
             return to_route('registration.show', [$property, $unitGuest]);
         }
 
-        return response($pdf->render($document), 200, [
+        return response($pdf->render($property, $document), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="registration-card-blank.pdf"',
         ]);

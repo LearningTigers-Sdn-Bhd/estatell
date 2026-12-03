@@ -15,12 +15,14 @@ use App\Services\Catalogues\BankAccountLines;
 use App\Services\Folio\DateRange;
 use App\Services\Folio\DocumentLineGroup;
 use App\Services\Folio\DocumentLineGroups;
+use App\Services\Folio\DocumentLineOptions;
 use App\Services\Folio\DocumentLines;
 use App\Services\Folio\DocumentRow;
 use App\Services\Folio\FolioDocumentRows;
 use App\Services\Folio\FolioPaymentRows;
 use App\Services\Folio\ScheduledFolioRows;
 use App\Services\Property\AmountInWords;
+use App\Services\Reservations\BillToLines;
 use App\Services\Reservations\BookingSummaryDocument;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -41,6 +43,7 @@ class EventBookingSummary
         private FolioPaymentRows $paymentRows,
         private AmountInWords $amountInWords,
         private BankAccountLines $bankAccountLines,
+        private BillToLines $billToLines,
     ) {}
 
     /**
@@ -48,9 +51,9 @@ class EventBookingSummary
      */
     public function for(Property $property, Event $event, bool $withPrices = true): BookingSummaryDocument
     {
-        $property->loadMissing(['settings', 'printSetting']);
+        $property->loadMissing(['settings', 'printSetting', 'bookingSummarySetting']);
         $event->loadMissing(['payerGuest', 'payerCompany']);
-        $settings = $property->printSetting;
+        $settings = $property->bookingSummarySetting;
         $timeZone = $property->settings->time_zone;
         $showPrices = $withPrices || $event->payer_company_id === null;
         $folios = $this->folios($property, $event);
@@ -60,7 +63,7 @@ class EventBookingSummary
         $paid = $billed = $balance = $words = null;
 
         if ($showPrices) {
-            $lines = $this->withoutHeadings($this->documentLines->group($this->rows($property, $folios), $settings));
+            $lines = $this->withoutHeadings($this->documentLines->group($this->rows($property, $folios), DocumentLineOptions::forEventBookingSummary($settings)));
             [$payments, $paid, $billed] = $this->paymentRows->for($property, $folios, $event->payerCompany?->name);
 
             if ($lines->groups !== [] || $lines->taxes !== [] || $payments !== []) {
@@ -70,12 +73,13 @@ class EventBookingSummary
         }
 
         return new BookingSummaryDocument(
+            title: $settings->title->label(),
             reference: $event->number,
             asAt: now()->setTimezone($timeZone),
             currency: $property->settings->currency,
             stamp: $event->status === EventStatus::Cancelled ? __('CANCELLED') : null,
             showPrices: $showPrices,
-            strip: $this->strip($event, $timeZone),
+            strip: $this->strip($event, $timeZone, $this->billToLines->for($event->payerCompany, $event->payerGuest, $settings)),
             rooms: $this->facilityLines($event),
             lines: $lines,
             payments: $payments,
@@ -84,8 +88,8 @@ class EventBookingSummary
             balanceDue: $balance,
             balanceInWords: $words,
             cancellationPolicy: [],
-            paymentDetails: $showPrices && filled($settings->bank_details) ? $settings->bank_details : null,
-            bankAccounts: $showPrices ? $this->bankAccountLines->for($property) : [],
+            paymentDetails: $showPrices && $settings->show_payment_details && filled($property->printSetting->bank_details) ? $property->printSetting->bank_details : null,
+            bankAccounts: $showPrices && $settings->show_payment_details ? $this->bankAccountLines->for($property) : [],
             roomsHeading: 'Facilities',
         );
     }
@@ -101,6 +105,7 @@ class EventBookingSummary
             $lines->taxes,
             $lines->chargesSubtotal,
             $lines->total,
+            $lines->taxBreakdown,
             $lines->showRoomColumn,
         );
     }
@@ -149,19 +154,20 @@ class EventBookingSummary
     }
 
     /**
-     * @return list<array{label: string, value: string}>
+     * @param  list<string>  $billToLines  Printed under the payer's name.
+     * @return list<array{label: string, value: string, lines: list<string>}>
      */
-    private function strip(Event $event, string $timeZone): array
+    private function strip(Event $event, string $timeZone, array $billToLines): array
     {
         $cells = [
-            [__('Bill to'), $event->payerCompany->name ?? $event->payerGuest->full_name ?? ''],
+            [__('Bill to'), $event->payerCompany->name ?? $event->payerGuest->full_name ?? '', $billToLines],
             [__('Event'), $event->name],
             [__('Dates'), DateRange::long($event->starts_on, $event->ends_on)],
             [__('Booked on'), $event->created_at?->setTimezone($timeZone)->format('d M Y') ?? ''],
         ];
 
         return array_values(array_map(
-            fn (array $cell): array => ['label' => $cell[0], 'value' => $cell[1]],
+            fn (array $cell): array => ['label' => $cell[0], 'value' => $cell[1], 'lines' => $cell[2] ?? []],
             array_filter($cells, fn (array $cell): bool => filled($cell[1])),
         ));
     }

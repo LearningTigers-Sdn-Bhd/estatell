@@ -5,6 +5,7 @@ use App\Enums\Locale;
 use App\Enums\PaymentMethodType;
 use App\Enums\PropertyType;
 use App\Enums\SystemTransactionCode;
+use App\Enums\TermsDocumentKind;
 use App\Models\Property;
 use App\Services\Property\CountryProfiles;
 use App\Services\Property\GenericProfile;
@@ -70,7 +71,7 @@ test('terms outside Malaysia are seeded in English only', function () {
 
     app(SeedPropertyDefaults::class)($property, PropertyType::Hotel, 'TH');
 
-    $document = $property->termsDocuments()->where('is_default', true)->firstOrFail();
+    $document = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->where('is_default', true)->firstOrFail();
 
     expect($document->versions()->get()->pluck('locale')->unique()->all())->toBe([Locale::English]);
 });
@@ -92,7 +93,7 @@ test('a property outside Malaysia gets terms without the Malaysian items', funct
 
     app(SeedPropertyDefaults::class)($property, $type, 'TH');
 
-    $body = $property->termsDocuments()->where('is_default', true)->firstOrFail()->versions()->firstOrFail()->body;
+    $body = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->where('is_default', true)->firstOrFail()->versions()->firstOrFail()->body;
 
     expect($body)->not->toContain('Tourism tax')
         ->and($body)->not->toContain('Personal Data Protection Act')
@@ -104,7 +105,7 @@ test('a Malaysian property keeps the Malaysian items in its terms', function () 
 
     app(SeedPropertyDefaults::class)($property, PropertyType::Hotel, 'MY');
 
-    $body = $property->termsDocuments()->where('is_default', true)->firstOrFail()->versions()->where('locale', Locale::English)->firstOrFail()->body;
+    $body = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->where('is_default', true)->firstOrFail()->versions()->where('locale', Locale::English)->firstOrFail()->body;
 
     expect($body)->toContain('Tourism tax of')
         ->and($body)->toContain('Personal Data Protection Act 2010');

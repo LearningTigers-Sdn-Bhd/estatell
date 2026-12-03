@@ -19,6 +19,7 @@ class CountryChangeCountsData extends Data
         public int $prices,
         public int $inclusions,
         public int $termsDocuments,
+        public int $confirmationLetters,
         public int $skippedSteps,
     ) {}
 }

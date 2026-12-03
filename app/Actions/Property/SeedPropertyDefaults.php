@@ -13,6 +13,7 @@ use App\Actions\Rates\SeedRatePlans;
 use App\Actions\Registration\SeedRegistrationCardFields;
 use App\Actions\Registration\SeedRegistrationTerms;
 use App\Actions\Reservations\SeedBookingSources;
+use App\Actions\Reservations\SeedConfirmationLetter;
 use App\Actions\Staff\SeedDefaultRoles;
 use App\Enums\MissedArrivalPolicy;
 use App\Enums\OverdueDeparturePolicy;
@@ -39,6 +40,7 @@ class SeedPropertyDefaults
         private SeedRatePlans $seedRatePlans,
         private SeedRegistrationCardFields $seedRegistrationCardFields,
         private SeedRegistrationTerms $seedRegistrationTerms,
+        private SeedConfirmationLetter $seedConfirmationLetter,
         private SeedBookingSources $seedBookingSources,
     ) {}
 
@@ -54,6 +56,7 @@ class SeedPropertyDefaults
             ($this->seedDefaultRoles)($property);
             $property->settings()->firstOrCreate([], $settings);
             $property->printSetting()->firstOrCreate();
+            $property->bookingSummarySetting()->firstOrCreate();
             ($this->seedTransactionCodes)($property, $profile);
             ($this->seedChargeItems)($property);
             ($this->seedPaymentMethods)($property, $profile);
@@ -65,6 +68,7 @@ class SeedPropertyDefaults
             ($this->seedRatePlans)($property);
             ($this->seedRegistrationCardFields)($property);
             ($this->seedRegistrationTerms)($property, $type, $profile);
+            ($this->seedConfirmationLetter)($property, $type, $profile);
             ($this->seedBookingSources)($property);
         });
     }

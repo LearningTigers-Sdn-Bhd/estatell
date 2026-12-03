@@ -5,10 +5,13 @@ use App\Actions\Registration\PublishRegistrationTerms;
 use App\Actions\Registration\SeedRegistrationTerms;
 use App\Enums\Locale;
 use App\Enums\PropertyType;
+use App\Enums\TermsDocumentKind;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Models\PropertySetting;
+use App\Models\RegistrationCardTerms;
 use App\Models\RoomType;
+use App\Models\TermsDocument;
 use App\Models\User;
 use App\Services\Registration\RegistrationTermsResolver;
 
@@ -45,7 +48,7 @@ test('the guest\'s preferred language wins over the property default, and an exp
 
 test('the latest published version is returned', function () {
     [$property, $owner] = resolverProperty();
-    $document = $property->termsDocuments()->sole();
+    $document = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole();
     app(PublishRegistrationTerms::class)($document, Locale::English, $owner, 'Second text');
     app(PublishRegistrationTerms::class)($document, Locale::English, $owner, 'Third text');
 
@@ -56,7 +59,7 @@ test('the latest published version is returned', function () {
 
 test('a room type document replaces the default one', function () {
     [$property, $owner] = resolverProperty();
-    $dorm = app(CreateTermsDocument::class)($property, $owner, 'Dorm');
+    $dorm = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Dorm');
     $roomType = RoomType::factory()->for($property)->create(['terms_document_id' => $dorm->id]);
 
     $resolved = app(RegistrationTermsResolver::class)->resolve($property, $roomType);
@@ -66,7 +69,7 @@ test('a room type document replaces the default one', function () {
 
 test('a room type document without the guest\'s language falls back to the default language of that document', function () {
     [$property, $owner] = resolverProperty();
-    $dorm = app(CreateTermsDocument::class)($property, $owner, 'Dorm');
+    $dorm = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Dorm');
     $dorm->versions()->forLocale(Locale::Malay)->delete();
     $roomType = RoomType::factory()->for($property)->create(['terms_document_id' => $dorm->id]);
     $guest = Guest::factory()->for($property)->create(['preferred_locale' => Locale::Malay]);
@@ -80,14 +83,14 @@ test('a room type document without the guest\'s language falls back to the defau
 
 test('when neither the guest nor the property language exists the first available language is used', function () {
     [$property] = resolverProperty(Locale::Malay);
-    $property->termsDocuments()->sole()->versions()->forLocale(Locale::Malay)->delete();
+    $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole()->versions()->forLocale(Locale::Malay)->delete();
 
     expect(app(RegistrationTermsResolver::class)->resolve($property)->locale)->toBe(Locale::English);
 });
 
 test('a room type without a document, or with an empty one, uses the property default', function () {
     [$property, $owner] = resolverProperty();
-    $empty = app(CreateTermsDocument::class)($property, $owner, 'Empty');
+    $empty = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Empty');
     $empty->versions()->delete();
     $plain = RoomType::factory()->for($property)->create();
     $withEmpty = RoomType::factory()->for($property)->create(['terms_document_id' => $empty->id]);
@@ -100,7 +103,7 @@ test('a room type without a document, or with an empty one, uses the property de
 test('another property\'s document is never used', function () {
     [$property] = resolverProperty();
     [$other] = resolverProperty();
-    $foreign = $other->termsDocuments()->sole();
+    $foreign = $other->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole();
     $roomType = RoomType::factory()->for($property)->create();
     $roomType->forceFill(['terms_document_id' => $foreign->id])->save();
 
@@ -113,4 +116,14 @@ test('a property without published terms resolves to nothing', function () {
     $property = Property::factory()->create();
 
     expect(app(RegistrationTermsResolver::class)->resolve($property))->toBeNull();
+});
+
+test('a confirmation letter never becomes the terms a guest signs', function () {
+    $property = Property::factory()->create();
+    $letter = TermsDocument::factory()->for($property)->letter()->default()->create();
+    RegistrationCardTerms::factory()->for($letter, 'document')->create();
+    $roomType = RoomType::factory()->for($property)->create();
+    $roomType->forceFill(['terms_document_id' => $letter->id])->save();
+
+    expect(app(RegistrationTermsResolver::class)->resolve($property, $roomType))->toBeNull();
 });

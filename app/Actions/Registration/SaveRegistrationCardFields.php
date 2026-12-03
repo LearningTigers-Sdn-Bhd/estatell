@@ -5,6 +5,7 @@ namespace App\Actions\Registration;
 use App\Enums\FieldVisibility;
 use App\Enums\RegistrationCardField;
 use App\Enums\RegistrationCardFieldGroup;
+use App\Enums\RegistrationCardHeader;
 use App\Models\Property;
 use App\Models\RegistrationCardFieldSetting;
 use App\Models\User;
@@ -37,7 +38,7 @@ class SaveRegistrationCardFields
     }
 
     /**
-     * Save the visibility and the order of every registration card field.
+     * Save the visibility and the order of every registration card field, and the header of the card.
      *
      * Returns false, without writing, when a value is not allowed for its field right now,
      * for example Nationality hidden while a tax for foreign guests only is enabled,
@@ -47,13 +48,13 @@ class SaveRegistrationCardFields
      * @param  array<string, FieldVisibility>  $visibilities  keyed by `RegistrationCardField` value, one entry per field
      * @param  list<RegistrationCardField>  $order  every field once, in card order
      */
-    public function __invoke(Property $property, User $actor, array $visibilities, array $order): bool
+    public function __invoke(Property $property, User $actor, array $visibilities, array $order, RegistrationCardHeader $header): bool
     {
         if (! $this->keepsGroupsTogether($order)) {
             return false;
         }
 
-        return DB::transaction(function () use ($property, $actor, $visibilities, $order): bool {
+        return DB::transaction(function () use ($property, $actor, $visibilities, $order, $header): bool {
             $property = Property::query()->lockForUpdate()->findOrFail($property->id);
             $settings = $property->registrationCardFields()->get()->keyBy(fn (RegistrationCardFieldSetting $setting): string => $setting->field->value);
             $positions = array_flip(array_map(fn (RegistrationCardField $field): string => $field->value, $order));
@@ -85,9 +86,15 @@ class SaveRegistrationCardFields
                 }
             }
 
+            $headerBefore = $property->settings->registration_card_header;
+
+            if ($headerBefore !== $header) {
+                $property->settings->update(['registration_card_header' => $header]);
+            }
+
             $orderAfter = array_map(fn (RegistrationCardField $field): string => $field->value, $order);
 
-            if ($after === [] && $orderBefore === $orderAfter) {
+            if ($after === [] && $orderBefore === $orderAfter && $headerBefore === $header) {
                 return true;
             }
 
@@ -100,6 +107,7 @@ class SaveRegistrationCardFields
                     'before' => $before,
                     'after' => $after,
                     'order' => $orderBefore === $orderAfter ? null : ['before' => $orderBefore, 'after' => $orderAfter],
+                    'header' => $headerBefore === $header ? null : ['before' => $headerBefore->value, 'after' => $header->value],
                 ])
                 ->log('Registration card fields updated');
 

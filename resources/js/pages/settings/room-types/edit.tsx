@@ -16,6 +16,7 @@ export default function RoomTypeEdit({
     sellUnits,
     bedsOn,
     termsDocuments,
+    letterDocuments,
 }: {
     roomType: RoomType;
     roomCount: number;
@@ -23,6 +24,7 @@ export default function RoomTypeEdit({
     sellUnits: EnumOption[];
     bedsOn: boolean;
     termsDocuments: { value: number; label: string }[];
+    letterDocuments: { value: number; label: string }[];
 }) {
     return (
         <>
@@ -38,6 +40,7 @@ export default function RoomTypeEdit({
                     sellUnits={sellUnits}
                     bedsOn={bedsOn}
                     termsDocuments={termsDocuments}
+                    letterDocuments={letterDocuments}
                     readOnly={isRoomTypeReadOnly(roomType, canManage)}
                 />
             </RoomTypeShell>

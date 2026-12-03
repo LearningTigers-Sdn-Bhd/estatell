@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Reservations;
 
+use App\Actions\Registration\PrepareRegistrationCard;
 use App\Data\CityLedger\ArInvoiceData;
 use App\Data\DoorLocks\UnitDoorPinsData;
 use App\Data\Folio\RoutingRulesData;
 use App\Data\Keyport\UnitKeyCardsData;
 use App\Data\Payments\PaymentProofData;
 use App\Data\Property\CurrencyData;
+use App\Data\Registration\RegistrationCardSheetData;
+use App\Data\Reservations\ConfirmationLetterSheetData;
 use App\Data\Reservations\PaymentScheduleData;
 use App\Data\Reservations\ReservationActivityData;
 use App\Data\Reservations\ReservationAddOnData;
@@ -54,6 +57,7 @@ use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Tax;
 use App\Models\UnitAddOn;
+use App\Models\UnitGuest;
 use App\Models\UnitNight;
 use App\Models\User;
 use App\Services\Boats\ReservationBoatSummary;
@@ -81,9 +85,12 @@ use App\Services\Payments\ProofPaymentMethods;
 use App\Services\Platform\Impersonation;
 use App\Services\Pos\PosReceiptClaimQr;
 use App\Services\Property\MigrationWindow;
+use App\Services\Registration\RegistrationCardGuests;
+use App\Services\Registration\RegistrationCardPageBuilder;
 use App\Services\Reservations\AgentBill;
 use App\Services\Reservations\BookingSourceOptions;
 use App\Services\Reservations\BookingSummary;
+use App\Services\Reservations\ConfirmationLetterSheet;
 use App\Services\Reservations\MarketSegments;
 use App\Services\Reservations\ReservationActivityLog;
 use App\Services\Reservations\ReservationBoatSetup;
@@ -529,6 +536,33 @@ class ReservationController extends Controller
     }
 
     /**
+     * The card sheet of the guest in `?card=`. Opening it starts a draft when there is none. Null without
+     * `registration-card.sign` or for a guest of another reservation.
+     */
+    private function registrationCard(User $user, Property $property, Reservation $reservation): ?RegistrationCardSheetData
+    {
+        $unitGuest = UnitGuest::query()
+            ->whereRelation('reservationUnit', 'reservation_id', $reservation->id)
+            ->find(request()->integer('card'));
+
+        if ($unitGuest === null || ! $user->can(PermissionEnum::RegistrationCardSign->value)) {
+            return null;
+        }
+
+        $card = app(PrepareRegistrationCard::class)($unitGuest);
+
+        if ($card === null) {
+            return RegistrationCardSheetData::withProblem($property, __('This guest cannot have a registration card now.'));
+        }
+
+        $page = app(RegistrationCardPageBuilder::class)->build($property, $card, null, $user->can(PermissionEnum::RegistrationCardVoid->value));
+
+        return $page === null
+            ? RegistrationCardSheetData::withProblem($property, __('Publish the registration terms first, in Settings.'))
+            : RegistrationCardSheetData::forCard($property, $page, app(CountryOptions::class), app(RegistrationCardGuests::class)->for($reservation));
+    }
+
+    /**
      * Each tab has its own URL, so the open tab survives a refresh. Every tab gets the header, the summary and the unit
      * list. Only the open tab's own data is read and sent. The form option lists are optional props, read when an
      * overlay opens.
@@ -551,6 +585,16 @@ class ReservationController extends Controller
         return Inertia::render('reservations/show', [
             'reservation' => $overview['reservation'],
             'money' => $money,
+            'bookingSummaryTitle' => $property->bookingSummarySetting->title->label(),
+            'canPrintConfirmationLetter' => $overview['models']->contains(fn (ReservationUnit $unit): bool => $unit->status->holdsInventory()),
+            'confirmationLetter' => Inertia::optional(fn (): ?ConfirmationLetterSheetData => app(ConfirmationLetterSheet::class)->for(
+                $property,
+                $reservation,
+                Locale::tryFrom((string) request()->query('letter_locale')),
+                $canManage,
+                $user->can(PermissionEnum::SettingsManage->value),
+            )),
+            'registrationCard' => Inertia::optional(fn (): ?RegistrationCardSheetData => $this->registrationCard($user, $property, $reservation)),
             'testBooking' => app(TestBookings::class)->isTest($reservation) ? BadgeData::fromPaymentMode(PaymentMode::Test) : null,
             'paymentSchedule' => PaymentScheduleData::forReservation($reservation),
             'agentBill' => $reservation->deposit_due_at === null ? null : app(AgentBill::class)->for($reservation),

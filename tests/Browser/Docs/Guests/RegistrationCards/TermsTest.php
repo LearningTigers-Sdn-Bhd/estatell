@@ -1,10 +1,12 @@
 <?php
 
+use App\Enums\TermsDocumentKind;
+
 beforeEach(function () {
     $this->signInAsDemoOwner('pearlside', 'Pearlside View Resort');
     $this->documentUrl = route('settings.registration-card.terms.documents.edit', [
         $this->property,
-        $this->property->termsDocuments()->where('is_default', true)->firstOrFail(),
+        $this->property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->where('is_default', true)->firstOrFail(),
     ]);
 });
 

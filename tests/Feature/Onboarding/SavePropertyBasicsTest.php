@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PropertyStatus;
+use App\Enums\TermsDocumentKind;
 use App\Models\GoLiveReview;
 use App\Models\OnboardingSkip;
 use App\Models\Property;
@@ -60,7 +61,7 @@ test('another country is seeded with the generic presets and its own currency an
         ->and($property->taxes()->count())->toBe(0)
         ->and($property->transactionCodes()->whereIn('system_key', ['sst_tax', 'tourism_tax'])->count())->toBe(0)
         ->and($property->paymentMethods()->count())->toBe(6)
-        ->and($property->termsDocuments()->sole()->versions()->pluck('locale')->map->value->unique()->all())->toBe(['en']);
+        ->and($property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole()->versions()->pluck('locale')->map->value->unique()->all())->toBe(['en']);
 });
 
 test('business details and licences are saved with the basics', function () {

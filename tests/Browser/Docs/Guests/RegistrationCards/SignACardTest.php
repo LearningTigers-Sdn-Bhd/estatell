@@ -2,6 +2,7 @@
 
 use App\Enums\Locale;
 use App\Enums\RegistrationCardScope;
+use App\Enums\TermsDocumentKind;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Models\Reservation;
@@ -28,7 +29,7 @@ if (! function_exists('registrationCardsSign')) {
      */
     function registrationCardsSign($test, Property $property, UnitGuest $unitGuest, string $name): void
     {
-        $body = $property->termsDocuments()->where('is_default', true)->firstOrFail()->versions()->forLocale(Locale::English)->orderByDesc('version')->firstOrFail()->body;
+        $body = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->where('is_default', true)->firstOrFail()->versions()->forLocale(Locale::English)->orderByDesc('version')->firstOrFail()->body;
 
         $test->post(route('registration.sign', [$property->code, $unitGuest]), [
             'full_name' => $name,
@@ -59,13 +60,13 @@ test('open the card from the guests tab', function () {
     $this->shoot($page, 'guests-tab-menu', badges: ['Registration card']);
 });
 
-test('staff card page', function () {
+test('staff card sheet', function () {
     $page = $this->open(route('registration.show', [$this->property, $this->unitGuest]), height: 1000)
         ->assertSee('Before handing over');
 
     $page->script('document.fonts.ready.then(() => true)');
 
-    $this->shoot($page, 'card-page', badges: ['Print blank form', 'Hand to guest', 'Before handing over']);
+    $this->shoot($page, 'card-page', badges: ['Print', 'Hand to guest', 'Before handing over']);
 });
 
 test('guest screen', function () {

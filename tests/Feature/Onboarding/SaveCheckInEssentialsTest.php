@@ -4,6 +4,7 @@ use App\Actions\Property\SeedPropertyDefaults;
 use App\Enums\OnboardingStep;
 use App\Enums\PropertyType;
 use App\Enums\StepState;
+use App\Enums\TermsDocumentKind;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\Onboarding\Checks\CheckInEssentialsCheck;
@@ -16,7 +17,7 @@ beforeEach(function () {
     $this->property = $this->owner->property;
     completeOnboardingBasics($this->property);
     app(SeedPropertyDefaults::class)($this->property, PropertyType::Hotel, 'MY');
-    $this->document = $this->property->termsDocuments()->where('is_default', true)->firstOrFail();
+    $this->document = $this->property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->where('is_default', true)->firstOrFail();
     $this->save = fn (array $overrides = [], ?User $user = null) => $this->actingAs($user ?? $this->owner)
         ->put(route('onboarding.check-in-essentials.update', $this->property->code), [
             'check_in_time' => '14:00',

@@ -4,7 +4,14 @@
     /** @var \App\Services\Property\PrintLayout $print */
     /** @var \App\Services\Folio\DocumentLineGroups $groups */
     /** @var \Brick\Money\Currency $currency */
-    /** @var \App\Models\PrintSetting $settings */
+    /** @var string $title */
+    /** @var bool $notTaxInvoice */
+    /** @var bool $words */
+    /** @var bool $showCancellationPolicy */
+    /** @var list<string> $bankAccounts */
+    /** @var string|null $paymentNotes */
+    /** @var list<string> $billToLines */
+    $billToLines ??= [];
     $strip = [
         __('Bill to') => 'Acme Travel Sdn Bhd',
         __('Stay') => '12–15 Oct 2026',
@@ -13,13 +20,15 @@
     ];
 @endphp
 
-@section('title', __('Sample booking summary'))
+@section('title', __('Sample :document', ['document' => $title]))
 
 @section('content')
     @component('pdf.partials.letterhead', ['print' => $print])
-        <div class="title">{{ __('Booking summary') }}</div>
+        <div class="title">{{ $title }}</div>
         <div class="small muted">{{ __('Sample') }}</div>
-        <div class="small muted">{{ __('Not a tax invoice') }}</div>
+        @if ($notTaxInvoice)
+            <div class="small muted">{{ __('Not a tax invoice') }}</div>
+        @endif
     @endcomponent
 
     <table class="gap-16 info-strip">
@@ -28,17 +37,22 @@
                 <td>
                     <div class="small muted">{{ $label }}</div>
                     <div>{{ $value }}</div>
+                    @if ($label === __('Bill to'))
+                        @foreach ($billToLines as $line)
+                            <div class="small">{{ $line }}</div>
+                        @endforeach
+                    @endif
                 </td>
             @endforeach
         </tr>
     </table>
 
-    @include('pdf.partials.document-lines', ['groups' => $groups, 'currency' => $currency, 'settings' => $settings])
+    @include('pdf.partials.document-lines', ['groups' => $groups, 'currency' => $currency, 'words' => $words])
 
-    @if ($settings->show_cancellation_policy)
+    @if ($showCancellationPolicy)
         <div class="heading gap-24">{{ __('Cancellation policy') }}</div>
         <div class="small">{{ __('Free cancellation until 2 days before arrival. After that, one night is charged.') }}</div>
     @endif
 
-    @include('pdf.partials.payment-details', ['bankAccounts' => $bankAccounts, 'notes' => filled($settings->bank_details) ? $settings->bank_details : null])
+    @include('pdf.partials.payment-details', ['bankAccounts' => $bankAccounts, 'notes' => $paymentNotes])
 @endsection

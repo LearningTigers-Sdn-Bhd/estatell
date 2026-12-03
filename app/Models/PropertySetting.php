@@ -8,6 +8,7 @@ use App\Enums\Locale;
 use App\Enums\MissedArrivalPolicy;
 use App\Enums\OverdueDeparturePolicy;
 use App\Enums\OwnerRevenueBase;
+use App\Enums\RegistrationCardHeader;
 use App\Enums\RegistrationCardScope;
 use App\Enums\WeekendNights;
 use App\Models\Casts\AsCurrency;
@@ -38,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property MissedArrivalPolicy $missed_arrival_policy
  * @property OverdueDeparturePolicy $overdue_departure_policy
  * @property RegistrationCardScope $registration_card_scope
+ * @property RegistrationCardHeader $registration_card_header
  * @property bool $card_required_for_check_in
  * @property int|null $id_document_retention_days
  * @property string $security_deposit_amount
@@ -85,7 +87,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'currency', 'time_zone', 'default_locale', 'check_in_time', 'check_out_time',
     'arrival_grace_minutes', 'auto_assign_rooms', 'unit_owner_show_amounts', 'audit_time', 'auto_audit_enabled', 'auto_clean_on_check_out',
     'missed_arrival_policy', 'overdue_departure_policy', 'owner_revenue_base', 'owner_default_share_percent',
-    'registration_card_scope', 'card_required_for_check_in', 'id_document_retention_days',
+    'registration_card_scope', 'registration_card_header', 'card_required_for_check_in', 'id_document_retention_days',
     'security_deposit_amount', 'allow_support_access', 'allow_support_money_corrections', 'weekend_nights',
     'migration_window_days', 'agent_deposit_percent', 'agent_deposit_hours', 'agent_full_payment_days',
     'kiosk_key_mode', 'kiosk_walk_in_enabled', 'kiosk_idle_timeout_seconds', 'concierge_walk_in_enabled', 'house_rules', 'concierge_refund_requests_enabled',
@@ -115,6 +117,7 @@ class PropertySetting extends Model
             'missed_arrival_policy' => MissedArrivalPolicy::class,
             'overdue_departure_policy' => OverdueDeparturePolicy::class,
             'registration_card_scope' => RegistrationCardScope::class,
+            'registration_card_header' => RegistrationCardHeader::class,
             'card_required_for_check_in' => 'boolean',
             'id_document_retention_days' => 'integer',
             'security_deposit_amount' => 'decimal:2',

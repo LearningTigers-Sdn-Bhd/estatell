@@ -32,10 +32,8 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import {
-    edit,
-    store,
-} from '@/routes/settings/registration-card/terms/documents';
+import { termsDocumentKinds } from '@/components/pms/registration-card/terms-document-kinds';
+import type { TermsDocumentKindConfig } from '@/components/pms/registration-card/terms-document-kinds';
 
 type Document = App.Data.Registration.TermsDocumentData;
 
@@ -48,11 +46,13 @@ export const formatTermsDate = (iso: string) =>
 
 /** Name and template. Create opens the new document's page. */
 function NewDocumentDialog({
+    config,
     open,
     onOpenChange,
     presets,
     defaultPreset,
 }: {
+    config: TermsDocumentKindConfig;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     presets: EnumOption[];
@@ -62,7 +62,7 @@ function NewDocumentDialog({
 
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
-        form.post(store.url(), {
+        form.post(config.store.url(), {
             onSuccess: () => {
                 form.reset();
                 onOpenChange(false);
@@ -75,7 +75,7 @@ function NewDocumentDialog({
             <DialogContent>
                 <form onSubmit={submit} className="flex flex-col gap-4">
                     <DialogHeader>
-                        <DialogTitle>New terms document</DialogTitle>
+                        <DialogTitle>{config.words.dialogTitle}</DialogTitle>
                         <DialogDescription>
                             It starts as a copy of the template you pick. Assign
                             it to room types on the room type form.
@@ -125,7 +125,7 @@ function NewDocumentDialog({
                             focusableWhenDisabled
                         >
                             {form.processing && <Spinner />}
-                            Create document
+                            {config.words.createButton}
                         </Button>
                     </DialogFooter>
                 </form>
@@ -134,7 +134,13 @@ function NewDocumentDialog({
     );
 }
 
-function TermsDocumentTable({ documents }: { documents: Document[] }) {
+function TermsDocumentTable({
+    config,
+    documents,
+}: {
+    config: TermsDocumentKindConfig;
+    documents: Document[];
+}) {
     return (
         <div className="overflow-auto rounded-xl border">
             <Table>
@@ -152,7 +158,7 @@ function TermsDocumentTable({ documents }: { documents: Document[] }) {
                             <TableCell>
                                 <span className="flex items-center gap-2">
                                     <Link
-                                        href={edit({
+                                        href={config.edit({
                                             termsDocument: document.id,
                                         })}
                                         className="rounded-sm font-medium outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring"
@@ -220,18 +226,21 @@ function TermsDocumentTable({ documents }: { documents: Document[] }) {
 }
 
 /**
- * Registration card › Terms: the terms documents in one table, like Room types. A row opens the document's own
- * editor page. Search filters by name in the browser.
+ * The documents of one kind in one table, like Room types: Registration card › Terms, or Confirmation letter ›
+ * Letters. A row opens the document's own editor page. Search filters by name in the browser.
  */
 export function RegistrationCardTermsList({
+    kind = 'registration_terms',
     documents,
     presets,
     defaultPreset,
 }: {
+    kind?: App.Enums.TermsDocumentKind;
     documents: Document[];
     presets: EnumOption[];
     defaultPreset: string;
 }) {
+    const config = termsDocumentKinds[kind];
     const [creating, setCreating] = useState(false);
     const [query, setQuery] = useState('');
     const filtered = useMemo(() => {
@@ -249,7 +258,7 @@ export function RegistrationCardTermsList({
     const newButton = (
         <Button onClick={() => setCreating(true)}>
             <Plus data-icon="inline-start" />
-            New document
+            {config.words.newButton}
         </Button>
     );
 
@@ -258,15 +267,15 @@ export function RegistrationCardTermsList({
             <section className="flex flex-col gap-5">
                 <PanelHeading
                     icon={FileText}
-                    title="Terms"
-                    description="What guests agree to when signing. Each change is a new version, so signed cards keep the text they signed."
+                    title={config.words.listTitle}
+                    description={config.words.listDescription}
                     actions={documents.length > 0 ? newButton : undefined}
                 />
                 {documents.length === 0 ? (
                     <EmptyState
                         icon={FileText}
-                        title="No terms documents yet"
-                        description="Add one so guests have terms to agree to when signing."
+                        title={config.words.emptyTitle}
+                        description={config.words.emptyDescription}
                         action={newButton}
                     />
                 ) : (
@@ -286,7 +295,10 @@ export function RegistrationCardTermsList({
                             />
                         </Field>
                         {filtered.length > 0 ? (
-                            <TermsDocumentTable documents={filtered} />
+                            <TermsDocumentTable
+                                config={config}
+                                documents={filtered}
+                            />
                         ) : (
                             <EmptyState
                                 title="No matching documents"
@@ -297,6 +309,7 @@ export function RegistrationCardTermsList({
                 )}
             </section>
             <NewDocumentDialog
+                config={config}
                 open={creating}
                 onOpenChange={setCreating}
                 presets={presets}

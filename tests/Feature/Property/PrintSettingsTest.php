@@ -5,48 +5,21 @@ use App\Enums\PdfFont;
 use App\Enums\PdfFontSize;
 use App\Enums\PdfTableStyle;
 use App\Models\Property;
-use App\Models\PropertyBankAccount;
-use App\Models\PropertySetting;
 use App\Models\Tax;
 use App\Models\User;
 use App\Services\Property\PrintedPdf;
 use App\Services\Property\PrintProfile;
-use App\Services\Property\SampleDocument;
-use Brick\Money\Currency;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/PrintingSetup.php';
+
 beforeEach(function () {
     Storage::fake('local');
 });
-
-/** @return array{0: User, 1: Property} */
-function printingProperty(): array
-{
-    $owner = User::factory()->owner()->create();
-    $property = $owner->property;
-    $property->update([
-        'address_line1' => 'Lot 12, Jalan Pantai',
-        'postal_code' => '88000',
-        'city' => 'Kota Kinabalu',
-        'country_code' => 'MY',
-        'contact_phone' => '+60 88 123 456',
-        'contact_email' => 'stay@example.com',
-        'registration_number' => '202301012345',
-        'tin' => 'C1234567890',
-    ]);
-    PropertySetting::factory()->for($property)->create();
-
-    return [$owner, $property->refresh()];
-}
-
-function printSettingsUrl(Property $property, string $path = ''): string
-{
-    return '/p/'.$property->code.'/settings/'.$path;
-}
 
 test('the back-fill gives existing properties their print settings', function () {
     $property = Property::factory()->create();
@@ -382,8 +355,9 @@ test('the printing tabs send the settings, the profile and the taxes in the Taxe
             ->where('fontSizes.2', ['value' => 'large', 'label' => 'Large', 'description' => '10.5 pt body text'])
             ->where('settings.tableStyle', 'minimal')
             ->where('tableStyles.1', ['value' => 'lined', 'label' => 'Lined', 'description' => 'A border around every cell'])
-            ->where('navigation.contexts.3.groups.0.items.2.title', 'Printing')
-            ->where('navigation.contexts.3.groups.0.items.2.active', true));
+            ->where('navigation.contexts.3.groups.4.label', 'Documents')
+            ->where('navigation.contexts.3.groups.4.items.0.title', 'Print design')
+            ->where('navigation.contexts.3.groups.4.items.0.active', true));
 
     $this->actingAs($owner)
         ->get(printSettingsUrl($property, 'printing/header'))
@@ -453,139 +427,30 @@ test('the profile needs a name, an address line, a city and a valid email', func
         ->assertForbidden();
 });
 
-/** @return array<string, mixed> */
-function printDocumentsPayload(array $overrides = []): array
-{
-    return [
-        'show_unit_on_lines' => true, 'nightly_breakdown' => false, 'tax_breakdown' => true,
-        'show_amount_in_words' => false, 'show_cancellation_policy' => true, 'show_signature_lines' => false,
-        'bank_details' => null,
-        ...$overrides,
-    ];
-}
-
-test('the document switches default for existing and new properties', function () {
-    [, $property] = printingProperty();
-    $settings = $property->printSetting->refresh();
-
-    expect($settings->show_unit_on_lines)->toBeTrue()
-        ->and($settings->nightly_breakdown)->toBeFalse()
-        ->and($settings->tax_breakdown)->toBeTrue()
-        ->and($settings->show_amount_in_words)->toBeFalse()
-        ->and($settings->show_cancellation_policy)->toBeTrue()
-        ->and($settings->show_signature_lines)->toBeFalse()
-        ->and($settings->bank_details)->toBeNull();
-});
-
-test('staff save the document switches and the change logs only the changed fields', function () {
+test('staff save the payment notes on the General tab, and an empty text is stored as null', function () {
     [$owner, $property] = printingProperty();
+    $payload = ['font' => 'office', 'font_size' => 'medium', 'table_style' => 'minimal', 'footer_text' => null];
 
     $this->actingAs($owner)
-        ->put(printSettingsUrl($property, 'printing/documents'), printDocumentsPayload([
-            'nightly_breakdown' => true, 'show_signature_lines' => true, 'bank_details' => "  Maybank 5141 2233 4455\nSandbay Resort  ",
-        ]))
-        ->assertRedirect()
+        ->put(printSettingsUrl($property, 'printing'), [...$payload, 'bank_details' => "  Maybank 5141 2233 4455\nSandbay Resort  "])
         ->assertSessionHasNoErrors();
 
-    $settings = $property->printSetting->refresh();
-    $activity = Activity::query()->where('event', 'print_settings.updated')->sole();
+    expect($property->printSetting->refresh()->bank_details)->toBe("Maybank 5141 2233 4455\nSandbay Resort")
+        ->and(Activity::query()->where('event', 'print_settings.updated')->sole()->properties['changed'])->toBe(['bank_details']);
 
-    expect($settings->nightly_breakdown)->toBeTrue()
-        ->and($settings->show_signature_lines)->toBeTrue()
-        ->and($settings->tax_breakdown)->toBeTrue()
-        ->and($settings->bank_details)->toBe("Maybank 5141 2233 4455\nSandbay Resort")
-        ->and($activity->properties['changed'])->toBe(['nightly_breakdown', 'show_signature_lines', 'bank_details']);
-});
-
-test('empty payment details are stored as null and an unchanged save is not logged', function () {
-    [$owner, $property] = printingProperty();
-    $property->printSetting->update(['bank_details' => 'Maybank 5141']);
-
-    $this->actingAs($owner)
-        ->put(printSettingsUrl($property, 'printing/documents'), printDocumentsPayload(['bank_details' => '   ']))
-        ->assertSessionHasNoErrors();
+    $this->actingAs($owner)->put(printSettingsUrl($property, 'printing'), [...$payload, 'bank_details' => '   '])->assertSessionHasNoErrors();
 
     expect($property->printSetting->refresh()->bank_details)->toBeNull();
 
-    Activity::query()->delete();
-
-    $this->actingAs($owner)->put(printSettingsUrl($property, 'printing/documents'), printDocumentsPayload())->assertSessionHasNoErrors();
-
-    expect(Activity::query()->where('event', 'print_settings.updated')->count())->toBe(0);
-});
-
-test('the document switches are validated', function () {
-    [$owner, $property] = printingProperty();
-
     $this->actingAs($owner)
-        ->put(printSettingsUrl($property, 'printing/documents'), ['nightly_breakdown' => 'maybe', 'bank_details' => str_repeat('a', 501)])
-        ->assertSessionHasErrors(['show_unit_on_lines', 'nightly_breakdown', 'tax_breakdown', 'show_amount_in_words', 'show_cancellation_policy', 'show_signature_lines', 'bank_details']);
+        ->put(printSettingsUrl($property, 'printing'), [...$payload, 'bank_details' => str_repeat('a', 501)])
+        ->assertSessionHasErrors(['bank_details']);
 });
 
-test('the documents routes need settings.manage and Basics', function () {
+test('the old Documents tab sends a bookmark to the Invoices page', function () {
     [$owner, $property] = printingProperty();
-    $frontDesk = User::factory()->withRole(DefaultRoleEnum::FrontDesk)->create(['property_id' => $property->id]);
-
-    $this->actingAs($frontDesk)->get(printSettingsUrl($property, 'printing/documents'))->assertForbidden();
-    $this->actingAs($frontDesk)->put(printSettingsUrl($property, 'printing/documents'), printDocumentsPayload())->assertForbidden();
-
-    $property->printSetting()->delete();
-
-    $this->actingAs($owner)->get(printSettingsUrl($property, 'printing/documents'))->assertRedirect(route('settings.edit', $property->code));
-    $this->actingAs($owner)->put(printSettingsUrl($property->refresh(), 'printing/documents'), printDocumentsPayload())->assertNotFound();
-});
-
-test('the documents tab sends the document switches', function () {
-    [$owner, $property] = printingProperty();
-    $property->printSetting->update(['bank_details' => 'Maybank 5141', 'show_amount_in_words' => true]);
-    PropertyBankAccount::factory()->for($property)->create(['bank_name' => 'Maybank', 'account_name' => 'Seaview Hospitality Sdn Bhd', 'account_number' => '5123 4567 8901']);
-    PropertyBankAccount::factory()->for($property)->inactive()->create();
 
     $this->actingAs($owner)
         ->get(printSettingsUrl($property, 'printing/documents'))
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('settings/printing/edit')
-            ->where('tab', 'documents')
-            ->where('settings.showUnitOnLines', true)
-            ->where('settings.nightlyBreakdown', false)
-            ->where('settings.showAmountInWords', true)
-            ->where('settings.bankDetails', 'Maybank 5141')
-            ->where('bankAccounts', ['Maybank · Seaview Hospitality Sdn Bhd · 5123 4567 8901'])
-            ->has('fonts', 4));
-});
-
-test('the sample booking summary is a PDF that reads the document switches', function () {
-    [$owner, $property] = printingProperty();
-    $property->printSetting->update(['bank_details' => 'Maybank 5141', 'show_amount_in_words' => true]);
-
-    $this->actingAs($owner)
-        ->get(printSettingsUrl($property, 'printing/sample').'?document=booking-summary')
-        ->assertOk()
-        ->assertHeader('content-type', 'application/pdf');
-
-    $html = view('pdf.document-sample', [
-        'print' => app(PrintProfile::class)->for($property->refresh()),
-        'currency' => Currency::of('MYR'),
-        'groups' => app(SampleDocument::class)->groups($property->printSetting),
-        'settings' => $property->printSetting,
-        'bankAccounts' => [],
-    ])->render();
-
-    expect($html)->toContain('Room, 3 nights × 250.00')
-        ->and($html)->toContain('Ringgit Malaysia two thousand and four only')
-        ->and($html)->toContain('Maybank 5141')
-        ->and($html)->toContain('Cancellation policy');
-
-    $property->printSetting->update(['show_cancellation_policy' => false, 'bank_details' => null, 'show_amount_in_words' => false]);
-    $html = view('pdf.document-sample', [
-        'print' => app(PrintProfile::class)->for($property->refresh()),
-        'currency' => Currency::of('MYR'),
-        'groups' => app(SampleDocument::class)->groups($property->printSetting),
-        'settings' => $property->printSetting,
-        'bankAccounts' => [],
-    ])->render();
-
-    expect($html)->not->toContain('Cancellation policy')
-        ->not->toContain('Payment details')
-        ->not->toContain('only');
+        ->assertRedirect(route('settings.invoices.edit', $property->code));
 });

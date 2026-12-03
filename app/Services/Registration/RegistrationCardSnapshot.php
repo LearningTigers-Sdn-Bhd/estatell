@@ -61,7 +61,7 @@ class RegistrationCardSnapshot
     }
 
     /**
-     * The visible fields that have a value, in card order, as printed text. The staff page also shows them on a draft.
+     * The visible fields that have a value, in card order, as printed text. The staff card sheet also shows them on a draft.
      *
      * @param  array<string, string>  $stay  from `RegistrationCardStay`
      * @return list<array{field: string, label: string, value: string}>

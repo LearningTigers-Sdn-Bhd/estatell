@@ -1,5 +1,10 @@
 import { ExternalLink } from 'lucide-react';
 import type { FontStyleOption } from '@/components/pms/settings/print-general-form';
+import {
+    addressLines,
+    contactLine,
+    registrationLines,
+} from '@/components/pms/settings/print-letterhead';
 import { PrintSampleTable } from '@/components/pms/settings/print-sample-table';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -22,25 +27,6 @@ const textSizes: Record<
     large: { body: 'text-lg', small: 'text-base', heading: 'text-xl' },
 };
 
-/** The address lines as the PDF prints them: line 1, line 2, postcode and city, country. */
-export function addressLines(profile: Profile): string[] {
-    return [
-        profile.addressLine1,
-        profile.addressLine2,
-        [profile.postalCode, profile.city].filter(Boolean).join(' '),
-        profile.countryName,
-    ].filter((line): line is string => !!line);
-}
-
-/** Phone and email on one line, as the PDF prints them. */
-export function contactLine(profile: Profile): string | null {
-    return (
-        [profile.contactPhone, profile.contactEmail]
-            .filter(Boolean)
-            .join(' · ') || null
-    );
-}
-
 /**
  * A browser drawing of the PDF letterhead and footer from the form state. Browser fonts differ from dompdf fonts, so
  * it is close but not exact; Open sample PDF shows the real output of the saved settings.
@@ -59,19 +45,7 @@ export function PrintPreview({
     const contact = contactLine(profile);
     const font = fonts.find((option) => option.value === settings.font);
     const size = textSizes[settings.fontSize];
-    const registration = [
-        settings.showRegistrationNumber && profile.registrationNumber
-            ? `Registration no. ${profile.registrationNumber}`
-            : null,
-        settings.showTin && profile.tin ? `TIN ${profile.tin}` : null,
-        ...profile.printedLicences,
-        ...taxes
-            .filter(
-                (tax) =>
-                    settings.taxIds.includes(tax.id) && tax.registrationNumber,
-            )
-            .map((tax) => `${tax.code} ${tax.registrationNumber}`),
-    ].filter((line): line is string => !!line);
+    const registration = registrationLines(settings, profile, taxes);
 
     return (
         <div className="flex flex-col gap-3">
