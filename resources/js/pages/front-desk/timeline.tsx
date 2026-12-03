@@ -135,10 +135,11 @@ export default function Timeline({
     const [dayCell, setDayCell] = useState<FacilityDayCell | null>(null);
     const [rateRange, setRateRange] = useState<RateRange | null>(null);
     const [preferences, updatePreferences] = useStayViewPreferences();
-    // A plan picked in the sheet or the rate row lasts for this visit; the property's default comes back on reload.
-    const [visitPlanId, setVisitPlanId] = useState<number | null>(null);
+    // Plans picked in the sheet or the rate row last for this visit; the property's default comes back on reload.
+    const [visitPlanIds, setVisitPlanIds] = useState<number[] | null>(null);
     const rateChoice = {
-        ratePlanId: visitPlanId ?? timelineSettings.defaultRatePlanId,
+        ratePlanId: timelineSettings.defaultRatePlanId,
+        ratePlanIds: visitPlanIds ?? undefined,
     };
     // Saved for the property at once, shown before the server answers.
     const saveShared = (change: {
@@ -180,7 +181,7 @@ export default function Timeline({
                       date,
                   })
             : undefined;
-    const ratePlanId = resolveChoice(rates, rateChoice).ratePlanId;
+    const ratePlanIds = resolveChoice(rates, rateChoice).ratePlanIds;
     const range: DateWindow = { from: stayWindow.from, to: stayWindow.to };
 
     const hrefFor = (target: DateWindow) =>
@@ -289,7 +290,7 @@ export default function Timeline({
                                     onDefaultRatePlanChange={
                                         canManageTimelineSettings
                                             ? (default_rate_plan_id) => {
-                                                  setVisitPlanId(null);
+                                                  setVisitPlanIds(null);
                                                   saveShared({
                                                       default_rate_plan_id,
                                                   });
@@ -315,12 +316,10 @@ export default function Timeline({
                                             label: plan.name,
                                         }),
                                     )}
-                                    ratePlanId={
-                                        ratePlanId === null
-                                            ? ''
-                                            : String(ratePlanId)
+                                    ratePlanIds={ratePlanIds.map(String)}
+                                    onRatePlanIdsChange={(ids) =>
+                                        setVisitPlanIds(ids.map(Number))
                                     }
-                                    onRatePlanChange={setVisitPlanId}
                                     editRates={preferences.editRates}
                                     onEditRatesChange={
                                         canEditRates
@@ -410,7 +409,9 @@ export default function Timeline({
                                     ? setRateRange
                                     : undefined
                             }
-                            onRatePlanChange={setVisitPlanId}
+                            onRateChoiceChange={(choice) =>
+                                setVisitPlanIds(choice.ratePlanIds)
+                            }
                         />
                     </div>
                     <StayPeekSheet

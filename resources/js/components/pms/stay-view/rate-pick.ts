@@ -27,3 +27,46 @@ export function ratePickSpan(
 export function inSpan(span: RatePickSpan | null, date: string): boolean {
     return span !== null && date >= span.from && date <= span.to;
 }
+
+type RowPlan = { roomTypeId: number; ratePlanId: number };
+
+/** The plan of a plan row, or undefined for any other grid row. */
+function planOf(row: object | undefined): RowPlan | undefined {
+    return row !== undefined && 'ratePlan' in row
+        ? (row.ratePlan as RowPlan)
+        : undefined;
+}
+
+/**
+ * The plans a drag picks down or up across plan rows: from the pressed row towards the row under the pointer, while
+ * the rows are plan rows of the pressed room type. So the box stops at the room type's heading and its rooms. In row
+ * order, top first.
+ */
+export function ratePickPlans(
+    rows: readonly object[],
+    start: number,
+    target: number,
+): number[] {
+    const roomTypeId = planOf(rows[start])?.roomTypeId;
+
+    if (roomTypeId === undefined) {
+        return [];
+    }
+
+    const step = target < start ? -1 : 1;
+    const picked: { index: number; ratePlanId: number }[] = [];
+
+    for (let index = start; index !== target + step; index += step) {
+        const plan = planOf(rows[index]);
+
+        if (!plan || plan.roomTypeId !== roomTypeId) {
+            break;
+        }
+
+        picked.push({ index, ratePlanId: plan.ratePlanId });
+    }
+
+    return picked
+        .sort((first, second) => first.index - second.index)
+        .map((row) => row.ratePlanId);
+}

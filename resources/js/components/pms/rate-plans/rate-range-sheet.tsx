@@ -80,7 +80,7 @@ export function RateRangeSheet({
                 </SheetHeader>
                 {target && (
                     <RangeForm
-                        key={`${target.roomTypeId}-${target.ratePlanId}-${target.from}-${target.to}`}
+                        key={`${target.roomTypeId}-${(target.ratePlanIds ?? [target.ratePlanId]).join()}-${target.from}-${target.to}`}
                         target={target}
                         plansFor={plansFor}
                         today={today}
@@ -114,7 +114,9 @@ function RangeForm({
 }) {
     const [from, setFrom] = useState(target.from);
     const [to, setTo] = useState(target.to);
-    const [planIds, setPlanIds] = useState<number[]>([target.ratePlanId]);
+    const [planIds, setPlanIds] = useState<number[]>(
+        target.ratePlanIds ?? [target.ratePlanId],
+    );
     const [prices, setPrices] = useState<Record<number, string>>({});
     const [restrictions, setRestrictions] = useState(emptyRestrictionChoices);
     const [processing, setProcessing] = useState(false);

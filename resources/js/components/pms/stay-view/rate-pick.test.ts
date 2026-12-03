@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { inSpan, ratePickSpan } from './rate-pick';
+import { inSpan, ratePickPlans, ratePickSpan } from './rate-pick';
 
 const dates = [
     '2026-12-03',
@@ -53,4 +53,25 @@ test('a span holds its first and last night', () => {
     expect(inSpan(span, '2026-12-06')).toBe(true);
     expect(inSpan(span, '2026-12-07')).toBe(false);
     expect(inSpan(null, '2026-12-04')).toBe(false);
+});
+
+const planRows = [
+    {},
+    { ratePlan: { roomTypeId: 1, ratePlanId: 10 } },
+    { ratePlan: { roomTypeId: 1, ratePlanId: 11 } },
+    { ratePlan: { roomTypeId: 1, ratePlanId: 12 } },
+    {},
+    { ratePlan: { roomTypeId: 2, ratePlanId: 10 } },
+];
+
+test('a drag down or up picks the plan rows between, top first', () => {
+    expect(ratePickPlans(planRows, 1, 1)).toEqual([10]);
+    expect(ratePickPlans(planRows, 1, 3)).toEqual([10, 11, 12]);
+    expect(ratePickPlans(planRows, 3, 2)).toEqual([11, 12]);
+});
+
+test('the plans stop at the room type, its heading and its rooms', () => {
+    expect(ratePickPlans(planRows, 2, 5)).toEqual([11, 12]);
+    expect(ratePickPlans(planRows, 1, 0)).toEqual([10]);
+    expect(ratePickPlans(planRows, 0, 3)).toEqual([]);
 });

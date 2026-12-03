@@ -13,6 +13,8 @@ type Row = App.Data.StayView.RatePriceRowData;
 export type RateRange = {
     roomTypeId: number;
     ratePlanId: number;
+    /** Every plan to start with, when a drag picked several. Left out for `ratePlanId` alone. */
+    ratePlanIds?: number[];
     from: string;
     to: string;
 };

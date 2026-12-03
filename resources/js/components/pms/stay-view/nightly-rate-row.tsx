@@ -9,14 +9,18 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuGroup,
-    DropdownMenuLabel,
-    DropdownMenuRadioGroup,
-    DropdownMenuRadioItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from '@/components/ui/command';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
 import {
     Tooltip,
     TooltipContent,
@@ -71,29 +75,40 @@ const PLAN_TRIGGER = cn(
     'max-w-full border-grid-line bg-grid-surface text-grid-foreground hover:bg-grid-hover aria-expanded:bg-grid-hover',
 );
 
+/** "Room Only", or "3 plans" when several are picked. */
+export function planMenuLabel(
+    plans: { id: number; name: string }[],
+    ratePlanIds: number[],
+): string {
+    return ratePlanIds.length === 1
+        ? (plans.find((plan) => plan.id === ratePlanIds[0])?.name ?? '')
+        : `${ratePlanIds.length} plans`;
+}
+
 /**
- * The rate plan menu in the date header's corner, while rates show: "Prices from: Room Only". Picking a plan changes
- * the same choice as **Prices from** in Settings, so it makes no request. With `disabledReason`, the trigger is
- * disabled and a tooltip says why: several room types are on screen, so no one price is right.
+ * The rate plan menu in the date header's corner, while rates show: "Rate plans: Room Only" or "Rate plans: 3 plans".
+ * A searchable list where each plan is picked or unpicked; the last picked plan stays. It changes the same choice as
+ * **Rate plans** in Settings, so it makes no request. With `disabledReason`, the trigger is disabled and a tooltip
+ * says why: several room types are on screen, so no one price is right.
  */
 export function RatePlanMenu({
     plans,
-    ratePlanId,
+    ratePlanIds,
     currencyCode,
-    onRatePlanChange,
+    onTogglePlan,
     disabledReason,
 }: {
     plans: { id: number; name: string }[];
-    ratePlanId: number | null;
+    ratePlanIds: number[];
     currencyCode: string | null;
-    onRatePlanChange: (ratePlanId: number) => void;
+    onTogglePlan: (ratePlanId: number) => void;
     disabledReason?: string;
 }) {
-    const current = plans.find((plan) => plan.id === ratePlanId);
+    const current = planMenuLabel(plans, ratePlanIds);
     const label = (
         <>
-            <span className="text-grid-muted-foreground">Prices from:</span>
-            <span className="truncate">{current?.name}</span>
+            <span className="text-grid-muted-foreground">Rate plans:</span>
+            <span className="truncate">{current}</span>
             <ChevronDown data-icon="inline-end" />
         </>
     );
@@ -112,7 +127,7 @@ export function RatePlanMenu({
                             )}
                         />
                     }
-                    aria-label={`Prices from ${current?.name ?? ''}. ${disabledReason}`}
+                    aria-label={`Rate plans: ${current}. ${disabledReason}`}
                 >
                     {label}
                 </TooltipTrigger>
@@ -124,36 +139,70 @@ export function RatePlanMenu({
     }
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger
-                aria-label={`Prices from ${current?.name ?? ''}. Change the rate plan`}
+        <Popover>
+            <PopoverTrigger
+                aria-label={`Rate plans: ${current}. Change the rate plans`}
                 className={PLAN_TRIGGER}
             >
                 {label}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-                <DropdownMenuGroup>
-                    <DropdownMenuLabel>
-                        Prices from{currencyCode ? ` · ${currencyCode}` : ''}
-                    </DropdownMenuLabel>
-                    <DropdownMenuRadioGroup
-                        value={String(ratePlanId)}
-                        onValueChange={(value) =>
-                            onRatePlanChange(Number(value))
-                        }
-                    >
-                        {plans.map((plan) => (
-                            <DropdownMenuRadioItem
-                                key={plan.id}
-                                value={String(plan.id)}
-                            >
-                                {plan.name}
-                            </DropdownMenuRadioItem>
-                        ))}
-                    </DropdownMenuRadioGroup>
-                </DropdownMenuGroup>
-            </DropdownMenuContent>
-        </DropdownMenu>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-64 p-0">
+                <Command>
+                    <CommandInput placeholder="Search rate plans" />
+                    <CommandList>
+                        <CommandEmpty>No matching rate plans.</CommandEmpty>
+                        <CommandGroup
+                            heading={`Show prices of${currencyCode ? ` · ${currencyCode}` : ''}`}
+                        >
+                            {plans.map((plan) => (
+                                <CommandItem
+                                    key={plan.id}
+                                    value={`${plan.name} ${plan.id}`}
+                                    data-checked={ratePlanIds.includes(plan.id)}
+                                    aria-checked={ratePlanIds.includes(plan.id)}
+                                    onSelect={() => onTogglePlan(plan.id)}
+                                >
+                                    {plan.name}
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                    </CommandList>
+                </Command>
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+/** The label of one plan's row of prices, under its room type heading. */
+export function RatePlanRowLabel({
+    ratePlanName,
+    roomTypeName,
+    derived,
+    currencyCode,
+}: {
+    ratePlanName: string;
+    roomTypeName: string;
+    derived: boolean;
+    currencyCode: string | null;
+}) {
+    return (
+        <span className="flex min-w-0 items-center gap-1.5 pl-4">
+            <span className="flex min-w-0 flex-col">
+                <span className="truncate text-sm font-medium text-grid-foreground">
+                    {ratePlanName}
+                </span>
+                <span className="truncate text-xs text-grid-muted-foreground">
+                    {roomTypeName}
+                    {currencyCode ? ` · ${currencyCode}` : ''}
+                </span>
+            </span>
+            {derived && (
+                <Link2
+                    aria-label="Follows another plan"
+                    className="size-3.5 shrink-0 text-grid-muted-foreground"
+                />
+            )}
+        </span>
     );
 }
 

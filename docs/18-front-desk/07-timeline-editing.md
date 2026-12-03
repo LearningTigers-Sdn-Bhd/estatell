@@ -279,33 +279,62 @@ Some clients do not want rates changed from the Timeline, so it is off until a s
 
 ### Which prices
 
-- The row shows one plan at a time: the **Prices from** plan. While prices show, the corner of the date header holds a plan menu (`RatePlanMenu`): an outline button in the grid's colours, `Prices from: Room Only ▾`, like the toolbar's **Group by** menu. The menu's label reads "Prices from · MYR". Staff can switch plan without opening Settings. It is one menu for all room type headings, so the headings keep their own labels. The menu and Settings change the same choice, which lasts for the visit; a reload goes back to the property's **Default prices from** (see [Timeline settings](03-stay-view.md#timeline-settings)). Everyone sees it, not only `rates.manage`.
+- The row shows the picked **Rate plans** (see [Several plans](#several-plans)). While prices show, the corner of the date header holds a plan menu (`RatePlanMenu`): an outline button in the grid's colours, `Rate plans: Room Only ▾` or `Rate plans: 3 plans ▾`, like the toolbar's **Group by** menu. Staff can change plans without opening Settings. It is one menu for all room type headings, so the headings keep their own labels. The menu and Settings change the same choice, which lasts for the visit; a reload goes back to the property's **Default prices from** (see [Timeline settings](03-stay-view.md#timeline-settings)). Everyone sees it, not only `rates.manage`.
 - Prices show only where they show today:
 
 | Group by                                    | Rate row                                                                                                                                                          | Editable            |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Room type                                   | Each heading. With Occupancy or Availability, total over price                                                                                                    | Yes, the price only |
-| Room group or None, one room type on screen | One "Nightly rate" row under the date header                                                                                                                      | Yes                 |
+| Room type                                   | One plan: each heading. With Occupancy or Availability, total over price. Several plans: a row per plan under each heading                                        | Yes, the price only |
+| Room group or None, one room type on screen | One plan: one "Nightly rate" row under the date header. Several plans: a row per plan at the top of the rooms                                                     | Yes                 |
 | Room group or None, several room types      | No rate row. The plan menu is disabled, and its tooltip reads "Several room types are on screen, so no one price fits. Group by Room type to see and edit rates." | No                  |
 
-- A folded heading keeps its prices, and they stay editable.
+- With one plan, a folded heading keeps its prices, and they stay editable. With several plans, folding a heading hides its plan rows.
 - A "–" price can be clicked too, so a night with no price can be priced, as in the rate calendar.
 - A night before today is read-only: it sells nothing, and the sheet's dates start at today.
 - Package and day use plans are not on the Timeline, so they are not edited here.
 
+### Several plans
+
+> **Built** (decided 2026-12-03). Asked for: show rate plans on the Timeline without crowding it when a property has 20+ plans. Decided: the corner menu becomes a multi-select, not a **Cell value** option, so plans and Occupancy can show together. No cap on how many.
+
+```
+│[Rate plans: 3 plans ▾]   │ Fri 4 │ Sat 5 │ Sun 6 │
+├ River View Chalet ⌄ ─────┼───────┼───────┼───────┤  ← heading keeps its Occupancy or Availability totals
+│   Room Only              │  232  │  232  │  232  │  ← a row per picked plan
+│   River View Chalet · MYR│       │       │       │
+│   Licensed TG            │  195  │  195  │  195  │
+│ RV1 River View Chalet    │▐ Claire Du… ████▌     │
+```
+
+- **The menu** is a Popover with a search box and every plan in the property's order (`Command`). A click picks or unpicks a plan and keeps the menu open. The last picked plan cannot be unpicked. The label reads the plan's name for one plan, else "{n} plans".
+- **Settings** has the same choice as a **Rate plans** multi-select inside the Show rates card.
+- **One plan** looks as before: the price sits in the heading, or in the pinned "Nightly rate" row.
+- **Several plans**: each picked plan that sells the room type gets its own row (`withRatePlanRows()`, `ratePlanRows()`, unit tested), in the property's plan order, labelled with the plan, the room type and the currency. A derived plan shows 🔗. The heading keeps only its totals. With Group by Room group or None and one room type on screen, the plan rows sit at the top of the grid in place of the pinned row.
+- Each plan row's prices work as the heading's do: the hover card, a click, and a drag open the rate sheet with that row's plan.
+- The choice is saved in the browser as `rateChoice.ratePlanIds` (`resolveChoice()` keeps the plans that still exist, and reads a choice saved with only `ratePlanId`). It makes no request: the `rates` prop already has every plan.
+
 ### Pick nights on the rate row
 
 ```
-│[Prices from: Room Only ▾]│ Fri 4 │ Sat 5 │ Sun 6 │ Mon 7 │
+│[Rate plans: Room Only ▾] │ Fri 4 │ Sat 5 │ Sun 6 │ Mon 7 │
 ├ River View Chalet ⌄ ─────┼╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌┤   press on Fri 4, release on Mon 7
 │                          ┆  232     232     232     232  ┆   → the sheet, 4 – 7 Dec, Room Only
 ```
 
-- With a mouse, press on a price and drag along the row. A dashed outline shows the picked nights. Release opens the sheet with those nights and the **Prices from** plan.
+- With a mouse, press on a price and drag along the row. A dashed outline shows the picked nights. Release opens the sheet with those nights and that row's plan.
 - A click without a drag picks that one night. Enter on a focused price, and a touch or pen tap, do the same, so the grid still scrolls by touch.
-- The pick keeps to the pressed room type's row, stops at the loaded dates, and leaves out nights before today (`ratePickSpan()`). Esc during the drag drops it.
+- The pick stops at the loaded dates and leaves out nights before today (`ratePickSpan()`). Esc during the drag drops it.
+- **Several rows** (decided 2026-12-03): with [several plans](#several-plans) showing, a drag down or up across plan rows picks those plans too, as a box of plans and nights. The box keeps to the pressed room type: it stops at the room type's heading, its rooms and the next room type (`ratePickPlans()`, unit tested). Release opens the sheet with those plans picked, top first, each with its own price. A heading's price (one plan) picks nights only.
 - The hover card stays closed during a drag.
-- The span is read from the release itself, so a fast drag keeps its last night.
+- The nights and plans are read from the release itself, so a fast drag keeps its last night and row.
+
+```
+├ River View Chalet ⌄ ─────┼───────┼───────┼───────┤
+│   Room Only              │┌╌232╌╌╌╌232╌╌╌╌232╌┐   press on Room Only, Fri 4
+│   Additional night       │┆ 232     232    232┆   release on Licensed TG, Sun 6
+│   Licensed TG            │└╌195╌╌╌╌195╌╌╌╌195╌┘   → the sheet, 4 – 6 Dec, 3 plans
+│ RV1 River View Chalet    │                       ← the box never reaches the rooms
+```
 
 ### Any plan from the hover card
 
@@ -356,7 +385,7 @@ Hovering a price shows every plan of that room type for the night (`NightlyRateH
 ```
 
 - **Dates**: a date range picker, from today, up to 731 nights, as in Bulk edit. The first and last night are both included.
-- **Rate plans**: every plan on the Timeline that sells the room type. It starts with the clicked or **Prices from** plan.
+- **Rate plans**: every plan on the Timeline that sells the room type. It starts with the plan of the clicked row, or the one clicked in the hover card.
 - **Prices**: one price per picked plan, for every night of the range. Blank keeps the saved price. A derived plan's price is disabled. A new price replaces the prices by adults of those nights, as Bulk edit's does; the field says so.
 - **Restrictions**: Bulk edit's `RestrictionsSection` (Leave as is, Turn on, Turn off; Set to or No limit). Only the changed ones are sent, to every picked plan.
 - **Save** is on when there are dates and at least one plan with a price or a restriction change. It sends `rates.calendar.bulk.save` with `back=timeline` and `only: ['rates']`. The request leaves out a picked plan with no price unless a restriction changes (`rangePayload()`, unit tested). The route goes back to the Timeline with the toast "Rates saved for N dates." (one per plan and night), the sheet closes and the rate row reloads.
@@ -394,7 +423,8 @@ resources/js/components/pms/stay-view/
 ├── cell-actions.tsx         openBooking(), the CellActions menu (PickMenu) and the Block room Dialog
 ├── pick-nights.ts           pickLimit(), rowIndexAt(), pickNights() (a box; stops at taken nights and the date limit), pickActions(), pickLabel(); tested
 ├── pick-cell.tsx            an empty room or bed cell: mouse press, drag with pointer capture, release; touch tap
-├── rate-pick.ts             ratePickSpan(), inSpan(): the nights a drag along the rate row picks; tested
+├── rate-plan-rows.ts         ratePlanRows(), withRatePlanRows(): a row per picked plan under each heading; tested
+├── rate-pick.ts             ratePickSpan(), inSpan(), ratePickPlans(): the nights and plan rows a drag picks; tested
 ├── unblock-plan.ts          unblockSpan(), unblockNights(), unblockPlan(), nightsLeft(), nightsRange(), blocksInBox(), bulkUnblockPlan(); tested
 ├── use-unblock-pick.ts      press, drag, release and tap on a block bar; the outlines; the Dialog's request
 └── unblock-dialog.tsx       the confirm Dialog for Unblock
@@ -418,7 +448,8 @@ UnitActionPreview::moveStay()                  the read-only preview (UnitMoveSt
 - Browser unit tests (`pick-nights.test.ts`): the date limit per permission, the row under the pointer from row heights, a box that stops at the first night taken in any row and at the first row whose pressed night is taken, Block room for one row or whole rooms only, the label counts, and `pickNights()` (drag right and left, one-night click, stops at a taken night, the date limit and the loaded dates, no pick from a taken or early night).
 - Pest (`BookingPrefillTest`): rooms give a line each and beds of one room type share a line; foreign, archived and dorm rooms are left out; at most 20 lines; a good `departure` prefills the form; one on or before the arrival, more than 365 nights after it, not a date, or without a good arrival is ignored.
 - Pest (`RateCalendarTest`): a bulk save with `back=timeline` goes back to the Timeline; another `back` is refused and saves nothing.
-- Browser unit tests (`rate-pick.test.ts`, `rate-range.test.ts`): a click picks one night, a drag picks either way, stops at the loaded dates and leaves out nights before today; each plan sends its own price for every weekday, a plan with no price is left out unless a restriction changes, a derived plan never sends a price.
+- Browser unit tests (`rate-plan-rows.test.ts`, `nightly-rate.test.ts`): plan rows in the picked order, only for plans that sell the room type, under open room type headings only, none for one plan; several saved plans keep the property order and drop the missing; the last plan cannot be unpicked.
+- Browser unit tests (`rate-pick.test.ts`, `rate-range.test.ts`): a click picks one night, a drag picks either way, stops at the loaded dates and leaves out nights before today; a drag down or up picks the plan rows between and stops at the room type; each plan sends its own price for every weekday, a plan with no price is left out unless a restriction changes, a derived plan never sends a price.
 - Browser unit tests (`unblock-plan.test.ts`): the nights to unblock start today or at a later first night; `nightsRange()` and `nightsIn()`; the nights left for each plan; a drag stays inside its block and a drag to the window edge takes the rest; each row of the one-block table; the middle; a box takes each open block on its rows once; several blocks end or are cancelled by whether they started.
 
 ## Build order
@@ -432,5 +463,6 @@ UnitActionPreview::moveStay()                  the read-only preview (UnitMoveSt
 7. Unblock from a block bar.
 8. Edit a rate from the rate row.
 9. Edit rates over a range and several plans, with a drag along the rate row.
+10. Show several rate plans, a row each.
 
 The no-fee rule before arrival lands first, on its own, because it also changes Change dates on the reservation page.
