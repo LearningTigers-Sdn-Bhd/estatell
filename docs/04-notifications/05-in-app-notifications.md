@@ -1,6 +1,6 @@
 # In-app notifications
 
-**Planned on 2026-12-03. Being built:** commits 1–6 of 8 are done. One branch, `feat/in-app-notifications`, 8 commits in one PR (see the [build order](#build-order)).
+**Planned on 2026-12-03. Being built:** commits 1–7 of 8 are done. One branch, `feat/in-app-notifications`, 8 commits in one PR (see the [build order](#build-order)).
 
 ## Purpose
 
@@ -117,8 +117,8 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 |                   | Guest asks for a refund                     | `payment.refund`              | Ready             |
 | Self check-in     | Guest checked in (kiosk or concierge)       | `front-desk.view`             | Ready             |
 |                   | Guest booked a walk-in (kiosk or concierge) | `reservations.manage`         | Ready             |
-| Housekeeping      | Room assigned to you                        | That person                   | New               |
-|                   | Room needs maintenance                      | `rooms.block`                 | New               |
+| Housekeeping      | Room assigned to you                        | That person                   | Ready             |
+|                   | Room needs maintenance                      | `rooms.block`                 | Ready             |
 | AI assistant      | Chat handed to staff                        | `front-desk.view`             | Ready             |
 |                   | 80% of the monthly cap used                 | `settings.manage`             | Ready             |
 |                   | AI key stopped working                      | `settings.manage`             | New               |
@@ -138,6 +138,7 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 - New types are in-app only by default, so nobody gets more email.
 - Guest requests and self check-in (commit 6) are in-app only: they have no email. `GuestRequestNotification` covers new, assigned, check-out and refund requests, sent by `NotifyGuestRequest`. New and assigned requests open the Requests list; check-out and refund requests open the reservation. `SelfServiceStayNotification` covers check-in and walk-in, sent by `NotifySelfServiceStay`, and opens the reservation.
 - Senders: `SubmitConciergeRequest` (also the AI assistant's request tool), `RequestConciergeCheckOut`, `RequestConciergeRefund`, `AssignGuestRequest` (not when someone takes the request themselves), the kiosk `CheckInStay` and `CheckInConciergeStay` (once, not on a retry), and `AnnounceWalkInBooking` (once, when the walk-in hold is kept). Requests staff record send nothing.
+- Housekeeping (commit 7) is in-app only. `HousekeepingNotification`, sent by `NotifyHousekeepingStaff`, opens the housekeeping board. One message covers all the rooms of one action, so a bulk assign or bulk flag sends one. `AssignHousekeeper` tells the new assignee, unless they assigned themselves; Start cleaning sends nothing. `SetNeedsMaintenance` tells staff with `rooms.block` when the flag is raised, except the person who raised it.
 - **No opt-out** types skip the preference matrix. They show in the bell, but staff cannot turn them off.
 - **Decided on 2026-12-03:** POS is skipped in this PR. The POS types stay out of the matrix, and the New QR order type is not built. Both come later.
 - Saved, but outside this bell: `GoLiveRequested`, `OnlinePaymentNeedsAttention`, `CompanyLinkInvitation`, `UnitOwnerLinkInvitation`, and `WebhookEndpointDisabled` (sent to platform admins). Their readers are not staff. A bell for admins and the other portals comes later.
@@ -189,7 +190,7 @@ JSON routes under `/account/inbox` (`account.inbox.*`), in `NotificationInboxCon
 | 4   | 1     | `feat(notifications): add the saved feature filter` ✓               |
 | 5   | 1     | `feat(notifications): delete old notifications` ✓                   |
 | 6   | 2     | `feat(notifications): notify guest requests and concierge` ✓        |
-| 7   | 3     | `feat(notifications): notify housekeeping`                          |
+| 7   | 3     | `feat(notifications): notify housekeeping` ✓                        |
 | 8   | 3     | `feat(notifications): notify failed connections`                    |
 
 One PR with all 8 commits. Dropped on 2026-12-03: live updates with Reverb (see [Live updates](#live-updates)), and the POS settings and QR order types (see [Notification list](#notification-list)).

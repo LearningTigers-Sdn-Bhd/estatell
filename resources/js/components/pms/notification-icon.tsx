@@ -35,6 +35,7 @@ import {
     Utensils,
     Wallet,
     Waypoints,
+    Wrench,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -76,6 +77,7 @@ const icons: Record<string, LucideIcon> = {
     utensils: Utensils,
     wallet: Wallet,
     waypoints: Waypoints,
+    wrench: Wrench,
 };
 
 /** A notification type or feature icon by its Lucide name; a bell when the name is unknown. */

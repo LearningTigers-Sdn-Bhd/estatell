@@ -23,6 +23,8 @@ enum NotificationType: string
     case RefundRequested = 'refund_requested';
     case SelfCheckedIn = 'self_checked_in';
     case WalkInBooked = 'walk_in_booked';
+    case RoomAssigned = 'room_assigned';
+    case RoomNeedsMaintenance = 'room_needs_maintenance';
     case RegistrationCardLink = 'registration_card_link';
     case AiThreadEscalated = 'ai_thread_escalated';
     case AiCapNearlyReached = 'ai_cap_nearly_reached';
@@ -62,6 +64,8 @@ enum NotificationType: string
             self::RefundRequested => __('Guest asks for a refund'),
             self::SelfCheckedIn => __('Guest checked in by themselves'),
             self::WalkInBooked => __('Walk-in booked by a guest'),
+            self::RoomAssigned => __('Room assigned to you'),
+            self::RoomNeedsMaintenance => __('Room needs maintenance'),
             self::AiThreadEscalated => __('Chat handed over'),
             self::AiCapNearlyReached => __('AI assistant near its monthly cap'),
         };
@@ -88,6 +92,7 @@ enum NotificationType: string
             self::PortalBookingCreated, self::PortalBookingCancelled, self::PortalCancellationRequested, self::PaymentSlipReceived => NotificationFeature::CompanyPortal,
             self::GuestRequestReceived, self::GuestRequestAssigned, self::CheckOutRequested, self::RefundRequested => NotificationFeature::GuestRequests,
             self::SelfCheckedIn, self::WalkInBooked => NotificationFeature::SelfCheckIn,
+            self::RoomAssigned, self::RoomNeedsMaintenance => NotificationFeature::Housekeeping,
             self::AiThreadEscalated, self::AiCapNearlyReached => NotificationFeature::AiAssistant,
             self::OnboardingReminder, self::GoLiveApproved, self::GoLiveRejected, self::SupportAccessUsed, self::DormStrategyChanged => NotificationFeature::AccountAndSetup,
             self::RegistrationCardLink => null,
@@ -119,6 +124,8 @@ enum NotificationType: string
             self::RefundRequested => __('A guest asked for a refund after check-out. To staff who can refund.'),
             self::SelfCheckedIn => __('A guest checked in on a kiosk or their stay page. To front desk staff.'),
             self::WalkInBooked => __('A guest booked a walk-in on a kiosk or the concierge page. To staff who manage reservations.'),
+            self::RoomAssigned => __('Someone gave you rooms to clean. To the housekeeper.'),
+            self::RoomNeedsMaintenance => __('Housekeeping flagged a room for maintenance. To staff who can block rooms.'),
             self::RegistrationCardLink => __('The link to fill in the registration card. To the guest.'),
             self::AiThreadEscalated => __('The AI assistant handed a chat to staff. To front desk staff.'),
             self::AiCapNearlyReached => __('AI assistant spend reached 80% of the monthly cap. To staff who manage settings.'),
@@ -152,6 +159,8 @@ enum NotificationType: string
             self::RefundRequested => 'hand-coins',
             self::SelfCheckedIn => 'log-in',
             self::WalkInBooked => 'user-plus',
+            self::RoomAssigned => 'spray-can',
+            self::RoomNeedsMaintenance => 'wrench',
             self::RegistrationCardLink => 'id-card',
             self::AiThreadEscalated => 'messages-square',
             self::AiCapNearlyReached => 'gauge',
@@ -172,7 +181,7 @@ enum NotificationType: string
     {
         return match ($this) {
             self::NightAuditFailed, self::OnlineRefundNeedsAttention => 'danger',
-            self::NightAuditExceptions, self::ChannelRemovalBlocked, self::PortalCancellationRequested, self::AiCapNearlyReached, self::GoLiveRejected => 'warning',
+            self::NightAuditExceptions, self::ChannelRemovalBlocked, self::PortalCancellationRequested, self::AiCapNearlyReached, self::GoLiveRejected, self::RoomNeedsMaintenance => 'warning',
             default => 'neutral',
         };
     }
@@ -184,7 +193,7 @@ enum NotificationType: string
     {
         return match ($this) {
             self::RegistrationCardLink => [NotificationChannel::Mail],
-            self::SupportAccessUsed, self::NearbyPlaceRemoved, self::GuestRequestReceived, self::GuestRequestAssigned, self::CheckOutRequested, self::RefundRequested, self::SelfCheckedIn, self::WalkInBooked => [NotificationChannel::Database],
+            self::SupportAccessUsed, self::NearbyPlaceRemoved, self::GuestRequestReceived, self::GuestRequestAssigned, self::CheckOutRequested, self::RefundRequested, self::SelfCheckedIn, self::WalkInBooked, self::RoomAssigned, self::RoomNeedsMaintenance => [NotificationChannel::Database],
             default => [NotificationChannel::Mail, NotificationChannel::Database],
         };
     }
@@ -220,6 +229,7 @@ enum NotificationType: string
             self::OnlineRefundNeedsAttention => 'payment.refund',
             self::AiThreadEscalated, self::SelfCheckedIn => 'front-desk.view',
             self::AiCapNearlyReached => 'settings.manage',
+            self::RoomNeedsMaintenance => 'rooms.block',
             default => null,
         };
     }

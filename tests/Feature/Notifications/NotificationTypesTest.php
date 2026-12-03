@@ -61,6 +61,8 @@ test('notification types define their delivery rules', function (
     'guest asks for a refund' => [NotificationType::RefundRequested, ['database'], ['mail' => false, 'database' => true], 'payment.refund'],
     'guest checked in by themselves' => [NotificationType::SelfCheckedIn, ['database'], ['mail' => false, 'database' => true], 'front-desk.view'],
     'walk-in booked by a guest' => [NotificationType::WalkInBooked, ['database'], ['mail' => false, 'database' => true], 'reservations.manage'],
+    'room assigned' => [NotificationType::RoomAssigned, ['database'], ['mail' => false, 'database' => true], null],
+    'room needs maintenance' => [NotificationType::RoomNeedsMaintenance, ['database'], ['mail' => false, 'database' => true], 'rooms.block'],
 ]);
 
 test('notification enums expose labelled options', function () {
@@ -87,6 +89,8 @@ test('notification enums expose labelled options', function () {
         ['value' => 'refund_requested', 'label' => 'Guest asks for a refund'],
         ['value' => 'self_checked_in', 'label' => 'Guest checked in by themselves'],
         ['value' => 'walk_in_booked', 'label' => 'Walk-in booked by a guest'],
+        ['value' => 'room_assigned', 'label' => 'Room assigned to you'],
+        ['value' => 'room_needs_maintenance', 'label' => 'Room needs maintenance'],
         ['value' => 'registration_card_link', 'label' => 'Registration card link'],
         ['value' => 'ai_thread_escalated', 'label' => 'Chat handed over'],
         ['value' => 'ai_cap_nearly_reached', 'label' => 'AI assistant near its monthly cap'],
