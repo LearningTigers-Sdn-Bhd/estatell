@@ -21,14 +21,14 @@ For 4–5 fields: use a Dialog when opened from a detail page, and a Sheet when 
 
 1. Repeating rows (unit lines, age bands, inclusions). Exception: fixed age group rows (one per group, with no add or remove) may sit in a Sheet, as in the [boat fare](../24-transportation/04-fares.md#add-or-edit-fare) Sheet.
 2. File uploads or media (photos). The ID scan step inside the registration card is part of that full page. Exception: a small form of up to 12 fields in one section whose only uploads are one or two documents, such as the guest ID document form, may use a Sheet.
-3. Multiple steps (wizard, registration card).
+3. Multiple steps (wizard, the guest's registration card screen). The staff part of the card, before it is handed over, is a [preview sheet](#preview-sheet).
 4. Needs its own URL (share, back button, bookmark).
 5. Long editing sessions (terms editor, rate plan setup).
 
 ## Hard rules
 
 - **One overlay level.** A Combobox or DatePicker popover inside a Dialog is fine. A Dialog opening another Dialog is not; use a full page. **One exception:** the Night Audit sheet may open the check-in, check-in-all and check-out Dialogs of the reservation page over itself (`AuditDialogHost`), because the sheet is a worklist and the hotelier would otherwise leave it for each fix. No other overlay does this. (The [dashboard](../18-front-desk/04-dashboard.md#to-do-today) uses `AuditDialogHost` too, but over a page, so it is one level.)
-- Overlays have **no URL**. If it must be linkable, it is a full page.
+- Overlays have **no URL**. If it must be linkable, it is a full page. **One exception:** the registration card preview sheet opens from `?card={unitGuest}` on the reservation page, so old links to the card page still work (see [Staff card sheet](../16-registration/04-signing-flow.md#staff-card-sheet)).
 - Sheets and full pages with **unsaved changes** ask for confirmation before closing or leaving.
 
 ## Sizes
@@ -39,11 +39,36 @@ For 4–5 fields: use a Dialog when opened from a detail page, and a Sheet when 
 | Sheet          | `md` 480 px (default), `lg` 640 px (two sections or a table inside)                                                       |
 | Full page form | Content column max 720 px, one column. Two columns only for short paired fields (City + Postcode, Min stay + Max stay).   |
 
-One Sheet exception: the activity and facility picker (`FacilityPickerSheet`, on the Activity Calendar and the Facility bookings report) is 768 px (`max-w-3xl`, decided 2026-12-01), because it is a table with session times. No other Sheet is wider than `lg`.
+One Sheet exception: the activity and facility picker (`FacilityPickerSheet`, on the Activity Calendar and the Facility bookings report) is 768 px (`max-w-3xl`, decided 2026-12-01), because it is a table with session times. The [preview sheet](#preview-sheet) is wider again. No other Sheet is wider than `lg`.
 
 One exception: the [Move charges](../13-folio/07-move-charges.md) page uses the full width in two columns, **From** and **To**, because it is a worklist that shows a move before it happens. The columns stack on a narrow screen. No other full page uses two columns.
 
 One Dialog exception: the [check-out Dialog](../18-front-desk/01-check-in-and-check-out.md#check-out) uses `lg`, because it must show a whole bill and take money decisions at once. From the `lg` breakpoint (1024 px) it has two columns: decisions on the left, the bill on the right in a muted panel with a rounded border, always open, and a minimum height so the Dialog keeps its size between modes. Below 1024 px it is one column, and the bill becomes a `Collapsible` at the top: closed, it shows the amount to pay or refund and "Charges X · Paid Y"; open, every line. The [portal Pay dialog](../15-city-ledger/06-agent-payment-schedule.md#payment-proof) (decided 11 Nov 2026) uses `lg` too, and is the one Dialog with a file upload: one slip, three fields. From 1024 px it has two columns, where to pay on the left (the figure, the bank accounts, the reference) and the slip on the right; below that they stack. No other Dialog uses `lg` or takes an upload.
+
+## Preview sheet
+
+`DocumentPreviewSheet` (`components/pms/document-preview-sheet.tsx`, decided 2026-12-03): a right Sheet for editing a document before it prints. Used by the [confirmation letter](../12-reservations/17-confirmation-letter.md#preview-sheet) and the [registration card](../16-registration/04-signing-flow.md#staff-card-sheet). No other Sheet uses it.
+
+```
+┌ Title                                                       ✕ ┐
+│ Description                                                    │
+├──────────────────────┬─────────────────────────────────────────┤
+│ Fields               │   ┌───────────────────────────────┐     │
+│ [__________]         │   │ live preview of the document  │     │
+│ [__________]         │   │                               │     │
+│                      │   └───────────────────────────────┘     │
+├──────────────────────┴─────────────────────────────────────────┤
+│ Secondary actions                         [Outline]  [Primary] │
+└────────────────────────────────────────────────────────────────┘
+```
+
+- About 75% of the window wide (`w-3/4`, no `max-w`), the widest Sheet. The page behind stays visible on the left.
+- From 1024 px: two columns, the fields (about 360 px) and the preview on a muted panel. Each column scrolls by itself. Below 1024 px: **Edit** and **Preview** tabs. Under 768 px it is full screen, like every Sheet.
+- Slots: `title`, `description`, `form`, `preview`, `footer`. The page owns the data, the saves and the footer buttons.
+- The preview is the browser preview of the document (the same component as its settings page) filled with the real data. It follows every change at once. The PDF is made only when the user prints.
+- Fields save by themselves (`use-auto-save`), so there is no Save button and no discard confirm. The header shows "Saving…" and then "Changes save automatically."
+- A field that would need a second overlay (a name for a new item) opens inline in the fields column, never as a Dialog.
+- It is not a `FormOverlay`: it has no submit. It reuses `FormError` for a refused save.
 
 ## Behavior
 
@@ -147,12 +172,12 @@ Room types / New room type
 
 ## estatell forms by container
 
-| Container   | Forms                                                                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AlertDialog | Void, cancel unit, force close audit                                                                                                                    |
-| Dialog      | Invite staff, guest note, tag, record payment or refund, post charge, apply discount, guest quick-add, block room (from a detail page), new charge item |
-| Sheet       | Block room (from Stay View), housekeeping assign and status, transfer folio lines (`lg`), payment method, tax, discount, meal period                    |
-| Full page   | Company, guest profile, room type, charge item, rate plan, booking form, registration card, terms editor, property settings, onboarding steps           |
+| Container   | Forms                                                                                                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AlertDialog | Void, cancel unit, force close audit                                                                                                                                                            |
+| Dialog      | Invite staff, guest note, tag, record payment or refund, post charge, apply discount, guest quick-add, block room (from a detail page), new charge item                                         |
+| Sheet       | Block room (from Stay View), housekeeping assign and status, transfer folio lines (`lg`), payment method, tax, discount, meal period, confirmation letter and registration card (preview sheet) |
+| Full page   | Company, guest profile, room type, charge item, rate plan, booking form, the guest's registration card screen, terms editor, property settings, onboarding steps                                |
 
 ## Unsaved changes
 

@@ -58,7 +58,7 @@ Routes are in `routes/registration.php`. All need `registration-card.sign`, exce
 
 | Method and URL                           | Name                  | Does                                                                                        |
 | ---------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
-| `GET /p/{code}/registration/{unitGuest}` | `registration.show`   | Staff page                                                                                  |
+| `GET /p/{code}/registration/{unitGuest}` | `registration.show`   | Redirects to the reservation with the [card sheet](#staff-card-sheet) open                  |
 | `PUT …/{unitGuest}`                      | `registration.update` | Saves the ID document, vehicle plate and remarks on the draft                               |
 | `GET …/{unitGuest}/guest`                | `registration.guest`  | Guest screen, with `?locale=`                                                               |
 | `POST …/{unitGuest}/sign`                | `registration.sign`   | Signs. Success goes to `registration.done`, a refusal back to the guest screen with a toast |
@@ -67,26 +67,50 @@ Routes are in `routes/registration.php`. All need `registration-card.sign`, exce
 | `GET …/{unitGuest}/blank`                | `registration.blank`  | Prints the draft as a PDF without a signature, with `?locale=`                              |
 | `POST …/{unitGuest}/void`                | `registration.void`   | Voids, needs `registration-card.void`                                                       |
 
-## Staff card page
+## Staff card sheet
 
-`pages/registration/card.tsx`, in the app layout. The guest row on the reservation page links to it. Staff check the card here. Nobody signs here.
+Planned on 2026-12-03 to replace the staff card page. Staff check the card in a [preview sheet](../design-system/05-form-containers.md#preview-sheet) on the reservation page. Nobody signs here.
 
 ```
-┌ Aisyah Rahman · Room 204 · RC-0012   [Draft] ────────────────┐
-│ Details (read-only)                 │ Hand to guest          │
-│ ID document  [MyKad •••• 1234 ▾]    │  This device           │
-│ Vehicle plate [WXY 1234]   [Save]   │  Guest's phone (QR)    │ (step 3)
-│ Remarks       [Late arrival…]       │                        │
-│                                     │ Print blank form       │ (step 2)
-│                                     │ Void                   │
-└─────────────────────────────────────┴────────────────────────┘
+ reservation page          ┌ Aisyah Rahman · Draft ──────────────────────────────────── ✕ ┐
+ (stays visible)           │ Deluxe King · 204 · 02 Dec – 04 Dec 2026 · Changes save …    │
+                           ├────────────────────────┬─────────────────────────────────────┤
+                           │ Before handing over    │  ┌───────────────────────────────┐  │
+                           │ ○ MyKad Reader isn't   │  │ Registration card             │  │
+                           │   running              │  │ Name     Aisyah Rahman        │  │
+                           │ ID document            │  │ Room     Deluxe King · 204    │  │
+                           │ [MyKad •••• 1234    ▾] │  │ ID       MyKad •••• 1234      │  │
+                           │ Issuing country        │  │ Vehicle  WXY 1234             │  │
+                           │ [Malaysia           ▾] │  │ Terms …                       │  │
+                           │ Vehicle plate          │  │ Remarks  Late arrival         │  │
+                           │ [WXY 1234            ] │  │ Guest signature ____________  │  │
+                           │ Remarks                │  └───────────────────────────────┘  │
+                           │ [Late arrival…   0/500]│                                     │
+                           ├────────────────────────┴─────────────────────────────────────┤
+                           │ Void card                        [Print]  [Hand to guest]    │
+                           └──────────────────────────────────────────────────────────────┘
 ```
 
-- On wide screens the page is two columns: the details on the left, the card on the right (the "Before handing over" form on a draft, the frozen terms on a signed card). On a phone they stack.
-- The details are the visible fields and the stay details, read-only. Only the ID document, the vehicle plate and the remarks (a textarea with a character counter) can be edited here, and only on a draft.
-- "This device" (the Hand to guest button) opens `registration.guest` in a new tab, so the staff page stays open at the desk.
-- A signed card shows what was frozen at signing and Void. Hand to guest is hidden.
+- The guest row on the reservation page opens it (`guest-table-row.tsx`, where it linked to the page before).
+- **Fields**: the "Before handing over" form of the page: the MyKad reader status, ID document, document number, issuing country, vehicle plate and remarks. Only on a draft.
+- They save by themselves (`use-auto-save`) through `registration.update` and `SaveRegistrationCardDraft`. The Save button goes away. **Hand to guest** waits for a save in flight before it opens `registration.guest` in a new tab, as before.
+- **Preview**: `RegistrationCardPreview` filled with this card: the visible fields, the stay details and the terms in the card's language. It follows the fields as staff type.
+- **Print** opens `registration.blank` (the draft without a signature) with what staff typed. It replaces "Print blank form".
+- **Void card** asks inline in the footer, not in an AlertDialog, because the sheet is already the one overlay. Needs `registration-card.void`.
+- A **signed** card shows the frozen snapshot in the preview, no fields, and **Download PDF** and **Void card** in the footer. Hand to guest is hidden.
 - A unit that is cancelled, a no-show or checked out has no card, and neither has a guest who was merged or anonymized.
+- The sheet gets its data from an optional prop on the reservation page (`registrationCard`, `Inertia::optional()`), read when the sheet opens.
+
+### Old links
+
+`GET /p/{code}/registration/{unitGuest}` (`registration.show`) stays as a route and redirects to `reservations.show` with `?card={unitGuest}`. The reservation page opens the sheet for that card when `card` is in the URL, then removes it from the URL. This keeps the guest screen's "Staff: back to desk" link and any saved links working. It is the one overlay that opens from a URL (see [Hard rules](../design-system/05-form-containers.md#hard-rules)).
+
+Tests:
+
+- `registration.show` redirects to the card's reservation with `card` set.
+- A unit guest of another property is a 404. A user without `registration-card.sign` is a 403.
+- The reservation page sends the card data when `card` is in the URL, and not without it.
+- `registration.guest`, `.done`, `.sign`, `.update`, `.blank`, `.pdf` and `.void` keep working.
 
 ## Guest screen
 

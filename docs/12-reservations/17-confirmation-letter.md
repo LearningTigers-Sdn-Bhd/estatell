@@ -1,6 +1,6 @@
 # Confirmation letter
 
-Planned on 2026-12-02. Built on 2026-12-03. Branch `feat/document-settings`.
+Planned on 2026-12-02. Built on 2026-12-03. The [preview sheet](#preview-sheet) was planned on 2026-12-03. Branch `feat/document-settings`.
 
 ## Purpose
 
@@ -16,7 +16,8 @@ It is not the [booking summary](08-booking-summary.md). The booking summary is a
 | Text engine   | The terms engine, not a second one. `terms_documents` gets a `kind`. See [Terms documents](../16-registration/02-terms-documents-and-presets.md#kinds).                                   |
 | Per room type | Yes, like terms. `room_types.letter_document_id`, else the property default letter.                                                                                                       |
 | Number        | None, like the booking summary. The reservation `reference` identifies it.                                                                                                                |
-| Stored        | Nothing. A read-only GET. No snapshot, no activity log.                                                                                                                                   |
+| Stored        | Only staff edits for one booking: the text and two switches, per reservation and language (`reservation_confirmation_letters`). No PDF snapshot, no number.                               |
+| Edit          | In the [preview sheet](#preview-sheet) before printing. Edits stay with the booking until **Reset to template**. **Save as new letter** turns them into a letter template.                |
 | Look          | The [Printing](../02-property/05-printing-settings.md) look: letterhead, font, size, footer.                                                                                              |
 | Email         | Later. The first version prints only.                                                                                                                                                     |
 
@@ -54,7 +55,7 @@ It is not the [booking summary](08-booking-summary.md). The booking summary is a
 
 - **Header**: the letterhead. Its right slot holds the title (Layout tab), the reservation `reference` and today's date in the property time zone.
 - **Recipient**: the booker's name and address (`guests.address_line1` … `country_code`). Empty lines never print.
-- **Letter text**: the published letter version, placeholders filled. The `{{booking_details}}` line marks where the **Your booking** box goes. Without that line, the box prints after the text.
+- **Letter text**: the reservation's edited text when it has one in this language, else the published letter version, placeholders filled. The `{{booking_details}}` line marks where the **Your booking** box goes. Without that line, the box prints after the text.
 - **Your booking**: the visible blocks, in the Layout tab order.
 - **Footer blocks**: the cancellation policy and the payment details, when visible.
 - **Without a published letter**: the Your booking box prints alone.
@@ -97,7 +98,21 @@ confirmation_letter_blocks     one row per block per property, always all 12
   unique (property_id, block)
 
 room_types.letter_document_id  nullable FK to terms_documents, null on delete
+
+reservation_confirmation_letters   staff edits for one booking, one row per language
+  id, property_id, reservation_id (FK, cascade on delete)
+  locale                 Locale
+  terms_document_id      nullable FK to terms_documents, null on delete: the letter the text came from
+  body                   text, the letter text with placeholders
+  show_prices            bool, default true
+  show_payment_details   bool, default true
+  updated_by             FK to users
+  timestamps
+  unique (reservation_id, locale)
 ```
+
+- A row exists only after the first edit. **Reset to template** deletes it.
+- `show_prices` hides TotalPrice, DepositPaid and BalanceDue for this booking. `show_payment_details` hides PaymentDetails. Neither can show a block that the Layout hides, and a company booking still prints no price.
 
 - `ConfirmationLetterTitle`: BookingConfirmation ("Booking confirmation"), ConfirmationLetter ("Confirmation letter"), ReservationConfirmation ("Reservation confirmation").
 - `SeedConfirmationLetterLayout` creates the settings row and the 12 block rows, and adds a missing block at the end. `SeedConfirmationLetter` runs it, then creates the "Standard" letter document from the property type's preset. A back-fill migration runs it for existing properties. `PropertyFactory` runs only the layout seeder in tests.
@@ -107,6 +122,7 @@ room_types.letter_document_id  nullable FK to terms_documents, null on delete
 
 `ConfirmationLetterResolver::resolve($property, $reservation, $requestedLocale)`, like `RegistrationTermsResolver`. `locales()` gives the reservation page its menu languages without loading the text:
 
+0. **Edits**: when the reservation has a `reservation_confirmation_letters` row in the requested language, its body and switches. Steps 1 and 3 are skipped. A language with only an edit row is still offered.
 1. **Document**: when every live unit's room type points to the same letter document, that one. Otherwise the property default letter.
 2. **Locale**: the requested locale, else the booker's `preferred_locale`, else `property_settings.default_locale`, each only if the document has a published version in it, else the first available.
 3. **Version**: the latest published version for that document and locale.
@@ -168,15 +184,56 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 - The Letters tab is the terms documents list and editor with `kind = confirmation_letter`: the same table, **New letter** dialog, language tabs, Publish in the Save bar, Version history and Delete. The editor preview draws the Your booking box with sample data where `{{booking_details}}` is.
 - The room type form shows a **Confirmation letter** Select only when a second letter document exists, like its Terms document Select.
 
+## Preview sheet
+
+**Print confirmation letter** in the reservation **⋯ More** menu opens a [preview sheet](../design-system/05-form-containers.md#preview-sheet). Staff check and edit the letter for this booking, then print it.
+
+```
+┌ Confirmation letter                                                    ✕ ┐
+│ WA1-0142 · Tan Wei Ming · Changes save automatically                     │
+├────────────────────────┬─────────────────────────────────────────────────┤
+│ Language               │  ┌───────────────────────────────────────────┐  │
+│ [English            ▾] │  │ [LOGO] Sandbay Resort  Booking confirmation│ │
+│                        │  │ Tan Wei Ming                              │  │
+│ Letter text            │  │ Dear Tan Wei Ming,                        │  │
+│ ┌────────────────────┐ │  │ Thank you for choosing …                  │  │
+│ │Dear {{guest_name}},│ │  │ ┌ Your booking ─────────────────────────┐ │  │
+│ │Thank you for …     │ │  │ │ Arrival   Sat 12 Oct 2026, from 15:00 │ │  │
+│ │{{booking_details}} │ │  │ │ Total     MYR 2,004.00                │ │  │
+│ └────────────────────┘ │  │ └───────────────────────────────────────┘ │  │
+│ From: Standard letter  │  │ We look forward to welcoming you.         │  │
+│                        │  └───────────────────────────────────────────┘  │
+│ Show                   │                                                 │
+│ [●] Prices             │                                                 │
+│ [●] Payment details    │                                                 │
+├────────────────────────┴─────────────────────────────────────────────────┤
+│ Reset to template   Save as new letter          [Download PDF]  [Print]  │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Language**: the letter's languages, the resolved one first. It replaces the language submenu. Changing it loads that language's text.
+- **Letter text**: the editor field of the Letters tab, with the same placeholders and checks: an unknown placeholder or a `- [ ]` line is refused. It starts from the published version in that language. "From: Standard letter" names the letter the text came from.
+- **Show**: Prices and Payment details. Hidden for a company booking, which never prints prices. A switch for a block the Layout hides is left out.
+- Dates, rooms and money are read-only. They come from `BookingSummary::for()`, as in the PDF.
+- Every change saves by itself after the last keystroke (`use-auto-save`), through `SaveReservationConfirmationLetter`. A refused save shows the reason under the field and keeps the text.
+- The preview is `ConfirmationLetterPreview` filled with this booking. The server sends the booking box rows and the placeholder values. The browser fills the placeholders for display only.
+- **Print** opens the PDF in a new tab, and **Download PDF** downloads it. Both use the saved edits.
+- **Reset to template** asks inline in the footer ("Reset this language? Reset · Cancel"), not in an AlertDialog, because the sheet is already the one overlay. `ResetReservationConfirmationLetter` deletes the row for this language.
+- **Save as new letter**: a name field opens inline at the top of the fields column, with **Save** and **Cancel**. `SaveConfirmationLetterAsTemplate` runs `CreateTermsDocument` (kind `confirmation_letter`) and `PublishRegistrationTerms` with the text in this language, then points this booking's row at the new letter. The new letter is linked to no room type, so no other booking changes. A note links to Settings › Confirmation letter › Letters to link room types. Needs `settings.manage`; without it the button is hidden.
+- **Send to guest** goes next to Print when [email](#later) is built.
+
+The sheet gets its data from an optional prop on the reservation page (`confirmationLetter`, `Inertia::optional()`), read when the sheet opens and when the language changes.
+
 ## Route and entry
 
-| Item     | Value                                                                                                                                                                                                                                                   |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Route    | `GET /p/{code}/reservations/{reservation}/confirmation-letter` (`reservations.confirmation-letter`, `ConfirmationLetterController`), `?locale=` to pick the language                                                                                    |
-| PDF      | Inline, named after the title in the letter's language (`booking-confirmation-{reference}.pdf`), through `PrintedPdf`, view `resources/views/pdf/confirmation-letter.blade.php`                                                                         |
-| Menu     | **⋯ More** on the reservation page: **Print confirmation letter**. When the letter has more than one published language, it is a submenu of the languages, the resolved one first                                                                       |
-| Access   | `reservations.view`. Hidden, and the route a 404, when no unit is live (every unit Cancelled or NoShow): the booking summary is the record then                                                                                                         |
-| Settings | `settings.confirmation-letter.layout` (GET) and `.update` (PUT), `.letters` and the letter documents routes, all `settings.manage`. `settings.confirmation-letter.sample` (`?locale=`) opens a sample PDF with the sample booking of the Layout preview |
+| Item     | Value                                                                                                                                                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Route    | `GET /p/{code}/reservations/{reservation}/confirmation-letter` (`reservations.confirmation-letter`, `ConfirmationLetterController`), `?locale=` to pick the language                                                                                                     |
+| PDF      | Inline, named after the title in the letter's language (`booking-confirmation-{reference}.pdf`), through `PrintedPdf`, view `resources/views/pdf/confirmation-letter.blade.php`                                                                                          |
+| Menu     | **⋯ More** on the reservation page: **Print confirmation letter** opens the [preview sheet](#preview-sheet). The language is picked inside it                                                                                                                            |
+| Edits    | `PUT …/confirmation-letter` (`reservations.confirmation-letter.update`, with `locale`), `DELETE …/confirmation-letter?locale=` (`.destroy`), `POST …/confirmation-letter/template` (`.template.store`). `reservations.manage`; the template route also `settings.manage` |
+| Access   | `reservations.view`. Hidden, and the route a 404, when no unit is live (every unit Cancelled or NoShow): the booking summary is the record then                                                                                                                          |
+| Settings | `settings.confirmation-letter.layout` (GET) and `.update` (PUT), `.letters` and the letter documents routes, all `settings.manage`. `settings.confirmation-letter.sample` (`?locale=`) opens a sample PDF with the sample booking of the Layout preview                  |
 
 ## Tests
 
@@ -185,6 +242,9 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 - Resolution: a shared room type letter wins; mixed room types fall back to the default; the locale falls back as listed.
 - `{{booking_details}}` places the box; without it the box follows the text. An unknown placeholder or a `- [ ]` line is refused on publish.
 - A reservation of another property is a 404. A user without `reservations.view` is a 403.
+- Edits: saving creates one row per language and updates it after; the PDF prints the edited text and honours both switches; Reset deletes the row and the PDF prints the template again; a company booking prints no price even with Prices on.
+- Save as new letter creates a published letter in that language, linked to no room type; other bookings print as before; it needs `settings.manage`.
+- Edit routes refuse a reservation of another property (404) and a user without `reservations.manage` (403).
 
 ## Later
 
