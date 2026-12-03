@@ -16,7 +16,7 @@ import {
     confirmationLetterBreadcrumbs,
     confirmationLetterTabs,
 } from '@/components/pms/settings/confirmation-letter-tabs';
-import { ConfirmationLetterPreview } from '@/components/pms/settings/confirmation-letter-preview';
+import { ConfirmationLetterSample } from '@/components/pms/settings/confirmation-letter-sample';
 import { TabLinks } from '@/components/pms/tab-links';
 import { Workspace } from '@/components/pms/workspace';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -194,7 +194,7 @@ export default function ConfirmationLetterLayout({
                                     title="Preview"
                                     description="A sample letter with your layout. The text comes from the Letters tab."
                                 />
-                                <ConfirmationLetterPreview
+                                <ConfirmationLetterSample
                                     title={titleLabel}
                                     blocks={form.value.blocks}
                                     propertyName={propertyName}

@@ -574,6 +574,7 @@ class ReservationController extends Controller
                 $property,
                 $reservation,
                 Locale::tryFrom((string) request()->query('letter_locale')),
+                $canManage,
                 $user->can(PermissionEnum::SettingsManage->value),
             )),
             'testBooking' => app(TestBookings::class)->isTest($reservation) ? BadgeData::fromPaymentMode(PaymentMode::Test) : null,

@@ -24,6 +24,11 @@ export function countChecklistItems(body: string): number {
     return body.split('\n').filter((line) => taskPattern.test(line)).length;
 }
 
+/** True when the text has a `{{booking_details}}` line. Without one, a letter prints the box after the text. */
+export function hasBookingDetails(body: string): boolean {
+    return body.split('\n').some((line) => bookingDetailsPattern.test(line));
+}
+
 /** Bold and italic only. Anything else shows as typed, and nothing is ever injected as HTML. */
 function inline(text: string): ReactNode[] {
     return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((part, index) => {

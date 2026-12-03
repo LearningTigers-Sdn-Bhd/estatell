@@ -25,7 +25,7 @@ class ConfirmationLetterSheet
     /**
      * Null when the reservation has no live unit.
      */
-    public function for(Property $property, Reservation $reservation, ?Locale $requested, bool $canSaveAsTemplate): ?ConfirmationLetterSheetData
+    public function for(Property $property, Reservation $reservation, ?Locale $requested, bool $canEdit, bool $canSaveAsTemplate): ?ConfirmationLetterSheetData
     {
         $letter = $this->resolver->resolve($property, $reservation, $requested);
 
@@ -38,6 +38,7 @@ class ConfirmationLetterSheet
             $letter,
             $this->builder->for($property, $reservation, $letter, withEditSwitches: false),
             $this->builder->placeholderValues($property, $reservation, $letter),
+            $canEdit,
             $canSaveAsTemplate,
         ));
     }

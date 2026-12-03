@@ -6096,6 +6096,7 @@ propertyName: string,
 recipient: string[],
 body: string,
 placeholderValues: Record<string, string>,
+bookingHeading: string,
 bookingRows: {
 block: string,
 label: string,
@@ -6113,6 +6114,7 @@ showPaymentDetails: boolean,
 offersPricesSwitch: boolean,
 offersPaymentDetailsSwitch: boolean,
 priceBlocks: string[],
+canEdit: boolean,
 canSaveAsTemplate: boolean,
 };
 export type DayUseOfferData = {

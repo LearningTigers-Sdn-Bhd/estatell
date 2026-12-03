@@ -215,11 +215,13 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 - **Letter text**: the editor field of the Letters tab, with the same placeholders and checks: an unknown placeholder or a `- [ ]` line is refused. It starts from the published version in that language. "From: Standard letter" names the letter the text came from.
 - **Show**: Prices and Payment details. Hidden for a company booking, which never prints prices. A switch for a block the Layout hides is left out.
 - Dates, rooms and money are read-only. They come from `BookingSummary::for()`, as in the PDF.
-- Every change saves by itself after the last keystroke (`use-auto-save`), through `SaveReservationConfirmationLetter`. A refused save shows the reason under the field and keeps the text.
+- Every change saves by itself after the last keystroke (`use-auto-save` with `keepLocal`), through `SaveReservationConfirmationLetter`. A refused save shows the reason under the field and keeps the text. The server copy never replaces the text while staff type.
+- Closing the sheet or changing the language saves a waiting change first. If the server refused it, the footer asks inline before it is lost ("Discard · Keep editing").
+- Without `reservations.manage` the sheet is read-only (`canEdit` is false): the language, the preview, **Download PDF** and **Print** only.
 - The preview is `ConfirmationLetterPreview` filled with this booking. The server sends the booking box rows and the placeholder values. The browser fills the placeholders for display only.
-- **Print** opens the PDF in a new tab, and **Download PDF** downloads it. Both use the saved edits.
+- **Print** opens the PDF in a new tab, and **Download PDF** downloads it. Both use the saved edits, so they wait for the last save and stay off while a change is refused.
 - **Reset to template** asks inline in the footer ("Reset this language? Reset · Cancel"), not in an AlertDialog, because the sheet is already the one overlay. `ResetReservationConfirmationLetter` deletes the row for this language.
-- **Save as new letter**: a name field opens inline at the top of the fields column, with **Save** and **Cancel**. `SaveConfirmationLetterAsTemplate` runs `CreateTermsDocument` (kind `confirmation_letter`) and `PublishRegistrationTerms` with the text in this language, then points this booking's row at the new letter. Its other languages get the property type's template, as a new letter from the Letters tab does. The new letter is linked to no room type, so no other booking changes. A note links to Settings › Confirmation letter › Letters to link room types. Needs `settings.manage`; without it the button is hidden.
+- **Save as new letter**: a name field opens inline at the top of the fields column, with **Save** and **Cancel**. `SaveConfirmationLetterAsTemplate` runs `CreateTermsDocument` (kind `confirmation_letter`) and `PublishRegistrationTerms` with the text in this language, then points this booking's row at the new letter. Its other languages get the property type's template, as a new letter from the Letters tab does. The new letter is linked to no room type, so no other booking changes. A note links to Settings › Confirmation letter › Letters to link room types. The button is off until this language has a saved edit. Needs `settings.manage`; without it the button is hidden.
 - **Send to guest** goes next to Print when [email](#later) is built.
 
 The sheet gets its data from an optional prop on the reservation page (`confirmationLetter`, `Inertia::optional()`, `ConfirmationLetterSheetData`), read when the sheet opens and when the language changes (`?letter_locale=`). `ConfirmationLetterSheet` builds it in the letter's language:
@@ -227,7 +229,7 @@ The sheet gets its data from an optional prop on the reservation page (`confirma
 - `body` is the raw text with placeholders, and `placeholderValues` fills it in the browser.
 - `bookingRows` and `footer` carry each row's `block`. They keep the rows the booking's switches hide (`ConfirmationLetterBuilder::for(…, withEditSwitches: false)`), so the preview shows and hides them as the switches move. `priceBlocks` names the rows the Prices switch hides (`ConfirmationLetterBlock::switchedByPrices()`).
 - `offersPricesSwitch` and `offersPaymentDetailsSwitch` are false when no such row would print (a company booking, or the Layout hides them).
-- `edited`, `sourceName` and `canSaveAsTemplate` (`settings.manage`).
+- `edited`, `sourceName`, `bookingHeading`, `canEdit` (`reservations.manage`) and `canSaveAsTemplate` (also `settings.manage`).
 
 The text checks are `TermsRenderer::bodyErrors()`, shared with publishing a letter version.
 
@@ -251,6 +253,7 @@ The text checks are `TermsRenderer::bodyErrors()`, shared with publishing a lett
 - A reservation of another property is a 404. A user without `reservations.view` is a 403.
 - Edits: saving creates one row per language and updates it after; the PDF prints the edited text and honours both switches; Reset deletes the row and the PDF prints the template again; a company booking prints no price even with Prices on.
 - Save as new letter creates a published letter in that language, linked to no room type; other bookings print as before; it needs `settings.manage`.
+- A user without `reservations.manage` gets `canEdit` false in the sheet data.
 - Edit routes refuse a reservation of another property (404) and a user without `reservations.manage` (403).
 
 ## Later

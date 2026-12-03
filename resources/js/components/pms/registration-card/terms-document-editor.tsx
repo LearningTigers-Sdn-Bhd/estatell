@@ -8,7 +8,7 @@ import { termsDocumentKinds } from '@/components/pms/registration-card/terms-doc
 import {
     TermsPreview,
     countChecklistItems,
-} from '@/components/pms/registration-card/terms-preview';
+} from '@/components/pms/terms-preview';
 import { SaveBar } from '@/components/pms/save-bar';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Workspace } from '@/components/pms/workspace';

@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/pms/page-header';
 import { IdentityDocumentFields } from '@/components/pms/registration-card/identity-document-fields';
 import { MyKadScanner } from '@/components/pms/mykad-scanner';
 import { StatusBadge } from '@/components/pms/status-badge';
-import { TermsPreview } from '@/components/pms/registration-card/terms-preview';
+import { TermsPreview } from '@/components/pms/terms-preview';
 import {
     AlertDialog,
     AlertDialogCancel,

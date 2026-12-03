@@ -36,6 +36,7 @@ class ConfirmationLetterSheetData extends Data
         public array $recipient,
         public string $body,
         public array $placeholderValues,
+        public string $bookingHeading,
         public array $bookingRows,
         public array $footer,
         public bool $edited,
@@ -45,13 +46,14 @@ class ConfirmationLetterSheetData extends Data
         public bool $offersPricesSwitch,
         public bool $offersPaymentDetailsSwitch,
         public array $priceBlocks,
+        public bool $canEdit,
         public bool $canSaveAsTemplate,
     ) {}
 
     /**
      * @param  array<string, string>  $placeholderValues
      */
-    public static function forLetter(Property $property, ResolvedLetter $letter, ConfirmationLetterDocument $document, array $placeholderValues, bool $canSaveAsTemplate): self
+    public static function forLetter(Property $property, ResolvedLetter $letter, ConfirmationLetterDocument $document, array $placeholderValues, bool $canEdit, bool $canSaveAsTemplate): self
     {
         $priceBlocks = array_map(fn (ConfirmationLetterBlock $block): string => $block->value, ConfirmationLetterBlock::switchedByPrices());
 
@@ -65,6 +67,7 @@ class ConfirmationLetterSheetData extends Data
             recipient: $document->recipient,
             body: $letter->body ?? TermsPlaceholder::BookingDetails->token(),
             placeholderValues: $placeholderValues,
+            bookingHeading: __('Your booking'),
             bookingRows: $document->bookingRows,
             footer: $document->footer,
             edited: $letter->edit !== null,
@@ -74,7 +77,8 @@ class ConfirmationLetterSheetData extends Data
             offersPricesSwitch: collect($document->bookingRows)->contains(fn (array $row): bool => in_array($row['block'], $priceBlocks, true)),
             offersPaymentDetailsSwitch: collect($document->footer)->contains(fn (array $block): bool => $block['block'] === ConfirmationLetterBlock::PaymentDetails->value),
             priceBlocks: $priceBlocks,
-            canSaveAsTemplate: $canSaveAsTemplate,
+            canEdit: $canEdit,
+            canSaveAsTemplate: $canEdit && $canSaveAsTemplate,
         );
     }
 }

@@ -194,7 +194,31 @@ test('the reservation page sends the sheet data only when asked, in the asked la
         ->and($sheet['edited'])->toBeTrue()
         ->and($sheet['sourceName'])->toBe($setup['letter']->name)
         ->and($sheet['showPaymentDetails'])->toBeFalse()
+        ->and($sheet['canEdit'])->toBeTrue()
         ->and($sheet['canSaveAsTemplate'])->toBeTrue()
+        ->and($sheet['bookingHeading'])->toBe(__('Your booking', [], 'ms'))
         ->and(collect($sheet['bookingRows'])->pluck('block')->all())->toContain('stay_dates', 'total_price')
         ->and(collect($sheet['locales'])->pluck('value')->all())->toBe(['ms', 'en']);
+});
+
+test('the sheet is read-only for a user without reservations.manage', function () {
+    $setup = clSetup();
+    clUnit($setup['reservation']);
+    $viewer = User::factory()->for($setup['property'])->withPermissions(['reservations.view', 'settings.manage'])->create();
+
+    $url = route('reservations.show', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+
+    $this->actingAs($viewer)->get($url)->assertOk();
+
+    $sheet = $this->actingAs($viewer)
+        ->get(
+            $url,
+            ['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'reservations/show', 'X-Inertia-Partial-Data' => 'confirmationLetter', 'X-Inertia-Version' => Inertia::getVersion()],
+        )
+        ->assertOk()
+        ->json('props.confirmationLetter');
+
+    expect($sheet['canEdit'])->toBeFalse()
+        ->and($sheet['canSaveAsTemplate'])->toBeFalse()
+        ->and($sheet['bookingRows'])->not->toBeEmpty();
 });

@@ -22,6 +22,7 @@ import { CancelReservationDialog } from '@/components/pms/reservations/cancel-re
 import { ChangeCompanyDialog } from '@/components/pms/reservations/change-company-dialog';
 import { ChangeMarketSegmentDialog } from '@/components/pms/reservations/change-market-segment-dialog';
 import { ChangeSalesPersonDialog } from '@/components/pms/reservations/change-sales-person-dialog';
+import { ConfirmationLetterSheet } from '@/components/pms/reservations/confirmation-letter-sheet';
 import { EditRemarksDialog } from '@/components/pms/reservations/edit-remarks-dialog';
 import { SetBoatsDialog } from '@/components/pms/reservations/set-boats-dialog';
 import { UnitActionDialogs } from '@/components/pms/reservations/unit-actions-menu';
@@ -35,16 +36,9 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
-    DropdownMenuSub,
-    DropdownMenuSubContent,
-    DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-    bookingSummary,
-    checkOut,
-    confirmationLetter,
-} from '@/routes/reservations';
+import { bookingSummary, checkOut } from '@/routes/reservations';
 import { receipts } from '@/routes/reservations/check-out';
 
 /**
@@ -82,6 +76,7 @@ export function ReservationActions({
     taxWaiverOptions,
     bookingSummaryTitle,
     confirmationLetterLanguages,
+    confirmationLetter,
 }: {
     canManage: boolean;
     reservation: App.Data.Reservations.ReservationData;
@@ -118,6 +113,7 @@ export function ReservationActions({
     bookingSummaryTitle: string;
     /** The confirmation letter's languages, the one it prints in first. Null hides the item: no unit is live. */
     confirmationLetterLanguages: EnumOption[] | null;
+    confirmationLetter?: App.Data.Reservations.ConfirmationLetterSheetData | null;
 }) {
     const [addingUnit, setAddingUnit] = useState(false);
     const [editingGroup, setEditingGroup] = useState(false);
@@ -128,6 +124,7 @@ export function ReservationActions({
     const [checkingInAll, setCheckingInAll] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [settingBoats, setSettingBoats] = useState(false);
+    const [printingLetter, setPrintingLetter] = useState(false);
     const [waivingTax, setWaivingTax] = useState(false);
     // The rooms ticked in Check in all when its Paid elsewhere… opened the waiver, so saving goes back to it.
     const [waiveFromCheckIn, setWaiveFromCheckIn] = useState<number[] | null>(
@@ -295,58 +292,14 @@ export function ReservationActions({
                             Print without prices
                         </DropdownMenuItem>
                     )}
-                    {confirmationLetterLanguages !== null &&
-                        (confirmationLetterLanguages.length > 1 ? (
-                            <DropdownMenuSub>
-                                <DropdownMenuSubTrigger>
-                                    <Printer />
-                                    Print confirmation letter
-                                </DropdownMenuSubTrigger>
-                                <DropdownMenuSubContent>
-                                    {confirmationLetterLanguages.map(
-                                        (language) => (
-                                            <DropdownMenuItem
-                                                key={language.value}
-                                                render={
-                                                    <a
-                                                        href={confirmationLetter.url(
-                                                            {
-                                                                reservation:
-                                                                    reservation.id,
-                                                            },
-                                                            {
-                                                                query: {
-                                                                    locale: language.value,
-                                                                },
-                                                            },
-                                                        )}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                    />
-                                                }
-                                            >
-                                                {language.label}
-                                            </DropdownMenuItem>
-                                        ),
-                                    )}
-                                </DropdownMenuSubContent>
-                            </DropdownMenuSub>
-                        ) : (
-                            <DropdownMenuItem
-                                render={
-                                    <a
-                                        href={confirmationLetter.url({
-                                            reservation: reservation.id,
-                                        })}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    />
-                                }
-                            >
-                                <Printer />
-                                Print confirmation letter
-                            </DropdownMenuItem>
-                        ))}
+                    {confirmationLetterLanguages !== null && (
+                        <DropdownMenuItem
+                            onClick={() => setPrintingLetter(true)}
+                        >
+                            <Printer />
+                            Print confirmation letter
+                        </DropdownMenuItem>
+                    )}
                     {canCancelReservation && (
                         <DropdownMenuItem
                             variant="destructive"
@@ -380,6 +333,14 @@ export function ReservationActions({
                 </DropdownMenuContent>
             </DropdownMenu>
 
+            {confirmationLetterLanguages !== null && (
+                <ConfirmationLetterSheet
+                    open={printingLetter}
+                    onOpenChange={setPrintingLetter}
+                    reservation={reservation}
+                    letter={confirmationLetter}
+                />
+            )}
             {canManage && (
                 <AddUnitSheet
                     open={addingUnit}

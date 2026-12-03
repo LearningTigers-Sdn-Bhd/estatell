@@ -73,6 +73,7 @@ type Props = {
     bookingSummaryTitle: string;
     /** The confirmation letter's languages, the one it prints in first. Null when no unit is live. */
     confirmationLetterLanguages: EnumOption[] | null;
+    confirmationLetter?: App.Data.Reservations.ConfirmationLetterSheetData | null;
     testBooking: App.Data.Shared.BadgeData | null;
     paymentSchedule: App.Data.Reservations.PaymentScheduleData | null;
     agentBill: App.Data.Reservations.AgentBillData | null;
@@ -226,6 +227,7 @@ export default function ReservationShow({
     money,
     bookingSummaryTitle,
     confirmationLetterLanguages,
+    confirmationLetter,
     testBooking,
     paymentSchedule,
     agentBill,
@@ -508,6 +510,7 @@ export default function ReservationShow({
                             confirmationLetterLanguages={
                                 confirmationLetterLanguages
                             }
+                            confirmationLetter={confirmationLetter}
                             boatSetup={boatSetup}
                             receiptPaymentIds={receiptPaymentIds}
                             canOverrideCredit={canOverrideCredit}
