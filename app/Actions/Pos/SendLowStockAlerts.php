@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\PosLowStockAlert;
 use App\Services\Notifications\MailActorResolver;
 use App\Services\Pos\PosStockBalances;
+use App\Services\Staff\PropertyStaff;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Context;
@@ -26,7 +27,7 @@ class SendLowStockAlerts
 {
     public const int COOLDOWN_HOURS = 12;
 
-    public function __construct(private PosStockBalances $balances) {}
+    public function __construct(private PosStockBalances $balances, private PropertyStaff $propertyStaff) {}
 
     public function __invoke(Property $property, PosOutlet $outlet, bool $force = false, ?User $actor = null): int
     {
@@ -72,12 +73,8 @@ class SendLowStockAlerts
             return 0;
         }
 
-        $recipients = User::query()
-            ->where('property_id', $property->id)
-            ->whereNull('deactivated_at')
-            ->get()
-            ->filter(fn (User $user): bool => $user->checkPermissionTo(PermissionEnum::PosInventory->value) || $user->checkPermissionTo(PermissionEnum::PosManage->value))
-            ->values();
+        $recipients = $this->propertyStaff->withPermission($property->id, PermissionEnum::PosInventory->value)
+            ->merge($this->propertyStaff->withPermission($property->id, PermissionEnum::PosManage->value));
 
         if ($recipients->isEmpty()) {
             return 0;

@@ -2,6 +2,7 @@
 
 require_once __DIR__.'/../Support/EventSetup.php';
 require_once __DIR__.'/../Support/GroupSetup.php';
+require_once __DIR__.'/../Support/GuestRequestSetup.php';
 require_once __DIR__.'/../Support/PastStaySetup.php';
 require_once __DIR__.'/../Support/PosSetup.php';
 require_once __DIR__.'/../Support/PosTerminalSetup.php';
@@ -10,26 +11,38 @@ use App\Actions\Events\PostEventCharge;
 use App\Actions\Folio\BillToGuest;
 use App\Actions\Folio\PostPrecalculatedCharge;
 use App\Actions\FrontDesk\CheckInUnit;
+use App\Actions\GuestRequests\AssignGuestRequest;
 use App\Actions\Payments\RecordPayment;
+use App\Actions\Pos\ClockInPosStaff;
 use App\Actions\Pos\RedeemMeal;
+use App\Actions\Pos\SetPosStaffPin;
+use App\Actions\Pos\VerifyPosApproval;
 use App\Actions\Pos\VerifyPosPin;
 use App\Actions\Reservations\AttachGuest;
 use App\Actions\Staff\ResetTemporaryPassword;
 use App\Data\Folio\NewChargeData;
 use App\Data\Payments\NewPaymentData;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\NotificationChannel;
+use App\Enums\NotificationType;
 use App\Enums\PaymentPurpose;
+use App\Enums\PermissionEnum;
 use App\Enums\PosPinOutcome;
+use App\Enums\PropertyStatus;
 use App\Enums\UnitStatus;
 use App\Models\ChargeItem;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Guest;
+use App\Models\GuestRequest;
 use App\Models\PosTerminalDevice;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Models\UnitAddOn;
 use App\Models\User;
+use App\Notifications\GoLiveApproved;
+use App\Services\Notifications\NotificationPreferences;
+use App\Services\Pos\PosStaffRecipients;
 use App\Services\Staff\PendingSignInUsers;
 use Brick\Money\Money;
 use Illuminate\Support\Facades\Cache;
@@ -170,4 +183,90 @@ test('nobody resets or shares the temp password of staff who may open another pr
     leaveProperty($frontDesk, $setup['kinabatangan']);
 
     expect(app(ResetTemporaryPassword::class)($setup['manager'], $frontDesk))->toBeTrue();
+});
+
+test('staff use one till PIN at every property with Native POS they may open', function () {
+    Cache::flush();
+    $home = nativePosSetup();
+    $second = nativePosSetup();
+    $cashier = $home['cashier'];
+    $cashier->memberships()->create(['property_id' => $second['property']->id]);
+
+    $second['outlet']->forceFill(['pos_enabled' => true])->save();
+
+    expect(app(SetPosStaffPin::class)($cashier, '5678'))->toBeNull()
+        ->and(app(VerifyPosPin::class)($home['property'], $home['device'], $cashier, '5678')->isVerified())->toBeTrue()
+        ->and(app(VerifyPosPin::class)($second['property'], $second['device'], $cashier, '5678')->isVerified())->toBeTrue()
+        ->and(app(ClockInPosStaff::class)($cashier, $second['property'], $second['outlet'])->refusal)->toBeNull();
+
+    leaveProperty($cashier, $second['property']);
+
+    expect(app(VerifyPosPin::class)($second['property'], $second['device'], $cashier, '5678')->isVerified())->toBeFalse();
+});
+
+test('a till PIN is as long as the strictest role, and an approval needs the role at that property', function () {
+    Cache::flush();
+    $home = nativePosSetup();
+    $second = nativePosSetup();
+    $manager = $home['manager'];
+    $manager->memberships()->create(['property_id' => $second['property']->id]);
+
+    expect(app(SetPosStaffPin::class)($manager, '1234'))->toBe('pin_too_short_for_role')
+        ->and(app(SetPosStaffPin::class)($manager, '654321'))->toBeNull();
+
+    $approve = fn (array $at) => app(VerifyPosApproval::class)($at['property'], $at['device'], $at['cashier'], $manager->id, '654321', PermissionEnum::PosRefund, false, 'refund');
+
+    expect($approve($home)->isVerified())->toBeTrue()
+        ->and($approve($second)->outcome)->toBe(PosPinOutcome::ApproverLacksPermission);
+});
+
+test('a guest request can be assigned only to staff with access to the property', function () {
+    $setup = guestRequestSetup();
+    $request = GuestRequest::factory()->create(['property_id' => $setup['property']->id, 'reservation_unit_id' => $setup['unit']->id]);
+    $visitor = visitingStaff($setup['property']);
+
+    expect(app(AssignGuestRequest::class)($setup['owner'], $request, $visitor)->isRefused())->toBeFalse()
+        ->and($request->refresh()->assigned_to)->toBe($visitor->id);
+
+    leaveProperty($visitor, $setup['property']);
+
+    expect(app(AssignGuestRequest::class)($setup['owner'], $request, $visitor)->isRefused())->toBeTrue();
+});
+
+test('till alerts reach staff of the group with the permission there, and not staff who lost access', function () {
+    $setup = groupSetup();
+    grantKinabatangan($setup, $setup['manager'], DefaultRoleEnum::Owner);
+    $names = fn (): array => app(PosStaffRecipients::class)->holding($setup['kinabatangan'], PermissionEnum::SettingsManage)->pluck('name')->all();
+
+    expect($names())->toContain('Mira');
+
+    leaveProperty($setup['manager'], $setup['kinabatangan']);
+
+    expect($names())->not->toContain('Mira');
+});
+
+test('a notification follows the settings of the property it is about, not the home property', function () {
+    $home = Property::factory()->live()->create();
+    $second = Property::factory()->live()->create();
+    $user = User::factory()->for($home)->create();
+    $user->memberships()->create(['property_id' => $second->id]);
+    $home->notificationSettings()->create(['type' => NotificationType::AiCapNearlyReached, 'channel' => NotificationChannel::Mail, 'enabled' => false]);
+    $preferences = app(NotificationPreferences::class);
+
+    expect($preferences->channelsFor($user, NotificationType::AiCapNearlyReached))->not->toContain('mail')
+        ->and($preferences->channelsFor($user, NotificationType::AiCapNearlyReached, $second))->toContain('mail')
+        ->and((new GoLiveApproved($second->name, $second->code))->via($user))->toContain('database')
+        ->and($preferences->enablingProperty($user, NotificationType::AiCapNearlyReached, NotificationChannel::Mail)->id)->toBe($second->id);
+});
+
+test('an Owner from another property of the group runs setup, and other roles wait', function () {
+    $setup = groupSetup();
+    $setup['kinabatangan']->forceFill(['status' => PropertyStatus::Live])->save();
+    grantKinabatangan($setup, $setup['manager'], DefaultRoleEnum::Owner);
+    grantKinabatangan($setup, $setup['frontDesk'], DefaultRoleEnum::FrontDesk);
+    $setup['kinabatangan']->forceFill(['status' => PropertyStatus::Onboarding])->save();
+    $code = $setup['kinabatangan']->code;
+
+    $this->actingAs($setup['manager'])->get(route('onboarding.basics.edit', $code))->assertOk();
+    $this->actingAs($setup['frontDesk'])->get(route('onboarding.basics.edit', $code))->assertRedirect(route('onboarding.waiting', $code));
 });

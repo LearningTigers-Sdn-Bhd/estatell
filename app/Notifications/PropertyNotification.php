@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Enums\NotificationType;
+use App\Models\Property;
 use App\Models\User;
 use App\Services\Notifications\NotificationPreferences;
 use Illuminate\Bus\Queueable;
@@ -29,12 +30,22 @@ abstract class PropertyNotification extends Notification implements ShouldQueue
             return [];
         }
 
-        return $this->preferences()->channelsFor($notifiable, $this->type);
+        return $this->preferences()->channelsFor($notifiable, $this->type, $this->property());
     }
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
         return in_array($channel, $this->via($notifiable), true);
+    }
+
+    /**
+     * The property the news is about, so its notification settings apply and not those of the user's home property.
+     */
+    protected function property(): ?Property
+    {
+        $code = get_object_vars($this)['propertyCode'] ?? null;
+
+        return is_string($code) ? Property::query()->with('notificationSettings')->where('code', $code)->first() : null;
     }
 
     private function preferences(): NotificationPreferences

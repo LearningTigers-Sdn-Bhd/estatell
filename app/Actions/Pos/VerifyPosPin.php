@@ -41,7 +41,7 @@ class VerifyPosPin
             return PosPinResult::refused(PosPinOutcome::Locked);
         }
 
-        if ($target->property_id !== $property->id || ! in_array($property->id, $this->staffProperties->activePropertyIds($target), true)) {
+        if (! in_array($property->id, $this->staffProperties->activePropertyIds($target), true)) {
             return PosPinResult::refused(PosPinOutcome::InvalidPin);
         }
 
@@ -76,7 +76,7 @@ class VerifyPosPin
             return PosPinResult::refused(PosPinOutcome::InvalidPin);
         }
 
-        if ($staffPin->pin_length < $this->policy->minimumLength($target)) {
+        if ($staffPin->pin_length < $this->policy->minimumLength($target, $property->id)) {
             // A right PIN is not a guess: give back the attempt it used.
             RateLimiter::decrement($deviceKey);
             RateLimiter::decrement($userKey);

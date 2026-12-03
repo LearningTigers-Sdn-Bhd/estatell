@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Enums\NotificationType;
 use App\Models\NightAudit;
+use App\Models\Property;
 use App\Services\NightAudit\AuditResultSummary;
 use App\Services\NightAudit\AuditSummary;
 use App\Services\NightAudit\ReadinessAdvice;
@@ -19,6 +20,11 @@ abstract class NightAuditResultNotification extends PropertyNotification
     public function __construct(public NightAudit $audit, NotificationType $type)
     {
         parent::__construct($type);
+    }
+
+    protected function property(): Property
+    {
+        return $this->audit->property;
     }
 
     abstract protected function subject(AuditSummary $summary): string;

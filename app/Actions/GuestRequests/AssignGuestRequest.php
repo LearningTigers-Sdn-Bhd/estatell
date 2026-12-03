@@ -5,17 +5,20 @@ namespace App\Actions\GuestRequests;
 use App\Enums\GuestRequestRefusal;
 use App\Models\GuestRequest;
 use App\Models\User;
+use App\Services\Staff\StaffProperties;
 use Illuminate\Support\Facades\DB;
 
 class AssignGuestRequest
 {
+    public function __construct(private StaffProperties $staffProperties) {}
+
     /**
      * Give the request to a member of the same property, or take it back with null. The caller checks that the person
-     * may work on requests; a person of another property is refused here whatever their permissions.
+     * may work on requests; a person who may not open this property is refused here whatever their permissions.
      */
     public function __invoke(User $actor, GuestRequest $request, ?User $assignee): GuestRequestResult
     {
-        if ($assignee !== null && $assignee->property_id !== $request->property_id) {
+        if ($assignee !== null && ! in_array($request->property_id, $this->staffProperties->activePropertyIds($assignee), true)) {
             return GuestRequestResult::refused(GuestRequestRefusal::AssigneeNotAllowed);
         }
 

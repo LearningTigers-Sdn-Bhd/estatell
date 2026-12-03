@@ -6,6 +6,7 @@ use App\Models\PosStaffPin;
 use App\Models\Property;
 use App\Models\User;
 use App\Notifications\PosPinInvitation;
+use App\Services\Staff\StaffProperties;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -18,9 +19,11 @@ class InvitePosStaffToSetPin
 {
     public const int COOLDOWN_MINUTES = 30;
 
+    public function __construct(private StaffProperties $staffProperties) {}
+
     public function __invoke(User $actor, Property $property, User $target): PosActionResult
     {
-        if ($target->property_id !== $property->id || $target->deactivated_at !== null) {
+        if (! in_array($property->id, $this->staffProperties->activePropertyIds($target), true)) {
             return PosActionResult::refused('staff_invalid');
         }
 

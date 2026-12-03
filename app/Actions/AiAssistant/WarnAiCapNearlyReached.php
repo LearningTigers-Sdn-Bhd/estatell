@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Notifications\AiCapNearlyReached;
 use App\Services\AiAssistant\AiMonthlyCap;
 use App\Services\AiAssistant\AiMonthlyUsage;
+use App\Services\Staff\PropertyStaff;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Notification;
@@ -20,7 +21,7 @@ class WarnAiCapNearlyReached
 {
     public const int PERCENT = 80;
 
-    public function __construct(private readonly AiMonthlyUsage $usage, private readonly AiMonthlyCap $cap) {}
+    public function __construct(private readonly AiMonthlyUsage $usage, private readonly AiMonthlyCap $cap, private PropertyStaff $propertyStaff) {}
 
     public function __invoke(Property $property): bool
     {
@@ -72,18 +73,6 @@ class WarnAiCapNearlyReached
      */
     private function staff(Property $property, AiCapNearlyReached $message): Collection
     {
-        $previousTeamId = getPermissionsTeamId();
-        setPermissionsTeamId($property->id);
-
-        try {
-            return User::query()
-                ->where('property_id', $property->id)
-                ->where('is_admin', false)
-                ->whereNull('deactivated_at')
-                ->permission((string) $message->type->recipientPermission())
-                ->get();
-        } finally {
-            setPermissionsTeamId($previousTeamId);
-        }
+        return $this->propertyStaff->withPermission($property->id, (string) $message->type->recipientPermission());
     }
 }

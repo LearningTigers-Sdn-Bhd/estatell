@@ -34,7 +34,9 @@ The migration gave every existing staff user one membership at their home proper
 - **Changing the role** (`AssignStaffRole`) changes the role at that property only.
 - **Temp passwords** stay with the home property: only it resets or shares a user's temp password, because a password works at every property. The Staff page hides Reset password for staff from another property. **Nobody resets or shares the temp password of staff who may open another property**: a manager at home could otherwise sign in as them and get their role there. They use Forgot password. Go-live also leaves their temp password alone.
 - **Writes** ask `StaffProperties::mayWorkAt()` (a platform admin, or an active membership), never `users.property_id`: charges, event charges and payments, bill to guest and meals.
-- **Till PINs** need an active membership at the till's property, so they stop when staff are deactivated there, even if they still work elsewhere.
+- **Till PINs** need an active membership at the till's property, so they stop when staff are deactivated there, even if they still work elsewhere. A user sets one PIN, saved for every property with Native POS on that they may open; its length follows the strictest role. Invite staff given access later to set it again. Clocking in is at one property at a time.
+- **Notifications** follow the settings of the property the news is about. On the account page a user can turn off a channel that any of their properties has on.
+- **Setup**: any Owner with an active membership runs the onboarding wizard.
 - **Invitations** are unchanged: an email that already has an account cannot be invited; use Add from another property instead.
 - **Groups** are managed by platform admins in **Admin › Property groups** (`support.2fa` on every write): create, rename, add a property that has no group, take one out. Taking a property out is refused while any active membership crosses it (staff of another property with access here, or its staff with access elsewhere); deactivate those first. Being in a group gives nobody access by itself.
 
