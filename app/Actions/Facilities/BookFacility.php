@@ -111,7 +111,7 @@ class BookFacility
     }
 
     /**
-     * Save the booking with its price and log it on its owner. `children` is kept only on a Person facility. The list
+     * Save the booking with its price and log it on its owner. `children` is kept only on a Person facility or a tour. The list
      * price is copied unless staff changed it (null for "Charge by hand"). A private booking's list price is the
      * facility's private price. A booking in the package has no price: the plan's inclusion carries the revenue, so it
      * never posts.
@@ -136,7 +136,7 @@ class BookFacility
             'starts_at' => $data->startsAt,
             'ends_at' => $data->endsAt,
             'quantity' => $data->quantity,
-            'children' => $facility->booked_by === FacilityBookedBy::Person ? $data->children : 0,
+            'children' => $facility->booked_by === FacilityBookedBy::Person || $data->tourRatePlanId !== null ? $data->children : 0,
             'private' => $data->private,
             'unit_amount' => $unitAmount,
             'included_in_package' => $data->includedInPackage,
