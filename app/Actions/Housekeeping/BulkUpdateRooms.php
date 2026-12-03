@@ -6,6 +6,7 @@ use App\Data\Housekeeping\HousekeepingBulkResultData;
 use App\Enums\HousekeepingBulkAction;
 use App\Enums\HousekeepingRefusal;
 use App\Enums\HousekeepingStatus;
+use App\Enums\NotificationType;
 use App\Models\Room;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -20,11 +21,13 @@ class BulkUpdateRooms
         private SetRoomPriority $setRoomPriority,
         private SetRoomRemark $setRoomRemark,
         private SetNeedsMaintenance $setNeedsMaintenance,
+        private NotifyHousekeepingStaff $notify,
     ) {}
 
     /**
      * Run one housekeeping Action on every room. It is not one transaction: a refused room is skipped and the others
-     * still run. A room that is already as wanted counts as done. Expects each room's `status` loaded.
+     * still run. A room that is already as wanted counts as done. Expects each room's `status` loaded. Assign and Needs
+     * maintenance send one message for all the rooms they changed, not one per room.
      *
      * @param  Collection<int, Room>  $rooms
      * @param  User|null  $assignee  For `Assign`, null clears the assignment.
@@ -34,9 +37,10 @@ class BulkUpdateRooms
     {
         $done = 0;
         $skipped = [];
+        $changed = [];
 
         foreach ($rooms as $room) {
-            $refusal = $this->run($actor, $room, $action, $assignee, $remark);
+            $refusal = $this->run($actor, $room, $action, $assignee, $remark, $changed);
 
             if ($refusal === null) {
                 $done++;
@@ -45,10 +49,19 @@ class BulkUpdateRooms
             }
         }
 
+        match ($action) {
+            HousekeepingBulkAction::Assign => ($this->notify)(NotificationType::RoomAssigned, $actor, $changed, $assignee),
+            HousekeepingBulkAction::NeedsMaintenance => ($this->notify)(NotificationType::RoomNeedsMaintenance, $actor, $changed),
+            default => null,
+        };
+
         return new HousekeepingBulkResultData($done, $skipped);
     }
 
-    private function run(User $actor, Room $room, HousekeepingBulkAction $action, ?User $assignee, ?string $remark): ?HousekeepingRefusal
+    /**
+     * @param  list<Room>  $changed  Rooms whose assignment or maintenance flag changed, for one message at the end.
+     */
+    private function run(User $actor, Room $room, HousekeepingBulkAction $action, ?User $assignee, ?string $remark, array &$changed): ?HousekeepingRefusal
     {
         switch ($action) {
             case HousekeepingBulkAction::MarkClean:
@@ -56,7 +69,9 @@ class BulkUpdateRooms
             case HousekeepingBulkAction::MarkInspected:
                 return ($this->updateRoomStatus)($actor, $room, HousekeepingStatus::Inspected);
             case HousekeepingBulkAction::Assign:
-                ($this->assignHousekeeper)($actor, $room, $assignee);
+                if (($this->assignHousekeeper)($actor, $room, $assignee, notify: false)) {
+                    $changed[] = $room;
+                }
                 break;
             case HousekeepingBulkAction::SetPriority:
                 ($this->setRoomPriority)($actor, $room, true, $room->status->priority_note);
@@ -70,7 +85,9 @@ class BulkUpdateRooms
                 ($this->setRoomRemark)($actor, $room, mb_substr($combined, 0, self::REMARK_LIMIT));
                 break;
             case HousekeepingBulkAction::NeedsMaintenance:
-                ($this->setNeedsMaintenance)($actor, $room, true);
+                if (($this->setNeedsMaintenance)($actor, $room, true, notify: false)) {
+                    $changed[] = $room;
+                }
                 break;
         }
 

@@ -4,6 +4,7 @@ use App\Actions\AiAssistant\EscalateAiThread;
 use App\Actions\AiAssistant\ResolveAiThread;
 use App\Enums\AiPlace;
 use App\Enums\AiThreadStatus;
+use App\Enums\ReportKey;
 use App\Features\AiAssistant;
 use App\Models\AiThread;
 use App\Models\AiTurn;
@@ -140,6 +141,97 @@ test('the inbox needs the AI assistant feature and front-desk.view', function ()
 
     Feature::for($property)->deactivate(AiAssistant::class);
     $this->actingAs($staff)->get(route('ai-chats.index', $property))->assertNotFound();
+});
+
+test('the navbar count is the property own handed-over chats', function () {
+    ['property' => $property, 'staff' => $staff] = aiInboxSetup();
+    AiThread::factory()->for($property)->count(2)->create(['status' => AiThreadStatus::Escalated, 'escalated_at' => now()]);
+    AiThread::factory()->for($property)->create();
+    AiThread::factory()->for($property)->create(['place' => AiPlace::Staff, 'user_id' => $staff->id, 'status' => AiThreadStatus::Escalated, 'escalated_at' => now()]);
+    AiThread::factory()->for(Property::factory())->create(['status' => AiThreadStatus::Escalated, 'escalated_at' => now()]);
+
+    $this->actingAs($staff)->getJson(route('ai-chats.count', $property))
+        ->assertOk()
+        ->assertExactJson(['handedOverCount' => 2]);
+});
+
+test('the navbar count needs the AI assistant feature and front-desk.view', function () {
+    ['property' => $property, 'staff' => $staff] = aiInboxSetup();
+    $housekeeper = User::factory()->for($property)->withPermissions(['housekeeping.view'])->create();
+
+    $this->actingAs($housekeeper)->getJson(route('ai-chats.count', $property))->assertForbidden();
+
+    Feature::for($property)->deactivate(AiAssistant::class);
+    $this->actingAs($staff)->getJson(route('ai-chats.count', $property))->assertNotFound();
+});
+
+test('the navbar shows the Chat handovers button only with the feature and front-desk.view', function () {
+    ['property' => $property, 'staff' => $staff] = aiInboxSetup();
+    $housekeeper = User::factory()->for($property)->withPermissions(['housekeeping.view'])->create();
+
+    $this->actingAs($staff)->get(route('ai-chats.index', $property))
+        ->assertInertia(fn (Assert $page) => $page->where('showChatHandovers', true));
+    $this->actingAs($housekeeper)->get(route('housekeeping.index', $property))
+        ->assertInertia(fn (Assert $page) => $page->where('showChatHandovers', false));
+
+    Feature::for($property)->deactivate(AiAssistant::class);
+    $this->actingAs($staff)->get(route('front-desk.timeline', $property))
+        ->assertInertia(fn (Assert $page) => $page->where('showChatHandovers', false));
+});
+
+/**
+ * @param  list<string>  $hidden
+ * @return array{orientation: string, columns: list<array{key: string, visible: bool}>}
+ */
+function aiChatsLayoutPayload(array $order = [], array $hidden = []): array
+{
+    $keys = $order ?: array_map(fn ($column): string => $column->key, ReportKey::AiChats->columns());
+
+    return [
+        'orientation' => 'portrait',
+        'columns' => array_map(fn (string $key): array => ['key' => $key, 'visible' => ! in_array($key, $hidden, true)], $keys),
+    ];
+}
+
+test('the inbox sends the default column layout and the WhatsApp number', function () {
+    ['property' => $property, 'staff' => $staff] = aiInboxSetup();
+    AiThread::factory()->for($property)->create(['place' => AiPlace::Api, 'guest_name' => 'Aisha', 'guest_phone' => '+60123456789']);
+
+    $this->actingAs($staff)->get(route('ai-chats.all', $property))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('canEditLayout', false)
+            ->where('layout.columns', fn ($columns): bool => collect($columns)->pluck('key')->all() === ['last_message', 'thread_id', 'guest', 'whatsapp', 'place', 'room', 'summary', 'status', 'turns', 'handed_over'])
+            ->where('layout.columns.8.visible', false)
+            ->where('threads.data.0.guestPhone', '+60123456789'));
+});
+
+test('a manager saves the Chat handovers layout, which has no exports', function () {
+    ['property' => $property] = aiInboxSetup();
+    $manager = User::factory()->for($property)->withPermissions(['front-desk.view', 'settings.manage', 'reports.view'])->create();
+    $order = ['guest', 'whatsapp', 'thread_id', 'last_message', 'place', 'room', 'summary', 'status', 'turns', 'handed_over'];
+
+    $this->actingAs($manager)->put("/p/{$property->code}/reports/ai-chats/layout", aiChatsLayoutPayload($order, ['place']))->assertRedirect();
+
+    $this->get(route('ai-chats.index', $property))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('canEditLayout', true)
+            ->where('layout.columns.0.key', 'guest')
+            ->where('layout.columns.1.key', 'whatsapp')
+            ->where('layout.columns.4.visible', false));
+
+    $this->post("/p/{$property->code}/reports/ai-chats/pdf")->assertNotFound();
+    $this->post("/p/{$property->code}/reports/ai-chats/spreadsheet")->assertNotFound();
+    $this->post("/p/{$property->code}/reports/ai-chats/layout/preview", aiChatsLayoutPayload())->assertNotFound();
+});
+
+test('the Chat handovers layout needs settings.manage and the AI assistant feature', function () {
+    ['property' => $property, 'staff' => $staff] = aiInboxSetup();
+    $manager = User::factory()->for($property)->withPermissions(['front-desk.view', 'settings.manage', 'reports.view'])->create();
+
+    $this->actingAs($staff)->put("/p/{$property->code}/reports/ai-chats/layout", aiChatsLayoutPayload())->assertForbidden();
+
+    Feature::for($property)->deactivate(AiAssistant::class);
+    $this->actingAs($manager)->put("/p/{$property->code}/reports/ai-chats/layout", aiChatsLayoutPayload())->assertNotFound();
 });
 
 test('resolve moves a handed-over chat back to Open once and logs it', function () {

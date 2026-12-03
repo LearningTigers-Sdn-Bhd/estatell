@@ -625,6 +625,7 @@ test('with the money switch on, a refund during a partner session runs and tells
     Notification::assertSentTo($fixture['owner'], SupportAccessUsed::class, fn (SupportAccessUsed $notification): bool => $notification->supportUserName === $partnerUser->name
         && $notification->label === 'Refund'
         && $notification->amount === '30.00'
+        && $notification->propertyCode === $fixture['owner']->property->code
         && $notification->via($fixture['owner']) === ['database']);
 });
 

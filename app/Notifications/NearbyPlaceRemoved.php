@@ -10,7 +10,7 @@ use App\Enums\NotificationType;
  */
 class NearbyPlaceRemoved extends PropertyNotification
 {
-    public function __construct(public string $placeName, public string $propertyName)
+    public function __construct(public string $placeName, public string $propertyName, public ?string $propertyCode = null)
     {
         parent::__construct(NotificationType::NearbyPlaceRemoved);
     }
@@ -26,6 +26,7 @@ class NearbyPlaceRemoved extends PropertyNotification
             'body' => __(':place was removed from your nearby places.', ['place' => $this->placeName]),
             'place_name' => $this->placeName,
             'property_name' => $this->propertyName,
+            'property_code' => $this->propertyCode,
         ];
     }
 }

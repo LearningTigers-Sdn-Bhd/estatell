@@ -5,6 +5,8 @@ namespace App\Actions\Concierge;
 use App\Actions\FrontDesk\CheckInUnit;
 use App\Actions\FrontDesk\UnitStayResult;
 use App\Actions\Kiosk\KioskCheckInResult;
+use App\Actions\Kiosk\NotifySelfServiceStay;
+use App\Enums\NotificationType;
 use App\Enums\UnitStatus;
 use App\Models\ReservationUnit;
 use App\Services\Concierge\ConciergeStays;
@@ -17,7 +19,7 @@ class CheckInConciergeStay
     /** Wastays used 50 m; a phone indoors can be off by more, so a property that finds this strict turns the check off. */
     public const int MAX_DISTANCE_METRES = 50;
 
-    public function __construct(private KioskEligibility $eligibility, private CheckInUnit $checkInUnit, private KioskStays $stays, private ConciergeStays $concierge) {}
+    public function __construct(private KioskEligibility $eligibility, private CheckInUnit $checkInUnit, private KioskStays $stays, private ConciergeStays $concierge, private NotifySelfServiceStay $notify) {}
 
     /**
      * Check the guest in with the front desk's own `CheckInUnit`, with no staff actor. The rules are the front desk's
@@ -27,7 +29,8 @@ class CheckInConciergeStay
      *
      * Refusals are `card_required_for_check_in`, `deposit_not_paid`, `nationality_required`, `arrival_not_reached`, `check_in_time_not_reached`, `id_photo_required`, `location_required`, `too_far_away`,
      * and `server_error` for everything the guest cannot fix (no room ready, credit limit, no business date).
-     * `concierge.checked_in` holds the property id only, never guest data.
+     * `concierge.checked_in` holds the property id only, never guest data. Front desk staff get `SelfCheckedIn` once, not
+     * on a retry.
      */
     public function __invoke(ReservationUnit $stay, ?float $latitude = null, ?float $longitude = null): KioskCheckInResult
     {
@@ -82,6 +85,7 @@ class CheckInConciergeStay
         }
 
         $stay->refresh();
+        ($this->notify)($stay, NotificationType::SelfCheckedIn, onKiosk: false);
 
         return KioskCheckInResult::done($this->stays->roomNumber($stay));
     }

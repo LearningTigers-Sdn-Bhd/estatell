@@ -1,6 +1,6 @@
 # AI assistant
 
-> **In progress.** Researched on 2026-11-20, decided on 2026-11-24, merged in #229 on 2026-11-25. Built: the feature flag, the scopes, the Places, Capabilities, General and Usage tabs with the status rail, the 80% cap notice, the 90-day purge, each hotel's own OpenAI key, the Concierge lobby and stay chat, the handover to staff, the Chat handovers inbox and the chat API for n8n. Still open: the booking website chat and the staff helper (WIP, behind switches), and the PDPA check before launch. The build items are in [checklist.md](../checklist.md#35-ai-assistant).
+> **In progress.** Researched on 2026-11-20, decided on 2026-11-24, merged in #229 on 2026-11-25. Built: the feature flag, the scopes, the Places, Capabilities, General and Usage tabs with the status rail, the 80% cap notice, the 90-day purge, each hotel's own OpenAI key, the Concierge lobby and stay chat, the handover to staff, the Chat handovers inbox and the chat API for n8n. Still open: the booking website chat and the staff helper (WIP, behind switches), and the PDPA check before launch. Planned on 2026-12-03: the navbar handover button, the WhatsApp number, the inbox column layout and [chat contacts](06-contacts.md). The build items are in [checklist.md](../checklist.md#35-ai-assistant).
 
 ## Purpose
 
@@ -20,6 +20,8 @@ Guests ask the same questions every day: breakfast, parking, pets, a room for ne
 | 8   | Every AI turn is a row in the [usage log](04-usage-and-cost.md), for analysis, the monthly cap and the hotel's spend.                                                                                      | 2026-11-24 |
 | 9   | The platform admin decides the [scope](#scopes): which places and capabilities each property may use. The hotel then turns on what it wants. Both must be on.                                              | 2026-11-24 |
 | 10  | Estatell sets up the [chat API](03-places-and-routes.md#chat-api-for-n8n) for the hotel, with the hotel's consent. The admin switch is its only gate, and its connections live on the admin property page. | 2026-11-25 |
+| 11  | A WhatsApp chat's phone number is stored, encrypted, and deleted after 90 days. It replaces "the phone number is never stored". See [Threads](03-places-and-routes.md#threads).                            | 2026-12-03 |
+| 12  | Chat API threads from the same chat form a **contact**. Staff link a contact to a Guests profile by hand; a phone match is only a suggestion. See [Chat contacts](06-contacts.md).                         | 2026-12-03 |
 
 ## Terms
 
@@ -129,7 +131,7 @@ property_settings   ai_openai_key (text, nullable, encrypted cast),
 - **Settings › AI assistant › General** holds the key form (replace, or remove with a confirm) and the [monthly cap](04-usage-and-cost.md#monthly-cap). The status rail shows the key masked (`sk-…a1b2`), never in full, and has **Test key**.
 - `SaveAiKey` (an Action) saves the key and tests it. `TestAiKey` prompts the `OpenAiKeyCheck` agent (a one-word reply, at most 16 tokens) and sets the status and `ai_key_checked_at`; when OpenAI cannot be reached it writes nothing and reports the error. `RemoveAiKey` clears all three columns. Saving and removing are logged, without the key.
 - `AiKeyProvider` (a Service) builds the provider from the hotel's key with the SDK's `Ai::build()`: `ai.providers.openai` (the same model and `store: false`) with the hotel's key, named `openai-property-{id}`. `PropertyAssistant::provider()` returns it, so every turn uses it.
-- When OpenAI refuses the key (the SDK's `InvalidApiKeyException` for a 401, `InsufficientCreditsException` or a stream error of type `insufficient_quota` for no credit), the turn is logged as Failed and `MarkAiKeyFailing` sets the status to Failing. While the status is Failing, turns make no model call: the guest gets the handover message, and the turn is logged as Failed with no tokens. The hotel fixes the key and taps **Test key**, which sets it back to Working. Other errors (OpenAI is down) do not change the status.
+- When OpenAI refuses the key (the SDK's `InvalidApiKeyException` for a 401, `InsufficientCreditsException` or a stream error of type `insufficient_quota` for no credit), the turn is logged as Failed and `MarkAiKeyFailing` sets the status to Failing. Staff with `settings.manage` get one in-app notification. While the status is Failing, turns make no model call: the guest gets the handover message, and the turn is logged as Failed with no tokens. The hotel fixes the key and taps **Test key**, which sets it back to Working. Other errors (OpenAI is down) do not change the status.
 - No key saved means every place is off (see [Scopes](#scopes)).
 - The admin property page shows the status (Working, Not working, Not tested, No key) in an OpenAI key row under the AI assistant, never the key.
 
@@ -141,6 +143,7 @@ property_settings   ai_openai_key (text, nullable, encrypted cast),
 | [Places and routes](03-places-and-routes.md) | Each place's routes and UI, quote links, the chat API, handover and the Chat handovers inbox |
 | [Usage and cost](04-usage-and-cost.md)       | `ai_threads`, `ai_turns`, the cost, the monthly cap and the Usage tab                        |
 | [AI eval](05-eval.md)                        | The opt-in live test of the assistant's answers, run by hand, never in CI                    |
+| [Chat contacts](06-contacts.md)              | Chat API contacts, the contact page and the link to a Guests profile                         |
 
 ## Permissions
 
@@ -161,6 +164,7 @@ Guest messages go to OpenAI, on the hotel's own OpenAI account. Before launch, c
 - Tools never send ID numbers, dates of birth, payment details, door PINs or Wi-Fi passwords to the model.
 - Logs hold ids and field names, never message text.
 - Message text is kept 90 days, then a daily job deletes it. The usage log keeps no text, so it stays.
+- A WhatsApp chat's phone number is stored encrypted and deleted after 90 days, with the guest name. Decided 2026-12-03.
 
 ## Compared with wastays
 
@@ -194,7 +198,7 @@ These came with the plan. The user confirmed all of them on 2026-11-24.
 
 Check these before or during the build. Do not guess.
 
-1. **PDPA**: sending guest messages to OpenAI, and the notice wording. Before launch.
+1. **PDPA**: sending guest messages to OpenAI, storing a WhatsApp guest's phone number, and the notice wording. Before launch.
 2. ~~**Conversation storage**~~: answered 2026-11-24. The SDK's tables are on the [jsonb allowlist](../overview.md#jsonb-allowlist) as raw AI provider messages.
 3. ~~**Usage events**~~: answered 2026-11-24. A streamed response adds up the usage of every step, so the turn's usage is the whole run.
 4. **AI Elements without Next.js**: the components build and type-check in Inertia. Still to check on the real page. `message` and `conversation` needed `asChild` changed to `render`; `prompt-input` is not used (see [Chat UI](03-places-and-routes.md#chat-ui)).

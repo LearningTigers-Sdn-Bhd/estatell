@@ -3,22 +3,24 @@
 namespace App\Actions\Concierge;
 
 use App\Actions\GuestRequests\GuestRequestResult;
+use App\Actions\GuestRequests\NotifyGuestRequest;
 use App\Actions\GuestRequests\OpenGuestRequest;
 use App\Enums\GuestRequestRefusal;
 use App\Enums\GuestRequestSource;
 use App\Enums\GuestRequestStatus;
 use App\Enums\GuestRequestType;
+use App\Enums\NotificationType;
 use App\Enums\UnitStatus;
 use App\Models\GuestRequest;
 use App\Models\ReservationUnit;
 
 class RequestConciergeRefund
 {
-    public function __construct(private OpenGuestRequest $openRequest) {}
+    public function __construct(private OpenGuestRequest $openRequest, private NotifyGuestRequest $notify) {}
 
     /**
      * A guest who has checked out asks the property for a refund. It becomes a guest request of the type Refund for staff
-     * to answer; nothing is refunded here. Refused, writing nothing, while the property has the refund switch off, while
+     * to answer, and staff who can refund get `RefundRequested`; nothing is refunded here. Refused, writing nothing, while the property has the refund switch off, while
      * the stay is not checked out, and while the stay already has an open refund request.
      */
     public function __invoke(ReservationUnit $stay, string $details): GuestRequestResult
@@ -40,6 +42,12 @@ class RequestConciergeRefund
             return GuestRequestResult::refused(GuestRequestRefusal::TooManyOpen);
         }
 
-        return ($this->openRequest)(null, $property, GuestRequestType::Refund, GuestRequestSource::Concierge, $details, $stay, null);
+        $result = ($this->openRequest)(null, $property, GuestRequestType::Refund, GuestRequestSource::Concierge, $details, $stay, null);
+
+        if ($result->request !== null) {
+            ($this->notify)($result->request, NotificationType::RefundRequested);
+        }
+
+        return $result;
     }
 }

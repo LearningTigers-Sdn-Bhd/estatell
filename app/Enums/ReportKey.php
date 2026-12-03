@@ -8,6 +8,7 @@ use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportRow;
 use App\Data\Reports\ReportSection;
 use App\Data\Reports\ReportTotals;
+use App\Features\AiAssistant;
 use App\Features\Facilities;
 use App\Features\Transportation;
 use App\Models\Property;
@@ -85,6 +86,7 @@ enum ReportKey: string
     case DailyRevenue = 'daily-revenue';
     case DailyCharges = 'daily-charges';
     case Guests = 'guests';
+    case AiChats = 'ai-chats';
     case BookingPerformance = 'booking-performance';
     case FacilityBookings = 'facility-bookings';
     case TransferManifest = 'transfer-manifest';
@@ -116,6 +118,7 @@ enum ReportKey: string
             self::DailyRevenue => __('Daily revenue'),
             self::DailyCharges => __('Daily charges'),
             self::Guests => __('Guests'),
+            self::AiChats => __('Chat handovers'),
             self::BookingPerformance => __('Booking performance'),
             self::FacilityBookings => __('Activities & facilities'),
             self::TransferManifest => __('Transfer manifest'),
@@ -128,7 +131,7 @@ enum ReportKey: string
     public function category(): ReportCategory
     {
         return match ($this) {
-            self::Arrivals, self::Departures, self::InHouse, self::PoliceReport, self::HousekeepingTasks, self::HousekeepingItems, self::HousekeepingLog, self::HouseStatus, self::BoatManifest, self::CheckedOut, self::Guests, self::FacilityBookings, self::TransferManifest => ReportCategory::FrontDesk,
+            self::Arrivals, self::Departures, self::InHouse, self::PoliceReport, self::HousekeepingTasks, self::HousekeepingItems, self::HousekeepingLog, self::HouseStatus, self::BoatManifest, self::CheckedOut, self::Guests, self::AiChats, self::FacilityBookings, self::TransferManifest => ReportCategory::FrontDesk,
             self::Occupancy, self::Revenue, self::Tax, self::NonNationalGuests, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges => ReportCategory::Revenue,
             self::Payments, self::FolioLedger, self::OutstandingBalance, self::DepositLiability, self::AgentPayments => ReportCategory::Finance,
             self::MealCounts => ReportCategory::Kitchen,
@@ -139,7 +142,7 @@ enum ReportKey: string
     public function defaultOrientation(): PageOrientation
     {
         return match ($this) {
-            self::Arrivals, self::Departures, self::InHouse, self::Occupancy, self::Revenue, self::MealCounts, self::HousekeepingItems, self::HousekeepingLog, self::CheckedOut, self::Guests => PageOrientation::Portrait,
+            self::Arrivals, self::Departures, self::InHouse, self::Occupancy, self::Revenue, self::MealCounts, self::HousekeepingItems, self::HousekeepingLog, self::CheckedOut, self::Guests, self::AiChats => PageOrientation::Portrait,
             self::FolioLedger, self::Tax, self::NightAuditHistory, self::OutstandingBalance, self::DepositLiability, self::NonNationalGuests, self::PoliceReport, self::HousekeepingTasks, self::HouseStatus, self::BoatManifest, self::Payments, self::AgentPayments, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::FacilityBookings, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::TransferManifest => PageOrientation::Landscape,
         };
     }
@@ -171,6 +174,7 @@ enum ReportKey: string
             self::TransferManifest => 'pickup',
             self::CheckedOut => '-balance',
             self::Guests => 'full_name',
+            self::AiChats => '-last_message',
             self::BookingPerformance => $group === ReportGroup::Day ? 'group' : '-revenue',
             self::OnTheBooks => 'date',
             self::BookingChanges => 'changed_at',
@@ -184,7 +188,7 @@ enum ReportKey: string
     {
         return match ($this) {
             self::Arrivals, self::Departures, self::FolioLedger, self::MealCounts, self::NonNationalGuests, self::PoliceReport, self::CheckedOut, self::DailyCharges, self::HousekeepingLog, self::FacilityBookings => 31,
-            self::InHouse, self::OutstandingBalance, self::DepositLiability, self::HousekeepingTasks, self::HousekeepingItems, self::HouseStatus, self::AgentPayments, self::BoatManifest, self::Guests, self::TransferManifest => null,
+            self::InHouse, self::OutstandingBalance, self::DepositLiability, self::HousekeepingTasks, self::HousekeepingItems, self::HouseStatus, self::AgentPayments, self::BoatManifest, self::Guests, self::AiChats, self::TransferManifest => null,
             self::Occupancy, self::Revenue, self::Payments, self::Tax, self::NightAuditHistory, self::DailyRevenue, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges => 366,
         };
     }
@@ -331,6 +335,7 @@ enum ReportKey: string
         return match ($this) {
             self::BoatManifest, self::TransferManifest => Transportation::class,
             self::FacilityBookings => Facilities::class,
+            self::AiChats => AiAssistant::class,
             default => null,
         };
     }
@@ -814,6 +819,18 @@ enum ReportKey: string
                 new ReportColumn('spend', __('Spend'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('created_at', __('Added'), ColumnAlign::Left, true),
             ],
+            self::AiChats => [
+                new ReportColumn('last_message', __('Last message'), ColumnAlign::Left, true),
+                new ReportColumn('thread_id', __('Thread ID'), ColumnAlign::Left, true),
+                new ReportColumn('guest', __('Guest'), ColumnAlign::Left, true),
+                new ReportColumn('whatsapp', __('WhatsApp'), ColumnAlign::Left, true),
+                new ReportColumn('place', __('Place'), ColumnAlign::Left, true),
+                new ReportColumn('room', __('Room'), ColumnAlign::Left, true),
+                new ReportColumn('summary', __('Summary'), ColumnAlign::Left, true),
+                new ReportColumn('status', __('Status'), ColumnAlign::Left, true),
+                new ReportColumn('turns', __('Turns'), ColumnAlign::Right, false),
+                new ReportColumn('handed_over', __('Handed over'), ColumnAlign::Left, true),
+            ],
             self::HistoryForecast => [
                 new ReportColumn('date', __('Date'), ColumnAlign::Left, true),
                 new ReportColumn('basis', __('Basis'), ColumnAlign::Left, true),
@@ -879,7 +896,7 @@ enum ReportKey: string
      * the Housekeeping page, and has no page of its own. The tabs of a `TabbedReport` (Guest list, Daily report and
      * Housekeeping) are reached through that page,
      * except Payments, which keeps its own entry. House status sits in the Front desk sidebar. Boat manifest is the export key of the Boat Trips board and has no page.
-     * Guests holds the column layout of the guest list and is not a report.
+     * Guests holds the column layout of the guest list and is not a report, and AiChats that of Chat handovers.
      */
     /**
      * Whether group mode can run the report for every property at once (Group › Property reports). Left out: reports
@@ -897,16 +914,17 @@ enum ReportKey: string
 
     public function listedInReportsMenu(): bool
     {
-        return ! in_array($this, [self::HousekeepingTasks, self::Arrivals, self::Departures, self::InHouse, self::CheckedOut, self::DailyRevenue, self::DailyCharges, self::HousekeepingItems, self::HousekeepingLog, self::HouseStatus, self::BoatManifest, self::Guests, self::OnTheBooks, self::BookingChanges, self::TransferManifest], true);
+        return ! in_array($this, [self::HousekeepingTasks, self::Arrivals, self::Departures, self::InHouse, self::CheckedOut, self::DailyRevenue, self::DailyCharges, self::HousekeepingItems, self::HousekeepingLog, self::HouseStatus, self::BoatManifest, self::Guests, self::AiChats, self::OnTheBooks, self::BookingChanges, self::TransferManifest], true);
     }
 
     /**
      * Whether the key has the PDF, spreadsheet and Preview PDF routes. Guests holds only the guest list column layout:
      * a file of every guest's email and phone is not offered. See docs/11-guests/01-guest-profiles.md#guest-list-layout.
+     * AiChats holds only the Chat handovers column layout, for the same reason (WhatsApp numbers).
      */
     public function hasExports(): bool
     {
-        return $this !== self::Guests;
+        return ! in_array($this, [self::Guests, self::AiChats], true);
     }
 
     /**
@@ -952,6 +970,7 @@ enum ReportKey: string
             self::DailyRevenue => 'chart-column',
             self::DailyCharges => 'receipt',
             self::Guests => 'users',
+            self::AiChats => 'bot',
             self::BookingPerformance => 'activity',
             self::FacilityBookings => 'tent',
             self::TransferManifest => 'bus',
@@ -994,6 +1013,7 @@ enum ReportKey: string
             self::OnTheBooks => app(RoomsOnBooksReport::class),
             self::BookingChanges => app(BookingChangesReport::class),
             self::Guests => throw new LogicException('Guests has no report rows: it holds only the guest list column layout.'),
+            self::AiChats => throw new LogicException('AiChats has no report rows: it holds only the Chat handovers column layout.'),
         };
     }
 

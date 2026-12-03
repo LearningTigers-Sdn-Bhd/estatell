@@ -49,7 +49,7 @@ class StartRoomCleaning
                 ->withProperties(['property_id' => $room->property_id, 'room_id' => $room->id, 'housekeeper_id' => $housekeeper->id])
                 ->log('Room cleaning started');
 
-            ($this->assign)($actor, $room, $housekeeper);
+            ($this->assign)($actor, $room, $housekeeper, notify: false);
 
             return null;
         });

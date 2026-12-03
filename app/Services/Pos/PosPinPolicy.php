@@ -15,17 +15,17 @@ class PosPinPolicy
      */
     public const ELEVATED = [PermissionEnum::PosVoid, PermissionEnum::PosRefund, PermissionEnum::PosDiscount, PermissionEnum::PosManage];
 
-    public function holdsElevatedPermission(User $user): bool
+    public function holdsElevatedPermission(User $user, int $propertyId): bool
     {
-        return $this->withTeam($user, fn (): bool => array_any(
+        return $this->withTeam($user, $propertyId, fn (): bool => array_any(
             self::ELEVATED,
             fn (PermissionEnum $permission): bool => $user->checkPermissionTo($permission->value),
         ));
     }
 
-    public function minimumLength(User $user): int
+    public function minimumLength(User $user, int $propertyId): int
     {
-        return $this->holdsElevatedPermission($user) ? (int) config('pos.elevated_min_length') : (int) config('pos.pin_min_length');
+        return $this->holdsElevatedPermission($user, $propertyId) ? (int) config('pos.elevated_min_length') : (int) config('pos.pin_min_length');
     }
 
     public function isWellFormed(string $pin): bool
@@ -34,22 +34,24 @@ class PosPinPolicy
     }
 
     /**
-     * Permissions are team scoped, so check them inside the user's own property.
+     * Permissions are team scoped, so check them with the user's role at the property, never one loaded for another.
      *
      * @template T
      *
      * @param  callable(): T  $callback
      * @return T
      */
-    public function withTeam(User $user, callable $callback): mixed
+    public function withTeam(User $user, int $propertyId, callable $callback): mixed
     {
         $previous = getPermissionsTeamId();
-        setPermissionsTeamId($user->property_id);
+        setPermissionsTeamId($propertyId);
+        $user->unsetRelation('roles')->unsetRelation('permissions');
 
         try {
             return $callback();
         } finally {
             setPermissionsTeamId($previous);
+            $user->unsetRelation('roles')->unsetRelation('permissions');
         }
     }
 }

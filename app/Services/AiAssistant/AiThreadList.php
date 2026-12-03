@@ -5,6 +5,7 @@ namespace App\Services\AiAssistant;
 use App\Data\AiAssistant\AiThreadRowData;
 use App\Enums\AiPlace;
 use App\Enums\AiThreadStatus;
+use App\Models\AiContact;
 use App\Models\AiThread;
 use App\Models\Property;
 use Carbon\CarbonImmutable;
@@ -44,6 +45,21 @@ class AiThreadList
     {
         return $this->query($property, $filters)
             ->orderByDesc('last_message_at')
+            ->orderByDesc('id')
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
+    }
+
+    /**
+     * The threads of one contact, newest first.
+     *
+     * @return LengthAwarePaginator<int, AiThread>
+     */
+    public function forContact(Property $property, AiContact $contact): LengthAwarePaginator
+    {
+        return $this->query($property, [])
+            ->where('ai_contact_id', $contact->id)
+            ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString();
@@ -97,7 +113,7 @@ class AiThreadList
     /**
      * The start of a property day, in the app time zone the timestamps use. A date that does not parse is today.
      */
-    private function dayStart(Property $property, string $date): CarbonImmutable
+    public function dayStart(Property $property, string $date): CarbonImmutable
     {
         $timeZone = $property->loadMissing('settings')->settings->time_zone ?? config('app.timezone');
 

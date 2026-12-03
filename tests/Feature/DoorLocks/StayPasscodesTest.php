@@ -1,16 +1,19 @@
 <?php
 
 use App\Actions\DoorLocks\IssueDoorPasscode;
+use App\Actions\DoorLocks\NotifyDoorKeyFailed;
 use App\Actions\DoorLocks\RetryStayPasscodes;
 use App\Actions\DoorLocks\SyncStayCards;
 use App\Actions\DoorLocks\SyncStayPasscodes;
 use App\Enums\PasscodeKind;
 use App\Enums\PasscodeStatus;
+use App\Enums\PermissionEnum;
 use App\Enums\UnitStatus;
 use App\Events\StayCheckedIn;
 use App\Events\StayCheckedOut;
 use App\Events\StayDatesChanged;
 use App\Jobs\ExpireDoorCredentials;
+use App\Jobs\SendStayWelcomeJob;
 use App\Jobs\SyncStayPasscodesJob;
 use App\Models\DoorCard;
 use App\Models\DoorLock;
@@ -18,12 +21,14 @@ use App\Models\DoorPasscode;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Room;
+use App\Models\User;
 use App\Services\DoorLocks\PinStrength;
 use App\Services\DoorLocks\StayLocks;
 use App\Services\Kiosk\KioskPin;
 use App\Services\Kiosk\KioskPinStatus;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Http\Client\Factory;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -176,7 +181,7 @@ it('queues a sync from the stay events only when the feature is on and a connect
 
 function runPasscodeSync(ReservationUnit $unit, int $retry = 0): void
 {
-    (new SyncStayPasscodesJob($unit->id, $retry))->handle(app(SyncStayPasscodes::class), app(SyncStayCards::class));
+    (new SyncStayPasscodesJob($unit->id, $retry))->handle(app(SyncStayPasscodes::class), app(SyncStayCards::class), app(NotifyDoorKeyFailed::class));
 }
 
 it('tries a PIN again after a wait when TTLock did not answer, with longer waits each time', function (int $retry, int $wait) {
@@ -707,4 +712,24 @@ it('puts no PIN on an unlinked lock when the stay has no room on any night', fun
     expect(DoorPasscode::query()->count())->toBe(0)
         ->and(DoorPasscode::query()->where('door_lock_id', $unlinked->id)->exists())->toBeFalse()
         ->and($linked->exists)->toBeTrue();
+});
+
+it('tells staff who check in guests once that a PIN failed after the last retry, and nothing while a retry waits', function () {
+    Queue::fake([SyncStayPasscodesJob::class, SendStayWelcomeJob::class]);
+    ['property' => $property, 'room' => $room] = doorLockSetup();
+    $frontDesk = User::factory()->for($property)->withPermissions([PermissionEnum::FrontDeskCheckIn])->create();
+    $unit = doorLockStay($property, $room);
+    Http::fake(['*/v3/keyboardPwd/get' => Http::response(['errcode' => -2012, 'errmsg' => 'gateway busy'])]);
+    fakeTtlock();
+
+    runPasscodeSync($unit);
+    expect(DatabaseNotification::query()->count())->toBe(0);
+
+    runPasscodeSync($unit, count(SyncStayPasscodesJob::RETRY_DELAYS));
+    runPasscodeSync($unit, count(SyncStayPasscodesJob::RETRY_DELAYS));
+
+    $data = DatabaseNotification::query()->whereMorphedTo('notifiable', $frontDesk)->sole()->data;
+    expect($data['type'])->toBe('door_key_failed')
+        ->and($data['title'])->toBe('Door PIN or card failed')
+        ->and($data['url'])->toBe(route('reservations.show', ['property' => $property->code, 'reservation' => $unit->reservation_id]));
 });

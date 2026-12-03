@@ -7,6 +7,7 @@ use App\Models\Property;
 use App\Models\User;
 use App\Services\Platform\Impersonation;
 use App\Services\Staff\AssignableRoles;
+use App\Services\Staff\StaffProperties;
 use Closure;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -22,6 +23,7 @@ class EnsureOnboarding
     public function __construct(
         private Impersonation $impersonation,
         private AssignableRoles $assignableRoles,
+        private StaffProperties $staffProperties,
     ) {}
 
     /**
@@ -64,6 +66,6 @@ class EnsureOnboarding
             return true;
         }
 
-        return $user->property_id === $property->id && $this->assignableRoles->isOwner($user);
+        return in_array($property->id, $this->staffProperties->activePropertyIds($user), true) && $this->assignableRoles->isOwner($user);
     }
 }

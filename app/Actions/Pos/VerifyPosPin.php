@@ -9,6 +9,7 @@ use App\Models\Property;
 use App\Models\User;
 use App\Services\Pos\PosPinHasher;
 use App\Services\Pos\PosPinPolicy;
+use App\Services\Staff\StaffProperties;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class VerifyPosPin
 {
-    public function __construct(private PosPinHasher $hasher, private PosPinPolicy $policy) {}
+    public function __construct(private PosPinHasher $hasher, private PosPinPolicy $policy, private StaffProperties $staffProperties) {}
 
     public function __invoke(Property $property, PosTerminalDevice $device, User $target, string $pin): PosPinResult
     {
@@ -40,7 +41,7 @@ class VerifyPosPin
             return PosPinResult::refused(PosPinOutcome::Locked);
         }
 
-        if ($target->property_id !== $property->id || $target->deactivated_at !== null) {
+        if (! in_array($property->id, $this->staffProperties->activePropertyIds($target), true)) {
             return PosPinResult::refused(PosPinOutcome::InvalidPin);
         }
 
@@ -75,7 +76,7 @@ class VerifyPosPin
             return PosPinResult::refused(PosPinOutcome::InvalidPin);
         }
 
-        if ($staffPin->pin_length < $this->policy->minimumLength($target)) {
+        if ($staffPin->pin_length < $this->policy->minimumLength($target, $property->id)) {
             // A right PIN is not a guess: give back the attempt it used.
             RateLimiter::decrement($deviceKey);
             RateLimiter::decrement($userKey);

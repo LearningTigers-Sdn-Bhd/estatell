@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The staff of a property who have never completed their first sign-in: they still hold the temp password they were
- * given. Owners and deactivated users are left out. Go-live refreshes these temp passwords, and the wizard counts them.
+ * given. Owners, deactivated users and staff who may open another property are left out (a temp password would open that
+ * property too). Go-live refreshes these temp passwords, and the wizard counts them.
  */
 class PendingSignInUsers
 {
@@ -22,6 +23,7 @@ class PendingSignInUsers
             ->where('property_id', $property->id)
             ->where('must_change_password', true)
             ->whereNull('deactivated_at')
+            ->whereDoesntHave('memberships', fn (Builder $memberships) => $memberships->where('property_id', '<>', $property->id)->whereNull('deactivated_at'))
             ->whereNotExists(fn ($query) => $query->selectRaw('1')
                 ->from('model_has_roles')
                 ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')

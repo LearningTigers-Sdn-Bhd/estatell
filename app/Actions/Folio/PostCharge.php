@@ -21,6 +21,7 @@ use App\Services\Folio\ServiceDateRange;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Reservations\AddOnLabel;
 use App\Services\Reservations\UnitNationality;
+use App\Services\Staff\StaffProperties;
 use Brick\Money\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,6 +39,7 @@ class PostCharge
         private UnitNationality $unitNationality,
         private CloseSettledUnitFolio $closeSettledUnitFolio,
         private ServiceDateRange $serviceDateRange,
+        private StaffProperties $staffProperties,
     ) {}
 
     /**
@@ -72,7 +74,7 @@ class PostCharge
                 return PostingResult::refused(PostingResult::REFUSAL_NO_BUSINESS_DATE);
             }
 
-            if (($actor !== null && $locked->property_id !== $actor->property_id && ! $actor->is_admin) || ! in_array($locked->status, [UnitStatus::CheckedIn, UnitStatus::CheckedOut], true)) {
+            if (($actor !== null && ! $this->staffProperties->mayWorkAt($actor, $locked->property_id)) || ! in_array($locked->status, [UnitStatus::CheckedIn, UnitStatus::CheckedOut], true)) {
                 return PostingResult::refused(PostingResult::REFUSAL_UNIT_NOT_POSTABLE);
             }
 

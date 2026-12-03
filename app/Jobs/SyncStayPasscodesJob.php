@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Actions\DoorLocks\NotifyDoorKeyFailed;
 use App\Actions\DoorLocks\RetryStayPasscodes;
 use App\Actions\DoorLocks\SyncStayCards;
 use App\Actions\DoorLocks\SyncStayPasscodes;
@@ -73,9 +74,10 @@ class SyncStayPasscodesJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
     }
 
     /**
-     * Make the unit's PINs match its stay with `SyncStayPasscodes`. An error here never changes the stay.
+     * Make the unit's PINs match its stay with `SyncStayPasscodes`. An error here never changes the stay. When no retry is
+     * left and a PIN or card still failed, staff are told (`NotifyDoorKeyFailed`).
      */
-    public function handle(SyncStayPasscodes $syncStayPasscodes, SyncStayCards $syncStayCards): void
+    public function handle(SyncStayPasscodes $syncStayPasscodes, SyncStayCards $syncStayCards, NotifyDoorKeyFailed $notifyDoorKeyFailed): void
     {
         $unit = ReservationUnit::query()->find($this->reservationUnitId);
 
@@ -95,6 +97,8 @@ class SyncStayPasscodesJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
             self::dispatch($unit->id, $this->retry + 1)->delay(now()->addSeconds($wait));
             // The pages show "preparing" while the retry waits, as they do for a retry the guest asked for, not "failed".
             RetryStayPasscodes::expectRetry($unit->id, $wait);
+        } else {
+            $notifyDoorKeyFailed($unit);
         }
 
         // A PIN that is ready, or no PIN to wait for, is what the welcome of a checked-in stay waits on; the welcome decides.

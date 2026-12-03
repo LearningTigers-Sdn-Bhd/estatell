@@ -4,6 +4,8 @@ import AppLogo from '@/components/app-logo';
 import { AppearanceToggle } from '@/components/appearance-toggle';
 import { NavUser } from '@/components/nav-user';
 import { CommandPalette } from '@/components/pms/command-palette';
+import { ChatHandoversButton } from '@/components/pms/ai-chats/chat-handovers-button';
+import { NotificationBell } from '@/components/pms/notifications/notification-bell';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { buttonVariants } from '@/components/ui/button';
 import {
@@ -103,9 +105,17 @@ export function AppNavbar({
         groupSwitcher,
         propertyGroup,
         docsUrl,
+        auth,
+        showChatHandovers,
     } = usePage().props;
     const property = identity === 'property' ? currentProperty : null;
     const group = identity === 'property' ? propertyGroup : null;
+    // Staff only: admins, partners, company users and unit owners have no property and no bell yet.
+    const showBell =
+        (property !== null || group !== null) &&
+        auth.user.is_admin !== true &&
+        auth.user.property_id != null &&
+        auth.user.email_verified_at !== null;
 
     return (
         <header
@@ -232,6 +242,10 @@ export function AppNavbar({
                     </Tooltip>
                 )}
                 <AppearanceToggle />
+                {showBell && property && showChatHandovers && (
+                    <ChatHandoversButton propertyCode={property.code} />
+                )}
+                {showBell && <NotificationBell />}
                 <NavUser />
             </div>
         </header>

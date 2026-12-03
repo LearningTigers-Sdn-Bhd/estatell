@@ -7,13 +7,15 @@ use App\Actions\AiAssistant\ResolveAiThread;
 use App\Data\AiAssistant\AiThreadData;
 use App\Data\AiAssistant\AiThreadRowData;
 use App\Enums\AiPlace;
-use App\Enums\AiThreadStatus;
 use App\Enums\PermissionEnum;
+use App\Enums\ReportKey;
 use App\Http\Controllers\Controller;
 use App\Models\AiThread;
 use App\Models\Property;
 use App\Services\AiAssistant\AiThreadList;
 use App\Services\AiAssistant\AiThreads;
+use App\Services\Reports\ReportLayoutResolver;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -22,11 +24,13 @@ use Inertia\Response;
 use Spatie\LaravelData\PaginatedDataCollection;
 
 /**
- * The AI chats inbox: the Handed over and All tabs, the chat Sheet (`?thread={id}`), Resolve and Close. Behind `ai-assistant`
+ * The AI chats inbox: the Handed over and All tabs, the chat Sheet (`?thread={id}`), Resolve and Close, and the navbar count. Behind `ai-assistant`
  * and `front-desk.view`. See docs/35-ai-assistant/03-places-and-routes.md#ai-chats-inbox.
  */
 class AiChatsController extends Controller
 {
+    public function __construct(private readonly ReportLayoutResolver $layouts) {}
+
     public function index(Request $request, Property $property, AiThreadList $list, AiThreads $threads): Response
     {
         return $this->page($request, $property, 'handed-over', $list->handedOver($property, $this->filters($request)), $list, $threads);
@@ -35,6 +39,14 @@ class AiChatsController extends Controller
     public function all(Request $request, Property $property, AiThreadList $list, AiThreads $threads): Response
     {
         return $this->page($request, $property, 'all', $list->all($property, $this->filters($request)), $list, $threads);
+    }
+
+    /**
+     * The Handed over count for the navbar button, checked every 60 seconds like the bell.
+     */
+    public function count(Property $property, AiThreadList $list): JsonResponse
+    {
+        return response()->json(['handedOverCount' => $list->handedOverCount($property)]);
     }
 
     public function resolve(Request $request, Property $property, string $thread, AiThreadList $list, ResolveAiThread $resolve): RedirectResponse
@@ -73,6 +85,8 @@ class AiChatsController extends Controller
             'places' => AiPlace::guestOptions(),
             'handedOverCount' => $list->handedOverCount($property),
             'selectedThread' => $this->selectedThread($request, $property, $list, $messages),
+            'layout' => $this->layouts->resolve($property, ReportKey::AiChats),
+            'canEditLayout' => $request->user()->can(PermissionEnum::SettingsManage->value) && $request->user()->can(PermissionEnum::ReportsView->value),
         ]);
     }
 
@@ -100,11 +114,6 @@ class AiChatsController extends Controller
             return null;
         }
 
-        return AiThreadData::fromModel(
-            $thread,
-            $messages->uiMessages($thread),
-            canResolve: $thread->status === AiThreadStatus::Escalated,
-            canClose: $thread->status !== AiThreadStatus::Closed && $request->user()->can(PermissionEnum::AiChatsClose->value),
-        );
+        return AiThreadData::fromModel($thread, $messages->uiMessages($thread), $request->user());
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\AiAssistant\MarkAiKeyFailing;
 use App\Ai\Agents\OpenAiKeyCheck;
 use App\Enums\AiKeyStatus;
 use App\Enums\AiScope;
@@ -12,6 +13,7 @@ use App\Models\PropertyAiScope;
 use App\Models\User;
 use App\Services\AiAssistant\AiScopes;
 use Illuminate\Http\Client\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -189,3 +191,15 @@ test('every tab shows the status rail with the places on and this month\'s spend
             ->where('status.capUsd', '20.00')
             ->where('status.capPercent', 62));
 })->with(['index', 'places', 'capabilities']);
+
+test('a key OpenAI refuses during a chat tells staff who manage settings once', function () {
+    ['owner' => $owner, 'property' => $property] = aiKeySetup();
+    giveAiKey($property);
+
+    expect(app(MarkAiKeyFailing::class)($property))->toBeTrue()
+        ->and(app(MarkAiKeyFailing::class)($property))->toBeFalse();
+
+    $data = DatabaseNotification::query()->whereMorphedTo('notifiable', $owner)->sole()->data;
+    expect($data['type'])->toBe('ai_key_failing')
+        ->and($data['url'])->toBe(route('settings.ai-assistant.index', ['property' => $property->code]));
+});

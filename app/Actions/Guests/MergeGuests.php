@@ -2,6 +2,7 @@
 
 namespace App\Actions\Guests;
 
+use App\Actions\AiAssistant\RepointGuestAiContacts;
 use App\Actions\Folio\RepointGuestFolios;
 use App\Actions\Reservations\RepointGuestReservations;
 use App\Actions\Webhooks\TriggerWebhook;
@@ -17,6 +18,7 @@ class MergeGuests
     public function __construct(
         private RepointGuestReservations $repointGuestReservations,
         private RepointGuestFolios $repointGuestFolios,
+        private RepointGuestAiContacts $repointGuestAiContacts,
     ) {}
 
     /**
@@ -36,6 +38,7 @@ class MergeGuests
      *
      * Reservations re-point the booker and the unit occupants through `RepointGuestReservations`.
      * Folios that the merged guest pays move to the survivor through `RepointGuestFolios`.
+     * Chat contacts linked to the merged guest move through `RepointGuestAiContacts`.
      * Modules that point at a guest add their own re-pointing here.
      */
     public function __invoke(?User $actor, Guest $survivor, Guest $merged): bool
@@ -92,6 +95,7 @@ class MergeGuests
 
             $reservations = ($this->repointGuestReservations)($survivor, $merged);
             $folios = ($this->repointGuestFolios)($survivor, $merged);
+            $aiContacts = ($this->repointGuestAiContacts)($survivor, $merged);
 
             $merged->forceFill(array_fill_keys(self::PERSONAL_FIELDS, null))->forceFill([
                 'is_vip' => false,
@@ -117,6 +121,7 @@ class MergeGuests
                     'unit_guests_moved' => $reservations['unit_guests'],
                     'unit_guest_duplicates_removed' => $reservations['duplicates_removed'],
                     'folios_moved' => $folios['folios'],
+                    'ai_contacts_moved' => $aiContacts,
                     'fields_filled' => $filled,
                     'vip_carried' => $vipCarried,
                     'blacklist_carried' => $blacklistCarried,

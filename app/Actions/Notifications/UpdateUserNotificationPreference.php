@@ -21,7 +21,7 @@ class UpdateUserNotificationPreference
             return false;
         }
 
-        if (! $this->notificationPreferences->propertyEnabled($user->property, $type, $channel)) {
+        if ($this->notificationPreferences->enablingProperty($user, $type, $channel) === null) {
             return false;
         }
 

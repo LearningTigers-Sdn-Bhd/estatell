@@ -18,7 +18,7 @@ class PosStaffPinController extends Controller
 
     public function invite(Request $request, Property $property, int $user, InvitePosStaffToSetPin $invitePosStaffToSetPin): RedirectResponse
     {
-        $target = User::query()->where('property_id', $property->id)->findOrFail($user);
+        $target = User::query()->memberOf($property)->findOrFail($user);
 
         $this->toast($invitePosStaffToSetPin($request->user(), $property, $target)->refusal, __('Invitation sent to :name.', ['name' => $target->name]));
 
@@ -27,7 +27,7 @@ class PosStaffPinController extends Controller
 
     public function revoke(Request $request, Property $property, int $user, RevokePosStaffPin $revokePosStaffPin): RedirectResponse
     {
-        $target = User::query()->where('property_id', $property->id)->findOrFail($user);
+        $target = User::query()->memberOf($property)->findOrFail($user);
 
         Inertia::flash('toast', $revokePosStaffPin($request->user(), $property, $target)
             ? ['type' => 'success', 'message' => __('PIN cleared. :name must set a new one.', ['name' => $target->name])]

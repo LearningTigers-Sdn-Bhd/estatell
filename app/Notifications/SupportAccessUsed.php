@@ -17,6 +17,7 @@ class SupportAccessUsed extends PropertyNotification
         public string $label,
         public ?string $amount,
         public ?string $reference,
+        public ?string $propertyCode = null,
     ) {
         parent::__construct(NotificationType::SupportAccessUsed);
     }
@@ -35,6 +36,7 @@ class SupportAccessUsed extends PropertyNotification
             'label' => $this->label,
             'amount' => $this->amount,
             'reference' => $this->reference,
+            'property_code' => $this->propertyCode,
         ];
     }
 

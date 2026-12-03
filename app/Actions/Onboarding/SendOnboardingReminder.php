@@ -49,7 +49,7 @@ class SendOnboardingReminder
                 return false;
             }
 
-            if ($this->preferences->channelsFor($owner, NotificationType::OnboardingReminder) === []) {
+            if ($this->preferences->channelsFor($owner, NotificationType::OnboardingReminder, $property) === []) {
                 return false;
             }
 

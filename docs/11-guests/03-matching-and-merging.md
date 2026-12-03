@@ -47,6 +47,7 @@ The forms use `POST guests/matches` (`guests.matches`, `guests.view`, JSON). It 
 - One `guest.merged` entry is logged on A: the merged guest's id, the counts moved, the field names filled, and whether VIP and blacklist moved. No personal values are logged.
 - `EnsureGuestIsNotMerged` is on the guest routes. A GET to a merged guest's page redirects to the guest it was merged into, with a toast. Any other request to a merged guest returns 404.
 - **Reservations are re-pointed.** `MergeGuests` calls `RepointGuestReservations` (module 12) inside its transaction. B's `reservations.booker_guest_id` and B's `unit_guests` rows move to A. When A and B are both occupants of one unit, B's row is removed, and A's row becomes primary if B's was. The log entry adds `reservations_moved`, `unit_guests_moved` and `unit_guest_duplicates_removed`.
+- **Chat contacts are re-pointed.** `MergeGuests` calls `RepointGuestAiContacts` (module 35) inside its transaction. Contacts linked to B move to A. See [Linking](../35-ai-assistant/06-contacts.md#linking).
 - **Folios are not moved yet.** The folio tables arrive with module 13, which adds its own re-pointing (payer) by calling its own Action. Modules never reach into each other's models.
 
 ## Routes

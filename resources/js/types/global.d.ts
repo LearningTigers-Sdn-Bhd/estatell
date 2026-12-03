@@ -38,6 +38,8 @@ declare module '@inertiajs/core' {
             navigation: App.Data.Navigation.StaffNavigationData | null;
             channelRemovals: App.Data.Channels.ChannelRemovalData[];
             commandShortcuts: App.Data.Navigation.NavItemData[];
+            /** Whether the navbar shows the Chat handovers button (property pages with the AI assistant and `front-desk.view`). */
+            showChatHandovers: boolean;
             sidebarOpen: boolean;
             onboarding?: App.Data.Onboarding.OnboardingProgressData | null;
             csrfToken: string;

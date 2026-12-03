@@ -123,7 +123,7 @@ To verify against a staging account: that `GET accounts` is not paged for a comp
 
 ## Actions and Jobs
 
-- `PushDailyJournal` (Action): returns null when there is no enabled connection, the feature is off or the date is not Closed. Takes a cache lock per sync row, so two pushes never send the same date. An expected failure is saved on the row as Failed. An unexpected error throws and the job retries.
+- `PushDailyJournal` (Action): returns null when there is no enabled connection, the feature is off or the date is not Closed. Takes a cache lock per sync row, so two pushes never send the same date. An expected failure is saved on the row as Failed, and the first failure of a date sends staff with `settings.manage` an in-app notification (a retry that fails again does not). An unexpected error throws and the job retries.
 - `PushDailyJournalJob`: unique by property and date, three tries.
 - `RunNightAudit` queues the job when the audit completes and the property has an enabled connection. An error in the push never changes the audit.
 - `SaveAccountingConnection`, `SaveAccountMappings`, `TestAccountingConnection`: the Settings page. Each saves an activity log entry.

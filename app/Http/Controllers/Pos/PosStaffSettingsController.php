@@ -45,7 +45,7 @@ class PosStaffSettingsController extends Controller
     private function page(Property $property, string $tab): Response
     {
         $pins = PosStaffPin::query()->where('property_id', $property->id)->get()->keyBy('user_id');
-        $staff = User::query()->where('property_id', $property->id)->whereNull('deactivated_at')->orderBy('name')->get(['id', 'name']);
+        $staff = User::query()->activeMemberOf($property)->orderBy('name')->get(['id', 'name']);
         $devices = PosTerminalDevice::query()->where('property_id', $property->id);
 
         return Inertia::render('settings/pos/staff-pins', [

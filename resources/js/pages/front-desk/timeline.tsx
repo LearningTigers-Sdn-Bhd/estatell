@@ -198,6 +198,14 @@ export default function Timeline({
                                     onLayoutChange={(layout) =>
                                         updatePreferences({ layout })
                                     }
+                                    occupancyPosition={
+                                        preferences.occupancyPosition
+                                    }
+                                    onOccupancyPositionChange={(
+                                        occupancyPosition,
+                                    ) =>
+                                        updatePreferences({ occupancyPosition })
+                                    }
                                     showRoomStatus={preferences.showRoomStatus}
                                     onShowRoomStatusChange={(showRoomStatus) =>
                                         updatePreferences({ showRoomStatus })
@@ -275,6 +283,7 @@ export default function Timeline({
                             filters={filters}
                             showRates={preferences.showRates}
                             cellValue={preferences.cellValue}
+                            occupancyPosition={preferences.occupancyPosition}
                             density={
                                 preferences.layout === 'compact'
                                     ? 'oneLine'

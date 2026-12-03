@@ -71,6 +71,8 @@ abstract class BrowserTestCase extends TestCase
      */
     public const int FRAME_MARGIN = 64;
 
+    protected bool $fakesVite = false;
+
     /**
      * Seeded by RefreshDatabase on its one `migrate:fresh` per process.
      *

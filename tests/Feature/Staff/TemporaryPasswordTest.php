@@ -156,7 +156,7 @@ test('reset skips yourself, owners and deactivated staff', function () {
 
     $this->actingAs($manager)
         ->post(route('settings.staff.temp-passwords.reset', $property->code), ['user_ids' => [$manager->id, $owner->id, $deactivated->id]])
-        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'No temp password was reset. Owners, deactivated staff and your own account are skipped.']);
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'No temp password was reset. Owners, deactivated staff, staff who work at another property and your own account are skipped.']);
 
     expect(Activity::query()->count())->toBe(0)
         ->and($owner->refresh()->must_change_password)->toBeFalse();

@@ -29,7 +29,7 @@ class StaffController extends Controller
         $viewer = $request->user();
 
         return $this->renderTab($request, $property, $assignableRoles, 'active', [
-            'staff' => $property->users()->wherePivotNull('deactivated_at')->with('roles', 'property')->orderBy('name')->get()
+            'staff' => $property->users()->wherePivotNull('deactivated_at')->with('roles', 'property', 'memberships')->orderBy('name')->get()
                 ->map(fn (User $user): StaffMemberData => StaffMemberData::fromModel($user, $viewer, $property->id)),
         ]);
     }
@@ -42,7 +42,7 @@ class StaffController extends Controller
         $viewer = $request->user();
 
         return $this->renderTab($request, $property, $assignableRoles, 'deactivated', [
-            'staff' => $property->users()->wherePivotNotNull('deactivated_at')->with('roles', 'property')->orderByPivot('deactivated_at', 'desc')->get()
+            'staff' => $property->users()->wherePivotNotNull('deactivated_at')->with('roles', 'property', 'memberships')->orderByPivot('deactivated_at', 'desc')->get()
                 ->map(fn (User $user): StaffMemberData => StaffMemberData::fromModel($user, $viewer, $property->id)),
         ]);
     }

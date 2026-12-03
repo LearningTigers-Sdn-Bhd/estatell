@@ -29,7 +29,7 @@ class VerifyPosApproval
             return PosPinResult::refused(PosPinOutcome::SelfApprovalNotAllowed);
         }
 
-        $approver = User::query()->where('property_id', $property->id)->find($approverId);
+        $approver = User::query()->activeMemberOf($property)->find($approverId);
 
         if ($approver === null) {
             return PosPinResult::refused(PosPinOutcome::InvalidPin);
@@ -41,7 +41,7 @@ class VerifyPosApproval
             return $result;
         }
 
-        if (! $this->policy->withTeam($approver, fn (): bool => $approver->checkPermissionTo($permission->value))) {
+        if (! $this->policy->withTeam($approver, $property->id, fn (): bool => $approver->checkPermissionTo($permission->value))) {
             return PosPinResult::refused(PosPinOutcome::ApproverLacksPermission);
         }
 

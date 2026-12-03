@@ -14,6 +14,7 @@ use App\Services\Catalogues\CalculatedTax;
 use App\Services\Catalogues\TaxCalculationResult;
 use App\Services\Folio\FolioPostability;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Staff\StaffProperties;
 use Brick\Money\Money;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,7 @@ class PostPrecalculatedCharge
         private FolioPostability $folioPostability,
         private PostFolioCharge $postFolioCharge,
         private CloseSettledUnitFolio $closeSettledUnitFolio,
+        private StaffProperties $staffProperties,
     ) {}
 
     /**
@@ -61,7 +63,7 @@ class PostPrecalculatedCharge
             $postable = $locked->status === UnitStatus::CheckedIn
                 || ($locked->status === UnitStatus::CheckedOut && $locked->departure_date->toDateString() === $businessDate->toDateString());
 
-            if (($actor !== null && $locked->property_id !== $actor->property_id && ! $actor->is_admin) || ! $postable) {
+            if (($actor !== null && ! $this->staffProperties->mayWorkAt($actor, $locked->property_id)) || ! $postable) {
                 return PostingResult::refused(PostingResult::REFUSAL_UNIT_NOT_POSTABLE);
             }
 
