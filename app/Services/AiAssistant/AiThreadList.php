@@ -97,7 +97,7 @@ class AiThreadList
     /**
      * The start of a property day, in the app time zone the timestamps use. A date that does not parse is today.
      */
-    private function dayStart(Property $property, string $date): CarbonImmutable
+    public function dayStart(Property $property, string $date): CarbonImmutable
     {
         $timeZone = $property->loadMissing('settings')->settings->time_zone ?? config('app.timezone');
 

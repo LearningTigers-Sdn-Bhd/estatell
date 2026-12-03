@@ -1,6 +1,6 @@
 # Chat contacts
 
-> **Planned** on 2026-12-03. The build items are in [checklist.md](../checklist.md#35-ai-assistant).
+> **Planned** on 2026-12-03. The data and the Contacts tab are built. The contact page and linking are not. The build items are in [checklist.md](../checklist.md#35-ai-assistant).
 
 ## Purpose
 
@@ -45,8 +45,8 @@ A third tab in the [Chat handovers inbox](03-places-and-routes.md#chat-handovers
 ```
 
 - ✓ marks a contact linked to a guest. Its name is the guest's name.
-- Filters: channel and a date range on the last message. Search matches the name, or the phone by its digits.
-- Last message first, 25 a page. A row opens the contact page.
+- Filters: channel and a date range on the last message. Search matches the shown name, or the phone by its digits (at least 3, part of the number is enough, and a leading 0 is ignored). The phone is encrypted, so `AiContactList` decrypts the property's contact phones and compares them in PHP.
+- Last message first, 25 a page. A row opens the contact page (it comes with that page).
 
 ## Contact page
 

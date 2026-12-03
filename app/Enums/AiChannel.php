@@ -23,4 +23,12 @@ enum AiChannel: string
             self::Other => __('Other'),
         };
     }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    public static function options(): array
+    {
+        return array_map(fn (self $channel): array => ['value' => $channel->value, 'label' => $channel->label()], self::cases());
+    }
 }

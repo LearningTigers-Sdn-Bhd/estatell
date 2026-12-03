@@ -92,6 +92,16 @@ lastUsedAt: string | null,
 revokedAt: string | null,
 canRevoke: boolean,
 };
+export type AiContactRowData = {
+id: number,
+name: string | null,
+isLinked: boolean,
+phone: string | null,
+channelLabel: string,
+threads: number,
+handovers: number,
+lastSeenAt: string,
+};
 export type AiGeneralSettingsData = {
 hasKey: boolean,
 capUsd: string | null,

@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $user_id The staff member of a Staff thread.
  * @property int|null $ai_connection_id The chat API connection the latest message came through.
  * @property string|null $external_ref_hash HMAC of the property, channel and the channel's chat id. Never the chat id.
+ * @property int|null $ai_contact_id The contact of a chat API thread.
  * @property AiChannel|null $channel
  * @property string|null $guest_name The name n8n sent. Cleared by the 90-day text purge.
  * @property string|null $guest_phone The WhatsApp number (`+60123456789`), encrypted. Cleared by the 90-day text purge.
@@ -39,7 +40,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'place', 'status', 'agent_conversation_id', 'reservation_unit_id', 'user_id', 'ai_connection_id', 'external_ref_hash', 'channel', 'guest_name', 'guest_phone', 'language', 'escalated_at', 'handover_summary', 'resolved_at', 'resolved_by_user_id', 'last_message_at'])]
+#[Fillable(['property_id', 'place', 'status', 'agent_conversation_id', 'reservation_unit_id', 'user_id', 'ai_connection_id', 'external_ref_hash', 'ai_contact_id', 'channel', 'guest_name', 'guest_phone', 'language', 'escalated_at', 'handover_summary', 'resolved_at', 'resolved_by_user_id', 'last_message_at'])]
 class AiThread extends Model
 {
     /** @use HasFactory<AiThreadFactory> */
@@ -83,6 +84,14 @@ class AiThread extends Model
     public function aiConnection(): BelongsTo
     {
         return $this->belongsTo(AiConnection::class);
+    }
+
+    /**
+     * @return BelongsTo<AiContact, $this>
+     */
+    public function aiContact(): BelongsTo
+    {
+        return $this->belongsTo(AiContact::class);
     }
 
     /**
