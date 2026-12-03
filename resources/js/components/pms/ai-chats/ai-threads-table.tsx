@@ -1,8 +1,11 @@
-import { Bot } from 'lucide-react';
+import { Bot, Copy } from 'lucide-react';
+import { useMemo } from 'react';
+import type { MouseEvent } from 'react';
 import { DataTable, dataTableColumns } from '@/components/pms/data-table';
 import { EmptyState } from '@/components/pms/empty-state';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
+import { toast } from '@/components/ui/toast';
 
 export type AiThreadRow = App.Data.AiAssistant.AiThreadRowData;
 
@@ -35,30 +38,83 @@ export function guestLabel(row: AiThreadRow): string {
         : row.guestName;
 }
 
+type Layout = App.Data.Reports.ReportLayoutData;
+
 const column = dataTableColumns<AiThreadRow>();
 
-const columns = [
+/** Shows the first 8 characters of the thread id, with a button that copies the whole id. */
+function ThreadIdCell({ id }: { id: string }) {
+    const copy = async (event: MouseEvent) => {
+        event.stopPropagation();
+        await navigator.clipboard.writeText(id);
+        toast.add({ title: 'Thread ID copied.', type: 'success' });
+    };
+
+    return (
+        <span className="flex items-center gap-1">
+            <span className="font-mono text-xs">{id.slice(0, 8)}</span>
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Copy thread ID"
+                onClick={copy}
+            >
+                <Copy />
+            </Button>
+        </span>
+    );
+}
+
+/** Every column, its id being the layout key. */
+const allColumns = [
     column.accessor('lastMessageAt', {
+        id: 'last_message',
         header: 'Last message',
         enableSorting: false,
         cell: (info) => (
             <span className="tabular-nums">{timeAgo(info.getValue())}</span>
         ),
     }),
-    column.accessor('placeLabel', {
-        header: 'Place',
+    column.accessor('id', {
+        id: 'thread_id',
+        header: 'Thread ID',
         enableSorting: false,
+        cell: (info) => <ThreadIdCell id={info.getValue()} />,
     }),
     column.display({
         id: 'guest',
         header: 'Guest',
         cell: (info) => (
             <span className="block max-w-56 truncate">
-                {guestLabel(info.row.original)}
+                {info.row.original.guestName ??
+                    (info.row.original.place === 'api'
+                        ? 'Guest'
+                        : 'Lobby guest')}
             </span>
         ),
     }),
+    column.accessor('guestPhone', {
+        id: 'whatsapp',
+        header: 'WhatsApp',
+        enableSorting: false,
+        cell: (info) => (
+            <span className="tabular-nums">{info.getValue() ?? '–'}</span>
+        ),
+    }),
+    column.accessor('placeLabel', {
+        id: 'place',
+        header: 'Place',
+        enableSorting: false,
+    }),
+    column.accessor('roomNumber', {
+        id: 'room',
+        header: 'Room',
+        enableSorting: false,
+        cell: (info) => info.getValue() ?? '–',
+    }),
     column.accessor('preview', {
+        id: 'summary',
         header: 'Summary',
         enableSorting: false,
         cell: (info) => (
@@ -74,37 +130,69 @@ const columns = [
         ),
     }),
     column.accessor('status', {
+        id: 'status',
         header: 'Status',
         enableSorting: false,
         cell: (info) => <StatusBadge status={info.getValue()} />,
     }),
     column.accessor('turns', {
+        id: 'turns',
         header: 'Turns',
         enableSorting: false,
         cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
     }),
+    column.accessor('escalatedAt', {
+        id: 'handed_over',
+        header: 'Handed over',
+        enableSorting: false,
+        cell: (info) => {
+            const at = info.getValue();
+
+            return (
+                <span className="tabular-nums">{at ? timeAgo(at) : '–'}</span>
+            );
+        },
+    }),
 ];
+
+const columnsByKey = new Map(allColumns.map((one) => [one.id, one]));
+
+/** The visible columns in the layout order. Guest always shows. */
+function layoutColumns(layout: Layout) {
+    return layout.columns
+        .filter((one) => one.visible || one.key === 'guest')
+        .flatMap((one) => columnsByKey.get(one.key) ?? []);
+}
 
 /**
  * A server-paginated list of AI chats. A row opens the chat Sheet.
  */
 export function AiThreadsTable({
     threads,
+    layout,
     handedOver,
     hasFilters,
     onClearFilters,
     onOpen,
 }: {
     threads: Illuminate.LengthAwarePaginator<number, AiThreadRow>;
+    /** The column layout, or the draft while the Layout Sheet is open. */
+    layout: Layout;
     /** The Handed over tab, for its empty text. */
     handedOver: boolean;
     hasFilters: boolean;
     onClearFilters: () => void;
     onOpen: (row: AiThreadRow) => void;
 }) {
+    const columns = useMemo(() => layoutColumns(layout), [layout]);
+    const columnAlign = Object.fromEntries(
+        layout.columns.map((one) => [one.key, one.align]),
+    );
+
     return (
         <DataTable
             columns={columns}
+            columnAlign={columnAlign}
             data={threads.data}
             getRowId={(row) => row.id}
             sort=""

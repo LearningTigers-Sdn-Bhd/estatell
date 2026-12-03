@@ -9,11 +9,13 @@ use App\Data\AiAssistant\AiThreadRowData;
 use App\Enums\AiPlace;
 use App\Enums\AiThreadStatus;
 use App\Enums\PermissionEnum;
+use App\Enums\ReportKey;
 use App\Http\Controllers\Controller;
 use App\Models\AiThread;
 use App\Models\Property;
 use App\Services\AiAssistant\AiThreadList;
 use App\Services\AiAssistant\AiThreads;
+use App\Services\Reports\ReportLayoutResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +30,8 @@ use Spatie\LaravelData\PaginatedDataCollection;
  */
 class AiChatsController extends Controller
 {
+    public function __construct(private readonly ReportLayoutResolver $layouts) {}
+
     public function index(Request $request, Property $property, AiThreadList $list, AiThreads $threads): Response
     {
         return $this->page($request, $property, 'handed-over', $list->handedOver($property, $this->filters($request)), $list, $threads);
@@ -82,6 +86,8 @@ class AiChatsController extends Controller
             'places' => AiPlace::guestOptions(),
             'handedOverCount' => $list->handedOverCount($property),
             'selectedThread' => $this->selectedThread($request, $property, $list, $messages),
+            'layout' => $this->layouts->resolve($property, ReportKey::AiChats),
+            'canEditLayout' => $request->user()->can(PermissionEnum::SettingsManage->value) && $request->user()->can(PermissionEnum::ReportsView->value),
         ]);
     }
 
