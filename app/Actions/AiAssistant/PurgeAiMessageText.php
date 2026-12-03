@@ -3,11 +3,12 @@
 namespace App\Actions\AiAssistant;
 
 use App\Models\AiThread;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Delete AI chat message text older than 90 days, the handover summaries written that long ago, and the
- * chat API guest names of threads quiet that long. The usage log
+ * chat API guest names and phones of threads quiet that long. The usage log
  * (`ai_turns`, `ai_turn_tools`) keeps no text, so it stays. Returns how many messages were deleted. Running it again
  * finds nothing more. See docs/35-ai-assistant/01-overview.md#personal-data.
  */
@@ -26,9 +27,9 @@ class PurgeAiMessageText
                 ->update(['handover_summary' => null]);
 
             AiThread::query()
-                ->whereNotNull('guest_name')
+                ->where(fn (Builder $query) => $query->whereNotNull('guest_name')->orWhereNotNull('guest_phone'))
                 ->where('last_message_at', '<=', $cutoff)
-                ->update(['guest_name' => null]);
+                ->update(['guest_name' => null, 'guest_phone' => null]);
 
             return DB::table((string) config('ai.conversations.tables.messages', 'agent_conversation_messages'))
                 ->where('created_at', '<=', $cutoff)

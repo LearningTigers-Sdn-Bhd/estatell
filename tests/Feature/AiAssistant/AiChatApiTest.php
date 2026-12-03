@@ -84,6 +84,34 @@ test('a message starts a chat API thread, answers in JSON and logs the turn', fu
     PropertyAssistant::assertPrompted('When is breakfast?');
 });
 
+test('a WhatsApp chat id that is a phone number is kept as the guest phone, encrypted', function (string $channel, string $chatId, ?string $phone) {
+    chatApiSetup();
+    PropertyAssistant::fake(['Hello.']);
+
+    chatApiMessage(['channel' => $channel, 'thread' => $chatId])->assertOk();
+
+    $thread = AiThread::query()->sole();
+    expect($thread->guest_phone)->toBe($phone)
+        ->and((string) DB::table('ai_threads')->value('guest_phone'))->not->toContain('123456789');
+})->with([
+    'digits' => ['whatsapp', '60123456789', '+60123456789'],
+    'with plus' => ['whatsapp', '+60123456789', '+60123456789'],
+    'with @c.us' => ['whatsapp', '60123456789@c.us', '+60123456789'],
+    'too short' => ['whatsapp', '6012345', null],
+    'not a number' => ['whatsapp', 'abc-60123456789', null],
+    'another channel' => ['telegram', '60123456789', null],
+]);
+
+test('a later message in the same chat keeps the guest phone', function () {
+    chatApiSetup();
+    PropertyAssistant::fake(['One.', 'Two.']);
+
+    chatApiMessage(['thread' => '60123456789'])->assertOk();
+    chatApiMessage(['thread' => '60123456789'])->assertOk();
+
+    expect(AiThread::query()->sole()->guest_phone)->toBe('+60123456789');
+});
+
 test('the same chat id continues the thread within 24 hours, even through a new connection', function () {
     ['property' => $property] = chatApiSetup();
     PropertyAssistant::fake(['One.', 'Two.']);

@@ -41,7 +41,7 @@ ai_contacts      id, property_id, channel (AiChannel), external_ref_hash,
 - `cost_micros` is the provider's price in millionths of a US dollar, from the tokens and the model's price in `config/ai-pricing.php`. OpenAI bills in dollars, so the log does too. It is an estimate of the hotel's OpenAI bill; the bill itself is the exact amount.
 - `reservation_id` is filled when a [quote](03-places-and-routes.md#quote-links) from that turn becomes a booking. The outcome then moves to Booked.
 - The turn row is written by `RecordAiTurn` (an Action), called from the stream's `then()` in `ReplyInAiThread` once the reply ends. The outcome is Failed when a tool failed, Escalated when `HandOver` ran, QuoteSent when `SendQuoteLink` ran, otherwise Answered. A stream that fails (the provider is down, or the account has no credit) is logged from the stream's `catch()` as Failed with no tokens, and the error is reported to the Laravel log. The guest sees "We could not send that." When OpenAI refused the hotel's key, the key status also becomes Failing (see [API key](01-overview.md#api-key)).
-- `guest_phone` and `ai_contact_id` are planned (2026-12-03). See [Threads](03-places-and-routes.md#threads) and [Chat contacts](06-contacts.md), which also owns `ai_contacts`.
+- `guest_phone` (encrypted) came on 2026-12-03: see [Threads](03-places-and-routes.md#threads). `ai_contact_id` and `ai_contacts` are planned: see [Chat contacts](06-contacts.md).
 - Message text lives in the SDK's conversation tables and is deleted after 90 days. The same purge sets `ai_threads.handover_summary`, `guest_name` and `guest_phone` to null, and `ai_contacts.name` and `phone` for a contact with no message in 90 days. `ai_turns` and `ai_turn_tools` keep no text, so they stay.
 
 ## Monthly cap
@@ -71,7 +71,7 @@ The tab shows counts only, never message text.
 
 ## Purge
 
-`PurgeAiMessageText` runs daily at 03:35. It deletes SDK messages (`agent_conversation_messages`) older than 90 days, and sets `ai_threads.handover_summary` to null where the handover was more than 90 days ago. The usage log stays.
+`PurgeAiMessageText` runs daily at 03:35. It deletes SDK messages (`agent_conversation_messages`) older than 90 days, and sets `ai_threads.handover_summary` to null where the handover was more than 90 days ago, and `guest_name` and `guest_phone` where the last message was. The usage log stays.
 
 ## Questions it answers
 
