@@ -1,6 +1,6 @@
 import { ChevronDown, Link2, Pencil } from 'lucide-react';
-import { cloneElement } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import { cloneElement, useRef, useState } from 'react';
+import type { PointerEvent, ReactElement, ReactNode } from 'react';
 import {
     HoverCard,
     HoverCardContent,
@@ -192,6 +192,10 @@ export function NightlyRateCell({
  * plan is marked, a night with no price shows a dash and a stop sell night is struck through. With `onEdit`, the price
  * is a button that opens its edit sheet, with a pencil on hover. With `onEditPlan`, each plan in the card is a button
  * too, and a derived plan shows a link icon: its price follows another plan.
+ *
+ * With `pick`, a mouse press on the price starts a pick of nights along the row and holds the pointer, so the drag
+ * keeps reporting here, and the release ends it: the pick opens the sheet, so the click after it does nothing. A
+ * keyboard Enter, a touch or a pen tap still opens one night with `onEdit`. The card stays closed during a pick.
  */
 export function NightlyRateHoverCard({
     roomTypeName,
@@ -201,6 +205,7 @@ export function NightlyRateHoverCard({
     currency,
     onEdit,
     onEditPlan,
+    pick,
     children,
 }: {
     roomTypeName: string;
@@ -212,12 +217,29 @@ export function NightlyRateHoverCard({
     onEdit?: () => void;
     /** Opens the edit sheet of one plan's price, from its row in the card. Left out when prices cannot be edited. */
     onEditPlan?: (ratePlanId: number) => void;
+    /** A pick of nights by dragging along the row. Left out when prices cannot be edited. */
+    pick?: {
+        /** A pick is going on, here or in another cell of the row. */
+        active: boolean;
+        onPress: (event: PointerEvent<HTMLButtonElement>) => void;
+        onMove: (event: PointerEvent<HTMLButtonElement>) => void;
+        onRelease: (event: PointerEvent<HTMLButtonElement>) => void;
+        onCancel: () => void;
+    };
     children: ReactNode;
 }) {
+    const pressedByMouse = useRef(false);
+    const [open, setOpen] = useState(false);
+    const picking = pick?.active ?? false;
+
     return (
         // A new card when the trigger turns into a button or back: Base UI keeps the trigger element it first saw, so
         // swapping it in place (Edit rates turned on or off) leaves the card with no hover.
-        <HoverCard key={onEdit ? 'edit' : 'view'}>
+        <HoverCard
+            key={onEdit ? 'edit' : 'view'}
+            open={open && !picking}
+            onOpenChange={(next) => setOpen(next && !picking)}
+        >
             <HoverCardTrigger
                 delay={200}
                 render={
@@ -225,8 +247,43 @@ export function NightlyRateHoverCard({
                         <button
                             type="button"
                             aria-label={`Edit the rate of ${roomTypeName} on ${dayLabel(date)}`}
-                            className="group/rate relative h-full w-full cursor-pointer outline-none hover:bg-grid-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
-                            onClick={onEdit}
+                            className="group/rate relative h-full w-full cursor-pointer outline-none select-none hover:bg-grid-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                            onPointerDown={(event) => {
+                                if (
+                                    !pick ||
+                                    event.pointerType !== 'mouse' ||
+                                    event.button !== 0
+                                ) {
+                                    return;
+                                }
+
+                                event.preventDefault();
+                                event.currentTarget.setPointerCapture(
+                                    event.pointerId,
+                                );
+                                pressedByMouse.current = true;
+                                setOpen(false);
+                                pick.onPress(event);
+                            }}
+                            onPointerMove={(event) =>
+                                pressedByMouse.current && pick?.onMove(event)
+                            }
+                            onPointerUp={(event) =>
+                                pressedByMouse.current && pick?.onRelease(event)
+                            }
+                            onPointerCancel={() => {
+                                pressedByMouse.current = false;
+                                pick?.onCancel();
+                            }}
+                            onClick={() => {
+                                if (pressedByMouse.current) {
+                                    pressedByMouse.current = false;
+
+                                    return;
+                                }
+
+                                onEdit();
+                            }}
                         />
                     ) : (
                         <div className="h-full w-full cursor-default" />

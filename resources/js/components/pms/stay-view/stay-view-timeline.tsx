@@ -4,6 +4,7 @@ import type { PointerEvent, ReactNode, Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
+import { cn } from '@/lib/utils';
 import { cellActions, takenNights } from './bookable-cell';
 import type { CellAction } from './bookable-cell';
 import { BlockBar } from './block-bar';
@@ -69,6 +70,8 @@ import {
     RoomLabel,
 } from './room-row';
 import { PickCell } from './pick-cell';
+import { inSpan, ratePickSpan } from './rate-pick';
+import type { RatePickSpan } from './rate-pick';
 import { dayAfter, dayLabel, placeLabel } from './stay-places';
 import type { OccupancyPosition, TimelineLayout } from './row-label';
 import { StayBar } from './stay-bar';
@@ -210,11 +213,15 @@ export function StayViewTimeline({
     canBlockRooms: boolean;
     onOpenStay: (unitId: number) => void;
     onBlockRoom: (cell: BlockCell) => void;
-    /** Opens the edit sheet of a price in the rate row. Left out when prices cannot be edited. */
-    onEditRate?: (night: {
+    /**
+     * Opens the rate sheet of a room type on the nights picked in the rate row, from `from` to `to` (both included),
+     * starting with one plan. Left out when prices cannot be edited.
+     */
+    onEditRate?: (range: {
         ratePlanId: number;
         roomTypeId: number;
-        date: string;
+        from: string;
+        to: string;
     }) => void;
     /** Picks the rate plan the prices come from, from the menu in the date header's corner. */
     onRatePlanChange?: (ratePlanId: number) => void;
@@ -642,43 +649,168 @@ export function StayViewTimeline({
     const planName =
         planChoices(rates).find((plan) => plan.id === choice.ratePlanId)
             ?.name ?? null;
+    /** A drag along one room type's rate row: the pressed column, the left of its cell, and the nights so far. */
+    const [ratePick, setRatePick] = useState<{
+        roomTypeId: number;
+        ratePlanId: number;
+        start: number;
+        left: number;
+        span: RatePickSpan;
+    } | null>(null);
+
+    // Esc drops a rate pick in progress.
+    useEffect(() => {
+        if (ratePick === null) {
+            return;
+        }
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setRatePick(null);
+            }
+        };
+
+        document.addEventListener('keydown', onKeyDown);
+
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [ratePick]);
+
     const priceCell = (
         roomTypeId: number,
         roomTypeName: string,
         date: string,
-    ) => (
-        <NightlyRateHoverCard
-            roomTypeName={roomTypeName}
-            date={date}
-            plans={plansOnDate(rates, roomTypeId, date)}
-            chosenPlanId={choice.ratePlanId}
-            currency={currency}
-            onEdit={
-                // Only a room type the plan sells has a price to set.
-                onEditRate &&
-                choice.ratePlanId !== null &&
-                pricesByType.has(roomTypeId)
-                    ? () =>
-                          onEditRate({
-                              ratePlanId: choice.ratePlanId as number,
-                              roomTypeId,
-                              date,
-                          })
-                    : undefined
-            }
-            onEditPlan={
-                onEditRate
-                    ? (ratePlanId) =>
-                          onEditRate({ ratePlanId, roomTypeId, date })
-                    : undefined
-            }
-        >
-            <NightlyRateCell
-                day={pricesByType.get(roomTypeId)?.get(date)}
-                currency={currency}
-            />
-        </NightlyRateHoverCard>
-    );
+    ) => {
+        // Only a room type the plan sells has a price to set, and a past night sells nothing.
+        const editable =
+            onEditRate !== undefined &&
+            choice.ratePlanId !== null &&
+            pricesByType.has(roomTypeId) &&
+            date >= window.today;
+        const span = ratePick?.roomTypeId === roomTypeId ? ratePick.span : null;
+        const picked = inSpan(span, date);
+        /** The nights from the pressed column to the one under the pointer. */
+        const spanAt = (event: PointerEvent<HTMLButtonElement>) =>
+            ratePick === null
+                ? null
+                : ratePickSpan(
+                      dates,
+                      ratePick.start,
+                      ratePick.start +
+                          Math.floor(
+                              (event.clientX - ratePick.left) / COLUMN_WIDTH,
+                          ),
+                      window.today,
+                  );
+
+        return (
+            <div className="relative h-full">
+                <NightlyRateHoverCard
+                    roomTypeName={roomTypeName}
+                    date={date}
+                    plans={plansOnDate(rates, roomTypeId, date)}
+                    chosenPlanId={choice.ratePlanId}
+                    currency={currency}
+                    onEdit={
+                        editable
+                            ? () =>
+                                  onEditRate({
+                                      ratePlanId: choice.ratePlanId as number,
+                                      roomTypeId,
+                                      from: date,
+                                      to: date,
+                                  })
+                            : undefined
+                    }
+                    onEditPlan={
+                        onEditRate && date >= window.today
+                            ? (ratePlanId) =>
+                                  onEditRate({
+                                      ratePlanId,
+                                      roomTypeId,
+                                      from: date,
+                                      to: date,
+                                  })
+                            : undefined
+                    }
+                    pick={
+                        editable
+                            ? {
+                                  active: ratePick !== null,
+                                  onPress: (event) => {
+                                      const start = dates.indexOf(date);
+                                      const first = ratePickSpan(
+                                          dates,
+                                          start,
+                                          start,
+                                          window.today,
+                                      );
+
+                                      if (first) {
+                                          setRatePick({
+                                              roomTypeId,
+                                              ratePlanId:
+                                                  choice.ratePlanId as number,
+                                              start,
+                                              left: event.currentTarget.getBoundingClientRect()
+                                                  .left,
+                                              span: first,
+                                          });
+                                      }
+                                  },
+                                  onMove: (event) => {
+                                      const next = spanAt(event);
+
+                                      if (
+                                          ratePick !== null &&
+                                          next &&
+                                          (next.from !== ratePick.span.from ||
+                                              next.to !== ratePick.span.to)
+                                      ) {
+                                          setRatePick({
+                                              ...ratePick,
+                                              span: next,
+                                          });
+                                      }
+                                  },
+                                  // The span is read from the release itself: the last move may not have rendered yet.
+                                  onRelease: (event) => {
+                                      const span = spanAt(event);
+
+                                      if (ratePick !== null && span) {
+                                          onEditRate({
+                                              ratePlanId: ratePick.ratePlanId,
+                                              roomTypeId: ratePick.roomTypeId,
+                                              ...span,
+                                          });
+                                      }
+
+                                      setRatePick(null);
+                                  },
+                                  onCancel: () => setRatePick(null),
+                              }
+                            : undefined
+                    }
+                >
+                    <NightlyRateCell
+                        day={pricesByType.get(roomTypeId)?.get(date)}
+                        currency={currency}
+                    />
+                </NightlyRateHoverCard>
+                {picked && span && (
+                    <div
+                        aria-hidden
+                        className={cn(
+                            'pointer-events-none absolute inset-x-0 inset-y-0.5 border-y-2 border-dashed border-ring bg-ring/10',
+                            date === span.from &&
+                                'left-0.5 rounded-l-sm border-l-2',
+                            date === span.to &&
+                                'right-0.5 rounded-r-sm border-r-2',
+                        )}
+                    />
+                )}
+            </div>
+        );
+    };
     const timelineDrag = useTimelineDrag({
         enabled: canManageReservations,
         canOverrideRestrictions,

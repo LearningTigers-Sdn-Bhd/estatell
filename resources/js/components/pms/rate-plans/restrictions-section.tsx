@@ -122,9 +122,12 @@ export function RestrictionsSection({
     onChange,
     errors,
     stopSellOnly = false,
+    gridClassName = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3',
 }: {
     /** A Day use plan has no nights, so only Stop sell applies. */
     stopSellOnly?: boolean;
+    /** The grid of the fields. A narrow Sheet stacks them. */
+    gridClassName?: string;
     choices: RestrictionChoices;
     onChange: (choices: RestrictionChoices) => void;
     errors: Record<string, string | undefined>;
@@ -140,7 +143,7 @@ export function RestrictionsSection({
                 Only the restrictions you change are applied to every date in
                 the range. The rest keep what is saved.
             </FieldDescription>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={gridClassName}>
                 <FlagField
                     id="bulk-stop-sell"
                     label="Stop sell"

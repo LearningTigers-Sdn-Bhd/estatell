@@ -755,6 +755,29 @@ test('a bulk edit of several plans saves each over the whole range in one go', f
 
 test('a bulk edit of several plans saves nothing when one plan is refused', function () {
     [$owner, $property, $plan, $roomType] = calendarSetup();
+test('a bulk edit from the Timeline goes back to the Timeline', function () {
+    [$owner, $property, $plan, $roomType] = calendarSetup();
+    $timeline = route('front-desk.timeline', [$property->code, 'from' => '2026-10-05', 'to' => '2026-10-18']);
+
+    $this->actingAs($owner)
+        ->from($timeline)
+        ->put(route('rates.calendar.bulk.save', $property->code), [...bulkSaveMany([[$plan, $roomType, '210']], '2026-10-05', '2026-10-07'), 'back' => 'timeline'])
+        ->assertRedirect($timeline)
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Rates saved for 3 dates.']);
+
+    expect(Rate::query()->where('rate_plan_id', $plan->id)->pluck('amount')->all())->toBe(['210.00', '210.00', '210.00']);
+});
+
+test('a bulk edit refuses an unknown place to go back to', function () {
+    [$owner, $property, $plan, $roomType] = calendarSetup();
+
+    $this->actingAs($owner)
+        ->put(route('rates.calendar.bulk.save', $property->code), [...bulkSaveMany([[$plan, $roomType, '210']], '2026-10-05', '2026-10-07'), 'back' => 'https://example.com'])
+        ->assertSessionHasErrors('back');
+
+    expect(Rate::query()->where('rate_plan_id', $plan->id)->count())->toBe(0);
+});
+
     $derived = RatePlan::factory()->for($property)->create([
         'parent_rate_plan_id' => $plan->id, 'derivation' => RateDerivation::Percent, 'derivation_value' => '-10',
     ]);
