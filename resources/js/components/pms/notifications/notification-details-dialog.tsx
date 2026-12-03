@@ -32,8 +32,8 @@ export function NotificationDetailsDialog({
             onOpenChange={(open) => !open && onClose()}
         >
             {item && (
-                <DialogContent className="sm:max-w-lg">
-                    <DialogHeader>
+                <DialogContent className="flex min-h-64 flex-col sm:max-w-lg">
+                    <DialogHeader className="flex-1">
                         <div className="flex items-center gap-2 text-muted-foreground">
                             {item.featureIcon && (
                                 <NotificationIcon
