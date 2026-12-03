@@ -16,13 +16,25 @@ class OwnerStatementCalculator
 {
     public function __construct(private readonly CostAllocator $costAllocator = new CostAllocator) {}
 
-    public function statement(UnitOwnerScope $scope, CarbonImmutable $month): OwnerStatementFigures
+    /** What every owner of the property shares in the month. Pass it to `statement()` to read it once for many owners. */
+    public function context(int $propertyId, CarbonImmutable $month, ?OwnerRevenueBase $base = null): MonthContext
+    {
+        return $this->costAllocator->prepare($propertyId, $month->startOfMonth(), $base ?? $this->revenueBase($propertyId));
+    }
+
+    private function revenueBase(int $propertyId): OwnerRevenueBase
+    {
+        return PropertySetting::query()->where('property_id', $propertyId)->value('owner_revenue_base')
+            ?? OwnerRevenueBase::BeforeOta;
+    }
+
+    public function statement(UnitOwnerScope $scope, CarbonImmutable $month, ?MonthContext $context = null): OwnerStatementFigures
     {
         $month = $month->startOfMonth();
         $lastDay = $month->addMonth()->subDay();
         $propertyId = $scope->propertyId();
-        $base = PropertySetting::query()->where('property_id', $propertyId)->value('owner_revenue_base')
-            ?? OwnerRevenueBase::BeforeOta;
+        $context ??= $this->context($propertyId, $month);
+        $base = $context->base;
 
         $contracts = $scope->contracts();
         $windows = [];
@@ -40,7 +52,7 @@ class OwnerStatementCalculator
         }
 
         $booked = $windows === [] ? [] : $this->booked($scope, $month, $lastDay, $base, array_keys($windows));
-        $costsByOwnership = $this->costAllocator->allocate($propertyId, $month, $windows);
+        $costsByOwnership = $this->costAllocator->allocate($context, $windows);
         $lines = [];
         $totalRevenue = $totalCosts = $totalOwner = BigInteger::zero();
 
@@ -105,9 +117,11 @@ class OwnerStatementCalculator
     {
         $forecast = [];
         $firstMonth = $from->startOfMonth();
+        $base = $this->revenueBase($scope->propertyId());
 
         for ($offset = 0; $offset < $months; $offset++) {
-            $forecast[] = $this->statement($scope, $firstMonth->addMonths($offset));
+            $month = $firstMonth->addMonths($offset);
+            $forecast[] = $this->statement($scope, $month, $this->context($scope->propertyId(), $month, $base));
         }
 
         return $forecast;

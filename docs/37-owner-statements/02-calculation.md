@@ -1,6 +1,6 @@
 # Calculation
 
-The exact rules for one owner statement and the forecast. One class, `OwnerStatementCalculator` (`app/Services/OwnerStatements/`), applies them. The statement page, the issue Action, the PDF and the forecast all read its output. No other code does this arithmetic. Terms and decisions are in the [Overview](01-overview.md).
+The exact rules for one owner statement and the forecast. One class, `OwnerStatementCalculator` (`app/Services/OwnerStatements/`), applies them. The statement page, the issue Action, the PDF and the forecast all read its output. No other code does this arithmetic. For many owners at once, `context()` reads what they share in a month (the base, the costs, who carries them and the booked nights) one time, and `statement()` takes it as an optional third argument. The statement list passes one context to every owner, so each extra owner costs about four queries. Terms and decisions are in the [Overview](01-overview.md).
 
 ## What counts
 

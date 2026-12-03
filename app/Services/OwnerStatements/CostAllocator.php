@@ -4,6 +4,7 @@ namespace App\Services\OwnerStatements;
 
 use App\Enums\CostAllocation;
 use App\Enums\CostScope;
+use App\Enums\OwnerRevenueBase;
 use App\Enums\PropertyCostCategory;
 use App\Enums\SellUnit;
 use App\Models\PropertyCost;
@@ -17,19 +18,12 @@ use Illuminate\Support\Facades\DB;
 
 class CostAllocator
 {
-    /**
-     * @param  array<int, array{roomId: int, heldDays: int}>  $windows  Indexed by ownership ID.
-     * @return array<int, list<array{name: string, category: PropertyCostCategory, cents: BigInteger}>>
-     */
-    public function allocate(int $propertyId, CarbonImmutable $month, array $windows): array
+    /** Reads the costs of the month and who carries them: four queries, however many owners the property has. */
+    public function prepare(int $propertyId, CarbonImmutable $month, OwnerRevenueBase $base): MonthContext
     {
-        if ($windows === []) {
-            return [];
-        }
-
         $costs = PropertyCost::query()->where('property_id', $propertyId)->appliesToMonth($month)->orderBy('id')->get();
         if ($costs->isEmpty()) {
-            return [];
+            return new MonthContext($month, $base, $costs, [], []);
         }
 
         $rooms = Room::query()->where('property_id', $propertyId)
@@ -47,13 +41,30 @@ class CostAllocator
             ->map(fn ($rows) => array_fill_keys($rows->pluck('room_id')->all(), true))
             ->all();
 
+        $pools = [];
+        foreach ($costs as $cost) {
+            $pools[$cost->id] = $cost->scope === CostScope::AllUnits ? $activePool : ($chosenPools[$cost->id] ?? []);
+        }
+
         $nightsByRoom = $costs->contains('allocation', CostAllocation::ByNights)
             ? $this->nightsByRoom($propertyId, $month)
             : [];
+
+        return new MonthContext($month, $base, $costs, $pools, $nightsByRoom);
+    }
+
+    /**
+     * @param  array<int, array{roomId: int, heldDays: int}>  $windows  Indexed by ownership ID.
+     * @return array<int, list<array{name: string, category: PropertyCostCategory, cents: BigInteger}>>
+     */
+    public function allocate(MonthContext $context, array $windows): array
+    {
+        $month = $context->month;
+        $nightsByRoom = $context->nightsByRoom;
         $allocated = [];
 
-        foreach ($costs as $cost) {
-            $pool = $cost->scope === CostScope::AllUnits ? $activePool : ($chosenPools[$cost->id] ?? []);
+        foreach ($context->costs as $cost) {
+            $pool = $context->pools[$cost->id];
             $poolNights = $cost->allocation === CostAllocation::ByNights
                 ? array_sum(array_intersect_key($nightsByRoom, $pool))
                 : 0;

@@ -8,6 +8,7 @@ use App\Models\PropertyCost;
 use App\Models\Room;
 use App\Models\RoomOwnerContract;
 use App\Models\UnitOwner;
+use App\Services\OwnerStatements\MonthContext;
 use App\Services\OwnerStatements\OwnerStatementCalculator;
 use App\Services\OwnerStatements\OwnerStatementFigures;
 use App\Services\UnitOwners\UnitOwnerScope;
@@ -77,7 +78,12 @@ function fakeCalculator(array $figures): void
             }
         }
 
-        public function statement(UnitOwnerScope $scope, CarbonImmutable $month): OwnerStatementFigures
+        public function context(int $propertyId, CarbonImmutable $month, ?OwnerRevenueBase $base = null): MonthContext
+        {
+            return new MonthContext($month, $base ?? OwnerRevenueBase::BeforeOta, collect(), [], []);
+        }
+
+        public function statement(UnitOwnerScope $scope, CarbonImmutable $month, ?MonthContext $context = null): OwnerStatementFigures
         {
             return $this->byMonth[$month->format('Y-m')]
                 ?? throw new LogicException('No statement figures configured for '.$month->format('Y-m').'.');

@@ -94,10 +94,11 @@ class OwnerStatementRows
     public function rows(Property $property, CarbonImmutable $month, CarbonImmutable $businessDate, Collection $owners): array
     {
         $issued = OwnerStatement::query()->where('property_id', $property->id)->forMonth($month)->issued()->get()->keyBy('unit_owner_id');
+        $context = $this->calculator->context($property->id, $month);
 
-        return array_values($owners->map(function (UnitOwner $owner) use ($month, $businessDate, $issued): OwnerStatementRowData {
+        return array_values($owners->map(function (UnitOwner $owner) use ($month, $businessDate, $issued, $context): OwnerStatementRowData {
             $scope = UnitOwnerScope::forOwner($owner);
-            $figures = $this->calculator->statement($scope, $month);
+            $figures = $this->calculator->statement($scope, $month, $context);
             $snapshot = $issued->get($owner->id);
             $units = self::monthContracts($scope, $month)->map(fn (RoomOwnerContract $contract): string => $contract->room->number)
                 ->unique()->sort(SORT_NATURAL)->all();
