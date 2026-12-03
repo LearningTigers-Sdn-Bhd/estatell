@@ -106,7 +106,6 @@ function arpHtml(array $setup, ArInvoice $invoice): string
 {
     return view('pdf.ar-invoice', [
         'document' => arpDocument($invoice),
-        'settings' => $setup['property']->fresh()->printSetting,
         'print' => app(PrintProfile::class)->for($setup['property']->fresh()),
     ])->render();
 }

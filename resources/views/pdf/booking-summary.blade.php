@@ -3,17 +3,16 @@
 @php
     /** @var \App\Services\Property\PrintLayout $print */
     /** @var \App\Services\Reservations\BookingSummaryDocument $summary */
-    /** @var \App\Models\PrintSetting $settings */
     $money = fn (string $amount): string => number_format((float) $amount, 2);
     $cells = count($summary->strip);
     $credit = $summary->balanceDue !== null && \Brick\Math\BigDecimal::of($summary->balanceDue)->isNegative();
 @endphp
 
-@section('title', __('Booking summary :reference', ['reference' => $summary->reference]))
+@section('title', $summary->title.' '.$summary->reference)
 
 @section('content')
     @component('pdf.partials.letterhead', ['print' => $print])
-        <div class="title">{{ __('Booking summary') }}</div>
+        <div class="title">{{ $summary->title }}</div>
         <div>{{ $summary->reference }}</div>
         <div class="small muted">{{ __('As at :date', ['date' => $summary->asAt->format('j M Y, H:i')]) }}</div>
         <div class="small muted">{{ __('Not a tax invoice') }}</div>
@@ -29,6 +28,9 @@
                     <td style="width: {{ 100 / $cells }}%;">
                         <div class="small muted">{{ strtoupper($cell['label']) }}</div>
                         <div>{{ $cell['value'] }}</div>
+                        @foreach ($cell['lines'] as $line)
+                            <div class="small">{{ $line }}</div>
+                        @endforeach
                     </td>
                 @endforeach
             </tr>
@@ -47,7 +49,7 @@
     @if ($summary->showPrices)
         <div class="heading gap-16">{{ __('Charges') }}</div>
         @if ($summary->hasCharges())
-            @include('pdf.partials.document-lines', ['groups' => $summary->lines, 'currency' => $summary->currency, 'settings' => $settings, 'words' => false])
+            @include('pdf.partials.document-lines', ['groups' => $summary->lines, 'currency' => $summary->currency])
         @else
             <div class="small muted">{{ __('No charges') }}</div>
         @endif

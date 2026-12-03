@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     BedDouble,
     Bus,
@@ -22,6 +22,7 @@ import { PageHeader } from '@/components/pms/page-header';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
+import { RegistrationCardSheet } from '@/components/pms/registration-card/registration-card-sheet';
 import { ReservationActions } from '@/components/pms/reservations/reservation-actions';
 import { ActivityTab } from '@/components/pms/reservations/activity-tab';
 import { ChangeNightPriceDialog } from '@/components/pms/reservations/change-night-price-dialog';
@@ -69,6 +70,12 @@ type Tab =
 type Props = {
     reservation: App.Data.Reservations.ReservationData;
     money: App.Data.Reservations.ReservationMoneyData;
+    /** The property's name for the booking summary, for example "Proforma invoice". */
+    bookingSummaryTitle: string;
+    /** False when no unit is live. */
+    canPrintConfirmationLetter: boolean;
+    confirmationLetter?: App.Data.Reservations.ConfirmationLetterSheetData | null;
+    registrationCard?: App.Data.Registration.RegistrationCardSheetData | null;
     testBooking: App.Data.Shared.BadgeData | null;
     paymentSchedule: App.Data.Reservations.PaymentScheduleData | null;
     agentBill: App.Data.Reservations.AgentBillData | null;
@@ -220,6 +227,10 @@ function reservationTabs(
 export default function ReservationShow({
     reservation,
     money,
+    bookingSummaryTitle,
+    canPrintConfirmationLetter,
+    confirmationLetter,
+    registrationCard,
     testBooking,
     paymentSchedule,
     agentBill,
@@ -303,6 +314,29 @@ export default function ReservationShow({
 }: Props) {
     const tabs = reservationTabs(reservation.id, hasFacilities, hasTransport);
 
+    const [cardGuestId, setCardGuestId] = useState<number | null>(null);
+    const [cardOpen, setCardOpen] = useState(false);
+    const openCard = (unitGuestId: number) => {
+        setCardGuestId(unitGuestId);
+        setCardOpen(true);
+    };
+
+    // `?card=` opens the card sheet once. It leaves the URL, so a reload does not open it again.
+    useEffect(() => {
+        const url = new URL(window.location.href);
+        const unitGuestId = Number(url.searchParams.get('card'));
+
+        if (unitGuestId > 0) {
+            url.searchParams.delete('card');
+            router.replace({
+                url: url.pathname + url.search,
+                preserveScroll: true,
+                preserveState: true,
+            });
+            openCard(unitGuestId);
+        }
+    }, []);
+
     const [summaryHidden, toggleSummary] = useSummaryHidden();
     const [guestsView, setGuestsView] = useGuestsView();
     const [unitsView, setUnitsView] = useViewChoice('reservations.units-view');
@@ -380,6 +414,13 @@ export default function ReservationShow({
     return (
         <>
             <Head title={reservation.reference} />
+
+            <RegistrationCardSheet
+                open={cardOpen}
+                onOpenChange={setCardOpen}
+                unitGuestId={cardGuestId}
+                sheet={registrationCard}
+            />
 
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:overflow-hidden">
                 <PageHeader
@@ -498,6 +539,11 @@ export default function ReservationShow({
                             canWaiveTax={canWaiveTax}
                             units={units}
                             taxWaiverOptions={taxWaiverOptions}
+                            bookingSummaryTitle={bookingSummaryTitle}
+                            canPrintConfirmationLetter={
+                                canPrintConfirmationLetter
+                            }
+                            confirmationLetter={confirmationLetter}
                             boatSetup={boatSetup}
                             receiptPaymentIds={receiptPaymentIds}
                             canOverrideCredit={canOverrideCredit}
@@ -565,6 +611,8 @@ export default function ReservationShow({
                                 activeGroup={activeGroup}
                                 summaryHidden={summaryHidden}
                                 onToggleSummary={toggleSummary}
+                                cardOpen={cardOpen}
+                                onOpenCard={openCard}
                             />
                         ) : tab === 'add-ons' ? (
                             <AddOnsTab

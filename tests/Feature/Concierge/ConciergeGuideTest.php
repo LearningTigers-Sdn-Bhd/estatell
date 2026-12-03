@@ -383,7 +383,7 @@ it('shows a checked-out guest their documents and, when the property allows it, 
     ['token' => $token, 'property' => $property] = conciergeInStaySetup();
     $this->post("/c/{$token}/check-out");
 
-    conciergeStep($token, 'checked_out')->assertInertia(fn (Assert $page) => $page->where('stay.canRequestRefund', false)->has('stay.documents', 2)->where('stay.documents.0.label', 'Booking summary')->where('stay.documents.1.label', 'Final invoice'));
+    conciergeStep($token, 'checked_out')->assertInertia(fn (Assert $page) => $page->where('stay.canRequestRefund', false)->has('stay.documents', 2)->where('stay.documents.0.label', 'Proforma invoice')->where('stay.documents.1.label', 'Final invoice'));
 
     $property->settings->forceFill(['concierge_refund_requests_enabled' => true])->save();
     $this->get("/c/{$token}")->assertInertia(fn (Assert $page) => $page->where('stay.canRequestRefund', true));

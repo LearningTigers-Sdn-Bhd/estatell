@@ -40,7 +40,7 @@ class FolioDocumentRows
      * The room is tonight's, else the first night's.
      *
      * @param  EloquentCollection<int, ReservationUnit>  $units  With `roomType` and `guests.guest` loaded
-     * @return array<int, array{place: ?string, room: string, heading: string}> By unit id
+     * @return array<int, array{place: ?string, room: string, heading: string, summary: string}> By unit id
      */
     public function places(Property $property, Collection $units): array
     {
@@ -59,6 +59,7 @@ class FolioDocumentRows
                 'place' => $place,
                 'room' => $assigned ?? $unit->roomType->name,
                 'heading' => implode(' · ', array_filter([($place ?? $unit->roomType->name).$suffix, $primary], filled(...))),
+                'summary' => implode(' · ', array_filter([$place, $unit->roomType->name], filled(...))).$suffix,
             ];
         }
 
@@ -71,7 +72,7 @@ class FolioDocumentRows
      *
      * @param  Collection<int, FolioLine>  $lines  Posted lines in ledger order
      * @param  EloquentCollection<int, ReservationUnit>  $units  The units of the reservation, in print order
-     * @param  array<int, array{place: ?string, room: string, heading: string}>  $places  See `places()`
+     * @param  array<int, array{place: ?string, room: string, heading: string, summary: string}>  $places  See `places()`
      * @param  bool  $withTaxNumbers  False leaves the tax registration numbers off, for a document that prints none
      * @return list<DocumentRow>
      */
@@ -130,6 +131,7 @@ class FolioDocumentRows
                     $nightlyOf($line),
                     $unitId === null ? null : ($places[$unitId]['room'] ?? null),
                     $line->kind === TransactionKind::Tax ? ($taxNumbers[$line->transaction_code_id] ?? null) : null,
+                    $unitId === null ? null : ($places[$unitId]['summary'] ?? null),
                 ),
             ];
         }
@@ -144,7 +146,7 @@ class FolioDocumentRows
      * The place is the room, else the room type name; the guest is the unit's primary guest. Both are left out when empty.
      *
      * @param  EloquentCollection<int, ReservationUnit>  $units  With `roomType` and `guests.guest` loaded
-     * @param  array<int, array{place: ?string, room: string, heading: string}>  $places  See `places()`
+     * @param  array<int, array{place: ?string, room: string, heading: string, summary: string}>  $places  See `places()`
      * @return list<string>
      */
     public function roomLines(Collection $units, array $places): array

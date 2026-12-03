@@ -3,8 +3,8 @@
 namespace App\Services\Folio;
 
 use App\Enums\TransactionKind;
-use App\Models\PrintSetting;
 use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
 
 /**
  * Turns folio rows into what a customer document prints: payments and reversal pairs dropped, lines grouped by
@@ -16,7 +16,7 @@ class DocumentLines
     /**
      * @param  list<DocumentRow>  $rows  In the order the document prints them. Units keep the order they first appear in.
      */
-    public function group(array $rows, PrintSetting $settings): DocumentLineGroups
+    public function group(array $rows, DocumentLineOptions $options): DocumentLineGroups
     {
         $rows = $this->withoutPaymentsAndReversals($rows);
 
@@ -24,17 +24,20 @@ class DocumentLines
         $chargeRows = array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->kind !== TransactionKind::Tax));
 
         $subtotal = $this->sum($chargeRows);
-        $taxes = $this->taxes($taxRows, $settings->tax_breakdown);
+        $taxes = $this->taxes($taxRows, $options->taxBreakdown);
         $total = $subtotal->plus($this->sum($taxRows));
 
         return new DocumentLineGroups(
-            groups: $settings->show_unit_on_lines
-                ? $this->byUnit($chargeRows, $settings->nightly_breakdown)
-                : $this->byDate($chargeRows, $settings->nightly_breakdown),
+            groups: match (true) {
+                $options->oneRowPerUnit => $this->perUnit($chargeRows),
+                $options->unitOnLines => $this->byUnit($chargeRows, $options->nightlyBreakdown),
+                default => $this->byDate($chargeRows, $options->nightlyBreakdown),
+            },
             taxes: $taxes,
             chargesSubtotal: (string) $subtotal->toScale(2),
             total: (string) $total->toScale(2),
-            showRoomColumn: ! $settings->show_unit_on_lines && count(array_unique(array_filter(array_map(fn (DocumentRow $row): ?int => $row->unitId, $chargeRows)))) > 1,
+            taxBreakdown: $options->taxBreakdown,
+            showRoomColumn: ! $options->oneRowPerUnit && ! $options->unitOnLines && count(array_unique(array_filter(array_map(fn (DocumentRow $row): ?int => $row->unitId, $chargeRows)))) > 1,
         );
     }
 
@@ -97,6 +100,57 @@ class DocumentLines
         }
 
         return $groups;
+    }
+
+    /**
+     * The Summary detail level: one row per unit with the sum of its charges and discounts, before tax, then one
+     * "Other charges" row for the lines with no unit. The nights are the unit's nightly dates; the dates run from its
+     * first row to its last.
+     *
+     * @param  list<DocumentRow>  $rows
+     * @return list<DocumentLineGroup>
+     */
+    private function perUnit(array $rows): array
+    {
+        $units = [];
+        $other = [];
+
+        foreach ($rows as $row) {
+            if ($row->unitId === null) {
+                $other[] = $row;
+
+                continue;
+            }
+
+            $units[$row->unitId][] = $row;
+        }
+
+        $lines = [];
+
+        foreach ($units as $unitRows) {
+            $nights = count(array_unique(array_map(
+                fn (DocumentRow $row): string => $row->date->toDateString(),
+                array_filter($unitRows, fn (DocumentRow $row): bool => $row->nightly),
+            )));
+            $lines[] = $this->summaryRow($unitRows[0]->unitSummary ?? $unitRows[0]->unitLabel ?? __('Other charges'), $unitRows, $nights);
+        }
+
+        if ($other !== []) {
+            $lines[] = $this->summaryRow(__('Other charges'), $other, 0);
+        }
+
+        return $lines === [] ? [] : [new DocumentLineGroup(null, $lines)];
+    }
+
+    /**
+     * @param  non-empty-list<DocumentRow>  $rows
+     */
+    private function summaryRow(string $description, array $rows, int $nights): DocumentLineRow
+    {
+        $dates = array_map(fn (DocumentRow $row): CarbonImmutable => $row->date, $rows);
+        $total = (string) $this->sum($rows)->toScale(2);
+
+        return new DocumentLineRow($description, min($dates), max($dates), $nights, $total, $total, summary: true);
     }
 
     /**

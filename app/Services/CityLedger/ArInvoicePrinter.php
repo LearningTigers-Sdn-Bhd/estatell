@@ -8,6 +8,7 @@ use App\Models\ArInvoice;
 use App\Models\Folio;
 use App\Services\Catalogues\BankAccountLines;
 use App\Services\Folio\DocumentLineGroups;
+use App\Services\Folio\DocumentLineOptions;
 use App\Services\Folio\DocumentLines;
 use App\Services\Folio\FolioDocumentRows;
 use App\Services\Folio\FolioPaymentRows;
@@ -70,7 +71,7 @@ class ArInvoicePrinter
             $units = $folio->reservation === null ? new EloquentCollection : $folio->reservation->units()->with(['roomType', 'guests.guest'])->orderBy('id')->get();
             $places = $this->documentRows->places($property, $units);
             $rows = $this->documentRows->for($property, $folio->lines()->orderBy('posting_date')->orderBy('id')->get(), $units, $places);
-            $groups = $this->documentLines->group($rows, $settings);
+            $groups = $this->documentLines->group($rows, DocumentLineOptions::forInvoices($settings));
             $rooms = $settings->show_unit_on_lines ? [] : $this->documentRows->roomLines($this->documentRows->unitsOnFolio($folio, $rows, $units), $places);
             [$payments, $paid] = $this->paymentRows->for($property, collect([$folio->id => $folio]), $company->name, withCityLedger: false);
         }

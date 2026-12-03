@@ -207,7 +207,6 @@ class EventFolioController extends Controller
 
         return $printedPdf->make($property, 'pdf.folio-invoice', [
             'invoice' => $folioInvoice->for($folio),
-            'settings' => $property->printSetting,
         ])->stream('invoice-'.$folio->invoice_number.'.pdf');
     }
 

@@ -2,11 +2,13 @@ import { useForm } from '@inertiajs/react';
 import { Eye, FileText, RefreshCw, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { PanelHeading } from '@/components/pms/panel-heading';
+import { LetterBookingSample } from '@/components/pms/registration-card/letter-booking-sample';
 import { formatTermsDate } from '@/components/pms/registration-card/registration-card-terms-list';
+import { termsDocumentKinds } from '@/components/pms/registration-card/terms-document-kinds';
 import {
     TermsPreview,
     countChecklistItems,
-} from '@/components/pms/registration-card/terms-preview';
+} from '@/components/pms/terms-preview';
 import { SaveBar } from '@/components/pms/save-bar';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Workspace } from '@/components/pms/workspace';
@@ -29,8 +31,6 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { apply } from '@/routes/settings/registration-card/terms/preset';
-import { store as storeVersion } from '@/routes/settings/registration-card/terms/versions';
 
 type Editor = App.Data.Registration.TermsEditorData;
 
@@ -120,6 +120,8 @@ export function TermsDocumentEditor({
     historyOpen: boolean;
     onHistoryOpenChange: (open: boolean) => void;
 }) {
+    const config = termsDocumentKinds[editor.kind];
+    const isLetter = editor.kind === 'confirmation_letter';
     const form = useForm({ locale: editor.locale, body: editor.body });
     const [templateOpen, setTemplateOpen] = useState(false);
     const applyForm = useForm({ locale: editor.locale });
@@ -129,10 +131,13 @@ export function TermsDocumentEditor({
     const nextVersion = (editor.version ?? 0) + 1;
 
     const publish = (onSuccess?: () => void) =>
-        form.post(storeVersion.url({ termsDocument: editor.documentId }), {
-            preserveScroll: true,
-            onSuccess,
-        });
+        form.post(
+            config.storeVersion.url({ termsDocument: editor.documentId }),
+            {
+                preserveScroll: true,
+                onSuccess,
+            },
+        );
 
     return (
         <Workspace
@@ -143,12 +148,19 @@ export function TermsDocumentEditor({
                     <PanelHeading
                         icon={Eye}
                         title="Preview"
-                        description="What the guest reads before signing, with sample details."
+                        description={config.words.previewDescription}
                     />
                     <div className="rounded-xl border p-4">
                         <TermsPreview
                             body={form.data.body}
                             values={editor.placeholderValues}
+                            bookingDetails={
+                                isLetter ? (
+                                    <LetterBookingSample
+                                        values={editor.placeholderValues}
+                                    />
+                                ) : undefined
+                            }
                         />
                     </div>
                 </section>
@@ -163,7 +175,7 @@ export function TermsDocumentEditor({
             >
                 <PanelHeading
                     icon={FileText}
-                    title="Terms text"
+                    title={config.words.textTitle}
                     description={
                         editor.isDraft
                             ? `Not published in this language yet. It starts from the ${editor.presetLabel} template.`
@@ -191,7 +203,7 @@ export function TermsDocumentEditor({
                 )}
                 <Field>
                     <FieldLabel htmlFor="terms-body" className="sr-only">
-                        Terms text
+                        {config.words.textTitle}
                     </FieldLabel>
                     <Textarea
                         id="terms-body"
@@ -203,24 +215,36 @@ export function TermsDocumentEditor({
                         aria-invalid={!!form.errors.body}
                     />
                     <FieldError>{form.errors.body}</FieldError>
-                    <FieldDescription>
-                        Placeholders:{' '}
-                        {Object.keys(editor.placeholderValues)
-                            .map((name) => `{{${name}}}`)
-                            .join(', ')}
-                        . A line that starts with &quot;- [ ]&quot; becomes a
-                        tick box the guest must tick before signing (
-                        <span
-                            className={
-                                items > MAX_CHECKLIST_ITEMS
-                                    ? 'text-destructive'
-                                    : undefined
-                            }
-                        >
-                            {items} of {MAX_CHECKLIST_ITEMS}
-                        </span>
-                        ). Templates are a starting point, not legal advice.
-                    </FieldDescription>
+                    {isLetter ? (
+                        <FieldDescription>
+                            Placeholders:{' '}
+                            {Object.keys(editor.placeholderValues)
+                                .map((name) => `{{${name}}}`)
+                                .join(', ')}
+                            . Put {'{{booking_details}}'} on a line of its own
+                            where the booking details go. Without it, they print
+                            after the text.
+                        </FieldDescription>
+                    ) : (
+                        <FieldDescription>
+                            Placeholders:{' '}
+                            {Object.keys(editor.placeholderValues)
+                                .map((name) => `{{${name}}}`)
+                                .join(', ')}
+                            . A line that starts with &quot;- [ ]&quot; becomes
+                            a tick box the guest must tick before signing (
+                            <span
+                                className={
+                                    items > MAX_CHECKLIST_ITEMS
+                                        ? 'text-destructive'
+                                        : undefined
+                                }
+                            >
+                                {items} of {MAX_CHECKLIST_ITEMS}
+                            </span>
+                            ). Templates are a starting point, not legal advice.
+                        </FieldDescription>
+                    )}
                 </Field>
                 {editor.newerTemplateBody !== null && (
                     <Alert>
@@ -245,7 +269,7 @@ export function TermsDocumentEditor({
                                     focusableWhenDisabled
                                     onClick={() =>
                                         applyForm.post(
-                                            apply.url({
+                                            config.applyPreset.url({
                                                 termsDocument:
                                                     editor.documentId,
                                             }),
@@ -267,7 +291,7 @@ export function TermsDocumentEditor({
 
                 {(dirty || editor.isDraft) && (
                     <SaveBar
-                        name="the terms text"
+                        name={config.words.textName}
                         processing={form.processing}
                         onDiscard={() => {
                             form.setData('body', editor.body);
@@ -278,7 +302,7 @@ export function TermsDocumentEditor({
                                 type="submit"
                                 disabled={
                                     form.processing ||
-                                    items > MAX_CHECKLIST_ITEMS
+                                    (!isLetter && items > MAX_CHECKLIST_ITEMS)
                                 }
                                 focusableWhenDisabled
                             >
@@ -314,6 +338,13 @@ export function TermsDocumentEditor({
                         <TermsPreview
                             body={editor.newerTemplateBody ?? ''}
                             values={editor.placeholderValues}
+                            bookingDetails={
+                                isLetter ? (
+                                    <LetterBookingSample
+                                        values={editor.placeholderValues}
+                                    />
+                                ) : undefined
+                            }
                         />
                     </div>
                 </SheetContent>
@@ -321,7 +352,7 @@ export function TermsDocumentEditor({
 
             <UnsavedChangesDialog
                 guard={guard}
-                name="the terms text"
+                name={config.words.textName}
                 saving={form.processing}
                 onSave={() => publish(guard.proceed)}
             />

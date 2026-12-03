@@ -10,14 +10,17 @@ use App\Enums\DefaultRoleEnum;
 use App\Enums\Locale;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyType;
+use App\Enums\TermsDocumentKind;
 use App\Enums\TermsPlaceholder;
 use App\Enums\TermsPreset;
 use App\Models\Property;
 use App\Models\PropertySetting;
+use App\Models\RegistrationCardTerms;
 use App\Models\RoomType;
 use App\Models\TermsDocument;
 use App\Models\User;
 use App\Services\Registration\TermsRenderer;
+use Illuminate\Database\QueryException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
@@ -85,7 +88,7 @@ test('placeholder values come from the property, with readable tourism tax text 
 
     $without = $renderer->valuesFor($property->refresh());
 
-    expect($without)->toHaveKeys(array_column(TermsPlaceholder::cases(), 'value'))
+    expect($without)->toHaveKeys(array_column(TermsPlaceholder::forKind(TermsDocumentKind::RegistrationTerms), 'value'))
         ->and($without['property_name'])->toBe($property->name)
         ->and($without['check_in_time'])->toBe('2:30 PM')
         ->and($without['check_out_time'])->toBe('12:00 PM')
@@ -124,7 +127,7 @@ test('property defaults seed one default terms document with version 1 in both l
     app(SeedPropertyDefaults::class)($property, PropertyType::Hostel, 'MY');
     app(SeedRegistrationTerms::class)($property, PropertyType::Hostel);
 
-    $document = $property->termsDocuments()->sole();
+    $document = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->sole();
     $versions = $document->versions()->orderBy('locale')->get();
 
     expect($document->name)->toBe('Standard')
@@ -134,6 +137,35 @@ test('property defaults seed one default terms document with version 1 in both l
         ->and($versions->pluck('version')->unique()->all())->toBe([1])
         ->and($versions->pluck('preset')->unique()->all())->toBe([TermsPreset::Hostel])
         ->and($versions->first()->body)->toBe(TermsPreset::Hostel->body(Locale::English));
+});
+
+test('each kind has its own default document', function () {
+    [, $property] = termsProperty();
+
+    $letter = TermsDocument::factory()->for($property)->letter()->default()->create();
+
+    expect($letter->is_default)->toBeTrue()
+        ->and($property->termsDocuments()->where('is_default', true)->count())->toBe(2);
+
+    TermsDocument::factory()->for($property)->default()->create();
+})->throws(QueryException::class, 'terms_documents_one_default_per_kind');
+
+test('a confirmation letter is not listed or opened on the registration terms pages', function () {
+    [$owner, $property, $document] = termsProperty();
+    $letter = TermsDocument::factory()->for($property)->letter()->create(['name' => 'Welcome letter']);
+    RegistrationCardTerms::factory()->for($letter, 'document')->create();
+
+    $this->actingAs($owner)
+        ->get(termsUrl($property))
+        ->assertInertia(fn (Assert $page) => $page->has('termsDocuments', 1)->where('termsDocuments.0.id', $document->id));
+
+    $this->get(termsUrl($property, 'settings.registration-card.terms.documents.edit', [$letter->id]))->assertNotFound();
+    $this->post(termsUrl($property, 'settings.registration-card.terms.versions.store', [$letter->id]), ['locale' => 'en', 'body' => 'New text'])->assertNotFound();
+    $this->post(termsUrl($property, 'settings.registration-card.terms.preset.apply', [$letter->id]), ['locale' => 'en'])->assertNotFound();
+    $this->delete(termsUrl($property, 'settings.registration-card.terms.documents.destroy', [$letter->id]))->assertNotFound();
+
+    expect($letter->versions()->count())->toBe(1)
+        ->and(TermsDocument::query()->whereKey($letter->id)->exists())->toBeTrue();
 });
 
 test('a property without a type gets no document', function () {
@@ -176,8 +208,8 @@ test('applying a template adds a version, and is refused when the text is alread
 
 test('a document is deleted only when it is not the default and no room type uses it', function () {
     [$owner, $property, $default] = termsProperty();
-    $extra = app(CreateTermsDocument::class)($property, $owner, 'Long stay');
-    $used = app(CreateTermsDocument::class)($property, $owner, 'Dorm');
+    $extra = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
+    $used = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Dorm');
     RoomType::factory()->for($property)->create(['terms_document_id' => $used->id]);
     $delete = app(DeleteTermsDocument::class);
 
@@ -191,8 +223,8 @@ test('a document is deleted only when it is not the default and no room type use
 test('a new document starts as a copy of the chosen template, or the property type template by default', function () {
     [$owner, $property] = termsProperty();
 
-    $hostel = app(CreateTermsDocument::class)($property, $owner, 'Dorm', TermsPreset::Hostel);
-    $default = app(CreateTermsDocument::class)($property, $owner, 'Other');
+    $hostel = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Dorm', TermsPreset::Hostel);
+    $default = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Other');
 
     expect($hostel->versions()->forLocale(Locale::English)->sole()->preset)->toBe(TermsPreset::Hostel)
         ->and($default->versions()->forLocale(Locale::English)->sole()->preset)->toBe(TermsPreset::StandardHotel);
@@ -201,7 +233,7 @@ test('a new document starts as a copy of the chosen template, or the property ty
 test('a new document starts as a copy of the template in both languages', function () {
     [$owner, $property] = termsProperty();
 
-    $document = app(CreateTermsDocument::class)($property, $owner, 'Long stay');
+    $document = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
 
     expect($document->is_default)->toBeFalse()
         ->and($document->versions()->count())->toBe(2);
@@ -342,7 +374,7 @@ test('deleting the default document shows an error toast', function () {
 
 test('deleting a document no room type uses returns to the list', function () {
     [$owner, $property] = termsProperty();
-    $extra = app(CreateTermsDocument::class)($property, $owner, 'Long stay');
+    $extra = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
 
     $this->actingAs($owner)
         ->delete(termsUrl($property, 'settings.registration-card.terms.documents.destroy', [$extra->id]))
@@ -386,7 +418,7 @@ test('the card tabs tell the page whether the user may manage terms', function (
         ->assertInertia(fn (Assert $page) => $page->where('canManageTerms', true));
 });
 
-test('a room type can use a terms document of its own property only', function () {
+test('a room type can use a registration terms document of its own property only', function () {
     [$owner, $property, $document] = termsProperty();
     [, , $foreign] = termsProperty();
     $roomType = RoomType::factory()->for($property)->create();
@@ -394,10 +426,13 @@ test('a room type can use a terms document of its own property only', function (
         'name' => $roomType->name, 'sell_unit' => $roomType->sell_unit->value, 'max_adults' => 2, 'max_children' => 0,
         'base_occupancy' => 2, 'terms_document_id' => $documentId,
     ];
-    $extra = app(CreateTermsDocument::class)($property, $owner, 'Long stay');
+    $extra = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
     $url = route('settings.room-types.update', [$property->code, $roomType->id]);
 
+    $letter = TermsDocument::factory()->for($property)->letter()->create();
+
     $this->actingAs($owner)->put($url, $payload($foreign->id))->assertSessionHasErrors('terms_document_id');
+    $this->put($url, $payload($letter->id))->assertSessionHasErrors('terms_document_id');
     $this->put($url, $payload($extra->id))->assertSessionHasNoErrors();
     expect($roomType->refresh()->terms_document_id)->toBe($extra->id);
 
@@ -414,7 +449,7 @@ test('the room type page lists documents only when there is a second one', funct
         ->get($url)
         ->assertInertia(fn (Assert $page) => $page->where('termsDocuments', []));
 
-    app(CreateTermsDocument::class)($property, $owner, 'Long stay');
+    app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
 
     $this->get($url)
         ->assertInertia(fn (Assert $page) => $page->has('termsDocuments', 2));
@@ -422,7 +457,7 @@ test('the room type page lists documents only when there is a second one', funct
 
 test('deleting a document used by a room type falls back to null at the database', function () {
     [$owner, $property] = termsProperty();
-    $extra = app(CreateTermsDocument::class)($property, $owner, 'Long stay');
+    $extra = app(CreateTermsDocument::class)($property, $owner, TermsDocumentKind::RegistrationTerms, 'Long stay');
     $roomType = RoomType::factory()->for($property)->create(['terms_document_id' => $extra->id]);
 
     $extra->delete();

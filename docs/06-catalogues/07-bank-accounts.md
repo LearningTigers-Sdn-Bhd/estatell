@@ -35,7 +35,7 @@ payment_proofs           + bank_account_id (nullable, FK property_bank_accounts,
 | Booking summary and AR invoice                                                                                      | The available accounts, then the **Payment notes** text  |
 | Reservation summary card and the company **Payments** tab (staff)                                                   | **Paid into** on each proof or slip                      |
 
-**Payment notes** is the Documents tab text that was called Payment details (`print_settings.bank_details`, column unchanged). It now holds other payment instructions, for example "DuitNow QR at the front desk". See [Printing settings](../02-property/05-printing-settings.md#documents-tab).
+**Payment notes** is the Print design text that was called Payment details (`print_settings.bank_details`, column unchanged). It was on the Documents tab and moves to Print design › General with the documents settings split (planned 2026-12-02). It now holds other payment instructions, for example "DuitNow QR at the front desk". See [Printing settings](../02-property/05-printing-settings.md#invoices-page).
 
 ## UI
 

@@ -9,7 +9,6 @@ use App\Actions\Registration\VoidRegistrationCard;
 use App\Enums\Gender;
 use App\Enums\IdentityDocumentType;
 use App\Enums\Locale;
-use App\Enums\PermissionEnum;
 use App\Enums\RegistrationCardStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registration\SaveRegistrationCardDraftRequest;
@@ -28,25 +27,29 @@ use Inertia\Response;
 class GuestCardController extends Controller
 {
     /**
-     * The staff page: the card's details and the hand-over actions. Opening it starts a draft when there is none.
+     * The card opens in a sheet on the reservation page. Old links and the guest screen's way back come here.
      */
-    public function show(Request $request, Property $property, UnitGuest $unitGuest, PrepareRegistrationCard $prepareRegistrationCard, RegistrationCardPageBuilder $builder, CountryOptions $countries): Response|RedirectResponse
+    public function show(Property $property, UnitGuest $unitGuest): RedirectResponse
     {
-        return $this->cardPage('registration/card', $request, $property, $unitGuest, $prepareRegistrationCard, $builder, $countries);
+        $this->ensureOwned($property, $unitGuest);
+
+        return to_route('reservations.show', [$property, $unitGuest->reservationUnit->reservation_id, 'card' => $unitGuest->id]);
     }
 
+    /**
+     * The sheet saves by itself, so a success shows no toast.
+     */
     public function update(SaveRegistrationCardDraftRequest $request, Property $property, UnitGuest $unitGuest, PrepareRegistrationCard $prepareRegistrationCard, SaveRegistrationCardDraft $saveRegistrationCardDraft): RedirectResponse
     {
         $this->ensureOwned($property, $unitGuest);
 
         $card = $prepareRegistrationCard($unitGuest);
-        $saved = $card !== null && $saveRegistrationCardDraft($request->user(), $card, $request->toDraftData());
 
-        Inertia::flash('toast', $saved
-            ? ['type' => 'success', 'message' => __('Card details saved.')]
-            : ['type' => 'error', 'message' => __('Only an unsigned card can be changed.')]);
+        if ($card === null || ! $saveRegistrationCardDraft($request->user(), $card, $request->toDraftData())) {
+            return back()->withErrors(['form' => __('Only an unsigned card can be changed.')]);
+        }
 
-        return to_route('registration.show', [$property, $unitGuest]);
+        return back();
     }
 
     /**
@@ -55,7 +58,30 @@ class GuestCardController extends Controller
      */
     public function guest(Request $request, Property $property, UnitGuest $unitGuest, PrepareRegistrationCard $prepareRegistrationCard, RegistrationCardPageBuilder $builder, CountryOptions $countries): Response|RedirectResponse
     {
-        return $this->cardPage('registration/guest', $request, $property, $unitGuest, $prepareRegistrationCard, $builder, $countries);
+        $this->ensureOwned($property, $unitGuest);
+
+        $card = $prepareRegistrationCard($unitGuest);
+
+        if ($card === null) {
+            return $this->backToReservation($property, $unitGuest, __('This guest cannot have a registration card now.'));
+        }
+
+        if ($card->status === RegistrationCardStatus::Signed) {
+            return to_route('registration.done', [$property, $unitGuest]);
+        }
+
+        $page = $builder->build($property, $card, Locale::tryFrom((string) $request->query('locale')), canVoid: false);
+
+        if ($page === null) {
+            return $this->backToReservation($property, $unitGuest, __('Publish the registration terms first, in Settings.'));
+        }
+
+        return Inertia::render('registration/guest', [
+            'card' => $page,
+            'genders' => Gender::options(),
+            'identityTypes' => IdentityDocumentType::options(),
+            'countries' => $countries->options($page->locale),
+        ]);
     }
 
     public function sign(SignRegistrationCardRequest $request, Property $property, UnitGuest $unitGuest, PrepareRegistrationCard $prepareRegistrationCard, SignRegistrationCard $signRegistrationCard): RedirectResponse
@@ -95,35 +121,7 @@ class GuestCardController extends Controller
             ? ['type' => 'success', 'message' => __('Registration card voided. A new card can be signed.')]
             : ['type' => 'error', 'message' => __('There is no open card to void.')]);
 
-        return to_route('registration.show', [$property, $unitGuest]);
-    }
-
-    private function cardPage(string $component, Request $request, Property $property, UnitGuest $unitGuest, PrepareRegistrationCard $prepareRegistrationCard, RegistrationCardPageBuilder $builder, CountryOptions $countries): Response|RedirectResponse
-    {
-        $this->ensureOwned($property, $unitGuest);
-
-        $card = $prepareRegistrationCard($unitGuest);
-
-        if ($card === null) {
-            return $this->backToReservation($property, $unitGuest, __('This guest cannot have a registration card now.'));
-        }
-
-        if ($component === 'registration/guest' && $card->status === RegistrationCardStatus::Signed) {
-            return to_route('registration.done', [$property, $unitGuest]);
-        }
-
-        $page = $builder->build($property, $card, Locale::tryFrom((string) $request->query('locale')), $request->user()->can(PermissionEnum::RegistrationCardVoid->value));
-
-        if ($page === null) {
-            return $this->backToReservation($property, $unitGuest, __('Publish the registration terms first, in Settings.'));
-        }
-
-        return Inertia::render($component, [
-            'card' => $page,
-            'genders' => Gender::options(),
-            'identityTypes' => IdentityDocumentType::options(),
-            'countries' => $countries->options($page->locale),
-        ]);
+        return back();
     }
 
     private function ensureOwned(Property $property, UnitGuest $unitGuest): void

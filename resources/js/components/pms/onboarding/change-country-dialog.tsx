@@ -21,6 +21,7 @@ const LINES: { key: keyof Counts; label: string }[] = [
     { key: 'prices', label: 'Rate prices' },
     { key: 'inclusions', label: 'Rate plan inclusions' },
     { key: 'termsDocuments', label: 'Terms documents' },
+    { key: 'confirmationLetters', label: 'Confirmation letters' },
     { key: 'skippedSteps', label: 'Skipped answers' },
 ];
 

@@ -17,7 +17,10 @@ class PrintProfile
 {
     public function __construct(private CountryOptions $countryOptions) {}
 
-    public function for(Property $property): PrintLayout
+    /**
+     * Without the logo it reads no file, for a browser preview.
+     */
+    public function for(Property $property, bool $withLogo = true): PrintLayout
     {
         $property->loadMissing(['printSetting.taxes', 'media', 'licences']);
         $settings = $property->printSetting;
@@ -28,7 +31,7 @@ class PrintProfile
             tableStyle: $settings->table_style,
             propertyName: $property->name,
             legalName: $this->legalName($property),
-            logoDataUri: $settings->show_logo ? $this->logoDataUri($property) : null,
+            logoDataUri: $withLogo && $settings->show_logo ? $this->logoDataUri($property) : null,
             addressLines: $settings->show_address ? $this->addressLines($property) : [],
             contactLines: $settings->show_contact ? $this->contactLines($property) : [],
             registrationLines: $this->registrationLines($property, $settings),

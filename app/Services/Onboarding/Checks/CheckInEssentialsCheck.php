@@ -3,6 +3,7 @@
 namespace App\Services\Onboarding\Checks;
 
 use App\Enums\StepState;
+use App\Enums\TermsDocumentKind;
 use App\Models\Property;
 
 /**
@@ -20,6 +21,7 @@ class CheckInEssentialsCheck implements StepCheck
         }
 
         $published = $property->termsDocuments()
+            ->ofKind(TermsDocumentKind::RegistrationTerms)
             ->where('is_default', true)
             ->whereHas('versions')
             ->exists();

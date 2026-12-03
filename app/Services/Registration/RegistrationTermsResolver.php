@@ -3,6 +3,7 @@
 namespace App\Services\Registration;
 
 use App\Enums\Locale;
+use App\Enums\TermsDocumentKind;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Models\RoomType;
@@ -46,14 +47,14 @@ class RegistrationTermsResolver
         $documents = [];
 
         if ($roomType?->terms_document_id !== null) {
-            $own = $property->termsDocuments()->find($roomType->terms_document_id);
+            $own = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->find($roomType->terms_document_id);
 
             if ($own !== null) {
                 $documents[] = $own;
             }
         }
 
-        $default = $property->termsDocuments()->where('is_default', true)->first();
+        $default = $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->where('is_default', true)->first();
 
         if ($default !== null) {
             $documents[] = $default;

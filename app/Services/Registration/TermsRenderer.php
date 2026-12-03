@@ -2,8 +2,10 @@
 
 namespace App\Services\Registration;
 
+use App\Enums\Locale;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TaxRateType;
+use App\Enums\TermsDocumentKind;
 use App\Enums\TermsPlaceholder;
 use App\Models\Property;
 use Illuminate\Support\Carbon;
@@ -16,25 +18,55 @@ use Illuminate\Support\Str;
  */
 class TermsRenderer
 {
+    /** The most tick boxes one version can have. */
+    public const MAX_CHECKLIST_ITEMS = 10;
+
     private const PLACEHOLDER_PATTERN = '/\{\{\s*([a-z_]+)\s*\}\}/';
 
     private const ITEM_PATTERN = '/^[ \t]*[-*+][ \t]+\[[ xX]\][ \t]+(.+?)[ \t]*$/m';
 
     /**
-     * The values the placeholders take for a property. Needs the property settings.
+     * The values the placeholders take for a property. Needs the property settings. A letter prints 24-hour times, like
+     * its booking details.
      *
      * @return array<string, string> keyed by `TermsPlaceholder` value
      */
-    public function valuesFor(Property $property): array
+    public function valuesFor(Property $property, TermsDocumentKind $kind = TermsDocumentKind::RegistrationTerms): array
     {
         $settings = $property->settings;
+        $timeFormat = $kind === TermsDocumentKind::ConfirmationLetter ? 'H:i' : 'g:i A';
 
         return [
             TermsPlaceholder::PropertyName->value => $property->name,
-            TermsPlaceholder::CheckInTime->value => $settings === null ? '' : $this->time($settings->check_in_time),
-            TermsPlaceholder::CheckOutTime->value => $settings === null ? '' : $this->time($settings->check_out_time),
+            TermsPlaceholder::CheckInTime->value => $settings === null ? '' : Carbon::parse($settings->check_in_time)->format($timeFormat),
+            TermsPlaceholder::CheckOutTime->value => $settings === null ? '' : Carbon::parse($settings->check_out_time)->format($timeFormat),
             TermsPlaceholder::SecurityDeposit->value => $settings === null ? '' : "{$settings->currency->getCurrencyCode()} {$settings->security_deposit_amount}",
             TermsPlaceholder::TourismTaxRate->value => $settings === null ? '' : $this->tourismTax($property, $settings->currency->getCurrencyCode()),
+        ];
+    }
+
+    /**
+     * The values the editor preview fills in: the property's own, plus sample booking details for a letter.
+     * The real booking fills a letter when it is printed.
+     *
+     * @return array<string, string> keyed by `TermsPlaceholder` value
+     */
+    public function previewValuesFor(Property $property, TermsDocumentKind $kind, Locale $locale): array
+    {
+        $values = $this->valuesFor($property, $kind);
+
+        if ($kind !== TermsDocumentKind::ConfirmationLetter) {
+            return $values;
+        }
+
+        $arrival = now()->addDays(10)->settings(['locale' => $locale->value]);
+
+        return $values + [
+            TermsPlaceholder::GuestName->value => 'Tan Wei Ming',
+            TermsPlaceholder::Reference->value => 'WA1-0142',
+            TermsPlaceholder::ArrivalDate->value => $arrival->translatedFormat('l, j F Y'),
+            TermsPlaceholder::DepartureDate->value => $arrival->addDays(3)->translatedFormat('l, j F Y'),
+            TermsPlaceholder::Nights->value => '3',
         ];
     }
 
@@ -104,17 +136,62 @@ class TermsRenderer
     }
 
     /**
-     * The placeholder names in a terms text that are not in `TermsPlaceholder`.
+     * Whether `{{booking_details}}` appears at most once, and only on a line of its own. A letter prints the
+     * booking details at that line.
+     */
+    public function placesBookingDetailsOnce(string $body): bool
+    {
+        $token = TermsPlaceholder::BookingDetails->value;
+        $anywhere = preg_match_all('/\{\{\s*'.$token.'\s*\}\}/', $body);
+        $ownLine = preg_match_all('/^[ \t]*\{\{\s*'.$token.'\s*\}\}[ \t]*$/m', $body);
+
+        return $anywhere <= 1 && $anywhere === $ownLine;
+    }
+
+    /**
+     * The placeholder names in a text that a document of this kind may not use.
      *
      * @return list<string>
      */
-    public function unknownPlaceholders(string $body): array
+    public function unknownPlaceholders(string $body, TermsDocumentKind $kind = TermsDocumentKind::RegistrationTerms): array
     {
         preg_match_all(self::PLACEHOLDER_PATTERN, $body, $matches);
 
-        $known = array_column(TermsPlaceholder::cases(), 'value');
+        $known = array_column(TermsPlaceholder::forKind($kind), 'value');
 
         return array_values(array_unique(array_diff($matches[1], $known)));
+    }
+
+    /**
+     * Why a text cannot be saved as a document of this kind: an unknown placeholder, tick boxes in a letter, a misplaced
+     * `{{booking_details}}` or too many tick boxes. Empty when it can. Publishing a version and editing one booking's
+     * letter both check this.
+     *
+     * @return list<string>
+     */
+    public function bodyErrors(string $body, TermsDocumentKind $kind): array
+    {
+        $errors = [];
+        $unknown = $this->unknownPlaceholders($body, $kind);
+        $items = $this->items($body);
+
+        if ($unknown !== []) {
+            $errors[] = __('Unknown placeholder: :names.', ['names' => implode(', ', array_map(fn (string $name): string => '{{'.$name.'}}', $unknown))]);
+        }
+
+        if (! $kind->allowsChecklistItems() && $items !== []) {
+            $errors[] = __('A letter has no tick boxes. Remove the lines that start with "- [ ]".');
+        }
+
+        if (! $this->placesBookingDetailsOnce($body)) {
+            $errors[] = __('Put {{booking_details}} on a line of its own, once at most.');
+        }
+
+        if (count($items) > self::MAX_CHECKLIST_ITEMS) {
+            $errors[] = __('A version can have at most :max checklist items.', ['max' => self::MAX_CHECKLIST_ITEMS]);
+        }
+
+        return $errors;
     }
 
     /**
@@ -127,11 +204,6 @@ class TermsRenderer
             fn (array $match): string => $values[$match[1]] ?? $match[0],
             $body,
         ) ?? $body;
-    }
-
-    private function time(string $time): string
-    {
-        return Carbon::parse($time)->format('g:i A');
     }
 
     private function tourismTax(Property $property, string $currency): string

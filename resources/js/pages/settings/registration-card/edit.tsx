@@ -51,6 +51,9 @@ export default function RegistrationCard({
     tab,
     canManageTerms,
     registrationCardScopes = [],
+    look,
+    header,
+    headers = [],
     fields = [],
     termsDocuments = [],
     termsPresets = [],
@@ -61,6 +64,9 @@ export default function RegistrationCard({
     tab: Tab;
     canManageTerms: boolean;
     registrationCardScopes?: EnumOption[];
+    look?: App.Data.Property.PrintLookData;
+    header?: App.Enums.RegistrationCardHeader;
+    headers?: (EnumOption & { description: string })[];
     fields?: App.Data.Registration.RegistrationCardFieldData[];
     termsDocuments?: App.Data.Registration.TermsDocumentData[];
     termsPresets?: EnumOption[];
@@ -90,8 +96,11 @@ export default function RegistrationCard({
                             />
                         </Workspace>
                     )}
-                    {tab === 'layout' && (
+                    {tab === 'layout' && look && header && (
                         <RegistrationCardLayoutForm
+                            look={look}
+                            header={header}
+                            headers={headers}
                             fields={fields}
                             propertyName={propertyName}
                         />

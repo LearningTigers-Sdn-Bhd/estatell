@@ -5,7 +5,8 @@ namespace App\Enums;
 use InvalidArgumentException;
 
 /**
- * A ready-made set of registration terms shipped with the app, in `resources/terms/{preset}/{locale}.md`.
+ * A ready-made text shipped with the app, per document kind: registration terms in `resources/terms/{preset}/{locale}.md`,
+ * confirmation letters in `resources/letters/{preset}/{locale}.md`.
  * The first lines of each file hold `version: N` between `---` marks.
  */
 enum TermsPreset: string
@@ -49,26 +50,26 @@ enum TermsPreset: string
         };
     }
 
-    public function path(Locale $locale): string
+    public function path(Locale $locale, TermsDocumentKind $kind = TermsDocumentKind::RegistrationTerms): string
     {
-        return resource_path("terms/{$this->value}/{$locale->value}.md");
+        return resource_path("{$kind->presetFolder()}/{$this->value}/{$locale->value}.md");
     }
 
     /** The template version written in the file. */
-    public function version(Locale $locale): int
+    public function version(Locale $locale, TermsDocumentKind $kind = TermsDocumentKind::RegistrationTerms): int
     {
-        return $this->read($locale)['version'];
+        return $this->read($locale, $kind)['version'];
     }
 
     /**
      * The template text without the version lines.
      * The English text can leave out its Malaysian items, for a property in another country.
      */
-    public function body(Locale $locale, bool $withMalaysianItems = true): string
+    public function body(Locale $locale, bool $withMalaysianItems = true, TermsDocumentKind $kind = TermsDocumentKind::RegistrationTerms): string
     {
-        $body = $this->read($locale)['body'];
+        $body = $this->read($locale, $kind)['body'];
 
-        if ($withMalaysianItems || $locale !== Locale::English) {
+        if ($withMalaysianItems || $locale !== Locale::English || $kind !== TermsDocumentKind::RegistrationTerms) {
             return $body;
         }
 
@@ -80,12 +81,12 @@ enum TermsPreset: string
     /**
      * @return array{version: int, body: string}
      */
-    private function read(Locale $locale): array
+    private function read(Locale $locale, TermsDocumentKind $kind): array
     {
-        $contents = file_get_contents($this->path($locale));
+        $contents = file_get_contents($this->path($locale, $kind));
 
         if ($contents === false || ! preg_match('/\A---\nversion: (\d+)\n---\n(.*)\z/s', $contents, $matches)) {
-            throw new InvalidArgumentException("The terms template [{$this->value}/{$locale->value}] has no version line.");
+            throw new InvalidArgumentException("The {$kind->presetFolder()} template [{$this->value}/{$locale->value}] has no version line.");
         }
 
         return ['version' => (int) $matches[1], 'body' => trim($matches[2])];

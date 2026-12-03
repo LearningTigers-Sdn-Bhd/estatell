@@ -24,7 +24,7 @@ class ConciergeDocuments
      */
     public function links(ReservationUnit $stay, string $token): array
     {
-        $documents = [new ConciergeDocumentData(__('Booking summary'), route('concierge.documents.summary', ['token' => $token], absolute: false))];
+        $documents = [new ConciergeDocumentData($stay->property->bookingSummarySetting->title->label(), route('concierge.documents.summary', ['token' => $token], absolute: false))];
 
         foreach ($this->receipts($stay) as $payment) {
             $documents[] = new ConciergeDocumentData(

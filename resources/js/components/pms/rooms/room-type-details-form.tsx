@@ -58,6 +58,7 @@ export function RoomTypeDetailsForm({
     sellUnits,
     bedsOn,
     termsDocuments,
+    letterDocuments,
     readOnly,
 }: {
     roomType: RoomType;
@@ -65,6 +66,7 @@ export function RoomTypeDetailsForm({
     /** The property can sell beds. While off, Sold by is hidden, or shown as text on a type that already sells beds. */
     bedsOn: boolean;
     termsDocuments: { value: number; label: string }[];
+    letterDocuments: { value: number; label: string }[];
     readOnly: boolean;
 }) {
     return (
@@ -210,6 +212,34 @@ export function RoomTypeDetailsForm({
                                 sign.
                             </FieldDescription>
                             <FieldError>{errors.terms_document_id}</FieldError>
+                        </Field>
+                    )}
+                    {letterDocuments.length > 0 && (
+                        <Field>
+                            <FieldLabel htmlFor="letter_document_id">
+                                Confirmation letter <OptionalBadge />
+                            </FieldLabel>
+                            <EnumSelect
+                                id="letter_document_id"
+                                name="letter_document_id"
+                                options={letterDocuments.map((document) => ({
+                                    value: String(document.value),
+                                    label: document.label,
+                                }))}
+                                allLabel="Default"
+                                defaultValue={
+                                    roomType.letterDocumentId
+                                        ? String(roomType.letterDocumentId)
+                                        : ''
+                                }
+                                disabled={readOnly}
+                                aria-invalid={!!errors.letter_document_id}
+                            />
+                            <FieldDescription>
+                                The letter that confirms a booking of this room
+                                type.
+                            </FieldDescription>
+                            <FieldError>{errors.letter_document_id}</FieldError>
                         </Field>
                     )}
                     <div className="grid gap-5 md:col-span-2 md:grid-cols-2">

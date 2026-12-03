@@ -5,6 +5,7 @@ namespace App\Services\Reservations;
 use App\Data\Reservations\ReservationActivityData;
 use App\Enums\BillingMode;
 use App\Enums\CollectedTaxesPayer;
+use App\Enums\Locale;
 use App\Enums\RemarkKind;
 use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
@@ -129,6 +130,8 @@ class ReservationActivityLog
                 fn (string $kind): string => RemarkKind::tryFrom($kind)?->label() ?? $kind,
                 $properties->get('kinds', []),
             ))]),
+            'reservation.confirmation_letter_edited' => __('Confirmation letter edited (:language)', ['language' => Locale::tryFrom((string) $properties->get('locale'))?->label() ?? $properties->get('locale')]),
+            'reservation.confirmation_letter_reset' => __('Confirmation letter reset to its template (:language)', ['language' => Locale::tryFrom((string) $properties->get('locale'))?->label() ?? $properties->get('locale')]),
             'reservation.group_updated' => $this->groupText($properties->get('old', []), $properties->get('new', [])),
             'reservation.guest_attached' => __(':guest added to a unit', ['guest' => $name('guest_id')]),
             'reservation.night_price_changed' => trans_choice('Price of :count night changed to :amount|Price of :count nights changed to :amount', count($properties->get('nights', [])), [

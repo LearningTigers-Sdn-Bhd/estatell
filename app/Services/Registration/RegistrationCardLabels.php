@@ -8,7 +8,7 @@ use App\Enums\Locale;
 use App\Enums\RegistrationCardField;
 
 /**
- * The words on the card page, in one language, from `lang/{locale}.json`. Keys are the English text.
+ * The words on the card, in one language, from `lang/{locale}.json`. Keys are the English text.
  * A word with no translation stays in English.
  */
 class RegistrationCardLabels
@@ -22,6 +22,7 @@ class RegistrationCardLabels
         'Welcome, :name', 'Guest :position of :total', 'Agree to all', 'Untick all', ':ticked of :total confirmed', 'Your stay', 'Pick date of birth', 'Personal', 'Contact', 'Identity', 'Preferences', 'Requests or notes about your stay', ':count to confirm', 'Signature needed', 'Full screen', 'Thank you.',
         'Search countries', 'No matching countries.', 'Enter a valid phone number.', 'Enter a valid :country phone number.', 'Country code: :country',
         'Next: :name (:position of :total)', 'Continue', 'Please fill in.', 'All done. Please return the device to the front desk.', 'Staff: back to desk',
+        'Estimated charges at booking', 'Guest signature', 'I agree to receive offers from :name.',
     ];
 
     /**

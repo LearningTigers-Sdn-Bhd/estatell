@@ -188,6 +188,12 @@ class Reservation extends Model
         return $this->hasMany(ReservationUnit::class);
     }
 
+    /** @return HasMany<ReservationConfirmationLetter, $this> Staff edits to the confirmation letter, one per language. */
+    public function confirmationLetters(): HasMany
+    {
+        return $this->hasMany(ReservationConfirmationLetter::class);
+    }
+
     /** @return HasMany<PaymentProof, $this> The payment proofs the agent sent in the portal. */
     public function paymentProofs(): HasMany
     {

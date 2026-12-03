@@ -191,8 +191,7 @@ class EventController extends Controller
     {
         return $printedPdf->make($property, 'pdf.booking-summary', [
             'summary' => $summary->for($property, $event, $request->boolean('prices', true)),
-            'settings' => $property->printSetting,
-        ])->stream('booking-summary-'.$event->number.'.pdf');
+        ])->stream($property->bookingSummarySetting->title->fileName($event->number));
     }
 
     /**
@@ -262,7 +261,7 @@ class EventController extends Controller
     }
 
     /**
-     * The props every tab shares: the header, the summary and the Edit event Dialog.
+     * The props every tab shares: the header, the summary, the print menu and the Edit event Dialog.
      *
      * @param  array<string, mixed>  $tabProps
      */
@@ -273,6 +272,7 @@ class EventController extends Controller
         return Inertia::render($tab === 'folio' ? 'events/show' : 'events/bookings', [
             'event' => EventData::fromModel($event, $user->can(PermissionEnum::EventsManage->value)),
             'tab' => $tab,
+            'bookingSummaryTitle' => $property->bookingSummarySetting->title->label(),
             ...$this->editProps($user, $property),
             'currency' => CurrencyData::forProperty($property),
             ...$tabProps,

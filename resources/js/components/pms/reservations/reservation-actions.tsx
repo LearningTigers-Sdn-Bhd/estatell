@@ -22,6 +22,7 @@ import { CancelReservationDialog } from '@/components/pms/reservations/cancel-re
 import { ChangeCompanyDialog } from '@/components/pms/reservations/change-company-dialog';
 import { ChangeMarketSegmentDialog } from '@/components/pms/reservations/change-market-segment-dialog';
 import { ChangeSalesPersonDialog } from '@/components/pms/reservations/change-sales-person-dialog';
+import { ConfirmationLetterSheet } from '@/components/pms/reservations/confirmation-letter-sheet';
 import { EditRemarksDialog } from '@/components/pms/reservations/edit-remarks-dialog';
 import { SetBoatsDialog } from '@/components/pms/reservations/set-boats-dialog';
 import { UnitActionDialogs } from '@/components/pms/reservations/unit-actions-menu';
@@ -73,6 +74,9 @@ export function ReservationActions({
     canWaiveTax,
     units,
     taxWaiverOptions,
+    bookingSummaryTitle,
+    canPrintConfirmationLetter,
+    confirmationLetter,
 }: {
     canManage: boolean;
     reservation: App.Data.Reservations.ReservationData;
@@ -105,6 +109,11 @@ export function ReservationActions({
     canWaiveTax: boolean;
     units: App.Data.Reservations.ReservationUnitOptionData[];
     taxWaiverOptions?: App.Data.Reservations.UnitTaxWaiverFormData | null;
+    /** The property's name for the booking summary, for example "Proforma invoice". */
+    bookingSummaryTitle: string;
+    /** False when no unit is live, which hides the item. */
+    canPrintConfirmationLetter: boolean;
+    confirmationLetter?: App.Data.Reservations.ConfirmationLetterSheetData | null;
 }) {
     const [addingUnit, setAddingUnit] = useState(false);
     const [editingGroup, setEditingGroup] = useState(false);
@@ -115,6 +124,7 @@ export function ReservationActions({
     const [checkingInAll, setCheckingInAll] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [settingBoats, setSettingBoats] = useState(false);
+    const [printingLetter, setPrintingLetter] = useState(false);
     const [waivingTax, setWaivingTax] = useState(false);
     // The rooms ticked in Check in all when its Paid elsewhere… opened the waiver, so saving goes back to it.
     const [waiveFromCheckIn, setWaiveFromCheckIn] = useState<number[] | null>(
@@ -263,7 +273,7 @@ export function ReservationActions({
                         }
                     >
                         <Printer />
-                        Print booking summary
+                        Print {bookingSummaryTitle.toLowerCase()}
                     </DropdownMenuItem>
                     {reservation.companyId !== null && (
                         <DropdownMenuItem
@@ -280,6 +290,14 @@ export function ReservationActions({
                         >
                             <Printer />
                             Print without prices
+                        </DropdownMenuItem>
+                    )}
+                    {canPrintConfirmationLetter && (
+                        <DropdownMenuItem
+                            onClick={() => setPrintingLetter(true)}
+                        >
+                            <Printer />
+                            Print confirmation letter
                         </DropdownMenuItem>
                     )}
                     {canCancelReservation && (
@@ -315,6 +333,14 @@ export function ReservationActions({
                 </DropdownMenuContent>
             </DropdownMenu>
 
+            {canPrintConfirmationLetter && (
+                <ConfirmationLetterSheet
+                    open={printingLetter}
+                    onOpenChange={setPrintingLetter}
+                    reservation={reservation}
+                    letter={confirmationLetter}
+                />
+            )}
             {canManage && (
                 <AddUnitSheet
                     open={addingUnit}

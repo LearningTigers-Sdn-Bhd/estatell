@@ -6,6 +6,7 @@ use App\Data\Property\CountryChangeCountsData;
 use App\Enums\OnboardingStep;
 use App\Enums\PaymentMethodType;
 use App\Enums\StayDiscountType;
+use App\Enums\TermsDocumentKind;
 use App\Models\OnboardingSkip;
 use App\Models\Property;
 use Illuminate\Database\Query\Builder;
@@ -60,7 +61,8 @@ class CountryChangeCounts
             discounts: $property->discounts()->count(),
             prices: $prices,
             inclusions: DB::table('rate_plan_inclusions')->whereIn('rate_plan_id', $planIds)->count(),
-            termsDocuments: $property->termsDocuments()->count(),
+            termsDocuments: $property->termsDocuments()->ofKind(TermsDocumentKind::RegistrationTerms)->count(),
+            confirmationLetters: $property->termsDocuments()->ofKind(TermsDocumentKind::ConfirmationLetter)->count(),
             skippedSteps: OnboardingSkip::query()
                 ->where('property_id', $property->id)
                 ->whereIn('step', array_map(fn (OnboardingStep $step): string => $step->value, self::resetSteps()))

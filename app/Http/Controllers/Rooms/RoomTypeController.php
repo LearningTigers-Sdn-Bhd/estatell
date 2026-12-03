@@ -18,6 +18,7 @@ use App\Data\Rooms\RoomTypeSwitchData;
 use App\Enums\ChannelRemovalKind;
 use App\Enums\PermissionEnum;
 use App\Enums\SellUnit;
+use App\Enums\TermsDocumentKind;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Rooms\AssignRoomTypeRoomsRequest;
 use App\Http\Requests\Rooms\ReorderRoomTypesRequest;
@@ -76,7 +77,8 @@ class RoomTypeController extends Controller
             'canManage' => $request->user()->can(PermissionEnum::RoomsManage->value),
             'sellUnits' => SellUnit::options(),
             'bedsOn' => in_array(SellUnit::Bed, SellUnit::availableFor($property), true),
-            'termsDocuments' => $this->termsDocumentOptions($property),
+            'termsDocuments' => $this->documentOptions($property, TermsDocumentKind::RegistrationTerms),
+            'letterDocuments' => $this->documentOptions($property, TermsDocumentKind::ConfirmationLetter),
         ]);
     }
 
@@ -181,13 +183,13 @@ class RoomTypeController extends Controller
     }
 
     /**
-     * The terms documents to pick from, or none while the property has only its default one.
+     * The documents of one kind to pick from, terms or letters, or none while the property has only its default one.
      *
      * @return list<array{value: int, label: string}>
      */
-    private function termsDocumentOptions(Property $property): array
+    private function documentOptions(Property $property, TermsDocumentKind $kind): array
     {
-        $documents = $property->termsDocuments()->orderByDesc('is_default')->orderBy('name')->get();
+        $documents = $property->termsDocuments()->ofKind($kind)->orderByDesc('is_default')->orderBy('name')->get();
 
         if ($documents->count() < 2) {
             return [];

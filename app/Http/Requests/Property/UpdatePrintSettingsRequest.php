@@ -18,7 +18,8 @@ class UpdatePrintSettingsRequest extends FormRequest
     }
 
     /**
-     * The footer text arrives trimmed and an empty text as null (the global middleware), which the CHECK expects.
+     * The footer text and the payment notes arrive trimmed and an empty text as null (the global middleware), which
+     * the CHECKs expect.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -29,6 +30,7 @@ class UpdatePrintSettingsRequest extends FormRequest
             'font_size' => ['required', Rule::enum(PdfFontSize::class)],
             'table_style' => ['required', Rule::enum(PdfTableStyle::class)],
             'footer_text' => ['nullable', 'string', 'max:500'],
+            'bank_details' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

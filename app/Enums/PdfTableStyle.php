@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * How the tables of a property's PDFs look. The shared PDF layout draws the style; the Printing page preview draws the
+ * How the tables of a property's PDFs look. The shared PDF layout draws the style; the Print design page preview draws the
  * same look. See docs/02-property/05-printing-settings.md#table-style.
  */
 enum PdfTableStyle: string

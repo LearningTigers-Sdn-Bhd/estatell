@@ -5,18 +5,15 @@ namespace App\Actions\Property;
 use App\Models\Property;
 use App\Models\User;
 
-class UpdatePrintDocuments
+class UpdateInvoiceSettings
 {
     /**
-     * Save the document switches and the payment details text. The text is trimmed and an empty one is stored as null.
+     * Save the switches the folio invoice and the AR invoice read (the Invoices page).
      *
-     * @param  array<string, mixed>  $attributes  Validated switches and bank_details.
+     * @param  array<string, bool>  $attributes  Validated switches.
      */
     public function __invoke(User $actor, Property $property, array $attributes): void
     {
-        $bankDetails = array_key_exists('bank_details', $attributes) ? trim((string) $attributes['bank_details']) : null;
-        $attributes['bank_details'] = $bankDetails === '' ? null : $bankDetails;
-
         $printSetting = $property->printSetting;
         $printSetting->fill($attributes);
         $changes = $printSetting->getDirty();

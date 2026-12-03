@@ -57,6 +57,8 @@ export type EventTab = 'folio' | 'bookings';
 /** What every tab of the event page receives for its header, summary and Edit event Dialog. */
 export type EventShellProps = {
     event: Event;
+    /** The property's name for the booking summary, for example "Proforma invoice". */
+    bookingSummaryTitle: string;
     canViewCompany: boolean;
     companies?: App.Data.CityLedger.CompanyOptionData[];
 };
@@ -158,7 +160,12 @@ function EventSummary({ event }: { event: Event }) {
     );
 }
 
-function EventActions({ event, canViewCompany, companies }: EventShellProps) {
+function EventActions({
+    event,
+    bookingSummaryTitle,
+    canViewCompany,
+    companies,
+}: EventShellProps) {
     const [editing, setEditing] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [confirming, setConfirming] = useState(false);
@@ -206,7 +213,7 @@ function EventActions({ event, canViewCompany, companies }: EventShellProps) {
                         }
                     >
                         <Printer />
-                        Print booking summary
+                        Print {bookingSummaryTitle.toLowerCase()}
                     </DropdownMenuItem>
                     {event.payerCompanyId !== null && (
                         <DropdownMenuItem

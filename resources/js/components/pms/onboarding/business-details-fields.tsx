@@ -103,7 +103,7 @@ export function BusinessDetailsFields({
                         <PopoverDescription>
                             These can appear on invoices, receipts and the
                             registration card. After you go live, you can choose
-                            which ones to show in Settings, under Printing.
+                            which ones to show in Settings, under Print design.
                         </PopoverDescription>
                     </PopoverContent>
                 </Popover>

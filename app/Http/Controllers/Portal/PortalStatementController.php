@@ -101,7 +101,7 @@ class PortalStatementController extends Controller
 
         $document = $printer->forInvoice($arInvoice);
 
-        return $printedPdf->make($property, 'pdf.ar-invoice', ['document' => $document, 'settings' => $property->printSetting])
+        return $printedPdf->make($property, 'pdf.ar-invoice', ['document' => $document])
             ->stream('ar-'.$document->number.'.pdf');
     }
 

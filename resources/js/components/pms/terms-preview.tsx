@@ -1,11 +1,13 @@
 import { Fragment } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
+import { cn } from '@/lib/utils';
 
 const placeholderPattern = /\{\{\s*([a-z_]+)\s*\}\}/g;
 const taskPattern = /^\s*[-*+]\s+\[[ xX]\]\s+(.+?)\s*$/;
 const bulletPattern = /^\s*[-*+]\s+(.+?)\s*$/;
 const numberedPattern = /^\s*\d+[.)]\s+(.+?)\s*$/;
+const bookingDetailsPattern = /^\s*\{\{\s*booking_details\s*\}\}\s*$/;
 
 /** Fills `{{name}}` with the server's values. A name the server did not send stays as written. */
 export function fillPlaceholders(
@@ -21,6 +23,11 @@ export function fillPlaceholders(
 /** How many tick boxes a terms text makes. The server allows at most 10. */
 export function countChecklistItems(body: string): number {
     return body.split('\n').filter((line) => taskPattern.test(line)).length;
+}
+
+/** True when the text has a `{{booking_details}}` line. Without one, a letter prints the box after the text. */
+export function hasBookingDetails(body: string): boolean {
+    return body.split('\n').some((line) => bookingDetailsPattern.test(line));
 }
 
 /** Bold and italic only. Anything else shows as typed, and nothing is ever injected as HTML. */
@@ -42,12 +49,19 @@ type Block =
     | { type: 'heading'; level: number; text: string }
     | { type: 'paragraph'; text: string }
     | { type: 'list'; ordered: boolean; items: string[] }
-    | { type: 'tasks'; items: string[] };
+    | { type: 'tasks'; items: string[] }
+    | { type: 'bookingDetails' };
 
-function parse(body: string): Block[] {
+function parse(body: string, withBookingDetails: boolean): Block[] {
     const blocks: Block[] = [];
 
     for (const line of body.split('\n')) {
+        if (withBookingDetails && bookingDetailsPattern.test(line)) {
+            blocks.push({ type: 'bookingDetails' });
+
+            continue;
+        }
+
         const last = blocks[blocks.length - 1];
         const heading = /^(#{1,3})\s+(.+?)\s*$/.exec(line);
         const task = taskPattern.exec(line);
@@ -93,35 +107,62 @@ function parse(body: string): Block[] {
  * The terms as a guest sees them: the text, with each checklist item as a tick box where the author wrote it.
  * Drawn in the browser from the editor text, so it follows every keystroke.
  * The boxes are read-only until `onToggle` is given. An item's position is its order in the whole text.
+ * A letter passes `bookingDetails`, drawn where the `{{booking_details}}` line is.
  */
 export function TermsPreview({
     body,
     values,
     ticks = [],
     onToggle,
+    bookingDetails,
+    styles,
 }: {
     body: string;
     values: Record<string, string>;
     /** Positions of the ticked items. */
     ticks?: number[];
     onToggle?: (position: number, checked: boolean) => void;
+    bookingDetails?: ReactNode;
+    /** The Print design sizes, inside a document preview. Without them the text is the app's small size. */
+    styles?: { text: CSSProperties; heading: CSSProperties };
 }) {
-    const blocks = parse(fillPlaceholders(body, values));
+    const blocks = parse(
+        fillPlaceholders(body, values),
+        bookingDetails !== undefined,
+    );
     let nextPosition = 0;
 
     return (
-        <div className="flex flex-col gap-3 text-sm">
+        <div
+            className={cn('flex flex-col', styles ? 'gap-2' : 'gap-3 text-sm')}
+            style={styles?.text}
+        >
             {blocks.map((block, index) => {
                 if (block.type === 'heading') {
                     return block.level === 1 ? (
-                        <h4 key={index} className="text-base font-semibold">
+                        <h4
+                            key={index}
+                            className={cn(
+                                'font-semibold',
+                                !styles && 'text-base',
+                            )}
+                            style={styles?.heading}
+                        >
                             {inline(block.text)}
                         </h4>
                     ) : (
-                        <h5 key={index} className="mt-1 font-semibold">
+                        <h5
+                            key={index}
+                            className="mt-1 font-semibold"
+                            style={styles?.heading}
+                        >
                             {inline(block.text)}
                         </h5>
                     );
+                }
+
+                if (block.type === 'bookingDetails') {
+                    return <Fragment key={index}>{bookingDetails}</Fragment>;
                 }
 
                 if (block.type === 'paragraph') {

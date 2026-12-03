@@ -28,8 +28,12 @@ use App\Http\Controllers\Facilities\FacilitySessionController;
 use App\Http\Controllers\Meals\MealPeriodController;
 use App\Http\Controllers\Onboarding\RecommendedItemDismissalController;
 use App\Http\Controllers\Property\AgeGroupController;
+use App\Http\Controllers\Property\BookingSummarySettingsController;
+use App\Http\Controllers\Property\ConfirmationLetterLettersController;
+use App\Http\Controllers\Property\ConfirmationLetterSettingsController;
 use App\Http\Controllers\Property\EInvoiceSettingsController;
 use App\Http\Controllers\Property\GuestEmailController;
+use App\Http\Controllers\Property\InvoiceSettingsController;
 use App\Http\Controllers\Property\NotificationSettingController;
 use App\Http\Controllers\Property\PrintSettingsController;
 use App\Http\Controllers\Property\PropertyLogoController;
@@ -97,7 +101,22 @@ Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('header', 'header')->name('header');
             Route::put('header', 'updateHeader')->name('header.update');
             Route::get('documents', 'documents')->name('documents');
-            Route::put('documents', 'updateDocuments')->name('documents.update');
+            Route::get('sample', 'sample')->name('sample');
+        });
+        Route::prefix('booking-summary')->name('booking-summary.')->controller(BookingSummarySettingsController::class)->group(function () {
+            Route::get('/', 'general')->name('general');
+            Route::get('details', 'details')->name('details');
+            Route::put('/', 'update')->name('update');
+            Route::get('sample', 'sample')->name('sample');
+        });
+        Route::prefix('confirmation-letter')->name('confirmation-letter.')->controller(ConfirmationLetterSettingsController::class)->group(function () {
+            Route::get('/', 'layout')->name('layout');
+            Route::put('/', 'update')->name('update');
+            Route::get('sample', 'sample')->name('sample');
+        });
+        Route::prefix('invoices')->name('invoices.')->controller(InvoiceSettingsController::class)->group(function () {
+            Route::get('/', 'edit')->name('edit');
+            Route::put('/', 'update')->name('update');
             Route::get('sample', 'sample')->name('sample');
         });
         Route::controller(PropertyLogoController::class)->group(function () {
@@ -117,6 +136,15 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::delete('documents/{termsDocument}', [RegistrationTermsController::class, 'destroyDocument'])->name('.documents.destroy');
         Route::post('documents/{termsDocument}/versions', [RegistrationTermsController::class, 'storeVersion'])->name('.versions.store');
         Route::post('documents/{termsDocument}/preset', [RegistrationTermsController::class, 'applyPreset'])->name('.preset.apply');
+    });
+
+    Route::prefix('confirmation-letter/letters')->name('confirmation-letter.letters')->middleware('can:'.PermissionEnum::SettingsManage->value)->scopeBindings()->group(function () {
+        Route::get('/', [ConfirmationLetterLettersController::class, 'index']);
+        Route::post('documents', [ConfirmationLetterLettersController::class, 'storeDocument'])->name('.documents.store');
+        Route::get('documents/{termsDocument}', [ConfirmationLetterLettersController::class, 'edit'])->name('.documents.edit');
+        Route::delete('documents/{termsDocument}', [ConfirmationLetterLettersController::class, 'destroyDocument'])->name('.documents.destroy');
+        Route::post('documents/{termsDocument}/versions', [ConfirmationLetterLettersController::class, 'storeVersion'])->name('.versions.store');
+        Route::post('documents/{termsDocument}/preset', [ConfirmationLetterLettersController::class, 'applyPreset'])->name('.preset.apply');
     });
 
     Route::prefix('room-types')->name('room-types.')->group(function () {

@@ -28,7 +28,7 @@ class StoreRegistrationCardPdf
         }
 
         return $card->getFirstMedia(RegistrationCard::PDF)
-            ?? $card->addMediaFromString($this->pdf->render($this->builder->forSigned($card)))
+            ?? $card->addMediaFromString($this->pdf->render($card->property, $this->builder->forSigned($card)))
                 ->usingFileName(str($card->number)->slug().'.pdf')
                 ->toMediaCollection(RegistrationCard::PDF);
     }

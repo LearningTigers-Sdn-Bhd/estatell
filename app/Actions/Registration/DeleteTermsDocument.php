@@ -11,14 +11,14 @@ class DeleteTermsDocument
     /**
      * Delete a terms document with all its versions.
      *
-     * Returns false, without writing, for the default document or one a room type uses.
+     * Returns false, without writing, for the default document or one a room type uses for its kind.
      */
     public function __invoke(TermsDocument $document, User $actor): bool
     {
         return DB::transaction(function () use ($document, $actor): bool {
             $document = TermsDocument::query()->lockForUpdate()->findOrFail($document->id);
 
-            if ($document->is_default || $document->roomTypes()->exists()) {
+            if ($document->is_default || $document->{$document->kind->roomTypesRelation()}()->exists()) {
                 return false;
             }
 

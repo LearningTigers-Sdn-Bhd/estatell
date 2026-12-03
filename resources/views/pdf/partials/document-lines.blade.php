@@ -1,13 +1,12 @@
 {{--
     The lines of a customer document: the groups, the tax summary, the total and, when switched on, the amount in
-    words. Pass `'totalLabel'` to name the total row another way (the Old system block of the folio invoice). Pass `'words' => false` to leave the words out (the booking summary prints them under Balance due). Expects $groups (App\Services\Folio\DocumentLineGroups), $currency (Brick\Money\Currency) and $settings
-    (App\Models\PrintSetting). A tax that has registration numbers prints them next to its label, or under the one "Tax" line with Tax breakdown off. Empty values never print. See docs/02-property/05-printing-settings.md#line-grouper.
+    words. Pass `'totalLabel'` to name the total row another way (the Old system block of the folio invoice). Pass `'words' => true` to print the amount in words under the total (only the sample does; the documents print them under Balance due). Expects $groups (App\Services\Folio\DocumentLineGroups) and $currency
+    (Brick\Money\Currency). A tax that has registration numbers prints them next to its label, or under the one "Tax" line with Tax breakdown off. Empty values never print. See docs/02-property/05-printing-settings.md#line-grouper.
 --}}
 @php
     /** @var \App\Services\Folio\DocumentLineGroups $groups */
     /** @var \Brick\Money\Currency $currency */
-    /** @var \App\Models\PrintSetting $settings */
-    $words ??= true;
+    $words ??= false;
     $totalLabel ??= __('Total :currency', ['currency' => $currency->getCurrencyCode()]);
     $room = $groups->showRoomColumn;
     $span = $room ? 3 : 2;
@@ -48,10 +47,10 @@
     @endforeach
     @foreach ($groups->taxes as $tax)
         <tr>
-            <td colspan="{{ $span }}" class="num">{{ $tax->label }}@if ($settings->tax_breakdown && $tax->numbers !== []) · {{ implode(', ', $tax->numbers) }}@endif</td>
+            <td colspan="{{ $span }}" class="num">{{ $tax->label }}@if ($groups->taxBreakdown && $tax->numbers !== []) · {{ implode(', ', $tax->numbers) }}@endif</td>
             <td class="num">{{ $money($tax->amount) }}</td>
         </tr>
-        @if (! $settings->tax_breakdown && $tax->numbers !== [])
+        @if (! $groups->taxBreakdown && $tax->numbers !== [])
             <tr>
                 <td colspan="{{ $span + 1 }}" class="num small muted" style="padding-top: 0;">{{ implode(', ', $tax->numbers) }}</td>
             </tr>
@@ -62,6 +61,6 @@
         <td class="num" style="width: 22%;">{{ $money($groups->total) }}</td>
     </tr>
 </table>
-@if ($words && $settings->show_amount_in_words)
+@if ($words)
     <div class="small muted gap-8">{{ app(\App\Services\Property\AmountInWords::class)->for($groups->total, $currency) }}</div>
 @endif

@@ -4,14 +4,14 @@
 
     A view rendered through PrintedPdf gets `$print` (App\Services\Property\PrintLayout): the property's font style,
     font size, table style and footer. Each font-family list ends with Noto Sans SC and Noto Sans TC, so Chinese text prints in every
-    style. Views without it (the registration card, the sign-in slips) keep DejaVu Sans at 9pt and no footer.
+    style. Views without it (the sign-in slips) keep DejaVu Sans at 9pt and no footer.
 --}}
 @php
     /** @var \App\Services\Property\PrintLayout|null $print */
     $print ??= null;
     $body = $print?->fontSize->points() ?? 9.0;
     $bodyFamily = $print !== null ? \App\Enums\PdfFont::stack($print->font->bodyFamily()) : "'DejaVu Sans', sans-serif";
-    // Without a print style the headings inherit the body font, which the registration card sets itself.
+    // Without a print style the headings inherit the body font, which is DejaVu Sans.
     $headingFamily = $print !== null ? 'font-family: '.\App\Enums\PdfFont::stack($print->font->headingFamily()).';' : '';
     // Rows with `.rule` are table rows; the table style draws their borders and tints. Views without a print style stay Minimal.
     $tableStyle = $print?->tableStyle ?? \App\Enums\PdfTableStyle::Minimal;
@@ -56,6 +56,9 @@
         .letterhead .document-heading { width: 40%; text-align: right; white-space: normal; }
         .letterhead .logo { width: 1pt; padding-right: 12pt; white-space: nowrap; }
         .letterhead .logo img { max-width: 72pt; max-height: 48pt; }
+        .letterhead.compact td { padding-bottom: 6pt; vertical-align: middle; }
+        .letterhead.compact .heading { margin-bottom: 0; }
+        .letterhead.compact .logo img { max-width: 48pt; max-height: 24pt; }
         .page-footer { position: fixed; left: 0; right: 0; bottom: -48pt; text-align: center; font-size: {{ $body - 1 }}pt; line-height: 1.3; color: #6b6b6b; }
         @if ($tableStyle !== \App\Enums\PdfTableStyle::Minimal)
             {{-- Text keeps 4pt off a border or a tint on both sides. The letterhead and the info strip are layout tables and keep their spacing. --}}
