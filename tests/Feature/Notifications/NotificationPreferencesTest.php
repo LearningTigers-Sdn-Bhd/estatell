@@ -119,13 +119,13 @@ test('owners view and update the property notification matrix', function () {
     $this->actingAs($owner)->get($route)
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/notifications')
-            ->has('preferences', 22)
+            ->has('preferences', 28)
             ->where('preferences.0.type', 'night_audit_completed')
             ->where('preferences.0.group', 'Night audit')
             ->where('preferences.0.description', 'The night audit closed the day. To staff who receive the audit report.')
             ->where('preferences.0.icon', 'circle-check')
             ->where('preferences', fn ($preferences): bool => collect($preferences)->pluck('group')->unique()->values()->all() === [
-                'Night audit', 'Channel manager', 'Booking website', 'Company portal', 'Guests', 'AI assistant', 'Account and setup',
+                'Night audit', 'Channel manager', 'Booking website', 'Company portal', 'Guest requests', 'Self check-in', 'Guests', 'AI assistant', 'Account and setup',
             ])
             ->where('preferences.0.channels.0', [
                 'channel' => 'mail',
@@ -163,7 +163,7 @@ test('verified staff manage only their own account preferences', function () {
     $this->actingAs($staff)->get(route('account.notifications.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('account/notifications')
-            ->has('preferences', 22)
+            ->has('preferences', 28)
             ->where('property.code', $staff->property->code));
 
     $this->put(route('account.notifications.update', ['night_audit_completed', 'database']), ['enabled' => false])

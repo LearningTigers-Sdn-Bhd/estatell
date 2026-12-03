@@ -17,6 +17,12 @@ enum NotificationType: string
     case PortalBookingCancelled = 'portal_booking_cancelled';
     case PortalCancellationRequested = 'portal_cancellation_requested';
     case PaymentSlipReceived = 'payment_slip_received';
+    case GuestRequestReceived = 'guest_request_received';
+    case GuestRequestAssigned = 'guest_request_assigned';
+    case CheckOutRequested = 'check_out_requested';
+    case RefundRequested = 'refund_requested';
+    case SelfCheckedIn = 'self_checked_in';
+    case WalkInBooked = 'walk_in_booked';
     case RegistrationCardLink = 'registration_card_link';
     case AiThreadEscalated = 'ai_thread_escalated';
     case AiCapNearlyReached = 'ai_cap_nearly_reached';
@@ -50,6 +56,12 @@ enum NotificationType: string
             self::OnlineBookingReceived => __('Online booking received'),
             self::OnlineRefundNeedsAttention => __('Online refund needs attention'),
             self::OnlineBookingCancelled => __('Online booking cancelled'),
+            self::GuestRequestReceived => __('New guest request'),
+            self::GuestRequestAssigned => __('Guest request assigned to you'),
+            self::CheckOutRequested => __('Guest asks to check out'),
+            self::RefundRequested => __('Guest asks for a refund'),
+            self::SelfCheckedIn => __('Guest checked in by themselves'),
+            self::WalkInBooked => __('Walk-in booked by a guest'),
             self::AiThreadEscalated => __('Chat handed over'),
             self::AiCapNearlyReached => __('AI assistant near its monthly cap'),
         };
@@ -74,6 +86,8 @@ enum NotificationType: string
             self::ChannelBookingReceived, self::ChannelBookingCancelled, self::ChannelRemovalBlocked => NotificationFeature::ChannelManager,
             self::OnlineBookingReceived, self::OnlineBookingCancelled, self::OnlineRefundNeedsAttention, self::NearbyPlaceRemoved => NotificationFeature::BookingWebsite,
             self::PortalBookingCreated, self::PortalBookingCancelled, self::PortalCancellationRequested, self::PaymentSlipReceived => NotificationFeature::CompanyPortal,
+            self::GuestRequestReceived, self::GuestRequestAssigned, self::CheckOutRequested, self::RefundRequested => NotificationFeature::GuestRequests,
+            self::SelfCheckedIn, self::WalkInBooked => NotificationFeature::SelfCheckIn,
             self::AiThreadEscalated, self::AiCapNearlyReached => NotificationFeature::AiAssistant,
             self::OnboardingReminder, self::GoLiveApproved, self::GoLiveRejected, self::SupportAccessUsed, self::DormStrategyChanged => NotificationFeature::AccountAndSetup,
             self::RegistrationCardLink => null,
@@ -99,6 +113,12 @@ enum NotificationType: string
             self::PortalBookingCancelled => __('A company cancelled a portal booking. To staff who manage reservations.'),
             self::PortalCancellationRequested => __('A company asked to cancel a booking. To staff who manage reservations.'),
             self::PaymentSlipReceived => __('A company uploaded a payment slip. To staff who record city ledger payments.'),
+            self::GuestRequestReceived => __('A guest sent a request from their stay page. To staff who view guest requests.'),
+            self::GuestRequestAssigned => __('Someone gave you a guest request. To the person it is assigned to.'),
+            self::CheckOutRequested => __('A guest asked the front desk to check them out. To staff who check out guests.'),
+            self::RefundRequested => __('A guest asked for a refund after check-out. To staff who can refund.'),
+            self::SelfCheckedIn => __('A guest checked in on a kiosk or their stay page. To front desk staff.'),
+            self::WalkInBooked => __('A guest booked a walk-in on a kiosk or the concierge page. To staff who manage reservations.'),
             self::RegistrationCardLink => __('The link to fill in the registration card. To the guest.'),
             self::AiThreadEscalated => __('The AI assistant handed a chat to staff. To front desk staff.'),
             self::AiCapNearlyReached => __('AI assistant spend reached 80% of the monthly cap. To staff who manage settings.'),
@@ -126,6 +146,12 @@ enum NotificationType: string
             self::OnlineRefundNeedsAttention => 'banknote-x',
             self::PortalCancellationRequested => 'calendar-clock',
             self::PaymentSlipReceived => 'receipt',
+            self::GuestRequestReceived => 'concierge-bell',
+            self::GuestRequestAssigned => 'user-check',
+            self::CheckOutRequested => 'log-out',
+            self::RefundRequested => 'hand-coins',
+            self::SelfCheckedIn => 'log-in',
+            self::WalkInBooked => 'user-plus',
             self::RegistrationCardLink => 'id-card',
             self::AiThreadEscalated => 'messages-square',
             self::AiCapNearlyReached => 'gauge',
@@ -158,7 +184,7 @@ enum NotificationType: string
     {
         return match ($this) {
             self::RegistrationCardLink => [NotificationChannel::Mail],
-            self::SupportAccessUsed, self::NearbyPlaceRemoved => [NotificationChannel::Database],
+            self::SupportAccessUsed, self::NearbyPlaceRemoved, self::GuestRequestReceived, self::GuestRequestAssigned, self::CheckOutRequested, self::RefundRequested, self::SelfCheckedIn, self::WalkInBooked => [NotificationChannel::Database],
             default => [NotificationChannel::Mail, NotificationChannel::Database],
         };
     }
@@ -187,9 +213,12 @@ enum NotificationType: string
             self::NightAuditCompleted, self::NightAuditExceptions => 'night-audit.receive-report',
             self::NightAuditFailed => 'night-audit.run',
             self::PaymentSlipReceived => 'city-ledger.payment',
-            self::PortalBookingCreated, self::PortalBookingCancelled, self::PortalCancellationRequested, self::ChannelBookingReceived, self::ChannelBookingCancelled, self::OnlineBookingReceived, self::OnlineBookingCancelled => 'reservations.manage',
+            self::PortalBookingCreated, self::PortalBookingCancelled, self::PortalCancellationRequested, self::ChannelBookingReceived, self::ChannelBookingCancelled, self::OnlineBookingReceived, self::OnlineBookingCancelled, self::WalkInBooked => 'reservations.manage',
+            self::GuestRequestReceived => 'guest-requests.view',
+            self::CheckOutRequested => 'front-desk.check-out',
+            self::RefundRequested => 'payment.refund',
             self::OnlineRefundNeedsAttention => 'payment.refund',
-            self::AiThreadEscalated => 'front-desk.view',
+            self::AiThreadEscalated, self::SelfCheckedIn => 'front-desk.view',
             self::AiCapNearlyReached => 'settings.manage',
             default => null,
         };

@@ -55,6 +55,12 @@ test('notification types define their delivery rules', function (
     'nearby place removed' => [NotificationType::NearbyPlaceRemoved, ['database'], ['mail' => false, 'database' => false], null],
     'Chat handed over' => [NotificationType::AiThreadEscalated, ['mail', 'database'], ['mail' => true, 'database' => true], 'front-desk.view'],
     'AI assistant near its cap' => [NotificationType::AiCapNearlyReached, ['mail', 'database'], ['mail' => true, 'database' => true], 'settings.manage'],
+    'new guest request' => [NotificationType::GuestRequestReceived, ['database'], ['mail' => false, 'database' => true], 'guest-requests.view'],
+    'guest request assigned' => [NotificationType::GuestRequestAssigned, ['database'], ['mail' => false, 'database' => true], null],
+    'guest asks to check out' => [NotificationType::CheckOutRequested, ['database'], ['mail' => false, 'database' => true], 'front-desk.check-out'],
+    'guest asks for a refund' => [NotificationType::RefundRequested, ['database'], ['mail' => false, 'database' => true], 'payment.refund'],
+    'guest checked in by themselves' => [NotificationType::SelfCheckedIn, ['database'], ['mail' => false, 'database' => true], 'front-desk.view'],
+    'walk-in booked by a guest' => [NotificationType::WalkInBooked, ['database'], ['mail' => false, 'database' => true], 'reservations.manage'],
 ]);
 
 test('notification enums expose labelled options', function () {
@@ -75,6 +81,12 @@ test('notification enums expose labelled options', function () {
         ['value' => 'portal_booking_cancelled', 'label' => 'Company portal cancellation'],
         ['value' => 'portal_cancellation_requested', 'label' => 'Company cancellation request'],
         ['value' => 'payment_slip_received', 'label' => 'Company payment slip'],
+        ['value' => 'guest_request_received', 'label' => 'New guest request'],
+        ['value' => 'guest_request_assigned', 'label' => 'Guest request assigned to you'],
+        ['value' => 'check_out_requested', 'label' => 'Guest asks to check out'],
+        ['value' => 'refund_requested', 'label' => 'Guest asks for a refund'],
+        ['value' => 'self_checked_in', 'label' => 'Guest checked in by themselves'],
+        ['value' => 'walk_in_booked', 'label' => 'Walk-in booked by a guest'],
         ['value' => 'registration_card_link', 'label' => 'Registration card link'],
         ['value' => 'ai_thread_escalated', 'label' => 'Chat handed over'],
         ['value' => 'ai_cap_nearly_reached', 'label' => 'AI assistant near its monthly cap'],

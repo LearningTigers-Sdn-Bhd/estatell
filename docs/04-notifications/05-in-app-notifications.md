@@ -1,6 +1,6 @@
 # In-app notifications
 
-**Planned on 2026-12-03. Being built:** commits 1–5 of 8 are done. One branch, `feat/in-app-notifications`, 8 commits in one PR (see the [build order](#build-order)).
+**Planned on 2026-12-03. Being built:** commits 1–6 of 8 are done. One branch, `feat/in-app-notifications`, 8 commits in one PR (see the [build order](#build-order)).
 
 ## Purpose
 
@@ -111,12 +111,12 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 |                   | Company cancelled                           | `reservations.manage`         | Ready             |
 |                   | Company asks to cancel                      | `reservations.manage`         | Ready             |
 |                   | Payment slip received                       | `city-ledger.payment`         | Ready             |
-| Guest requests    | New request from a guest                    | `guest-requests.view`         | New               |
-|                   | Request assigned to you                     | That person                   | New               |
-|                   | Guest asks to check out                     | `front-desk.check-out`        | New               |
-|                   | Guest asks for a refund                     | `payment.refund`              | New               |
-| Self check-in     | Guest checked in (kiosk or concierge)       | `front-desk.view`             | New               |
-|                   | Guest booked a walk-in (kiosk or concierge) | `reservations.manage`         | New               |
+| Guest requests    | New request from a guest                    | `guest-requests.view`         | Ready             |
+|                   | Request assigned to you                     | That person                   | Ready             |
+|                   | Guest asks to check out                     | `front-desk.check-out`        | Ready             |
+|                   | Guest asks for a refund                     | `payment.refund`              | Ready             |
+| Self check-in     | Guest checked in (kiosk or concierge)       | `front-desk.view`             | Ready             |
+|                   | Guest booked a walk-in (kiosk or concierge) | `reservations.manage`         | Ready             |
 | Housekeeping      | Room assigned to you                        | That person                   | New               |
 |                   | Room needs maintenance                      | `rooms.block`                 | New               |
 | AI assistant      | Chat handed to staff                        | `front-desk.view`             | Ready             |
@@ -136,6 +136,8 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 |                   | Support corrected money                     | Owner                         | Ready             |
 
 - New types are in-app only by default, so nobody gets more email.
+- Guest requests and self check-in (commit 6) are in-app only: they have no email. `GuestRequestNotification` covers new, assigned, check-out and refund requests, sent by `NotifyGuestRequest`. New and assigned requests open the Requests list; check-out and refund requests open the reservation. `SelfServiceStayNotification` covers check-in and walk-in, sent by `NotifySelfServiceStay`, and opens the reservation.
+- Senders: `SubmitConciergeRequest` (also the AI assistant's request tool), `RequestConciergeCheckOut`, `RequestConciergeRefund`, `AssignGuestRequest` (not when someone takes the request themselves), the kiosk `CheckInStay` and `CheckInConciergeStay` (once, not on a retry), and `AnnounceWalkInBooking` (once, when the walk-in hold is kept). Requests staff record send nothing.
 - **No opt-out** types skip the preference matrix. They show in the bell, but staff cannot turn them off.
 - **Decided on 2026-12-03:** POS is skipped in this PR. The POS types stay out of the matrix, and the New QR order type is not built. Both come later.
 - Saved, but outside this bell: `GoLiveRequested`, `OnlinePaymentNeedsAttention`, `CompanyLinkInvitation`, `UnitOwnerLinkInvitation`, and `WebhookEndpointDisabled` (sent to platform admins). Their readers are not staff. A bell for admins and the other portals comes later.
@@ -186,7 +188,7 @@ JSON routes under `/account/inbox` (`account.inbox.*`), in `NotificationInboxCon
 | 3   | 1     | `feat(notifications): show the bell and sheet` ✓                    |
 | 4   | 1     | `feat(notifications): add the saved feature filter` ✓               |
 | 5   | 1     | `feat(notifications): delete old notifications` ✓                   |
-| 6   | 2     | `feat(notifications): notify guest requests and concierge`          |
+| 6   | 2     | `feat(notifications): notify guest requests and concierge` ✓        |
 | 7   | 3     | `feat(notifications): notify housekeeping`                          |
 | 8   | 3     | `feat(notifications): notify failed connections`                    |
 

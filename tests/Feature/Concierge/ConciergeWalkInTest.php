@@ -7,6 +7,7 @@ use App\Enums\BookingSourceType;
 use App\Enums\HousekeepingStatus;
 use App\Enums\PaymentMethodType;
 use App\Enums\PaymentPurpose;
+use App\Enums\PermissionEnum;
 use App\Enums\StayType;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionKind;
@@ -32,12 +33,14 @@ use App\Models\RoomType;
 use App\Models\TransactionCode;
 use App\Models\UnitGuest;
 use App\Models\UnitNight;
+use App\Models\User;
 use App\Models\WebhookEndpoint;
 use App\Notifications\ConciergeWalkInConfirmed;
 use App\Services\Kiosk\KioskStays;
 use App\Services\Registration\RegistrationCardFieldRules;
 use Carbon\CarbonImmutable;
 use Database\Factories\BookingSourceFactory;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -711,4 +714,19 @@ it('sends no booking.created for a walk-in hold that nobody pays', function () {
     ReleaseExpiredKioskHolds::dispatchSync();
 
     Queue::assertNotPushed(BroadcastWebhookJob::class);
+});
+
+it('tells reservation staff once that a guest booked a walk-in on the concierge page', function () {
+    ['property' => $property, 'type' => $type] = conciergeWalkInSetup();
+    $reservations = User::factory()->for($property)->withPermissions([PermissionEnum::ReservationsManage])->create();
+    $cash = PaymentMethod::factory()->create(['property_id' => $property->id, 'transaction_code_id' => TransactionCode::factory()->for($property)->create(['kind' => TransactionKind::Payment])->id, 'name' => 'Cash', 'type' => PaymentMethodType::Cash, 'requires_reference' => false]);
+
+    ['stay' => $stay] = conciergeWalkInBooked($this, $property, $type, ['email' => 'aisha@example.com']);
+    app(RecordPayment::class)(null, $stay->reservation, null, $stay, new NewPaymentData($cash->id, PaymentPurpose::Advance, '50.00', null, (string) Str::uuid()));
+
+    $data = DatabaseNotification::query()->whereMorphedTo('notifiable', $reservations)->sole()->data;
+    expect($data['type'])->toBe('walk_in_booked')
+        ->and($data['title'])->toBe('Aisha Rahman booked a walk-in')
+        ->and($data['body'])->toStartWith("Booking {$stay->reservation->reference}")
+        ->and($data['body'])->toEndWith('On the concierge page');
 });

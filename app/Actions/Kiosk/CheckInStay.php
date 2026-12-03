@@ -4,6 +4,7 @@ namespace App\Actions\Kiosk;
 
 use App\Actions\FrontDesk\CheckInUnit;
 use App\Actions\FrontDesk\UnitStayResult;
+use App\Enums\NotificationType;
 use App\Enums\UnitStatus;
 use App\Models\Kiosk;
 use App\Models\ReservationUnit;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 class CheckInStay
 {
-    public function __construct(private KioskEligibility $eligibility, private CheckInUnit $checkInUnit, private KioskStays $stays) {}
+    public function __construct(private KioskEligibility $eligibility, private CheckInUnit $checkInUnit, private KioskStays $stays, private NotifySelfServiceStay $notify) {}
 
     /**
      * Check the guest in with the front desk's own `CheckInUnit`, with no staff actor. The rules are the front desk's
@@ -23,7 +24,8 @@ class CheckInStay
      *
      * Refusals are kiosk error codes: `card_required_for_check_in`, `deposit_not_paid`, `nationality_required`,
      * `arrival_not_reached`, and `server_error` for everything the guest cannot fix (no room ready, credit limit,
-     * no business date). Nothing is logged with guest data; `kiosk.checked_in` holds the kiosk id only.
+     * no business date). Nothing is logged with guest data; `kiosk.checked_in` holds the kiosk id only. Front desk staff
+     * get `SelfCheckedIn` once, not on a retry.
      */
     public function __invoke(Kiosk $kiosk, ReservationUnit $stay): KioskCheckInResult
     {
@@ -64,6 +66,7 @@ class CheckInStay
         }
 
         $stay->refresh();
+        ($this->notify)($stay, NotificationType::SelfCheckedIn, onKiosk: true);
 
         return KioskCheckInResult::done($this->stays->roomNumber($stay));
     }

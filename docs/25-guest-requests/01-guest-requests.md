@@ -106,7 +106,7 @@ All in `app/Actions/GuestRequests/`. Each logs activity on the request and retur
 | --------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | `OpenGuestRequest`    | Checks the stay and room, fills the room from the unit, sets `opened_at`, `opened_business_date`, `opened_by` | `guest_request.opened`    |
 | `UpdateGuestRequest`  | Changes type, details or room while Open or InProgress                                                        | `guest_request.updated`   |
-| `AssignGuestRequest`  | Sets or clears `assigned_to`                                                                                  | `guest_request.assigned`  |
+| `AssignGuestRequest`  | Sets or clears `assigned_to`. The new assignee gets `GuestRequestAssigned`, unless they took it themselves    | `guest_request.assigned`  |
 | `StartGuestRequest`   | Open → InProgress                                                                                             | `guest_request.started`   |
 | `ResolveGuestRequest` | → Resolved, with `resolved_*` and the optional note                                                           | `guest_request.resolved`  |
 | `CancelGuestRequest`  | → Cancelled, with the required note                                                                           | `guest_request.cancelled` |
