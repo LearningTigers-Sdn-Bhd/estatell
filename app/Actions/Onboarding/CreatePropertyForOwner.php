@@ -32,7 +32,7 @@ class CreatePropertyForOwner
 
     /**
      * Create an onboarding property and its owner atomically, then send the selected account setup message.
-     * With `unitOwners`, the Unit owners feature is turned on for it. With a partner, the property gets the partner's code prefix and is linked to the partner.
+     * With `unitOwners`, an admin turns the Unit owners feature on for it. A partner cannot: the flag is ignored. With a partner, the property gets the partner's code prefix and is linked to the partner.
      */
     public function __invoke(User $admin, NewOwnerPropertyData $data, ?Partner $partner = null): Property
     {
@@ -96,7 +96,7 @@ class CreatePropertyForOwner
             return [$property, $owner];
         });
 
-        if ($data->unitOwners) {
+        if ($data->unitOwners && $partner === null) {
             ($this->setPropertyFeature)($admin, $property, PlatformFeature::UnitOwners, true);
         }
 
