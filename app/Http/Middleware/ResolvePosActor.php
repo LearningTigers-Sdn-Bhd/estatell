@@ -42,7 +42,7 @@ class ResolvePosActor
             return null;
         }
 
-        $actor = User::query()->where('property_id', $property->id)->whereNull('deactivated_at')->find($actorId);
+        $actor = User::query()->where('property_id', $property->id)->activeMemberOf($property)->find($actorId);
         $hasPin = $actor !== null && PosStaffPin::query()->where('property_id', $property->id)->where('user_id', $actor->id)->where('active', true)->exists();
 
         if (! $hasPin) {

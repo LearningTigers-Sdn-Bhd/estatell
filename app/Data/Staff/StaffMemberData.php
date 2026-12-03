@@ -3,6 +3,7 @@
 namespace App\Data\Staff;
 
 use App\Enums\DefaultRoleEnum;
+use App\Models\PropertyMembership;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
@@ -21,13 +22,14 @@ class StaffMemberData extends Data
         public ?string $deactivatedAt,
         public ?string $temporaryPasswordExpiresAt,
         public ?string $homeProperty,
+        public bool $canResetPassword,
     ) {}
 
     /**
-     * Expects `roles` loaded for the current permission team and `property` (the home property). Loaded through
+     * Expects `roles` loaded for the current permission team, `property` (the home property) and `memberships`. Loaded through
      * `Property::users()`, joined and deactivated are the membership at that property. `homeProperty` names the home
      * property of staff given access from another property of the group, null for the property's own staff; only the
-     * home property manages their temp password. See docs/03-staff/04-property-groups.md.
+     * home property manages their temp password, and nobody does for staff who may open another property. See docs/03-staff/04-property-groups.md.
      */
     public static function fromModel(User $user, User $viewer, ?int $propertyId = null): self
     {
@@ -36,18 +38,22 @@ class StaffMemberData extends Data
         $deactivatedAt = $membership !== null ? $membership->getAttribute('deactivated_at') : $user->deactivated_at;
         $fromElsewhere = $propertyId !== null && $user->property_id !== $propertyId;
 
+        $opensOther = $propertyId !== null && $user->memberships->contains(fn (PropertyMembership $other): bool => $other->property_id !== $propertyId && $other->deactivated_at === null);
+        $isOwner = $user->roles->first()?->default_role === DefaultRoleEnum::Owner;
+
         return new self(
             id: $user->id,
             name: $user->name,
             email: $user->email,
             roleId: $user->roles->first()?->id,
             role: $user->roles->first()?->name,
-            isOwner: $user->roles->first()?->default_role === DefaultRoleEnum::Owner,
+            isOwner: $isOwner,
             isYou: $user->is($viewer),
             joinedAt: CarbonImmutable::parse($joinedAt)->toDateString(),
             deactivatedAt: $deactivatedAt === null ? null : CarbonImmutable::parse($deactivatedAt)->toDateString(),
-            temporaryPasswordExpiresAt: $fromElsewhere ? null : $user->temporary_password_expires_at?->toIso8601String(),
+            temporaryPasswordExpiresAt: $fromElsewhere || $opensOther ? null : $user->temporary_password_expires_at?->toIso8601String(),
             homeProperty: $fromElsewhere ? $user->property?->name : null,
+            canResetPassword: ! $isOwner && ! $fromElsewhere && ! $opensOther,
         );
     }
 }

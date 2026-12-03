@@ -7066,6 +7066,7 @@ joinedAt: string,
 deactivatedAt: string | null,
 temporaryPasswordExpiresAt: string | null,
 homeProperty: string | null,
+canResetPassword: boolean,
 };
 export type TemporaryPasswordMessageData = {
 text: string,

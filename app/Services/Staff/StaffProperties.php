@@ -36,6 +36,23 @@ class StaffProperties
     }
 
     /**
+     * Whether the user may work at the property now: a platform admin, or staff with an active membership there.
+     * Reads the database each time, so access taken away earlier in the request counts.
+     */
+    public function mayWorkAt(User $user, int $propertyId): bool
+    {
+        return $user->is_admin || in_array($propertyId, $this->activePropertyIds($user), true);
+    }
+
+    /**
+     * Whether the staff user may open a property other than this one, so their password opens more than it.
+     */
+    public function opensOtherThan(User $user, int $propertyId): bool
+    {
+        return array_diff($this->activePropertyIds($user), [$propertyId]) !== [];
+    }
+
+    /**
      * Where a staff user lands with no property in the URL: the property opened last, else the home property, else the
      * first other property by name, as long as the membership there is active. Null when none is.
      */

@@ -8,6 +8,7 @@ use App\Models\MealRedemption;
 use App\Models\ReservationUnit;
 use App\Models\User;
 use App\Services\Pos\DailyMealCheckInList;
+use App\Services\Staff\StaffProperties;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -19,14 +20,14 @@ use Illuminate\Support\Facades\DB;
  */
 class RedeemMeal
 {
-    public function __construct(private DailyMealCheckInList $list) {}
+    public function __construct(private DailyMealCheckInList $list, private StaffProperties $staffProperties) {}
 
     public function __invoke(User $actor, ReservationUnit $unit, MealPeriod $period, CarbonImmutable $serviceDate, int $guests, ?string $notes = null): MealRedemptionResult
     {
         return DB::transaction(function () use ($actor, $unit, $period, $serviceDate, $guests, $notes): MealRedemptionResult {
             $locked = ReservationUnit::query()->lockForUpdate()->findOrFail($unit->id);
             $day = $serviceDate->toDateString();
-            $eligible = ($actor->is_admin || $locked->property_id === $actor->property_id)
+            $eligible = $this->staffProperties->mayWorkAt($actor, $locked->property_id)
                 && ($locked->status === UnitStatus::CheckedIn
                     || ($locked->status === UnitStatus::CheckedOut && $locked->departure_date->toDateString() === $day));
 

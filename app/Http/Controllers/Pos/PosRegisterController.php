@@ -263,7 +263,7 @@ class PosRegisterController extends Controller
      */
     private function staff(Property $property): array
     {
-        return array_values(User::query()->where('property_id', $property->id)->whereNull('deactivated_at')
+        return array_values(User::query()->where('property_id', $property->id)->activeMemberOf($property)
             ->whereIn('id', PosStaffPin::query()->where('property_id', $property->id)->where('active', true)->select('user_id'))
             ->orderBy('name')->get(['id', 'name'])->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name])->all());
     }

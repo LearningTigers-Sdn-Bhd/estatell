@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Catalogues\TaxCalculator;
 use App\Services\Folio\FolioPostability;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Staff\StaffProperties;
 use Brick\Money\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -28,6 +29,7 @@ class PostEventCharge
         private FolioPostability $folioPostability,
         private TaxCalculator $taxCalculator,
         private PostFolioCharge $postFolioCharge,
+        private StaffProperties $staffProperties,
     ) {}
 
     /**
@@ -53,7 +55,7 @@ class PostEventCharge
                     : PostingResult::refused(PostingResult::REFUSAL_CHARGE_NOT_FOUND);
             }
 
-            if ($locked->type !== FolioType::Event || ($locked->property_id !== $actor->property_id && ! $actor->is_admin)) {
+            if ($locked->type !== FolioType::Event || ! $this->staffProperties->mayWorkAt($actor, $locked->property_id)) {
                 return PostingResult::refused(PostingResult::REFUSAL_CHARGE_NOT_FOUND);
             }
 

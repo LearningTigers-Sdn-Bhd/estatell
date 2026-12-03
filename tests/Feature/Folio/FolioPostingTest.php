@@ -214,7 +214,9 @@ test('a charge refusal writes and logs nothing', function (string $refusal, Clos
         $setup['unit']->forceFill(['status' => 'confirmed'])->save();
     }],
     'unit of another property' => [PostingResult::REFUSAL_UNIT_NOT_POSTABLE, function (array $setup) {
-        $setup['actor']->forceFill(['property_id' => Property::factory()->create()->id])->save();
+        $other = Property::factory()->create();
+        $setup['actor']->forceFill(['property_id' => $other->id])->save();
+        $setup['actor']->memberships()->update(['property_id' => $other->id]);
     }],
     'inactive charge item' => [PostingResult::REFUSAL_CHARGE_NOT_FOUND, function (array $setup) {
         $setup['item']->forceFill(['active' => false])->save();
