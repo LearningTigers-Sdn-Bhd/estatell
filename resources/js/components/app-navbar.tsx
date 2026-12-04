@@ -131,7 +131,7 @@ export function AppNavbar({
             (propertySwitcher.length > 0 || groupSwitcher.length > 0) ? (
                 <DropdownMenu>
                     <DropdownMenuTrigger
-                        className="flex min-w-0 shrink-0 items-center gap-2 rounded-md p-1 outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex min-w-0 shrink-0 items-center gap-2 rounded-md p-1 outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
                         aria-label={`Switch property, now ${group?.name ?? property?.name}`}
                     >
                         {group ? (
