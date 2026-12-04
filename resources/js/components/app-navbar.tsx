@@ -29,18 +29,34 @@ import { dashboard } from '@/routes';
 import { dashboard as groupDashboard } from '@/routes/group';
 import { redirect as homeRedirect } from '@/routes/home';
 
-/** The property logo (or its initials), name and code. */
+/**
+ * The switcher rows hover in the soft grey, not the menu's bold accent: the accent is the theme colour, which would
+ * hide the coloured initials squares (the user asked for the switcher only, 2026-12-04). The hover recolours every
+ * element inside the row, so the initials squares mark their white text important to stay readable. The group icon
+ * marks every part important too: the paths inside an SVG take currentColor from their own colour, not the icon's.
+ */
+const switcherItemClassName =
+    'focus:bg-muted focus:text-foreground not-data-[variant=destructive]:focus:**:text-foreground';
+
+/**
+ * The property logo (or its initials), name and code. Without a logo, the initials square takes the property's own
+ * theme package colours, so each property in the switcher shows the colour its staff see.
+ */
 function PropertyIdentity({
     property,
 }: {
     property: App.Data.Property.PropertySummaryData;
 }) {
     const getInitials = useInitials();
+    const themePackage = property.themePackage;
 
     return (
         <>
             <Avatar
                 key={property.logoUrl}
+                data-base={themePackage?.baseColor}
+                data-theme={themePackage?.themeColor}
+                data-contrast={themePackage?.highContrast ? 'high' : undefined}
                 className="overflow-hidden rounded-md after:rounded-md"
             >
                 <AvatarImage
@@ -48,7 +64,7 @@ function PropertyIdentity({
                     alt=""
                     className="rounded-md object-contain"
                 />
-                <AvatarFallback className="rounded-md bg-primary text-xs font-semibold text-primary-foreground">
+                <AvatarFallback className="rounded-md bg-primary text-xs font-semibold text-primary-foreground!">
                     {getInitials(property.name)}
                 </AvatarFallback>
             </Avatar>
@@ -67,7 +83,7 @@ function GroupIdentity({ name }: { name: string }) {
     return (
         <>
             <Avatar className="overflow-hidden rounded-md after:rounded-md">
-                <AvatarFallback className="rounded-md bg-primary text-primary-foreground">
+                <AvatarFallback className="rounded-md bg-primary text-primary-foreground! **:text-primary-foreground!">
                     <Network className="size-4" />
                 </AvatarFallback>
             </Avatar>
@@ -155,6 +171,7 @@ export function AppNavbar({
                                     {groupSwitcher.map((item) => (
                                         <DropdownMenuItem
                                             key={item.id}
+                                            className={switcherItemClassName}
                                             render={
                                                 <Link
                                                     href={groupDashboard({
@@ -182,6 +199,7 @@ export function AppNavbar({
                                 {propertySwitcher.map((item) => (
                                     <DropdownMenuItem
                                         key={item.code}
+                                        className={switcherItemClassName}
                                         render={
                                             <Link
                                                 href={dashboard({

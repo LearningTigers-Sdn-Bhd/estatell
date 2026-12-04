@@ -239,7 +239,18 @@ class HandleInertiaRequests extends Middleware
     {
         $property = $this->resolveProperty($request);
 
-        return $property === null ? null : PropertySummaryData::fromModel($property, forGuest: $request->routeIs('concierge.*'));
+        if ($property === null) {
+            return null;
+        }
+
+        $forGuest = $request->routeIs('concierge.*');
+
+        // Staff pages colour the property's initials square with its theme package; guests never see it.
+        if (! $forGuest) {
+            $property->loadMissing('appearanceSetting');
+        }
+
+        return PropertySummaryData::fromModel($property, forGuest: $forGuest);
     }
 
     /**

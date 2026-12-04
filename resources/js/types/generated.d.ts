@@ -4812,6 +4812,7 @@ name: string,
 status: App.Enums.PropertyStatus,
 logoUrl: string | null,
 countryCode: string | null,
+themePackage: App.Data.Property.ThemePackageData | null,
 };
 export type ThemePackageData = {
 value: App.Enums.ThemePackage,

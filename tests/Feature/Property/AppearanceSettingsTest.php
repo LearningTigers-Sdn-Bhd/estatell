@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__.'/../Support/GroupSetup.php';
+
+use App\Enums\DefaultRoleEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\ThemePackage;
 use App\Models\Property;
@@ -112,6 +115,21 @@ test('the shared theme package is null for the default and on pages outside the 
         ->assertOk()
         ->assertDontSee('data-base=', false)
         ->assertInertia(fn (Assert $page) => $page->where('themePackage', null));
+});
+
+test('the switcher sends each property its own theme package for the initials square', function () {
+    $setup = groupSetup();
+    grantKinabatangan($setup, $setup['manager'], DefaultRoleEnum::Manager);
+    PropertyAppearanceSetting::factory()->for($setup['sepilok'])->create(['theme_package' => ThemePackage::Ocean]);
+
+    $this->actingAs($setup['manager'])
+        ->get(route('dashboard', $setup['kinabatangan']->code))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('property.themePackage.value', 'estatell')
+            ->where('property.themePackage.baseColor', 'olive')
+            ->where('propertySwitcher.0.code', $setup['sepilok']->code)
+            ->where('propertySwitcher.0.themePackage.baseColor', 'zinc')
+            ->where('propertySwitcher.0.themePackage.themeColor', 'blue'));
 });
 
 test('saving the same package writes and logs nothing', function () {
