@@ -1,7 +1,11 @@
 import { useForm } from '@inertiajs/react';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { PhoneInput } from '@/components/pms/phone-input';
-import { PickRow, TransportPicker } from '@/components/pms/transport-picker';
+import {
+    NewVehicleFields,
+    PickRow,
+    TransportPicker,
+} from '@/components/pms/transport-picker';
 import {
     Field,
     FieldDescription,
@@ -61,6 +65,7 @@ export function VanRunDialog({
         vehicle: TransportPick | null;
         driver: TransportPick | null;
         vehicle_registration: string;
+        vehicle_seats: string;
         driver_phone: string;
         pickup_time: string;
     }>({
@@ -68,13 +73,22 @@ export function VanRunDialog({
         vehicle: pickOf(initial?.vehicleId ?? null, vehicleOptions),
         driver: pickOf(initial?.driverId ?? null, driverOptions),
         vehicle_registration: '',
+        vehicle_seats: '',
         driver_phone: '',
         pickup_time: initial?.pickupTime ?? '',
     });
     // The server names the fields it sends (`boat_id`, `boat_name`, …), not the picks.
     const errors: Partial<Record<string, string>> = form.errors;
     const vehicle = form.data.vehicle;
-    const seats = vehicle?.id == null ? null : seatsOf(vehicle.id);
+    // A new van has the seats typed beside it, if any.
+    const seats =
+        vehicle === null
+            ? null
+            : vehicle.id == null
+              ? form.data.vehicle_seats === ''
+                  ? null
+                  : Number(form.data.vehicle_seats)
+              : seatsOf(vehicle.id);
     const jobClash =
         vehicle?.id == null || jobWarning === undefined
             ? null
@@ -103,6 +117,10 @@ export function VanRunDialog({
                 transfer_vehicle_registration: isNewVehicle
                     ? data.vehicle_registration
                     : null,
+                transfer_vehicle_seats:
+                    isNewVehicle && data.vehicle_seats !== ''
+                        ? data.vehicle_seats
+                        : null,
                 transfer_driver_phone: isNewDriver ? data.driver_phone : null,
                 pickup_time: data.pickup_time === '' ? null : data.pickup_time,
             };
@@ -131,35 +149,24 @@ export function VanRunDialog({
             processing={form.processing}
         >
             <PickRow
+                columns={2}
                 detail={
                     isNewVehicle && (
-                        <Field
-                            data-invalid={
-                                !!errors.transfer_vehicle_registration
+                        <NewVehicleFields
+                            idPrefix="run"
+                            registration={form.data.vehicle_registration}
+                            seats={form.data.vehicle_seats}
+                            onRegistrationChange={(value) =>
+                                form.setData('vehicle_registration', value)
                             }
-                        >
-                            <FieldLabel htmlFor="run-plate">
-                                Plate (optional)
-                            </FieldLabel>
-                            <Input
-                                id="run-plate"
-                                maxLength={30}
-                                placeholder="e.g. SAB 1234 A"
-                                value={form.data.vehicle_registration}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'vehicle_registration',
-                                        event.target.value,
-                                    )
-                                }
-                                aria-invalid={
-                                    !!errors.transfer_vehicle_registration
-                                }
-                            />
-                            <FieldError>
-                                {errors.transfer_vehicle_registration}
-                            </FieldError>
-                        </Field>
+                            onSeatsChange={(value) =>
+                                form.setData('vehicle_seats', value)
+                            }
+                            registrationError={
+                                errors.transfer_vehicle_registration
+                            }
+                            seatsError={errors.transfer_vehicle_seats}
+                        />
                     )
                 }
             >
@@ -192,12 +199,6 @@ export function VanRunDialog({
                     {jobClash !== null && (
                         <FieldDescription className="text-warning">
                             {jobClash}
-                        </FieldDescription>
-                    )}
-                    {isNewVehicle && (
-                        <FieldDescription>
-                            New vans have no seat limit. Add seats in Settings ›
-                            Transportation.
                         </FieldDescription>
                     )}
                     <FieldError>

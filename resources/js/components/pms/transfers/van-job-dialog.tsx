@@ -3,14 +3,13 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { PhoneInput } from '@/components/pms/phone-input';
-import { PickRow, TransportPicker } from '@/components/pms/transport-picker';
-import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
-    Field,
-    FieldDescription,
-    FieldError,
-    FieldLabel,
-} from '@/components/ui/field';
+    NewVehicleFields,
+    PickRow,
+    TransportPicker,
+} from '@/components/pms/transport-picker';
+import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { pickFields, pickOf, pickStatus } from '@/lib/transport-picks';
 import type { TransportPick, TransportPickOption } from '@/lib/transport-picks';
@@ -58,6 +57,7 @@ function VanJobForm({
         vehicle: TransportPick | null;
         driver: TransportPick | null;
         vehicle_registration: string;
+        vehicle_seats: string;
         driver_phone: string;
         note: string;
     }>({
@@ -67,6 +67,7 @@ function VanJobForm({
         vehicle: pickOf(job?.vehicleId ?? null, vehicles),
         driver: pickOf(job?.driverId ?? null, drivers),
         vehicle_registration: '',
+        vehicle_seats: '',
         driver_phone: '',
         note: job?.note ?? '',
     });
@@ -100,6 +101,10 @@ function VanJobForm({
                 transfer_vehicle_registration: isNewVehicle
                     ? data.vehicle_registration
                     : null,
+                transfer_vehicle_seats:
+                    isNewVehicle && data.vehicle_seats !== ''
+                        ? data.vehicle_seats
+                        : null,
                 transfer_driver_phone: isNewDriver ? data.driver_phone : null,
                 note: data.note,
             };
@@ -163,35 +168,24 @@ function VanJobForm({
                 <FieldError>{form.errors.leaves_at}</FieldError>
             </Field>
             <PickRow
+                columns={2}
                 detail={
                     isNewVehicle && (
-                        <Field
-                            data-invalid={
-                                !!errors.transfer_vehicle_registration
+                        <NewVehicleFields
+                            idPrefix="van-job"
+                            registration={form.data.vehicle_registration}
+                            seats={form.data.vehicle_seats}
+                            onRegistrationChange={(value) =>
+                                form.setData('vehicle_registration', value)
                             }
-                        >
-                            <FieldLabel htmlFor="van-job-plate">
-                                Plate (optional)
-                            </FieldLabel>
-                            <Input
-                                id="van-job-plate"
-                                maxLength={30}
-                                placeholder="e.g. SAB 1234 A"
-                                value={form.data.vehicle_registration}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'vehicle_registration',
-                                        event.target.value,
-                                    )
-                                }
-                                aria-invalid={
-                                    !!errors.transfer_vehicle_registration
-                                }
-                            />
-                            <FieldError>
-                                {errors.transfer_vehicle_registration}
-                            </FieldError>
-                        </Field>
+                            onSeatsChange={(value) =>
+                                form.setData('vehicle_seats', value)
+                            }
+                            registrationError={
+                                errors.transfer_vehicle_registration
+                            }
+                            seatsError={errors.transfer_vehicle_seats}
+                        />
                     )
                 }
             >
@@ -208,12 +202,6 @@ function VanJobForm({
                         }
                         invalid={!!vehicleError}
                     />
-                    {isNewVehicle && (
-                        <FieldDescription>
-                            New vans have no seat limit. Add seats in Settings ›
-                            Transportation.
-                        </FieldDescription>
-                    )}
                     <FieldError>{vehicleError}</FieldError>
                 </Field>
             </PickRow>

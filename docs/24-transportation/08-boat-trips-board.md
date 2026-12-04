@@ -127,7 +127,7 @@ Change boat and crew · Boat in 09:00 · 11 Nov     ×
                                 [Cancel] [Save]
 ```
 
-A Dialog (`FormOverlay`, `md`). Boat, In charge and Assistants are type-or-create pickers ([Add by name](05-vehicles-crew.md#add-by-name)), with each crew member's phone under the name. A new person in charge gets a **Phone (optional)** column beside the picker. A new boat or person is added when the Dialog saves.
+A Dialog (`FormOverlay`, `md`). Boat, In charge and Assistants are type-or-create pickers ([Add by name](05-vehicles-crew.md#add-by-name)), with each crew member's phone under the name. A new boat gets **Reg. no.** and **Seats** columns beside the picker, a new person in charge a **Phone (optional)** column. A new boat or person is added when the Dialog saves.
 
 - A boat or crew member already on another sailing that leaves at the same time on that date, either direction, extra trips included, is not listed. Add boat hides those of every sailing at that time. The board sends each running sailing's boat and crew as `sailingCrews`. The server does not refuse a double booking; this is a picker filter only.
 

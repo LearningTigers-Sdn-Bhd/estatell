@@ -124,7 +124,7 @@ function BoatTripForm({
                 leaves_at: data.leaves_at,
                 arrives_at: data.arrives_at,
                 pickup_point: data.pickup_point,
-                ...boatCrewRequest(data, crewOptions),
+                ...boatCrewRequest(data, boatOptions, crewOptions),
             }));
             form.post(store.url(), options);
 
@@ -135,7 +135,7 @@ function BoatTripForm({
             date: data.date,
             job_type: data.job_type,
             leaves_at: data.leaves_at,
-            ...boatCrewRequest(data, crewOptions),
+            ...boatCrewRequest(data, boatOptions, crewOptions),
             note: data.note,
         }));
 

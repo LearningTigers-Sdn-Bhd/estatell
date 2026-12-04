@@ -178,6 +178,7 @@ test('a van and driver typed by name are added with the name and an optional pla
         'transfer_vehicle_name' => '  Van rent Ali ',
         'transfer_driver_name' => 'Jimmy',
         'transfer_vehicle_registration' => ' SAB 1234 A ',
+        'transfer_vehicle_seats' => '12',
         'transfer_driver_phone' => '012-345 6789',
     ])->assertSessionHas('inertia.flash_data.toast.message', '1 transfer put on the run.');
 
@@ -185,7 +186,7 @@ test('a van and driver typed by name are added with the name and an optional pla
     $jimmy = TransportCrewMember::query()->where('name', 'Jimmy')->sole();
 
     expect(vanRunPicks($first))->toBe([$van->id, $jimmy->id])
-        ->and([$van->mode->value, $van->registration, $van->seats, $van->active])->toBe(['road', 'SAB 1234 A', null, true])
+        ->and([$van->mode->value, $van->registration, $van->seats, $van->active])->toBe(['road', 'SAB 1234 A', 12, true])
         ->and([$jimmy->phone, $jimmy->works_for, $jimmy->active])->toBe(['+60123456789', null, true])
         ->and(Activity::query()->where('event', 'transport_vehicle.created')->count())->toBe(1)
         ->and(Activity::query()->where('event', 'transport_crew.created')->count())->toBe(1);
@@ -197,12 +198,13 @@ test('a typed name that is already on the list is reused whatever its case, and 
     $fixture['van']->update(['active' => false]);
     $boat = TransportVehicle::factory()->boat()->for($fixture['property'])->create(['name' => 'Speedy']);
 
-    $this->actingAs($fixture['owner'])->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id], 'transfer_vehicle_name' => 'van 1', 'transfer_driver_name' => 'ALI', 'transfer_vehicle_registration' => 'NEW 1', 'transfer_driver_phone' => '0198765432'])
+    $this->actingAs($fixture['owner'])->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id], 'transfer_vehicle_name' => 'van 1', 'transfer_driver_name' => 'ALI', 'transfer_vehicle_registration' => 'NEW 1', 'transfer_vehicle_seats' => 99, 'transfer_driver_phone' => '0198765432'])
         ->assertSessionHasNoErrors();
 
     expect(vanRunPicks($first))->toBe([$fixture['van']->id, $fixture['driver']->id])
         ->and($fixture['van']->fresh()->active)->toBeTrue()
         ->and($fixture['van']->fresh()->registration)->not->toBe('NEW 1')
+        ->and($fixture['van']->fresh()->seats)->not->toBe(99)
         ->and($fixture['driver']->fresh()->phone)->not->toBe('+60198765432')
         ->and(TransportVehicle::query()->count())->toBe(2)
         ->and(TransportCrewMember::query()->count())->toBe(1);

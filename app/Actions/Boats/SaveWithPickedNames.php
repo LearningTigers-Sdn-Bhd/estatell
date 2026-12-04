@@ -29,7 +29,7 @@ class SaveWithPickedNames
 
         try {
             return DB::transaction(function () use ($actor, $property, $data, $save): SailingResult {
-                $picked = ($this->addPickedNames)($actor, $property, TransportMode::Boat, $data->boatName, $data->crewNames(), null, $data->crewPhones());
+                $picked = ($this->addPickedNames)($actor, $property, TransportMode::Boat, $data->boatName, $data->crewNames(), $data->boatRegistration, $data->crewPhones(), $data->boatSeats);
                 $result = $save($data->withPickedIds($picked));
 
                 if ($result->isRefused()) {

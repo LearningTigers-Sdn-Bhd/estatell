@@ -21,19 +21,19 @@ class AddPickedNames
     /**
      * Turn the names staff typed into a vehicle or crew picker into ids. A name that matches a vehicle of the mode, or
      * a crew member, of the property (case and outer spaces ignored) is reused and turned back on when it is off.
-     * Any other name is added with the name and, when staff typed one, the registration (`$registration`) or phone
-     * (`$phones`, keyed by `key()`, read as a number of the property's country): a vehicle with no seats, a crew member
-     * who is own staff. The registration and phones only go on new rows; a listed row keeps its own. Runs in the caller's
+     * Any other name is added with the name and, when staff typed them, the registration and seats (`$registration`,
+     * `$seats`) or the phone (`$phones`, keyed by `key()`, read as a number of the property's country): a crew member is
+     * own staff. These details only go on new rows; a listed row keeps its own. Runs in the caller's
      * transaction, so a refused run rolls the new rows back. See docs/24-transportation/05-vehicles-crew.md#add-by-name.
      *
      * @param  list<string>  $crewNames
      * @param  array<string, string>  $phones
      * @return array{vehicleId: ?int, crewIds: array<string, int>} the crew ids keyed by `AddPickedNames::key()`
      */
-    public function __invoke(User $actor, Property $property, TransportMode $mode, ?string $vehicleName, array $crewNames, ?string $registration = null, array $phones = []): array
+    public function __invoke(User $actor, Property $property, TransportMode $mode, ?string $vehicleName, array $crewNames, ?string $registration = null, array $phones = [], ?int $seats = null): array
     {
-        return DB::transaction(function () use ($actor, $property, $mode, $vehicleName, $crewNames, $registration, $phones): array {
-            $vehicleId = self::key($vehicleName) === '' ? null : $this->vehicle($actor, $property, $mode, trim((string) $vehicleName), self::filledOrNull($registration))->id;
+        return DB::transaction(function () use ($actor, $property, $mode, $vehicleName, $crewNames, $registration, $phones, $seats): array {
+            $vehicleId = self::key($vehicleName) === '' ? null : $this->vehicle($actor, $property, $mode, trim((string) $vehicleName), self::filledOrNull($registration), $seats)->id;
             $crewIds = [];
 
             foreach ($crewNames as $name) {
@@ -65,7 +65,7 @@ class AddPickedNames
         return $phone === null ? null : (new PhoneNumber($phone, $property->country_code ?? 'MY'))->formatE164();
     }
 
-    private function vehicle(User $actor, Property $property, TransportMode $mode, string $name, ?string $registration): TransportVehicle
+    private function vehicle(User $actor, Property $property, TransportMode $mode, string $name, ?string $registration, ?int $seats): TransportVehicle
     {
         $find = fn (): ?TransportVehicle => TransportVehicle::query()
             ->ofMode($mode)
@@ -77,7 +77,7 @@ class AddPickedNames
 
         if ($vehicle === null) {
             try {
-                return ($this->saveVehicle)($actor, $property, ['mode' => $mode->value, 'name' => $name, 'registration' => $registration, 'seats' => null, 'active' => true]);
+                return ($this->saveVehicle)($actor, $property, ['mode' => $mode->value, 'name' => $name, 'registration' => $registration, 'seats' => $seats, 'active' => true]);
             } catch (UniqueConstraintViolationException) {
                 // Someone added the same name a moment ago: use theirs.
                 $vehicle = $find() ?? throw new \LogicException('The vehicle name is taken but not found.');

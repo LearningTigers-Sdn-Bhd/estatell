@@ -51,6 +51,7 @@ class SaveVanJobRequest extends FormRequest
             'transfer_vehicle_name' => ['nullable', 'string', 'max:60', 'prohibits:transfer_vehicle_id'],
             'transfer_driver_name' => ['nullable', 'string', 'max:60', 'prohibits:transfer_driver_id'],
             'transfer_vehicle_registration' => ['nullable', 'string', 'max:30'],
+            'transfer_vehicle_seats' => ['nullable', 'integer', 'min:1', 'max:9999'],
             'transfer_driver_phone' => ['nullable', 'string', 'max:30', (new Phone)->country($property->country_code ?? 'MY')->international()],
             'note' => ['nullable', 'string', 'max:500', Rule::requiredIf($this->input('job_type') === RunJobType::Other->value)],
         ];
@@ -62,6 +63,11 @@ class SaveVanJobRequest extends FormRequest
     public function messages(): array
     {
         return ['note.required' => __('Say what the job is.')];
+    }
+
+    public function vehicleSeats(): ?int
+    {
+        return filled($this->validated('transfer_vehicle_seats')) ? (int) $this->validated('transfer_vehicle_seats') : null;
     }
 
     public function jobDate(): CarbonImmutable

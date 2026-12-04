@@ -16,6 +16,8 @@ import {
     ComboboxValue,
     useComboboxAnchor,
 } from '@/components/ui/combobox';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { InputGroupAddon } from '@/components/ui/input-group';
 import { pickKey, pickStatus, pickerItems } from '@/lib/transport-picks';
 import type {
@@ -241,24 +243,89 @@ function PickerMenu({
 }
 
 /**
- * A picker Field with, while the pick is a new name, a second column for its detail: Plate for a van, Phone for a
- * person. Without `detail` the picker keeps the full width. See docs/24-transportation/05-vehicles-crew.md#add-by-name.
+ * A picker Field with, while the pick is a new name, columns for its details beside it: Plate (or Reg. no.) and Seats
+ * for a vehicle (`columns` 2), Phone for a person (`columns` 1). Without `detail` the picker keeps the full width.
+ * See docs/24-transportation/05-vehicles-crew.md#add-by-name.
  */
 export function PickRow({
     children,
     detail,
+    columns = 1,
 }: {
     children: ReactNode;
     detail?: ReactNode;
+    columns?: 1 | 2;
 }) {
     if (!detail) {
         return children;
     }
 
     return (
-        <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div
+            className={
+                columns === 2
+                    ? 'grid items-start gap-3 sm:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,2fr)]'
+                    : 'grid items-start gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
+            }
+        >
             {children}
             {detail}
         </div>
+    );
+}
+
+/** Plate (Reg. no. for a boat) and Seats of a new vehicle, for `PickRow` with `columns` 2. Both optional. */
+export function NewVehicleFields({
+    idPrefix,
+    boat = false,
+    registration,
+    seats,
+    onRegistrationChange,
+    onSeatsChange,
+    registrationError,
+    seatsError,
+}: {
+    idPrefix: string;
+    boat?: boolean;
+    registration: string;
+    seats: string;
+    onRegistrationChange: (value: string) => void;
+    onSeatsChange: (value: string) => void;
+    registrationError?: string;
+    seatsError?: string;
+}) {
+    return (
+        <>
+            <Field data-invalid={!!registrationError}>
+                <FieldLabel htmlFor={`${idPrefix}-registration`}>
+                    {boat ? 'Reg. no.' : 'Plate'}
+                </FieldLabel>
+                <Input
+                    id={`${idPrefix}-registration`}
+                    maxLength={30}
+                    placeholder={boat ? 'e.g. SA10716' : 'e.g. SAB 1234 A'}
+                    value={registration}
+                    onChange={(event) =>
+                        onRegistrationChange(event.target.value)
+                    }
+                    aria-invalid={!!registrationError}
+                />
+                <FieldError>{registrationError}</FieldError>
+            </Field>
+            <Field data-invalid={!!seatsError}>
+                <FieldLabel htmlFor={`${idPrefix}-seats`}>Seats</FieldLabel>
+                <Input
+                    id={`${idPrefix}-seats`}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    placeholder="No limit"
+                    value={seats}
+                    onChange={(event) => onSeatsChange(event.target.value)}
+                    aria-invalid={!!seatsError}
+                />
+                <FieldError>{seatsError}</FieldError>
+            </Field>
+        </>
     );
 }

@@ -11,8 +11,8 @@ use Spatie\LaravelData\Data;
  * `setsTimes` is true; then both are given, or both are null to go back to the timetable. `SaveSailing` and
  * `AddSailingBoat` check them. `direction` and `pickupPoint` are for an extra trip (`AddExtraSailing`), which has no departure.
  * A boat or person typed into a picker comes as a name (`boatName`, `inChargeName`, `assistantNames`) in place of an id,
- * with an optional phone for a new person in charge (`inChargePhone`). `SaveWithPickedNames` turns the names into ids
- * before the save.
+ * with an optional registration and seats for a new boat (`boatRegistration`, `boatSeats`) and phone for a new
+ * person in charge (`inChargePhone`). `SaveWithPickedNames` turns the names into ids before the save.
  */
 class SailingData extends Data
 {
@@ -33,6 +33,8 @@ class SailingData extends Data
         public ?string $inChargeName = null,
         public array $assistantNames = [],
         public ?string $inChargePhone = null,
+        public ?string $boatRegistration = null,
+        public ?int $boatSeats = null,
     ) {}
 
     /**

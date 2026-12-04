@@ -93,7 +93,7 @@ function BoatSailingForm({
             boat_departure_id: data.boat_departure_id,
             boat_sailing_id: data.boat_sailing_id,
             date: data.date,
-            ...boatCrewRequest(data, crewOptions),
+            ...boatCrewRequest(data, boatOptions, crewOptions),
         }));
 
         if (isAdd) {

@@ -91,6 +91,7 @@ class TransferRunSheetController extends Controller
             'transfer_vehicle_name' => ['nullable', 'string', 'max:60', 'prohibits:transfer_vehicle_id'],
             'transfer_driver_name' => ['nullable', 'string', 'max:60', 'prohibits:transfer_driver_id'],
             'transfer_vehicle_registration' => ['nullable', 'string', 'max:30'],
+            'transfer_vehicle_seats' => ['nullable', 'integer', 'min:1', 'max:9999'],
             'transfer_driver_phone' => ['nullable', 'string', 'max:30', (new Phone)->country($property->country_code ?? 'MY')->international()],
             'pickup_time' => ['nullable', 'date_format:H:i'],
         ]);
@@ -108,6 +109,7 @@ class TransferRunSheetController extends Controller
             $driverName,
             $validated['transfer_vehicle_registration'] ?? null,
             $validated['transfer_driver_phone'] ?? null,
+            filled($validated['transfer_vehicle_seats'] ?? null) ? (int) $validated['transfer_vehicle_seats'] : null,
         );
 
         $removed = ! isset($validated['transfer_vehicle_id']) && ! isset($validated['transfer_driver_id']) && $vehicleName === null && $driverName === null;

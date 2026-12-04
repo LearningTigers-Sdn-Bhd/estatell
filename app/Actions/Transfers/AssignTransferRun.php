@@ -22,14 +22,14 @@ class AssignTransferRun
      * checks and log apply; a new pick-up time keeps the charge and logs `reservation.transfer_time_changed`. A refusal
      * on any transfer rolls every change back. Ids of another property are refused as `transfer_not_found`. A van or
      * driver typed by name (`$vehicleName`, `$driverName`) is found or added first, in the same transaction, so a
-     * refusal adds nothing. A new van gets `$vehicleRegistration` and a new driver `$driverPhone` when given. See docs/24-transportation/09-transfers-page.md#put-on-a-van.
+     * refusal adds nothing. A new van gets `$vehicleRegistration` and `$vehicleSeats`, and a new driver `$driverPhone`, when given. See docs/24-transportation/09-transfers-page.md#put-on-a-van.
      *
      * @param  list<int>  $transferIds
      */
-    public function __invoke(User $actor, Property $property, array $transferIds, ?int $vehicleId, ?int $driverId, ?string $pickupTime, ?string $vehicleName = null, ?string $driverName = null, ?string $vehicleRegistration = null, ?string $driverPhone = null): UnitTransferResult
+    public function __invoke(User $actor, Property $property, array $transferIds, ?int $vehicleId, ?int $driverId, ?string $pickupTime, ?string $vehicleName = null, ?string $driverName = null, ?string $vehicleRegistration = null, ?string $driverPhone = null, ?int $vehicleSeats = null): UnitTransferResult
     {
         try {
-            return DB::transaction(function () use ($actor, $property, $transferIds, $vehicleId, $driverId, $pickupTime, $vehicleName, $driverName, $vehicleRegistration, $driverPhone): UnitTransferResult {
+            return DB::transaction(function () use ($actor, $property, $transferIds, $vehicleId, $driverId, $pickupTime, $vehicleName, $driverName, $vehicleRegistration, $driverPhone, $vehicleSeats): UnitTransferResult {
                 $transfers = UnitTransportLeg::query()->ofMode(TransportMode::Road)
                     ->where('property_id', $property->id)
                     ->whereKey($transferIds)
@@ -43,7 +43,7 @@ class AssignTransferRun
                 }
 
                 if ($vehicleName !== null || $driverName !== null) {
-                    $picked = ($this->addPickedNames)($actor, $property, TransportMode::Road, $vehicleName, $driverName === null ? [] : [$driverName], $vehicleRegistration, $driverName === null || $driverPhone === null ? [] : [AddPickedNames::key($driverName) => $driverPhone]);
+                    $picked = ($this->addPickedNames)($actor, $property, TransportMode::Road, $vehicleName, $driverName === null ? [] : [$driverName], $vehicleRegistration, $driverName === null || $driverPhone === null ? [] : [AddPickedNames::key($driverName) => $driverPhone], $vehicleSeats);
                     $vehicleId = $vehicleName === null ? $vehicleId : $picked['vehicleId'];
                     $driverId = $driverName === null ? $driverId : $picked['crewIds'][AddPickedNames::key($driverName)];
                 }

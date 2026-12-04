@@ -423,6 +423,8 @@ test('a boat and crew typed by name are added or reused when the sailing saves, 
         'boat_departure_id' => $setup['departure']->id,
         'date' => '2026-10-20',
         'boat_name' => 'Pump boat Kassim',
+        'boat_registration' => 'SA10716',
+        'boat_seats' => 6,
         'in_charge_name' => 'Kassim',
         'in_charge_phone' => '019 876 5432',
         'assistant_names' => ['din', 'Ah Hock'],
@@ -433,7 +435,7 @@ test('a boat and crew typed by name are added or reused when the sailing saves, 
     $sailing = TransportRun::query()->sole();
     $crew = $sailing->crew->mapWithKeys(fn (TransportCrewMember $member): array => [$member->name => (bool) $member->pivot->in_charge])->sortKeys()->all();
 
-    expect([$boat->mode, $boat->seats])->toBe([TransportMode::Boat, null])
+    expect([$boat->mode, $boat->registration, $boat->seats])->toBe([TransportMode::Boat, 'SA10716', 6])
         ->and($sailing->vehicle_id)->toBe($boat->id)
         ->and($crew)->toBe(['Ah Hock' => false, 'Din' => false, 'Kassim' => true])
         ->and(TransportCrewMember::query()->where('name', 'Kassim')->value('phone'))->toBe('+60198765432')

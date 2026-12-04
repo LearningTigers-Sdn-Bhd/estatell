@@ -1,15 +1,11 @@
 import { PhoneInput } from '@/components/pms/phone-input';
 import {
     MultiTransportPicker,
+    NewVehicleFields,
     PickRow,
     TransportPicker,
 } from '@/components/pms/transport-picker';
-import {
-    Field,
-    FieldDescription,
-    FieldError,
-    FieldLabel,
-} from '@/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import {
     nameKey,
     pickFields,
@@ -25,6 +21,9 @@ export type BoatCrewPicks = {
     in_charge: TransportPick | null;
     in_charge_phone: string;
     assistants: TransportPick[];
+    /** Reg. no. and seats of a new boat, as typed. */
+    boat_registration: string;
+    boat_seats: string;
 };
 
 export function boatPickOptions(
@@ -49,6 +48,9 @@ export function crewPickOptions(
     }));
 }
 
+const isNew = (pick: TransportPick | null, options: TransportPickOption[]) =>
+    pick !== null && pickStatus(pick, options) === 'new';
+
 /** The picks of a stored boat and crew, for a form's first values. */
 export function boatCrewPicks(
     boatId: number | null,
@@ -61,6 +63,8 @@ export function boatCrewPicks(
         boat: pickOf(boatId, boats),
         in_charge: pickOf(inChargeId, crew),
         in_charge_phone: '',
+        boat_registration: '',
+        boat_seats: '',
         assistants: assistantIds.flatMap((id) => {
             const pick = pickOf(id, crew);
 
@@ -71,10 +75,11 @@ export function boatCrewPicks(
 
 /**
  * What the picks send: ids for listed rows, names for typed ones (`boat_name`, `in_charge_name`, `assistant_names`),
- * and the phone only for a new person in charge.
+ * and the details only for a new boat or person in charge.
  */
 export function boatCrewRequest(
     picks: BoatCrewPicks,
+    boats: TransportPickOption[],
     crew: TransportPickOption[],
 ) {
     const boat = pickFields(picks.boat);
@@ -84,13 +89,18 @@ export function boatCrewRequest(
     return {
         boat_id: boat.id,
         boat_name: boat.name,
+        boat_registration: isNew(picks.boat, boats)
+            ? picks.boat_registration
+            : null,
+        boat_seats:
+            isNew(picks.boat, boats) && picks.boat_seats !== ''
+                ? picks.boat_seats
+                : null,
         in_charge_id: person.id,
         in_charge_name: person.name,
-        in_charge_phone:
-            picks.in_charge !== null &&
-            pickStatus(picks.in_charge, crew) === 'new'
-                ? picks.in_charge_phone
-                : null,
+        in_charge_phone: isNew(picks.in_charge, crew)
+            ? picks.in_charge_phone
+            : null,
         assistant_ids: assistants.ids,
         assistant_names: assistants.names,
     };
@@ -132,26 +142,45 @@ export function BoatCrewFields({
 
     return (
         <>
-            <Field data-invalid={!!boatError}>
-                <FieldLabel htmlFor={`${idPrefix}-boat`}>Boat</FieldLabel>
-                <TransportPicker
-                    id={`${idPrefix}-boat`}
-                    name="boat"
-                    options={boats}
-                    hidden={hiddenBoat}
-                    placeholder={boatPlaceholder}
-                    value={value.boat}
-                    onValueChange={(boat) => onChange({ ...value, boat })}
-                    invalid={!!boatError}
-                />
-                {isNewBoat && (
-                    <FieldDescription>
-                        New boats have no seat limit. Add seats in Settings ›
-                        Transportation.
-                    </FieldDescription>
-                )}
-                <FieldError>{boatError}</FieldError>
-            </Field>
+            <PickRow
+                columns={2}
+                detail={
+                    isNewBoat && (
+                        <NewVehicleFields
+                            idPrefix={`${idPrefix}-boat`}
+                            boat
+                            registration={value.boat_registration}
+                            seats={value.boat_seats}
+                            onRegistrationChange={(registration) =>
+                                onChange({
+                                    ...value,
+                                    boat_registration: registration,
+                                })
+                            }
+                            onSeatsChange={(seats) =>
+                                onChange({ ...value, boat_seats: seats })
+                            }
+                            registrationError={errors.boat_registration}
+                            seatsError={errors.boat_seats}
+                        />
+                    )
+                }
+            >
+                <Field data-invalid={!!boatError}>
+                    <FieldLabel htmlFor={`${idPrefix}-boat`}>Boat</FieldLabel>
+                    <TransportPicker
+                        id={`${idPrefix}-boat`}
+                        name="boat"
+                        options={boats}
+                        hidden={hiddenBoat}
+                        placeholder={boatPlaceholder}
+                        value={value.boat}
+                        onValueChange={(boat) => onChange({ ...value, boat })}
+                        invalid={!!boatError}
+                    />
+                    <FieldError>{boatError}</FieldError>
+                </Field>
+            </PickRow>
             <PickRow
                 detail={
                     isNewInCharge && (
