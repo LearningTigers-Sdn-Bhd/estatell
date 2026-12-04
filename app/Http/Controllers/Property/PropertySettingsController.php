@@ -34,6 +34,7 @@ use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class PropertySettingsController extends Controller
 {
@@ -172,13 +173,17 @@ class PropertySettingsController extends Controller
         ]);
     }
 
-    public function updateAppearance(UpdateAppearanceSettingsRequest $request, Property $property, UpdateAppearanceSettings $updateAppearanceSettings): RedirectResponse
+    /**
+     * Saves the theme package, then loads the page in full so every part of the shell starts in the new colours. The
+     * toast survives the full load.
+     */
+    public function updateAppearance(UpdateAppearanceSettingsRequest $request, Property $property, UpdateAppearanceSettings $updateAppearanceSettings): SymfonyResponse
     {
         $updateAppearanceSettings($request->user(), $property, $request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Theme saved.')]);
 
-        return to_route('settings.appearance', ['property' => $property->code]);
+        return Inertia::location(route('settings.appearance', ['property' => $property->code]));
     }
 
     public function update(UpdatePropertySettingsRequest $request, Property $property, string $section, UpdatePropertySettings $updatePropertySettings): RedirectResponse
