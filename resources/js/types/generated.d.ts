@@ -3446,6 +3446,23 @@ id: number,
 name: string,
 percent: string,
 };
+export type OwnerBankAccountData = {
+bankName: string,
+accountName: string,
+accountNumber: string,
+swiftCode: string | null,
+updatedAt: string,
+};
+export type OwnerBankChangeData = {
+at: string,
+by: 'owner' | 'operator',
+userName: string | null,
+changes: {
+field: string,
+from: string | null,
+to: string | null,
+}[],
+};
 export type OwnerForecastMonthData = {
 month: string,
 label: string,
@@ -3453,6 +3470,22 @@ nights: number,
 revenue: string,
 costs: string,
 ownerAmount: string,
+};
+export type OwnerPaymentData = {
+status: App.Enums.OwnerPaymentStatus,
+badge: App.Data.Shared.BadgeData,
+amount: string | null,
+paidOn: string | null,
+method: App.Enums.OwnerPaymentMethod | null,
+methodLabel: string | null,
+reference: string | null,
+note: string | null,
+bank: {
+bank_name: string,
+account_name: string,
+account_number: string | null,
+} | null,
+recordedBy: string | null,
 };
 export type OwnerStatementData = {
 propertyName: string,
@@ -3513,6 +3546,7 @@ ownerAmount: string,
 units: string[],
 issuedAt: string,
 revised: boolean,
+payment: App.Data.OwnerStatements.OwnerPaymentData | null,
 };
 export type OwnerStatementLineData = {
 roomNumber: string,
@@ -3576,6 +3610,7 @@ costs: string,
 ownerAmount: string,
 operatorAmount: string,
 status: App.Enums.OwnerStatementRowStatus,
+payment: App.Data.Shared.BadgeData | null,
 revision: number | null,
 issuedAt: string | null,
 };
@@ -7575,6 +7610,8 @@ canCopyMessage: boolean,
 canResend: boolean,
 canReset: boolean,
 units: App.Data.UnitOwners.UnitOwnerUnitData[],
+bank: App.Data.OwnerStatements.OwnerBankAccountData | null,
+bankHistory: App.Data.OwnerStatements.OwnerBankChangeData[],
 };
 export type UnitOwnerUnitData = {
 contractId: number,
@@ -7784,6 +7821,8 @@ export type OnboardingStep = 'basics' | 'check_in_essentials' | 'team' | 'room_t
 export type OtaCredentialStatus = 'pending' | 'processed';
 export type OverdueDeparturePolicy = 'extend_one_night' | 'block';
 export type OwnerNightState = 'booked' | 'free' | 'owner_stay' | 'blocked' | 'not_owned';
+export type OwnerPaymentMethod = 'bank_transfer' | 'cash' | 'cheque' | 'other';
+export type OwnerPaymentStatus = 'pending' | 'processing' | 'partial' | 'reported' | 'paid' | 'on_hold' | 'failed';
 export type OwnerRevenueBase = 'before_ota' | 'after_ota';
 export type OwnerSetupMethod = 'email_link' | 'initial_password';
 export type OwnerStatementRowStatus = 'not_issued' | 'issued' | 'out_of_date' | 'in_progress';

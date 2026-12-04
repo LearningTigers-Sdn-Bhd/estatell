@@ -4,11 +4,14 @@ namespace App\Http\Controllers\OwnerStatements;
 
 use App\Actions\OwnerStatements\IssueAllOwnerStatements;
 use App\Actions\OwnerStatements\IssueOwnerStatement;
+use App\Enums\OwnerPaymentMethod;
+use App\Enums\OwnerPaymentStatus;
 use App\Enums\PermissionEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\OwnerStatements\IssueOwnerStatementRequest;
 use App\Models\Property;
 use App\Models\UnitOwner;
+use App\Services\OwnerStatements\OwnerPayouts;
 use App\Services\OwnerStatements\OwnerStatementRows;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,10 +44,15 @@ class OwnerStatementController extends Controller
         abort_if($revision !== null && (! is_string($revision) || ! preg_match('/^[1-9][0-9]{0,4}$/D', $revision)), 404);
         $props = $rows->detail($property, $unitOwner, $date, $revision === null ? null : (int) $revision);
         abort_if($props === null, 404);
+        $canManage = $request->user()->can(PermissionEnum::OwnerStatementsManage->value);
 
         return Inertia::render('finance/owner-statements/show', [
             ...$props,
-            'canManage' => $request->user()->can(PermissionEnum::OwnerStatementsManage->value),
+            'canManage' => $canManage,
+            'bank' => OwnerPayouts::bank($unitOwner, full: $canManage),
+            'payment' => OwnerPayouts::payment($unitOwner, $date),
+            'paymentStatuses' => OwnerPaymentStatus::options(),
+            'paymentMethods' => OwnerPaymentMethod::options(),
         ]);
     }
 

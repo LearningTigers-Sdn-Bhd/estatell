@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PermissionEnum;
+use App\Http\Controllers\OwnerStatements\OwnerPayoutController;
 use App\Http\Controllers\OwnerStatements\OwnerStatementController;
 use App\Http\Controllers\OwnerStatements\OwnerStatementPdfController;
 use App\Http\Controllers\OwnerStatements\PropertyCostController;
@@ -17,6 +18,7 @@ Route::prefix('finance')->name('finance.')->middleware('unit-owners')->scopeBind
             Route::post('issue-all/{month}', [OwnerStatementController::class, 'issueAll'])->middleware($manage)->name('issue-all');
             Route::get('{unitOwner}/{month}', [OwnerStatementController::class, 'show'])->middleware($view)->name('show');
             Route::post('{unitOwner}/{month}', [OwnerStatementController::class, 'issue'])->middleware($manage)->name('issue');
+            Route::put('{unitOwner}/{month}/payment', [OwnerPayoutController::class, 'payment'])->middleware($manage)->name('payment.update');
             Route::get('{unitOwner}/{month}/pdf', [OwnerStatementPdfController::class, 'show'])
                 ->middleware([$view, 'throttle:30,1'])->name('pdf');
         });

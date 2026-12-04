@@ -35,7 +35,7 @@ test('inside a property the sidebar lists the unit owner pages and other accessi
 
     $this->actingAs($user)->get(route('owner.show', $current))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('ownerNavigation', 5)
+            ->has('ownerNavigation', 6)
             ->where('ownerNavigation.0.title', 'Dashboard')
             ->where('ownerNavigation.0.active', true)
             ->where('ownerNavigation.1.title', 'Calendar')
@@ -44,6 +44,7 @@ test('inside a property the sidebar lists the unit owner pages and other accessi
             ->where('ownerNavigation.3.title', 'Summary')
             ->where('ownerNavigation.4.title', 'Statements')
             ->where('ownerNavigation.4.href', route('owner.statements', $current, absolute: false))
+            ->where('ownerNavigation.5.title', 'Bank details')
             ->where('ownerProperty.code', $current->code)
             ->where('ownerProperty.logoUrl', null)
             ->has('ownerSwitcher', 1)
@@ -57,7 +58,7 @@ test('unit owner shared props exclude staff and other account data even inside a
 
     $this->actingAs($user)->get(route('owner.show', $property))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('ownerNavigation', 5)
+            ->has('ownerNavigation', 6)
             ->where('auth.user.is_unit_owner', true)
             ->where('property', null)
             ->missing('auth.user.property_id')
@@ -73,4 +74,15 @@ test('unit owner shared props exclude staff and other account data even inside a
             ->missing('commandShortcuts')
             ->missing('channelRemovals')
             ->missing('onboarding'));
+});
+
+test('the account page for a unit owner gets a null impersonation prop so its banner does not crash', function () {
+    $user = User::factory()->unitOwner()->create();
+
+    $this->actingAs($user)->get(route('account.profile.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('account/profile')
+            ->where('impersonation', null)
+            ->has('accountNavigation'));
 });

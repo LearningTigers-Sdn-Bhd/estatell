@@ -3,6 +3,10 @@ import { FileText, ArrowRight } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { MoneyText } from '@/components/pms/money-text';
 import { StatementDownload } from '@/components/pms/owner/statement-download';
+import {
+    paymentBadge,
+    paymentHint,
+} from '@/components/pms/owner/payment-status';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty';
 import { statement } from '@/routes/owner';
@@ -52,6 +56,18 @@ export function StatementList({
                     {latest.units.length > 0 && (
                         <p className="text-sm">{latest.units.join(', ')}</p>
                     )}
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                        <StatusBadge
+                            status={paymentBadge(
+                                latest.payment,
+                                latest.ownerAmount,
+                            )}
+                            size="lg"
+                        />
+                        <span className="text-sm text-muted-foreground">
+                            {paymentHint(latest.payment, latest.ownerAmount)}
+                        </span>
+                    </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <Link
@@ -104,6 +120,12 @@ export function StatementList({
                                         )}
                                     </span>
                                     <span className="flex flex-wrap items-center gap-2 font-medium">
+                                        <StatusBadge
+                                            status={paymentBadge(
+                                                item.payment,
+                                                item.ownerAmount,
+                                            )}
+                                        />
                                         {item.ownerAmount.startsWith('-') && (
                                             <StatusBadge
                                                 status={{

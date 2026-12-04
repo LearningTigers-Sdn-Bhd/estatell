@@ -10,6 +10,7 @@ use App\Data\OwnerStatements\OwnerStatementRowData;
 use App\Data\OwnerStatements\OwnerStatementTotalsData;
 use App\Data\Property\CurrencyData;
 use App\Data\Shared\BadgeData;
+use App\Enums\OwnerPaymentStatus;
 use App\Enums\OwnerRevenueBase;
 use App\Enums\OwnerStatementRowStatus;
 use App\Enums\OwnerStatementStatus;
@@ -17,6 +18,7 @@ use App\Enums\PropertyCostCategory;
 use App\Enums\SellUnit;
 use App\Enums\UnitOwnerKind;
 use App\Enums\UnitStatus;
+use App\Models\OwnerPayment;
 use App\Models\OwnerStatement;
 use App\Models\Property;
 use App\Models\PropertyCost;
@@ -94,9 +96,10 @@ class OwnerStatementRows
     public function rows(Property $property, CarbonImmutable $month, CarbonImmutable $businessDate, Collection $owners): array
     {
         $issued = OwnerStatement::query()->where('property_id', $property->id)->forMonth($month)->issued()->get()->keyBy('unit_owner_id');
+        $payments = OwnerPayment::query()->where('property_id', $property->id)->where('month', $month->toDateString())->get()->keyBy('unit_owner_id');
         $context = $this->calculator->context($property->id, $month);
 
-        return array_values($owners->map(function (UnitOwner $owner) use ($month, $businessDate, $issued, $context): OwnerStatementRowData {
+        return array_values($owners->map(function (UnitOwner $owner) use ($month, $businessDate, $issued, $payments, $context): OwnerStatementRowData {
             $scope = UnitOwnerScope::forOwner($owner);
             $figures = $this->calculator->statement($scope, $month, $context);
             $snapshot = $issued->get($owner->id);
@@ -113,10 +116,16 @@ class OwnerStatementRows
                 ownerAmount: $figures->ownerAmount,
                 operatorAmount: $figures->operatorAmount,
                 status: $this->status($month, $businessDate, $snapshot, $this->differences($figures, $snapshot)),
+                payment: $snapshot === null ? null : $this->paymentBadge($payments->has($owner->id) ? $payments[$owner->id]->status : OwnerPaymentStatus::Pending),
                 revision: $snapshot?->revision,
                 issuedAt: $snapshot?->issued_at->toDateString(),
             );
         })->all());
+    }
+
+    private function paymentBadge(OwnerPaymentStatus $status): BadgeData
+    {
+        return new BadgeData($status->value, $status->label(), $status->tone());
     }
 
     /** @return array<string, mixed>|null */
