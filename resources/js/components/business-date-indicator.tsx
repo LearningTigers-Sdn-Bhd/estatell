@@ -70,6 +70,91 @@ function BusinessDatePoller({ interval }: { interval: number }) {
 }
 
 /**
+ * The short business date with a status dot; its tooltip holds both dates and the state. Used by the collapsed
+ * sidebar and the area rail.
+ */
+function BusinessDateBadge({
+    view,
+    system,
+    className,
+}: {
+    view: BusinessDateView;
+    system: string | null;
+    className?: string;
+}) {
+    return (
+        <Tooltip>
+            <TooltipTrigger
+                render={
+                    <div
+                        tabIndex={0}
+                        role="status"
+                        aria-label={`Business date. ${view.message}`}
+                        className={cn(
+                            'relative flex h-8 items-center justify-center rounded-md text-xs font-medium tabular-nums outline-hidden focus-visible:ring-2',
+                            className,
+                        )}
+                    />
+                }
+            >
+                {view.businessDay
+                    ? formatBusinessDay(view.businessDay, 'compact')
+                    : '—'}
+                <span
+                    aria-hidden
+                    className={cn(
+                        'absolute top-0.5 right-0.5 size-1.5 rounded-full',
+                        stateDot[view.state],
+                    )}
+                />
+            </TooltipTrigger>
+            <TooltipContent side="right" align="center">
+                <div className="grid gap-0.5">
+                    {view.businessDay && (
+                        <span>
+                            Business {formatBusinessDay(view.businessDay)}
+                        </span>
+                    )}
+                    {system && <span>System {system}</span>}
+                    <span>{view.message}</span>
+                </div>
+            </TooltipContent>
+        </Tooltip>
+    );
+}
+
+/**
+ * The business date at the foot of the area rail: the same badge as the collapsed sidebar, without the sidebar.
+ * See docs/design-system/09-app-shell.md.
+ */
+export function RailBusinessDate() {
+    const { property, navigation } = usePage().props;
+    const view = useBusinessDate();
+
+    if (!property || !navigation) {
+        return null;
+    }
+
+    const pollInterval = businessDatePollInterval(view.state);
+
+    return (
+        <>
+            {pollInterval !== null && (
+                <BusinessDatePoller
+                    key={pollInterval}
+                    interval={pollInterval}
+                />
+            )}
+            <BusinessDateBadge
+                view={view}
+                system={systemLine(view)}
+                className="focus-visible:ring-rail-foreground"
+            />
+        </>
+    );
+}
+
+/**
  * Sidebar row r4: the business date next to the system date, so staff always know which day they post to.
  * See docs/design-system/09-app-shell.md. The link to the night audit page comes with that page.
  */
@@ -94,41 +179,11 @@ export function BusinessDateIndicator() {
             <SidebarMenu>
                 {poller}
                 <SidebarMenuItem>
-                    <Tooltip>
-                        <TooltipTrigger
-                            render={
-                                <div
-                                    tabIndex={0}
-                                    role="status"
-                                    aria-label={`Business date. ${view.message}`}
-                                    className="relative flex h-8 items-center justify-center rounded-md text-xs font-medium tabular-nums outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                                />
-                            }
-                        >
-                            {view.businessDay
-                                ? formatBusinessDay(view.businessDay, 'compact')
-                                : '—'}
-                            <span
-                                aria-hidden
-                                className={cn(
-                                    'absolute top-0.5 right-0.5 size-1.5 rounded-full',
-                                    stateDot[view.state],
-                                )}
-                            />
-                        </TooltipTrigger>
-                        <TooltipContent side="right" align="center">
-                            <div className="grid gap-0.5">
-                                {view.businessDay && (
-                                    <span>
-                                        Business{' '}
-                                        {formatBusinessDay(view.businessDay)}
-                                    </span>
-                                )}
-                                {system && <span>System {system}</span>}
-                                <span>{view.message}</span>
-                            </div>
-                        </TooltipContent>
-                    </Tooltip>
+                    <BusinessDateBadge
+                        view={view}
+                        system={system}
+                        className="focus-visible:ring-sidebar-ring"
+                    />
                 </SidebarMenuItem>
             </SidebarMenu>
         );

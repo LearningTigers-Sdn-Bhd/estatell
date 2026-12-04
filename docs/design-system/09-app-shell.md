@@ -114,6 +114,29 @@ Plain items, one per area (Front desk, POS when enabled, Finance, Reports, Setti
 | r2  | Area icons with tooltips                                                        |
 | r3  | Date badge ("12 Jun") with a status dot; tooltip shows both dates and the state |
 
+### Area rail and flyout
+
+Built 2026-12-04, not yet in the staff layout: the [rail navigation](../checklist.md) item "move the staff shell onto the rail" swaps it in for the sidebar. Until then the sidebar above stays.
+
+```
+┌──────┬────────────────────────┬──────────────────────────────┐
+│  ⌂   │ Settings            ✕  │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
+│ 🛎    │ PROPERTY               │ ░░░░ page, dimmed ░░░░░░░░░░ │
+│Front │   Details              │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
+│ desk │ ────────────────────── │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
+│  ⋮   │ DOCUMENTS              │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
+│██⚙██ │   ▓ Print design ▓     │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
+│      │        ⋮               │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
+│12 Jun│                        │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
+└──────┴────────────────────────┴──────────────────────────────┘
+```
+
+- **`AppRail`** (`components/app-rail.tsx`): full height, `--rail-width` (4.5 rem) wide, in the property's primary (`bg-rail`, see [Appearance](../02-property/06-appearance.md#what-a-package-changes)). The Estatell house icon on top (navbar height) opens the dashboard. Each area is an icon with its label under it. The current area, or the area whose flyout is open, is the darker `rail-accent` block. At the bottom: **All properties** for group users (a link with one group, a flyout listing the groups with several) and `RailBusinessDate`, the collapsed-sidebar date badge with its tooltip.
+- **One-page areas** (Activity log) link straight to their page. Every other area opens its menu (`lib/rail.ts` `onePageHref`).
+- **`AreaFlyout`** (`components/area-flyout.tsx`): the shadcn `Sheet` (side left, `modal="trap-focus"`), starting right of the rail at full height, about 18 rem wide, with the content behind dimmed (`overlayClassName` keeps the rail clear). Area title and ✕, the groups with their small labels and a divider between them, the current page in a primary tint (`aria-current="page"`). It closes on a pick, ✕, Esc and an outside click. A press on the rail is left to the rail (`isRailPress`): the open area's item closes it, another item switches the menu. Run Night Audit closes the flyout, then opens its sheet, so only one overlay shows.
+- Neutral flyout and page: only the rail takes the package colour.
+- Tests: `lib/rail.test.ts` (states, one-page areas, rail presses), `components/app-rail.test.tsx` (render), `tests/Unit/Property/RailContrastTest.php` (4.5:1 labels). The Base UI behaviour (Esc, outside click, focus trap) is not covered by these tests; check it on the real page with the staff shell item.
+
 ## Contexts
 
 | Context          | For                          | Groups: items                                                                                                                                                                                                                                                                                                                                                                                 |
