@@ -64,16 +64,35 @@ function CrumbSwitcher({
     );
 }
 
+/**
+ * The page's crumbs. `lead` is an optional first crumb shown as plain text, not a link (the staff area name).
+ */
 export function Breadcrumbs({
     breadcrumbs,
+    lead,
 }: {
     breadcrumbs: BreadcrumbItemType[];
+    lead?: string;
 }) {
     return (
         <>
-            {breadcrumbs.length > 0 && (
-                <Breadcrumb>
+            {(breadcrumbs.length > 0 || lead) && (
+                <Breadcrumb className="min-w-0">
                     <BreadcrumbList>
+                        {lead && (
+                            <>
+                                <BreadcrumbItem>
+                                    {breadcrumbs.length > 0 ? (
+                                        lead
+                                    ) : (
+                                        <BreadcrumbPage>{lead}</BreadcrumbPage>
+                                    )}
+                                </BreadcrumbItem>
+                                {breadcrumbs.length > 0 && (
+                                    <BreadcrumbSeparator />
+                                )}
+                            </>
+                        )}
                         {breadcrumbs.map((item, index) => {
                             const isLast = index === breadcrumbs.length - 1;
 

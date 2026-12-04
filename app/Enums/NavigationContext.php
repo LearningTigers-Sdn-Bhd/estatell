@@ -27,7 +27,7 @@ enum NavigationContext: string
             self::Finance => __('Finance'),
             self::Products => __('Products'),
             self::Reports => __('Reports'),
-            self::ActivityLog => __('Activity log'),
+            self::ActivityLog => __('Activity'),
             self::Settings => __('Settings'),
             self::Group => __('Group'),
         };

@@ -316,7 +316,7 @@
  */
 :root,
 [data-theme] {
-    --rail-width: 4.5rem;
+    --rail-width: 5rem;
     --rail: var(--primary);
     --rail-foreground: var(--primary-foreground);
     --rail-accent: color-mix(in oklch, var(--rail) 80%, black);

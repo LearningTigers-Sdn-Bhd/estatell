@@ -55,7 +55,6 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { cn } from '@/lib/utils';
-import { profile } from '@/routes/settings';
 import { index, revoke, store, update } from '@/routes/settings/kiosks';
 
 type Kiosk = App.Data.ApiAccess.KioskData;
@@ -457,8 +456,5 @@ export default function KiosksIndex({
 }
 
 KiosksIndex.layout = {
-    breadcrumbs: [
-        { title: 'Settings', href: profile() },
-        { title: 'Kiosks', href: index() },
-    ],
+    breadcrumbs: [{ title: 'Kiosks', href: index() }],
 };

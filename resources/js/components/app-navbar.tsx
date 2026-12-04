@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { ChevronsUpDown, CircleHelp, Network } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { AppearanceToggle } from '@/components/appearance-toggle';
+import { MobileAreaSheet } from '@/components/mobile-area-sheet';
 import { NavUser } from '@/components/nav-user';
 import { CommandPalette } from '@/components/pms/command-palette';
 import { ChatHandoversButton } from '@/components/pms/ai-chats/chat-handovers-button';
@@ -98,7 +99,9 @@ function GroupIdentity({ name }: { name: string }) {
 }
 
 /**
- * Navbar: sidebar toggle, property identity (or the app logo) and the user menu.
+ * Navbar: the menu button, property identity (or the app logo) and the user menu. In the staff shell (`menu="areas"`)
+ * the button is ☰ on small screens only, opening the `MobileAreaSheet`; the rail is the menu from `md` up. Other
+ * layouts keep their sidebar toggle.
  * Staff with access to more than one property switch between them from the identity (docs/03-staff/04-property-groups.md).
  * See docs/design-system/09-app-shell.md.
  */
@@ -107,6 +110,7 @@ export function AppNavbar({
     surface = 'default',
     palette = true,
     logoHref,
+    menu = 'sidebar',
 }: {
     identity?: 'property' | 'app';
     surface?: 'default' | 'sidebar';
@@ -114,6 +118,8 @@ export function AppNavbar({
     palette?: boolean;
     /** Where the app logo links. Defaults to the home redirect. */
     logoHref?: string;
+    /** `sidebar` toggles the layout's sidebar; `areas` opens the staff area sheet on small screens. */
+    menu?: 'sidebar' | 'areas';
 }) {
     const {
         property: currentProperty,
@@ -142,7 +148,11 @@ export function AppNavbar({
                     : 'bg-background',
             )}
         >
-            <SidebarTrigger className="-ml-1" />
+            {menu === 'areas' ? (
+                <MobileAreaSheet />
+            ) : (
+                <SidebarTrigger className="-ml-1" />
+            )}
             {(property || group) &&
             (propertySwitcher.length > 0 || groupSwitcher.length > 0) ? (
                 <DropdownMenu>

@@ -8,7 +8,6 @@ import { PageHeader } from '@/components/pms/page-header';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { Workspace } from '@/components/pms/workspace';
-import { edit as settingsEdit } from '@/routes/settings';
 import { general, layout, terms } from '@/routes/settings/registration-card';
 
 type Tab = 'general' | 'layout' | 'terms';
@@ -121,10 +120,7 @@ export default function RegistrationCard({
 RegistrationCard.layout = (props: { tab: Tab; canManageTerms: boolean }) => ({
     variant: 'fixed',
     breadcrumbs: withTabCrumb(
-        [
-            { title: 'Settings', href: settingsEdit() },
-            { title: 'Registration card', href: general() },
-        ],
+        [{ title: 'Registration card', href: general() }],
         registrationCardTabs(props.canManageTerms),
         props.tab,
     ),

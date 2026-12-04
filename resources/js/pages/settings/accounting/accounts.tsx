@@ -27,7 +27,6 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { profile } from '@/routes/settings';
 import { edit, mappings } from '@/routes/settings/accounting';
 
 type Mapping = App.Data.Accounting.AccountingMappingData;
@@ -270,10 +269,7 @@ export default function AccountingAccounts({
 
 AccountingAccounts.layout = {
     breadcrumbs: withTabCrumb(
-        [
-            { title: 'Settings', href: profile() },
-            { title: 'Accounting', href: edit() },
-        ],
+        [{ title: 'Accounting', href: edit() }],
         accountingTabs(),
         'accounts',
     ),

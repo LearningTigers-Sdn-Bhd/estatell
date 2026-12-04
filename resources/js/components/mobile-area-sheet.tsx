@@ -1,0 +1,105 @@
+import { usePage } from '@inertiajs/react';
+import { Menu } from 'lucide-react';
+import { useState } from 'react';
+import { allPropertiesArea } from '@/components/app-rail';
+import { AreaMenu } from '@/components/area-flyout';
+import type { FlyoutArea } from '@/components/area-flyout';
+import { BusinessDateIndicator } from '@/components/business-date-indicator';
+import { NightAuditSheet } from '@/components/pms/night-audit/night-audit-sheet';
+import { Button } from '@/components/ui/button';
+import {
+    Sheet,
+    SheetContent,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { navIcon } from '@/lib/navigation';
+
+/**
+ * The staff menu on small screens, where there is no rail: ☰ in the navbar opens a left sheet with one tab per area
+ * (the current area first selected), that area's menu and the business date. Hidden from `md` up.
+ * See docs/design-system/09-app-shell.md.
+ */
+export function MobileAreaSheet() {
+    const { navigation, groupSwitcher } = usePage().props;
+    const [open, setOpen] = useState(false);
+    const [auditOpen, setAuditOpen] = useState(false);
+
+    if (!navigation || navigation.contexts.length === 0) {
+        return null;
+    }
+
+    const areas: FlyoutArea[] = [
+        ...navigation.contexts,
+        ...(groupSwitcher.length > 0 ? [allPropertiesArea(groupSwitcher)] : []),
+    ];
+    const activeKey = navigation.active ?? areas[0].key;
+
+    return (
+        <>
+            <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Open menu"
+                className="-ml-1 md:hidden"
+                onClick={() => setOpen(true)}
+            >
+                <Menu aria-hidden />
+            </Button>
+            <Sheet open={open} onOpenChange={setOpen}>
+                <SheetContent side="left" className="gap-0">
+                    <SheetHeader className="border-b">
+                        <SheetTitle>Menu</SheetTitle>
+                    </SheetHeader>
+                    <Tabs
+                        key={activeKey}
+                        defaultValue={activeKey}
+                        className="min-h-0 flex-1 gap-0"
+                    >
+                        <div className="border-b p-2">
+                            <TabsList className="grid w-full grid-cols-4 group-data-horizontal/tabs:h-auto">
+                                {areas.map((area) => {
+                                    const Icon = area.icon
+                                        ? navIcon(area.icon)
+                                        : undefined;
+
+                                    return (
+                                        <TabsTrigger
+                                            key={area.key}
+                                            value={area.key}
+                                            className="h-auto flex-col gap-1 px-1 py-1.5 text-xs whitespace-normal"
+                                        >
+                                            {Icon && <Icon aria-hidden />}
+                                            <span className="leading-tight">
+                                                {area.label}
+                                            </span>
+                                        </TabsTrigger>
+                                    );
+                                })}
+                            </TabsList>
+                        </div>
+                        {areas.map((area) => (
+                            <TabsContent
+                                key={area.key}
+                                value={area.key}
+                                className="flex min-h-0 flex-col"
+                            >
+                                <AreaMenu
+                                    area={area}
+                                    onPick={() => setOpen(false)}
+                                    onNightAudit={() => setAuditOpen(true)}
+                                />
+                            </TabsContent>
+                        ))}
+                    </Tabs>
+                    <SheetFooter className="border-t p-2">
+                        <BusinessDateIndicator />
+                    </SheetFooter>
+                </SheetContent>
+            </Sheet>
+            <NightAuditSheet open={auditOpen} onOpenChange={setAuditOpen} />
+        </>
+    );
+}

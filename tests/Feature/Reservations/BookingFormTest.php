@@ -146,8 +146,9 @@ test('the booking page query count stays the same however much the property has'
     }
 
     // Property access adds 3: the user's active memberships (`EnsurePropertyAccess`) and their roles and permissions at
-    // this property, loaded fresh each request. The property's appearance setting (theme package) adds 1.
-    expect($count())->toBe($few)->and($few)->toBeLessThanOrEqual(26);
+    // this property, loaded fresh each request. The property's appearance setting (theme package) adds 1. The Finance
+    // menu's Payouts check (`PropertyPayouts::isShown`, on every staff page since the rail) adds 2.
+    expect($count())->toBe($few)->and($few)->toBeLessThanOrEqual(28);
 });
 
 test('a booking is saved and the user lands on the reservation page', function () {

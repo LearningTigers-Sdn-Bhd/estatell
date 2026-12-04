@@ -7,11 +7,6 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
-    SidebarMenu,
-    SidebarMenuItem,
-    useSidebar,
-} from '@/components/ui/sidebar';
-import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
@@ -155,81 +150,54 @@ export function RailBusinessDate() {
 }
 
 /**
- * Sidebar row r4: the business date next to the system date, so staff always know which day they post to.
- * See docs/design-system/09-app-shell.md. The link to the night audit page comes with that page.
+ * The business date next to the system date, so staff always know which day they post to. Shown at the foot of the
+ * mobile menu sheet. It does not poll: the rail's `RailBusinessDate` stays mounted (hidden) on small screens and polls
+ * for both. See docs/design-system/09-app-shell.md.
  */
 export function BusinessDateIndicator() {
     const { property, navigation } = usePage().props;
     const view = useBusinessDate();
-    const { state: sidebarState, isMobile } = useSidebar();
 
     if (!property || !navigation) {
         return null;
     }
 
     const Icon = stateIcon[view.state];
-    const system = systemLine(view);
-    const pollInterval = businessDatePollInterval(view.state);
-    const poller = pollInterval !== null && (
-        <BusinessDatePoller key={pollInterval} interval={pollInterval} />
-    );
-
-    if (sidebarState === 'collapsed' && !isMobile) {
-        return (
-            <SidebarMenu>
-                {poller}
-                <SidebarMenuItem>
-                    <BusinessDateBadge
-                        view={view}
-                        system={system}
-                        className="focus-visible:ring-sidebar-ring"
-                    />
-                </SidebarMenuItem>
-            </SidebarMenu>
-        );
-    }
 
     return (
-        <SidebarMenu>
-            {poller}
-            <SidebarMenuItem>
-                <div
-                    role="status"
-                    className="grid gap-1 rounded-md px-2 py-1.5 text-xs"
-                >
-                    <div
-                        className={cn(
-                            'flex items-center gap-1.5 font-medium',
-                            stateTone[view.state],
-                        )}
-                    >
-                        <Icon
-                            aria-hidden
-                            className={cn(
-                                'size-3.5 shrink-0',
-                                view.state === 'auditing' && 'animate-spin',
-                            )}
-                        />
-                        <span>{view.message}</span>
+        <div
+            role="status"
+            className="grid gap-1 rounded-md px-2 py-1.5 text-xs"
+        >
+            <div
+                className={cn(
+                    'flex items-center gap-1.5 font-medium',
+                    stateTone[view.state],
+                )}
+            >
+                <Icon
+                    aria-hidden
+                    className={cn(
+                        'size-3.5 shrink-0',
+                        view.state === 'auditing' && 'animate-spin',
+                    )}
+                />
+                <span>{view.message}</span>
+            </div>
+            {view.businessDay ? (
+                <>
+                    <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-muted-foreground">Business</span>
+                        <span className="font-semibold tabular-nums">
+                            {formatBusinessDay(view.businessDay)}
+                        </span>
                     </div>
-                    {view.businessDay ? (
-                        <>
-                            <div className="flex items-baseline justify-between gap-2">
-                                <span className="text-muted-foreground">
-                                    Business
-                                </span>
-                                <span className="font-semibold tabular-nums">
-                                    {formatBusinessDay(view.businessDay)}
-                                </span>
-                            </div>
-                            <div className="flex items-baseline justify-between gap-2 text-muted-foreground">
-                                <span>System</span>
-                                <span className="tabular-nums">{system}</span>
-                            </div>
-                        </>
-                    ) : null}
-                </div>
-            </SidebarMenuItem>
-        </SidebarMenu>
+                    <div className="flex items-baseline justify-between gap-2 text-muted-foreground">
+                        <span>System</span>
+                        <span className="tabular-nums">{systemLine(view)}</span>
+                    </div>
+                </>
+            ) : null}
+        </div>
     );
 }

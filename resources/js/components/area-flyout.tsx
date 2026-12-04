@@ -20,6 +20,7 @@ import type { NavItem } from '@/types';
 export type FlyoutArea = {
     key: string;
     label: string;
+    icon?: string | null;
     groups: App.Data.Navigation.NavGroupData[];
 };
 
@@ -102,8 +103,49 @@ function FlyoutItem({
 }
 
 /**
+ * The groups of one staff area, split by dividers with their small labels kept for long menus. Shared by the
+ * `AreaFlyout` and the mobile `MobileAreaSheet`. Run Night Audit calls `onNightAudit` after `onPick`, so the container
+ * closes before the audit sheet opens.
+ */
+export function AreaMenu({
+    area,
+    onPick,
+    onNightAudit,
+}: {
+    area: FlyoutArea;
+    onPick: () => void;
+    onNightAudit: () => void;
+}) {
+    return (
+        <nav
+            aria-label={area.label}
+            className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-none p-2"
+        >
+            {area.groups.map((group, index) => (
+                <Fragment key={group.label}>
+                    {index > 0 && <Separator />}
+                    <div className="flex flex-col gap-0.5">
+                        <span className="px-2.5 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">
+                            {group.label}
+                        </span>
+                        {group.items.map((item) => (
+                            <FlyoutItem
+                                key={item.title}
+                                item={toNavItem(item)}
+                                onPick={onPick}
+                                onNightAudit={onNightAudit}
+                            />
+                        ))}
+                    </div>
+                </Fragment>
+            ))}
+        </nav>
+    );
+}
+
+/**
  * The menu of one staff area, opened from the `AppRail`. It covers the content right of the rail at full height and
- * dims it. Groups are split by dividers, with their small labels kept for long menus. It closes on a pick, ✕, Esc
+ * dims it. It closes on a pick, ✕, Esc
  * or a click outside; a click on the rail is left to the rail, which switches the area or closes the flyout.
  * See docs/design-system/09-app-shell.md.
  */
@@ -111,10 +153,13 @@ export function AreaFlyout({
     area,
     railRef,
     onClose,
+    onOpenChangeComplete,
 }: {
     area: FlyoutArea | null;
     railRef: RefObject<HTMLElement | null>;
     onClose: () => void;
+    /** Called when the open or close transition ends. */
+    onOpenChangeComplete?: (open: boolean) => void;
 }) {
     const [auditOpen, setAuditOpen] = useState(false);
 
@@ -123,6 +168,7 @@ export function AreaFlyout({
             <Sheet
                 open={area !== null}
                 modal="trap-focus"
+                onOpenChangeComplete={onOpenChangeComplete}
                 onOpenChange={(open, details) => {
                     if (open) {
                         return;
@@ -149,31 +195,13 @@ export function AreaFlyout({
                     <SheetHeader className="border-b">
                         <SheetTitle>{area?.label}</SheetTitle>
                     </SheetHeader>
-                    <nav
-                        aria-label={area?.label}
-                        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-none p-2"
-                    >
-                        {area?.groups.map((group, index) => (
-                            <Fragment key={group.label}>
-                                {index > 0 && <Separator />}
-                                <div className="flex flex-col gap-0.5">
-                                    <span className="px-2.5 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">
-                                        {group.label}
-                                    </span>
-                                    {group.items.map((item) => (
-                                        <FlyoutItem
-                                            key={item.title}
-                                            item={toNavItem(item)}
-                                            onPick={onClose}
-                                            onNightAudit={() =>
-                                                setAuditOpen(true)
-                                            }
-                                        />
-                                    ))}
-                                </div>
-                            </Fragment>
-                        ))}
-                    </nav>
+                    {area && (
+                        <AreaMenu
+                            area={area}
+                            onPick={onClose}
+                            onNightAudit={() => setAuditOpen(true)}
+                        />
+                    )}
                 </SheetContent>
             </Sheet>
             <NightAuditSheet open={auditOpen} onOpenChange={setAuditOpen} />

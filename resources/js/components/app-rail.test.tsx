@@ -74,7 +74,7 @@ function render(groupSwitcher: { id: number; name: string }[] = []): string {
                     },
                     {
                         key: 'activity-log',
-                        label: 'Activity log',
+                        label: 'Activity',
                         icon: 'activity',
                         href: '/p/ES1/reports/activity-log',
                         groups: [
@@ -106,20 +106,20 @@ test('the rail lists each area, marks the current one and opens a one-page area 
         /<button[^>]*data-state="current"[^>]*aria-haspopup="dialog"[^>]*>.*?Front desk<\/span>/,
     );
     expect(html).toMatch(
-        /<a href="\/p\/ES1\/reports\/activity-log"[^>]*data-state="idle"[^>]*>.*?Activity log<\/span>/,
+        /<a href="\/p\/ES1\/reports\/activity-log"[^>]*data-state="idle"[^>]*>.*?Activity<\/span>/,
     );
     expect(html).toContain('14 Oct');
-    expect(html).not.toContain('All properties');
+    expect(html).not.toContain('Properties');
 });
 
-test('group users get All properties: a link for one group, a menu for several', () => {
+test('group users get Properties: a link for one group, a menu for several', () => {
     expect(render([{ id: 7, name: 'Pulau group' }])).toMatch(
-        /<a href="\/g\/7\/dashboard"[^>]*>.*?All properties<\/span>/,
+        /<a href="\/g\/7\/dashboard"[^>]*>.*?Properties<\/span>/,
     );
     expect(
         render([
             { id: 7, name: 'Pulau group' },
             { id: 8, name: 'Sabah group' },
         ]),
-    ).toMatch(/<button[^>]*>.*?All properties<\/span>/);
+    ).toMatch(/<button[^>]*>.*?Properties<\/span>/);
 });

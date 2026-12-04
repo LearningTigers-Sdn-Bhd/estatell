@@ -173,6 +173,16 @@ test('a draft voucher or another property\'s voucher is not found', function () 
     $this->get(route('finance.payouts.vouchers.show', [$property, $other]))->assertNotFound();
 });
 
+test('the Finance menu lists Payouts on a front desk page too', function () {
+    $property = Property::factory()->create();
+    startCommission($property->id, CommissionService::BookingEngine);
+
+    $this->actingAs(payoutsOwner($property))
+        ->get(route('dashboard', $property))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => hasPayoutsNav($page->where('navigation.active', 'front-desk')));
+});
+
 test('staff without the permission are forbidden and do not see the sidebar item', function () {
     $property = Property::factory()->create();
     startCommission($property->id, CommissionService::BookingEngine);

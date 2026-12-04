@@ -4,7 +4,6 @@ namespace App\Navigation;
 
 use App\Data\Navigation\NavGroupData;
 use App\Data\Navigation\NavItemData;
-use App\Enums\NavigationContext;
 use App\Enums\PermissionEnum;
 use App\Features\AccountingIntegration;
 use App\Features\EInvoicing;
@@ -16,7 +15,7 @@ use App\Services\Commissions\PropertyPayouts;
 use Laravel\Pennant\Feature;
 
 /**
- * Sidebar groups for the Finance context. Items the user has no permission for are left out.
+ * Menu groups for the Finance area. Items the user has no permission for are left out.
  * See docs/design-system/09-app-shell.md.
  */
 class FinanceNavigation
@@ -128,7 +127,7 @@ class FinanceNavigation
             new NavGroupData(label: __('POS'), items: $pos),
             new NavGroupData(label: __('E-invoicing'), items: $eInvoices),
             new NavGroupData(label: __('Unit owners'), items: $ownerStatements),
-            new NavGroupData(label: __('Estatell'), items: $this->showsPayouts($property, $user, [...$cityLedger, ...$eInvoices, ...$pos, ...$ownerStatements, ...$setup]) ? [
+            new NavGroupData(label: __('Estatell'), items: $this->showsPayouts($property, $user) ? [
                 new NavItemData(
                     title: __('Payouts'),
                     href: route('finance.payouts.index', ['property' => $property->code], absolute: false),
@@ -141,21 +140,11 @@ class FinanceNavigation
     }
 
     /**
-     * Whether the Payouts item is listed. Its visibility check runs queries, so it runs only on Finance pages, or when
-     * Payouts alone decides whether the user has a Finance area at all. Elsewhere the Finance sidebar is not drawn.
-     *
-     * @param  list<NavItemData>  $otherItems  The Finance items listed before Payouts.
+     * Whether the Payouts item is listed. It runs on every staff page, because the rail opens the Finance menu from
+     * any area (two `exists()` queries, only for users with `payouts.view`).
      */
-    private function showsPayouts(Property $property, User $user, array $otherItems): bool
+    private function showsPayouts(Property $property, User $user): bool
     {
-        if (! $user->can(PermissionEnum::PayoutsView->value)) {
-            return false;
-        }
-
-        if ($otherItems !== [] && NavigationContext::forRoute(request()->route()?->getName()) !== NavigationContext::Finance) {
-            return false;
-        }
-
-        return $this->payouts->isShown($property);
+        return $user->can(PermissionEnum::PayoutsView->value) && $this->payouts->isShown($property);
     }
 }
