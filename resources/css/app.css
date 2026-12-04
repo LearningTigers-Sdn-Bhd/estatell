@@ -2,6 +2,7 @@
 
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import './theme-packages.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

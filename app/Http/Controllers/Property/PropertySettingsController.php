@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Property;
 
 use App\Actions\Property\SavePropertyBusiness;
+use App\Actions\Property\UpdateAppearanceSettings;
 use App\Actions\Property\UpdatePropertyProfile;
 use App\Actions\Property\UpdatePropertySettings;
 use App\Data\Meals\MealPeriodData;
@@ -11,14 +12,17 @@ use App\Data\Property\PropertyBusinessData;
 use App\Data\Property\PropertyPhotoData;
 use App\Data\Property\PropertyProfileData;
 use App\Data\Property\PropertySettingsData;
+use App\Data\Property\ThemePackageData;
 use App\Enums\Locale;
 use App\Enums\MissedArrivalPolicy;
 use App\Enums\OverdueDeparturePolicy;
+use App\Enums\ThemePackage;
 use App\Enums\WeekendNights;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Meals\SaveMealPeriodsRequest;
 use App\Http\Requests\Property\SaveAgeGroupsRequest;
 use App\Http\Requests\Property\SavePropertyBusinessRequest;
+use App\Http\Requests\Property\UpdateAppearanceSettingsRequest;
 use App\Http\Requests\Property\UpdatePropertyProfileRequest;
 use App\Http\Requests\Property\UpdatePropertySettingsRequest;
 use App\Models\MealPeriod;
@@ -154,6 +158,29 @@ class PropertySettingsController extends Controller
         ]);
     }
 
+    /**
+     * Settings page, Appearance tab: the theme package of the staff app. See docs/02-property/06-appearance.md.
+     */
+    public function appearance(Property $property, SettingsLock $settingsLock): Response
+    {
+        return $this->renderTab($property, $settingsLock, 'appearance', [
+            'selectedThemePackage' => $property->appearanceSetting === null ? ThemePackage::Estatell : $property->appearanceSetting->theme_package,
+            'themePackages' => array_map(
+                fn (ThemePackage $package): ThemePackageData => ThemePackageData::fromEnum($package),
+                ThemePackage::cases(),
+            ),
+        ]);
+    }
+
+    public function updateAppearance(UpdateAppearanceSettingsRequest $request, Property $property, UpdateAppearanceSettings $updateAppearanceSettings): RedirectResponse
+    {
+        $updateAppearanceSettings($request->user(), $property, $request->validated());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Theme saved.')]);
+
+        return to_route('settings.appearance', ['property' => $property->code]);
+    }
+
     public function update(UpdatePropertySettingsRequest $request, Property $property, string $section, UpdatePropertySettings $updatePropertySettings): RedirectResponse
     {
         abort_if($property->settings === null, 404);
@@ -168,7 +195,7 @@ class PropertySettingsController extends Controller
     /**
      * Each tab has its own URL, so the open tab survives a refresh. Only the open tab's options are sent.
      *
-     * @param  'profile'|'business'|'photos'|'general'|'operations'|'support'|'age-groups'|'meal-periods'  $tab
+     * @param  'profile'|'business'|'photos'|'general'|'operations'|'support'|'age-groups'|'meal-periods'|'appearance'  $tab
      * @param  array<string, mixed>  $tabProps
      */
     private function renderTab(Property $property, SettingsLock $settingsLock, string $tab, array $tabProps = []): Response

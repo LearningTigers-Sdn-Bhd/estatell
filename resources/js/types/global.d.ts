@@ -17,6 +17,8 @@ declare module '@inertiajs/core' {
             isDemo: boolean;
             docsUrl: string;
             property: App.Data.Property.PropertySummaryData | null;
+            /** The theme package of a staff page under `/p/{code}`; null means the default colours. */
+            themePackage: App.Data.Property.ThemePackageData | null;
             businessDate: App.Data.NightAudit.BusinessDateData | null;
             adminNavigation: App.Data.Navigation.NavGroupData[] | null;
             partnerNavigation: App.Data.Navigation.NavItemData[] | null;

@@ -1,4 +1,4 @@
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { FlashToaster } from '@/components/flash-toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -13,6 +13,7 @@ import PortalLayout from '@/layouts/portal-layout';
 import PosLayout from '@/layouts/pos-layout';
 import QrLayout from '@/layouts/qr-layout';
 import AccountLayout from '@/layouts/account/layout';
+import { applyThemePackage } from '@/lib/theme-package';
 import { setUrlDefaults } from '@/wayfinder';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
@@ -82,3 +83,12 @@ void createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+// The server sets the property's theme package on the first render; later visits can open another property or a
+// page that keeps the default colours.
+router.on('navigate', (event) => {
+    applyThemePackage(
+        document.documentElement,
+        event.detail.page.props.themePackage,
+    );
+});

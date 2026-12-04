@@ -668,6 +668,7 @@ Smaller fixes and reverts are in `git log`.
 - [x] `feat(platform): redirect the root URL to sign-in` — the app runs at `app.estatell.com` and the landing page is a separate site, so `/` sends guests to login and signed-in users to their home; remove the starter `welcome.tsx` and its Register link; record the domain in `docs/routing.md`. Docs: [Routing](routing.md).
     - Replaced on 2026-10-22: `/` is now the public landing page (`feat(landing): add the public landing page and legal pages`). Signed-in users reach their home through `/dashboard`.
 - [x] `feat(settings): assign rooms automatically by default` — `auto_assign_rooms` defaults to true in a migration and in `SeedPropertyDefaults`, and the same migration turns it on for every existing property. Docs: [Property settings](02-property/02-property-settings.md).
+- [x] `feat(property): add theme packages` — `property_appearance_settings` with `theme_package` (`ThemePackage`: Estatell, Ocean, Dusk, Sand, Mist, Graphite), `UpdateAppearanceSettings`, the Appearance tab on Details with preview cards, the shared `themePackage` prop on staff pages under `/p/{code}` only, `data-base`/`data-theme` on `<html>` and `resources/css/theme-packages.css` from the Tailwind palette. Portal, sign-in and other pages keep the default. Docs: [Appearance](02-property/06-appearance.md).
 
 ### App shell and UI components
 
