@@ -3446,6 +3446,23 @@ id: number,
 name: string,
 percent: string,
 };
+export type OwnerBankAccountData = {
+bankName: string,
+accountName: string,
+accountNumber: string,
+swiftCode: string | null,
+updatedAt: string,
+};
+export type OwnerBankChangeData = {
+at: string,
+by: 'owner' | 'operator',
+userName: string | null,
+changes: {
+field: string,
+from: string | null,
+to: string | null,
+}[],
+};
 export type OwnerForecastMonthData = {
 month: string,
 label: string,
@@ -3453,6 +3470,22 @@ nights: number,
 revenue: string,
 costs: string,
 ownerAmount: string,
+};
+export type OwnerPaymentData = {
+status: App.Enums.OwnerPaymentStatus,
+badge: App.Data.Shared.BadgeData,
+amount: string | null,
+paidOn: string | null,
+method: App.Enums.OwnerPaymentMethod | null,
+methodLabel: string | null,
+reference: string | null,
+note: string | null,
+bank: {
+bank_name: string,
+account_name: string,
+account_number: string | null,
+} | null,
+recordedBy: string | null,
 };
 export type OwnerStatementData = {
 propertyName: string,
@@ -3466,9 +3499,19 @@ revenue: string,
 costs: string,
 net: string,
 ownerAmount: string,
+ownerRevenue: string,
+ownerCosts: string,
+hostCosts: string,
 },
 issuedAt: string,
 revised: boolean,
+expenses: {
+category: string,
+label: string,
+amount: string,
+}[],
+perUnitNet: string | null,
+reservations: number | null,
 };
 export type OwnerStatementDetailData = {
 owner: {
@@ -3503,6 +3546,7 @@ ownerAmount: string,
 units: string[],
 issuedAt: string,
 revised: boolean,
+payment: App.Data.OwnerStatements.OwnerPaymentData | null,
 };
 export type OwnerStatementLineData = {
 roomNumber: string,
@@ -3538,6 +3582,12 @@ costsTotal: string,
 net: string,
 sharePercent: string,
 ownerAmount: string,
+bookings: {
+arrival: string,
+departure: string,
+guests: number,
+amount: string,
+}[] | null,
 };
 export type OwnerStatementRevisionData = {
 revision: number,
@@ -3560,6 +3610,7 @@ costs: string,
 ownerAmount: string,
 operatorAmount: string,
 status: App.Enums.OwnerStatementRowStatus,
+payment: App.Data.Shared.BadgeData | null,
 revision: number | null,
 issuedAt: string | null,
 };
@@ -3569,6 +3620,11 @@ costs: string,
 net: string,
 ownerAmount: string,
 operatorAmount: string,
+};
+export type PropertyCostCategoryTotalData = {
+category: string,
+label: string,
+amount: string,
 };
 export type PropertyCostRowData = {
 id: number,
@@ -3584,6 +3640,27 @@ roomNumbers: string[],
 allocation: App.Enums.CostAllocation,
 notes: string | null,
 archived: boolean,
+};
+export type PropertyCostSummaryData = {
+month: string,
+total: string,
+previousTotal: string,
+recurring: string,
+oneOff: string,
+categories: App.Data.OwnerStatements.PropertyCostCategoryTotalData[],
+trend: App.Data.OwnerStatements.PropertyCostTrendPointData[],
+units: App.Data.OwnerStatements.PropertyCostUnitTotalData[],
+};
+export type PropertyCostTrendPointData = {
+month: string,
+label: string,
+recurring: string,
+oneOff: string,
+};
+export type PropertyCostUnitTotalData = {
+roomId: number,
+number: string,
+amount: string,
 };
 export type StatementSettingsData = {
 revenueBase: App.Enums.OwnerRevenueBase,
@@ -4770,6 +4847,15 @@ name: string,
 status: App.Enums.PropertyStatus,
 logoUrl: string | null,
 countryCode: string | null,
+themePackage: App.Data.Property.ThemePackageData | null,
+};
+export type ThemePackageData = {
+value: App.Enums.ThemePackage,
+label: string,
+description: string,
+baseColor: string,
+themeColor: string,
+highContrast: boolean,
 };
 export type WeekendNightsOptionData = {
 value: string,
@@ -7524,6 +7610,8 @@ canCopyMessage: boolean,
 canResend: boolean,
 canReset: boolean,
 units: App.Data.UnitOwners.UnitOwnerUnitData[],
+bank: App.Data.OwnerStatements.OwnerBankAccountData | null,
+bankHistory: App.Data.OwnerStatements.OwnerBankChangeData[],
 };
 export type UnitOwnerUnitData = {
 contractId: number,
@@ -7733,6 +7821,8 @@ export type OnboardingStep = 'basics' | 'check_in_essentials' | 'team' | 'room_t
 export type OtaCredentialStatus = 'pending' | 'processed';
 export type OverdueDeparturePolicy = 'extend_one_night' | 'block';
 export type OwnerNightState = 'booked' | 'free' | 'owner_stay' | 'blocked' | 'not_owned';
+export type OwnerPaymentMethod = 'bank_transfer' | 'cash' | 'cheque' | 'other';
+export type OwnerPaymentStatus = 'pending' | 'processing' | 'partial' | 'reported' | 'paid' | 'on_hold' | 'failed';
 export type OwnerRevenueBase = 'before_ota' | 'after_ota';
 export type OwnerSetupMethod = 'email_link' | 'initial_password';
 export type OwnerStatementRowStatus = 'not_issued' | 'issued' | 'out_of_date' | 'in_progress';
@@ -7801,7 +7891,7 @@ export type PosStocktakeStatus = 'draft' | 'closed';
 export type PosTableShape = 'square' | 'round' | 'rect';
 export type PosTenderType = 'cash' | 'card' | 'e_wallet' | 'duitnow_qr' | 'payment_voucher' | 'room_charge';
 export type PricingBasis = 'per_room' | 'per_guest' | 'per_bed' | 'package' | 'day_use';
-export type PropertyCostCategory = 'utilities' | 'maintenance' | 'cleaning' | 'supplies' | 'insurance' | 'management' | 'other';
+export type PropertyCostCategory = 'cleaning' | 'laundry' | 'electricity' | 'water' | 'internet' | 'service' | 'check_in' | 'check_out' | 'utilities' | 'maintenance' | 'supplies' | 'insurance' | 'management' | 'other';
 export type PropertyStatus = 'onboarding' | 'pending_approval' | 'live' | 'suspended';
 export type PropertyType = 'hotel' | 'hostel' | 'resort' | 'serviced_apartment' | 'homestay';
 export type RateDerivation = 'percent' | 'amount';
@@ -7845,6 +7935,7 @@ export type TemporaryPasswordExportFormat = 'message' | 'csv' | 'xlsx' | 'pdf';
 export type TermsDocumentKind = 'registration_terms' | 'confirmation_letter';
 export type TermsPlaceholder = 'property_name' | 'check_in_time' | 'check_out_time' | 'security_deposit' | 'tourism_tax_rate' | 'guest_name' | 'reference' | 'arrival_date' | 'departure_date' | 'nights' | 'booking_details';
 export type TermsPreset = 'standard_hotel' | 'hostel' | 'resort' | 'serviced_apartment' | 'homestay';
+export type ThemePackage = 'estatell' | 'ocean' | 'dusk' | 'sand' | 'mist' | 'graphite' | 'rose' | 'high_contrast';
 export type TimelineOccupancyRows = 'total' | 'split' | 'both';
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 export type TransactionCategory = 'room' | 'food_and_beverage' | 'laundry' | 'minibar' | 'transport' | 'facility' | 'fee' | 'tax' | 'discount' | 'cash' | 'card' | 'bank_transfer' | 'e_wallet' | 'ota_collected' | 'direct_bill' | 'deposit' | 'refund' | 'adjustment' | 'opening_balance' | 'old_system' | 'online' | 'other';

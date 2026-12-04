@@ -6,6 +6,7 @@ import {
     Images,
     LifeBuoy,
     MoonStar,
+    Palette,
     Save,
     SlidersHorizontal,
     Utensils,
@@ -20,6 +21,7 @@ import { BusinessLicenceForm } from '@/components/pms/settings/business-licence-
 import { MealPeriodsForm } from '@/components/pms/settings/meal-periods-form';
 import { PropertyLogoField } from '@/components/pms/settings/property-logo-field';
 import { PropertyPhotos } from '@/components/pms/settings/property-photos';
+import { ThemePackageField } from '@/components/pms/settings/theme-package-field';
 import { SettingsSection } from '@/components/pms/settings-section';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
@@ -52,6 +54,7 @@ import { useIsImpersonating } from '@/hooks/use-is-impersonating';
 import { edit as basicsEdit } from '@/routes/onboarding/basics';
 import {
     ageGroups as ageGroupsTab,
+    appearance as appearanceTab,
     business as businessTab,
     edit as general,
     mealPeriods as mealPeriodsTab,
@@ -69,9 +72,10 @@ type Section =
     | 'operations'
     | 'support'
     | 'age-groups'
-    | 'meal-periods';
+    | 'meal-periods'
+    | 'appearance';
 
-const form = (section: Exclude<Section, 'profile'>) =>
+const form = (section: Exclude<Section, 'profile' | 'appearance'>) =>
     PropertySettingsController.update.form({ section });
 
 /** The Settings tabs, for the tab bar and the breadcrumbs. */
@@ -125,6 +129,12 @@ function settingsTabs(): TabLink[] {
             icon: LifeBuoy,
             href: support(),
         },
+        {
+            value: 'appearance',
+            label: 'Appearance',
+            icon: Palette,
+            href: appearanceTab(),
+        },
     ];
 }
 
@@ -151,6 +161,8 @@ export default function PropertySettings({
     mealPeriods = [],
     maxMealPeriods = 12,
     partnerName = null,
+    selectedThemePackage = 'estatell',
+    themePackages = [],
 }: {
     settings: App.Data.Property.PropertySettingsData | null;
     tab: Section;
@@ -171,6 +183,9 @@ export default function PropertySettings({
     maxMealPeriods?: number;
     /** The property's partner, on the Support tab. The access switch only governs the partner. */
     partnerName?: string | null;
+    /** The saved package and every package, on the Appearance tab. */
+    selectedThemePackage?: App.Enums.ThemePackage;
+    themePackages?: App.Data.Property.ThemePackageData[];
 }) {
     const impersonating = useIsImpersonating();
     if (!settings) {
@@ -215,7 +230,7 @@ export default function PropertySettings({
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 lg:overflow-hidden">
                 <PageHeader
                     title="Property settings"
-                    description="Name, address, rules and access for this property. Each tab is saved on its own."
+                    description="Name, address, rules, access and colours for this property. Each tab is saved on its own."
                 />
                 <TabLinks
                     activeTab={tab}
@@ -663,6 +678,29 @@ export default function PropertySettings({
                                     )}
                                 </SettingsSection>
                             ))}
+                        {tab === 'appearance' && (
+                            <SettingsSection
+                                key={tab}
+                                guardUnsavedChanges
+                                saveBar
+                                form={PropertySettingsController.updateAppearance.form()}
+                                title="Appearance"
+                                icon={Palette}
+                                description="Colours for every staff screen in this property. Each person still picks light or dark mode."
+                                headerClassName="ps-2 pt-2"
+                                submitLabel="Save"
+                                submitIcon={Save}
+                                contentClassName="flex flex-col gap-5 pb-6"
+                            >
+                                {(errors) => (
+                                    <ThemePackageField
+                                        themePackages={themePackages}
+                                        value={selectedThemePackage}
+                                        error={errors.theme_package}
+                                    />
+                                )}
+                            </SettingsSection>
+                        )}
                     </Workspace>
                 </TabLinks>
             </div>

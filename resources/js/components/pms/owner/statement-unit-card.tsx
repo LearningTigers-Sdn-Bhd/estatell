@@ -1,13 +1,8 @@
+import { useIsMobile } from '@/hooks/use-mobile';
+import { ChevronDown } from 'lucide-react';
 import { formatDate } from '@/components/pms/date-text';
 import { Fragment } from 'react';
 import { MoneyText } from '@/components/pms/money-text';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
 
 export function StatementUnitCard({
     roomNumber,
@@ -18,13 +13,30 @@ export function StatementUnitCard({
     lines: App.Data.OwnerStatements.OwnerStatementOwnerLineData[];
     currency: App.Data.Property.CurrencyData;
 }) {
+    const mobile = useIsMobile();
+    const Wrapper = mobile ? 'details' : 'section';
+    const Heading = mobile ? 'summary' : 'header';
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{roomNumber}</CardTitle>
-                <CardDescription>{lines[0].roomTypeName}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col divide-y">
+        <Wrapper className="group border-t py-2 md:grid md:grid-cols-3 md:gap-3 md:py-5">
+            <Heading className="flex min-h-11 items-center justify-between gap-2 max-md:cursor-pointer max-md:rounded-sm max-md:focus-visible:outline-ring md:items-start">
+                <div>
+                    <h4 className="font-heading text-base font-semibold">
+                        Unit {roomNumber}
+                    </h4>
+                    <p className="text-sm text-muted-foreground">
+                        {lines[0].roomTypeName}
+                    </p>
+                </div>
+                {mobile && (
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground group-open:bg-secondary group-open:text-foreground">
+                        <ChevronDown
+                            aria-hidden
+                            className="size-4 group-open:rotate-180 motion-safe:transition-transform"
+                        />
+                    </span>
+                )}
+            </Heading>
+            <div className="flex min-w-0 flex-col divide-y text-sm max-md:mt-3 sm:col-span-2">
                 {lines.map((line) => (
                     <div
                         key={line.ownedFrom}
@@ -42,6 +54,31 @@ export function StatementUnitCard({
                             {line.nights}{' '}
                             {line.nights === 1 ? 'night' : 'nights'} booked
                         </p>
+                        {line.bookings && line.bookings.length > 0 && (
+                            <ul className="flex flex-col gap-1 rounded-md bg-muted/50 p-3 text-sm tabular-nums">
+                                {line.bookings.map((booking, index) => (
+                                    <li
+                                        key={`${booking.arrival}-${index}`}
+                                        className="flex items-center justify-between gap-3"
+                                    >
+                                        <span className="text-muted-foreground">
+                                            {formatDate(booking.arrival)}
+                                            {' – '}
+                                            {formatDate(booking.departure)}
+                                            {' · '}
+                                            {booking.guests}{' '}
+                                            {booking.guests === 1
+                                                ? 'guest'
+                                                : 'guests'}
+                                        </span>
+                                        <MoneyText
+                                            amount={booking.amount}
+                                            currency={currency}
+                                        />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                         <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
                             <dt>Revenue</dt>
                             <dd className="text-right">
@@ -98,7 +135,7 @@ export function StatementUnitCard({
                         </p>
                     </div>
                 ))}
-            </CardContent>
-        </Card>
+            </div>
+        </Wrapper>
     );
 }

@@ -1,8 +1,10 @@
 <?php
 
+use App\Data\Property\ThemePackageData;
 use App\Data\Reports\ReportFilters;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
+use App\Enums\ThemePackage;
 use App\Enums\TransactionKind;
 use App\Models\Bed;
 use App\Models\BusinessDate;
@@ -32,7 +34,7 @@ test('staff open their own property dashboard with the property prop', function 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard')
-            ->where('property', ['code' => $property->code, 'name' => $property->name, 'status' => 'live', 'logoUrl' => null, 'countryCode' => $property->country_code])
+            ->where('property', ['code' => $property->code, 'name' => $property->name, 'status' => 'live', 'logoUrl' => null, 'countryCode' => $property->country_code, 'themePackage' => ThemePackageData::fromEnum(ThemePackage::Estatell)->toArray()])
         );
 
     expect(app(PermissionRegistrar::class)->getPermissionsTeamId())->toBe($property->id);

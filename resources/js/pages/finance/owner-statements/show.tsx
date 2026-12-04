@@ -3,6 +3,7 @@ import { Download, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { MoneyText } from '@/components/pms/money-text';
+import { PaymentCard } from '@/components/pms/owner-statements/payment-card';
 import { IssueDialog } from '@/components/pms/owner-statements/issue-dialog';
 import {
     StatementLine,
@@ -28,6 +29,10 @@ type Props = {
     selectedRevision: number | null;
     latestRevision: number | null;
     canManage: boolean;
+    bank: App.Data.OwnerStatements.OwnerBankAccountData | null;
+    payment: App.Data.OwnerStatements.OwnerPaymentData | null;
+    paymentStatuses: { value: string; label: string }[];
+    paymentMethods: { value: string; label: string }[];
 };
 
 export default function OwnerStatementShow({
@@ -39,6 +44,10 @@ export default function OwnerStatementShow({
     selectedRevision,
     latestRevision,
     canManage,
+    bank,
+    payment,
+    paymentStatuses,
+    paymentMethods,
 }: Props) {
     const [showIssue, setShowIssue] = useState(false);
     const { owner, month, status, lines, differences, revisions } = statement;
@@ -136,6 +145,20 @@ export default function OwnerStatementShow({
                     className="order-first flex min-w-0 flex-col gap-4 lg:order-last"
                 >
                     <StatementTotals {...{ statement, currency }} />
+                    {!historical && (
+                        <PaymentCard
+                            unitOwner={owner.id}
+                            month={month}
+                            payment={payment}
+                            bank={bank}
+                            statuses={paymentStatuses}
+                            methods={paymentMethods}
+                            ownerAmount={statement.totals.ownerAmount}
+                            currency={currency}
+                            canManage={canManage}
+                            issued={latestRevision !== null}
+                        />
+                    )}
                     {revisions.length > 0 && (
                         <Card>
                             <CardHeader>

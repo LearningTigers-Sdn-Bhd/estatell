@@ -11,7 +11,7 @@ A new sidebar item **Statements** in `OwnerNavigation`, after Summary.
 | `owner/statements` | `/owner/{code}/statements`         | The owner's issued statements by month, and the forecast of the next 12 months |
 | `owner/statement`  | `/owner/{code}/statements/{month}` | One statement: units, revenue, costs, share and the amount due                 |
 
-All pages follow [DESIGN.md](../../DESIGN.md). Server sends data, browser derives views. Page wrapper `flex flex-1 flex-col gap-4 p-4`, `PageHeader`, breadcrumbs from `Page.layout`, as the other owner pages.
+All pages follow [DESIGN.md](../../DESIGN.md). Server sends data, browser derives views. Both pages use the owner portal header and breadcrumbs.
 
 ### Statements `owner/statements`
 
@@ -24,8 +24,10 @@ All pages follow [DESIGN.md](../../DESIGN.md). Server sends data, browser derive
 
 Layout: two sections.
 
-- **Statements**: a list, one row per month: month name, units, owner amount, and a download button. A row opens the statement page. A negative amount shows "Due from owner" in the warning tone. Empty: "Your statements will appear here after your operator issues the first one."
+- **Statements**: the latest month highlights the amount due, units, and actions to view or download the statement. Earlier months appear in a list. A row opens the statement page. A negative amount shows "Due from owner" in the warning tone. Empty: "Your statements will appear here after your operator issues the first one."
 - **Next 12 months**: a compact table, one row per month: nights booked, expected revenue, costs, **Your expected amount**. A heading note: "Based on bookings so far. Not a promise." When `forecast` is `null` the section is not drawn.
+
+On phones, each forecast month opens to show its figures. The statement links directly to revenue, expenses and units. Each unit opens to show its supporting entries.
 
 ### Statement `owner/statement`
 
@@ -38,7 +40,7 @@ Layout: two sections.
 
 `OwnerStatementOwnerLineData`: `roomNumber`, `roomTypeName`, `ownedFrom`, `ownedTo`, `nights`, `revenue`, `costs` (`name`, `category`, `amount`), `costsTotal`, `net`, `sharePercent`, `ownerAmount`.
 
-Layout: a header (owner, month, base in words: "Revenue before OTA commission"), one card per unit, then a totals block with **Amount due to you** as the largest figure. A **Download PDF** button. If the month was revised: "Revised on 12 Jun 2027."
+Layout: a header (owner, month, base in words: "Revenue before OTA commission"), a dated statement with the balance and the owner’s share, followed by revenue, expenses, and unit activity. A **Download PDF** button. If the month was revised: "Revised on 12 Jun 2027."
 
 The page explains the maths in one line under each unit: "Your share: 70% of revenue after costs." There is no "operator's share" line.
 

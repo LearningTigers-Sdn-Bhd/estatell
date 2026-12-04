@@ -54,7 +54,7 @@ class Impersonation
     ];
 
     /**
-     * Money corrections: refunds, voids, credit notes and allocation reversals. They follow the owner's switch
+     * Money corrections: refunds, voids, credit notes, allocation reversals and recording an owner payout payment. They follow the owner's switch
      * `allow_support_money_corrections` instead of always being denied. Folio line reversals are not listed: fixing
      * charges is setup work.
      *
@@ -70,16 +70,19 @@ class Impersonation
         'finance.city-ledger.*.void',
         'finance.city-ledger.invoices.credit-notes.store',
         'finance.city-ledger.companies.payments.allocations.reverse',
+        'finance.owner-statements.payment.update',
     ];
 
     /**
-     * Route names denied for every method except GET and HEAD, so the staff lists, the booking API tab and
-     * the in-app notification list stay readable.
+     * Route names denied for every method except GET and HEAD, so the staff lists, the booking API tab, the in-app
+     * notification list and an owner's bank details stay readable. Bank details decide where a payout goes, so support
+     * never edits them.
      *
      * @var list<string>
      */
     private const array BLOCKED_NON_GET_ROUTES = [
         'settings.staff.*',
+        'settings.unit-owners.bank.update',
         'settings.booking-website.api.*',
         'account.inbox.*',
     ];

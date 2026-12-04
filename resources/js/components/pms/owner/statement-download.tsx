@@ -19,6 +19,7 @@ export function StatementDownload({
             className={buttonVariants({
                 variant: 'outline',
                 size: compact ? 'icon' : 'default',
+                className: compact ? 'max-md:size-11' : 'max-md:min-h-11',
             })}
             aria-label={compact ? `Download ${label} PDF` : undefined}
         >

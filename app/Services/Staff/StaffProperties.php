@@ -90,7 +90,7 @@ class StaffProperties
         return array_values(Property::query()
             ->whereKey($ids)
             ->where('status', '<>', PropertyStatus::Suspended->value)
-            ->with('media')
+            ->with(['media', 'appearanceSetting'])
             ->orderBy('name')
             ->get()
             ->filter(fn (Property $property): bool => $visible === null || $visible($property))

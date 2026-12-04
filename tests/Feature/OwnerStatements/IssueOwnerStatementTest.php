@@ -69,6 +69,7 @@ test('it issues the calculator figures without including staff fields in the sna
                 'net' => '3770.00',
                 'share_percent' => '70.00',
                 'owner_amount' => '2639.00',
+                'bookings' => [],
             ]],
             'totals' => ['revenue' => '4000.00', 'costs' => '230.00', 'net' => '3770.00', 'owner_amount' => '2639.00'],
         ]);

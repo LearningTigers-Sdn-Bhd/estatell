@@ -42,7 +42,11 @@ Layout `resources/js/layouts/owner-layout.tsx` (copy `portal-layout.tsx`). Sideb
 
 All pages follow [DESIGN.md](../../DESIGN.md) and the design-system parts. Server sends data, browser derives views. Empty states say what the owner will see when there is data. There are no write controls on any page.
 
+On phones, units and stays appear in lists. The calendar shows one selectable unit in a seven-column month view. The annual summary lets owners expand individual months to see their figures.
+
 ### Dashboard `owner/show`
+
+A bar chart shows the number of owned units booked each night of the current business month. The heading includes monthly occupancy. Owners can open the annual summary from this panel.
 
 | Prop                           | Type                      | Notes                                            |
 | ------------------------------ | ------------------------- | ------------------------------------------------ |
@@ -50,6 +54,7 @@ All pages follow [DESIGN.md](../../DESIGN.md) and the design-system parts. Serve
 | `ownerName`                    | `string`                  | The unit owner's name                            |
 | `units`                        | `OwnerUnitData[]`         | One per ownership, current first                 |
 | `stats`                        | `OwnerDashboardStatsData` | This month                                       |
+| `nightlyBookings`              | `{ date, booked }[]`      | Owned units booked per business-month date       |
 | `upcoming`                     | `OwnerStayRowData[]`      | Next five stays by first owned night, from today |
 | `showAmounts`                  | `boolean`                 | The property setting                             |
 | `currency`                     | `CurrencyData`            | Existing class                                   |
@@ -98,7 +103,7 @@ Query `?year=YYYY` (default the current year, 2 years back to 1 ahead, else 404)
 | `occupancyPercent`            | `nightsBooked / (nightsOwned - nightsBlocked)`, rounded to a whole percent. Null when the divisor is 0 |
 | `amount`                      | `?string`, `unit_nights.amount` summed. Null unless amounts are on                                     |
 
-A future month shows what is booked so far. The page says "Booked so far" for months after the current one.
+A bar chart shows booked nights across the selected year above the monthly table. A future month shows what is booked so far. The page says "Booked so far" for months after the current one.
 
 ### Dashboard stats `OwnerDashboardStatsData`
 

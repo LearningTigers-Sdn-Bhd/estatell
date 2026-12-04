@@ -54,10 +54,10 @@ export default function OwnerIndex({
                                 >
                                     <OwnerPropertyLogo {...property} />
                                     <span className="flex min-w-0 flex-1 flex-col">
-                                        <span className="truncate font-medium">
+                                        <span className="font-medium break-words">
                                             {property.name}
                                         </span>
-                                        <span className="truncate text-xs text-muted-foreground tabular-nums">
+                                        <span className="text-xs text-muted-foreground tabular-nums">
                                             {property.unitCount}{' '}
                                             {property.unitCount === 1
                                                 ? 'unit'

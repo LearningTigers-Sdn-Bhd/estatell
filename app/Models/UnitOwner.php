@@ -84,6 +84,12 @@ class UnitOwner extends Model
         return $this->hasOne(UnitOwnerUser::class)->whereIn('status', [UnitOwnerLinkStatus::Pending->value, UnitOwnerLinkStatus::Active->value]);
     }
 
+    /** @return HasOne<UnitOwnerBankAccount, $this> */
+    public function bankAccount(): HasOne
+    {
+        return $this->hasOne(UnitOwnerBankAccount::class);
+    }
+
     /**
      * @param  Builder<UnitOwner>  $query
      */

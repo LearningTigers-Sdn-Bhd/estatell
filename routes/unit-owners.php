@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PermissionEnum;
+use App\Http\Controllers\OwnerStatements\OwnerPayoutController;
 use App\Http\Controllers\UnitOwners\RoomOwnershipController;
 use App\Http\Controllers\UnitOwners\UnitOwnerController;
 use App\Http\Controllers\UnitOwners\UnitOwnerLoginController;
@@ -26,6 +27,7 @@ Route::prefix('settings/unit-owners')
         Route::prefix('{unitOwner}')->whereNumber('unitOwner')->group(function () {
             Route::put('/', [UnitOwnerController::class, 'update'])->name('update');
             Route::delete('/', [UnitOwnerController::class, 'destroy'])->name('destroy');
+            Route::put('bank', [OwnerPayoutController::class, 'bank'])->name('bank.update');
 
             Route::middleware('throttle:20,1')->prefix('login')->name('login.')->group(function () {
                 Route::post('resend', [UnitOwnerLoginController::class, 'resend'])->name('resend');

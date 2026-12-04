@@ -46,6 +46,8 @@ class PropertySwitcher
         $groupProperties = $request->attributes->get(EnsureGroupAccess::PROPERTIES);
 
         if ($groupProperties instanceof Collection) {
+            $groupProperties->loadMissing('appearanceSetting');
+
             return array_values(array_map(
                 fn (Property $property): PropertySummaryData => PropertySummaryData::fromModel($property),
                 array_filter($groupProperties->all(), fn ($property): bool => $property instanceof Property),
