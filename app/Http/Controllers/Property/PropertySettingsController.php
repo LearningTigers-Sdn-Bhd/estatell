@@ -179,7 +179,7 @@ class PropertySettingsController extends Controller
      */
     public function updateAppearance(UpdateAppearanceSettingsRequest $request, Property $property, UpdateAppearanceSettings $updateAppearanceSettings): SymfonyResponse
     {
-        $updateAppearanceSettings($request->user(), $property, $request->validated());
+        $updateAppearanceSettings($request->user(), $property, $request->themePackage());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Theme saved.')]);
 

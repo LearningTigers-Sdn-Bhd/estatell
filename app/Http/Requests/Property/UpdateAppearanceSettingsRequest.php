@@ -25,6 +25,11 @@ class UpdateAppearanceSettingsRequest extends FormRequest
         ];
     }
 
+    public function themePackage(): ThemePackage
+    {
+        return ThemePackage::from($this->validated('theme_package'));
+    }
+
     /**
      * @return array<string, string>
      */

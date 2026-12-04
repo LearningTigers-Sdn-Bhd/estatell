@@ -2,6 +2,7 @@
 
 namespace App\Actions\Property;
 
+use App\Enums\ThemePackage;
 use App\Models\Property;
 use App\Models\PropertyAppearanceSetting;
 use App\Models\User;
@@ -11,14 +12,12 @@ class UpdateAppearanceSettings
     /**
      * Save how the property's staff app looks. The first save creates the property's row. See
      * docs/02-property/06-appearance.md.
-     *
-     * @param  array{theme_package: string}  $attributes  Validated fields.
      */
-    public function __invoke(User $actor, Property $property, array $attributes): void
+    public function __invoke(User $actor, Property $property, ThemePackage $themePackage): void
     {
         $settings = $property->appearanceSetting ?? new PropertyAppearanceSetting;
         $settings->property_id = $property->id;
-        $settings->fill($attributes);
+        $settings->theme_package = $themePackage;
         $changes = $settings->getDirty();
         unset($changes['property_id']);
 
