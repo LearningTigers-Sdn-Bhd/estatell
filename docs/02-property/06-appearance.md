@@ -42,6 +42,7 @@ property_appearance_settings    one row per property, no row = defaults
 | Never        | `secondary`, `destructive`, `success`, `warning`, `info`, swatch and category colours, `auth-accent`, `brand-forest`, fonts, radius |
 
 - The values are in `resources/css/theme-packages.css`. They use the same Tailwind palette steps as the default (for example `primary` is step 700 in light and 800 in dark, the charts are 300, 500, 600, 700 and 800). The Neutral theme follows shadcn's neutral theme instead (900 in light, 200 in dark), because a dark grey button would vanish in dark mode.
+- In dark mode every base uses the default's translucent white borders (`border`, `input`, `sidebar-border`), so a package's dark mode looks as plain as the default's.
 - The `grid-*` tints keep the default's lightness and scale its chroma by the base colour's, at the base colour's hue.
 - The file was generated from `node_modules/tailwindcss/theme.css`. Change a value there by the same rule, never by hand-picking a colour.
 
