@@ -53,6 +53,7 @@ class OwnerController extends Controller
             'propertyCode' => $property->code,
             'ownerName' => $scope->owner()->name,
             'units' => $properties->units($scope, $today),
+            'nightlyBookings' => $stats->nightlyBookings($scope, $today),
             'stats' => $stats->for($scope, $today, $showAmounts),
             'upcoming' => $stays->upcoming($scope, $today, limit: 5, showAmounts: $showAmounts),
             'showAmounts' => $showAmounts,

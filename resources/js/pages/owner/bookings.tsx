@@ -1,3 +1,5 @@
+import { StayList } from '@/components/pms/owner/stay-list';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { Head, router } from '@inertiajs/react';
 import { addDays, format, parseISO } from 'date-fns';
 import { CalendarDays } from 'lucide-react';
@@ -8,7 +10,10 @@ import { DateText } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import { MoneyText } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
-import { toPaginationData } from '@/components/pms/pagination-footer';
+import {
+    PaginationFooter,
+    toPaginationData,
+} from '@/components/pms/pagination-footer';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,6 +46,7 @@ export default function OwnerBookings({
     showAmounts: boolean;
     currency: App.Data.Property.CurrencyData | null;
 }) {
+    const mobile = useIsMobile();
     const [from, setFrom] = useState(filters.from);
     const [room, setRoom] = useState(filters.room?.toString() ?? 'all');
     const units = [{ value: 'all', label: 'All units' }, ...roomOptions];
@@ -121,6 +127,14 @@ export default function OwnerBookings({
         [bookings.data],
     );
 
+    const empty = (
+        <EmptyState
+            icon={CalendarDays}
+            title="No bookings in this range"
+            description="Stays with an owned night in the selected dates will appear here."
+        />
+    );
+
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const to = new FormData(event.currentTarget).get('to');
@@ -149,8 +163,11 @@ export default function OwnerBookings({
                 title="Bookings"
                 description="Stays with at least one night in a unit you own."
             />
-            <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-                <div className="flex flex-col gap-1.5">
+            <form
+                onSubmit={submit}
+                className="grid grid-cols-2 items-end gap-2 md:flex md:flex-wrap"
+            >
+                <div className="flex min-w-0 flex-col gap-1.5">
                     <Label htmlFor="booking-from">From</Label>
                     <Input
                         id="booking-from"
@@ -161,7 +178,7 @@ export default function OwnerBookings({
                         onChange={(event) => setFrom(event.target.value)}
                     />
                 </div>
-                <div className="flex flex-col gap-1.5">
+                <div className="flex min-w-0 flex-col gap-1.5">
                     <Label htmlFor="booking-to">To</Label>
                     <Input
                         id="booking-to"
@@ -180,7 +197,7 @@ export default function OwnerBookings({
                         }
                     />
                 </div>
-                <div className="flex flex-col gap-1.5">
+                <div className="flex min-w-0 flex-col gap-1.5">
                     <Label htmlFor="booking-room">Unit</Label>
                     <Select
                         items={units}
@@ -204,21 +221,32 @@ export default function OwnerBookings({
                     Apply filters
                 </Button>
             </form>
-            <DataTable
-                columns={columns}
-                data={rows}
-                getRowId={(row) => String(row.rowIndex)}
-                sort=""
-                onSortChange={() => undefined}
-                pagination={toPaginationData(bookings.meta)}
-                empty={
-                    <EmptyState
-                        icon={CalendarDays}
-                        title="No bookings in this range"
-                        description="Stays with an owned night in the selected dates will appear here."
+            {mobile ? (
+                <>
+                    {rows.length ? (
+                        <StayList
+                            stays={rows}
+                            currency={currency}
+                            showAmounts={showAmounts}
+                        />
+                    ) : (
+                        empty
+                    )}
+                    <PaginationFooter
+                        pagination={toPaginationData(bookings.meta)}
                     />
-                }
-            />
+                </>
+            ) : (
+                <DataTable
+                    columns={columns}
+                    data={rows}
+                    getRowId={(row) => String(row.rowIndex)}
+                    sort=""
+                    onSortChange={() => undefined}
+                    pagination={toPaginationData(bookings.meta)}
+                    empty={empty}
+                />
+            )}
         </div>
     );
 }

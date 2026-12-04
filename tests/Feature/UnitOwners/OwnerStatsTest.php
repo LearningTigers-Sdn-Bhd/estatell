@@ -33,6 +33,13 @@ test('dashboard arrivals count the first owned night per stay and room within se
     assert($today !== null);
     $stats = app(OwnerDashboardStats::class)->for(UnitOwnerScope::forOwner($unitOwner), $today, true);
 
+    $nights = app(OwnerDashboardStats::class)->nightlyBookings(UnitOwnerScope::forOwner($unitOwner), $today);
+    expect($nights)->toHaveCount(30)
+        ->and($nights[0])->toBe(['date' => '2026-11-01', 'booked' => 0])
+        ->and($nights[14])->toBe(['date' => '2026-11-15', 'booked' => 2])
+        ->and($nights[18]['booked'])->toBe(0)
+        ->and(array_sum(array_column($nights, 'booked')))->toBe($stats->nightsBookedThisMonth);
+
     expect($stats->toArray())->toBe([
         'nightsBookedThisMonth' => 8,
         'occupancyPercentThisMonth' => 10,

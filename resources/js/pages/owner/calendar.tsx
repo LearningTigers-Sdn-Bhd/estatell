@@ -41,7 +41,7 @@ export default function OwnerCalendar({
                 title="Calendar"
                 description="Which of your units are booked, free or blocked each day."
                 actions={
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
                         {displayed > addMonths(current, -24) && (
                             <Link
                                 href={urlFor(addMonths(displayed, -1))}

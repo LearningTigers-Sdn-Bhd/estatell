@@ -10,6 +10,26 @@ class OwnerDashboardStats
 {
     public function __construct(private OwnerSummary $summary) {}
 
+    /** @return list<array{date: string, booked: int}> */
+    public function nightlyBookings(UnitOwnerScope $scope, CarbonImmutable $today): array
+    {
+        $start = $today->startOfMonth();
+        $counts = $scope->nights()
+            ->whereBetween('unit_nights.date', [$start->toDateString(), $today->endOfMonth()->toDateString()])
+            ->select('unit_nights.date')
+            ->selectRaw('count(distinct unit_nights.room_id) as booked')
+            ->groupBy('unit_nights.date')
+            ->pluck('booked', 'date');
+
+        $nights = [];
+        for ($day = 1; $day <= $start->daysInMonth; $day++) {
+            $date = $start->day($day)->toDateString();
+            $nights[] = ['date' => $date, 'booked' => (int) ($counts[$date] ?? 0)];
+        }
+
+        return $nights;
+    }
+
     public function for(UnitOwnerScope $scope, CarbonImmutable $today, bool $showAmounts): OwnerDashboardStatsData
     {
         $month = $this->summary->month($scope, $today, $showAmounts);

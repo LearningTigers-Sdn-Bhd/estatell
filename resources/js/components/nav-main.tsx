@@ -35,7 +35,7 @@ export function NavMain({
     collapsible?: boolean;
 }) {
     const { isCurrentUrl } = useCurrentUrl();
-    const { state, isMobile } = useSidebar();
+    const { state, isMobile, setOpenMobile } = useSidebar();
     const [auditOpen, setAuditOpen] = useState(false);
     const [open, setOpen] = useState(true);
 
@@ -97,7 +97,17 @@ export function NavMain({
                 ) : (
                     <SidebarMenuItem key={item.title}>
                         <SidebarMenuButton
-                            render={<Link href={item.href} prefetch />}
+                            render={
+                                <Link
+                                    href={item.href}
+                                    prefetch
+                                    onSuccess={() => {
+                                        if (isMobile) {
+                                            setOpenMobile(false);
+                                        }
+                                    }}
+                                />
+                            }
                             isActive={item.isActive || isCurrentUrl(item.href)}
                             tooltip={{ children: item.title }}
                         >

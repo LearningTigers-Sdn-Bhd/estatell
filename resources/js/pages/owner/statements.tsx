@@ -20,7 +20,7 @@ export default function OwnerStatements({
     currency,
 }: Props) {
     return (
-        <div className="flex flex-1 flex-col gap-4 p-4">
+        <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
             <Head title="Statements" />
             <PageHeader title="Statements" description={propertyName} />
             <StatementList
