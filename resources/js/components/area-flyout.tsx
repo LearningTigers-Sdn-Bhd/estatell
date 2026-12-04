@@ -129,7 +129,7 @@ export function AreaMenu({
     return (
         <nav
             aria-label={area.label}
-            className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-none p-2"
+            className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-none p-2 pb-8"
         >
             {area.groups.map((group, index) => (
                 <Fragment key={group.label}>
