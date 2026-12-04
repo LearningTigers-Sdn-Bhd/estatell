@@ -68,7 +68,8 @@ A job is a run of kind Job: a vehicle and crew going out without guests, such as
 - **Done** is a tick on the board. It records who and when (`done_at`, `done_by`), like the leg tick.
 - A job can be changed or deleted while it is not done. A done job can only be un-ticked first.
 - A job is not a guest trip: it has no seats, no fare, no direction and no effect on unit times or meals.
-- A van job is not removed when it has no legs: `runEndsWithLastLeg()` applies to guest runs only.
+- A van job is not removed when it has no legs: no leg is ever on a job, so `runEndsWithLastLeg()` never reaches it.
+- Each board keeps its own jobs: the boat job routes and reads take boat runs only, and the van job routes road runs only. A job of the other mode is a 404.
 - **Maintenance** is a trip of one date, such as to the workshop and back. A vehicle out of use for days is not a job: turn off its Available switch on the [Vehicles](05-vehicles-crew.md#vehicles) tab.
 
 ## Van runs

@@ -52,6 +52,7 @@ class SaveBoatJob
 
             if ($job !== null) {
                 $locked = TransportRun::query()
+                    ->ofMode(TransportMode::Boat)
                     ->where('property_id', $property->id)
                     ->where('kind', RunKind::Job->value)
                     ->with('crew')

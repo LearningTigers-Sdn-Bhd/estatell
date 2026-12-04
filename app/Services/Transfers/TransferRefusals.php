@@ -3,9 +3,10 @@
 namespace App\Services\Transfers;
 
 use App\Actions\Transfers\UnitTransferResult;
+use App\Actions\Transfers\VanJobResult;
 
 /**
- * The words and the form field of each land transfer refusal.
+ * The words and the form field of each land transfer and van job refusal.
  */
 class TransferRefusals
 {
@@ -21,6 +22,9 @@ class TransferRefusals
             UnitTransferResult::REFUSAL_VEHICLE_NOT_FOUND => ['transfer_vehicle_id' => __('Pick an available vehicle.')],
             UnitTransferResult::REFUSAL_DRIVER_NOT_FOUND => ['transfer_driver_id' => __('Pick an available driver.')],
             'transfer_not_found' => ['form' => __('A transfer is no longer on the run sheet. Reload the page.')],
+            VanJobResult::REFUSAL_DATE_CLOSED => ['form' => __('This date is closed. Past dates are read only.')],
+            VanJobResult::REFUSAL_JOB_NOT_FOUND => ['form' => __('That job is no longer there. Reload the page.')],
+            VanJobResult::REFUSAL_JOB_DONE => ['form' => __('This job is done. Untick Done first.')],
             default => ['form' => __('The transfer could not be saved.')],
         };
     }
