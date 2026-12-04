@@ -8,7 +8,7 @@ use App\Services\Property\PrintProfile;
 use Spatie\LaravelData\Data;
 
 /**
- * The Print design of the property, for the browser previews of the confirmation letter and the registration card. Like
+ * The Print configuration of the property, for the browser previews of the confirmation letter and the registration card. Like
  * the PDF, it holds only the lines that are switched on. Only the preview sheets get the logo; the Settings previews leave
  * it out.
  */

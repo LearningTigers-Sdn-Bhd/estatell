@@ -164,7 +164,7 @@ export function DocumentSamplePreview({
     sampleHref,
 }: {
     title: string;
-    /** The Print design settings: font, sizes, table style, letterhead switches and footer. */
+    /** The Print configuration settings: font, sizes, table style, letterhead switches and footer. */
     look: App.Data.Property.PrintSettingsData;
     settings: DocumentLineSwitches;
     sample: DocumentSampleProps;

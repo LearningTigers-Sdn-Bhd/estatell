@@ -7,7 +7,7 @@ import {
 } from '@/components/pms/terms-preview';
 
 type Props = {
-    /** The Print design. */
+    /** The Print configuration. */
     look: App.Data.Property.PrintLookData;
     title: string;
     reference: string;

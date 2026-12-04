@@ -38,18 +38,6 @@ class SettingsNavigation
                     icon: 'building',
                     active: request()->routeIs('settings.profile', 'settings.business', 'settings.photos', 'settings.edit', 'settings.operations', 'settings.support', 'settings.age-groups', 'settings.meal-periods'),
                 ) : null,
-                $managesSettings && Feature::for($property)->active(DoorLocks::class) ? new NavItemData(
-                    title: __('Door locks'),
-                    href: route('settings.door-locks.edit', ['property' => $property->code], absolute: false),
-                    icon: 'lock',
-                    active: request()->routeIs('settings.door-locks.*', 'settings.keyport.*'),
-                ) : null,
-                $managesSettings && Feature::for($property)->active(Kiosks::class) ? new NavItemData(
-                    title: __('Kiosks'),
-                    href: route('settings.kiosks.index', ['property' => $property->code], absolute: false),
-                    icon: 'tablet',
-                    active: request()->routeIs('settings.kiosks.*'),
-                ) : null,
                 $managesSettings && Feature::for($property)->active(UnitOwners::class) ? new NavItemData(
                     title: __('Unit owners'),
                     href: route('settings.unit-owners.index', ['property' => $property->code], absolute: false),
@@ -64,12 +52,6 @@ class SettingsNavigation
                     icon: 'concierge-bell',
                     active: request()->routeIs('settings.concierge.*'),
                 ) : null,
-                $managesSettings && Feature::for($property)->active(AiAssistant::class) ? new NavItemData(
-                    title: __('AI assistant'),
-                    href: route('settings.ai-assistant.index', ['property' => $property->code], absolute: false),
-                    icon: 'bot',
-                    active: request()->routeIs('settings.ai-assistant.*'),
-                ) : null,
                 $managesSettings && app(GuestEmailText::class)->available($property) !== [] ? new NavItemData(
                     title: __('Emails'),
                     href: route('settings.emails.index', ['property' => $property->code], absolute: false),
@@ -79,7 +61,7 @@ class SettingsNavigation
             ]))),
             new NavGroupData(label: __('Documents'), items: $managesSettings ? [
                 new NavItemData(
-                    title: __('Print design'),
+                    title: __('Print configuration'),
                     href: route('settings.printing.general', ['property' => $property->code], absolute: false),
                     icon: 'printer',
                     active: request()->routeIs('settings.printing.*'),
@@ -141,6 +123,26 @@ class SettingsNavigation
                     href: route('settings.roles.index', ['property' => $property->code], absolute: false),
                     icon: 'shield',
                     active: request()->routeIs('settings.roles.*'),
+                ) : null,
+            ]))),
+            new NavGroupData(label: __('Integrations'), items: array_values(array_filter([
+                $managesSettings && Feature::for($property)->active(DoorLocks::class) ? new NavItemData(
+                    title: __('Door locks'),
+                    href: route('settings.door-locks.edit', ['property' => $property->code], absolute: false),
+                    icon: 'lock',
+                    active: request()->routeIs('settings.door-locks.*', 'settings.keyport.*'),
+                ) : null,
+                $managesSettings && Feature::for($property)->active(Kiosks::class) ? new NavItemData(
+                    title: __('Kiosks'),
+                    href: route('settings.kiosks.index', ['property' => $property->code], absolute: false),
+                    icon: 'tablet',
+                    active: request()->routeIs('settings.kiosks.*'),
+                ) : null,
+                $managesSettings && Feature::for($property)->active(AiAssistant::class) ? new NavItemData(
+                    title: __('AI assistant'),
+                    href: route('settings.ai-assistant.index', ['property' => $property->code], absolute: false),
+                    icon: 'bot',
+                    active: request()->routeIs('settings.ai-assistant.*'),
                 ) : null,
             ]))),
             new NavGroupData(label: __('System'), items: $user->can(PermissionEnum::NotificationManage->value) ? [

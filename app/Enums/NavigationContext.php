@@ -11,9 +11,9 @@ use Illuminate\Support\Str;
 enum NavigationContext: string
 {
     case FrontDesk = 'front-desk';
+    case Products = 'products';
     case Pos = 'pos';
     case Finance = 'finance';
-    case Products = 'products';
     case Reports = 'reports';
     case ActivityLog = 'activity-log';
     case Settings = 'settings';
@@ -27,7 +27,7 @@ enum NavigationContext: string
             self::Finance => __('Finance'),
             self::Products => __('Products'),
             self::Reports => __('Reports'),
-            self::ActivityLog => __('Activity'),
+            self::ActivityLog => __('Log'),
             self::Settings => __('Settings'),
             self::Group => __('Group'),
         };
@@ -111,7 +111,7 @@ enum NavigationContext: string
     }
 
     /**
-     * An exact route name wins over a wildcard pattern, so a one-page area such as Activity log can sit after the area
+     * An exact route name wins over a wildcard pattern, so an area such as Log (Property Changelogs) can sit after the area
      * whose wildcard also matches it. Among wildcards the first context in menu order wins.
      */
     public static function forRoute(?string $routeName): ?self

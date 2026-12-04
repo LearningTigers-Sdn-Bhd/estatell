@@ -112,9 +112,7 @@ test('staff routes and navigation require permission and the feature', function 
         fn ($item) => $item->title,
         app(SettingsNavigation::class)->groups($this->property, $user)[0]->items,
     );
-    $labels = $nav($this->staff);
-    expect($labels)->toContain('Door locks');
-    expect($labels[array_search('Door locks', $labels, true) + 1] ?? null)->toBe('Unit owners');
+    expect($nav($this->staff))->toBe(['Details', 'Unit owners']);
 
     $withoutPermission = User::factory()->for($this->property)->withPermissions([PermissionEnum::RoomsView])->create();
     $this->actingAs($withoutPermission)->get($this->url)->assertForbidden();

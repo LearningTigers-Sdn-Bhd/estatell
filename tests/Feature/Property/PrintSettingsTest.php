@@ -357,7 +357,7 @@ test('the printing tabs send the settings, the profile and the taxes in the Taxe
             ->where('settings.tableStyle', 'minimal')
             ->where('tableStyles.1', ['value' => 'lined', 'label' => 'Lined', 'description' => 'A border around every cell'])
             ->where('navigation.active', 'settings')
-            ->tap(fn (Assert $page) => expect(navGroup($page, 'settings', 'Documents')['items'][0])->toMatchArray(['title' => 'Print design', 'active' => true])));
+            ->tap(fn (Assert $page) => expect(navGroup($page, 'settings', 'Documents')['items'][0])->toMatchArray(['title' => 'Print configuration', 'active' => true])));
 
     $this->actingAs($owner)
         ->get(printSettingsUrl($property, 'printing/header'))

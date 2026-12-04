@@ -46,7 +46,7 @@ const request = (tab: Tab) => (value: Settings) =>
               },
           };
 
-/** The Print design tabs, for the tab bar and the breadcrumbs. */
+/** The Print configuration tabs, for the tab bar and the breadcrumbs. */
 function printingTabs(): TabLink[] {
     return [
         {
@@ -84,7 +84,7 @@ const tabHeadings: Record<
 };
 
 /**
- * Settings › Print design. Each tab is its own URL. The tab content sits in a fixed-height `Workspace` like
+ * Settings › Print configuration. Each tab is its own URL. The tab content sits in a fixed-height `Workspace` like
  * Settings › Property: each panel scrolls on its own, with the live preview in a 28rem right rail. Every change
  * saves by itself, so there is no Save button.
  */
@@ -111,10 +111,10 @@ export default function PrintingSettings({
 
     return (
         <>
-            <Head title="Print design" />
+            <Head title="Print configuration" />
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 lg:overflow-hidden">
                 <PageHeader
-                    title="Print design"
+                    title="Print configuration"
                     description="How every PDF of this property looks: receipts, invoices, statements and reports."
                 />
                 <TabLinks
@@ -180,7 +180,7 @@ export default function PrintingSettings({
 PrintingSettings.layout = (props: { tab: Tab }) => ({
     variant: 'fixed',
     breadcrumbs: withTabCrumb(
-        [{ title: 'Print design', href: general() }],
+        [{ title: 'Print configuration', href: general() }],
         printingTabs(),
         props.tab,
     ),

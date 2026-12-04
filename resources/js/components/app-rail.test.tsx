@@ -94,7 +94,7 @@ function render(
                     },
                     {
                         key: 'activity-log',
-                        label: 'Activity',
+                        label: 'Log',
                         icon: 'activity',
                         href: '/p/ES1/reports/activity-log',
                         groups: [
@@ -126,7 +126,7 @@ test('the rail lists each area, marks the current one and opens every area as a 
         /<button[^>]*data-state="current"[^>]*aria-haspopup="dialog"[^>]*>.*?Front desk<\/span>/,
     );
     expect(html).toMatch(
-        /<button[^>]*data-state="idle"[^>]*aria-haspopup="dialog"[^>]*>.*?Activity<\/span>/,
+        /<button[^>]*data-state="idle"[^>]*aria-haspopup="dialog"[^>]*>.*?Log<\/span>/,
     );
     expect(html).toContain('14 Oct');
     expect(html).not.toContain('Properties');

@@ -9,7 +9,7 @@ use App\Models\Property;
 use App\Models\User;
 
 /**
- * The Activity log context: one page, so the rail opens it without a menu.
+ * The Log context: Property › Changelogs for now, with more logs to come. It opens as a menu like every area.
  * See docs/design-system/09-app-shell.md.
  */
 class ActivityLogNavigation
@@ -24,8 +24,8 @@ class ActivityLogNavigation
         }
 
         return [
-            new NavGroupData(label: __('Activity log'), items: [new NavItemData(
-                title: __('Activity log'),
+            new NavGroupData(label: __('Property'), items: [new NavItemData(
+                title: __('Changelogs'),
                 href: route('reports.activity-log', ['property' => $property->code], absolute: false),
                 icon: 'activity',
                 active: request()->routeIs('reports.activity-log'),

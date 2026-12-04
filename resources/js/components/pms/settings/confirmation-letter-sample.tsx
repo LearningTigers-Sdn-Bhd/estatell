@@ -22,7 +22,7 @@ export function ConfirmationLetterSample({
     title: string;
     /** In letter order. */
     blocks: Block[];
-    /** The Print design settings: font, sizes, letterhead switches, payment notes and footer. */
+    /** The Print configuration settings: font, sizes, letterhead switches, payment notes and footer. */
     look: App.Data.Property.PrintSettingsData;
     sample: DocumentSampleProps;
     bankAccounts: string[];

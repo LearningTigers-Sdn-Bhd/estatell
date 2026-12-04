@@ -7,7 +7,7 @@ use App\Models\Property;
 use App\Services\Property\PrintedPdf;
 
 /**
- * Renders a card document to PDF bytes in the document's language, with the property's Print design. It writes nothing but dompdf's font cache in `storage/fonts`.
+ * Renders a card document to PDF bytes in the document's language, with the property's Print configuration. It writes nothing but dompdf's font cache in `storage/fonts`.
  */
 class RegistrationCardPdf
 {

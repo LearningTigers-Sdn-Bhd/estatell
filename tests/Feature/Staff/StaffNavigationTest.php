@@ -20,11 +20,11 @@ test('owners get every staff context in menu order with the active context from 
         ->get(route('dashboard', $code))
         ->assertInertia(fn (Assert $page) => $page
             ->where('navigation.active', 'front-desk')
-            ->where('navigation.contexts', fn ($contexts) => collect($contexts)->pluck('key')->all() === ['front-desk', 'finance', 'products', 'reports', 'activity-log', 'settings'])
+            ->where('navigation.contexts', fn ($contexts) => collect($contexts)->pluck('key')->all() === ['front-desk', 'products', 'finance', 'reports', 'activity-log', 'settings'])
             ->where('navigation.contexts.0.href', "/p/{$code}/dashboard")
             ->where('navigation.contexts.0.groups.0.items.0.active', true)
-            ->where('navigation.contexts.1.href', "/p/{$code}/finance/city-ledger/companies")
-            ->where('navigation.contexts.2.href', "/p/{$code}/settings/room-types")
+            ->where('navigation.contexts.1.href', "/p/{$code}/settings/room-types")
+            ->where('navigation.contexts.2.href', "/p/{$code}/finance/city-ledger/companies")
             ->where('navigation.contexts.3.href', "/p/{$code}/reports/guest-list")
             ->where('navigation.contexts.4.href', "/p/{$code}/reports/activity-log")
             ->where('navigation.contexts.5.href', "/p/{$code}/settings/profile")
@@ -171,12 +171,12 @@ test('the menu split puts products, finance setup and settings items in their ow
                 ->and($titles('products', 'Extras'))->toBe(['Charge items', 'Facilities', 'Activities', 'Transportation'])
                 ->and($titles('products', 'Billing'))->toBe(['Taxes', 'Payment methods'])
                 ->and($titles('finance', 'Setup'))->toBe(['Bank accounts', 'Agent payments'])
-                ->and($labels('settings'))->toBe(['Property', 'Guest experience', 'Documents', 'Distribution', 'Team', 'System'])
+                ->and($labels('settings'))->toBe(['Property', 'Documents', 'Distribution', 'Team', 'Integrations', 'System'])
                 ->and($titles('settings', 'Property'))->toBe(['Details'])
-                ->and($titles('settings', 'Guest experience'))->toBe(['AI assistant'])
+                ->and($titles('settings', 'Integrations'))->toBe(['AI assistant'])
                 ->and($titles('settings', 'Distribution'))->toBe(['Booking sources', 'Market segments'])
                 ->and($titles('reports', 'Audit'))->toBe(['Night audit history'])
-                ->and($titles('activity-log', 'Activity log'))->toBe(['Activity log']);
+                ->and($titles('activity-log', 'Property'))->toBe(['Changelogs']);
         });
 });
 
@@ -192,7 +192,7 @@ test('pages keep their settings routes but open in their new context', function 
             ->where('navigation.active', $context)
             ->tap(fn (Assert $page) => expect(navItem($page, $context, $title)['active'])->toBeTrue()));
 })->with([
-    'activity log' => ['reports.activity-log', 'activity-log', 'Activity log'],
+    'property changelogs' => ['reports.activity-log', 'activity-log', 'Changelogs'],
     'room types' => ['settings.room-types.index', 'products', 'Room types'],
     'agent payments' => ['settings.agent-payments.edit', 'finance', 'Agent payments'],
     'booking sources' => ['settings.booking-sources.index', 'settings', 'Booking sources'],
