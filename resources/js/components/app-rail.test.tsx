@@ -50,7 +50,10 @@ const item = (title: string, href: string) => ({
     badge: null,
 });
 
-function render(groupSwitcher: { id: number; name: string }[] = []): string {
+function render(
+    groupSwitcher: { id: number; name: string }[] = [],
+    canRunAudit = false,
+): string {
     vi.mocked(usePage).mockReturnValue({
         props: {
             groupSwitcher,
@@ -70,6 +73,23 @@ function render(groupSwitcher: { id: number; name: string }[] = []): string {
                                     item('Timeline View', '/p/ES1/timeline'),
                                 ],
                             },
+                            ...(canRunAudit
+                                ? [
+                                      {
+                                          label: 'Operations',
+                                          items: [
+                                              {
+                                                  ...item(
+                                                      'Run Night Audit',
+                                                      '/p/ES1/night-audit',
+                                                  ),
+                                                  icon: 'moon',
+                                                  action: 'night-audit',
+                                              },
+                                          ],
+                                      },
+                                  ]
+                                : []),
                         ],
                     },
                     {
@@ -97,7 +117,7 @@ function render(groupSwitcher: { id: number; name: string }[] = []): string {
     return renderToStaticMarkup(<AppRail />);
 }
 
-test('the rail lists each area, marks the current one and opens a one-page area straight away', () => {
+test('the rail lists each area, marks the current one and opens every area as a menu', () => {
     const html = render();
 
     expect(html).toContain('aria-label="Areas"');
@@ -106,7 +126,7 @@ test('the rail lists each area, marks the current one and opens a one-page area 
         /<button[^>]*data-state="current"[^>]*aria-haspopup="dialog"[^>]*>.*?Front desk<\/span>/,
     );
     expect(html).toMatch(
-        /<a href="\/p\/ES1\/reports\/activity-log"[^>]*data-state="idle"[^>]*>.*?Activity<\/span>/,
+        /<button[^>]*data-state="idle"[^>]*aria-haspopup="dialog"[^>]*>.*?Activity<\/span>/,
     );
     expect(html).toContain('14 Oct');
     expect(html).not.toContain('Properties');
@@ -122,4 +142,11 @@ test('group users get Properties: a link for one group, a menu for several', () 
             { id: 8, name: 'Sabah group' },
         ]),
     ).toMatch(/<button[^>]*>.*?Properties<\/span>/);
+});
+
+test('Run Night Audit sits above the business date when the user may run it', () => {
+    expect(render()).not.toContain('Night audit');
+    expect(render([], true)).toMatch(
+        /<button[^>]*aria-haspopup="dialog"[^>]*>.*?Night audit<\/span><\/button>.*?14 Oct/,
+    );
 });

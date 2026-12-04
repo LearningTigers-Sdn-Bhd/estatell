@@ -21,19 +21,43 @@ export function railItemState(
 }
 
 /**
- * The page an area opens straight away, without a flyout: only when the area has one in-shell page and nothing else
- * (Activity log). Null means the rail opens the area's menu.
+ * A link click that Inertia turns into a visit in this tab: a plain left click. A click with a modifier key or another
+ * button opens the page elsewhere, so the rail keeps its highlight.
  */
-export function onePageHref(
-    context: Pick<App.Data.Navigation.NavContextData, 'groups'>,
-): string | null {
-    const items = context.groups.flatMap((group) => group.items);
+export function opensInPlace(
+    event: Pick<
+        MouseEvent,
+        | 'button'
+        | 'altKey'
+        | 'ctrlKey'
+        | 'metaKey'
+        | 'shiftKey'
+        | 'defaultPrevented'
+    >,
+): boolean {
+    return (
+        event.button === 0 &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        !event.defaultPrevented
+    );
+}
 
-    if (items.length !== 1 || items[0].external || items[0].action !== null) {
-        return null;
-    }
-
-    return items[0].href;
+/**
+ * The Run Night Audit item from any area's menu, or null when the user may not run it (or the property is not live).
+ * The rail shows it at its foot.
+ */
+export function nightAuditItem(
+    contexts: Pick<App.Data.Navigation.NavContextData, 'groups'>[],
+): App.Data.Navigation.NavItemData | null {
+    return (
+        contexts
+            .flatMap((context) => context.groups)
+            .flatMap((group) => group.items)
+            .find((item) => item.action === 'night-audit') ?? null
+    );
 }
 
 /**

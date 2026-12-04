@@ -2,7 +2,6 @@ import { Link } from '@inertiajs/react';
 import { ExternalLink } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import type { RefObject } from 'react';
-import { NightAuditSheet } from '@/components/pms/night-audit/night-audit-sheet';
 import { buttonVariants } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -13,7 +12,7 @@ import {
 } from '@/components/ui/sheet';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { toNavItem } from '@/lib/navigation';
-import { isRailPress } from '@/lib/rail';
+import { isRailPress, opensInPlace } from '@/lib/rail';
 import { cn } from '@/lib/utils';
 import type { NavItem } from '@/types';
 
@@ -27,10 +26,12 @@ export type FlyoutArea = {
 function FlyoutItem({
     item,
     onPick,
+    onVisit,
     onNightAudit,
 }: {
     item: NavItem;
     onPick: () => void;
+    onVisit?: () => void;
     onNightAudit: () => void;
 }) {
     const { isCurrentUrl } = useCurrentUrl();
@@ -89,7 +90,13 @@ function FlyoutItem({
             prefetch
             className={className}
             aria-current={isCurrent ? 'page' : undefined}
-            onClick={onPick}
+            onClick={(event) => {
+                onPick();
+
+                if (opensInPlace(event)) {
+                    onVisit?.();
+                }
+            }}
         >
             {content}
             {item.badge ? (
@@ -110,10 +117,13 @@ function FlyoutItem({
 export function AreaMenu({
     area,
     onPick,
+    onVisit,
     onNightAudit,
 }: {
     area: FlyoutArea;
     onPick: () => void;
+    /** Called after `onPick` when a link opens its page in this tab. */
+    onVisit?: () => void;
     onNightAudit: () => void;
 }) {
     return (
@@ -133,6 +143,7 @@ export function AreaMenu({
                                 key={item.title}
                                 item={toNavItem(item)}
                                 onPick={onPick}
+                                onVisit={onVisit}
                                 onNightAudit={onNightAudit}
                             />
                         ))}
@@ -154,57 +165,66 @@ export function AreaFlyout({
     railRef,
     onClose,
     onOpenChangeComplete,
+    onVisit,
+    onNightAudit,
 }: {
     area: FlyoutArea | null;
     railRef: RefObject<HTMLElement | null>;
     onClose: () => void;
     /** Called when the open or close transition ends. */
     onOpenChangeComplete?: (open: boolean) => void;
+    /** Called when a menu link starts a page visit in this tab, after `onClose`. */
+    onVisit?: () => void;
+    /** Run Night Audit was picked; the flyout has already asked to close. */
+    onNightAudit: () => void;
 }) {
-    const [auditOpen, setAuditOpen] = useState(false);
+    // The last area stays on screen while the flyout slides out, so it does not go blank when `area` turns null.
+    const [shownArea, setShownArea] = useState(area);
+
+    if (area !== null && area !== shownArea) {
+        setShownArea(area);
+    }
 
     return (
-        <>
-            <Sheet
-                open={area !== null}
-                modal="trap-focus"
-                onOpenChangeComplete={onOpenChangeComplete}
-                onOpenChange={(open, details) => {
-                    if (open) {
-                        return;
-                    }
+        <Sheet
+            open={area !== null}
+            modal="trap-focus"
+            onOpenChangeComplete={onOpenChangeComplete}
+            onOpenChange={(open, details) => {
+                if (open) {
+                    return;
+                }
 
-                    if (
-                        isRailPress(
-                            details.reason,
-                            details.event.target,
-                            railRef.current,
-                        )
-                    ) {
-                        return;
-                    }
+                if (
+                    isRailPress(
+                        details.reason,
+                        details.event.target,
+                        railRef.current,
+                    )
+                ) {
+                    return;
+                }
 
-                    onClose();
-                }}
+                onClose();
+            }}
+        >
+            <SheetContent
+                side="left"
+                className="gap-0 data-[side=left]:left-(--rail-width) data-[side=left]:w-72"
+                overlayClassName="left-(--rail-width)"
             >
-                <SheetContent
-                    side="left"
-                    className="gap-0 data-[side=left]:left-(--rail-width) data-[side=left]:w-72"
-                    overlayClassName="left-(--rail-width)"
-                >
-                    <SheetHeader className="border-b">
-                        <SheetTitle>{area?.label}</SheetTitle>
-                    </SheetHeader>
-                    {area && (
-                        <AreaMenu
-                            area={area}
-                            onPick={onClose}
-                            onNightAudit={() => setAuditOpen(true)}
-                        />
-                    )}
-                </SheetContent>
-            </Sheet>
-            <NightAuditSheet open={auditOpen} onOpenChange={setAuditOpen} />
-        </>
+                <SheetHeader className="border-b">
+                    <SheetTitle>{shownArea?.label}</SheetTitle>
+                </SheetHeader>
+                {shownArea && (
+                    <AreaMenu
+                        area={shownArea}
+                        onPick={onClose}
+                        onVisit={onVisit}
+                        onNightAudit={onNightAudit}
+                    />
+                )}
+            </SheetContent>
+        </Sheet>
     );
 }
