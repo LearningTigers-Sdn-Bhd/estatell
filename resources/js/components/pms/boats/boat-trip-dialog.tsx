@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { Ship, Wrench } from 'lucide-react';
 import {
     BoatCrewFields,
     boatCrewPicks,
@@ -7,13 +8,14 @@ import {
     crewPickOptions,
 } from '@/components/pms/boats/boat-crew-fields';
 import type { BoatCrewPicks } from '@/components/pms/boats/boat-crew-fields';
+import { ChoiceCards } from '@/components/pms/choice-cards';
+import type { Choice } from '@/components/pms/choice-cards';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { store as storeJob, update as updateJob } from '@/routes/boats/jobs';
 import { store } from '@/routes/boats/sailings';
 
@@ -36,6 +38,21 @@ type Props = {
 };
 
 type TripType = 'extra' | 'job';
+
+const TYPE_CHOICES: Choice[] = [
+    {
+        value: 'extra',
+        label: 'Extra trip',
+        description: 'Takes guests. Not on the timetable.',
+        icon: Ship,
+    },
+    {
+        value: 'job',
+        label: 'Boat job',
+        description: 'No guests. Diesel, supplies, staff or maintenance.',
+        icon: Wrench,
+    },
+];
 
 const DIRECTION_OPTIONS: EnumOption[] = [
     { value: 'in', label: 'Boat in' },
@@ -161,38 +178,15 @@ function BoatTripForm({
             }
         >
             {!job && (
-                <Field>
-                    <FieldLabel>Type</FieldLabel>
-                    <RadioGroup
-                        value={form.data.type}
-                        onValueChange={(value) =>
-                            form.setData('type', value as TripType)
-                        }
-                        className="flex flex-wrap gap-x-6 gap-y-2"
-                    >
-                        <Field orientation="horizontal" className="w-auto">
-                            <RadioGroupItem
-                                value="extra"
-                                id="trip-type-extra"
-                            />
-                            <FieldLabel
-                                htmlFor="trip-type-extra"
-                                className="font-normal"
-                            >
-                                Extra trip
-                            </FieldLabel>
-                        </Field>
-                        <Field orientation="horizontal" className="w-auto">
-                            <RadioGroupItem value="job" id="trip-type-job" />
-                            <FieldLabel
-                                htmlFor="trip-type-job"
-                                className="font-normal"
-                            >
-                                Boat job
-                            </FieldLabel>
-                        </Field>
-                    </RadioGroup>
-                </Field>
+                <ChoiceCards
+                    id="trip-type"
+                    legend="Type"
+                    choices={TYPE_CHOICES}
+                    value={form.data.type}
+                    onValueChange={(value) =>
+                        form.setData('type', value as TripType)
+                    }
+                />
             )}
             {isJob ? (
                 <Field data-invalid={!!form.errors.job_type}>
