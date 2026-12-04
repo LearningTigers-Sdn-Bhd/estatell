@@ -20,7 +20,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        DB::statement("ALTER TABLE property_appearance_settings ADD CONSTRAINT property_appearance_settings_theme_package_check CHECK (theme_package IN ('estatell', 'ocean', 'dusk', 'sand', 'mist', 'graphite'))");
+        DB::statement("ALTER TABLE property_appearance_settings ADD CONSTRAINT property_appearance_settings_theme_package_check CHECK (theme_package IN ('estatell', 'ocean', 'dusk', 'sand', 'mist', 'graphite', 'rose', 'high_contrast'))");
     }
 
     /**
