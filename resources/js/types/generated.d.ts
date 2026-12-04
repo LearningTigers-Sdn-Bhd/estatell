@@ -3397,9 +3397,19 @@ revenue: string,
 costs: string,
 net: string,
 ownerAmount: string,
+ownerRevenue: string,
+ownerCosts: string,
+hostCosts: string,
 },
 issuedAt: string,
 revised: boolean,
+expenses: {
+category: string,
+label: string,
+amount: string,
+}[],
+perUnitNet: string | null,
+reservations: number | null,
 };
 export type OwnerStatementDetailData = {
 owner: {
@@ -3469,6 +3479,12 @@ costsTotal: string,
 net: string,
 sharePercent: string,
 ownerAmount: string,
+bookings: {
+arrival: string,
+departure: string,
+guests: number,
+amount: string,
+}[] | null,
 };
 export type OwnerStatementRevisionData = {
 revision: number,
@@ -7629,7 +7645,7 @@ export type PosStocktakeStatus = 'draft' | 'closed';
 export type PosTableShape = 'square' | 'round' | 'rect';
 export type PosTenderType = 'cash' | 'card' | 'e_wallet' | 'duitnow_qr' | 'payment_voucher' | 'room_charge';
 export type PricingBasis = 'per_room' | 'per_guest' | 'per_bed' | 'package' | 'day_use';
-export type PropertyCostCategory = 'utilities' | 'maintenance' | 'cleaning' | 'supplies' | 'insurance' | 'management' | 'other';
+export type PropertyCostCategory = 'cleaning' | 'laundry' | 'electricity' | 'water' | 'internet' | 'service' | 'check_in' | 'check_out' | 'utilities' | 'maintenance' | 'supplies' | 'insurance' | 'management' | 'other';
 export type PropertyStatus = 'onboarding' | 'pending_approval' | 'live' | 'suspended';
 export type PropertyType = 'hotel' | 'hostel' | 'resort' | 'serviced_apartment' | 'homestay';
 export type RateDerivation = 'percent' | 'amount';

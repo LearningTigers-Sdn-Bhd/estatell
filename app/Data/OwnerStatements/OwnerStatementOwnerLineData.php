@@ -10,6 +10,7 @@ class OwnerStatementOwnerLineData extends Data
 {
     /**
      * @param  list<array{name: string, category: PropertyCostCategory, amount: string}>  $costs
+     * @param  list<array{arrival: string, departure: string, guests: int, amount: string}>|null  $bookings  Null on a statement issued before bookings were kept.
      */
     public function __construct(
         public string $roomNumber,
@@ -23,6 +24,7 @@ class OwnerStatementOwnerLineData extends Data
         public string $net,
         public string $sharePercent,
         public string $ownerAmount,
+        public ?array $bookings,
     ) {}
 
     /** @param SnapshotLine $line */
@@ -47,6 +49,7 @@ class OwnerStatementOwnerLineData extends Data
             net: $line['net'],
             sharePercent: $line['share_percent'],
             ownerAmount: $line['owner_amount'],
+            bookings: $line['bookings'] ?? null,
         );
     }
 }

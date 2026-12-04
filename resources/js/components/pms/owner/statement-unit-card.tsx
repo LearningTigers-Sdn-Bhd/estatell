@@ -42,6 +42,31 @@ export function StatementUnitCard({
                             {line.nights}{' '}
                             {line.nights === 1 ? 'night' : 'nights'} booked
                         </p>
+                        {line.bookings && line.bookings.length > 0 && (
+                            <ul className="flex flex-col gap-1 rounded-md bg-muted/50 p-3 text-sm tabular-nums">
+                                {line.bookings.map((booking, index) => (
+                                    <li
+                                        key={`${booking.arrival}-${index}`}
+                                        className="flex items-center justify-between gap-3"
+                                    >
+                                        <span className="text-muted-foreground">
+                                            {formatDate(booking.arrival)}
+                                            {' – '}
+                                            {formatDate(booking.departure)}
+                                            {' · '}
+                                            {booking.guests}{' '}
+                                            {booking.guests === 1
+                                                ? 'guest'
+                                                : 'guests'}
+                                        </span>
+                                        <MoneyText
+                                            amount={booking.amount}
+                                            currency={currency}
+                                        />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                         <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
                             <dt>Revenue</dt>
                             <dd className="text-right">

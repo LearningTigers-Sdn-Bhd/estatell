@@ -13,6 +13,7 @@ use App\Models\RoomType;
 use App\Models\UnitOwner;
 use App\Services\OwnerStatements\OwnerStatementCalculator;
 use App\Services\OwnerStatements\OwnerStatementFigures;
+use App\Services\OwnerStatements\StatementBreakdown;
 use App\Services\UnitOwners\UnitOwnerScope;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -293,4 +294,46 @@ test('the forecast uses booked nights, continuing costs and the end of ownership
         ->and(array_column($forecast, 'costs'))->toBe(['350.00', '150.00', '0.00'])
         ->and($forecast[2]->lines)->toBe([])
         ->and(OwnerStatement::query()->where('property_id', $property->id)->exists())->toBeFalse();
+});
+
+test('bookings list each reservation with its head count and the revenue of its nights in the month', function () {
+    $property = statementProperty();
+    $owner = makeUnitOwner($property);
+    $room = makeOwnedRoom($property, $owner, 'A-1');
+    $ota = makeOtaSource($property, '10.00');
+    // Arrives in April, so only its four May nights count; the OTA commission applies only after OTA.
+    calculatorBookNights($room, '2027-04-28', '2027-05-04', '100.00')->reservation()->update(['booking_source_id' => $ota->id]);
+    calculatorBookNights($room, '2027-05-10', '2027-05-12', '50.00')->update(['adults' => 2, 'children' => 1]);
+
+    $calculator = app(OwnerStatementCalculator::class);
+    $scope = UnitOwnerScope::forOwner($owner);
+    $beforeOta = $calculator->statement($scope, CarbonImmutable::parse('2027-05-01'), withBookings: true);
+    $withoutBookings = $calculator->statement($scope, CarbonImmutable::parse('2027-05-01'));
+    $property->settings()->firstOrFail()->update(['owner_revenue_base' => OwnerRevenueBase::AfterOta]);
+    $afterOta = $calculator->statement($scope, CarbonImmutable::parse('2027-05-01'), withBookings: true);
+
+    expect($beforeOta->lines[0]->bookings)->toBe([
+        ['arrival' => '2027-04-28', 'departure' => '2027-05-04', 'guests' => 2, 'amount' => '300.00'],
+        ['arrival' => '2027-05-10', 'departure' => '2027-05-12', 'guests' => 3, 'amount' => '100.00'],
+    ])
+        ->and($afterOta->lines[0]->bookings[0]['amount'])->toBe('270.00')
+        ->and($afterOta->lines[0]->bookings[1]['amount'])->toBe('100.00')
+        ->and($withoutBookings->lines[0]->bookings)->toBe([]);
+});
+
+test('the breakdown lists the usual expense categories at zero and splits costs between owner and host', function () {
+    $line = [
+        'revenue' => '1000.00', 'costs_total' => '200.00', 'net' => '800.00', 'share_percent' => '62.50', 'owner_amount' => '500.00',
+        'costs' => [
+            ['name' => 'Wifi', 'category' => 'internet', 'amount' => '120.00'],
+            ['name' => 'Fire cover', 'category' => 'insurance', 'amount' => '80.00'],
+        ],
+    ];
+
+    $expenses = collect(StatementBreakdown::expenses([$line]))->pluck('amount', 'category');
+
+    expect($expenses->keys()->all())->toBe(['cleaning', 'laundry', 'electricity', 'water', 'internet', 'service', 'check_in', 'check_out', 'insurance'])
+        ->and($expenses['internet'])->toBe('120.00')->and($expenses['cleaning'])->toBe('0.00')
+        ->and(StatementBreakdown::borne([$line]))->toBe(['ownerRevenue' => '625.00', 'ownerCosts' => '125.00', 'hostCosts' => '75.00'])
+        ->and(StatementBreakdown::perUnit('500.00', 3))->toBe('166.67');
 });

@@ -83,7 +83,7 @@ function fakeCalculator(array $figures): void
             return new MonthContext($month, $base ?? OwnerRevenueBase::BeforeOta, collect(), [], []);
         }
 
-        public function statement(UnitOwnerScope $scope, CarbonImmutable $month, ?MonthContext $context = null): OwnerStatementFigures
+        public function statement(UnitOwnerScope $scope, CarbonImmutable $month, ?MonthContext $context = null, bool $withBookings = false): OwnerStatementFigures
         {
             return $this->byMonth[$month->format('Y-m')]
                 ?? throw new LogicException('No statement figures configured for '.$month->format('Y-m').'.');

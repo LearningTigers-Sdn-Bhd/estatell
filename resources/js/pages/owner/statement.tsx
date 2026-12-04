@@ -1,9 +1,16 @@
 import { Head } from '@inertiajs/react';
+import { Fragment } from 'react';
 import { MoneyText } from '@/components/pms/money-text';
 import { StatementDownload } from '@/components/pms/owner/statement-download';
 import { StatementUnitCard } from '@/components/pms/owner/statement-unit-card';
 import { PageHeader } from '@/components/pms/page-header';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
+import {
+    Card,
+    CardContent,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import { statement as statementRoute, statements } from '@/routes/owner';
 
 type Props = {
@@ -68,8 +75,67 @@ export default function OwnerStatement({
             ))}
 
             <Card>
+                <CardHeader>
+                    <CardTitle>
+                        Expenses of {units.size}{' '}
+                        {units.size === 1 ? 'unit' : 'units'}
+                    </CardTitle>
+                </CardHeader>
                 <CardContent>
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                        {statement.expenses.map((expense) => (
+                            <Fragment key={expense.category}>
+                                <dt>{expense.label}</dt>
+                                <dd className="text-right">
+                                    <MoneyText
+                                        amount={expense.amount}
+                                        currency={currency}
+                                    />
+                                </dd>
+                            </Fragment>
+                        ))}
+                        <dt className="border-t pt-2 font-medium">
+                            Total expenses
+                        </dt>
+                        <dd className="border-t pt-2 text-right font-medium">
+                            <MoneyText
+                                amount={totals.costs}
+                                currency={currency}
+                            />
+                        </dd>
+                        <dt className="text-sm text-muted-foreground">
+                            Borne by host
+                        </dt>
+                        <dd className="text-right text-sm text-muted-foreground">
+                            <MoneyText
+                                amount={totals.hostCosts}
+                                currency={currency}
+                            />
+                        </dd>
+                        <dt className="text-sm text-muted-foreground">
+                            Borne by you
+                        </dt>
+                        <dd className="text-right text-sm text-muted-foreground">
+                            <MoneyText
+                                amount={totals.ownerCosts}
+                                currency={currency}
+                            />
+                        </dd>
+                    </dl>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardContent>
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                        {statement.reservations !== null && (
+                            <>
+                                <dt>Total reservations</dt>
+                                <dd className="text-right tabular-nums">
+                                    {statement.reservations}
+                                </dd>
+                            </>
+                        )}
                         <dt>Total revenue</dt>
                         <dd className="text-right">
                             <MoneyText
@@ -91,6 +157,31 @@ export default function OwnerStatement({
                                 currency={currency}
                             />
                         </dd>
+                        <dt>Your revenue</dt>
+                        <dd className="text-right">
+                            <MoneyText
+                                amount={totals.ownerRevenue}
+                                currency={currency}
+                            />
+                        </dd>
+                        <dt className="text-destructive">Expenses you bear</dt>
+                        <dd className="text-right text-destructive">
+                            <MoneyText
+                                amount={totals.ownerCosts}
+                                currency={currency}
+                            />
+                        </dd>
+                        {statement.perUnitNet !== null && (
+                            <>
+                                <dt>Per unit net revenue</dt>
+                                <dd className="text-right">
+                                    <MoneyText
+                                        amount={statement.perUnitNet}
+                                        currency={currency}
+                                    />
+                                </dd>
+                            </>
+                        )}
                     </dl>
                 </CardContent>
                 <CardFooter className="flex-wrap justify-between gap-x-4 gap-y-2 font-semibold">
