@@ -165,7 +165,7 @@ class PropertySettingsController extends Controller
     public function appearance(Property $property, SettingsLock $settingsLock): Response
     {
         return $this->renderTab($property, $settingsLock, 'appearance', [
-            'selectedThemePackage' => $property->appearanceSetting === null ? ThemePackage::Estatell : $property->appearanceSetting->theme_package,
+            'selectedThemePackage' => $property->appearanceSetting->theme_package ?? ThemePackage::Estatell,
             'themePackages' => array_map(
                 fn (ThemePackage $package): ThemePackageData => ThemePackageData::fromEnum($package),
                 ThemePackage::cases(),
