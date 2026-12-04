@@ -1,7 +1,11 @@
 import { useForm } from '@inertiajs/react';
-import { EnumSelect } from '@/components/pms/enum-select';
-import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { PhoneInput } from '@/components/pms/phone-input';
+import {
+    NewVehicleFields,
+    PickRow,
+    TransportPicker,
+} from '@/components/pms/transport-picker';
 import {
     Field,
     FieldDescription,
@@ -9,12 +13,15 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { pickFields, pickOf, pickStatus } from '@/lib/transport-picks';
+import type { TransportPick, TransportPickOption } from '@/lib/transport-picks';
 import { run } from '@/routes/transfers';
 
 /**
  * Put on a van: the picked transfers get one vehicle and driver and, when a time is given, one pick-up time, so they
  * show as one run on the Vans board. A run's ⋯ menu opens it as Change van run, filled with the run's van, driver and
- * time. See docs/24-transportation/09-transfers-page.md#vans-board-tab.
+ * time. A van or driver can be typed by name: the server adds it when the run saves.
+ * See docs/24-transportation/09-transfers-page.md#put-on-a-van.
  */
 export function VanRunDialog({
     open,
@@ -24,6 +31,7 @@ export function VanRunDialog({
     seatsOf,
     vehicleOptions,
     driverOptions,
+    jobWarning,
     onDone,
     title = 'Put on a van',
     submitLabel = 'Put on van',
@@ -34,8 +42,14 @@ export function VanRunDialog({
     transferIds: number[];
     pax: number;
     seatsOf: (vehicleId: number) => number | null;
-    vehicleOptions: EnumOption[];
-    driverOptions: EnumOption[];
+    /** Every van and driver, turned-off ones included so a typed name can turn them back on. */
+    vehicleOptions: TransportPickOption[];
+    driverOptions: TransportPickOption[];
+    /** "Van 1 is on a job at 08:00 (Diesel).", when the van has a job during the run; a warning only. */
+    jobWarning?: (
+        vehicleId: number,
+        pickupTime: string | null,
+    ) => string | null;
     onDone: () => void;
     title?: string;
     submitLabel?: string;
@@ -46,32 +60,71 @@ export function VanRunDialog({
         pickupTime: string;
     };
 }) {
-    const form = useForm({
+    const form = useForm<{
+        transfer_ids: number[];
+        vehicle: TransportPick | null;
+        driver: TransportPick | null;
+        vehicle_registration: string;
+        vehicle_seats: string;
+        driver_phone: string;
+        pickup_time: string;
+    }>({
         transfer_ids: transferIds,
-        transfer_vehicle_id:
-            initial?.vehicleId == null ? '' : String(initial.vehicleId),
-        transfer_driver_id:
-            initial?.driverId == null ? '' : String(initial.driverId),
+        vehicle: pickOf(initial?.vehicleId ?? null, vehicleOptions),
+        driver: pickOf(initial?.driverId ?? null, driverOptions),
+        vehicle_registration: '',
+        vehicle_seats: '',
+        driver_phone: '',
         pickup_time: initial?.pickupTime ?? '',
     });
+    // The server names the fields it sends (`boat_id`, `boat_name`, …), not the picks.
+    const errors: Partial<Record<string, string>> = form.errors;
+    const vehicle = form.data.vehicle;
+    // A new van has the seats typed beside it, if any.
     const seats =
-        form.data.transfer_vehicle_id === ''
+        vehicle === null
             ? null
-            : seatsOf(Number(form.data.transfer_vehicle_id));
+            : vehicle.id == null
+              ? form.data.vehicle_seats === ''
+                  ? null
+                  : Number(form.data.vehicle_seats)
+              : seatsOf(vehicle.id);
+    const jobClash =
+        vehicle?.id == null || jobWarning === undefined
+            ? null
+            : jobWarning(
+                  vehicle.id,
+                  form.data.pickup_time === '' ? null : form.data.pickup_time,
+              );
+    const isNewVehicle =
+        vehicle !== null && pickStatus(vehicle, vehicleOptions) === 'new';
+    const isNewDriver =
+        form.data.driver !== null &&
+        pickStatus(form.data.driver, driverOptions) === 'new';
 
     const submit = () => {
-        form.transform((data) => ({
-            transfer_ids: data.transfer_ids,
-            transfer_vehicle_id:
-                data.transfer_vehicle_id === ''
-                    ? null
-                    : Number(data.transfer_vehicle_id),
-            transfer_driver_id:
-                data.transfer_driver_id === ''
-                    ? null
-                    : Number(data.transfer_driver_id),
-            pickup_time: data.pickup_time === '' ? null : data.pickup_time,
-        }));
+        form.transform((data) => {
+            const picked = pickFields(data.vehicle);
+            const driver = pickFields(data.driver);
+
+            return {
+                transfer_ids: data.transfer_ids,
+                transfer_vehicle_id: picked.id,
+                transfer_vehicle_name: picked.name,
+                transfer_driver_id: driver.id,
+                transfer_driver_name: driver.name,
+                // Only a new van or driver takes the plate or phone.
+                transfer_vehicle_registration: isNewVehicle
+                    ? data.vehicle_registration
+                    : null,
+                transfer_vehicle_seats:
+                    isNewVehicle && data.vehicle_seats !== ''
+                        ? data.vehicle_seats
+                        : null,
+                transfer_driver_phone: isNewDriver ? data.driver_phone : null,
+                pickup_time: data.pickup_time === '' ? null : data.pickup_time,
+            };
+        });
         form.put(run.url(), {
             preserveScroll: true,
             onSuccess: () => {
@@ -84,7 +137,7 @@ export function VanRunDialog({
     return (
         <FormOverlay
             variant="dialog"
-            size="sm"
+            size="md"
             open={open}
             onOpenChange={onOpenChange}
             title={title}
@@ -95,35 +148,112 @@ export function VanRunDialog({
             submitLabel={submitLabel}
             processing={form.processing}
         >
-            <Field data-invalid={!!form.errors.transfer_vehicle_id}>
-                <FieldLabel htmlFor="run-vehicle">Vehicle</FieldLabel>
-                <EnumSelect
-                    id="run-vehicle"
-                    options={vehicleOptions}
-                    value={form.data.transfer_vehicle_id}
-                    onValueChange={(value) =>
-                        form.setData('transfer_vehicle_id', value)
+            <PickRow
+                columns={2}
+                detail={
+                    isNewVehicle && (
+                        <NewVehicleFields
+                            idPrefix="run"
+                            registration={form.data.vehicle_registration}
+                            seats={form.data.vehicle_seats}
+                            onRegistrationChange={(value) =>
+                                form.setData('vehicle_registration', value)
+                            }
+                            onSeatsChange={(value) =>
+                                form.setData('vehicle_seats', value)
+                            }
+                            registrationError={
+                                errors.transfer_vehicle_registration
+                            }
+                            seatsError={errors.transfer_vehicle_seats}
+                        />
+                    )
+                }
+            >
+                <Field
+                    data-invalid={
+                        !!errors.transfer_vehicle_id ||
+                        !!errors.transfer_vehicle_name
                     }
-                />
-                {seats !== null && pax > seats && (
-                    <FieldDescription className="text-warning">
-                        {pax} pax on {seats} seats.
-                    </FieldDescription>
-                )}
-                <FieldError>{form.errors.transfer_vehicle_id}</FieldError>
-            </Field>
-            <Field data-invalid={!!form.errors.transfer_driver_id}>
-                <FieldLabel htmlFor="run-driver">Driver</FieldLabel>
-                <EnumSelect
-                    id="run-driver"
-                    options={driverOptions}
-                    value={form.data.transfer_driver_id}
-                    onValueChange={(value) =>
-                        form.setData('transfer_driver_id', value)
+                >
+                    <FieldLabel htmlFor="run-vehicle">Vehicle</FieldLabel>
+                    <TransportPicker
+                        id="run-vehicle"
+                        name="vehicle"
+                        options={vehicleOptions}
+                        placeholder="Not set. Type to add a van."
+                        value={form.data.vehicle}
+                        onValueChange={(value) =>
+                            form.setData('vehicle', value)
+                        }
+                        invalid={
+                            !!errors.transfer_vehicle_id ||
+                            !!errors.transfer_vehicle_name
+                        }
+                    />
+                    {seats !== null && pax > seats && (
+                        <FieldDescription className="text-warning">
+                            {pax} pax on {seats} seats.
+                        </FieldDescription>
+                    )}
+                    {jobClash !== null && (
+                        <FieldDescription className="text-warning">
+                            {jobClash}
+                        </FieldDescription>
+                    )}
+                    <FieldError>
+                        {errors.transfer_vehicle_id ??
+                            errors.transfer_vehicle_name}
+                    </FieldError>
+                </Field>
+            </PickRow>
+            <PickRow
+                detail={
+                    isNewDriver && (
+                        <Field data-invalid={!!errors.transfer_driver_phone}>
+                            <FieldLabel htmlFor="run-phone">
+                                Phone (optional)
+                            </FieldLabel>
+                            <PhoneInput
+                                id="run-phone"
+                                value={form.data.driver_phone}
+                                onChange={(value) =>
+                                    form.setData('driver_phone', value)
+                                }
+                                invalid={!!errors.transfer_driver_phone}
+                            />
+                            <FieldError>
+                                {errors.transfer_driver_phone}
+                            </FieldError>
+                        </Field>
+                    )
+                }
+            >
+                <Field
+                    data-invalid={
+                        !!errors.transfer_driver_id ||
+                        !!errors.transfer_driver_name
                     }
-                />
-                <FieldError>{form.errors.transfer_driver_id}</FieldError>
-            </Field>
+                >
+                    <FieldLabel htmlFor="run-driver">Driver</FieldLabel>
+                    <TransportPicker
+                        id="run-driver"
+                        name="driver"
+                        options={driverOptions}
+                        placeholder="Not set. Type to add a driver."
+                        value={form.data.driver}
+                        onValueChange={(value) => form.setData('driver', value)}
+                        invalid={
+                            !!errors.transfer_driver_id ||
+                            !!errors.transfer_driver_name
+                        }
+                    />
+                    <FieldError>
+                        {errors.transfer_driver_id ??
+                            errors.transfer_driver_name}
+                    </FieldError>
+                </Field>
+            </PickRow>
             <Field data-invalid={!!form.errors.pickup_time}>
                 <FieldLabel htmlFor="run-time">
                     Pick-up time (optional)

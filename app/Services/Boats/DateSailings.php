@@ -184,6 +184,7 @@ class DateSailings
     public function jobs(Property $property, CarbonInterface $date): Collection
     {
         return TransportRun::query()
+            ->ofMode(TransportMode::Boat)
             ->where('property_id', $property->id)
             ->whereDate('date', $date->toDateString())
             ->where('kind', RunKind::Job->value)

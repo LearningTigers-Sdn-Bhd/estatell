@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 class SaveSailing
 {
     public function __construct(
+        private SaveWithPickedNames $saveWithPickedNames,
         private DateSailings $dateSailings,
         private SailingChoices $choices,
         private BoatTripUsage $boatTripUsage,
@@ -43,6 +44,12 @@ class SaveSailing
     {
         $property = Property::query()->findOrFail($departure->property_id);
 
+        return ($this->saveWithPickedNames)($actor, $property, $data, fn (SailingData $data): SailingResult => $this->save($actor, $property, $departure, $date, $data, $sailing));
+    }
+
+    /** The save itself, with every boat and person as an id. */
+    private function save(User $actor, Property $property, TransportDeparture $departure, CarbonImmutable $date, SailingData $data, ?TransportRun $sailing): SailingResult
+    {
         if ($date->toDateString() < $this->boatTripUsage->businessDate($property)->toDateString()) {
             return SailingResult::refused(SailingResult::REFUSAL_DATE_CLOSED);
         }

@@ -7,6 +7,7 @@ use App\Actions\Boats\SailingResult;
 use App\Actions\Boats\SaveBoatJob;
 use App\Actions\Boats\SetBoatJobDone;
 use App\Enums\RunKind;
+use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Boats\SaveBoatJobRequest;
 use App\Models\Property;
@@ -18,7 +19,7 @@ use Inertia\Inertia;
 
 /**
  * The boat jobs of the Boat Trips board: add, edit, delete and the Done tick. A job of another property, or a sailing that
- * is not a job, is a 404. A refusal is an error toast. See docs/24-transportation/08-boat-trips-board.md.
+ * is not a boat job, is a 404. A refusal is an error toast. See docs/24-transportation/08-boat-trips-board.md.
  */
 class BoatJobController extends Controller
 {
@@ -62,7 +63,7 @@ class BoatJobController extends Controller
 
     private function ensureJob(Property $property, TransportRun $job): void
     {
-        abort_unless($job->property_id === $property->id && $job->kind === RunKind::Job, 404);
+        abort_unless($job->property_id === $property->id && $job->kind === RunKind::Job && $job->mode === TransportMode::Boat, 404);
     }
 
     private function respond(SailingResult $result, string $success, SailingRefusals $refusals): RedirectResponse
