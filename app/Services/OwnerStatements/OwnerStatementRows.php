@@ -331,6 +331,7 @@ class OwnerStatementRows
                 'net' => $line->net,
                 'share_percent' => $line->sharePercent,
                 'owner_amount' => $line->ownerAmount,
+                'bookings' => $line->bookings,
             ], $figures->lines),
             'totals' => ['revenue' => $figures->revenue, 'costs' => $figures->costs, 'net' => $figures->net, 'owner_amount' => $figures->ownerAmount],
         ];

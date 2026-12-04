@@ -49,7 +49,7 @@ class IssueOwnerStatement
                 return new IssueOwnerStatementResult(refusal: __('This owner held no units in this month.'));
             }
 
-            $figures = $this->calculator->statement($scope, $month);
+            $figures = $this->calculator->statement($scope, $month, withBookings: true);
             $currency = $property->settings()->firstOrFail()->currency->getCurrencyCode();
             $issuedAt = $businessDate->setTimeFrom(now());
 

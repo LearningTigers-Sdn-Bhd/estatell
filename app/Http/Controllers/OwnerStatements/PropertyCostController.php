@@ -20,6 +20,7 @@ use App\Http\Requests\OwnerStatements\StopPropertyCostRequest;
 use App\Models\Property;
 use App\Models\PropertyCost;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\OwnerStatements\PropertyCostSummary;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ use Inertia\Response;
 
 class PropertyCostController extends Controller
 {
-    public function index(Request $request, Property $property, CurrentBusinessDate $businessDate): Response
+    public function index(Request $request, Property $property, CurrentBusinessDate $businessDate, PropertyCostSummary $summary): Response
     {
         $month = $request->query('month');
         abort_unless($month === null || (is_string($month) && preg_match('/\A(?!0000)\d{4}-(0[1-9]|1[0-2])\z/', $month)), 404);
@@ -39,6 +40,7 @@ class PropertyCostController extends Controller
 
         return Inertia::render('finance/property-costs/index', [
             'costs' => fn () => $this->costs($property, $selectedMonth),
+            'summary' => fn () => $summary($property, $selectedMonth ?? $currentMonth),
             'rooms' => fn () => OwnerStatementRoomOptionData::forProperty($property),
             'categories' => PropertyCostCategory::options(),
             'recurrences' => CostRecurrence::options(),

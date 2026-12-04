@@ -3466,9 +3466,19 @@ revenue: string,
 costs: string,
 net: string,
 ownerAmount: string,
+ownerRevenue: string,
+ownerCosts: string,
+hostCosts: string,
 },
 issuedAt: string,
 revised: boolean,
+expenses: {
+category: string,
+label: string,
+amount: string,
+}[],
+perUnitNet: string | null,
+reservations: number | null,
 };
 export type OwnerStatementDetailData = {
 owner: {
@@ -3538,6 +3548,12 @@ costsTotal: string,
 net: string,
 sharePercent: string,
 ownerAmount: string,
+bookings: {
+arrival: string,
+departure: string,
+guests: number,
+amount: string,
+}[] | null,
 };
 export type OwnerStatementRevisionData = {
 revision: number,
@@ -3570,6 +3586,11 @@ net: string,
 ownerAmount: string,
 operatorAmount: string,
 };
+export type PropertyCostCategoryTotalData = {
+category: string,
+label: string,
+amount: string,
+};
 export type PropertyCostRowData = {
 id: number,
 name: string,
@@ -3584,6 +3605,27 @@ roomNumbers: string[],
 allocation: App.Enums.CostAllocation,
 notes: string | null,
 archived: boolean,
+};
+export type PropertyCostSummaryData = {
+month: string,
+total: string,
+previousTotal: string,
+recurring: string,
+oneOff: string,
+categories: App.Data.OwnerStatements.PropertyCostCategoryTotalData[],
+trend: App.Data.OwnerStatements.PropertyCostTrendPointData[],
+units: App.Data.OwnerStatements.PropertyCostUnitTotalData[],
+};
+export type PropertyCostTrendPointData = {
+month: string,
+label: string,
+recurring: string,
+oneOff: string,
+};
+export type PropertyCostUnitTotalData = {
+roomId: number,
+number: string,
+amount: string,
 };
 export type StatementSettingsData = {
 revenueBase: App.Enums.OwnerRevenueBase,
@@ -7801,7 +7843,7 @@ export type PosStocktakeStatus = 'draft' | 'closed';
 export type PosTableShape = 'square' | 'round' | 'rect';
 export type PosTenderType = 'cash' | 'card' | 'e_wallet' | 'duitnow_qr' | 'payment_voucher' | 'room_charge';
 export type PricingBasis = 'per_room' | 'per_guest' | 'per_bed' | 'package' | 'day_use';
-export type PropertyCostCategory = 'utilities' | 'maintenance' | 'cleaning' | 'supplies' | 'insurance' | 'management' | 'other';
+export type PropertyCostCategory = 'cleaning' | 'laundry' | 'electricity' | 'water' | 'internet' | 'service' | 'check_in' | 'check_out' | 'utilities' | 'maintenance' | 'supplies' | 'insurance' | 'management' | 'other';
 export type PropertyStatus = 'onboarding' | 'pending_approval' | 'live' | 'suspended';
 export type PropertyType = 'hotel' | 'hostel' | 'resort' | 'serviced_apartment' | 'homestay';
 export type RateDerivation = 'percent' | 'amount';

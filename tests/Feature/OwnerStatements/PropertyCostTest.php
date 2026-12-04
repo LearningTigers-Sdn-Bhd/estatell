@@ -244,3 +244,33 @@ test('All shows ended and archived costs and the month filter shows only applica
 test('a cost month outside 2000 to 2099 is refused so the month picker stays bounded', function (string $month) {
     $this->post($this->url, propertyCostPayload(['starts_on' => $month]))->assertSessionHasErrors('starts_on');
 })->with(['0001-01', '1999-12', '9999-12']);
+
+test('the summary counts a month the way the filter does and splits it by category', function () {
+    makePropertyCost($this->property, ['category' => 'utilities', 'amount' => '100.10', 'recurrence' => 'monthly', 'starts_on' => '2026-01-01', 'ends_on' => '2026-09-30']);
+    makePropertyCost($this->property, ['category' => 'cleaning', 'amount' => '50.00', 'recurrence' => 'once', 'starts_on' => '2026-09-15']);
+    makePropertyCost($this->property, ['category' => 'cleaning', 'amount' => '999.00', 'recurrence' => 'once', 'starts_on' => '2026-08-10']);
+
+    $this->get("$this->url?month=2026-09")->assertInertia(fn (Assert $page) => $page
+        ->where('summary.total', '150.10')
+        ->where('summary.previousTotal', '1099.10')
+        ->where('summary.recurring', '100.10')
+        ->where('summary.oneOff', '50.00')
+        ->where('summary.categories.0.category', 'utilities')
+        ->has('summary.trend', 9)
+        ->where('summary.trend.0.month', '2026-01')
+        ->where('summary.trend.8.month', '2026-09'));
+});
+
+test('the summary splits the month over the units that carry it', function () {
+    $type = RoomType::factory()->for($this->property)->create(['sell_unit' => 'room']);
+    $first = Room::factory()->for($this->property)->for($type)->create();
+    $second = Room::factory()->for($this->property)->for($type)->create();
+    makePropertyCost($this->property, ['amount' => '100.00', 'recurrence' => 'once', 'starts_on' => '2026-09-15']);
+    makePropertyCost($this->property, ['amount' => '30.00', 'recurrence' => 'once', 'starts_on' => '2026-09-16', 'scope' => 'chosen_units'], [$first]);
+
+    $this->get("$this->url?month=2026-09")->assertInertia(fn (Assert $page) => $page
+        ->where('summary.units.0.roomId', $first->id)
+        ->where('summary.units.0.amount', '80.00')
+        ->where('summary.units.1.roomId', $second->id)
+        ->where('summary.units.1.amount', '50.00'));
+});
