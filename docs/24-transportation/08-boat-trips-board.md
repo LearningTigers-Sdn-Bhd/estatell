@@ -127,7 +127,7 @@ Change boat and crew · Boat in 09:00 · 11 Nov     ×
                                 [Cancel] [Save]
 ```
 
-A Dialog (`FormOverlay`, `sm`). The selects work as in the departure Sheet ([Add or edit departure](03-routes.md#add-or-edit-departure)), with each crew member's phone under the name.
+A Dialog (`FormOverlay`, `md`). Boat, In charge and Assistants are type-or-create pickers ([Add by name](05-vehicles-crew.md#add-by-name)), with each crew member's phone under the name. A new boat gets **Reg. no.** and **Seats** columns beside the picker, a new person in charge a **Phone (optional)** column. A new boat or person is added when the Dialog saves.
 
 - A boat or crew member already on another sailing that leaves at the same time on that date, either direction, extra trips included, is not listed. Add boat hides those of every sailing at that time. The board sends each running sailing's boat and crew as `sailingCrews`. The server does not refuse a double booking; this is a picker filter only.
 
@@ -137,7 +137,13 @@ A Dialog (`FormOverlay`, `sm`). The selects work as in the departure Sheet ([Add
 
 ```
 Add trip or job · 11 Nov                          ×
- Type         (•) Extra trip   ( ) Boat job
+ Type
+ ┌────────────────────────┐ ┌────────────────────────┐
+ │ (•) ⛴ Extra trip       │ │ ( ) 🔧 Boat job         │
+ │  Takes guests. Not on  │ │  No guests. Diesel,    │
+ │  the timetable.        │ │  supplies, staff or    │
+ │                        │ │  maintenance.          │
+ └────────────────────────┘ └────────────────────────┘
  Direction    [Boat in              ▾]          (extra trip)
  Job          [Diesel               ▾]          (boat job)
  Leaves       [11:00]   Arrives [11:45]         (no Arrives on a job)
@@ -148,6 +154,9 @@ Add trip or job · 11 Nov                          ×
  Note         [4 drums                     ]
                                 [Cancel] [Add]
 ```
+
+- **Type** is `ChoiceCards` with the `Ship` and `Wrench` icons. The cards sit side by side and stack at phone width. **Edit** of a job shows no Type.
+- Boat, In charge and Assistants are type-or-create pickers ([Add by name](05-vehicles-crew.md#add-by-name)).
 
 It calls `AddExtraSailing` or `SaveBoatJob`.
 

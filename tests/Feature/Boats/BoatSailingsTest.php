@@ -413,3 +413,52 @@ test('a van run is not a boat extra trip: the board leaves it out, and boats can
         ->and($vanRun->fresh())->not->toBeNull()
         ->and($trip->fresh()->transport_run_id)->toBeNull();
 });
+
+test('a boat and crew typed by name are added or reused when the sailing saves, and a refused save adds nothing', function () {
+    $setup = sailingSetup();
+    $code = $setup['property']->code;
+    $this->actingAs($setup['owner']);
+
+    $this->put(route('boats.sailings.save', $code), [
+        'boat_departure_id' => $setup['departure']->id,
+        'date' => '2026-10-20',
+        'boat_name' => 'Pump boat Kassim',
+        'boat_registration' => 'SA10716',
+        'boat_seats' => 6,
+        'in_charge_name' => 'Kassim',
+        'in_charge_phone' => '019 876 5432',
+        'assistant_names' => ['din', 'Ah Hock'],
+        'assistant_ids' => [],
+    ])->assertSessionHasNoErrors();
+
+    $boat = TransportVehicle::query()->where('name', 'Pump boat Kassim')->sole();
+    $sailing = TransportRun::query()->sole();
+    $crew = $sailing->crew->mapWithKeys(fn (TransportCrewMember $member): array => [$member->name => (bool) $member->pivot->in_charge])->sortKeys()->all();
+
+    expect([$boat->mode, $boat->registration, $boat->seats])->toBe([TransportMode::Boat, 'SA10716', 6])
+        ->and($sailing->vehicle_id)->toBe($boat->id)
+        ->and($crew)->toBe(['Ah Hock' => false, 'Din' => false, 'Kassim' => true])
+        ->and(TransportCrewMember::query()->where('name', 'Kassim')->value('phone'))->toBe('+60198765432')
+        ->and(TransportCrewMember::query()->count())->toBe(4);
+
+    $this->put(route('boats.sailings.save', $code), ['boat_departure_id' => $setup['departure']->id, 'date' => '2026-10-09', 'boat_name' => 'Late boat', 'in_charge_name' => 'Late skipper', 'assistant_ids' => []])
+        ->assertSessionHas('inertia.flash_data.toast.type', 'error');
+    $this->post(route('boats.jobs.store', $code), ['date' => '2026-10-20', 'job_type' => 'other', 'leaves_at' => '11:00', 'boat_name' => 'Job boat', 'assistant_ids' => [], 'note' => ''])
+        ->assertSessionHasErrors('note');
+
+    expect(TransportVehicle::query()->whereIn('name', ['Late boat', 'Job boat'])->exists())->toBeFalse()
+        ->and(TransportCrewMember::query()->where('name', 'Late skipper')->exists())->toBeFalse();
+});
+
+test('a boat job can name a new boat and person in charge', function () {
+    $setup = sailingSetup();
+
+    $this->actingAs($setup['owner'])->post(route('boats.jobs.store', $setup['property']->code), [
+        'date' => '2026-10-20', 'job_type' => 'diesel', 'leaves_at' => '11:00', 'boat_name' => 'Pump boat', 'in_charge_name' => 'Kassim', 'assistant_ids' => [], 'note' => '4 drums',
+    ])->assertSessionHasNoErrors();
+
+    $job = TransportRun::query()->sole();
+
+    expect($job->vehicle?->name)->toBe('Pump boat')
+        ->and($job->crew->sole()->name)->toBe('Kassim');
+});

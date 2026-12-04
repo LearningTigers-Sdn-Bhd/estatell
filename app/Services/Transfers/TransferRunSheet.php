@@ -3,10 +3,13 @@
 namespace App\Services\Transfers;
 
 use App\Data\Transfers\TransferRunRowData;
+use App\Data\Transfers\VanJobData;
+use App\Enums\RunKind;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
 use App\Models\Property;
+use App\Models\TransportRun;
 use App\Models\UnitTransportLeg;
 use App\Services\Reservations\ReservationRoomBox;
 use Carbon\CarbonImmutable;
@@ -45,6 +48,27 @@ class TransferRunSheet
                 $rooms[$transfer->direction->value][$transfer->reservation_unit_id] ?? null,
                 $canViewGuest,
             ))
+            ->all());
+    }
+
+    /**
+     * The van jobs of the date, by leave time. The Transfers page and the Transfer manifest both read them.
+     * See docs/24-transportation/09-transfers-page.md#van-jobs.
+     *
+     * @return list<VanJobData>
+     */
+    public function jobs(Property $property, CarbonImmutable $date): array
+    {
+        return array_values(TransportRun::query()
+            ->ofMode(TransportMode::Road)
+            ->where('property_id', $property->id)
+            ->whereDate('date', $date->toDateString())
+            ->where('kind', RunKind::Job->value)
+            ->with(['vehicle', 'crew'])
+            ->orderBy('leaves_at')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (TransportRun $job): VanJobData => VanJobData::fromModel($job))
             ->all());
     }
 

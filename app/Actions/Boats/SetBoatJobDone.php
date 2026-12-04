@@ -3,6 +3,7 @@
 namespace App\Actions\Boats;
 
 use App\Enums\RunKind;
+use App\Enums\TransportMode;
 use App\Models\Property;
 use App\Models\TransportRun;
 use App\Models\User;
@@ -20,6 +21,7 @@ class SetBoatJobDone
 
         return DB::transaction(function () use ($actor, $property, $job, $done): SailingResult {
             $locked = TransportRun::query()
+                ->ofMode(TransportMode::Boat)
                 ->where('property_id', $property->id)
                 ->where('kind', RunKind::Job->value)
                 ->lockForUpdate()

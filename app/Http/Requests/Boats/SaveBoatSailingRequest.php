@@ -4,10 +4,12 @@ namespace App\Http\Requests\Boats;
 
 use App\Data\Boats\SailingData;
 use App\Enums\TransportDirection;
+use App\Models\Property;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Propaganistas\LaravelPhone\Rules\Phone;
 
 /**
  * Change the boat, crew or time of a sailing, add a boat to a departure, or add an extra trip (a `direction` and no departure),
@@ -31,6 +33,9 @@ class SaveBoatSailingRequest extends FormRequest
             'arrives_at' => filled($this->input('arrives_at')) ? $this->input('arrives_at') : null,
             'in_charge_id' => filled($this->input('in_charge_id')) ? $this->input('in_charge_id') : null,
             'assistant_ids' => array_values(array_filter((array) $this->input('assistant_ids', []), filled(...))),
+            'boat_name' => filled($this->input('boat_name')) ? trim((string) $this->input('boat_name')) : null,
+            'in_charge_name' => filled($this->input('in_charge_name')) ? trim((string) $this->input('in_charge_name')) : null,
+            'assistant_names' => array_values(array_filter(array_map(fn (mixed $name): string => trim((string) $name), (array) $this->input('assistant_names', [])), filled(...))),
         ]);
     }
 
@@ -39,6 +44,9 @@ class SaveBoatSailingRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var Property $property */
+        $property = $this->route('property');
+
         return [
             'boat_departure_id' => ['nullable', 'integer', 'required_without:direction'],
             'direction' => ['nullable', Rule::enum(TransportDirection::class)],
@@ -52,6 +60,13 @@ class SaveBoatSailingRequest extends FormRequest
             'in_charge_id' => ['nullable', 'integer'],
             'assistant_ids' => ['present', 'array', 'max:20'],
             'assistant_ids.*' => ['integer'],
+            'boat_name' => ['nullable', 'string', 'max:60', 'prohibits:boat_id'],
+            'boat_registration' => ['nullable', 'string', 'max:30'],
+            'boat_seats' => ['nullable', 'integer', 'min:1', 'max:9999'],
+            'in_charge_name' => ['nullable', 'string', 'max:60', 'prohibits:in_charge_id'],
+            'in_charge_phone' => ['nullable', 'string', 'max:30', (new Phone)->country($property->country_code ?? 'MY')->international()],
+            'assistant_names' => ['array', 'max:20'],
+            'assistant_names.*' => ['string', 'max:60'],
         ];
     }
 
@@ -71,6 +86,12 @@ class SaveBoatSailingRequest extends FormRequest
             arrivesAt: $this->validated('arrives_at'),
             direction: $this->validated('direction') === null ? null : TransportDirection::from($this->validated('direction')),
             pickupPoint: $this->validated('pickup_point'),
+            boatName: $this->validated('boat_name'),
+            boatRegistration: filled($this->validated('boat_registration')) ? trim((string) $this->validated('boat_registration')) : null,
+            boatSeats: filled($this->validated('boat_seats')) ? (int) $this->validated('boat_seats') : null,
+            inChargeName: $this->validated('in_charge_name'),
+            inChargePhone: $this->validated('in_charge_phone'),
+            assistantNames: array_values($this->validated('assistant_names', [])),
         );
     }
 }

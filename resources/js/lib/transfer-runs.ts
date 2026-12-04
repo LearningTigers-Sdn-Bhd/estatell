@@ -17,6 +17,9 @@ export type RunTransfer = {
 
 export type RunVehicle = { id: number; seats: number | null };
 
+/** A van job: the van out without guests from its leave time. It has no end time. */
+export type RunJob = { id: number; vehicleId: number | null; leavesAt: string };
+
 export type TransferRun<T extends RunTransfer> = {
     key: string;
     vehicleId: number;
@@ -31,6 +34,8 @@ export type TransferRun<T extends RunTransfer> = {
     overSeats: boolean;
     /** Keys of the vehicle's other runs that overlap this one in time. */
     clashesWith: string[];
+    /** Ids of the vehicle's jobs that leave while this run is on the road. */
+    jobClashes: number[];
 };
 
 const toMinutes = (time: string) => {
@@ -38,6 +43,23 @@ const toMinutes = (time: string) => {
 
     return hours * 60 + minutes;
 };
+
+/**
+ * Whether a job leaving at `leavesAt` falls in a run that starts at `start` and takes `minutes`: from the start up to,
+ * not including, the end. A run with no travel time only covers its own minute.
+ */
+export function jobDuring(
+    leavesAt: string,
+    start: string,
+    minutes: number | null,
+): boolean {
+    const at = toMinutes(leavesAt);
+    const begin = toMinutes(start);
+
+    return (
+        at === begin || (minutes !== null && at > begin && at < begin + minutes)
+    );
+}
 
 const toTime = (minutes: number) => {
     const day = ((minutes % 1440) + 1440) % 1440;
@@ -49,11 +71,12 @@ const toTime = (minutes: number) => {
  * The stored runs of each vehicle by pick-up time. A run with a driver but no vehicle is left out, as a transfer with
  * no van. A run's travel time is the longest route time of its transfers. Two runs of
  * one vehicle clash when one starts before the other ends; a run without a travel time only clashes with a run at the
- * same minute.
+ * same minute. A job of the vehicle clashes with a run that is on the road when it leaves (`jobDuring`).
  */
 export function transferRuns<T extends RunTransfer>(
     transfers: T[],
     vehicles: RunVehicle[],
+    jobs: RunJob[] = [],
 ): Map<number, TransferRun<T>[]> {
     const groups = new Map<string, T[]>();
 
@@ -105,6 +128,13 @@ export function transferRuns<T extends RunTransfer>(
                 seats,
                 overSeats: seats !== null && pax > seats,
                 clashesWith: [],
+                jobClashes: jobs
+                    .filter(
+                        (job) =>
+                            job.vehicleId === vehicleId &&
+                            jobDuring(job.leavesAt, first.pickupTime, travel),
+                    )
+                    .map((job) => job.id),
             },
         ]);
     }

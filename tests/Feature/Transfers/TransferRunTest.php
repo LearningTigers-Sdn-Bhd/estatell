@@ -167,3 +167,65 @@ test('the tick and the note need reservations.manage, and a transfer of another 
     $this->actingAs($fixture['owner'])->put(route('transfers.set-tick', [$fixture['property']->code, $otherTransfer->id]), ['ticked' => true])->assertNotFound();
     $this->put(route('transfers.note', [$fixture['property']->code, $otherTransfer->id]), ['note' => 'Hi'])->assertNotFound();
 });
+
+test('a van and driver typed by name are added with the name and an optional plate or phone, and staff without settings.manage can add them', function () {
+    $fixture = transferRunFixture();
+    [$first] = $fixture['transfers'];
+    $clerk = User::factory()->for($fixture['property'])->withPermissions([PermissionEnum::ReservationsView, PermissionEnum::ReservationsManage])->create();
+
+    $this->actingAs($clerk)->put(transferRunUrl($fixture), [
+        'transfer_ids' => [$first->id],
+        'transfer_vehicle_name' => '  Van rent Ali ',
+        'transfer_driver_name' => 'Jimmy',
+        'transfer_vehicle_registration' => ' SAB 1234 A ',
+        'transfer_vehicle_seats' => '12',
+        'transfer_driver_phone' => '012-345 6789',
+    ])->assertSessionHas('inertia.flash_data.toast.message', '1 transfer put on the run.');
+
+    $van = TransportVehicle::query()->where('name', 'Van rent Ali')->sole();
+    $jimmy = TransportCrewMember::query()->where('name', 'Jimmy')->sole();
+
+    expect(vanRunPicks($first))->toBe([$van->id, $jimmy->id])
+        ->and([$van->mode->value, $van->registration, $van->seats, $van->active])->toBe(['road', 'SAB 1234 A', 12, true])
+        ->and([$jimmy->phone, $jimmy->works_for, $jimmy->active])->toBe(['+60123456789', null, true])
+        ->and(Activity::query()->where('event', 'transport_vehicle.created')->count())->toBe(1)
+        ->and(Activity::query()->where('event', 'transport_crew.created')->count())->toBe(1);
+});
+
+test('a typed name that is already on the list is reused whatever its case, and turned back on when it is off', function () {
+    $fixture = transferRunFixture();
+    [$first] = $fixture['transfers'];
+    $fixture['van']->update(['active' => false]);
+    $boat = TransportVehicle::factory()->boat()->for($fixture['property'])->create(['name' => 'Speedy']);
+
+    $this->actingAs($fixture['owner'])->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id], 'transfer_vehicle_name' => 'van 1', 'transfer_driver_name' => 'ALI', 'transfer_vehicle_registration' => 'NEW 1', 'transfer_vehicle_seats' => 99, 'transfer_driver_phone' => '0198765432'])
+        ->assertSessionHasNoErrors();
+
+    expect(vanRunPicks($first))->toBe([$fixture['van']->id, $fixture['driver']->id])
+        ->and($fixture['van']->fresh()->active)->toBeTrue()
+        ->and($fixture['van']->fresh()->registration)->not->toBe('NEW 1')
+        ->and($fixture['van']->fresh()->seats)->not->toBe(99)
+        ->and($fixture['driver']->fresh()->phone)->not->toBe('+60198765432')
+        ->and(TransportVehicle::query()->count())->toBe(2)
+        ->and(TransportCrewMember::query()->count())->toBe(1);
+
+    // A boat with the same name is not a van.
+    $this->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id], 'transfer_vehicle_name' => 'Speedy'])->assertSessionHasNoErrors();
+    expect(vanRunPicks($first)[0])->not->toBe($boat->id)
+        ->and(TransportVehicle::query()->where('name', 'Speedy')->count())->toBe(2);
+});
+
+test('a refused run adds no van or driver, and a name cannot come with an id', function () {
+    $fixture = transferRunFixture();
+    $other = transferRunFixture();
+    $this->actingAs($fixture['owner']);
+
+    $this->put(transferRunUrl($fixture), ['transfer_ids' => [$fixture['transfers'][0]->id, $other['transfers'][0]->id], 'transfer_vehicle_name' => 'Van rent Ali', 'transfer_driver_name' => 'Jimmy'])
+        ->assertSessionHas('inertia.flash_data.toast.message', 'A transfer is no longer on the run sheet. Reload the page.');
+    $this->put(transferRunUrl($fixture), ['transfer_ids' => [$fixture['transfers'][0]->id], 'transfer_vehicle_id' => $fixture['van']->id, 'transfer_vehicle_name' => 'Van rent Ali'])
+        ->assertSessionHasErrors('transfer_vehicle_name');
+
+    expect(TransportVehicle::query()->where('name', 'Van rent Ali')->exists())->toBeFalse()
+        ->and(TransportCrewMember::query()->where('name', 'Jimmy')->exists())->toBeFalse()
+        ->and(Activity::query()->whereIn('event', ['transport_vehicle.created', 'transport_crew.created'])->count())->toBe(0);
+});

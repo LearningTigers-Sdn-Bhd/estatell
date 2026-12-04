@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { transferRuns } from './transfer-runs';
+import { jobDuring, transferRuns } from './transfer-runs';
 
 const transfer = (
     id: number,
@@ -84,4 +84,23 @@ test('a run with no travel time only clashes with a run at the same minute', () 
 
     expect(van[0].clashesWith).toEqual([van[1].key]);
     expect(van[2].clashesWith).toEqual([]);
+});
+
+test('a job clashes with a run of its van that is on the road when it leaves', () => {
+    expect(jobDuring('10:00', '10:00', null)).toBe(true);
+    expect(jobDuring('10:30', '10:00', 45)).toBe(true);
+    expect(jobDuring('10:45', '10:00', 45)).toBe(false);
+    expect(jobDuring('10:30', '10:00', null)).toBe(false);
+
+    const runs = transferRuns(
+        [transfer(1, '10:00')],
+        [{ id: 1, seats: 10 }],
+        [
+            { id: 5, vehicleId: 1, leavesAt: '10:30' },
+            { id: 6, vehicleId: 1, leavesAt: '11:00' },
+            { id: 7, vehicleId: 2, leavesAt: '10:30' },
+        ],
+    ).get(1)!;
+
+    expect(runs[0].jobClashes).toEqual([5]);
 });

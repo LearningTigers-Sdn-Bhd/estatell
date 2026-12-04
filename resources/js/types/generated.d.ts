@@ -357,6 +357,12 @@ leavesAt: string | null,
 arrivesAt: string | null,
 direction: App.Enums.TransportDirection | null,
 pickupPoint: string | null,
+boatName: string | null,
+inChargeName: string | null,
+assistantNames: string[],
+inChargePhone: string | null,
+boatRegistration: string | null,
+boatSeats: number | null,
 };
 export type UnitBoatTripData = {
 direction: App.Enums.TransportDirection,
@@ -7264,6 +7270,7 @@ label: string,
 phone: string | null,
 subcontractor: string | null,
 active: boolean,
+deleted: boolean,
 };
 export type TransferRouteData = {
 id: number,
@@ -7310,6 +7317,18 @@ name: string,
 plate: string | null,
 seats: number | null,
 active: boolean,
+};
+export type VanJobData = {
+id: number,
+leavesAt: string,
+jobType: string,
+jobLabel: string,
+vehicleId: number | null,
+vehicle: string | null,
+driverId: number | null,
+driver: string | null,
+note: string | null,
+done: boolean,
 };
 }
 namespace Transportation {
