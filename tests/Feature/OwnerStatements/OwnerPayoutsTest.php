@@ -256,3 +256,40 @@ test('an owner can only report for their own statement, and the operator cannot 
 
     $this->actingAs($this->staff)->put($this->paymentUrl, ['status' => 'reported'])->assertSessionHasErrors(['status']);
 });
+
+test('staff who only view statements get the account number masked, staff who manage get it in full', function () {
+    issueStatementFor($this->owner, '2026-09-01');
+    $this->actingAs($this->staff)->put($this->bankUrl, bankPayload());
+    $show = route('finance.owner-statements.show', ['property' => $this->property, 'unitOwner' => $this->owner, 'month' => '2026-09']);
+
+    $this->get($show)->assertInertia(fn (Assert $page) => $page->where('bank.accountNumber', '5123 4567 8901'));
+
+    $viewer = User::factory()->for($this->property)->withPermissions([PermissionEnum::OwnerStatementsView])->create();
+    $this->actingAs($viewer)->get($show)->assertInertia(fn (Assert $page) => $page
+        ->where('bank.accountNumber', '••••8901')->where('bank.bankName', 'Maybank'));
+});
+
+test('support viewing as staff can read but never edit an owner bank account', function () {
+    $this->actingAs($this->staff)->put($this->bankUrl, bankPayload());
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin)->post(route('view-as.store', $this->property->code), ['user' => $this->staff->id, 'reason' => 'support'])->assertRedirect();
+
+    $this->put($this->bankUrl, bankPayload(['bank_name' => 'Hijacked Bank']))
+        ->assertRedirect()->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Not available during support access']);
+
+    expect(UnitOwnerBankAccount::query()->sole()->bank_name)->toBe('Maybank');
+});
+
+test('support can record an owner payment in a session only while the property allows money corrections', function () {
+    issueStatementFor($this->owner, '2026-09-01');
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin)->post(route('view-as.store', $this->property->code), ['user' => $this->staff->id, 'reason' => 'support'])->assertRedirect();
+
+    $this->put($this->paymentUrl, ['status' => 'processing'])->assertInertiaFlash('toast.type', 'success');
+    expect(OwnerPayment::query()->sole()->status)->toBe(OwnerPaymentStatus::Processing);
+
+    $this->property->settings()->update(['allow_support_money_corrections' => false]);
+    $this->put($this->paymentUrl, ['status' => 'paid', 'amount' => '10.00', 'paid_on' => '2026-10-02'])
+        ->assertRedirect()->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'The owner has not allowed refunds and voids during support access']);
+    expect(OwnerPayment::query()->sole()->status)->toBe(OwnerPaymentStatus::Processing);
+});

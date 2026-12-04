@@ -44,11 +44,12 @@ class OwnerStatementController extends Controller
         abort_if($revision !== null && (! is_string($revision) || ! preg_match('/^[1-9][0-9]{0,4}$/D', $revision)), 404);
         $props = $rows->detail($property, $unitOwner, $date, $revision === null ? null : (int) $revision);
         abort_if($props === null, 404);
+        $canManage = $request->user()->can(PermissionEnum::OwnerStatementsManage->value);
 
         return Inertia::render('finance/owner-statements/show', [
             ...$props,
-            'canManage' => $request->user()->can(PermissionEnum::OwnerStatementsManage->value),
-            'bank' => OwnerPayouts::bank($unitOwner),
+            'canManage' => $canManage,
+            'bank' => OwnerPayouts::bank($unitOwner, full: $canManage),
             'payment' => OwnerPayouts::payment($unitOwner, $date),
             'paymentStatuses' => OwnerPaymentStatus::options(),
             'paymentMethods' => OwnerPaymentMethod::options(),

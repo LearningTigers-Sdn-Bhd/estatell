@@ -7,6 +7,7 @@ Where an owner is paid, and whether the operator has paid them. Kept small on pu
 - One `unit_owner_bank_accounts` row per unit owner: bank name, account name, account number, optional SWIFT code.
 - The account number is encrypted (CipherSweet). It is shown in full to the owner and to staff with Owner statements › Manage, and masked (`••••1234`) everywhere else, including the history and payment snapshots.
 - **Both sides edit it.** The owner in the owner portal (`/owner/{property}/bank`, no id in the request, so it is always their own), staff in Settings › Unit owners (row menu › Bank details, needs Settings › Manage). The statement page shows the bank read-only next to the payment form.
+- Staff with only Owner statements › View see the number masked on the statement page. Support "view as" sessions can read bank details but never edit them (`settings.unit-owners.bank.update` is blocked), because they decide where a payout goes.
 - **Every real change is logged** in the activity log (`unit-owner.bank-account-changed`) with `by` = `owner` or `operator`, who did it, and old and new values per field. A save with no change logs nothing. Both sides see the last 10 changes.
 
 ## Payments
@@ -18,7 +19,8 @@ Where an owner is paid, and whether the operator has paid them. Kept small on pu
     - On hold needs a note.
     - Method (bank transfer, cash, cheque, other), payment reference and note are optional.
 - Paid and Partially paid snapshot the owner's bank (name, holder, masked number), so a later bank change does not rewrite where it was paid.
-- Each save is logged (`owner-payment.recorded`). The owner sees status, amount, date, method and reference on their statement page.
+- Each save is logged (`owner-payment.recorded`). Recording a payment is on the support money-corrections list, so a support session can only do it while the property's `allow_support_money_corrections` switch is on.
+- The owner sees status, amount, date, method and reference on their statement page.
 
 ## Owner owes the operator
 

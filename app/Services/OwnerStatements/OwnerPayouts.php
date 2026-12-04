@@ -7,6 +7,7 @@ use App\Data\OwnerStatements\OwnerBankChangeData;
 use App\Data\OwnerStatements\OwnerPaymentData;
 use App\Models\OwnerPayment;
 use App\Models\UnitOwner;
+use App\Models\UnitOwnerBankAccount;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Spatie\Activitylog\Models\Activity;
@@ -14,11 +15,19 @@ use Spatie\Activitylog\Models\Activity;
 /** What the staff and owner pages show about an owner's bank details and payments. */
 class OwnerPayouts
 {
-    public static function bank(UnitOwner $owner): ?OwnerBankAccountData
+    /** `$full` false hides all but the last four characters of the number, for staff who only view statements. */
+    public static function bank(UnitOwner $owner, bool $full = true): ?OwnerBankAccountData
     {
         $account = $owner->bankAccount;
 
-        return $account === null ? null : OwnerBankAccountData::fromModel($account);
+        if ($account === null) {
+            return null;
+        }
+
+        $data = OwnerBankAccountData::fromModel($account);
+        $data->accountNumber = $full ? $data->accountNumber : (string) UnitOwnerBankAccount::mask($data->accountNumber);
+
+        return $data;
     }
 
     /** @return list<OwnerBankChangeData> the latest changes first */
