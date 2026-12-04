@@ -90,6 +90,8 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::get('support', [PropertySettingsController::class, 'support'])->name('support');
         Route::get('age-groups', [PropertySettingsController::class, 'ageGroups'])->name('age-groups');
         Route::get('meal-periods', [PropertySettingsController::class, 'mealPeriods'])->name('meal-periods');
+        Route::get('appearance', [PropertySettingsController::class, 'appearance'])->name('appearance');
+        Route::put('appearance', [PropertySettingsController::class, 'updateAppearance'])->name('appearance.update');
         Route::prefix('registration-card')->name('registration-card.')->group(function () {
             Route::get('/', [RegistrationCardController::class, 'general'])->name('general');
             Route::put('/', [RegistrationCardController::class, 'update'])->name('update');

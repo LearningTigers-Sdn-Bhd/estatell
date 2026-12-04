@@ -704,6 +704,12 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasOne(TimelineSetting::class);
     }
 
+    /** @return HasOne<PropertyAppearanceSetting, $this> */
+    public function appearanceSetting(): HasOne
+    {
+        return $this->hasOne(PropertyAppearanceSetting::class);
+    }
+
     /** @return HasOne<ConfirmationLetterSetting, $this> */
     public function confirmationLetterSetting(): HasOne
     {

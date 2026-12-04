@@ -9,8 +9,10 @@ use App\Data\Onboarding\OnboardingProgressData;
 use App\Data\Platform\ImpersonationData;
 use App\Data\Portal\PortalSwitcherData;
 use App\Data\Property\PropertySummaryData;
+use App\Data\Property\ThemePackageData;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
+use App\Enums\ThemePackage;
 use App\Features\AiAssistant;
 use App\Models\CompanyUser;
 use App\Models\Property;
@@ -102,6 +104,7 @@ class HandleInertiaRequests extends Middleware
             'supportTwoFactor' => RequireSupportTwoFactor::sharedPropFor($request->user()),
             'docsUrl' => $request->user() !== null ? rtrim((string) config('estatell.docs_url'), '/').'/en/docs' : null,
             'property' => fn () => $this->currentProperty($request),
+            'themePackage' => fn () => $this->themePackage($request),
             'businessDate' => fn () => $this->businessDate($request),
             'adminNavigation' => fn () => $request->user()?->is_admin ? app(AdminNavigation::class)->groups() : null,
             'portalNavigation' => fn () => $request->user()?->is_company_user ? app(PortalNavigation::class)->items($request) : null,
@@ -236,7 +239,35 @@ class HandleInertiaRequests extends Middleware
     {
         $property = $this->resolveProperty($request);
 
-        return $property === null ? null : PropertySummaryData::fromModel($property, forGuest: $request->routeIs('concierge.*'));
+        if ($property === null) {
+            return null;
+        }
+
+        $forGuest = $request->routeIs('concierge.*');
+
+        // Staff pages colour the property's initials square with its theme package; guests never see it.
+        if (! $forGuest) {
+            $property->loadMissing('appearanceSetting');
+        }
+
+        return PropertySummaryData::fromModel($property, forGuest: $forGuest);
+    }
+
+    /**
+     * The theme package of a staff page under `/p/{code}`, or null for the default colours. Other pages (portal,
+     * sign-in, Concierge, admin, account) always keep the defaults. See docs/02-property/06-appearance.md.
+     */
+    private function themePackage(Request $request): ?ThemePackageData
+    {
+        $property = $request->route('property');
+
+        if (! $property instanceof Property || ! in_array(EnsurePropertyAccess::class, $request->route()?->gatherMiddleware() ?? [], true)) {
+            return null;
+        }
+
+        $package = $property->appearanceSetting?->theme_package;
+
+        return $package === null || $package === ThemePackage::Estatell ? null : ThemePackageData::fromEnum($package);
     }
 
     /**
