@@ -183,6 +183,15 @@ export function TransferRunGroup({
                                     Overlaps another run of this van
                                 </span>
                             )}
+                            {group.run.jobClashes.length > 0 && (
+                                <span className="inline-flex items-center gap-1 text-warning">
+                                    <TriangleAlert
+                                        aria-hidden
+                                        className="size-3.5"
+                                    />
+                                    The van has a job during this run
+                                </span>
+                            )}
                         </p>
                     )}
                 </div>

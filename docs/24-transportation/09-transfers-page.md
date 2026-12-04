@@ -50,7 +50,7 @@ Put on a van                                   ×
 ```
 
 - Vehicle and Driver are type-or-create pickers ([Add by name](05-vehicles-crew.md#add-by-name)), so a part-timer or a rented van can be typed in. The new row is added when the Dialog saves.
-- When the picked van has a job at the run's pick-up time, the Dialog warns "Van 1 is on a job at 08:00 (Diesel)." It does not refuse.
+- When the picked van has a job during the run, the Dialog warns "Van 1 is on a job at 08:00 (Diesel)." It does not refuse ([Van jobs](#van-jobs)).
 
 - `AssignTransferRun` runs `AssignTransfer` on each, so the same availability checks apply. A new time keeps the charge and logs `reservation.transfer_time_changed` ("Transfer in pick-up time 09:40 → 10:00."). One refusal rolls every change back. An id of another property is refused as `transfer_not_found`.
 - The leg then sits on the run of its date, direction, time, vehicle and driver ([Van runs](07-runs.md#van-runs)).
@@ -66,11 +66,14 @@ A van and driver going out without guests, such as for fuel, supplies or staff (
      14:00   Supplies   Van 1 · Din          Groceries, 2 gas tanks   ✓ Done [Undo]
 ```
 
-- **+ Add job** (`reservations.manage`, not on past dates) opens a Dialog (`FormOverlay`, `sm`): Job, Leaves, Vehicle, Driver, Note. There is no Type choice: vans have no extra trips ([Van runs](07-runs.md#van-runs)). Vehicle and Driver are type-or-create pickers. It calls `SaveVanJob`.
-- **Van jobs group** on the List tab: after the van runs and before No van yet, shown only when the date has a job. Columns: Leaves, Job, Van and driver, Note, Done. No tick box for the bulk bar.
+- **+ Add job** (`reservations.manage`, not on past dates; beside Tomorrow) opens a Dialog (`FormOverlay`, `sm`, `VanJobDialog`): Job, Leaves, Vehicle, Driver, Note. There is no Type choice: vans have no extra trips ([Van runs](07-runs.md#van-runs)). Vehicle and Driver are type-or-create pickers. It calls `SaveVanJob`.
+- **Van jobs group** on the List tab: after the van runs and before No van yet, shown only when the date has a job (`RunJobsSection`, shared with Boat jobs). Columns: Leaves, Job, Van and driver ("Van 1 · Din", or "No van or driver set"), Note, Done. No tick box for the bulk bar. A date with jobs and no transfers shows the group in place of the empty state.
+- The page gets `jobs` (`VanJobData`, from `TransferRunSheet::jobs()`) and `jobTypes`. A deleted driver is never offered in the pickers, not even to turn back on.
 - **Done** works like the boat job tick: **Mark done** opens an AlertDialog ("Mark the 08:00 Diesel job as done?"), then saves (`SetVanJobDone`). It works on past dates too.
 - The row ⋯ menu has **Edit** (the same Dialog, filled) and **Delete** (asks first: "Delete the 08:00 Diesel job?"), while the job is not done.
-- **Vans board:** a job shows in its van's card by time, as "08:00 Diesel · Shell Semporna", with Done. A van with only jobs does not read "Free all day". A job and a run of one van at the same minute both show "Overlaps another run of this van".
+- **Vans board:** a job shows in its van's card among the runs by time, with a dashed border: "08:00 Diesel", the driver and the note, and Done. A van with only jobs does not read "Free all day".
+- **Overlaps.** A job clashes with a run of its van that is on the road when the job leaves (from the pick-up up to the end; a run with no route time only at its own minute). The run shows "The van has a job during this run" and the job "The van is on a run at this time", in the warning tone. Put on a van and Change van run warn "Van 1 is on a job at 08:00 (Diesel)." for the same clash, using the Dialog's pick-up time or each transfer's own.
+- Van jobs are not on the Transfer Manifest yet.
 
 ## Tick and note
 

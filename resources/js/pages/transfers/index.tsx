@@ -5,6 +5,7 @@ import {
     ChevronLeft,
     ChevronRight,
     List,
+    Plus,
     Settings2,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -15,11 +16,13 @@ import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import { ReportExportMenu } from '@/components/pms/reports/report-export-menu';
 import { ReportLayoutSheet } from '@/components/pms/reports/report-layout-sheet';
+import { RunJobsSection, jobName } from '@/components/pms/run-jobs-section';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { TransferRunGroup } from '@/components/pms/transfers/transfer-run-group';
 import type { TransferGroup } from '@/components/pms/transfers/transfer-run-group';
 import { TransferTickDialog } from '@/components/pms/transfers/transfer-tick-dialog';
+import { VanJobDialog } from '@/components/pms/transfers/van-job-dialog';
 import { VanRunDialog } from '@/components/pms/transfers/van-run-dialog';
 import type { TransportPickOption } from '@/lib/transport-picks';
 import { VansBoard } from '@/components/pms/transfers/vans-board';
@@ -34,14 +37,19 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { transferRuns } from '@/lib/transfer-runs';
+import { jobDuring, transferRuns } from '@/lib/transfer-runs';
 import { index as routesIndex } from '@/routes/settings/transportation/routes';
 import { index as vehiclesIndex } from '@/routes/settings/transportation/vehicles';
 import { index, pdf, run, spreadsheet, tick } from '@/routes/transfers';
+import {
+    destroy as destroyJob,
+    done as jobDone,
+} from '@/routes/transfers/jobs';
 
 type Row = App.Data.Transfers.TransferRunRowData;
 type Vehicle = App.Data.Transfers.TransferVehicleData;
 type Driver = App.Data.Transfers.TransferDriverData;
+type Job = App.Data.Transfers.VanJobData;
 type Layout = App.Data.Reports.ReportLayoutData;
 type View = 'list' | 'vans';
 
@@ -51,6 +59,10 @@ type Props = {
     view: View;
     hasRoutes: boolean;
     rows: Row[];
+    /** The van jobs of the date, by leave time. */
+    jobs: Job[];
+    /** From `RunJobType::options()`. */
+    jobTypes: EnumOption[];
     canAssign: boolean;
     canEditColumns: boolean;
     layout: Layout;
@@ -83,6 +95,15 @@ function shiftDay(date: string, days: number): string {
     return value.toISOString().slice(0, 10);
 }
 
+/** "Van 1 · Din", or "No van or driver set". */
+function vanJobCrewText(job: Job): string {
+    if (job.vehicle === null && job.driver === null) {
+        return 'No van or driver set';
+    }
+
+    return [job.vehicle ?? 'No van', job.driver].filter(Boolean).join(' · ');
+}
+
 function dayLabel(date: string): string {
     return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
         day: 'numeric',
@@ -103,6 +124,8 @@ export default function TransfersIndex({
     view,
     hasRoutes,
     rows,
+    jobs,
+    jobTypes,
     canAssign,
     canEditColumns,
     layout,
@@ -117,6 +140,10 @@ export default function TransfersIndex({
     const [removeRun, setRemoveRun] = useState<RunAction | null>(null);
     const [removing, setRemoving] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [jobOpen, setJobOpen] = useState(false);
+    const [editJob, setEditJob] = useState<Job | null>(null);
+    const [deleteJob, setDeleteJob] = useState<Job | null>(null);
+    const [deleting, setDeleting] = useState(false);
     const [tickAsk, setTickAsk] = useState<{
         row: Row;
         ticked: boolean;
@@ -163,17 +190,21 @@ export default function TransfersIndex({
                 .join(' · ') || undefined,
         active: vehicle.active,
     }));
-    const driverPicks: TransportPickOption[] = drivers.map((driver) => ({
-        id: driver.id,
-        name: driver.name,
-        description:
-            [driver.phone, driver.subcontractor].filter(Boolean).join(' · ') ||
-            undefined,
-        active: driver.active,
-    }));
+    // A deleted person is never offered again, not even to turn back on.
+    const driverPicks: TransportPickOption[] = drivers
+        .filter((driver) => !driver.deleted)
+        .map((driver) => ({
+            id: driver.id,
+            name: driver.name,
+            description:
+                [driver.phone, driver.subcontractor]
+                    .filter(Boolean)
+                    .join(' · ') || undefined,
+            active: driver.active,
+        }));
 
     const groups = ((): TransferGroup[] => {
-        const runs = [...transferRuns(rows, vehicles).values()]
+        const runs = [...transferRuns(rows, vehicles, jobs).values()]
             .flat()
             .sort(
                 (a, b) =>
@@ -218,6 +249,26 @@ export default function TransfersIndex({
     const tabs = transferTabs(date);
     const seatsOf = (id: number) =>
         vehicles.find((vehicle) => vehicle.id === id)?.seats ?? null;
+    /** The warning when the van has a job while these transfers are on the road. */
+    const jobWarningFor =
+        (targets: Row[]) =>
+        (vehicleId: number, pickupTime: string | null): string | null => {
+            const job = jobs.find(
+                (item) =>
+                    item.vehicleId === vehicleId &&
+                    targets.some((row) =>
+                        jobDuring(
+                            item.leavesAt,
+                            pickupTime ?? row.pickupTime,
+                            row.minutes,
+                        ),
+                    ),
+            );
+
+            return job
+                ? `${job.vehicle ?? 'This van'} is on a job at ${job.leavesAt} (${job.jobLabel}).`
+                : null;
+        };
 
     const toggle = (ids: number[], on: boolean) =>
         setSelected((current) => {
@@ -273,6 +324,25 @@ export default function TransfersIndex({
     };
 
     const showListActions = view === 'list' && rows.length > 0;
+    // Past dates are read only, except the ticks.
+    const manage = canAssign && date >= today;
+    const jobsSection =
+        jobs.length > 0 ? (
+            <RunJobsSection
+                key="van_jobs"
+                title="Van jobs"
+                crewHeader="Van and driver"
+                crewText={vanJobCrewText}
+                doneUrl={(job) => jobDone.url({ run: job.id })}
+                empty={null}
+                jobs={jobs}
+                alignWithTicks={canAssign}
+                canTick={canAssign}
+                canManage={manage}
+                onEdit={setEditJob}
+                onDelete={setDeleteJob}
+            />
+        ) : null;
 
     return (
         <>
@@ -373,6 +443,16 @@ export default function TransfersIndex({
                             >
                                 Tomorrow
                             </Button>
+                            {manage && (
+                                <Button
+                                    type="button"
+                                    className="ml-auto"
+                                    onClick={() => setJobOpen(true)}
+                                >
+                                    <Plus data-icon="inline-start" />
+                                    Add job
+                                </Button>
+                            )}
                         </div>
 
                         <TabLinks
@@ -385,6 +465,7 @@ export default function TransfersIndex({
                             {view === 'vans' ? (
                                 <VansBoard
                                     rows={rows}
+                                    jobs={jobs}
                                     vehicles={vehicles}
                                     drivers={drivers}
                                     settingsUrl={
@@ -393,7 +474,7 @@ export default function TransfersIndex({
                                             : null
                                     }
                                 />
-                            ) : rows.length === 0 ? (
+                            ) : rows.length === 0 && jobs.length === 0 ? (
                                 <EmptyState
                                     icon={Bus}
                                     title={`No transfers on ${dayLabel(date)}.`}
@@ -401,7 +482,8 @@ export default function TransfersIndex({
                                 />
                             ) : (
                                 <div className="flex flex-col gap-6">
-                                    {groups.map((group) => (
+                                    {groups.map((group) => [
+                                        group.kind === 'no_van' && jobsSection,
                                         <TransferRunGroup
                                             key={group.key}
                                             group={group}
@@ -422,8 +504,11 @@ export default function TransfersIndex({
                                             onPutOnVan={(row) =>
                                                 setPutOnVan([row])
                                             }
-                                        />
-                                    ))}
+                                        />,
+                                    ])}
+                                    {!groups.some(
+                                        (group) => group.kind === 'no_van',
+                                    ) && jobsSection}
                                 </div>
                             )}
                         </TabLinks>
@@ -477,6 +562,7 @@ export default function TransfersIndex({
                     open
                     onOpenChange={(open) => !open && setPutOnVan(null)}
                     transferIds={putOnVan.map((row) => row.id)}
+                    jobWarning={jobWarningFor(putOnVan)}
                     pax={putOnVan.reduce((sum, row) => sum + row.pax, 0)}
                     seatsOf={seatsOf}
                     vehicleOptions={vehiclePicks}
@@ -492,6 +578,7 @@ export default function TransfersIndex({
                     title="Change van run"
                     submitLabel="Save run"
                     transferIds={changeRun.rows.map((row) => row.id)}
+                    jobWarning={jobWarningFor(changeRun.rows)}
                     pax={changeRun.run.pax}
                     seatsOf={seatsOf}
                     vehicleOptions={vehiclePicks}
@@ -504,6 +591,74 @@ export default function TransfersIndex({
                     onDone={clear}
                 />
             )}
+
+            {jobOpen && (
+                <VanJobDialog
+                    open
+                    onOpenChange={setJobOpen}
+                    date={date}
+                    dateLabel={dayLabel(date)}
+                    vehicles={vehiclePicks}
+                    drivers={driverPicks}
+                    jobTypes={jobTypes}
+                />
+            )}
+
+            {editJob && (
+                <VanJobDialog
+                    open
+                    onOpenChange={(open) => !open && setEditJob(null)}
+                    date={date}
+                    dateLabel={dayLabel(date)}
+                    vehicles={vehiclePicks}
+                    drivers={driverPicks}
+                    jobTypes={jobTypes}
+                    job={editJob}
+                />
+            )}
+
+            <AlertDialog
+                open={deleteJob !== null}
+                onOpenChange={(open) => !open && setDeleteJob(null)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Delete the {deleteJob ? jobName(deleteJob) : ''}{' '}
+                            job?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            It leaves the Transfers page for {dayLabel(date)}.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Keep job</AlertDialogCancel>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={deleting}
+                            focusableWhenDisabled
+                            onClick={() =>
+                                deleteJob !== null &&
+                                router.delete(
+                                    destroyJob.url({ run: deleteJob.id }),
+                                    {
+                                        preserveScroll: true,
+                                        onStart: () => setDeleting(true),
+                                        onFinish: () => {
+                                            setDeleting(false);
+                                            setDeleteJob(null);
+                                        },
+                                    },
+                                )
+                            }
+                        >
+                            {deleting && <Spinner data-icon="inline-start" />}
+                            Delete job
+                        </Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <AlertDialog
                 open={removeRun !== null}

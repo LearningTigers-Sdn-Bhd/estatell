@@ -11,6 +11,7 @@ use App\Data\Transfers\TransferVehicleData;
 use App\Enums\PageOrientation;
 use App\Enums\PermissionEnum;
 use App\Enums\ReportKey;
+use App\Enums\RunJobType;
 use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
@@ -52,6 +53,8 @@ class TransferRunSheetController extends Controller
             'view' => $validated['view'] ?? 'list',
             'hasRoutes' => TransportRoute::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->exists(),
             'rows' => $runSheet->rows($property, $date, $user->can(PermissionEnum::GuestsView->value)),
+            'jobs' => $runSheet->jobs($property, $date),
+            'jobTypes' => RunJobType::options(),
             'canAssign' => $user->can(PermissionEnum::ReservationsManage->value),
             'canEditColumns' => $user->can(PermissionEnum::SettingsManage->value),
             'layout' => $layoutResolver->resolve($property, ReportKey::TransferManifest),

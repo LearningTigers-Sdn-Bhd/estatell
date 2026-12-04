@@ -78,7 +78,7 @@ A van run is a road run: the date, direction, pick-up time (`leaves_at`), vehicl
 
 - **Placing.** `PlaceTransferOnRun` puts a road leg on the run of its date, direction, pick-up time, vehicle and driver, adding the run when there is none, and removes a run left with no leg (`runEndsWithLastLeg()`). With no vehicle and no driver the leg is on no run ("No van yet").
 - `AssignTransfer` and `AssignTransferRun` call it from the Transfers page ([Put on a van](09-transfers-page.md#put-on-a-van)). `SetTransportLeg` calls it when a road leg on a run changes route or time. `ClearTransportLeg` removes an emptied run. `SyncTransfersToStay` (called by `ChangeUnitDates`, `ProcessEarlyDeparture` and `CheckOutAsDayUse`) moves road legs to the run of their new date.
-- A run's end time is its pick-up plus the longest route time of its legs. A van job has no end time, so it overlaps only a run at the same minute. Two runs of one van that overlap in time are flagged on the Transfers page, jobs included; a run with no route time overlaps only a run at the same minute.
+- A run's end time is its pick-up plus the longest route time of its legs. A van job has no end time: it clashes with a run of its van that is on the road when it leaves. Two runs of one van that overlap in time are flagged on the Transfers page, jobs included; a run with no route time overlaps only a run at the same minute.
 
 ## Actions
 

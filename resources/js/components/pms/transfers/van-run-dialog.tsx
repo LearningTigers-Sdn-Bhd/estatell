@@ -26,6 +26,7 @@ export function VanRunDialog({
     seatsOf,
     vehicleOptions,
     driverOptions,
+    jobWarning,
     onDone,
     title = 'Put on a van',
     submitLabel = 'Put on van',
@@ -39,6 +40,11 @@ export function VanRunDialog({
     /** Every van and driver, turned-off ones included so a typed name can turn them back on. */
     vehicleOptions: TransportPickOption[];
     driverOptions: TransportPickOption[];
+    /** "Van 1 is on a job at 08:00 (Diesel).", when the van has a job during the run; a warning only. */
+    jobWarning?: (
+        vehicleId: number,
+        pickupTime: string | null,
+    ) => string | null;
     onDone: () => void;
     title?: string;
     submitLabel?: string;
@@ -64,6 +70,13 @@ export function VanRunDialog({
     const errors: Partial<Record<string, string>> = form.errors;
     const vehicle = form.data.vehicle;
     const seats = vehicle?.id == null ? null : seatsOf(vehicle.id);
+    const jobClash =
+        vehicle?.id == null || jobWarning === undefined
+            ? null
+            : jobWarning(
+                  vehicle.id,
+                  form.data.pickup_time === '' ? null : form.data.pickup_time,
+              );
     const isNewVehicle =
         vehicle !== null && pickStatus(vehicle, vehicleOptions) === 'new';
 
@@ -126,6 +139,11 @@ export function VanRunDialog({
                 {seats !== null && pax > seats && (
                     <FieldDescription className="text-warning">
                         {pax} pax on {seats} seats.
+                    </FieldDescription>
+                )}
+                {jobClash !== null && (
+                    <FieldDescription className="text-warning">
+                        {jobClash}
                     </FieldDescription>
                 )}
                 {isNewVehicle && (

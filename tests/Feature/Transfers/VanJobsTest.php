@@ -140,3 +140,24 @@ test('van and boat jobs stay on their own pages, and van jobs need reservations.
     $this->actingAs($viewer)->post(route('transfers.jobs.store', $code), vanJobBody($fixture))->assertForbidden();
     expect(TransportRun::query()->count())->toBe(2);
 });
+
+test('the Transfers page lists the van jobs of the date and marks deleted drivers', function () {
+    $fixture = vanJobFixture();
+    $property = $fixture['property'];
+    $gone = TransportCrewMember::factory()->for($property)->create(['name' => 'Zul']);
+    $gone->delete();
+    $this->actingAs($fixture['owner'])->post(route('transfers.jobs.store', $property->code), vanJobBody($fixture));
+    TransportRun::query()->create(['property_id' => $property->id, 'mode' => TransportMode::Road, 'kind' => RunKind::Job, 'job_type' => RunJobType::Diesel, 'date' => '2026-10-21', 'leaves_at' => '08:00:00']);
+
+    $this->get(route('transfers.index', [$property->code, 'date' => '2026-10-20']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('jobs', 1)
+            ->where('jobs.0.leavesAt', '08:00')
+            ->where('jobs.0.vehicle', 'Van 1')
+            ->where('jobs.0.driver', 'Ali')
+            ->where('jobs.0.done', false)
+            ->has('jobTypes')
+            ->where('drivers', fn ($drivers): bool => collect($drivers)->firstWhere('name', 'Zul')['deleted'] === true
+                && collect($drivers)->firstWhere('name', 'Ali')['deleted'] === false));
+});
