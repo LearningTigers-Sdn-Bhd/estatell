@@ -23,7 +23,7 @@ const chartBars = [
 
 /**
  * A small drawing of the staff app in a package's colours: the sidebar with an active item, a header with a small
- * button, and a chart card. The `data-base` and `data-theme` attributes recolour only this drawing (see
+ * button, and a chart card. The `data-base`, `data-theme` and `data-contrast` attributes recolour only this drawing (see
  * `resources/css/theme-packages.css`). It is decoration: the button is a styled span, so it cannot be clicked or
  * focused inside the radio card.
  */
@@ -37,11 +37,12 @@ function ThemePackagePreview({
             aria-hidden
             data-base={themePackage.baseColor}
             data-theme={themePackage.themeColor}
-            className="mt-2 flex h-28 overflow-hidden rounded-md border bg-background text-foreground"
+            data-contrast={themePackage.highContrast ? 'high' : undefined}
+            className="mt-2 flex h-20 overflow-hidden rounded-md border bg-background text-foreground"
         >
             <svg
                 viewBox="0 0 48 112"
-                className="h-full w-12 shrink-0 border-e bg-sidebar"
+                className="h-full w-9 shrink-0 border-e bg-sidebar"
             >
                 <rect
                     x="8"
@@ -87,14 +88,14 @@ function ThemePackagePreview({
                     />
                 ))}
             </svg>
-            <div className="flex min-w-0 flex-1 flex-col gap-2 p-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-1.5">
                 <div className="flex items-center justify-between gap-2">
                     <span className="h-2 w-14 rounded-sm bg-muted-foreground/30" />
                     <span className={buttonVariants({ size: 'xs' })}>
                         Check in
                     </span>
                 </div>
-                <div className="flex min-h-0 flex-1 rounded-md border bg-card p-1.5">
+                <div className="flex min-h-0 flex-1 rounded-md border bg-card p-1">
                     <svg
                         viewBox="0 0 120 48"
                         preserveAspectRatio="none"
@@ -149,7 +150,7 @@ export function ThemePackageField({
             id="theme_package"
             name="theme_package"
             legend="Theme"
-            columns={3}
+            columns={4}
             value={selected}
             onValueChange={setSelected}
             error={error}

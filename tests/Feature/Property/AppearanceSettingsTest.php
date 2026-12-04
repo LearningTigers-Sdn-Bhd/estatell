@@ -37,6 +37,7 @@ test('the Appearance tab shows the default package while the property has saved 
                 'description' => 'Zinc · Blue',
                 'baseColor' => 'zinc',
                 'themeColor' => 'blue',
+                'highContrast' => false,
             ]));
 
     expect(PropertyAppearanceSetting::query()->exists())->toBeFalse();
@@ -60,6 +61,38 @@ test('an owner saves a package, and staff pages use its colours', function () {
             ->where('selectedThemePackage', 'ocean')
             ->where('themePackage.baseColor', 'zinc')
             ->where('themePackage.themeColor', 'blue'));
+});
+
+test('an Inertia save answers with a full page load that keeps the toast', function () {
+    $owner = appearanceOwner();
+    $property = $owner->property;
+
+    $this->actingAs($owner)
+        ->withHeaders(['X-Inertia' => 'true'])
+        ->put(route('settings.appearance.update', $property->code), ['theme_package' => 'mist'])
+        ->assertStatus(409)
+        ->assertHeader('X-Inertia-Location', route('settings.appearance', $property->code))
+        ->assertInertiaFlash('toast.message', 'Theme saved.');
+
+    expect($property->appearanceSetting()->sole()->theme_package)->toBe(ThemePackage::Mist);
+});
+
+test('High contrast adds data-contrast on top of its base and theme', function () {
+    $owner = appearanceOwner();
+    $property = $owner->property;
+    PropertyAppearanceSetting::factory()->for($property)->create(['theme_package' => ThemePackage::HighContrast]);
+
+    $this->actingAs($owner)
+        ->get(route('settings.appearance', $property->code))
+        ->assertSee('data-base="neutral" data-theme="emerald"', false)
+        ->assertSee('data-contrast="high"', false)
+        ->assertInertia(fn (Assert $page) => $page->where('themePackage.highContrast', true));
+
+    $property->appearanceSetting->update(['theme_package' => ThemePackage::Rose]);
+
+    $this->get(route('settings.appearance', $property->code))
+        ->assertSee('data-base="stone" data-theme="pink"', false)
+        ->assertDontSee('data-contrast=', false);
 });
 
 test('the shared theme package is null for the default and on pages outside the property', function () {

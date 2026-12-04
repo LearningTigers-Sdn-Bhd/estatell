@@ -50,7 +50,7 @@ export function ChoiceCards({
     error?: string;
     className?: string;
     radioPosition?: 'left' | 'right';
-    columns?: 1 | 2 | 3;
+    columns?: 1 | 2 | 3 | 4;
 }) {
     return (
         <FieldSet className={className} data-invalid={!!error}>
@@ -62,6 +62,7 @@ export function ChoiceCards({
                 disabled={disabled}
                 className={cn(
                     'grid gap-3',
+                    columns === 4 && 'sm:grid-cols-2 lg:grid-cols-4',
                     columns === 3 && 'sm:grid-cols-3',
                     columns === 2 && 'sm:grid-cols-2',
                 )}

@@ -4,7 +4,9 @@ namespace App\Enums;
 
 /**
  * The colours a property's staff app uses: a shadcn base colour (the greys) and a theme colour (buttons, links,
- * charts) that change together. Red, amber and green themes are left out, so a button never looks like a status.
+ * charts) that change together. Red, amber and green themes are left out, so a button never looks like a status; Rose
+ * uses Tailwind's pink, which sits further from the delete red than rose. High contrast adds stronger text and
+ * borders for screens that wash colours out.
  * The CSS for each colour is in resources/css/theme-packages.css. See docs/02-property/06-appearance.md.
  */
 enum ThemePackage: string
@@ -15,6 +17,8 @@ enum ThemePackage: string
     case Sand = 'sand';
     case Mist = 'mist';
     case Graphite = 'graphite';
+    case Rose = 'rose';
+    case HighContrast = 'high_contrast';
 
     public function label(): string
     {
@@ -25,6 +29,8 @@ enum ThemePackage: string
             self::Sand => __('Sand'),
             self::Mist => __('Mist'),
             self::Graphite => __('Graphite'),
+            self::Rose => __('Rose'),
+            self::HighContrast => __('High contrast'),
         };
     }
 
@@ -38,6 +44,8 @@ enum ThemePackage: string
             self::Sand => __('Taupe · Indigo'),
             self::Mist => __('Mist · Sky'),
             self::Graphite => __('Neutral'),
+            self::Rose => __('Stone · Pink'),
+            self::HighContrast => __('Strong text and borders'),
         };
     }
 
@@ -50,7 +58,8 @@ enum ThemePackage: string
             self::Dusk => 'mauve',
             self::Sand => 'taupe',
             self::Mist => 'mist',
-            self::Graphite => 'neutral',
+            self::Graphite, self::HighContrast => 'neutral',
+            self::Rose => 'stone',
         };
     }
 
@@ -64,7 +73,15 @@ enum ThemePackage: string
             self::Sand => 'indigo',
             self::Mist => 'sky',
             self::Graphite => 'neutral',
+            self::Rose => 'pink',
+            self::HighContrast => 'emerald',
         };
+    }
+
+    /** Whether the package adds the stronger text, borders and buttons of `data-contrast="high"`. */
+    public function isHighContrast(): bool
+    {
+        return $this === self::HighContrast;
     }
 
     /**

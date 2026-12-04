@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 @php($themePackage = $page['props']['themePackage'] ?? null)
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') == 'dark']) @if ($themePackage) data-base="{{ $themePackage['baseColor'] }}" data-theme="{{ $themePackage['themeColor'] }}" @endif>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') == 'dark']) @if ($themePackage) data-base="{{ $themePackage['baseColor'] }}" data-theme="{{ $themePackage['themeColor'] }}" @if ($themePackage['highContrast']) data-contrast="high" @endif @endif>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
