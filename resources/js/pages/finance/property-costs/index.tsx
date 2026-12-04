@@ -9,6 +9,7 @@ import {
     ArchivePropertyCostDialog,
     StopPropertyCostDialog,
 } from '@/components/pms/property-costs/property-cost-dialogs';
+import { PropertyCostDashboard } from '@/components/pms/property-costs/property-cost-dashboard';
 import { PropertyCostForm } from '@/components/pms/property-costs/property-cost-form';
 import type { CostOptions } from '@/components/pms/property-costs/property-cost-form';
 import { PropertyCostTable } from '@/components/pms/property-costs/property-cost-table';
@@ -23,6 +24,7 @@ type Overlay =
 
 type Props = CostOptions & {
     costs: Cost[];
+    summary: App.Data.OwnerStatements.PropertyCostSummaryData;
     rooms: App.Data.OwnerStatements.OwnerStatementRoomOptionData[];
     currency: App.Data.Property.CurrencyData | null;
     canManage: boolean;
@@ -33,6 +35,7 @@ type Props = CostOptions & {
 
 export default function PropertyCostsIndex({
     costs,
+    summary,
     rooms,
     currency,
     canManage,
@@ -53,7 +56,7 @@ export default function PropertyCostsIndex({
             index.url(undefined, { query: value ? { month: value } : {} }),
             {},
             {
-                only: ['month', 'months', 'costs'],
+                only: ['month', 'months', 'costs', 'summary'],
                 preserveState: true,
                 preserveScroll: true,
             },
@@ -89,6 +92,11 @@ export default function PropertyCostsIndex({
                 aria-label="Filter costs by month"
                 className="w-44"
                 onValueChange={changeMonth}
+            />
+            <PropertyCostDashboard
+                summary={summary}
+                currency={currency}
+                onSelectMonth={changeMonth}
             />
             {costs.length > 0 ? (
                 <PropertyCostTable

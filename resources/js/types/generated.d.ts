@@ -3501,6 +3501,11 @@ net: string,
 ownerAmount: string,
 operatorAmount: string,
 };
+export type PropertyCostCategoryTotalData = {
+category: string,
+label: string,
+amount: string,
+};
 export type PropertyCostRowData = {
 id: number,
 name: string,
@@ -3515,6 +3520,27 @@ roomNumbers: string[],
 allocation: App.Enums.CostAllocation,
 notes: string | null,
 archived: boolean,
+};
+export type PropertyCostSummaryData = {
+month: string,
+total: string,
+previousTotal: string,
+recurring: string,
+oneOff: string,
+categories: App.Data.OwnerStatements.PropertyCostCategoryTotalData[],
+trend: App.Data.OwnerStatements.PropertyCostTrendPointData[],
+units: App.Data.OwnerStatements.PropertyCostUnitTotalData[],
+};
+export type PropertyCostTrendPointData = {
+month: string,
+label: string,
+recurring: string,
+oneOff: string,
+};
+export type PropertyCostUnitTotalData = {
+roomId: number,
+number: string,
+amount: string,
 };
 export type StatementSettingsData = {
 revenueBase: App.Enums.OwnerRevenueBase,
