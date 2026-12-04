@@ -27,7 +27,8 @@ class SaveVanJob
     /**
      * Add a van job on a date, or change `$job`: the job type, the leave time (`H:i`), the van, the driver and the note.
      * A job carries no guests: no direction, no seats and no fare. A changed job keeps its date. A van or driver typed by
-     * name (`$vehicleName`, `$driverName`) is found or added first, in the same transaction. Refused for a date before the
+     * name (`$vehicleName`, `$driverName`) is found or added first, in the same transaction, a new one with
+     * `$vehicleRegistration` or `$driverPhone` when given. Refused for a date before the
      * business date (`date_closed`), a job that is gone (`job_not_found`), a done job (`job_done`) and a van or driver that
      * cannot be picked (`vehicle_not_found`, `driver_not_found`); a refusal adds no van or driver. The request requires
      * the note for Other. Logs `van_job.saved`. See docs/24-transportation/07-runs.md#jobs.
@@ -43,6 +44,8 @@ class SaveVanJob
         ?int $driverId,
         ?string $vehicleName = null,
         ?string $driverName = null,
+        ?string $vehicleRegistration = null,
+        ?string $driverPhone = null,
         ?TransportRun $job = null,
     ): VanJobResult {
         $date = $job->date ?? $date;
@@ -52,7 +55,7 @@ class SaveVanJob
         }
 
         try {
-            return DB::transaction(function () use ($actor, $property, $date, $type, $leavesAt, $note, $vehicleId, $driverId, $vehicleName, $driverName, $job): VanJobResult {
+            return DB::transaction(function () use ($actor, $property, $date, $type, $leavesAt, $note, $vehicleId, $driverId, $vehicleName, $driverName, $vehicleRegistration, $driverPhone, $job): VanJobResult {
                 $locked = null;
 
                 if ($job !== null) {
@@ -74,7 +77,7 @@ class SaveVanJob
                 }
 
                 if ($vehicleName !== null || $driverName !== null) {
-                    $picked = ($this->addPickedNames)($actor, $property, TransportMode::Road, $vehicleName, $driverName === null ? [] : [$driverName]);
+                    $picked = ($this->addPickedNames)($actor, $property, TransportMode::Road, $vehicleName, $driverName === null ? [] : [$driverName], $vehicleRegistration, $driverName === null || $driverPhone === null ? [] : [AddPickedNames::key($driverName) => $driverPhone]);
                     $vehicleId = $vehicleName === null ? $vehicleId : $picked['vehicleId'];
                     $driverId = $driverName === null ? $driverId : $picked['crewIds'][AddPickedNames::key($driverName)];
                 }

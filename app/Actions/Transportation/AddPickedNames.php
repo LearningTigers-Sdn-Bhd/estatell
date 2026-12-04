@@ -9,6 +9,7 @@ use App\Models\TransportVehicle;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Propaganistas\LaravelPhone\PhoneNumber;
 
 class AddPickedNames
 {
@@ -20,22 +21,24 @@ class AddPickedNames
     /**
      * Turn the names staff typed into a vehicle or crew picker into ids. A name that matches a vehicle of the mode, or
      * a crew member, of the property (case and outer spaces ignored) is reused and turned back on when it is off.
-     * Any other name is added with the name only: a vehicle with no registration and no seats, a crew member with no
-     * phone who is own staff. Runs in the caller's transaction, so a refused run rolls the new rows back.
-     * See docs/24-transportation/05-vehicles-crew.md#add-by-name.
+     * Any other name is added with the name and, when staff typed one, the registration (`$registration`) or phone
+     * (`$phones`, keyed by `key()`, read as a number of the property's country): a vehicle with no seats, a crew member
+     * who is own staff. The registration and phones only go on new rows; a listed row keeps its own. Runs in the caller's
+     * transaction, so a refused run rolls the new rows back. See docs/24-transportation/05-vehicles-crew.md#add-by-name.
      *
      * @param  list<string>  $crewNames
+     * @param  array<string, string>  $phones
      * @return array{vehicleId: ?int, crewIds: array<string, int>} the crew ids keyed by `AddPickedNames::key()`
      */
-    public function __invoke(User $actor, Property $property, TransportMode $mode, ?string $vehicleName, array $crewNames): array
+    public function __invoke(User $actor, Property $property, TransportMode $mode, ?string $vehicleName, array $crewNames, ?string $registration = null, array $phones = []): array
     {
-        return DB::transaction(function () use ($actor, $property, $mode, $vehicleName, $crewNames): array {
-            $vehicleId = self::key($vehicleName) === '' ? null : $this->vehicle($actor, $property, $mode, trim((string) $vehicleName))->id;
+        return DB::transaction(function () use ($actor, $property, $mode, $vehicleName, $crewNames, $registration, $phones): array {
+            $vehicleId = self::key($vehicleName) === '' ? null : $this->vehicle($actor, $property, $mode, trim((string) $vehicleName), self::filledOrNull($registration))->id;
             $crewIds = [];
 
             foreach ($crewNames as $name) {
                 if (self::key($name) !== '' && ! isset($crewIds[self::key($name)])) {
-                    $crewIds[self::key($name)] = $this->crewMember($actor, $property, trim($name))->id;
+                    $crewIds[self::key($name)] = $this->crewMember($actor, $property, trim($name), self::phone($property, $phones[self::key($name)] ?? null))->id;
                 }
             }
 
@@ -49,7 +52,20 @@ class AddPickedNames
         return mb_strtolower(trim((string) $name));
     }
 
-    private function vehicle(User $actor, Property $property, TransportMode $mode, string $name): TransportVehicle
+    private static function filledOrNull(?string $value): ?string
+    {
+        return trim((string) $value) === '' ? null : trim((string) $value);
+    }
+
+    /** The phone in E.164; a number typed without a country code is read as one of the property's country. */
+    private static function phone(Property $property, ?string $phone): ?string
+    {
+        $phone = self::filledOrNull($phone);
+
+        return $phone === null ? null : (new PhoneNumber($phone, $property->country_code ?? 'MY'))->formatE164();
+    }
+
+    private function vehicle(User $actor, Property $property, TransportMode $mode, string $name, ?string $registration): TransportVehicle
     {
         $find = fn (): ?TransportVehicle => TransportVehicle::query()
             ->ofMode($mode)
@@ -61,7 +77,7 @@ class AddPickedNames
 
         if ($vehicle === null) {
             try {
-                return ($this->saveVehicle)($actor, $property, ['mode' => $mode->value, 'name' => $name, 'registration' => null, 'seats' => null, 'active' => true]);
+                return ($this->saveVehicle)($actor, $property, ['mode' => $mode->value, 'name' => $name, 'registration' => $registration, 'seats' => null, 'active' => true]);
             } catch (UniqueConstraintViolationException) {
                 // Someone added the same name a moment ago: use theirs.
                 $vehicle = $find() ?? throw new \LogicException('The vehicle name is taken but not found.');
@@ -75,7 +91,7 @@ class AddPickedNames
         return $vehicle;
     }
 
-    private function crewMember(User $actor, Property $property, string $name): TransportCrewMember
+    private function crewMember(User $actor, Property $property, string $name, ?string $phone): TransportCrewMember
     {
         $find = fn (): ?TransportCrewMember => TransportCrewMember::query()
             ->where('property_id', $property->id)
@@ -86,7 +102,7 @@ class AddPickedNames
 
         if ($crewMember === null) {
             try {
-                return ($this->saveCrewMember)($actor, $property, ['name' => $name, 'phone' => null, 'works_for' => null, 'active' => true]);
+                return ($this->saveCrewMember)($actor, $property, ['name' => $name, 'phone' => $phone, 'works_for' => null, 'active' => true]);
             } catch (UniqueConstraintViolationException) {
                 $crewMember = $find() ?? throw new \LogicException('The crew name is taken but not found.');
             }

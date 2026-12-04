@@ -91,11 +91,13 @@ test('a van and driver typed by name are added with the job, and a refused job a
     $code = $fixture['property']->code;
     $this->actingAs($fixture['owner']);
 
-    $this->post(route('transfers.jobs.store', $code), vanJobBody($fixture, ['transfer_vehicle_id' => null, 'transfer_driver_id' => null, 'transfer_vehicle_name' => 'Van rent Ali', 'transfer_driver_name' => 'ali']))
+    $this->post(route('transfers.jobs.store', $code), vanJobBody($fixture, ['transfer_vehicle_id' => null, 'transfer_driver_id' => null, 'transfer_vehicle_name' => 'Van rent Ali', 'transfer_driver_name' => 'ali', 'transfer_vehicle_registration' => 'SAB 1234 A', 'transfer_driver_phone' => '0198765432']))
         ->assertSessionHasNoErrors();
 
     $job = TransportRun::query()->sole();
     expect($job->vehicle->name)->toBe('Van rent Ali')
+        ->and($job->vehicle->registration)->toBe('SAB 1234 A')
+        ->and($fixture['driver']->fresh()->phone)->toBeNull()
         ->and($job->vehicle->mode)->toBe(TransportMode::Road)
         ->and(vanJobDriver($job))->toBe($fixture['driver']->id);
 

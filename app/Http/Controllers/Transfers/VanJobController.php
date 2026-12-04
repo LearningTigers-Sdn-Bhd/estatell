@@ -26,7 +26,7 @@ class VanJobController extends Controller
     public function store(SaveVanJobRequest $request, Property $property, SaveVanJob $saveJob, TransferRefusals $refusals): RedirectResponse
     {
         return $this->respond(
-            $saveJob($request->user(), $property, $request->jobDate(), $request->jobType(), (string) $request->validated('leaves_at'), $request->validated('note'), $request->vehicleId(), $request->driverId(), $request->validated('transfer_vehicle_name'), $request->validated('transfer_driver_name')),
+            $saveJob($request->user(), $property, $request->jobDate(), $request->jobType(), (string) $request->validated('leaves_at'), $request->validated('note'), $request->vehicleId(), $request->driverId(), $request->validated('transfer_vehicle_name'), $request->validated('transfer_driver_name'), $request->validated('transfer_vehicle_registration'), $request->validated('transfer_driver_phone')),
             __('Van job added.'),
             $refusals,
         );
@@ -37,7 +37,7 @@ class VanJobController extends Controller
         $this->ensureJob($property, $run);
 
         return $this->respond(
-            $saveJob($request->user(), $property, $request->jobDate(), $request->jobType(), (string) $request->validated('leaves_at'), $request->validated('note'), $request->vehicleId(), $request->driverId(), $request->validated('transfer_vehicle_name'), $request->validated('transfer_driver_name'), $run),
+            $saveJob($request->user(), $property, $request->jobDate(), $request->jobType(), (string) $request->validated('leaves_at'), $request->validated('note'), $request->vehicleId(), $request->driverId(), $request->validated('transfer_vehicle_name'), $request->validated('transfer_driver_name'), $request->validated('transfer_vehicle_registration'), $request->validated('transfer_driver_phone'), $run),
             __('Van job saved.'),
             $refusals,
         );

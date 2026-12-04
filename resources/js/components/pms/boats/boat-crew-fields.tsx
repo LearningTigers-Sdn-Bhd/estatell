@@ -1,5 +1,7 @@
+import { PhoneInput } from '@/components/pms/phone-input';
 import {
     MultiTransportPicker,
+    PickRow,
     TransportPicker,
 } from '@/components/pms/transport-picker';
 import {
@@ -17,10 +19,11 @@ import {
 } from '@/lib/transport-picks';
 import type { TransportPick, TransportPickOption } from '@/lib/transport-picks';
 
-/** The boat, the person in charge and the assistants of a sailing or job, as picks. */
+/** The boat, the person in charge and the assistants of a sailing or job, as picks, and the phone of a new person in charge. */
 export type BoatCrewPicks = {
     boat: TransportPick | null;
     in_charge: TransportPick | null;
+    in_charge_phone: string;
     assistants: TransportPick[];
 };
 
@@ -57,6 +60,7 @@ export function boatCrewPicks(
     return {
         boat: pickOf(boatId, boats),
         in_charge: pickOf(inChargeId, crew),
+        in_charge_phone: '',
         assistants: assistantIds.flatMap((id) => {
             const pick = pickOf(id, crew);
 
@@ -65,8 +69,14 @@ export function boatCrewPicks(
     };
 }
 
-/** What the picks send: ids for listed rows, names for typed ones (`boat_name`, `in_charge_name`, `assistant_names`). */
-export function boatCrewRequest(picks: BoatCrewPicks) {
+/**
+ * What the picks send: ids for listed rows, names for typed ones (`boat_name`, `in_charge_name`, `assistant_names`),
+ * and the phone only for a new person in charge.
+ */
+export function boatCrewRequest(
+    picks: BoatCrewPicks,
+    crew: TransportPickOption[],
+) {
     const boat = pickFields(picks.boat);
     const person = pickFields(picks.in_charge);
     const assistants = picksFields(picks.assistants);
@@ -76,6 +86,11 @@ export function boatCrewRequest(picks: BoatCrewPicks) {
         boat_name: boat.name,
         in_charge_id: person.id,
         in_charge_name: person.name,
+        in_charge_phone:
+            picks.in_charge !== null &&
+            pickStatus(picks.in_charge, crew) === 'new'
+                ? picks.in_charge_phone
+                : null,
         assistant_ids: assistants.ids,
         assistant_names: assistants.names,
     };
@@ -112,6 +127,8 @@ export function BoatCrewFields({
     const assistantsError = errors.assistant_ids ?? errors.assistant_names;
     const isNewBoat =
         value.boat !== null && pickStatus(value.boat, boats) === 'new';
+    const isNewInCharge =
+        value.in_charge !== null && pickStatus(value.in_charge, crew) === 'new';
 
     return (
         <>
@@ -135,32 +152,57 @@ export function BoatCrewFields({
                 )}
                 <FieldError>{boatError}</FieldError>
             </Field>
-            <Field data-invalid={!!inChargeError}>
-                <FieldLabel htmlFor={`${idPrefix}-in-charge`}>
-                    In charge
-                </FieldLabel>
-                <TransportPicker
-                    id={`${idPrefix}-in-charge`}
-                    name="in_charge"
-                    options={crew}
-                    hidden={hiddenCrew}
-                    placeholder="Nobody. Type to add someone."
-                    value={value.in_charge}
-                    onValueChange={(person) =>
-                        onChange({
-                            ...value,
-                            in_charge: person,
-                            assistants: value.assistants.filter(
-                                (pick) =>
-                                    person === null ||
-                                    nameKey(pick.name) !== nameKey(person.name),
-                            ),
-                        })
-                    }
-                    invalid={!!inChargeError}
-                />
-                <FieldError>{inChargeError}</FieldError>
-            </Field>
+            <PickRow
+                detail={
+                    isNewInCharge && (
+                        <Field data-invalid={!!errors.in_charge_phone}>
+                            <FieldLabel htmlFor={`${idPrefix}-in-charge-phone`}>
+                                Phone (optional)
+                            </FieldLabel>
+                            <PhoneInput
+                                id={`${idPrefix}-in-charge-phone`}
+                                value={value.in_charge_phone}
+                                onChange={(phone) =>
+                                    onChange({
+                                        ...value,
+                                        in_charge_phone: phone,
+                                    })
+                                }
+                                invalid={!!errors.in_charge_phone}
+                            />
+                            <FieldError>{errors.in_charge_phone}</FieldError>
+                        </Field>
+                    )
+                }
+            >
+                <Field data-invalid={!!inChargeError}>
+                    <FieldLabel htmlFor={`${idPrefix}-in-charge`}>
+                        In charge
+                    </FieldLabel>
+                    <TransportPicker
+                        id={`${idPrefix}-in-charge`}
+                        name="in_charge"
+                        options={crew}
+                        hidden={hiddenCrew}
+                        placeholder="Nobody. Type to add someone."
+                        value={value.in_charge}
+                        onValueChange={(person) =>
+                            onChange({
+                                ...value,
+                                in_charge: person,
+                                assistants: value.assistants.filter(
+                                    (pick) =>
+                                        person === null ||
+                                        nameKey(pick.name) !==
+                                            nameKey(person.name),
+                                ),
+                            })
+                        }
+                        invalid={!!inChargeError}
+                    />
+                    <FieldError>{inChargeError}</FieldError>
+                </Field>
+            </PickRow>
             <Field data-invalid={!!assistantsError}>
                 <FieldLabel htmlFor={`${idPrefix}-assistants`}>
                     Assistants

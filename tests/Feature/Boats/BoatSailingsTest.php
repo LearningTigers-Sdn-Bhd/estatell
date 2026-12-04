@@ -424,6 +424,7 @@ test('a boat and crew typed by name are added or reused when the sailing saves, 
         'date' => '2026-10-20',
         'boat_name' => 'Pump boat Kassim',
         'in_charge_name' => 'Kassim',
+        'in_charge_phone' => '019 876 5432',
         'assistant_names' => ['din', 'Ah Hock'],
         'assistant_ids' => [],
     ])->assertSessionHasNoErrors();
@@ -435,6 +436,7 @@ test('a boat and crew typed by name are added or reused when the sailing saves, 
     expect([$boat->mode, $boat->seats])->toBe([TransportMode::Boat, null])
         ->and($sailing->vehicle_id)->toBe($boat->id)
         ->and($crew)->toBe(['Ah Hock' => false, 'Din' => false, 'Kassim' => true])
+        ->and(TransportCrewMember::query()->where('name', 'Kassim')->value('phone'))->toBe('+60198765432')
         ->and(TransportCrewMember::query()->count())->toBe(4);
 
     $this->put(route('boats.sailings.save', $code), ['boat_departure_id' => $setup['departure']->id, 'date' => '2026-10-09', 'boat_name' => 'Late boat', 'in_charge_name' => 'Late skipper', 'assistant_ids' => []])

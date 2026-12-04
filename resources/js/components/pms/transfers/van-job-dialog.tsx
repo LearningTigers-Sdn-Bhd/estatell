@@ -2,7 +2,8 @@ import { useForm } from '@inertiajs/react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
-import { TransportPicker } from '@/components/pms/transport-picker';
+import { PhoneInput } from '@/components/pms/phone-input';
+import { PickRow, TransportPicker } from '@/components/pms/transport-picker';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
     Field,
@@ -56,6 +57,8 @@ function VanJobForm({
         leaves_at: string;
         vehicle: TransportPick | null;
         driver: TransportPick | null;
+        vehicle_registration: string;
+        driver_phone: string;
         note: string;
     }>({
         date,
@@ -63,6 +66,8 @@ function VanJobForm({
         leaves_at: job?.leavesAt ?? '',
         vehicle: pickOf(job?.vehicleId ?? null, vehicles),
         driver: pickOf(job?.driverId ?? null, drivers),
+        vehicle_registration: '',
+        driver_phone: '',
         note: job?.note ?? '',
     });
     // The server names the fields it sends (`transfer_vehicle_id`, …), not the picks.
@@ -74,6 +79,9 @@ function VanJobForm({
     const isNewVehicle =
         form.data.vehicle !== null &&
         pickStatus(form.data.vehicle, vehicles) === 'new';
+    const isNewDriver =
+        form.data.driver !== null &&
+        pickStatus(form.data.driver, drivers) === 'new';
 
     const submit = () => {
         form.transform((data) => {
@@ -88,6 +96,11 @@ function VanJobForm({
                 transfer_vehicle_name: vehicle.name,
                 transfer_driver_id: driver.id,
                 transfer_driver_name: driver.name,
+                // Only a new van or driver takes the plate or phone.
+                transfer_vehicle_registration: isNewVehicle
+                    ? data.vehicle_registration
+                    : null,
+                transfer_driver_phone: isNewDriver ? data.driver_phone : null,
                 note: data.note,
             };
         });
@@ -107,7 +120,7 @@ function VanJobForm({
     return (
         <FormOverlay
             variant="dialog"
-            size="sm"
+            size="md"
             open={open}
             onOpenChange={onOpenChange}
             title={
@@ -149,38 +162,97 @@ function VanJobForm({
                 />
                 <FieldError>{form.errors.leaves_at}</FieldError>
             </Field>
-            <Field data-invalid={!!vehicleError}>
-                <FieldLabel htmlFor="van-job-vehicle">Vehicle</FieldLabel>
-                <TransportPicker
-                    id="van-job-vehicle"
-                    name="vehicle"
-                    options={vehicles}
-                    placeholder="Not set. Type to add a van."
-                    value={form.data.vehicle}
-                    onValueChange={(value) => form.setData('vehicle', value)}
-                    invalid={!!vehicleError}
-                />
-                {isNewVehicle && (
-                    <FieldDescription>
-                        New vans have no seat limit. Add seats in Settings ›
-                        Transportation.
-                    </FieldDescription>
-                )}
-                <FieldError>{vehicleError}</FieldError>
-            </Field>
-            <Field data-invalid={!!driverError}>
-                <FieldLabel htmlFor="van-job-driver">Driver</FieldLabel>
-                <TransportPicker
-                    id="van-job-driver"
-                    name="driver"
-                    options={drivers}
-                    placeholder="Not set. Type to add a driver."
-                    value={form.data.driver}
-                    onValueChange={(value) => form.setData('driver', value)}
-                    invalid={!!driverError}
-                />
-                <FieldError>{driverError}</FieldError>
-            </Field>
+            <PickRow
+                detail={
+                    isNewVehicle && (
+                        <Field
+                            data-invalid={
+                                !!errors.transfer_vehicle_registration
+                            }
+                        >
+                            <FieldLabel htmlFor="van-job-plate">
+                                Plate (optional)
+                            </FieldLabel>
+                            <Input
+                                id="van-job-plate"
+                                maxLength={30}
+                                placeholder="e.g. SAB 1234 A"
+                                value={form.data.vehicle_registration}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'vehicle_registration',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={
+                                    !!errors.transfer_vehicle_registration
+                                }
+                            />
+                            <FieldError>
+                                {errors.transfer_vehicle_registration}
+                            </FieldError>
+                        </Field>
+                    )
+                }
+            >
+                <Field data-invalid={!!vehicleError}>
+                    <FieldLabel htmlFor="van-job-vehicle">Vehicle</FieldLabel>
+                    <TransportPicker
+                        id="van-job-vehicle"
+                        name="vehicle"
+                        options={vehicles}
+                        placeholder="Not set. Type to add a van."
+                        value={form.data.vehicle}
+                        onValueChange={(value) =>
+                            form.setData('vehicle', value)
+                        }
+                        invalid={!!vehicleError}
+                    />
+                    {isNewVehicle && (
+                        <FieldDescription>
+                            New vans have no seat limit. Add seats in Settings ›
+                            Transportation.
+                        </FieldDescription>
+                    )}
+                    <FieldError>{vehicleError}</FieldError>
+                </Field>
+            </PickRow>
+            <PickRow
+                detail={
+                    isNewDriver && (
+                        <Field data-invalid={!!errors.transfer_driver_phone}>
+                            <FieldLabel htmlFor="van-job-phone">
+                                Phone (optional)
+                            </FieldLabel>
+                            <PhoneInput
+                                id="van-job-phone"
+                                value={form.data.driver_phone}
+                                onChange={(value) =>
+                                    form.setData('driver_phone', value)
+                                }
+                                invalid={!!errors.transfer_driver_phone}
+                            />
+                            <FieldError>
+                                {errors.transfer_driver_phone}
+                            </FieldError>
+                        </Field>
+                    )
+                }
+            >
+                <Field data-invalid={!!driverError}>
+                    <FieldLabel htmlFor="van-job-driver">Driver</FieldLabel>
+                    <TransportPicker
+                        id="van-job-driver"
+                        name="driver"
+                        options={drivers}
+                        placeholder="Not set. Type to add a driver."
+                        value={form.data.driver}
+                        onValueChange={(value) => form.setData('driver', value)}
+                        invalid={!!driverError}
+                    />
+                    <FieldError>{driverError}</FieldError>
+                </Field>
+            </PickRow>
             <Field data-invalid={!!form.errors.note}>
                 <FieldLabel htmlFor="van-job-note">
                     {form.data.job_type === 'other'

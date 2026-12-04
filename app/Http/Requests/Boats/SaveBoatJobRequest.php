@@ -4,10 +4,12 @@ namespace App\Http\Requests\Boats;
 
 use App\Data\Boats\SailingData;
 use App\Enums\RunJobType;
+use App\Models\Property;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Propaganistas\LaravelPhone\Rules\Phone;
 
 /**
  * Add or change a boat job on the Boat Trips board. The note is required for Other. Whether the job belongs to the
@@ -40,6 +42,9 @@ class SaveBoatJobRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var Property $property */
+        $property = $this->route('property');
+
         return [
             'date' => ['required', 'date_format:Y-m-d'],
             'job_type' => ['required', Rule::enum(RunJobType::class)],
@@ -50,6 +55,7 @@ class SaveBoatJobRequest extends FormRequest
             'assistant_ids.*' => ['integer'],
             'boat_name' => ['nullable', 'string', 'max:60', 'prohibits:boat_id'],
             'in_charge_name' => ['nullable', 'string', 'max:60', 'prohibits:in_charge_id'],
+            'in_charge_phone' => ['nullable', 'string', 'max:30', (new Phone)->country($property->country_code ?? 'MY')->international()],
             'assistant_names' => ['array', 'max:20'],
             'assistant_names.*' => ['string', 'max:60'],
             'note' => ['nullable', 'string', 'max:500', Rule::requiredIf($this->input('job_type') === RunJobType::Other->value)],
@@ -82,6 +88,7 @@ class SaveBoatJobRequest extends FormRequest
             assistantIds: array_values(array_map(intval(...), $this->validated('assistant_ids'))),
             boatName: $this->validated('boat_name'),
             inChargeName: $this->validated('in_charge_name'),
+            inChargePhone: $this->validated('in_charge_phone'),
             assistantNames: array_values($this->validated('assistant_names', [])),
         );
     }

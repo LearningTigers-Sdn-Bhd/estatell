@@ -42,14 +42,16 @@ Staff with `reservations.manage` tick legs and press **Put on a van** (or the bu
 ```
 Put on a van                                   ×
 1 transfer · 2 pax
- Vehicle   [Van rent Ali  New            ▾]
-           New vans have no seat limit. Add seats in Settings › Transportation.
- Driver    [Ali  New                     ▾]
+ Vehicle                          Plate (optional)
+ [Van rent Ali  New        ▾]     [SAB 1234 A    ]
+ New vans have no seat limit. Add seats in Settings › Transportation.
+ Driver                           Phone (optional)
+ [Ahmad  New               ▾]     [012-345 6789  ]
  Pick-up time (optional)  [--:--]
                           [Cancel] [Put on van]
 ```
 
-- Vehicle and Driver are type-or-create pickers ([Add by name](05-vehicles-crew.md#add-by-name)), so a part-timer or a rented van can be typed in. The new row is added when the Dialog saves.
+- Vehicle and Driver are type-or-create pickers ([Add by name](05-vehicles-crew.md#add-by-name)), so a part-timer or a rented van can be typed in. A new one gets a **Plate** or **Phone** column beside it. The new row is added when the Dialog saves. The Dialog is `FormOverlay`, `md`.
 - When the picked van has a job during the run, the Dialog warns "Van 1 is on a job at 08:00 (Diesel)." It does not refuse ([Van jobs](#van-jobs)).
 
 - `AssignTransferRun` runs `AssignTransfer` on each, so the same availability checks apply. A new time keeps the charge and logs `reservation.transfer_time_changed` ("Transfer in pick-up time 09:40 → 10:00."). One refusal rolls every change back. An id of another property is refused as `transfer_not_found`.
@@ -66,7 +68,7 @@ A van and driver going out without guests, such as for fuel, supplies or staff (
      14:00   Supplies   Van 1 · Din          Groceries, 2 gas tanks   ✓ Done [Undo]
 ```
 
-- **+ Add job** (`reservations.manage`, not on past dates; beside Tomorrow) opens a Dialog (`FormOverlay`, `sm`, `VanJobDialog`): Job, Leaves, Vehicle, Driver, Note. There is no Type choice: vans have no extra trips ([Van runs](07-runs.md#van-runs)). Vehicle and Driver are type-or-create pickers. It calls `SaveVanJob`.
+- **+ Add job** (`reservations.manage`, not on past dates; beside Tomorrow) opens a Dialog (`FormOverlay`, `md`, `VanJobDialog`): Job, Leaves, Vehicle, Driver, Note. There is no Type choice: vans have no extra trips ([Van runs](07-runs.md#van-runs)). Vehicle and Driver are type-or-create pickers, with a **Plate** or **Phone** column for a new one. It calls `SaveVanJob`.
 - **Van jobs group** on the List tab: after the van runs and before No van yet, shown only when the date has a job (`RunJobsSection`, shared with Boat jobs). Columns: Leaves, Job, Van and driver ("Van 1 · Din", or "No van or driver set"), Note, Done. No tick box for the bulk bar. A date with jobs and no transfers shows the group in place of the empty state.
 - The page gets `jobs` (`VanJobData`, from `TransferRunSheet::jobs()`) and `jobTypes`. A deleted driver is never offered in the pickers, not even to turn back on.
 - **Done** works like the boat job tick: **Mark done** opens an AlertDialog ("Mark the 08:00 Diesel job as done?"), then saves (`SetVanJobDone`). It works on past dates too.

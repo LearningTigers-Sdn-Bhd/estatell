@@ -93,7 +93,7 @@ function BoatSailingForm({
             boat_departure_id: data.boat_departure_id,
             boat_sailing_id: data.boat_sailing_id,
             date: data.date,
-            ...boatCrewRequest(data),
+            ...boatCrewRequest(data, crewOptions),
         }));
 
         if (isAdd) {
@@ -106,7 +106,7 @@ function BoatSailingForm({
     return (
         <FormOverlay
             variant="dialog"
-            size="sm"
+            size="md"
             open={open}
             onOpenChange={onOpenChange}
             title={`${isAdd ? 'Add boat' : 'Change boat and crew'} · ${group.title} · ${dateLabel}`}

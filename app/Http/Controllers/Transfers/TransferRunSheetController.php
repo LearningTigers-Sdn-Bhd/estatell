@@ -29,6 +29,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Propaganistas\LaravelPhone\Rules\Phone;
 
 /**
  * Front desk › Transfers: the run sheet of one date (List and Vans board tabs), van runs, and each transfer's Arrived or
@@ -78,7 +79,7 @@ class TransferRunSheetController extends Controller
 
     /**
      * Put the picked transfers on one van run (Put on a van on the Transfers page). A van or driver typed into the picker
-     * comes as a name (`transfer_vehicle_name`, `transfer_driver_name`). See docs/24-transportation/09-transfers-page.md#put-on-a-van.
+     * comes as a name (`transfer_vehicle_name`, `transfer_driver_name`), with an optional plate or phone for a new one. See docs/24-transportation/09-transfers-page.md#put-on-a-van.
      */
     public function assignRun(Request $request, Property $property, AssignTransferRun $assignRun, TransferRefusals $refusals): RedirectResponse
     {
@@ -89,6 +90,8 @@ class TransferRunSheetController extends Controller
             'transfer_driver_id' => ['nullable', 'integer'],
             'transfer_vehicle_name' => ['nullable', 'string', 'max:60', 'prohibits:transfer_vehicle_id'],
             'transfer_driver_name' => ['nullable', 'string', 'max:60', 'prohibits:transfer_driver_id'],
+            'transfer_vehicle_registration' => ['nullable', 'string', 'max:30'],
+            'transfer_driver_phone' => ['nullable', 'string', 'max:30', (new Phone)->country($property->country_code ?? 'MY')->international()],
             'pickup_time' => ['nullable', 'date_format:H:i'],
         ]);
         $vehicleName = filled($validated['transfer_vehicle_name'] ?? null) ? trim($validated['transfer_vehicle_name']) : null;
@@ -103,6 +106,8 @@ class TransferRunSheetController extends Controller
             $validated['pickup_time'] ?? null,
             $vehicleName,
             $driverName,
+            $validated['transfer_vehicle_registration'] ?? null,
+            $validated['transfer_driver_phone'] ?? null,
         );
 
         $removed = ! isset($validated['transfer_vehicle_id']) && ! isset($validated['transfer_driver_id']) && $vehicleName === null && $driverName === null;

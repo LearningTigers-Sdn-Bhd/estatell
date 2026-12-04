@@ -360,6 +360,7 @@ pickupPoint: string | null,
 boatName: string | null,
 inChargeName: string | null,
 assistantNames: string[],
+inChargePhone: string | null,
 };
 export type UnitBoatTripData = {
 direction: App.Enums.TransportDirection,

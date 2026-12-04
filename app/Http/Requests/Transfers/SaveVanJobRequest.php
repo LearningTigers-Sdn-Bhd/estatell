@@ -3,10 +3,12 @@
 namespace App\Http\Requests\Transfers;
 
 use App\Enums\RunJobType;
+use App\Models\Property;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Propaganistas\LaravelPhone\Rules\Phone;
 
 /**
  * Add or change a van job on the Transfers page. The note is required for Other. A van or driver typed into a picker
@@ -37,6 +39,9 @@ class SaveVanJobRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var Property $property */
+        $property = $this->route('property');
+
         return [
             'date' => ['required', 'date_format:Y-m-d'],
             'job_type' => ['required', Rule::enum(RunJobType::class)],
@@ -45,6 +50,8 @@ class SaveVanJobRequest extends FormRequest
             'transfer_driver_id' => ['nullable', 'integer'],
             'transfer_vehicle_name' => ['nullable', 'string', 'max:60', 'prohibits:transfer_vehicle_id'],
             'transfer_driver_name' => ['nullable', 'string', 'max:60', 'prohibits:transfer_driver_id'],
+            'transfer_vehicle_registration' => ['nullable', 'string', 'max:30'],
+            'transfer_driver_phone' => ['nullable', 'string', 'max:30', (new Phone)->country($property->country_code ?? 'MY')->international()],
             'note' => ['nullable', 'string', 'max:500', Rule::requiredIf($this->input('job_type') === RunJobType::Other->value)],
         ];
     }

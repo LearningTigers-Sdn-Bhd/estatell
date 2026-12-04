@@ -1,5 +1,6 @@
 import { PlusIcon, PowerIcon } from 'lucide-react';
 import { Fragment, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import {
     Combobox,
@@ -236,5 +237,28 @@ function PickerMenu({
                 )}
             </ComboboxList>
         </ComboboxContent>
+    );
+}
+
+/**
+ * A picker Field with, while the pick is a new name, a second column for its detail: Plate for a van, Phone for a
+ * person. Without `detail` the picker keeps the full width. See docs/24-transportation/05-vehicles-crew.md#add-by-name.
+ */
+export function PickRow({
+    children,
+    detail,
+}: {
+    children: ReactNode;
+    detail?: ReactNode;
+}) {
+    if (!detail) {
+        return children;
+    }
+
+    return (
+        <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            {children}
+            {detail}
+        </div>
     );
 }

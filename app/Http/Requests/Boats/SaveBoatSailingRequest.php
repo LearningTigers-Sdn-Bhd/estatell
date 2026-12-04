@@ -4,10 +4,12 @@ namespace App\Http\Requests\Boats;
 
 use App\Data\Boats\SailingData;
 use App\Enums\TransportDirection;
+use App\Models\Property;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Propaganistas\LaravelPhone\Rules\Phone;
 
 /**
  * Change the boat, crew or time of a sailing, add a boat to a departure, or add an extra trip (a `direction` and no departure),
@@ -42,6 +44,9 @@ class SaveBoatSailingRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var Property $property */
+        $property = $this->route('property');
+
         return [
             'boat_departure_id' => ['nullable', 'integer', 'required_without:direction'],
             'direction' => ['nullable', Rule::enum(TransportDirection::class)],
@@ -57,6 +62,7 @@ class SaveBoatSailingRequest extends FormRequest
             'assistant_ids.*' => ['integer'],
             'boat_name' => ['nullable', 'string', 'max:60', 'prohibits:boat_id'],
             'in_charge_name' => ['nullable', 'string', 'max:60', 'prohibits:in_charge_id'],
+            'in_charge_phone' => ['nullable', 'string', 'max:30', (new Phone)->country($property->country_code ?? 'MY')->international()],
             'assistant_names' => ['array', 'max:20'],
             'assistant_names.*' => ['string', 'max:60'],
         ];
@@ -80,6 +86,7 @@ class SaveBoatSailingRequest extends FormRequest
             pickupPoint: $this->validated('pickup_point'),
             boatName: $this->validated('boat_name'),
             inChargeName: $this->validated('in_charge_name'),
+            inChargePhone: $this->validated('in_charge_phone'),
             assistantNames: array_values($this->validated('assistant_names', [])),
         );
     }
