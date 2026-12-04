@@ -4,7 +4,7 @@
 
 ```
 Transfers                                    [Columns]  [Export Transfer Manifest ▾]
-[◀] Mon 24 Nov [▶]  [Today] [Tomorrow]
+[◀] Mon 24 Nov [▶]  [Today] [Tomorrow]                                   [+ Add job]
  ☰ List   🚐 Vans board
  ──────
 ```
@@ -29,7 +29,7 @@ Transfers                                    [Columns]  [Export Transfer Manifes
             ┌ 2 selected  5 pax   [Put on a van]  [Mark arrived]  [Export ▾]  ✕ ┐
 ```
 
-- **Groups.** One group per stored [van run](07-runs.md#van-runs) (`runId`), in pick-up order, then **No van yet** (legs on no run, or on a run with a driver but no vehicle). The run header: the direction, the pick-up and end time, the route; then the van, "Driver: …" or "No driver set", and "Overlaps another run of this van" in the warning tone. The seats badge reads "7 / 10 seats" (only pax when the van has no seats), in the warning tone over the seats. No van yet has a **Trip** column on two lines (the direction, then the pick-up time) and shows only when it has rows.
+- **Groups.** One group per stored [van run](07-runs.md#van-runs) (`runId`), in pick-up order, then **Van jobs** ([Van jobs](#van-jobs)), then **No van yet** (legs on no run, or on a run with a driver but no vehicle). The run header: the direction, the pick-up and end time, the route; then the van, "Driver: …" or "No driver set", and "Overlaps another run of this van" in the warning tone. The seats badge reads "7 / 10 seats" (only pax when the van has no seats), in the warning tone over the seats. No van yet has a **Trip** column on two lines (the direction, then the pick-up time) and shows only when it has rows.
 - **Columns:** Room (number or bed of the night the direction needs, else the room type), Lead guest (primary guest, else first guest, else booker; empty without `guests.view`), Booking (opens the reservation's Transport tab), Pax as adult and child icons, Flight, Bags, Type, Note, and the tick.
 - **Run ⋯ menu** (`reservations.manage`): **Change van and driver** and **Change time** open the van run Dialog filled with the run. **Remove from van** asks first ("Remove 2 transfers from Van 1?") and sends the run's legs to `transfers.run` with no vehicle and driver ("2 transfers removed from the van.").
 - **Bulk bar** (`reservations.manage`): the count and pax, **Put on a van**, **Mark arrived** (Mark left when every picked row is Out; `transfers.tick`), and **Export** of the picked rows.
@@ -39,8 +39,38 @@ Transfers                                    [Columns]  [Export Transfer Manifes
 
 Staff with `reservations.manage` tick legs and press **Put on a van** (or the button on a No van yet row). The Dialog sets one **Vehicle**, one **Driver** and, optionally, one **Pick-up time** for all of them, and warns "11 pax on 10 seats" before saving.
 
+```
+Put on a van                                   ×
+1 transfer · 2 pax
+ Vehicle   [Van rent Ali  New            ▾]
+           New vans have no seat limit. Add seats in Settings › Transportation.
+ Driver    [Ali  New                     ▾]
+ Pick-up time (optional)  [--:--]
+                          [Cancel] [Put on van]
+```
+
+- Vehicle and Driver are type-or-create pickers ([Add by name](05-vehicles-crew.md#add-by-name)), so a part-timer or a rented van can be typed in. The new row is added when the Dialog saves.
+- When the picked van has a job at the run's pick-up time, the Dialog warns "Van 1 is on a job at 08:00 (Diesel)." It does not refuse.
+
 - `AssignTransferRun` runs `AssignTransfer` on each, so the same availability checks apply. A new time keeps the charge and logs `reservation.transfer_time_changed` ("Transfer in pick-up time 09:40 → 10:00."). One refusal rolls every change back. An id of another property is refused as `transfer_not_found`.
 - The leg then sits on the run of its date, direction, time, vehicle and driver ([Van runs](07-runs.md#van-runs)).
+
+## Van jobs
+
+A van and driver going out without guests, such as for fuel, supplies or staff ([Jobs](07-runs.md#jobs)).
+
+```
+    Van jobs                                                           2 jobs
+     Leaves  Job        Van and driver       Note                     Done
+     08:00   Diesel     Van 1 · Din          Shell Semporna           [Mark done]
+     14:00   Supplies   Van 1 · Din          Groceries, 2 gas tanks   ✓ Done [Undo]
+```
+
+- **+ Add job** (`reservations.manage`, not on past dates) opens a Dialog (`FormOverlay`, `sm`): Job, Leaves, Vehicle, Driver, Note. There is no Type choice: vans have no extra trips ([Van runs](07-runs.md#van-runs)). Vehicle and Driver are type-or-create pickers. It calls `SaveVanJob`.
+- **Van jobs group** on the List tab: after the van runs and before No van yet, shown only when the date has a job. Columns: Leaves, Job, Van and driver, Note, Done. No tick box for the bulk bar.
+- **Done** works like the boat job tick: **Mark done** opens an AlertDialog ("Mark the 08:00 Diesel job as done?"), then saves (`SetVanJobDone`). It works on past dates too.
+- The row ⋯ menu has **Edit** (the same Dialog, filled) and **Delete** (asks first: "Delete the 08:00 Diesel job?"), while the job is not done.
+- **Vans board:** a job shows in its van's card by time, as "08:00 Diesel · Shell Semporna", with Done. A van with only jobs does not read "Free all day". A job and a run of one van at the same minute both show "Overlaps another run of this van".
 
 ## Tick and note
 
@@ -74,6 +104,9 @@ All need the `transfers` middleware.
 | `PUT /p/{code}/transfers/{transfer}/assign`                        | `transfers.assign`                       | `reservations.manage` |
 | `PUT /p/{code}/transfers/tick`                                     | `transfers.tick`                         | `reservations.manage` |
 | `PUT /p/{code}/transfers/{transfer}/tick`, `PUT …/{transfer}/note` | `transfers.set-tick`, `transfers.note`   | `reservations.manage` |
+| `POST /p/{code}/transfers/jobs`, `PUT …/jobs/{run}`                | `transfers.jobs.store`, `.update`        | `reservations.manage` |
+| `DELETE /p/{code}/transfers/jobs/{run}`                            | `transfers.jobs.destroy`                 | `reservations.manage` |
+| `PUT /p/{code}/transfers/jobs/{run}/done`                          | `transfers.jobs.done`                    | `reservations.manage` |
 | `POST /p/{code}/transfers/pdf`, `POST …/transfers/spreadsheet`     | `transfers.pdf`, `transfers.spreadsheet` | `reservations.view`   |
 
-`{transfer}` is a road leg. One of another property is a 404.
+`{transfer}` is a road leg and `{run}` a van job. One of another property, or a `{run}` that is not a road job, is a 404.

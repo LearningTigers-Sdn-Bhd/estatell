@@ -61,21 +61,23 @@ Staff change sailings on the [Boat Trips board](08-boat-trips-board.md) and van 
 
 ## Jobs
 
-A boat job is a run of kind Job: a boat and crew going out without guests.
+A job is a run of kind Job: a vehicle and crew going out without guests, such as for fuel, supplies or staff. Boats and vans both have jobs. A boat job is added on the [Boat Trips board](08-boat-trips-board.md#trip-or-job), a van job on the [Transfers page](09-transfers-page.md#van-jobs).
 
-- Fields: Job type, Leaves, Boat, Crew, Note. The note is required for Other ("Say what the job is.").
+- Fields: Job type, Leaves, Vehicle (Boat or Van), Crew (In charge and Assistants on a boat, Driver on a van), Note. The note is required for Other ("Say what the job is.").
+- Job types: one list for both modes (`RunJobType`): Diesel, Linen, Supplies, Staff, Maintenance, Other.
 - **Done** is a tick on the board. It records who and when (`done_at`, `done_by`), like the leg tick.
 - A job can be changed or deleted while it is not done. A done job can only be un-ticked first.
 - A job is not a guest trip: it has no seats, no fare, no direction and no effect on unit times or meals.
-- **Maintenance** is a trip of one date, such as to the workshop and back. A boat out of use for days is not a job: turn off its Available switch on the [Vehicles](05-vehicles-crew.md#vehicles) tab.
+- A van job is not removed when it has no legs: `runEndsWithLastLeg()` applies to guest runs only.
+- **Maintenance** is a trip of one date, such as to the workshop and back. A vehicle out of use for days is not a job: turn off its Available switch on the [Vehicles](05-vehicles-crew.md#vehicles) tab.
 
 ## Van runs
 
-A van run is a road run: the date, direction, pick-up time (`leaves_at`), vehicle (`vehicle_id`) and driver (in charge in `transport_run_crew`). It has no departure and no fixed time: it exists only for the road legs on it.
+A van run is a road run: the date, direction, pick-up time (`leaves_at`), vehicle (`vehicle_id`) and driver (in charge in `transport_run_crew`). It has no departure and no fixed time: it exists only for the road legs on it. Vans have no extra trips: a guest ride that was not booked is added as a leg on the reservation's Transport tab, so the fare is charged, and then put on a van. A van [job](#jobs) is the only road run with no legs.
 
 - **Placing.** `PlaceTransferOnRun` puts a road leg on the run of its date, direction, pick-up time, vehicle and driver, adding the run when there is none, and removes a run left with no leg (`runEndsWithLastLeg()`). With no vehicle and no driver the leg is on no run ("No van yet").
 - `AssignTransfer` and `AssignTransferRun` call it from the Transfers page ([Put on a van](09-transfers-page.md#put-on-a-van)). `SetTransportLeg` calls it when a road leg on a run changes route or time. `ClearTransportLeg` removes an emptied run. `SyncTransfersToStay` (called by `ChangeUnitDates`, `ProcessEarlyDeparture` and `CheckOutAsDayUse`) moves road legs to the run of their new date.
-- A run's end time is its pick-up plus the longest route time of its legs. Two runs of one van that overlap in time are flagged on the Transfers page; a run with no route time overlaps only a run at the same minute.
+- A run's end time is its pick-up plus the longest route time of its legs. A van job has no end time, so it overlaps only a run at the same minute. Two runs of one van that overlap in time are flagged on the Transfers page, jobs included; a run with no route time overlaps only a run at the same minute.
 
 ## Actions
 
@@ -97,6 +99,9 @@ Boat run Actions are in `app/Actions/Boats/`, van run Actions in `app/Actions/Tr
 | `AssignTransfer`      | Puts one road leg on a van, driver and pick-up time                                                     | `reservation.transfer_assigned`                                          |
 | `AssignTransferRun`   | Runs `AssignTransfer` on several road legs, all or nothing                                              | as `AssignTransfer`; a new time logs `reservation.transfer_time_changed` |
 | `SyncTransfersToStay` | Moves road legs to the run of their new date                                                            | none (the stay change logs)                                              |
+| `SaveVanJob`          | Adds or changes a van job                                                                               | `van_job.saved`                                                          |
+| `DeleteVanJob`        | Deletes a van job that is not done                                                                      | `van_job.deleted`                                                        |
+| `SetVanJobDone`       | Ticks or un-ticks a van job                                                                             | `van_job.done`, `.undone`                                                |
 
 | Refusal              | When                                                                                          |
 | -------------------- | --------------------------------------------------------------------------------------------- |
