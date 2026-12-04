@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 /**
  * @param  array<string, mixed>  $overrides
  * @return array<string, mixed>
@@ -345,14 +347,15 @@ test('routes enforce settings permission and property scoping', function () {
     expect($otherDiscount->refresh()->name)->not->toBe('Staff rate');
 });
 
-test('the settings sidebar lists discounts under billing setup', function () {
+test('the products sidebar lists discounts under Rates', function () {
     $owner = User::factory()->owner()->create();
     PropertySetting::factory()->for($owner->property)->create();
 
     $this->actingAs($owner)
         ->get(route('settings.discounts.index', $owner->property->code))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('navigation.contexts.3.groups.3.label', 'Billing setup')
-            ->where('navigation.contexts.3.groups.3.items.4.title', 'Discounts')
-            ->where('navigation.contexts.3.groups.3.items.4.active', true));
+        ->assertInertia(function (Assert $page) {
+            $page->where('navigation.active', 'products');
+
+            expect(navGroup($page, 'products', 'Rates')['items'][2])->toMatchArray(['title' => 'Discounts', 'active' => true]);
+        });
 });

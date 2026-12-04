@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 /** @return array{0: User, 1: Property} */
 function seededAgeGroupProperty(): array
 {
@@ -58,8 +60,8 @@ test('the page lists this property\'s groups by minimum age and opens under the 
             ->where('ageGroups.1.minAge', 4)
             ->where('ageGroups.1.maxAge', 11)
             ->where('maxAge', 17)
-            ->where('navigation.contexts.3.groups.0.items.0.title', 'Details')
-            ->where('navigation.contexts.3.groups.0.items.0.active', true));
+            ->where('navigation.active', 'settings')
+            ->tap(fn (Assert $page) => expect(navItem($page, 'settings', 'Details')['active'])->toBeTrue()));
 });
 
 test('saving renames and re-ranges groups and keeps their ids', function () {

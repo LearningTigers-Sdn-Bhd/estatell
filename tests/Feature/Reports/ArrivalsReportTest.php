@@ -344,7 +344,6 @@ test('the Reports navigation groups the reports by category and needs reports.vi
                     'label' => 'Audit',
                     'items' => [
                         ['title' => 'Night audit history', 'href' => "/p/{$property->code}/reports/night-audit-history", 'icon' => 'moon', 'external' => false, 'active' => false, 'action' => null, 'badge' => null],
-                        ['title' => 'Activity log', 'href' => "/p/{$property->code}/reports/activity-log", 'icon' => 'activity', 'external' => false, 'active' => false, 'action' => null, 'badge' => null],
                     ],
                 ],
             ],

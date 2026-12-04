@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__.'/../Support/ReportSetup.php';
+require_once __DIR__.'/../Support/NavigationHelpers.php';
 
 use App\Enums\DefaultRoleEnum;
 use App\Enums\SystemTransactionCode;
@@ -183,8 +184,8 @@ test('the sidebar lists Daily report, Rooms on books, Occupancy, History & forec
     [$user, $property] = reportSetup();
 
     $this->actingAs($user)->get(revenueUrl($property))->assertInertia(fn (Assert $page) => $page
-        ->where('navigation.contexts.2.groups', fn ($groups) => collect($groups)->firstWhere('label', 'Revenue') !== null
-            && collect(collect($groups)->firstWhere('label', 'Revenue')['items'])->pluck('title')->all() === ['Daily report', 'Rooms on books', 'Occupancy', 'History & forecast', 'Revenue', 'Tax', 'Non-national guests', 'Booking performance']));
+        ->tap(fn (Assert $page) => expect(collect(navGroup($page, 'reports', 'Revenue')['items'])->pluck('title')->all())
+            ->toBe(['Daily report', 'Rooms on books', 'Occupancy', 'History & forecast', 'Revenue', 'Tax', 'Non-national guests', 'Booking performance'])));
 });
 
 test('migrated lines and the opening balance code are not revenue', function () {

@@ -13,6 +13,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/PrintingSetup.php';
+require_once __DIR__.'/../Support/NavigationHelpers.php';
 
 /**
  * The save payload: today's layout, with the given visibilities and order.
@@ -111,8 +112,8 @@ test('the layout tab sends the title, the blocks in order and the sidebar item',
             ->where('print.font', 'office')
             ->where('sampleDocument.profile.name', $property->name)
             ->where('sampleDocument.currency', 'MYR')
-            ->where('navigation.contexts.3.groups.4.items.3.title', 'Confirmation letter')
-            ->where('navigation.contexts.3.groups.4.items.3.active', true));
+            ->where('navigation.active', 'settings')
+            ->tap(fn (Assert $page) => expect(navItem($page, 'settings', 'Confirmation letter')['active'])->toBeTrue()));
 });
 
 test('saving stores the title, the visibilities and the order, and logs only a real change', function () {

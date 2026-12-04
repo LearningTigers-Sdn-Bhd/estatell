@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 /** @param array<string, mixed> $overrides */
 function bankAccountPayload(?PropertyBankAccount $bankAccount = null, array $overrides = []): array
 {
@@ -40,9 +42,8 @@ test('the page lists available accounts first in order, only for this property',
             ->where('bankAccounts', fn ($accounts) => collect($accounts)->pluck('id')->all() === [$first->id, $second->id, $off->id])
             ->where('bankAccounts.0.swiftCode', 'MBBEMYKL')
             ->where('bankAccounts.2.active', false)
-            ->where('navigation.contexts.3.groups.3.items', fn ($items) => collect($items)->contains(
-                fn (array $item): bool => $item['title'] === 'Bank accounts' && $item['active'] === true,
-            )));
+            ->where('navigation.active', 'finance')
+            ->tap(fn (Assert $page) => expect(navGroup($page, 'finance', 'Setup')['items'][0])->toMatchArray(['title' => 'Bank accounts', 'active' => true])));
 });
 
 test('owners add an account at the end of the available list', function () {

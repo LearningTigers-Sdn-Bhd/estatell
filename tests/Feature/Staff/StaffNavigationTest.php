@@ -10,7 +10,9 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 
-test('owners get front desk, finance, reports and settings contexts with the active context from the route', function () {
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
+test('owners get every staff context in menu order with the active context from the route', function () {
     $staff = User::factory()->owner()->create();
     $code = $staff->property->code;
 
@@ -18,16 +20,15 @@ test('owners get front desk, finance, reports and settings contexts with the act
         ->get(route('dashboard', $code))
         ->assertInertia(fn (Assert $page) => $page
             ->where('navigation.active', 'front-desk')
-            ->has('navigation.contexts', 4)
-            ->where('navigation.contexts.0.key', 'front-desk')
+            ->where('navigation.contexts', fn ($contexts) => collect($contexts)->pluck('key')->all() === ['front-desk', 'finance', 'products', 'reports', 'activity-log', 'settings'])
             ->where('navigation.contexts.0.href', "/p/{$code}/dashboard")
             ->where('navigation.contexts.0.groups.0.items.0.active', true)
-            ->where('navigation.contexts.1.key', 'finance')
             ->where('navigation.contexts.1.href', "/p/{$code}/finance/city-ledger/companies")
-            ->where('navigation.contexts.2.key', 'reports')
-            ->where('navigation.contexts.2.href', "/p/{$code}/reports/guest-list")
-            ->where('navigation.contexts.3.key', 'settings')
-            ->where('navigation.contexts.3.groups.0.items.0.active', false)
+            ->where('navigation.contexts.2.href', "/p/{$code}/settings/room-types")
+            ->where('navigation.contexts.3.href', "/p/{$code}/reports/guest-list")
+            ->where('navigation.contexts.4.href', "/p/{$code}/reports/activity-log")
+            ->where('navigation.contexts.5.href', "/p/{$code}/settings/profile")
+            ->where('navigation.contexts.5.groups.0.items.0.active', false)
         );
 });
 
@@ -39,7 +40,7 @@ test('the details item stays active on every settings tab', function (string $ro
         ->assertInertia(fn (Assert $page) => $page
             ->where('navigation.active', 'settings')
             ->where('navigation.contexts.0.groups.0.items.0.active', false)
-            ->where('navigation.contexts.3.groups.0.items.0', [
+            ->where('navigation.contexts.5.groups.0.items.0', [
                 'title' => 'Details',
                 'href' => '/p/'.$staff->property->code.'/settings/profile',
                 'icon' => 'building',
@@ -74,23 +75,20 @@ test('admins and staff of suspended properties get no staff navigation', functio
         ->assertInertia(fn (Assert $page) => $page->where('navigation', null));
 });
 
-test('front desk navigation puts house status and Boat Trips under rooms, requests under guest services, and no Boat manifest entry', function () {
+test('front desk navigation puts house status under rooms, Boat Trips under reservations, requests under guest services, and no Boat manifest entry', function () {
     $staff = User::factory()->owner()->create();
     $code = $staff->property->code;
 
     $this->actingAs($staff)
         ->get(route('dashboard', $code))
         ->assertInertia(function (Assert $page) use ($code) {
-            $rooms = collect($page->toArray()['props']['navigation']['contexts'][0]['groups'])->firstWhere('label', 'Rooms');
-            $guests = collect($page->toArray()['props']['navigation']['contexts'][0]['groups'])->firstWhere('label', 'Guest Services');
-
-            expect(collect($rooms['items'])->pluck('title')->all())->toBe(['Room blocks', 'Housekeeping', 'House status'])
-                ->and($rooms['items'][2])->toMatchArray([
-                    'title' => 'House status',
+            expect(collect(navGroup($page, 'front-desk', 'Rooms')['items'])->pluck('title')->all())->toBe(['Room blocks', 'Housekeeping', 'House status'])
+                ->and(navItem($page, 'front-desk', 'House status'))->toMatchArray([
                     'href' => "/p/{$code}/reports/house-status",
                     'icon' => 'layout-grid',
                 ])
-                ->and(collect($guests['items'])->pluck('title')->all())->toBe(['Guests', 'Requests']);
+                ->and(collect(navGroup($page, 'front-desk', 'Reservations')['items'])->pluck('title')->all())->toBe(['All reservations'])
+                ->and(collect(navGroup($page, 'front-desk', 'Guest Services')['items'])->pluck('title')->all())->toBe(['Guests', 'Requests']);
         });
 
     Feature::for($staff->property)->activate(Transportation::class, ['boat']);
@@ -98,16 +96,13 @@ test('front desk navigation puts house status and Boat Trips under rooms, reques
     $this->actingAs($staff)
         ->get(route('dashboard', $code))
         ->assertInertia(function (Assert $page) use ($code) {
-            $rooms = collect($page->toArray()['props']['navigation']['contexts'][0]['groups'])->firstWhere('label', 'Rooms');
-            $guests = collect($page->toArray()['props']['navigation']['contexts'][0]['groups'])->firstWhere('label', 'Guest Services');
-
-            expect(collect($rooms['items'])->pluck('title')->all())->toBe(['Room blocks', 'Housekeeping', 'Boat Trips', 'House status'])
-                ->and($rooms['items'][2])->toMatchArray([
-                    'title' => 'Boat Trips',
+            expect(collect(navGroup($page, 'front-desk', 'Reservations')['items'])->pluck('title')->all())->toBe(['All reservations', 'Boat Trips'])
+                ->and(navItem($page, 'front-desk', 'Boat Trips'))->toMatchArray([
                     'href' => "/p/{$code}/boats",
                     'icon' => 'ship',
                 ])
-                ->and(collect($guests['items'])->pluck('title')->all())->toBe(['Guests', 'Requests']);
+                ->and(collect(navGroup($page, 'front-desk', 'Rooms')['items'])->pluck('title')->all())->toBe(['Room blocks', 'Housekeeping', 'House status'])
+                ->and(navItem($page, 'front-desk', 'Boat manifest'))->toBeNull();
         });
 });
 
@@ -151,10 +146,54 @@ test('house status and Boat Trips keep front-desk navigation context and mark th
     $this->actingAs($staff)
         ->get(route('boats.index', $code))
         ->assertInertia(function (Assert $page) {
-            $rooms = collect($page->toArray()['props']['navigation']['contexts'][0]['groups'])->firstWhere('label', 'Rooms');
-            $boatTripsItem = collect($rooms['items'])->firstWhere('title', 'Boat Trips');
-
             expect($page->toArray()['props']['navigation']['active'])->toBe('front-desk')
-                ->and($boatTripsItem['active'])->toBeTrue();
+                ->and(navGroup($page, 'front-desk', 'Reservations')['items'][1])->toMatchArray(['title' => 'Boat Trips', 'active' => true]);
         });
 });
+
+test('the menu split puts products, finance setup and settings items in their own groups', function () {
+    $staff = User::factory()->owner()->create();
+    $property = $staff->property;
+    PropertySetting::factory()->for($property)->create();
+    Feature::for($property)->activate([Facilities::class, AiAssistant::class]);
+    Feature::for($property)->activate(Transportation::class, ['boat']);
+
+    $this->actingAs($staff)
+        ->get(route('dashboard', $property->code))
+        ->assertInertia(function (Assert $page) {
+            $titles = fn (string $context, string $label): array => collect(navGroup($page, $context, $label)['items'] ?? [])->pluck('title')->all();
+            $labels = fn (string $context): array => collect(collect($page->toArray()['props']['navigation']['contexts'])->firstWhere('key', $context)['groups'])->pluck('label')->all();
+
+            expect($labels('front-desk'))->toBe(['Overview', 'Reservations', 'Guest Services', 'Rooms', 'Operations'])
+                ->and($labels('products'))->toBe(['Rooms', 'Rates', 'Extras', 'Billing'])
+                ->and($titles('products', 'Rooms'))->toBe(['Room types', 'Rooms'])
+                ->and($titles('products', 'Rates'))->toBe(['Rate plans', 'Room revenue', 'Discounts'])
+                ->and($titles('products', 'Extras'))->toBe(['Charge items', 'Facilities', 'Activities', 'Transportation'])
+                ->and($titles('products', 'Billing'))->toBe(['Taxes', 'Payment methods'])
+                ->and($titles('finance', 'Setup'))->toBe(['Bank accounts', 'Agent payments'])
+                ->and($labels('settings'))->toBe(['Property', 'Guest experience', 'Documents', 'Distribution', 'Team', 'System'])
+                ->and($titles('settings', 'Property'))->toBe(['Details'])
+                ->and($titles('settings', 'Guest experience'))->toBe(['AI assistant'])
+                ->and($titles('settings', 'Distribution'))->toBe(['Booking sources', 'Market segments'])
+                ->and($titles('reports', 'Audit'))->toBe(['Night audit history'])
+                ->and($titles('activity-log', 'Activity log'))->toBe(['Activity log']);
+        });
+});
+
+test('pages keep their settings routes but open in their new context', function (string $routeName, string $context, string $title) {
+    $staff = User::factory()->owner()->create();
+    PropertySetting::factory()->for($staff->property)->create();
+    BusinessDate::factory()->create(['property_id' => $staff->property_id, 'date' => '2026-10-14']);
+
+    $this->actingAs($staff)
+        ->get(route($routeName, $staff->property->code))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('navigation.active', $context)
+            ->tap(fn (Assert $page) => expect(navItem($page, $context, $title)['active'])->toBeTrue()));
+})->with([
+    'activity log' => ['reports.activity-log', 'activity-log', 'Activity log'],
+    'room types' => ['settings.room-types.index', 'products', 'Room types'],
+    'agent payments' => ['settings.agent-payments.edit', 'finance', 'Agent payments'],
+    'booking sources' => ['settings.booking-sources.index', 'settings', 'Booking sources'],
+]);

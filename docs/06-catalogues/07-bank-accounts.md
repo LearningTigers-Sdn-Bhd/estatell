@@ -39,7 +39,7 @@ payment_proofs           + bank_account_id (nullable, FK property_bank_accounts,
 
 ## UI
 
-Settings › Billing setup › **Bank accounts** (`settings.manage`, icon `banknote`), after Agent payments. The page copies [Payment methods](04-payment-methods.md), without the search. The table and the Sheet form are `components/pms/settings/bank-account-table.tsx` and `bank-account-form.tsx`:
+Finance › Setup › **Bank accounts** (`settings.manage`, icon `banknote`), before Agent payments. The page copies [Payment methods](04-payment-methods.md), without the search. The table and the Sheet form are `components/pms/settings/bank-account-table.tsx` and `bank-account-form.tsx`:
 
 ```
 Bank accounts                                                     [+ Add account]

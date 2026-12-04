@@ -16,6 +16,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/PrintingSetup.php';
+require_once __DIR__.'/../Support/NavigationHelpers.php';
 
 beforeEach(function () {
     Storage::fake('local');
@@ -355,9 +356,8 @@ test('the printing tabs send the settings, the profile and the taxes in the Taxe
             ->where('fontSizes.2', ['value' => 'large', 'label' => 'Large', 'description' => '10.5 pt body text'])
             ->where('settings.tableStyle', 'minimal')
             ->where('tableStyles.1', ['value' => 'lined', 'label' => 'Lined', 'description' => 'A border around every cell'])
-            ->where('navigation.contexts.3.groups.4.label', 'Documents')
-            ->where('navigation.contexts.3.groups.4.items.0.title', 'Print design')
-            ->where('navigation.contexts.3.groups.4.items.0.active', true));
+            ->where('navigation.active', 'settings')
+            ->tap(fn (Assert $page) => expect(navGroup($page, 'settings', 'Documents')['items'][0])->toMatchArray(['title' => 'Print design', 'active' => true])));
 
     $this->actingAs($owner)
         ->get(printSettingsUrl($property, 'printing/header'))

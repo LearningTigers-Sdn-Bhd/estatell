@@ -15,6 +15,8 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 /** @return array{0: User, 1: Property} */
 function registrationCardProperty(): array
 {
@@ -236,18 +238,20 @@ test('the registration card item is active on both tabs', function (string $rout
 
     $this->actingAs($owner)
         ->get(route($routeName, $property->code))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('navigation.contexts.3.groups.4.items.0.active', false)
-            ->where('navigation.contexts.3.groups.4.items.1', [
-                'title' => 'Registration card',
-                'href' => '/p/'.$property->code.'/settings/registration-card',
-                'icon' => 'id-card',
-                'external' => false,
-                'active' => true,
-                'action' => null,
-                'badge' => null,
-            ])
-        );
+        ->assertInertia(function (Assert $page) use ($property) {
+            $documents = navGroup($page, 'settings', 'Documents');
+
+            expect($documents['items'][0]['active'])->toBeFalse()
+                ->and($documents['items'][1])->toBe([
+                    'title' => 'Registration card',
+                    'href' => '/p/'.$property->code.'/settings/registration-card',
+                    'icon' => 'id-card',
+                    'external' => false,
+                    'active' => true,
+                    'action' => null,
+                    'badge' => null,
+                ]);
+        });
 })->with(['settings.registration-card.general', 'settings.registration-card.layout']);
 
 test('routes enforce the settings permission and property scoping', function () {

@@ -24,6 +24,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 /** @return array{0: User, 1: Property} */
 function ratePlanOwner(): array
 {
@@ -663,15 +665,16 @@ test('changing rate plans needs settings.manage and stays inside the property', 
     expect($theirs->refresh()->name)->toBe('Theirs')->and($theirs->archived_at)->toBeNull();
 });
 
-test('the settings sidebar lists rate plans under Rates', function () {
+test('the products sidebar lists rate plans under Rates', function () {
     [$owner, $property] = ratePlanOwner();
 
     $this->actingAs($owner)
         ->get(route('settings.rate-plans.index', $property->code))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('navigation.contexts.3.groups.2.label', 'Rates')
-            ->where('navigation.contexts.3.groups.2.items.0.title', 'Rate plans')
-            ->where('navigation.contexts.3.groups.2.items.0.active', true));
+        ->assertInertia(function (Assert $page) {
+            $page->where('navigation.active', 'products');
+
+            expect(navGroup($page, 'products', 'Rates')['items'][0])->toMatchArray(['title' => 'Rate plans', 'active' => true]);
+        });
 });
 
 test('rooms per booking is saved on the details, empty means no limit, and the most cannot be below the fewest', function () {

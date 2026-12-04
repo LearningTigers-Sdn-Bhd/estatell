@@ -4,7 +4,9 @@ namespace App\Navigation;
 
 use App\Data\Navigation\NavGroupData;
 use App\Data\Navigation\NavItemData;
+use App\Enums\NavigationContext;
 use App\Enums\PermissionEnum;
+use App\Features\AccountingIntegration;
 use App\Features\EInvoicing;
 use App\Features\Pos;
 use App\Features\UnitOwners;
@@ -93,12 +95,40 @@ class FinanceNavigation
             ),
         ] : [];
 
+        $managesSettings = $user->can(PermissionEnum::SettingsManage->value);
+        $setup = array_values(array_filter([
+            $managesSettings ? new NavItemData(
+                title: __('Bank accounts'),
+                href: route('settings.bank-accounts.index', ['property' => $property->code], absolute: false),
+                icon: 'banknote',
+                active: request()->routeIs('settings.bank-accounts.*'),
+            ) : null,
+            $managesSettings ? new NavItemData(
+                title: __('Agent payments'),
+                href: route('settings.agent-payments.edit', ['property' => $property->code], absolute: false),
+                icon: 'credit-card',
+                active: request()->routeIs('settings.agent-payments.*'),
+            ) : null,
+            $managesSettings && Feature::for($property)->active(EInvoicing::class) ? new NavItemData(
+                title: __('E-Invoice settings'),
+                href: route('settings.e-invoice.general', ['property' => $property->code], absolute: false),
+                icon: 'file-text',
+                active: request()->routeIs('settings.e-invoice.*'),
+            ) : null,
+            $managesSettings && Feature::for($property)->active(AccountingIntegration::class) ? new NavItemData(
+                title: __('Accounting'),
+                href: route('settings.accounting.edit', ['property' => $property->code], absolute: false),
+                icon: 'calculator',
+                active: request()->routeIs('settings.accounting.*'),
+            ) : null,
+        ]));
+
         return [
             new NavGroupData(label: __('City ledger'), items: $cityLedger),
             new NavGroupData(label: __('POS'), items: $pos),
             new NavGroupData(label: __('E-invoicing'), items: $eInvoices),
             new NavGroupData(label: __('Unit owners'), items: $ownerStatements),
-            new NavGroupData(label: __('Estatell'), items: $this->showsPayouts($property, $user, [...$cityLedger, ...$eInvoices, ...$pos, ...$ownerStatements]) ? [
+            new NavGroupData(label: __('Estatell'), items: $this->showsPayouts($property, $user, [...$cityLedger, ...$eInvoices, ...$pos, ...$ownerStatements, ...$setup]) ? [
                 new NavItemData(
                     title: __('Payouts'),
                     href: route('finance.payouts.index', ['property' => $property->code], absolute: false),
@@ -106,6 +136,7 @@ class FinanceNavigation
                     active: request()->routeIs('finance.payouts.*'),
                 ),
             ] : []),
+            new NavGroupData(label: __('Setup'), items: $setup),
         ];
     }
 
@@ -121,7 +152,7 @@ class FinanceNavigation
             return false;
         }
 
-        if ($otherItems !== [] && ! request()->routeIs('finance.*')) {
+        if ($otherItems !== [] && NavigationContext::forRoute(request()->route()?->getName()) !== NavigationContext::Finance) {
             return false;
         }
 

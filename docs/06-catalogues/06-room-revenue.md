@@ -26,7 +26,7 @@ DAY_USE ([Day use](../12-reservations/10-day-use.md)) is a Room category code bu
 
 The page has five tabs, each with its own URL, controller method and page: **Taxes**, **No-show**, **Cancellation**, **Early departure** and **Late check-out**. The Taxes tab is described here. The policy tabs are under [Policies](#policies).
 
-`/p/{code}/settings/room-revenue` (`settings.room-revenue.*`, permission `settings.manage`). Settings → Billing setup → Room revenue.
+`/p/{code}/settings/room-revenue` (`settings.room-revenue.*`, permission `settings.manage`). Products → Rates → Room revenue.
 
 Two columns, no cards. They stack on narrow screens.
 

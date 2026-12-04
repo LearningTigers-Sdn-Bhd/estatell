@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 function seededMealPeriodProperty(): array
 {
     $owner = User::factory()->owner()->create();
@@ -86,10 +88,9 @@ test('the tab lists this property\'s periods by start time and opens under the p
             ->where('mealPeriods.0.startsAt', '07:00')
             ->where('mealPeriods.0.endsAt', '10:00')
             ->where('mealPeriods.3.name', 'Supper')
-            ->where('navigation.contexts.3.groups.0.items.0.title', 'Details')
-            ->where('navigation.contexts.3.groups.0.items.0.active', true)
-            ->where('navigation.contexts.3.groups.2.label', 'Rates')
-            ->missing('navigation.contexts.3.groups.2.items.1'));
+            ->where('navigation.active', 'settings')
+            ->tap(fn (Assert $page) => expect(navItem($page, 'settings', 'Details')['active'])->toBeTrue()
+                ->and(navItem($page, 'products', 'Meal periods'))->toBeNull()));
 });
 
 test('a new period lands between lunch and dinner by its start time', function () {

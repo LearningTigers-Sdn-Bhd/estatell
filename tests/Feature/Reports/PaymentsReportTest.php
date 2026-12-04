@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__.'/../Support/ReportSetup.php';
+require_once __DIR__.'/../Support/NavigationHelpers.php';
 
 use App\Data\Reports\ReportFilters;
 use App\Enums\DefaultRoleEnum;
@@ -256,7 +257,8 @@ test('the sidebar lists the finance reports under the Finance category', functio
     [$user, $property] = reportSetup();
 
     $this->actingAs($user)->get(paymentsUrl($property))->assertInertia(fn (Assert $page) => $page
-        ->where('navigation.contexts.2.groups', fn ($groups) => collect(collect($groups)->firstWhere('label', 'Finance')['items'])->pluck('title')->all() === ['Payments', 'Folio ledger', 'Outstanding balance', 'Deposit liability', 'Agent payments due']));
+        ->tap(fn (Assert $page) => expect(collect(navGroup($page, 'reports', 'Finance')['items'])->pluck('title')->all())
+            ->toBe(['Payments', 'Folio ledger', 'Outstanding balance', 'Deposit liability', 'Agent payments due'])));
 });
 
 /**
