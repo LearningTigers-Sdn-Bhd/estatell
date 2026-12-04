@@ -21,6 +21,7 @@ import { TransferRunGroup } from '@/components/pms/transfers/transfer-run-group'
 import type { TransferGroup } from '@/components/pms/transfers/transfer-run-group';
 import { TransferTickDialog } from '@/components/pms/transfers/transfer-tick-dialog';
 import { VanRunDialog } from '@/components/pms/transfers/van-run-dialog';
+import type { TransportPickOption } from '@/lib/transport-picks';
 import { VansBoard } from '@/components/pms/transfers/vans-board';
 import {
     AlertDialog,
@@ -90,19 +91,6 @@ function dayLabel(date: string): string {
     });
 }
 
-/** The available items, plus the one already picked when it has since been turned off. */
-function pickOptions(
-    items: { id: number; label: string; active: boolean }[],
-    pickedId: number | null,
-): EnumOption[] {
-    return [
-        { value: '', label: 'Not set' },
-        ...items
-            .filter((item) => item.active || item.id === pickedId)
-            .map((item) => ({ value: String(item.id), label: item.label })),
-    ];
-}
-
 /**
  * Front desk › Transfers: every road transfer of one date. The List tab groups them by stored van run, like the
  * sailings on Boat Trips, with No van yet last; the Vans board tab shows one card per van. Ticked rows go on one van
@@ -161,6 +149,26 @@ export default function TransfersIndex({
     const driverItems = drivers.map((driver) => ({
         id: driver.id,
         label: driver.label,
+        active: driver.active,
+    }));
+    const vehiclePicks: TransportPickOption[] = vehicles.map((vehicle) => ({
+        id: vehicle.id,
+        name: vehicle.name,
+        description:
+            [
+                vehicle.plate,
+                vehicle.seats === null ? null : `${vehicle.seats} seats`,
+            ]
+                .filter(Boolean)
+                .join(' · ') || undefined,
+        active: vehicle.active,
+    }));
+    const driverPicks: TransportPickOption[] = drivers.map((driver) => ({
+        id: driver.id,
+        name: driver.name,
+        description:
+            [driver.phone, driver.subcontractor].filter(Boolean).join(' · ') ||
+            undefined,
         active: driver.active,
     }));
 
@@ -471,8 +479,8 @@ export default function TransfersIndex({
                     transferIds={putOnVan.map((row) => row.id)}
                     pax={putOnVan.reduce((sum, row) => sum + row.pax, 0)}
                     seatsOf={seatsOf}
-                    vehicleOptions={pickOptions(vehicleItems, null)}
-                    driverOptions={pickOptions(driverItems, null)}
+                    vehicleOptions={vehiclePicks}
+                    driverOptions={driverPicks}
                     onDone={clear}
                 />
             )}
@@ -486,14 +494,8 @@ export default function TransfersIndex({
                     transferIds={changeRun.rows.map((row) => row.id)}
                     pax={changeRun.run.pax}
                     seatsOf={seatsOf}
-                    vehicleOptions={pickOptions(
-                        vehicleItems,
-                        changeRun.run.vehicleId,
-                    )}
-                    driverOptions={pickOptions(
-                        driverItems,
-                        changeRun.run.driverIds[0] ?? null,
-                    )}
+                    vehicleOptions={vehiclePicks}
+                    driverOptions={driverPicks}
                     initial={{
                         vehicleId: changeRun.run.vehicleId,
                         driverId: changeRun.run.driverIds[0] ?? null,

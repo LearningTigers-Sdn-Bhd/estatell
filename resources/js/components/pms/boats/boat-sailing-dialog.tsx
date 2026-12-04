@@ -1,10 +1,14 @@
 import { useForm } from '@inertiajs/react';
-import { EnumSelect } from '@/components/pms/enum-select';
-import type { EnumOption } from '@/components/pms/enum-select';
+import {
+    BoatCrewFields,
+    boatCrewPicks,
+    boatCrewRequest,
+    boatPickOptions,
+    crewPickOptions,
+} from '@/components/pms/boats/boat-crew-fields';
+import type { BoatCrewPicks } from '@/components/pms/boats/boat-crew-fields';
 import { FormOverlay } from '@/components/pms/form-overlay';
-import { MultiCombobox } from '@/components/pms/multi-combobox';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { save, store } from '@/routes/boats/sailings';
 
 type Group = App.Data.Boats.BoatBoardGroupData;
@@ -30,7 +34,8 @@ type Props = {
  * Change boat and crew: the Boat, the person In charge and the Assistants of one sailing, saved through `SaveSailing`.
  * The same Dialog adds a boat to a departure (`AddSailingBoat`), which needs a boat. The server refuses a boat or crew
  * member that is unavailable, and that shows as a toast. A boat or crew member already on another sailing that leaves
- * at the same time, Boat in or Boat out, is not listed.
+ * at the same time, Boat in or Boat out, is not listed. A boat or person can be typed by name: the server adds them
+ * when the sailing saves (docs/24-transportation/05-vehicles-crew.md#add-by-name).
  */
 export function BoatSailingDialog(props: Props) {
     return <BoatSailingForm key={useFreshOnOpen(props.open)} {...props} />;
@@ -48,62 +53,48 @@ function BoatSailingForm({
     sailingCrews,
 }: Props) {
     const isAdd = mode === 'add';
-    const form = useForm({
+    const boatOptions = boatPickOptions(boats);
+    const crewOptions = crewPickOptions(crew);
+    const form = useForm<
+        {
+            boat_departure_id: number | null;
+            boat_sailing_id: number | null;
+            date: string;
+        } & BoatCrewPicks
+    >({
         boat_departure_id: group.departureId,
         boat_sailing_id: isAdd ? null : group.sailingId,
         date,
-        boat_id: isAdd || group.boatId === null ? '' : String(group.boatId),
-        in_charge_id:
-            isAdd || group.inChargeId === null ? '' : String(group.inChargeId),
-        assistant_ids: isAdd ? [] : group.assistantIds.map(String),
+        ...(isAdd
+            ? boatCrewPicks(null, null, [], boatOptions, crewOptions)
+            : boatCrewPicks(
+                  group.boatId,
+                  group.inChargeId,
+                  group.assistantIds,
+                  boatOptions,
+                  crewOptions,
+              )),
     });
 
-    const current = new Set(
-        isAdd
-            ? []
-            : [
-                  ...(group.inChargeId === null ? [] : [group.inChargeId]),
-                  ...group.assistantIds,
-              ],
-    );
     const sameTime = sailingCrews.filter(
         (sailing) =>
             sailing.time === group.time && (isAdd || sailing.key !== group.key),
     );
     const takenBoats = new Set(sameTime.map((sailing) => sailing.boatId));
     const takenCrew = new Set(sameTime.flatMap((sailing) => sailing.crewIds));
-    const people = crew.filter(
-        (member) =>
-            (member.active || current.has(member.id)) &&
-            !takenCrew.has(member.id),
-    );
-    const personLabel = (member: CrewMember) =>
-        member.active ? member.name : `${member.name} (unavailable)`;
-    const boatOptions: EnumOption[] = boats
-        .filter((boat) => boat.active || boat.id === group.boatId)
-        .filter((boat) => !takenBoats.has(boat.id))
-        .map((boat) => ({
-            value: String(boat.id),
-            label: boat.active ? boat.name : `${boat.name} (unavailable)`,
-        }));
-    const inChargeOptions: EnumOption[] = people.map((member) => ({
-        value: String(member.id),
-        label: personLabel(member),
-        description: member.phone ?? undefined,
-    }));
-    const assistantOptions = people
-        .filter((member) => String(member.id) !== form.data.in_charge_id)
-        .map((member) => ({
-            value: String(member.id),
-            label: personLabel(member),
-            description: member.phone ?? undefined,
-        }));
 
     const submit = () => {
         const options = {
             preserveScroll: true,
             onSuccess: () => onOpenChange(false),
         };
+
+        form.transform((data) => ({
+            boat_departure_id: data.boat_departure_id,
+            boat_sailing_id: data.boat_sailing_id,
+            date: data.date,
+            ...boatCrewRequest(data),
+        }));
 
         if (isAdd) {
             form.post(store.url(), options);
@@ -123,62 +114,25 @@ function BoatSailingForm({
             onSubmit={submit}
             submitLabel={isAdd ? 'Add boat' : 'Save'}
             processing={form.processing}
-            submitDisabled={isAdd && form.data.boat_id === ''}
+            submitDisabled={isAdd && form.data.boat === null}
         >
-            <Field data-invalid={!!form.errors.boat_id}>
-                <FieldLabel htmlFor="sailing-boat">Boat</FieldLabel>
-                <EnumSelect
-                    id="sailing-boat"
-                    options={boatOptions}
-                    allLabel={isAdd ? undefined : 'No boat'}
-                    placeholder="Choose a boat"
-                    value={form.data.boat_id}
-                    onValueChange={(value) => form.setData('boat_id', value)}
-                    aria-invalid={!!form.errors.boat_id}
-                />
-                <FieldError>{form.errors.boat_id}</FieldError>
-            </Field>
-            <Field data-invalid={!!form.errors.in_charge_id}>
-                <FieldLabel htmlFor="sailing-in-charge">In charge</FieldLabel>
-                <EnumSelect
-                    id="sailing-in-charge"
-                    options={inChargeOptions}
-                    allLabel="Nobody"
-                    placeholder="Choose who is in charge"
-                    value={form.data.in_charge_id}
-                    onValueChange={(value) =>
-                        form.setData((data) => ({
-                            ...data,
-                            in_charge_id: value,
-                            assistant_ids: data.assistant_ids.filter(
-                                (id) => id !== value,
-                            ),
-                        }))
-                    }
-                    aria-invalid={!!form.errors.in_charge_id}
-                />
-                <FieldError>{form.errors.in_charge_id}</FieldError>
-            </Field>
-            <Field data-invalid={!!form.errors.assistant_ids}>
-                <FieldLabel htmlFor="sailing-assistants">Assistants</FieldLabel>
-                <MultiCombobox
-                    id="sailing-assistants"
-                    name="assistant_ids"
-                    items={assistantOptions}
-                    value={form.data.assistant_ids}
-                    onValueChange={(value) =>
-                        form.setData('assistant_ids', value)
-                    }
-                    placeholder="Choose assistants, e.g. Razak"
-                    emptyLabel={
-                        crew.length === 0
-                            ? 'No crew yet. Add one in Settings, Transportation, Crew.'
-                            : 'No matching crew.'
-                    }
-                    invalid={!!form.errors.assistant_ids}
-                />
-                <FieldError>{form.errors.assistant_ids}</FieldError>
-            </Field>
+            <BoatCrewFields
+                idPrefix="sailing"
+                boats={boatOptions}
+                crew={crewOptions}
+                value={form.data}
+                onChange={(picks) =>
+                    form.setData((data) => ({ ...data, ...picks }))
+                }
+                errors={form.errors}
+                boatPlaceholder={
+                    isAdd
+                        ? 'Choose or type a boat'
+                        : 'No boat. Type to add one.'
+                }
+                hiddenBoat={(id) => takenBoats.has(id)}
+                hiddenCrew={(id) => takenCrew.has(id)}
+            />
         </FormOverlay>
     );
 }
