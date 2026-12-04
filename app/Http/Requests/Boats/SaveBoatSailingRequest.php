@@ -31,6 +31,9 @@ class SaveBoatSailingRequest extends FormRequest
             'arrives_at' => filled($this->input('arrives_at')) ? $this->input('arrives_at') : null,
             'in_charge_id' => filled($this->input('in_charge_id')) ? $this->input('in_charge_id') : null,
             'assistant_ids' => array_values(array_filter((array) $this->input('assistant_ids', []), filled(...))),
+            'boat_name' => filled($this->input('boat_name')) ? trim((string) $this->input('boat_name')) : null,
+            'in_charge_name' => filled($this->input('in_charge_name')) ? trim((string) $this->input('in_charge_name')) : null,
+            'assistant_names' => array_values(array_filter(array_map(fn (mixed $name): string => trim((string) $name), (array) $this->input('assistant_names', [])), filled(...))),
         ]);
     }
 
@@ -52,6 +55,10 @@ class SaveBoatSailingRequest extends FormRequest
             'in_charge_id' => ['nullable', 'integer'],
             'assistant_ids' => ['present', 'array', 'max:20'],
             'assistant_ids.*' => ['integer'],
+            'boat_name' => ['nullable', 'string', 'max:60', 'prohibits:boat_id'],
+            'in_charge_name' => ['nullable', 'string', 'max:60', 'prohibits:in_charge_id'],
+            'assistant_names' => ['array', 'max:20'],
+            'assistant_names.*' => ['string', 'max:60'],
         ];
     }
 
@@ -71,6 +78,9 @@ class SaveBoatSailingRequest extends FormRequest
             arrivesAt: $this->validated('arrives_at'),
             direction: $this->validated('direction') === null ? null : TransportDirection::from($this->validated('direction')),
             pickupPoint: $this->validated('pickup_point'),
+            boatName: $this->validated('boat_name'),
+            inChargeName: $this->validated('in_charge_name'),
+            assistantNames: array_values($this->validated('assistant_names', [])),
         );
     }
 }

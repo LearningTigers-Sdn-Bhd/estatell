@@ -74,7 +74,8 @@ class TransferRunSheetController extends Controller
     }
 
     /**
-     * Put the picked transfers on one van run (Assign van on the run sheet). See docs/24-transportation/09-transfers-page.md#vans-board-tab.
+     * Put the picked transfers on one van run (Put on a van on the Transfers page). A van or driver typed into the picker
+     * comes as a name (`transfer_vehicle_name`, `transfer_driver_name`). See docs/24-transportation/09-transfers-page.md#put-on-a-van.
      */
     public function assignRun(Request $request, Property $property, AssignTransferRun $assignRun, TransferRefusals $refusals): RedirectResponse
     {
@@ -83,8 +84,12 @@ class TransferRunSheetController extends Controller
             'transfer_ids.*' => ['integer', 'distinct'],
             'transfer_vehicle_id' => ['nullable', 'integer'],
             'transfer_driver_id' => ['nullable', 'integer'],
+            'transfer_vehicle_name' => ['nullable', 'string', 'max:60', 'prohibits:transfer_vehicle_id'],
+            'transfer_driver_name' => ['nullable', 'string', 'max:60', 'prohibits:transfer_driver_id'],
             'pickup_time' => ['nullable', 'date_format:H:i'],
         ]);
+        $vehicleName = filled($validated['transfer_vehicle_name'] ?? null) ? trim($validated['transfer_vehicle_name']) : null;
+        $driverName = filled($validated['transfer_driver_name'] ?? null) ? trim($validated['transfer_driver_name']) : null;
 
         $result = $assignRun(
             $request->user(),
@@ -93,9 +98,11 @@ class TransferRunSheetController extends Controller
             isset($validated['transfer_vehicle_id']) ? (int) $validated['transfer_vehicle_id'] : null,
             isset($validated['transfer_driver_id']) ? (int) $validated['transfer_driver_id'] : null,
             $validated['pickup_time'] ?? null,
+            $vehicleName,
+            $driverName,
         );
 
-        $removed = ! isset($validated['transfer_vehicle_id']) && ! isset($validated['transfer_driver_id']);
+        $removed = ! isset($validated['transfer_vehicle_id']) && ! isset($validated['transfer_driver_id']) && $vehicleName === null && $driverName === null;
 
         Inertia::flash('toast', $result->isRefused()
             ? ['type' => 'error', 'message' => (string) current($refusals->errors((string) $result->refusal))]

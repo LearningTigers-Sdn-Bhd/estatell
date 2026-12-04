@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 class SaveBoatJob
 {
     public function __construct(
+        private SaveWithPickedNames $saveWithPickedNames,
         private SailingChoices $choices,
         private BoatTripUsage $boatTripUsage,
         private SyncBoatSailingCrew $syncCrew,
@@ -31,6 +32,12 @@ class SaveBoatJob
      * for Other. Logs `boat_job.saved`. See docs/24-transportation/07-runs.md#jobs.
      */
     public function __invoke(User $actor, Property $property, CarbonImmutable $date, RunJobType $type, string $leavesAt, ?string $note, SailingData $crew, ?TransportRun $job = null): SailingResult
+    {
+        return ($this->saveWithPickedNames)($actor, $property, $crew, fn (SailingData $crew): SailingResult => $this->save($actor, $property, $date, $type, $leavesAt, $note, $crew, $job));
+    }
+
+    /** The save itself, with every boat and person as an id. */
+    private function save(User $actor, Property $property, CarbonImmutable $date, RunJobType $type, string $leavesAt, ?string $note, SailingData $crew, ?TransportRun $job): SailingResult
     {
         $date = $job->date ?? $date;
 

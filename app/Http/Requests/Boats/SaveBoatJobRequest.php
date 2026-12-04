@@ -11,7 +11,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Add or change a boat job on the Boat Trips board. The note is required for Other. Whether the job belongs to the
- * property is a 404 in the controller; whether a boat or crew member can be picked is the Action's refusal. The route
+ * property is a 404 in the controller; whether a boat or crew member can be picked is the Action's refusal. A boat or
+ * person typed into a picker comes as a name (`boat_name`, `in_charge_name`, `assistant_names`). The route
  * checks `boats` and `reservations.manage`.
  */
 class SaveBoatJobRequest extends FormRequest
@@ -28,6 +29,9 @@ class SaveBoatJobRequest extends FormRequest
             'in_charge_id' => filled($this->input('in_charge_id')) ? $this->input('in_charge_id') : null,
             'note' => filled($this->input('note')) ? $this->input('note') : null,
             'assistant_ids' => array_values(array_filter((array) $this->input('assistant_ids', []), filled(...))),
+            'boat_name' => filled($this->input('boat_name')) ? trim((string) $this->input('boat_name')) : null,
+            'in_charge_name' => filled($this->input('in_charge_name')) ? trim((string) $this->input('in_charge_name')) : null,
+            'assistant_names' => array_values(array_filter(array_map(fn (mixed $name): string => trim((string) $name), (array) $this->input('assistant_names', [])), filled(...))),
         ]);
     }
 
@@ -44,6 +48,10 @@ class SaveBoatJobRequest extends FormRequest
             'in_charge_id' => ['nullable', 'integer'],
             'assistant_ids' => ['present', 'array', 'max:20'],
             'assistant_ids.*' => ['integer'],
+            'boat_name' => ['nullable', 'string', 'max:60', 'prohibits:boat_id'],
+            'in_charge_name' => ['nullable', 'string', 'max:60', 'prohibits:in_charge_id'],
+            'assistant_names' => ['array', 'max:20'],
+            'assistant_names.*' => ['string', 'max:60'],
             'note' => ['nullable', 'string', 'max:500', Rule::requiredIf($this->input('job_type') === RunJobType::Other->value)],
         ];
     }
@@ -72,6 +80,9 @@ class SaveBoatJobRequest extends FormRequest
             boatId: $this->validated('boat_id') === null ? null : (int) $this->validated('boat_id'),
             inChargeId: $this->validated('in_charge_id') === null ? null : (int) $this->validated('in_charge_id'),
             assistantIds: array_values(array_map(intval(...), $this->validated('assistant_ids'))),
+            boatName: $this->validated('boat_name'),
+            inChargeName: $this->validated('in_charge_name'),
+            assistantNames: array_values($this->validated('assistant_names', [])),
         );
     }
 }

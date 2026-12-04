@@ -357,6 +357,9 @@ leavesAt: string | null,
 arrivesAt: string | null,
 direction: App.Enums.TransportDirection | null,
 pickupPoint: string | null,
+boatName: string | null,
+inChargeName: string | null,
+assistantNames: string[],
 };
 export type UnitBoatTripData = {
 direction: App.Enums.TransportDirection,

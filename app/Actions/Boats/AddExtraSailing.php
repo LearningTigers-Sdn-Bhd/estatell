@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 class AddExtraSailing
 {
     public function __construct(
+        private SaveWithPickedNames $saveWithPickedNames,
         private SailingChoices $choices,
         private BoatTripUsage $boatTripUsage,
         private SyncBoatSailingCrew $syncCrew,
@@ -28,6 +29,12 @@ class AddExtraSailing
      * `boat_sailing.extra_added`. See docs/24-transportation/07-runs.md.
      */
     public function __invoke(User $actor, Property $property, CarbonImmutable $date, SailingData $data): SailingResult
+    {
+        return ($this->saveWithPickedNames)($actor, $property, $data, fn (SailingData $data): SailingResult => $this->save($actor, $property, $date, $data));
+    }
+
+    /** The save itself, with every boat and person as an id. */
+    private function save(User $actor, Property $property, CarbonImmutable $date, SailingData $data): SailingResult
     {
         if ($date->toDateString() < $this->boatTripUsage->businessDate($property)->toDateString()) {
             return SailingResult::refused(SailingResult::REFUSAL_DATE_CLOSED);
