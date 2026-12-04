@@ -14,6 +14,7 @@ import {
     SignInMessageDialog,
 } from '@/components/pms/unit-owners/unit-owner-dialogs';
 import { UnitOwnerForm } from '@/components/pms/unit-owners/unit-owner-form';
+import { BankDialog } from '@/components/pms/unit-owners/bank-dialog';
 import { UnitOwnerRow } from '@/components/pms/unit-owners/unit-owner-row';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -36,7 +37,10 @@ type UnitOwner = App.Data.UnitOwners.UnitOwnerRowData;
 type Unit = App.Data.UnitOwners.UnitOwnerUnitData;
 type Overlay =
     | { kind: 'edit'; unitOwner: UnitOwner | null }
-    | { kind: 'add-unit' | 'archive' | 'message'; unitOwner: UnitOwner }
+    | {
+          kind: 'add-unit' | 'archive' | 'message' | 'bank';
+          unitOwner: UnitOwner;
+      }
     | { kind: 'end' | 'share'; unitOwner: UnitOwner; unit: Unit };
 
 export default function UnitOwnersIndex({
@@ -209,6 +213,16 @@ export default function UnitOwnersIndex({
                                                 >
                                                     Add unit
                                                 </DropdownMenuItem>
+                                                <DropdownMenuItem
+                                                    onClick={() =>
+                                                        setOverlay({
+                                                            kind: 'bank',
+                                                            unitOwner,
+                                                        })
+                                                    }
+                                                >
+                                                    Bank details
+                                                </DropdownMenuItem>
                                                 {unitOwner.canCopyMessage && (
                                                     <DropdownMenuItem
                                                         onClick={() =>
@@ -290,6 +304,9 @@ export default function UnitOwnersIndex({
                     defaultShare={defaultShare}
                     onClose={close}
                 />
+            )}
+            {overlay?.kind === 'bank' && (
+                <BankDialog unitOwner={overlay.unitOwner} onClose={close} />
             )}
             {overlay?.kind === 'share' && (
                 <EditOwnershipShareForm

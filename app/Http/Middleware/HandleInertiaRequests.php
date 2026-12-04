@@ -91,6 +91,7 @@ class HandleInertiaRequests extends Middleware
             return [
                 ...$shared,
                 'property' => null,
+                'impersonation' => null,
                 'supportTwoFactor' => null,
                 'ownerNavigation' => fn () => app(OwnerNavigation::class)->items($request),
                 'ownerProperty' => fn () => app(OwnerNavigation::class)->property($request),

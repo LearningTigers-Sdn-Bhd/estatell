@@ -2,12 +2,15 @@
 
 namespace App\Data\UnitOwners;
 
+use App\Data\OwnerStatements\OwnerBankAccountData;
+use App\Data\OwnerStatements\OwnerBankChangeData;
 use App\Data\Shared\BadgeData;
 use App\Enums\Gender;
 use App\Enums\UnitOwnerKind;
 use App\Enums\UnitOwnerLinkStatus;
 use App\Models\Property;
 use App\Models\UnitOwner;
+use App\Services\OwnerStatements\OwnerPayouts;
 use App\Services\UnitOwners\UnitOwnerLoginCheck;
 use Spatie\LaravelData\Data;
 
@@ -18,6 +21,7 @@ class UnitOwnerRowData extends Data
 {
     /**
      * @param  list<UnitOwnerUnitData>  $units
+     * @param  list<OwnerBankChangeData>  $bankHistory
      */
     public function __construct(
         public int $id,
@@ -41,24 +45,31 @@ class UnitOwnerRowData extends Data
         public bool $canResend,
         public bool $canReset,
         public array $units,
+        public ?OwnerBankAccountData $bank,
+        public array $bankHistory,
     ) {}
 
     /** @return list<self> */
     public static function forProperty(Property $property, UnitOwnerLoginCheck $check, ?int $recentLinkId): array
     {
-        return array_values($property->unitOwners()->active()
+        $owners = $property->unitOwners()->active()
             ->with([
+                'bankAccount',
                 'openLink' => fn ($query) => $query->where('property_id', $property->id)->with('user'),
                 'contracts' => fn ($query) => $query->where('property_id', $property->id)
                     ->orderByRaw('ends_on IS NOT NULL')->orderBy('ends_on')->orderBy('starts_on')->with('room.roomType'),
             ])
             ->orderByRaw('lower(name)')
-            ->get()
-            ->map(fn (UnitOwner $unitOwner): self => self::fromModel($unitOwner, $check, $recentLinkId))
+            ->get();
+        $history = OwnerPayouts::bankHistories($owners->pluck('id')->all(), 20);
+
+        return array_values($owners
+            ->map(fn (UnitOwner $unitOwner): self => self::fromModel($unitOwner, $check, $recentLinkId, $history[$unitOwner->id] ?? []))
             ->all());
     }
 
-    public static function fromModel(UnitOwner $unitOwner, UnitOwnerLoginCheck $check, ?int $recentLinkId): self
+    /** @param list<OwnerBankChangeData> $bankHistory */
+    public static function fromModel(UnitOwner $unitOwner, UnitOwnerLoginCheck $check, ?int $recentLinkId, array $bankHistory = []): self
     {
         $link = $unitOwner->openLink;
 
@@ -84,6 +95,8 @@ class UnitOwnerRowData extends Data
             canResend: $link?->status === UnitOwnerLinkStatus::Pending && $link->user->deactivated_at === null,
             canReset: $link?->status === UnitOwnerLinkStatus::Active && $link->user->deactivated_at === null && $link->user->must_change_password,
             units: array_values($unitOwner->contracts->map(UnitOwnerUnitData::fromModel(...))->all()),
+            bank: $unitOwner->bankAccount === null ? null : OwnerBankAccountData::fromModel($unitOwner->bankAccount),
+            bankHistory: $bankHistory,
         );
     }
 }

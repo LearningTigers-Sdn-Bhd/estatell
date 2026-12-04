@@ -1,8 +1,13 @@
 import { Head } from '@inertiajs/react';
+import { useState } from 'react';
+import { ReportPaymentDialog } from '@/components/pms/owner/report-payment-dialog';
+import { Button } from '@/components/ui/button';
 import { MoneyText } from '@/components/pms/money-text';
 import { StatementDownload } from '@/components/pms/owner/statement-download';
 import { StatementUnitCard } from '@/components/pms/owner/statement-unit-card';
 import { PageHeader } from '@/components/pms/page-header';
+import { BankAccountList } from '@/components/pms/portal/bank-account-list';
+import { PaymentPanel } from '@/components/pms/owner/payment-status';
 
 import { statement as statementRoute, statements } from '@/routes/owner';
 
@@ -10,6 +15,9 @@ type Props = {
     statement: App.Data.OwnerStatements.OwnerStatementData;
     currency: App.Data.Property.CurrencyData;
     ownerProperty: App.Data.UnitOwners.OwnerSwitcherData;
+    payment: App.Data.OwnerStatements.OwnerPaymentData | null;
+    payTo: App.Data.Catalogues.BankAccountData[];
+    canReport: boolean;
 };
 
 const issueDate = new Intl.DateTimeFormat('en-GB', {
@@ -23,7 +31,11 @@ export default function OwnerStatement({
     statement,
     currency,
     ownerProperty,
+    payment,
+    payTo,
+    canReport,
 }: Props) {
+    const [reporting, setReporting] = useState(false);
     const { month, monthLabel, revenueBaseLabel, totals } = statement;
     const units = Map.groupBy(statement.lines, (line) => line.roomNumber);
 
@@ -111,6 +123,49 @@ export default function OwnerStatement({
                         </dd>
                     </dl>
                 </section>
+                <div className="border-b py-6">
+                    <PaymentPanel
+                        payment={payment}
+                        ownerAmount={totals.ownerAmount}
+                        propertyCode={ownerProperty.code}
+                        currency={currency}
+                        action={
+                            canReport && (
+                                <Button
+                                    onClick={() => setReporting(true)}
+                                    variant={
+                                        payment?.status === 'reported'
+                                            ? 'outline'
+                                            : 'default'
+                                    }
+                                    className="w-fit"
+                                >
+                                    {payment?.status === 'reported'
+                                        ? 'Update what you paid'
+                                        : "I've paid"}
+                                </Button>
+                            )
+                        }
+                    />
+                    {payTo.length > 0 && (
+                        <section
+                            aria-label="How to pay"
+                            className="mt-4 flex flex-col gap-3"
+                        >
+                            <div>
+                                <h3 className="text-sm font-medium">
+                                    How to pay
+                                </h3>
+                                <p className="text-sm text-muted-foreground">
+                                    Transfer to one of these accounts. Use your
+                                    name and the month as the reference, then
+                                    your operator will mark it as received.
+                                </p>
+                            </div>
+                            <BankAccountList bankAccounts={payTo} />
+                        </section>
+                    )}
+                </div>
                 <nav
                     aria-label="Statement sections"
                     className="flex flex-wrap gap-x-4 border-b text-sm md:hidden"
@@ -236,6 +291,16 @@ export default function OwnerStatement({
                     ))}
                 </section>
             </article>
+            {reporting && (
+                <ReportPaymentDialog
+                    propertyCode={ownerProperty.code}
+                    month={month}
+                    amount={totals.ownerAmount.replace(/^-/, '')}
+                    payment={payment}
+                    currency={currency}
+                    onClose={() => setReporting(false)}
+                />
+            )}
         </div>
     );
 }

@@ -19,9 +19,10 @@ class OwnerStatementItemData extends Data
         public array $units,
         public string $issuedAt,
         public bool $revised,
+        public ?OwnerPaymentData $payment,
     ) {}
 
-    public static function fromModel(OwnerStatement $statement): self
+    public static function fromModel(OwnerStatement $statement, ?OwnerPaymentData $payment = null): self
     {
         /** @var Snapshot $snapshot */
         $snapshot = $statement->snapshot;
@@ -34,6 +35,7 @@ class OwnerStatementItemData extends Data
             units: array_values(array_unique(array_column($snapshot['lines'], 'room_number'))),
             issuedAt: $statement->issued_at->toIso8601String(),
             revised: $statement->revision > 1,
+            payment: $payment,
         );
     }
 }

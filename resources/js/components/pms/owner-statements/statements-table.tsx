@@ -63,6 +63,7 @@ export function StatementsTable({
                             Owner amount{currencyLabel}
                         </TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead>Payment</TableHead>
                         <TableHead>Revision</TableHead>
                         <TableHead>
                             <span className="sr-only">Actions</span>
@@ -109,6 +110,15 @@ export function StatementsTable({
                                     <StatusBadge
                                         status={statuses[row.status]}
                                     />
+                                </TableCell>
+                                <TableCell>
+                                    {row.payment === null ? (
+                                        <span className="text-muted-foreground">
+                                            —
+                                        </span>
+                                    ) : (
+                                        <StatusBadge status={row.payment} />
+                                    )}
                                 </TableCell>
                                 <TableCell className="text-muted-foreground">
                                     {row.revision === null

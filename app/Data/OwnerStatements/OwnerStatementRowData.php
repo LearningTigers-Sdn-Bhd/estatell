@@ -2,6 +2,7 @@
 
 namespace App\Data\OwnerStatements;
 
+use App\Data\Shared\BadgeData;
 use App\Enums\OwnerStatementRowStatus;
 use App\Enums\UnitOwnerKind;
 use Spatie\LaravelData\Data;
@@ -21,6 +22,7 @@ class OwnerStatementRowData extends Data
         public string $ownerAmount,
         public string $operatorAmount,
         public OwnerStatementRowStatus $status,
+        public ?BadgeData $payment,
         public ?int $revision,
         public ?string $issuedAt,
     ) {}

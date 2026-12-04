@@ -50,6 +50,7 @@ test('the list shows only the latest issued statement per month for the signed-i
                 'units' => ['A-1'],
                 'issuedAt' => '2026-10-14T12:00:00+00:00',
                 'revised' => true,
+                'payment' => null,
             ])
             ->where('statements.1.month', '2026-08')
             ->where('statements.1.revised', false))
