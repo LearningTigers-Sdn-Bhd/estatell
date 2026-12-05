@@ -11,6 +11,7 @@ use App\Models\ChannelConnection;
 use App\Models\ChannelOtaMapping;
 use App\Models\ChannelProperty;
 use App\Models\OtaChannel;
+use App\Models\RatePlan;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -211,6 +212,44 @@ test('the connection routes are closed to another property and need two-factor',
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Two-factor required for this action.']);
 
     expect($connection->refresh()->status)->toBe(ChannelConnectionStatus::Mapped)->and(channexPaths('POST'))->toBe([]);
+});
+
+test('an admin chooses the plan for unmapped rates from the plans on the channel manager, or clears it', function () {
+    $connection = lifecycleConnection(ChannelConnectionStatus::Active);
+    $property = $connection->channelProperty->property;
+    $plan = $connection->channelProperty->ratePlanMappings()->with('ratePlan')->firstOrFail()->ratePlan;
+    $offChannel = RatePlan::factory()->for($property)->create();
+    $route = route('admin.properties.channels.connections.unmapped-rate-plan', [$property->code, $connection]);
+    $this->actingAs(User::factory()->admin()->withTwoFactor()->create());
+
+    $this->put($route, ['rate_plan_id' => $plan->id])->assertRedirect()->assertInertiaFlash('toast', ['type' => 'success', 'message' => "Booking.com bookings on unmapped rates will be saved on {$plan->name}."]);
+    expect($connection->refresh()->unmapped_rate_plan_id)->toBe($plan->id);
+
+    $this->put($route, ['rate_plan_id' => $offChannel->id])->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'That rate plan is not on the Channel Manager for this property. Reload the page and try again.']);
+    $this->put($route, [])->assertSessionHasErrors('rate_plan_id');
+    expect($connection->refresh()->unmapped_rate_plan_id)->toBe($plan->id);
+
+    $this->put($route, ['rate_plan_id' => null])->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Booking.com bookings on unmapped rates will be refused.']);
+    expect($connection->refresh()->unmapped_rate_plan_id)->toBeNull()
+        ->and(Activity::query()->where('event', 'channel.unmapped_rate_plan')->pluck('properties')->map(fn ($properties) => $properties['new'])->all())->toBe([$plan->id, null])
+        ->and(channexCalls())->toBe([]);
+});
+
+test('the plan for unmapped rates is closed to another property and needs two-factor', function () {
+    $connection = lifecycleConnection(ChannelConnectionStatus::Active);
+    $plan = $connection->channelProperty->ratePlanMappings()->firstOrFail()->rate_plan_id;
+    $other = channelAriSetup(externalId: 'prop-9')['property'];
+    Feature::for($other)->activate(ChannelManager::class);
+
+    $this->actingAs(User::factory()->admin()->withTwoFactor()->create())
+        ->put(route('admin.properties.channels.connections.unmapped-rate-plan', [$other->code, $connection]), ['rate_plan_id' => $plan])->assertNotFound();
+
+    config(['estatell.support_require_two_factor' => true]);
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.properties.channels.connections.unmapped-rate-plan', [$connection->channelProperty->property->code, $connection]), ['rate_plan_id' => $plan])
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Two-factor required for this action.']);
+
+    expect($connection->refresh()->unmapped_rate_plan_id)->toBeNull();
 });
 
 test('the OTAs card shows what each connection can do', function () {

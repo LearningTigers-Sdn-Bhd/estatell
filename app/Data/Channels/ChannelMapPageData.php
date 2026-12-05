@@ -9,13 +9,15 @@ use Spatie\LaravelData\Data;
 
 /**
  * The map page (connect step 2). `usesPrimary` and `usesType` come from the adapter's `rate_params`: Booking.com, Agoda
- * and Expedia mark one primary occupancy per OTA rate, Hostelworld asks for a type instead.
+ * and Expedia mark one primary occupancy per OTA rate, Hostelworld asks for a type instead. `unmappedRatePlanId` is the
+ * plan that bookings on unmapped OTA rates are saved on (null refuses them), chosen from `ratePlans`.
  */
 class ChannelMapPageData extends Data
 {
     /**
      * @param  list<ChannelMapRowData>  $rows
      * @param  list<ChannelEstatellOptionData>  $options
+     * @param  list<ChannelRatePlanChoiceData>  $ratePlans
      */
     public function __construct(
         public int $connectionId,
@@ -27,6 +29,8 @@ class ChannelMapPageData extends Data
         public array $rows,
         public array $options,
         public int $notOnChannels,
+        public ?int $unmappedRatePlanId,
+        public array $ratePlans,
     ) {}
 
     /**
@@ -50,6 +54,8 @@ class ChannelMapPageData extends Data
             rows: $rows,
             options: $options,
             notOnChannels: $notOnChannels,
+            unmappedRatePlanId: $connection->unmapped_rate_plan_id,
+            ratePlans: ChannelRatePlanChoiceData::forConnection($connection),
         );
     }
 }
