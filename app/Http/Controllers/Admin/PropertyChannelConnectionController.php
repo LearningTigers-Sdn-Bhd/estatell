@@ -8,11 +8,13 @@ use App\Actions\Channels\DisconnectChannel;
 use App\Actions\Channels\ImportFutureBookings;
 use App\Actions\Channels\PauseChannel;
 use App\Actions\Channels\SaveChannelMapping;
+use App\Actions\Channels\SetChannelUnmappedRatePlan;
 use App\Data\Channels\ChannelConnectPageData;
 use App\Data\Channels\ChannelMapPageData;
 use App\Enums\ChannelProvider;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveChannelMappingRequest;
+use App\Http\Requests\Admin\SetChannelUnmappedRatePlanRequest;
 use App\Http\Requests\Admin\StoreChannelConnectionRequest;
 use App\Http\Requests\Admin\TestChannelConnectionRequest;
 use App\Models\ChannelConnection;
@@ -148,6 +150,16 @@ class PropertyChannelConnectionController extends Controller
         }
 
         return $this->backToTab($property, $result);
+    }
+
+    /**
+     * Choose the rate plan that bookings on unmapped OTA rates are saved on, or none to refuse them.
+     */
+    public function unmappedRatePlan(SetChannelUnmappedRatePlanRequest $request, Property $property, ChannelConnection $connection, SetChannelUnmappedRatePlan $setChannelUnmappedRatePlan): RedirectResponse
+    {
+        abort_unless($connection->channelProperty->property_id === $property->id, 404);
+
+        return $this->respond($property, $setChannelUnmappedRatePlan($request->user(), $connection, $request->ratePlanId()));
     }
 
     /**

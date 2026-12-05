@@ -7,10 +7,13 @@ use App\Enums\ReservationStatus;
 use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
 use App\Models\ChannelBookingRevision;
+use App\Models\ChannelConnection;
 use App\Models\ChargeItem;
 use App\Models\ChargeItemChildPrice;
 use App\Models\Guest;
+use App\Models\OtaChannel;
 use App\Models\PropertyAgeGroup;
+use App\Models\RatePlan;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\TransactionCode;
@@ -165,6 +168,63 @@ test('an unmapped room is refused: no reservation, an error, and no acknowledgem
         ->and($revision->acknowledged_at)->toBeNull()
         ->and(channexAcks())->toBe([]);
 });
+
+/**
+ * An Agoda connection on the setup's channel property whose rate plan for unmapped rates is the given plan, and the
+ * payload of an Agoda booking on its Dynamic Rates rate (no Channex rate plan) for the setup's room type.
+ *
+ * @return array<string, mixed>
+ */
+function unmappedAgodaRate(array $setup, ?int $unmappedRatePlanId, string $channelId = 'agoda-channel'): array
+{
+    ChannelConnection::factory()->create([
+        'channel_property_id' => $setup['channelProperty']->id,
+        'ota_channel_id' => OtaChannel::query()->where('code', 'agoda')->firstOrFail()->id,
+        'external_channel_id' => 'agoda-channel',
+        'unmapped_rate_plan_id' => $unmappedRatePlanId,
+    ]);
+
+    return [
+        'ota_name' => 'Agoda',
+        'unique_id' => 'AGO-1805944686',
+        'channel_id' => $channelId,
+        'notes' => 'Payment Collect: OTA collect',
+        'rooms' => [channelRevisionRoom(['rate_plan_id' => null, 'amount' => '380.59', 'meta' => ['room_type_code' => '75448181', 'rate_plan_code' => '23818967']])],
+    ];
+}
+
+test('a booking on an unmapped OTA rate is saved on the connection plan for unmapped rates at the OTA price, with a note', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+
+    [$revision, $result] = ingest($setup, unmappedAgodaRate($setup, $setup['plan']->id));
+
+    $reservation = Reservation::query()->with('units.nights')->sole();
+    expect($result->ok)->toBeTrue()
+        ->and($reservation->units)->toHaveCount(1)
+        ->and($reservation->units[0]->room_type_id)->toBe($setup['roomType']->id)
+        ->and($reservation->units[0]->rate_plan_id)->toBe($setup['plan']->id)
+        ->and(round($reservation->units[0]->nights->sum(fn ($night) => (float) $night->amount), 2))->toBe(380.59)
+        ->and($reservation->notes)->toBe("Payment Collect: OTA collect\n\nAgoda rate 23818967 is not mapped on the Channel Manager. Saved on {$setup['plan']->name} at the Agoda price.")
+        ->and($revision->error)->toBeNull()
+        ->and($revision->acknowledged_at)->not->toBeNull();
+});
+
+test('a booking on an unmapped OTA rate is refused when its connection has no plan for unmapped rates', function (Closure $arrange) {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+
+    [$revision, $result] = ingest($setup, $arrange($setup));
+
+    expect($result->ok)->toBeFalse()
+        ->and($revision->error)->toBe('Room 1 is not mapped to a rate plan.')
+        ->and(Reservation::query()->count())->toBe(0)
+        ->and(channexAcks())->toBe([]);
+})->with([
+    'no plan chosen' => [fn (array $setup): array => unmappedAgodaRate($setup, null)],
+    'another connection has a plan' => [fn (array $setup): array => unmappedAgodaRate($setup, $setup['plan']->id, channelId: 'other-channel')],
+    'the plan is not on the room type' => [fn (array $setup): array => unmappedAgodaRate($setup, RatePlan::factory()->for($setup['property'])->create()->id)],
+]);
 
 test('a booking in another currency is refused', function () {
     $setup = channelBookingSetup();

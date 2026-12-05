@@ -756,6 +756,8 @@ pricingType: string,
 rows: App.Data.Channels.ChannelMapRowData[],
 options: App.Data.Channels.ChannelEstatellOptionData[],
 notOnChannels: number,
+unmappedRatePlanId: number | null,
+ratePlans: App.Data.Channels.ChannelRatePlanChoiceData[],
 };
 export type ChannelMapRowData = {
 key: string,
@@ -781,6 +783,10 @@ canActivate: boolean,
 canPause: boolean,
 canResume: boolean,
 canImport: boolean,
+};
+export type ChannelRatePlanChoiceData = {
+id: number,
+name: string,
 };
 export type ChannelRemovalData = {
 key: string,

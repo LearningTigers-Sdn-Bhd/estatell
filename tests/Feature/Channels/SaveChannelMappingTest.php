@@ -184,7 +184,7 @@ test('one plan occupancy can take several OTA lines', function () {
         ->and(channexBodies('PUT', '/channels/channel-1')[0]['channel']['rate_plans'])->toHaveCount(2);
 });
 
-test('the map page lists each OTA line from the top guest count, suggests matches by name and marks one primary', function () {
+test('the map page lists each OTA line from the top guest count, suggests matches by name, marks one primary and offers the plans for unmapped rates', function () {
     ['connection' => $connection, 'property' => $property] = mapReadySetup();
     fakeChannexMapping();
     $admin = User::factory()->admin()->withTwoFactor()->create();
@@ -212,7 +212,9 @@ test('the map page lists each OTA line from the top guest count, suggests matche
             ->where('map.options.0.roomType', 'Deluxe King')
             ->where('map.options.0.ratePlan', 'Standard')
             ->where('map.options.0.perRoom', false)
-            ->where('map.options.0.occupancies', [1, 2, 3]));
+            ->where('map.options.0.occupancies', [1, 2, 3])
+            ->where('map.unmappedRatePlanId', null)
+            ->where('map.ratePlans', [['id' => $connection->channelProperty->ratePlanMappings()->sole()->rate_plan_id, 'name' => 'Standard']]));
 });
 
 test('a plan sold per room takes any guest count, and a saved mapping beats suggestions', function () {
