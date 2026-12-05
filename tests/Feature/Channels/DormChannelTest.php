@@ -6,6 +6,7 @@ use App\Enums\ChannelSellMode;
 use App\Enums\ChannelSupport;
 use App\Enums\DormStrategy;
 use App\Models\Bed;
+use App\Models\ChannelConnection;
 use App\Models\ChannelRatePlanMapping;
 use App\Models\PlatformSetting;
 use App\Models\Property;
@@ -130,6 +131,27 @@ test('a dorm room of an OTA booking with several guests is one bed per guest, sh
         ])
         ->and(array_map(fn (array $room): string => $room['guests'][0]['name'] ?? '', $rooms))->toBe(['Ana', 'Ben', 'Cai', ''])
         ->and($rooms[3])->toBe($payload['rooms'][1]);
+});
+
+test('a dorm room on an unmapped OTA rate is one bed per guest on the plan for unmapped rates', function () {
+    $setup = dormChannelSetup();
+    $channelProperty = channelSyncedProperty($setup['property']);
+    $channelProperty->roomTypeMappings()->create(['room_type_id' => $setup['dorm']->id, 'external_room_type_id' => 'room-dorm']);
+    ChannelRatePlanMapping::factory()->create(['channel_property_id' => $channelProperty->id, 'room_type_id' => $setup['dorm']->id, 'rate_plan_id' => $setup['plan']->id, 'external_rate_plan_id' => 'plan-dorm']);
+    ChannelConnection::factory()->create(['channel_property_id' => $channelProperty->id, 'external_channel_id' => 'channel-1', 'unmapped_rate_plan_id' => $setup['plan']->id]);
+    $payload = ['channel_id' => 'channel-1', 'rooms' => [[
+        'room_type_id' => 'room-dorm',
+        'rate_plan_id' => null,
+        'checkin_date' => '2026-10-20',
+        'checkout_date' => '2026-10-22',
+        'amount' => '90.00',
+        'occupancy' => ['adults' => 3, 'children' => 0, 'infants' => 0],
+    ]]];
+
+    $units = app(ChannelRevisionMapper::class)->units($channelProperty, $payload, 'Agoda');
+
+    expect(array_map(fn ($unit): int => $unit->ratePlanId, $units))->toBe([$setup['plan']->id, $setup['plan']->id, $setup['plan']->id])
+        ->and(array_map(fn ($unit): string => $unit->overrideTotal, $units))->toBe(['30.00', '30.00', '30.00']);
 });
 
 test('a room of a room type keeps its guests in one unit', function () {

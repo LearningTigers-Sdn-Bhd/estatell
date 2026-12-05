@@ -4,10 +4,8 @@ namespace App\Services\Channels;
 
 use App\Data\Reservations\NewUnitData;
 use App\Enums\SellUnit;
-use App\Models\ChannelConnection;
 use App\Models\ChannelProperty;
 use App\Models\ChannelRatePlanMapping;
-use App\Models\ChannelRoomTypeMapping;
 use App\Models\OtaChannel;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -20,6 +18,8 @@ use Throwable;
  */
 class ChannelRevisionMapper
 {
+    public function __construct(private ChannelUnmappedRates $unmappedRates) {}
+
     /**
      * One unit line for each room of the revision. A room with no Channex room type is refused. A room with no Channex
      * rate plan (an OTA rate not mapped at the channel manager, such as Agoda's Dynamic Rates plan) takes the
@@ -33,7 +33,8 @@ class ChannelRevisionMapper
      */
     public function units(ChannelProperty $channelProperty, array $payload, string $channelName): array
     {
-        $rooms = $this->rooms($channelProperty, $payload);
+        $fallbacks = $this->unmappedRates->mappings($channelProperty, $payload);
+        $rooms = $this->split($channelProperty, $payload, $fallbacks);
 
         if ($rooms === []) {
             throw new ChannelRevisionRefused(__('The booking has no rooms.'));
@@ -45,7 +46,6 @@ class ChannelRevisionMapper
             ->with('roomType')
             ->get()
             ->keyBy('external_rate_plan_id');
-        $fallbacks = $this->unmappedRateMappings($channelProperty, $payload, $rooms);
 
         return array_map(function (array $room, int $index) use ($mappings, $fallbacks, $channelName): NewUnitData {
             if (empty($room['room_type_id'])) {
@@ -94,6 +94,18 @@ class ChannelRevisionMapper
      */
     public function rooms(ChannelProperty $channelProperty, array $payload): array
     {
+        return $this->split($channelProperty, $payload, $this->unmappedRates->mappings($channelProperty, $payload));
+    }
+
+    /**
+     * `rooms()` with the mappings for unmapped rates already read, so `units()` reads them once.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, ChannelRatePlanMapping>  $fallbacks
+     * @return list<array<string, mixed>>
+     */
+    private function split(ChannelProperty $channelProperty, array $payload, array $fallbacks): array
+    {
         $rooms = is_array($payload['rooms'] ?? null) ? array_values(array_filter($payload['rooms'], is_array(...))) : [];
         $bedPlans = ChannelRatePlanMapping::query()
             ->where('channel_property_id', $channelProperty->id)
@@ -101,17 +113,12 @@ class ChannelRevisionMapper
             ->whereHas('roomType', fn ($query) => $query->where('sell_unit', SellUnit::Bed->value))
             ->pluck('external_rate_plan_id')
             ->all();
-        $fallbacks = $this->unmappedRateMappings($channelProperty, $payload, $rooms);
         $split = [];
 
         foreach ($rooms as $room) {
             $occupancy = is_array($room['occupancy'] ?? null) ? $room['occupancy'] : [];
             $beds = max(1, (int) ($occupancy['adults'] ?? 1) + (int) ($occupancy['children'] ?? 0));
-            $isBed = empty($room['rate_plan_id'])
-                ? ($fallbacks[(string) ($room['room_type_id'] ?? '')] ?? null)?->roomType->sell_unit === SellUnit::Bed
-                : in_array($room['rate_plan_id'], $bedPlans, true);
-
-            if ($beds === 1 || ! $isBed) {
+            if ($beds === 1 || ! $this->isBed($room, $bedPlans, $fallbacks)) {
                 $split[] = $room;
 
                 continue;
@@ -140,75 +147,20 @@ class ChannelRevisionMapper
     }
 
     /**
-     * A note for staff when a room of the revision is on an OTA rate that is not mapped at the channel manager and was
-     * saved on the connection's rate plan for unmapped rates, for example "Agoda rate 23818967 is not mapped on the
-     * Channel Manager. Saved on OTA Rate at the Agoda price." Null when every room has a mapped rate.
+     * Whether the room sells a dorm bed: its Channex rate plan is mapped to a Bed room type or, with no rate plan, the
+     * plan for unmapped rates of its room type is.
      *
-     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $room
+     * @param  array<mixed>  $bedPlans  the Channex rate plan ids mapped to a Bed room type
+     * @param  array<string, ChannelRatePlanMapping>  $fallbacks
      */
-    public function unmappedRateNote(ChannelProperty $channelProperty, array $payload, string $channelName): ?string
+    private function isBed(array $room, array $bedPlans, array $fallbacks): bool
     {
-        $rooms = is_array($payload['rooms'] ?? null) ? array_values(array_filter($payload['rooms'], is_array(...))) : [];
-        $fallbacks = $this->unmappedRateMappings($channelProperty, $payload, $rooms);
-        $saved = array_values(array_filter($rooms, fn (array $room): bool => empty($room['rate_plan_id']) && isset($fallbacks[(string) ($room['room_type_id'] ?? '')])));
-
-        if ($saved === []) {
-            return null;
+        if (! empty($room['rate_plan_id'])) {
+            return in_array($room['rate_plan_id'], $bedPlans, true);
         }
 
-        $plan = $fallbacks[(string) $saved[0]['room_type_id']]->ratePlan->name;
-        $codes = array_values(array_unique(array_filter(array_map(fn (array $room): string => (string) ($room['meta']['rate_plan_code'] ?? ''), $saved))));
-
-        return $codes === []
-            ? __('A :channel rate is not mapped on the Channel Manager. Saved on :plan at the :channel price.', ['channel' => $channelName, 'plan' => $plan])
-            : __(':channel rate :codes is not mapped on the Channel Manager. Saved on :plan at the :channel price.', ['channel' => $channelName, 'codes' => implode(', ', $codes), 'plan' => $plan]);
-    }
-
-    /**
-     * For each Channex room type of the rooms that have no Channex rate plan, the property's mapping of that room type
-     * and the connection's rate plan for unmapped rates. The connection is the one the revision came through
-     * (`channel_id`). Empty when every room has a rate plan, or the connection has no rate plan for unmapped rates; a
-     * room type the plan is not on is left out, so its room is refused.
-     *
-     * @param  array<string, mixed>  $payload
-     * @param  list<array<string, mixed>>  $rooms
-     * @return array<string, ChannelRatePlanMapping>
-     */
-    private function unmappedRateMappings(ChannelProperty $channelProperty, array $payload, array $rooms): array
-    {
-        $roomTypes = array_values(array_unique(array_map(
-            fn (array $room): string => (string) $room['room_type_id'],
-            array_filter($rooms, fn (array $room): bool => empty($room['rate_plan_id']) && ! empty($room['room_type_id'])),
-        )));
-
-        if ($roomTypes === [] || blank($payload['channel_id'] ?? null)) {
-            return [];
-        }
-
-        $ratePlanId = ChannelConnection::query()
-            ->where('channel_property_id', $channelProperty->id)
-            ->where('external_channel_id', (string) $payload['channel_id'])
-            ->value('unmapped_rate_plan_id');
-
-        if ($ratePlanId === null) {
-            return [];
-        }
-
-        $mappings = ChannelRatePlanMapping::query()
-            ->where('channel_property_id', $channelProperty->id)
-            ->where('rate_plan_id', $ratePlanId)
-            ->with(['roomType', 'ratePlan'])
-            ->get()
-            ->keyBy('room_type_id');
-        $result = [];
-
-        foreach (ChannelRoomTypeMapping::query()->where('channel_property_id', $channelProperty->id)->whereIn('external_room_type_id', $roomTypes)->get() as $roomType) {
-            if ($mappings->has($roomType->room_type_id)) {
-                $result[$roomType->external_room_type_id] = $mappings->get($roomType->room_type_id);
-            }
-        }
-
-        return $result;
+        return ($fallbacks[(string) ($room['room_type_id'] ?? '')] ?? null)?->roomType->sell_unit === SellUnit::Bed;
     }
 
     /**

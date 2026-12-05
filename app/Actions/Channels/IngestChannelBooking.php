@@ -32,6 +32,7 @@ use App\Services\Channels\ChannelActionResult;
 use App\Services\Channels\ChannelDriverManager;
 use App\Services\Channels\ChannelRevisionMapper;
 use App\Services\Channels\ChannelRevisionRefused;
+use App\Services\Channels\ChannelUnmappedRates;
 use App\Services\Channels\Channex\ChannexRequestFailed;
 use App\Services\Channels\Channex\ChannexRetryLater;
 use App\Services\Guests\GuestMatcher;
@@ -45,6 +46,7 @@ class IngestChannelBooking
 {
     public function __construct(
         private ChannelRevisionMapper $mapper,
+        private ChannelUnmappedRates $unmappedRates,
         private PropertyOwners $propertyOwners,
         private GuestMatcher $guestMatcher,
         private CreateGuest $createGuest,
@@ -125,7 +127,7 @@ class IngestChannelBooking
             $this->guardCurrency($property, $payload);
             $lines = $this->mapper->units($revision->channelProperty, $payload, $channelName);
             $reservation = $existing === null
-                ? $this->create($actor, $property, $payload, $lines, $channel, $otaName, $this->mapper->unmappedRateNote($revision->channelProperty, $payload, $channelName))
+                ? $this->create($actor, $property, $payload, $lines, $channel, $otaName, $this->unmappedRates->note($revision->channelProperty, $payload, $channelName))
                 : $this->modify($actor, $existing, $lines, $this->mapper->rooms($revision->channelProperty, $payload), $channelName);
             ($this->postOtaCollectedPayment)($actor, $reservation, $revision);
         }

@@ -62,7 +62,7 @@ Agoda Dynamic Rates (ADR) creates its own rate plan, named "Automatic offer repl
 | Plan for unmapped rates: a plan, for example OTA Rate | Saved on that plan for the room's room type, at the OTA's price (`override_total`). |
 
 - The admin chooses the plan on the connection's map page (`unmapped_rate_plan_id` on `channel_connections`, `SetChannelUnmappedRatePlan`). Only plans on Channex for the property can be chosen. Nothing is sent to Channex, so no ARI goes to the unmapped rate.
-- The revision's `channel_id` picks the connection. The plan must be on the booked room type; otherwise the revision fails.
+- The revision's `channel_id` picks the connection (`ChannelUnmappedRates`). The plan must be on the booked room type; otherwise the revision fails. A dorm room is split one bed per guest, as a mapped one.
 - A new booking saved this way gets a note after the guest's notes, for example "Agoda rate 23818967 is not mapped on the Channel Manager. Saved on OTA Rate at the Agoda price." The OTA rate code comes from the room's `meta.rate_plan_code`.
 - The price is the OTA's. The plan only files the booking, so reports by rate plan mix the OTA's price into that plan.
 
