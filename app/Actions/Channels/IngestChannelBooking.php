@@ -32,6 +32,7 @@ use App\Services\Channels\ChannelActionResult;
 use App\Services\Channels\ChannelDriverManager;
 use App\Services\Channels\ChannelRevisionMapper;
 use App\Services\Channels\ChannelRevisionRefused;
+use App\Services\Channels\ChannelUnmappedRates;
 use App\Services\Channels\Channex\ChannexRequestFailed;
 use App\Services\Channels\Channex\ChannexRetryLater;
 use App\Services\Guests\GuestMatcher;
@@ -45,6 +46,7 @@ class IngestChannelBooking
 {
     public function __construct(
         private ChannelRevisionMapper $mapper,
+        private ChannelUnmappedRates $unmappedRates,
         private PropertyOwners $propertyOwners,
         private GuestMatcher $guestMatcher,
         private CreateGuest $createGuest,
@@ -125,7 +127,7 @@ class IngestChannelBooking
             $this->guardCurrency($property, $payload);
             $lines = $this->mapper->units($revision->channelProperty, $payload, $channelName);
             $reservation = $existing === null
-                ? $this->create($actor, $property, $payload, $lines, $channel, $otaName)
+                ? $this->create($actor, $property, $payload, $lines, $channel, $otaName, $this->unmappedRates->note($revision->channelProperty, $payload, $channelName))
                 : $this->modify($actor, $existing, $lines, $this->mapper->rooms($revision->channelProperty, $payload), $channelName);
             ($this->postOtaCollectedPayment)($actor, $reservation, $revision);
         }
@@ -164,22 +166,24 @@ class IngestChannelBooking
 
     /**
      * Save a new OTA booking. Each unit gets the booker as its primary guest, so the Timeline shows a name, and then a
-     * room from `AutoAssignBookedUnit`.
+     * room from `AutoAssignBookedUnit`. `$unmappedRateNote` says a room was on an OTA rate not mapped at the channel
+     * manager; it follows the guest's notes.
      *
      * @param  array<string, mixed>  $payload
      * @param  list<NewUnitData>  $lines
      *
      * @throws ChannelRevisionRefused
      */
-    private function create(User $actor, Property $property, array $payload, array $lines, OtaChannel $channel, string $otaName): Reservation
+    private function create(User $actor, Property $property, array $payload, array $lines, OtaChannel $channel, string $otaName, ?string $unmappedRateNote = null): Reservation
     {
         $booker = $this->resolveGuest($actor, $property, $payload);
+        $notes = implode("\n\n", array_filter([trim((string) ($payload['notes'] ?? '')), $unmappedRateNote], filled(...)));
         $result = ($this->createReservation)($actor, $property, new NewReservationData(
             bookerGuestId: $booker->id,
             bookingSource: ($this->ensureOtaBookingSource)($property, $channel, $otaName),
             units: $lines,
             externalReference: filled($payload['unique_id'] ?? null) ? (string) $payload['unique_id'] : null,
-            notes: filled($payload['notes'] ?? null) ? mb_substr((string) $payload['notes'], 0, 2000) : null,
+            notes: $notes === '' ? null : mb_substr($notes, 0, 2000),
         ), fromChannel: true);
 
         if ($result->isRefused()) {

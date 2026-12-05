@@ -32,7 +32,10 @@ import {
     channels as channelsTab,
     show,
 } from '@/routes/admin/properties';
-import { update } from '@/routes/admin/properties/channels/connections';
+import {
+    unmappedRatePlan,
+    update,
+} from '@/routes/admin/properties/channels/connections';
 
 type MapData = App.Data.Channels.ChannelMapPageData;
 type Row = App.Data.Channels.ChannelMapRowData;
@@ -119,6 +122,14 @@ export default function ChannelMap({
 }) {
     const form = useForm<{ rows: Row[] }>({ rows: map.rows });
     const [fetching, setFetching] = useState(false);
+    const [savingUnmapped, setSavingUnmapped] = useState(false);
+    const unmappedItems = [
+        { value: NONE, label: 'Refuse the booking' },
+        ...map.ratePlans.map((plan) => ({
+            value: String(plan.id),
+            label: plan.name,
+        })),
+    ];
     const [rooms, setRooms] = useState(() =>
         initialRooms(map.rows, map.options),
     );
@@ -324,6 +335,74 @@ export default function ChannelMap({
                                         </AlertDescription>
                                     </Alert>
                                 )}
+
+                                <section className="flex flex-col gap-2 border-t pt-4">
+                                    <h3 className="font-medium">
+                                        Unmapped rates
+                                    </h3>
+                                    <p className="text-muted-foreground">
+                                        A {map.otaName} booking on a rate that
+                                        is not mapped, such as Agoda Dynamic
+                                        Rates, is saved on this plan at the{' '}
+                                        {map.otaName} price. No prices or
+                                        availability are sent for it.
+                                    </p>
+                                    <Select
+                                        name="unmapped_rate_plan_id"
+                                        items={unmappedItems}
+                                        value={
+                                            map.unmappedRatePlanId === null
+                                                ? NONE
+                                                : String(map.unmappedRatePlanId)
+                                        }
+                                        disabled={savingUnmapped}
+                                        onValueChange={(value) =>
+                                            router.put(
+                                                unmappedRatePlan({
+                                                    property: property.code,
+                                                    connection:
+                                                        map.connectionId,
+                                                }).url,
+                                                {
+                                                    rate_plan_id:
+                                                        value === NONE
+                                                            ? null
+                                                            : Number(value),
+                                                },
+                                                {
+                                                    only: ['map'],
+                                                    preserveScroll: true,
+                                                    preserveState: true,
+                                                    onStart: () =>
+                                                        setSavingUnmapped(true),
+                                                    onFinish: () =>
+                                                        setSavingUnmapped(
+                                                            false,
+                                                        ),
+                                                },
+                                            )
+                                        }
+                                    >
+                                        <SelectTrigger
+                                            aria-label={`Rate plan for unmapped ${map.otaName} rates`}
+                                            className="w-full bg-background"
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectGroup>
+                                                {unmappedItems.map((item) => (
+                                                    <SelectItem
+                                                        key={item.value}
+                                                        value={item.value}
+                                                    >
+                                                        {item.label}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectGroup>
+                                        </SelectContent>
+                                    </Select>
+                                </section>
                             </div>
                         }
                     >

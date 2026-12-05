@@ -36,7 +36,8 @@ IngestChannelBooking ── CreateReservation(fromChannel: true), booking source
 1. A `booking` webhook (`POST /webhooks/channex`) queues `PullChannelRevisionsJob` for the property. The scheduled `channels:pull-revisions` (every 5 minutes) queues the same job as a fallback. The job reads `GET /booking_revisions/feed?filter[property_id]=…&order[inserted_at]=asc`, and `StoreChannelRevision` keeps each revision. Duplicates are ignored by the unique `revision_id`. Only one pull per property waits or runs at a time. A rate limit puts the job back after the wait Channex asked for.
 2. `IngestChannelBooking` maps the revision:
     - One OTA booking with 3 rooms = 1 reservation with 3 units.
-    - The room's Channex `rate_plan_id` maps to the rate plan and room type through `channel_rate_plan_mappings`. A room with no `room_type_id` or `rate_plan_id`, or one we have no mapping for, fails the revision.
+    - The room's Channex `rate_plan_id` maps to the rate plan and room type through `channel_rate_plan_mappings`. A room with no `room_type_id`, or a `rate_plan_id` we have no mapping for, fails the revision.
+    - A room with a `room_type_id` but no `rate_plan_id` is on an OTA rate that is not mapped at Channex (Channex: "Unmapped Rate"). It is saved on the connection's [plan for unmapped rates](#unmapped-ota-rates) when the connection has one on that room type. Otherwise it fails the revision.
     - The booker is an existing guest of the property with the same name and contact (email, phone or ID number via `GuestMatcher`), or a new guest. An OTA booking never attaches to a profile with a different name. OTA support emails (such as `@trip.com` lodging support) and call center phone numbers are ignored so they do not pollute guest profiles or merge unrelated guests. The booker is attached (`AttachGuest`) as the primary guest of each unit of a new booking and of each unit a Modified revision adds or replaces, so the Timeline bar shows a name. The other guests of the OTA booking are not attached.
     - With `auto_assign_rooms` on, each new, added or replaced unit gets a room or bed from `AutoAssignRooms`. A Confirmed unit whose date change left a night without a room is assigned again for the whole stay. With nothing free the booking is still saved, with no room. See [Room and bed assignment](../18-front-desk/02-room-and-bed-assignment.md).
     - Guests: `adults` (at least 1), then `children` with their `ages` when the OTA sends one age per child. A child with no age is recorded as 5, so it pays the Child price of a per-guest item such as the jetty fee (50% at Sand Bay); staff fix a wrong age with Change guests. Each of `infants` is a child of 0, so it is free under an Infant price and still counts on the manifest.
@@ -50,6 +51,20 @@ IngestChannelBooking ── CreateReservation(fromChannel: true), booking source
     - OTA collected: see [OTA collected payments](#ota-collected-payments).
 3. Only a saved revision is acknowledged. An acknowledged booking is in estatell.
 4. A failed revision keeps `error`, is not acknowledged, and shows on the admin Channels tab and the night audit readiness panel. Channex then also sends `non_acked_booking`.
+
+## Unmapped OTA rates
+
+Agoda Dynamic Rates (ADR) creates its own rate plan, named "Automatic offer replication", when a hotel opts in. Agoda sets its price and refuses every price or availability update for it (SetARI error 2212), so a channel manager must not map it. Agoda still sells it, and its bookings reach Channex with no rate plan.
+
+| Setting on the connection                             | A booking on an unmapped rate                                                       |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Plan for unmapped rates: none (default)               | Fails the revision, as any unmapped booking.                                        |
+| Plan for unmapped rates: a plan, for example OTA Rate | Saved on that plan for the room's room type, at the OTA's price (`override_total`). |
+
+- The admin chooses the plan on the connection's map page (`unmapped_rate_plan_id` on `channel_connections`, `SetChannelUnmappedRatePlan`). Only plans on Channex for the property can be chosen. Nothing is sent to Channex, so no ARI goes to the unmapped rate.
+- The revision's `channel_id` picks the connection (`ChannelUnmappedRates`). The plan must be on the booked room type; otherwise the revision fails. A dorm room is split one bed per guest, as a mapped one.
+- A new booking saved this way gets a note after the guest's notes, for example "Agoda rate 23818967 is not mapped on the Channel Manager. Saved on OTA Rate at the Agoda price." The OTA rate code comes from the room's `meta.rate_plan_code`.
+- The price is the OTA's. The plan only files the booking, so reports by rate plan mix the OTA's price into that plan.
 
 ## Rules
 

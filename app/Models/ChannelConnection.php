@@ -13,20 +13,22 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One OTA connected to a property through the channel manager. `settings` is the adapter payload sent to Channex
- * (hotel ID and options). It never holds an OTA password.
+ * (hotel ID and options). It never holds an OTA password. `unmapped_rate_plan_id` is the estatell rate plan a booking on
+ * an OTA rate that is not mapped at the channel manager is saved on; null refuses such bookings.
  *
  * @property int $id
  * @property int $channel_property_id
  * @property int $ota_channel_id
  * @property string|null $external_channel_id
  * @property array<string, mixed> $settings
+ * @property int|null $unmapped_rate_plan_id
  * @property ChannelConnectionStatus $status
  * @property CarbonImmutable|null $activated_at
  * @property string|null $last_error
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['channel_property_id', 'ota_channel_id', 'external_channel_id', 'settings', 'status', 'activated_at', 'last_error'])]
+#[Fillable(['channel_property_id', 'ota_channel_id', 'external_channel_id', 'settings', 'unmapped_rate_plan_id', 'status', 'activated_at', 'last_error'])]
 class ChannelConnection extends Model
 {
     /** @use HasFactory<ChannelConnectionFactory> */
@@ -58,6 +60,14 @@ class ChannelConnection extends Model
     public function otaMappings(): HasMany
     {
         return $this->hasMany(ChannelOtaMapping::class);
+    }
+
+    /**
+     * @return BelongsTo<RatePlan, $this>
+     */
+    public function unmappedRatePlan(): BelongsTo
+    {
+        return $this->belongsTo(RatePlan::class, 'unmapped_rate_plan_id');
     }
 
     /**

@@ -116,6 +116,7 @@ POST /channels/{id}/deactivate               pause
 - Lines are pre-filled when an OTA room title and rate title equal a room type name and a rate plan name (ignoring case and punctuation), if the plan can take the line's guest count. A saved mapping beats suggestions.
 - `ActivateChannel` refuses a connection with no mapped rate plan.
 - An OTA line with no estatell plan shows a warning with the count, because Channex says unmapped OTA rates cause booking errors.
+- The map page also sets the connection's plan for unmapped rates. A booking on an OTA rate that is not mapped, such as Agoda Dynamic Rates, is saved on that plan at the OTA price; with none it is refused. See [Unmapped OTA rates](05-booking-ingestion.md#unmapped-ota-rates).
 
 ## Archive guard
 
