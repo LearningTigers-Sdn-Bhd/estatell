@@ -45,6 +45,8 @@ Every page uses one archetype: **Index, Detail, Form, Settings, Wizard, Board, G
 
 Page tabs (Detail and Settings) are links, never client-only state. Each tab has its own route and controller method (`/…/{id}`, `/…/{id}/staff`; `/settings`, `/settings/operations`). A refresh keeps the open tab, and the server sends only that tab's data. Render them with `TabLinks` (inside `DetailLayout` on Detail pages). Every tab has an icon before its label. The open tab is also the last breadcrumb, with a menu of the other tabs (`withTabCrumb`; see docs/design-system/09-app-shell.md).
 
+**Style workshop** is the team's name for the settings page style from #261 (Settings › Property): a fixed-height `Workspace` (`variant: 'fixed'`, `PageHeader` + `TabLinks`), one `PanelHeading` or `SettingsSection` with an icon per section, the floating `SaveBar` with the unsaved changes guard, `rounded-xl` tables, `OptionalBadge` on optional fields, and previews in a 28rem rail (`asideWidth="wide"`) under a "Preview" heading. Pages that save on their own show `AutoSaveStatus` in the heading and have no Save bar. Details: docs/design-system/04-page-archetypes.md (Detail workspace).
+
 The staff app has these areas, in rail order: **Front desk, Products, POS, Finance, Reports, Log, Settings** (POS only when the property's POS feature is on; Account is in the user menu). The shell (see docs/design-system/09-app-shell.md):
 
 - **Rail** (`AppRail`, from `md` up): full height, 5 rem, in the property's primary (`rail-*` tokens, never `sidebar-*`). Logo on top, each area as an icon over a one-line label, the current area one step darker. At the foot: **Properties** (group users), **Night audit** (when the user may run it) and the business date. Labels keep 4.5:1 on every package.
