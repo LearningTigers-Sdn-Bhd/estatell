@@ -33,9 +33,10 @@ export function MobileAreaSheet() {
         return null;
     }
 
+    const allProperties = allPropertiesArea(groupSwitcher);
     const areas: FlyoutArea[] = [
         ...navigation.contexts,
-        ...(groupSwitcher.length > 0 ? [allPropertiesArea(groupSwitcher)] : []),
+        ...(groupSwitcher.length > 0 ? [allProperties] : []),
     ];
     const activeKey = navigation.active ?? areas[0].key;
 
@@ -64,7 +65,7 @@ export function MobileAreaSheet() {
                         className="min-h-0 flex-1 gap-0"
                     >
                         <div className="border-b p-2">
-                            <TabsList className="grid w-full grid-cols-4 group-data-horizontal/tabs:h-auto">
+                            <TabsList className="grid w-full grid-cols-4 gap-1 bg-transparent p-0 group-data-horizontal/tabs:h-auto">
                                 {areas.map((area) => {
                                     const Icon = area.icon
                                         ? navIcon(area.icon)
@@ -74,11 +75,13 @@ export function MobileAreaSheet() {
                                         <TabsTrigger
                                             key={area.key}
                                             value={area.key}
-                                            className="h-auto flex-col gap-1 px-1 py-1.5 text-xs whitespace-normal"
+                                            className="h-auto min-w-0 flex-col gap-1 rounded-lg px-1 py-1.5 text-xs text-muted-foreground hover:bg-muted data-active:border-primary/20 data-active:bg-primary/10 data-active:text-primary data-active:shadow-none data-active:hover:bg-primary/10 dark:data-active:border-primary/20 dark:data-active:bg-primary/10 dark:data-active:text-primary"
                                         >
                                             {Icon && <Icon aria-hidden />}
-                                            <span className="leading-tight">
-                                                {area.label}
+                                            <span className="max-w-full truncate leading-tight">
+                                                {area.key === allProperties.key
+                                                    ? 'Properties'
+                                                    : area.label}
                                             </span>
                                         </TabsTrigger>
                                     );

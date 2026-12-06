@@ -23,7 +23,7 @@ The staff shell has two columns. On the left, the full-height area rail (`AppRai
 
 A rail item opens its area's menu in the `AreaFlyout` (see [Area rail and flyout](#area-rail-and-flyout)). Areas open in the same tab.
 
-**Mobile** (below `md`): no rail. ☰ in the navbar opens `MobileAreaSheet`, a left sheet with one tab per area (the current area selected when it opens, so a page that loads while it slides shut does not switch tabs), that area's menu and the business date at the foot. All properties is the last tab for group users.
+**Mobile** (below `md`): no rail. ☰ in the navbar opens `MobileAreaSheet`, a left sheet with one tab per area (the current area selected when it opens, so a page that loads while it slides shut does not switch tabs), that area's menu and the business date at the foot. The tabs sit on the sheet with no box behind them, each an icon over a one-line label; the selected tab has a rounded border in the same primary tint as the current page. Properties (the All properties menu) is the last tab for group users.
 
 ### Navbar (`AppNavbar`)
 
