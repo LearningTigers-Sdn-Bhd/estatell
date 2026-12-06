@@ -2,14 +2,10 @@ import { Palette } from 'lucide-react';
 import { useState } from 'react';
 import { ChoiceCards } from '@/components/pms/choice-cards';
 import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
-/** Menu lines in the drawing's sidebar, under the active item: y position and width. */
-const sidebarLines = [
-    { y: 50, width: 28 },
-    { y: 62, width: 22 },
-    { y: 74, width: 26 },
-    { y: 86, width: 18 },
-];
+/** Area items in the drawing's rail, the first one active: y position of the icon. */
+const railItems = [30, 48, 66, 84];
 
 /** The drawing's bars: x position, height and chart colour. */
 const chartBars = [
@@ -22,7 +18,7 @@ const chartBars = [
 ];
 
 /**
- * A small drawing of the staff app in a package's colours: the sidebar with an active item, a header with a small
+ * A small drawing of the staff app in a package's colours: the area rail with the logo and an active area, a header with a small
  * button, and a chart card. The `data-base`, `data-theme` and `data-contrast` attributes recolour only this drawing (see
  * `resources/css/theme-packages.css`). It is decoration: the button is a styled span, so it cannot be clicked or
  * focused inside the radio card.
@@ -40,52 +36,34 @@ function ThemePackagePreview({
             data-contrast={themePackage.highContrast ? 'high' : undefined}
             className="mt-2 flex h-20 overflow-hidden rounded-md border bg-background text-foreground"
         >
-            <svg
-                viewBox="0 0 48 112"
-                className="h-full w-9 shrink-0 border-e bg-sidebar"
-            >
+            <svg viewBox="0 0 32 112" className="h-full w-6 shrink-0 bg-rail">
                 <rect
-                    x="8"
-                    y="10"
-                    width="10"
-                    height="10"
-                    rx="2"
-                    className="fill-primary"
-                />
-                <rect
-                    x="22"
-                    y="13"
-                    width="18"
-                    height="4"
-                    rx="2"
-                    className="fill-sidebar-foreground opacity-30"
-                />
-                <rect
-                    x="4"
-                    y="32"
-                    width="40"
-                    height="12"
+                    x="9"
+                    y="6"
+                    width="14"
+                    height="14"
                     rx="3"
-                    className="fill-sidebar-accent"
+                    className="fill-rail-foreground opacity-90"
                 />
                 <rect
-                    x="10"
-                    y="36"
-                    width="26"
-                    height="4"
-                    rx="2"
-                    className="fill-sidebar-primary"
+                    x="2"
+                    y={railItems[0] - 4}
+                    width="28"
+                    height="17"
+                    rx="3"
+                    className="fill-rail-accent"
                 />
-                {sidebarLines.map((line) => (
-                    <rect
-                        key={line.y}
-                        x="10"
-                        y={line.y}
-                        width={line.width}
-                        height="4"
-                        rx="2"
-                        className="fill-sidebar-foreground opacity-20"
-                    />
+                {railItems.map((y, index) => (
+                    <g
+                        key={y}
+                        className={cn(
+                            'fill-rail-foreground',
+                            index > 0 && 'opacity-60',
+                        )}
+                    >
+                        <rect x="12" y={y} width="8" height="7" rx="2" />
+                        <rect x="8" y={y + 9} width="16" height="2" rx="1" />
+                    </g>
                 ))}
             </svg>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-1.5">

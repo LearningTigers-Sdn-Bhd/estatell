@@ -15,7 +15,7 @@ property_appearance_settings    one row per property, no row = defaults
   timestamps
 ```
 
-`navigation_layout` joins this table later, with the [icon rail](../design-system/09-app-shell.md).
+There is no navigation layout setting: every property uses the [area rail](../design-system/09-app-shell.md#area-rail-and-flyout) (decided 2026-12-04).
 
 ## Packages
 
@@ -87,6 +87,6 @@ Borders stay soft (decided 2026-12-04, option B): twice the normal dark border, 
 
 The **Appearance** tab on Settings › Property › Details (`/p/{code}/settings/appearance`, `settings.appearance`), last after Support access. It needs `settings.manage`.
 
-- One radio card per package (`ThemePackageField`, using `ChoiceCards`), eight cards, four per row on wide screens and two on tablets. Each card shows the name, the colours (for example "Zinc · Blue") and a small drawing of the app: the sidebar, a button and chart bars, in that package's colours and the viewer's light or dark mode.
+- One radio card per package (`ThemePackageField`, using `ChoiceCards`), eight cards, four per row on wide screens and two on tablets. Each card shows the name, the colours (for example "Zinc · Blue") and a small drawing of the app: the area rail (logo, four areas, the first one active), a button and chart bars, in that package's colours and the viewer's light or dark mode.
 - Picking a card only selects it. The floating Save bar saves it (`settings.appearance.update`, `UpdateAppearanceSettings`). The server answers with `Inertia::location`, so the page reloads in full in the new colours, and the toast "Theme saved." shows after the reload. The unsaved changes guard does not ask "Leave site?" while a save is in flight, so the reload is quiet.
 - A save that changes nothing writes and logs nothing. A change is logged as `appearance_settings.updated`.
