@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { Menu } from 'lucide-react';
+import { Menu, Search } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { allPropertiesArea } from '@/components/app-rail';
 import { AreaMenu } from '@/components/area-flyout';
@@ -18,17 +18,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { navIcon } from '@/lib/navigation';
 
 /**
- * The staff menu on small screens, where there is no rail: ☰ in the navbar opens a left sheet with one tab per area
- * (the current area first selected), that area's menu and the business date. Hidden from `md` up.
+ * The staff menu on small screens, where there is no rail: ☰ in the navbar opens a left sheet with Search (the ⌘K
+ * palette), one tab per area (the current area first selected), that area's menu and the business date. Hidden from `md` up.
  * See docs/design-system/09-app-shell.md.
  */
-export function MobileAreaSheet() {
+export function MobileAreaSheet({
+    onSearch,
+}: {
+    /** Opens the ⌘K palette; Search shows at the top of the sheet when set. */
+    onSearch?: () => void;
+}) {
     const { navigation, groupSwitcher } = usePage().props;
     const [open, setOpen] = useState(false);
     const [auditOpen, setAuditOpen] = useState(false);
     // Set when the sheet opens, not from each page, so a visit that lands while the sheet slides shut does not switch tabs.
     const [tab, setTab] = useState<string | null>(null);
     const sheetRef = useRef<HTMLDivElement>(null);
+    // The palette will not open over another dialog, so Search closes the sheet first and opens it once the sheet is gone.
+    const searchAfterClose = useRef(false);
 
     if (!navigation || navigation.contexts.length === 0) {
         return null;
@@ -55,7 +62,16 @@ export function MobileAreaSheet() {
             >
                 <Menu aria-hidden />
             </Button>
-            <Sheet open={open} onOpenChange={setOpen}>
+            <Sheet
+                open={open}
+                onOpenChange={setOpen}
+                onOpenChangeComplete={(isOpen) => {
+                    if (!isOpen && searchAfterClose.current) {
+                        searchAfterClose.current = false;
+                        onSearch?.();
+                    }
+                }}
+            >
                 <SheetContent
                     ref={sheetRef}
                     side="left"
@@ -74,7 +90,21 @@ export function MobileAreaSheet() {
                         onValueChange={(next) => setTab(next as string)}
                         className="min-h-0 flex-1 gap-0"
                     >
-                        <div className="border-b p-2">
+                        <div className="flex flex-col gap-2 border-b p-2">
+                            {onSearch && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="w-full justify-start gap-2 font-normal text-muted-foreground"
+                                    onClick={() => {
+                                        searchAfterClose.current = true;
+                                        setOpen(false);
+                                    }}
+                                >
+                                    <Search data-icon="inline-start" />
+                                    Search…
+                                </Button>
+                            )}
                             <TabsList className="grid w-full grid-cols-4 gap-1 bg-transparent p-0 group-data-horizontal/tabs:h-auto">
                                 {areas.map((area) => {
                                     const Icon = area.icon
