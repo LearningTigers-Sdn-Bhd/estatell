@@ -47,8 +47,12 @@ export function CommandPalette({
         url,
     ]);
 
-    function openPalette() {
-        if (document.querySelector('[role="dialog"], [role="alertdialog"]'))
+    /** `force` skips the open-dialog check, for a caller that has just closed its own dialog (the mobile menu). */
+    function openPalette(force = false) {
+        if (
+            !force &&
+            document.querySelector('[role="dialog"], [role="alertdialog"]')
+        )
             return;
         returnFocus.current =
             document.activeElement instanceof HTMLElement
@@ -57,7 +61,7 @@ export function CommandPalette({
         setOpen(true);
     }
 
-    useImperativeHandle(ref, () => ({ open: openPalette }));
+    useImperativeHandle(ref, () => ({ open: () => openPalette(true) }));
 
     useEffect(() => {
         function shortcut(event: KeyboardEvent) {
@@ -83,7 +87,7 @@ export function CommandPalette({
                 size="sm"
                 aria-label="Search pages and records"
                 aria-keyshortcuts="Meta+K Control+K"
-                onClick={openPalette}
+                onClick={() => openPalette()}
                 className={cn(
                     'w-full min-w-0 flex-1 justify-start gap-2 font-normal text-muted-foreground',
                     className,
