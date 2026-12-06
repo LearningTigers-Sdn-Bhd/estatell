@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { Menu } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { allPropertiesArea } from '@/components/app-rail';
 import { AreaMenu } from '@/components/area-flyout';
 import type { FlyoutArea } from '@/components/area-flyout';
@@ -28,6 +28,7 @@ export function MobileAreaSheet() {
     const [auditOpen, setAuditOpen] = useState(false);
     // Set when the sheet opens, not from each page, so a visit that lands while the sheet slides shut does not switch tabs.
     const [tab, setTab] = useState<string | null>(null);
+    const sheetRef = useRef<HTMLDivElement>(null);
 
     if (!navigation || navigation.contexts.length === 0) {
         return null;
@@ -55,7 +56,16 @@ export function MobileAreaSheet() {
                 <Menu aria-hidden />
             </Button>
             <Sheet open={open} onOpenChange={setOpen}>
-                <SheetContent side="left" className="gap-0">
+                <SheetContent
+                    ref={sheetRef}
+                    side="left"
+                    className="gap-0"
+                    // Focus the sheet, not the selected tab, so no focus ring shows on open. A keyboard open keeps the
+                    // default (the first tab), so keyboard users land on the tabs.
+                    initialFocus={(openType) =>
+                        openType === 'keyboard' ? true : sheetRef.current
+                    }
+                >
                     <SheetHeader className="border-b">
                         <SheetTitle>Menu</SheetTitle>
                     </SheetHeader>
