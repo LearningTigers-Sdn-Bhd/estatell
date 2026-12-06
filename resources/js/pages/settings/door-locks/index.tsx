@@ -56,7 +56,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { profile } from '@/routes/settings';
 import {
     edit,
     sync,
@@ -1036,8 +1035,5 @@ export default function DoorLocksIndex({
 }
 
 DoorLocksIndex.layout = {
-    breadcrumbs: [
-        { title: 'Settings', href: profile() },
-        { title: 'Door locks', href: edit() },
-    ],
+    breadcrumbs: [{ title: 'Door locks', href: edit() }],
 };

@@ -96,13 +96,13 @@ The Layout tab has the table in the main panel and the preview in the rail:
 └───────────────────────────────────────┴───────────────────────┘
 ```
 
-- **Header** is a pair of radio cards above the table, saved as `property_settings.registration_card_header` (`RegistrationCardHeader`). **Compact** (default): a small logo and the property name on one line, with "Registration card" and the number on the right. **Normal**: the letterhead other documents print. Both follow the logo switch in Print design.
+- **Header** is a pair of radio cards above the table, saved as `property_settings.registration_card_header` (`RegistrationCardHeader`). **Compact** (default): a small logo and the property name on one line, with "Registration card" and the number on the right. **Normal**: the letterhead other documents print. Both follow the logo switch in Print configuration.
 - The table follows the charge items table. The switch is in the first column, headed **Visibility**, then the field name, then a **Required** switch.
 - Required applies to guest-detail fields only, and only when the field is visible. Visible and not required is Optional.
 - A locked row shows its switch disabled with the reason.
 - An **Order** column has up and down arrows (no drag-and-drop package, like room types). A field moves only inside its group. The preview follows the new order at once, and the order saves automatically with the visibilities.
 - There is no Save button. Every change saves by itself 300 ms after the last click, as one request with all visibilities, the order and the header. The heading shows "Saving…" on the right and then "Changes save automatically." A success shows no toast. A refused save shows an error toast and the table snaps back to the server copy.
-- The preview is drawn in the browser from the table state, with sample data. The server sends the rows, the property name, the header choice and the Print design (`PrintLookData`, without the logo).
+- The preview is drawn in the browser from the table state, with sample data. The server sends the rows, the property name, the header choice and the Print configuration (`PrintLookData`, without the logo).
 
 ## Actions
 

@@ -307,6 +307,21 @@
     }
 }
 
+/*
+ * The staff area rail takes the theme package's primary, so each property's shell has its own colour. The active area
+ * is one step darker. Dark mode primaries are already one step darker with light text; the packages whose dark
+ * primary is light (Graphite, High contrast) set their own rail in theme-packages.css. Declared on [data-theme] too,
+ * so a package preview recolours its rail. Labels keep 4.5:1 (tests/Unit/Property/RailContrastTest.php).
+ * See docs/design-system/09-app-shell.md.
+ */
+:root,
+[data-theme] {
+    --rail-width: 5rem;
+    --rail: var(--primary);
+    --rail-foreground: var(--primary-foreground);
+    --rail-accent: color-mix(in oklch, var(--rail) 80%, black);
+}
+
 @layer components {
     html:has([data-staff-shell]),
     body:has([data-staff-shell]) {
@@ -326,6 +341,9 @@
     --font-archivo-black:
         'Archivo Black', 'Arial Black', ui-sans-serif, sans-serif;
     --tracking-wordmark: -0.035714em;
+    --color-rail: var(--rail);
+    --color-rail-foreground: var(--rail-foreground);
+    --color-rail-accent: var(--rail-accent);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);

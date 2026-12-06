@@ -585,6 +585,8 @@
 .dark [data-theme='neutral'] {
     --primary: oklch(0.922 0 0);
     --primary-foreground: oklch(0.205 0 0);
+    --rail: oklch(0.269 0 0);
+    --rail-foreground: oklch(0.985 0 0);
     --accent: oklch(0.922 0 0);
     --accent-foreground: oklch(0.205 0 0);
     --sidebar-primary: oklch(0.922 0 0);
@@ -667,6 +669,8 @@
     --ring: oklch(0.765 0.177 163.223);
     --primary: oklch(0.765 0.177 163.223);
     --primary-foreground: oklch(0 0 0);
+    --rail: oklch(0.378 0.077 168.94);
+    --rail-foreground: oklch(1 0 0);
     --accent: oklch(0.765 0.177 163.223);
     --accent-foreground: oklch(0 0 0);
     --sidebar-foreground: oklch(1 0 0);

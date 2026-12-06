@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 beforeEach(function () {
     $this->owner = User::factory()->owner()->create();
     $this->property = $this->owner->property;
@@ -275,8 +277,7 @@ test('the settings sidebar lists booking sources for settings managers only', fu
 
     $this->actingAs($this->owner)
         ->get(($this->url)('index'))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('navigation.contexts.3.groups.0.items', fn ($items) => collect($items)->firstWhere('title', 'Booking sources')['active'] === true));
+        ->assertInertia(fn (Assert $page) => expect(navItem($page, 'settings', 'Booking sources')['active'])->toBeTrue());
 
     $this->actingAs($frontDesk)
         ->get(route('dashboard', $frontDesk->property->code))

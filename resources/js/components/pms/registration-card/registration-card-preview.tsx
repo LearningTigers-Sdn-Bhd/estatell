@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 export type CardLine = { field: string; label: string; value: string };
 
 type Props = {
-    /** The Print design. */
+    /** The Print configuration. */
     look: App.Data.Property.PrintLookData;
     header: App.Enums.RegistrationCardHeader;
     propertyName: string;

@@ -1,9 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronsUpDown, CircleHelp, Network } from 'lucide-react';
+import { useRef } from 'react';
 import AppLogo from '@/components/app-logo';
 import { AppearanceToggle } from '@/components/appearance-toggle';
+import { MobileAreaSheet } from '@/components/mobile-area-sheet';
 import { NavUser } from '@/components/nav-user';
 import { CommandPalette } from '@/components/pms/command-palette';
+import type { CommandPaletteHandle } from '@/components/pms/command-palette';
 import { ChatHandoversButton } from '@/components/pms/ai-chats/chat-handovers-button';
 import { NotificationBell } from '@/components/pms/notifications/notification-bell';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -98,7 +101,9 @@ function GroupIdentity({ name }: { name: string }) {
 }
 
 /**
- * Navbar: sidebar toggle, property identity (or the app logo) and the user menu.
+ * Navbar: the menu button, property identity (or the app logo) and the user menu. In the staff shell (`menu="areas"`)
+ * the button is ☰ on small screens only, opening the `MobileAreaSheet`; the rail is the menu from `md` up. Other
+ * layouts keep their sidebar toggle.
  * Staff with access to more than one property switch between them from the identity (docs/03-staff/04-property-groups.md).
  * See docs/design-system/09-app-shell.md.
  */
@@ -107,6 +112,7 @@ export function AppNavbar({
     surface = 'default',
     palette = true,
     logoHref,
+    menu = 'sidebar',
 }: {
     identity?: 'property' | 'app';
     surface?: 'default' | 'sidebar';
@@ -114,6 +120,8 @@ export function AppNavbar({
     palette?: boolean;
     /** Where the app logo links. Defaults to the home redirect. */
     logoHref?: string;
+    /** `sidebar` toggles the layout's sidebar; `areas` opens the staff area sheet on small screens. */
+    menu?: 'sidebar' | 'areas';
 }) {
     const {
         property: currentProperty,
@@ -132,6 +140,8 @@ export function AppNavbar({
         auth.user.is_admin !== true &&
         auth.user.property_id != null &&
         auth.user.email_verified_at !== null;
+    // In the staff shell on small screens, Search sits in the menu sheet and opens this palette.
+    const paletteRef = useRef<CommandPaletteHandle>(null);
 
     return (
         <header
@@ -142,12 +152,20 @@ export function AppNavbar({
                     : 'bg-background',
             )}
         >
-            <SidebarTrigger className="-ml-1" />
+            {menu === 'areas' ? (
+                <MobileAreaSheet
+                    onSearch={
+                        palette ? () => paletteRef.current?.open() : undefined
+                    }
+                />
+            ) : (
+                <SidebarTrigger className="-ml-1" />
+            )}
             {(property || group) &&
             (propertySwitcher.length > 0 || groupSwitcher.length > 0) ? (
                 <DropdownMenu>
                     <DropdownMenuTrigger
-                        className="flex min-w-0 shrink-0 items-center gap-2 rounded-md p-1 outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex min-w-0 shrink items-center gap-2 rounded-md p-1 outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring md:shrink-0"
                         aria-label={`Switch property, now ${group?.name ?? property?.name}`}
                     >
                         {group ? (
@@ -231,7 +249,12 @@ export function AppNavbar({
             <div className="flex min-w-0 flex-1 justify-center px-2">
                 {palette && (
                     <div className="w-auto sm:w-full sm:max-w-md">
-                        <CommandPalette />
+                        <CommandPalette
+                            ref={paletteRef}
+                            className={
+                                menu === 'areas' ? 'max-md:hidden' : undefined
+                            }
+                        />
                     </div>
                 )}
             </div>

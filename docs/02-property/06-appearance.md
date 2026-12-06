@@ -15,7 +15,7 @@ property_appearance_settings    one row per property, no row = defaults
   timestamps
 ```
 
-`navigation_layout` joins this table later, with the [icon rail](../design-system/09-app-shell.md).
+There is no navigation layout setting: every property uses the [area rail](../design-system/09-app-shell.md#area-rail-and-flyout) (decided 2026-12-04).
 
 ## Packages
 
@@ -40,10 +40,11 @@ property_appearance_settings    one row per property, no row = defaults
 | Part         | Tokens                                                                                                                              |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Base colour  | `foreground`, `card`, `popover`, `muted`, `border`, `input`, `ring`, sidebar greys, `grid-*` tints; `background` in dark mode only  |
-| Theme colour | `primary`, `accent`, `sidebar-primary`, `chart-1` to `chart-5`, `grid-today*`                                                       |
+| Theme colour | `primary`, `accent`, `sidebar-primary`, `chart-1` to `chart-5`, `grid-today*`, and through `primary` the area rail (`rail-*`)       |
 | Never        | `secondary`, `destructive`, `success`, `warning`, `info`, swatch and category colours, `auth-accent`, `brand-forest`, fonts, radius |
 
 - The values are in `resources/css/theme-packages.css`. They use the same Tailwind palette steps as the default (for example `primary` is step 700 in light and 800 in dark, the charts are 300, 500, 600, 700 and 800). The Neutral theme follows shadcn's neutral theme instead (900 in light, 200 in dark), because a dark grey button would vanish in dark mode.
+- **Rail colour.** The staff area rail (`--rail`, `--rail-foreground`, `--rail-accent`, declared in `app.css` on `:root` and `[data-theme]`) is the package's `primary` with its `primary-foreground` labels; the active area is `color-mix(in oklch, var(--rail) 80%, black)`. Graphite and High contrast have a light primary in dark mode, so their dark blocks set their own rail: neutral 800 and emerald 800 with white labels. `tests/Unit/Property/RailContrastTest.php` keeps every label at 4.5:1 or more on the rail and on the active block, in light and dark mode. This is a strict rule, unlike the microsite.
 - In dark mode every base uses the default's translucent white borders (`border`, `input`, `sidebar-border`), so a package's dark mode looks as plain as the default's.
 - The `grid-*` tints keep the default's lightness and scale its chroma by the base colour's, at the base colour's hue.
 - The file was generated from `node_modules/tailwindcss/theme.css`. Change a value there by the same rule, never by hand-picking a colour.
@@ -86,6 +87,6 @@ Borders stay soft (decided 2026-12-04, option B): twice the normal dark border, 
 
 The **Appearance** tab on Settings › Property › Details (`/p/{code}/settings/appearance`, `settings.appearance`), last after Support access. It needs `settings.manage`.
 
-- One radio card per package (`ThemePackageField`, using `ChoiceCards`), eight cards, four per row on wide screens and two on tablets. Each card shows the name, the colours (for example "Zinc · Blue") and a small drawing of the app: the sidebar, a button and chart bars, in that package's colours and the viewer's light or dark mode.
+- One radio card per package (`ThemePackageField`, using `ChoiceCards`), eight cards, four per row on wide screens and two on tablets. Each card shows the name, the colours (for example "Zinc · Blue") and a small drawing of the app: the area rail (logo, four areas, the first one active), a button and chart bars, in that package's colours and the viewer's light or dark mode.
 - Picking a card only selects it. The floating Save bar saves it (`settings.appearance.update`, `UpdateAppearanceSettings`). The server answers with `Inertia::location`, so the page reloads in full in the new colours, and the toast "Theme saved." shows after the reload. The unsaved changes guard does not ask "Leave site?" while a save is in flight, so the reload is quiet.
 - A save that changes nothing writes and logs nothing. A change is logged as `appearance_settings.updated`.

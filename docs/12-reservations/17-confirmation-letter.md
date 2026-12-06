@@ -18,7 +18,7 @@ It is not the [booking summary](08-booking-summary.md). The booking summary is a
 | Number        | None, like the booking summary. The reservation `reference` identifies it.                                                                                                                |
 | Stored        | Only staff edits for one booking: the text and two switches, per reservation and language (`reservation_confirmation_letters`). No PDF snapshot, no number.                               |
 | Edit          | In the [preview sheet](#preview-sheet) before printing. Edits stay with the booking until **Reset to template**. **Save as new letter** turns them into a letter template.                |
-| Look          | The [Print design](../02-property/05-printing-settings.md) look: letterhead, font, size, footer.                                                                                          |
+| Look          | The [Print configuration](../02-property/05-printing-settings.md) look: letterhead, font, size, footer.                                                                                   |
 | Email         | Later. The first version prints only.                                                                                                                                                     |
 
 ## Content
@@ -190,7 +190,7 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 - The rows sit under three section rows: Above the letter (Recipient), Your booking, and After the letter (Cancellation policy, Payment details). A block moves only inside its section (`ConfirmationLetterSection`).
 - A block that adds to another block's line has a `parent()`: Check-in and check-out times on Stay dates, and Main guest, Rate plan and Inclusions on Rooms. It shows indented under its parent with no arrows, and moves with it.
 - Every change saves by itself 300 ms after the last click (`use-auto-save`). One `PUT /settings/confirmation-letter` sends the title, every block's visibility and the order. `SaveConfirmationLetterLayout` refuses, without writing, a hidden Stay dates, a block out of its section, or a child away from its parent. A CHECK in the database also keeps Stay dates visible.
-- The Layout preview (`ConfirmationLetterSample`) places and styles the parts like the PDF, in the Print design fonts and sizes, without the logo. Change it together with `pdf/confirmation-letter.blade.php`.
+- The Layout preview (`ConfirmationLetterSample`) places and styles the parts like the PDF, in the Print configuration fonts and sizes, without the logo. Change it together with `pdf/confirmation-letter.blade.php`.
 - The Letters tab is the terms documents list and editor with `kind = confirmation_letter`: the same table, **New letter** dialog, language tabs, Publish in the Save bar, Version history and Delete. The editor preview draws the booking details with sample data where `{{booking_details}}` is.
 - The room type form shows a **Confirmation letter** Select only when a second letter document exists, like its Terms document Select.
 
@@ -226,7 +226,7 @@ Markdown files in `resources/letters/{preset}/{locale}.md`, with the same `Terms
 - Every change saves by itself after the last keystroke (`use-auto-save` with `keepLocal`), through `SaveReservationConfirmationLetter`. A refused save shows the reason under the field and keeps the text. The server copy never replaces the text while staff type.
 - Closing the sheet or changing the language saves a waiting change first. If the server refused it, the footer asks inline before it is lost ("Discard · Keep editing").
 - Without `reservations.manage` the sheet is read-only (`canEdit` is false): the language, the preview, **Download PDF** and **Print** only.
-- The preview is `ConfirmationLetterPreview`, in the look of the Layout preview, filled with this booking. The server sends the booking rows, the placeholder values and the Print design (`look`), with the logo when **Show logo** is on. The Settings preview has no logo. The browser fills the placeholders for display only.
+- The preview is `ConfirmationLetterPreview`, in the look of the Layout preview, filled with this booking. The server sends the booking rows, the placeholder values and the Print configuration (`look`), with the logo when **Show logo** is on. The Settings preview has no logo. The browser fills the placeholders for display only.
 - **Print** opens the PDF in a new tab, and **Download PDF** downloads it. Both use the saved edits, so they wait for the last save and stay off while a change is refused.
 - **Reset to template** asks inline in the footer ("Reset this language? Reset · Cancel"), not in an AlertDialog, because the sheet is already the one overlay. `ResetReservationConfirmationLetter` deletes the row for this language.
 - **Activity**: the first edit in a language and each reset show on the reservation's Activity tab. Later saves are not logged, because the sheet saves while staff type.

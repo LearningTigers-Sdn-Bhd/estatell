@@ -744,8 +744,9 @@ test('the list needs a constant number of queries with lazy loading prevented', 
     $few = $queries(2);
     $many = $queries(8);
 
-    // The property's appearance setting (theme package) adds 1.
-    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(31);
+    // The property's appearance setting (theme package) adds 1. The Finance menu's Payouts check
+    // (`PropertyPayouts::isShown`, on every staff page since the rail) adds 2.
+    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(33);
 });
 
 test('staff see the all reservations item in the front desk context only with reservations.view', function () {

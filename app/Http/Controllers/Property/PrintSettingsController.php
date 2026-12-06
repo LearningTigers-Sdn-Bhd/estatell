@@ -22,14 +22,14 @@ use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
 /**
- * Print design settings: how every PDF of the property looks. The forms save on every change, so a success shows no
+ * Print configuration settings: how every PDF of the property looks. The forms save on every change, so a success shows no
  * toast. A property gets its print settings at Basics, so before that these routes are a 404.
  * See docs/02-property/05-printing-settings.md.
  */
 class PrintSettingsController extends Controller
 {
     /**
-     * Print design page, General tab: font, font size, table style, footer and payment notes.
+     * Print configuration page, General tab: font, font size, table style, footer and payment notes.
      */
     public function general(Property $property): InertiaResponse|RedirectResponse
     {
@@ -44,7 +44,7 @@ class PrintSettingsController extends Controller
     }
 
     /**
-     * Print design page, Header tab: the letterhead switches and the tax numbers, in the Taxes tab order.
+     * Print configuration page, Header tab: the letterhead switches and the tax numbers, in the Taxes tab order.
      */
     public function header(Property $property): InertiaResponse|RedirectResponse
     {

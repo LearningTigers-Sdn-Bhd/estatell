@@ -710,9 +710,5 @@ export default function PropertySettings({
 
 PropertySettings.layout = (props: { tab: Section }) => ({
     variant: 'fixed',
-    breadcrumbs: withTabCrumb(
-        [{ title: 'Settings', href: profileTab() }],
-        settingsTabs(),
-        props.tab,
-    ),
+    breadcrumbs: withTabCrumb([], settingsTabs(), props.tab),
 });

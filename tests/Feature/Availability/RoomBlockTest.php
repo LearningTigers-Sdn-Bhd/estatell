@@ -18,6 +18,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 beforeEach(function () {
     $this->travelTo(now()->setDate(2026, 10, 10)->setTime(12, 0));
 });
@@ -551,17 +553,19 @@ test('the front desk sidebar shows room blocks only with rooms.block', function 
         ->get(route('front-desk.room-blocks.index', $code))
         ->assertInertia(fn (Assert $page) => $page
             ->where('navigation.active', 'front-desk')
-            ->where('navigation.contexts.0.groups.1.items.0.href', "/p/{$code}/front-desk/room-blocks")
-            ->where('navigation.contexts.0.groups.1.items.0.active', true));
+            ->tap(fn (Assert $page) => expect(navGroup($page, 'front-desk', 'Rooms')['items'][0])->toMatchArray([
+                'href' => "/p/{$code}/front-desk/room-blocks",
+                'active' => true,
+            ])));
 
     $this->actingAs($housekeeping)
         ->get(route('dashboard', $code))
         ->assertInertia(fn (Assert $page) => $page
             ->has('navigation.contexts.0.groups', 4)
-            ->where('navigation.contexts.0.groups.1.label', 'Rooms')
-            ->where('navigation.contexts.0.groups.1.items.0.title', 'Housekeeping')
-            ->where('navigation.contexts.0.groups.2.label', 'Guest Services')
-            ->where('navigation.contexts.0.groups.2.items.0.title', 'Requests')
+            ->where('navigation.contexts.0.groups.1.label', 'Guest Services')
+            ->where('navigation.contexts.0.groups.1.items.0.title', 'Requests')
+            ->where('navigation.contexts.0.groups.2.label', 'Rooms')
+            ->where('navigation.contexts.0.groups.2.items.0.title', 'Housekeeping')
             ->where('navigation.contexts.0.groups.3.label', 'Operations')
             ->where('navigation.contexts.0.groups.3.items.0.title', 'Rate calendar'));
 });

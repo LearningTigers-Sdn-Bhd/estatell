@@ -34,7 +34,6 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { reportDatePresets } from '@/lib/date-presets';
 import { cn } from '@/lib/utils';
-import { profile } from '@/routes/settings';
 import { edit } from '@/routes/settings/door-locks';
 
 type Kind = 'opened' | 'failed' | 'alarm' | 'other';
@@ -449,7 +448,6 @@ export default function DoorLockLog({
 
 DoorLockLog.layout = {
     breadcrumbs: [
-        { title: 'Settings', href: profile() },
         { title: 'Door locks', href: edit() },
         { title: 'Access log' },
     ],

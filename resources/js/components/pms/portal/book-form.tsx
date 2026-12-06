@@ -256,7 +256,7 @@ export function BookForm({
     return (
         <form
             onSubmit={submit}
-            className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]"
+            className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]"
         >
             <div className="flex flex-col gap-8">
                 <FormError errors={errors} />

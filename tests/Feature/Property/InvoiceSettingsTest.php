@@ -8,6 +8,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/PrintingSetup.php';
+require_once __DIR__.'/../Support/NavigationHelpers.php';
 
 /** @return array<string, bool> */
 function invoiceSwitches(array $overrides = []): array
@@ -88,8 +89,8 @@ test('the invoices page sends the switches and the menu item, and the sample is 
             ->where('sampleDocument.profile.name', $property->name)
             ->where('sampleDocument.currency', 'MYR')
             ->where('sampleDocument.totalInWords', 'Ringgit Malaysia two thousand and four only')
-            ->where('navigation.contexts.3.groups.4.items.4.title', 'Invoices')
-            ->where('navigation.contexts.3.groups.4.items.4.active', true));
+            ->where('navigation.active', 'settings')
+            ->tap(fn (Assert $page) => expect(navItem($page, 'settings', 'Invoices')['active'])->toBeTrue()));
 
     $this->actingAs($owner)
         ->get(printSettingsUrl($property, 'invoices/sample'))

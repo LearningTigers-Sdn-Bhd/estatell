@@ -123,7 +123,7 @@ export function TermsPreview({
     ticks?: number[];
     onToggle?: (position: number, checked: boolean) => void;
     bookingDetails?: ReactNode;
-    /** The Print design sizes, inside a document preview. Without them the text is the app's small size. */
+    /** The Print configuration sizes, inside a document preview. Without them the text is the app's small size. */
     styles?: { text: CSSProperties; heading: CSSProperties };
 }) {
     const blocks = parse(

@@ -27,7 +27,6 @@ import {
 } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { edit, test as testConnection } from '@/routes/settings/accounting';
-import { profile } from '@/routes/settings';
 
 const providerIcons: Record<string, LucideIcon> = {
     qne: Cloud,
@@ -292,10 +291,7 @@ export default function AccountingConnection({
 
 AccountingConnection.layout = {
     breadcrumbs: withTabCrumb(
-        [
-            { title: 'Settings', href: profile() },
-            { title: 'Accounting', href: edit() },
-        ],
+        [{ title: 'Accounting', href: edit() }],
         accountingTabs(),
         'connection',
     ),

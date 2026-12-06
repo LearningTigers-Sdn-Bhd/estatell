@@ -1,15 +1,36 @@
 import { usePage } from '@inertiajs/react';
 import { Search } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {
+    lazy,
+    Suspense,
+    useEffect,
+    useImperativeHandle,
+    useRef,
+    useState,
+} from 'react';
+import type { Ref } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
+import { cn } from '@/lib/utils';
 
 const CommandPaletteDialog = lazy(
     () => import('@/components/pms/command-palette-dialog'),
 );
 
-/** One instance in each signed-in header; the search engine loads only on first open. */
-export function CommandPalette() {
+/** Lets another control open the palette, such as Search in the mobile menu. */
+export type CommandPaletteHandle = { open: () => void };
+
+/**
+ * One instance in each signed-in header; the search engine loads only on first open. `className` goes on the trigger
+ * button, so a layout can hide the button and open the palette through `ref` instead.
+ */
+export function CommandPalette({
+    ref,
+    className,
+}: {
+    ref?: Ref<CommandPaletteHandle>;
+    className?: string;
+}) {
     const { props, url } = usePage();
     const [open, setOpen] = useState(false);
     const returnFocus = useRef<HTMLElement | null>(null);
@@ -26,8 +47,12 @@ export function CommandPalette() {
         url,
     ]);
 
-    function openPalette() {
-        if (document.querySelector('[role="dialog"], [role="alertdialog"]'))
+    /** `force` skips the open-dialog check, for a caller that has just closed its own dialog (the mobile menu). */
+    function openPalette(force = false) {
+        if (
+            !force &&
+            document.querySelector('[role="dialog"], [role="alertdialog"]')
+        )
             return;
         returnFocus.current =
             document.activeElement instanceof HTMLElement
@@ -35,6 +60,8 @@ export function CommandPalette() {
                 : null;
         setOpen(true);
     }
+
+    useImperativeHandle(ref, () => ({ open: () => openPalette(true) }));
 
     useEffect(() => {
         function shortcut(event: KeyboardEvent) {
@@ -60,8 +87,11 @@ export function CommandPalette() {
                 size="sm"
                 aria-label="Search pages and records"
                 aria-keyshortcuts="Meta+K Control+K"
-                onClick={openPalette}
-                className="w-full min-w-0 flex-1 justify-start gap-2 font-normal text-muted-foreground"
+                onClick={() => openPalette()}
+                className={cn(
+                    'w-full min-w-0 flex-1 justify-start gap-2 font-normal text-muted-foreground',
+                    className,
+                )}
             >
                 <Search data-icon="inline-start" className="shrink-0" />
                 <span className="hidden truncate sm:inline">Search…</span>

@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__.'/../Support/ReportSetup.php';
+require_once __DIR__.'/../Support/NavigationHelpers.php';
 
 use App\Data\Reports\NonNationalGuestRow;
 use App\Data\Reports\PoliceReportRow;
@@ -626,8 +627,8 @@ test('the reports are listed in the sidebar and read in a fixed number of querie
     expect($count())->toBe($small);
 
     $this->actingAs($user)->get(policeUrl($property))->assertInertia(fn (Assert $page) => $page
-        ->where('navigation.contexts.2.groups', fn ($groups) => collect(collect($groups)->firstWhere('label', 'Front desk')['items'])->pluck('title')->contains('Police report')
-            && collect(collect($groups)->firstWhere('label', 'Revenue')['items'])->pluck('title')->contains('Non-national guests')));
+        ->tap(fn (Assert $page) => expect(collect(navGroup($page, 'reports', 'Front desk')['items'])->pluck('title'))->toContain('Police report')
+            ->and(collect(navGroup($page, 'reports', 'Revenue')['items'])->pluck('title'))->toContain('Non-national guests')));
 });
 
 test('the non-national guests split columns, time columns and totals', function () {

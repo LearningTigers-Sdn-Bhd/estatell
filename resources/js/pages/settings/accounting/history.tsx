@@ -21,7 +21,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { profile } from '@/routes/settings';
 import { edit } from '@/routes/settings/accounting';
 
 export default function AccountingHistory({
@@ -231,10 +230,7 @@ export default function AccountingHistory({
 
 AccountingHistory.layout = {
     breadcrumbs: withTabCrumb(
-        [
-            { title: 'Settings', href: profile() },
-            { title: 'Accounting', href: edit() },
-        ],
+        [{ title: 'Accounting', href: edit() }],
         accountingTabs(),
         'history',
     ),

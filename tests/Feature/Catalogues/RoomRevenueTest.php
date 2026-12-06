@@ -14,6 +14,8 @@ use App\Services\Property\CountryProfiles;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 function seedRoomRevenueProperty(Property $property): void
 {
     PropertySetting::factory()->for($property)->create(['currency' => 'MYR']);
@@ -46,8 +48,8 @@ test('the page shows the room revenue taxes and a preview for local and foreign 
             ->where('preview.localTotal', '108.00')
             ->where('preview.foreignTotal', '118.00')
             ->where('currency.code', 'MYR')
-            ->where('navigation.contexts.3.groups.3.items.3.title', 'Room revenue')
-            ->where('navigation.contexts.3.groups.3.items.3.active', true));
+            ->where('navigation.active', 'products')
+            ->tap(fn (Assert $page) => expect(navItem($page, 'products', 'Room revenue')['active'])->toBeTrue()));
 
     expect($unlinked->applicableTransactionCodes()->count())->toBe(0);
 });

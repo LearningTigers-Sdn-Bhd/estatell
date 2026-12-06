@@ -6,7 +6,7 @@ use App\Enums\DefaultRoleEnum;
 use App\Enums\PermissionEnum;
 use App\Models\Guest;
 use App\Models\User;
-use App\Navigation\ReportsNavigation;
+use App\Navigation\ActivityLogNavigation;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
@@ -18,7 +18,7 @@ test('the activity log requires authentication, reports permission and property 
     $this->actingAs($front)->get(route('reports.activity-log', $property))->assertForbidden();
     $this->actingAs($manager)->get(route('reports.activity-log', $property))->assertNotFound();
 
-    expect(collect(app(ReportsNavigation::class)->groups($other, $front)))->toBeEmpty();
+    expect(collect(app(ActivityLogNavigation::class)->groups($other, $front)))->toBeEmpty();
 });
 
 test('the activity log shows only explicitly scoped property entries and safe fields', function () {
@@ -53,8 +53,7 @@ test('the activity log shows only explicitly scoped property entries and safe fi
         ->assertDontSee('secret-token')
         ->assertDontSee('secret-id');
 
-    $audit = collect(app(ReportsNavigation::class)->groups($property, $user))->firstWhere('label', 'Audit');
-    $item = collect($audit->items)->firstWhere('title', 'Activity log');
+    $item = app(ActivityLogNavigation::class)->groups($property, $user)[0]->items[0];
 
     expect($item->href)->toBe('/p/'.$property->code.'/reports/activity-log')
         ->and($item->active)->toBeTrue();

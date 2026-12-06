@@ -18,6 +18,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 /**
  * @param  array<string, mixed>  $overrides
  * @return array<string, mixed>
@@ -282,20 +284,19 @@ test('another property\'s room types and codes are not reachable', function () {
     expect($theirs->refresh()->archived_at)->toBeNull()->and($theirs->name)->toBe('Theirs');
 });
 
-test('the settings sidebar lists room types only with rooms.view', function () {
+test('the products sidebar lists room types only with rooms.view', function () {
     $owner = User::factory()->owner()->create();
     $frontDesk = User::factory()->withRole(DefaultRoleEnum::FrontDesk)->create();
 
     $this->actingAs($owner)
         ->get(route('settings.room-types.index', $owner->property->code))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('navigation.contexts.3.groups.1.label', 'Rooms')
-            ->where('navigation.contexts.3.groups.1.items.0.title', 'Room types')
-            ->where('navigation.contexts.3.groups.1.items.0.active', true));
+            ->where('navigation.active', 'products')
+            ->tap(fn (Assert $page) => expect(navGroup($page, 'products', 'Rooms')['items'][0])->toMatchArray(['title' => 'Room types', 'active' => true])));
 
     $this->actingAs($frontDesk)
         ->get(route('dashboard', $frontDesk->property->code))
-        ->assertInertia(fn (Assert $page) => $page->missing('navigation.contexts.2.groups.1.items.0'));
+        ->assertInertia(fn (Assert $page) => expect(navItem($page, 'products', 'Room types'))->toBeNull());
 });
 
 test('the store redirect opens the new room type page', function () {

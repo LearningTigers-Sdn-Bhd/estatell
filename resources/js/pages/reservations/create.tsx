@@ -899,7 +899,7 @@ export default function ReservationCreate({
                         back={{ href: back.href, label: back.label }}
                     />
 
-                    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
                         <div className="flex flex-col gap-8">
                             <FormError errors={errors} />
 
@@ -1810,68 +1810,74 @@ export default function ReservationCreate({
                                     setTab(value as BookingTab)
                                 }
                             >
-                                <TabsList
-                                    variant="line"
-                                    className="h-auto w-full justify-start border-b"
-                                >
-                                    <TabsTrigger
-                                        value="rooms"
-                                        className={tabClass(tabErrors.rooms)}
+                                <div className="relative -mb-1.5 no-scrollbar max-w-full overflow-x-auto pb-1.5">
+                                    <TabsList
+                                        variant="line"
+                                        className="h-auto w-full min-w-max justify-start border-b"
                                     >
-                                        <BedDouble data-icon="inline-start" />
-                                        Rooms &amp; guests
-                                    </TabsTrigger>
-                                    {!isDayUse && (
                                         <TabsTrigger
-                                            value="discounts"
+                                            value="rooms"
                                             className={tabClass(
-                                                tabErrors.discounts,
+                                                tabErrors.rooms,
                                             )}
                                         >
-                                            <Percent data-icon="inline-start" />
-                                            Discounts
+                                            <BedDouble data-icon="inline-start" />
+                                            Rooms &amp; guests
                                         </TabsTrigger>
-                                    )}
-                                    <TabsTrigger
-                                        value="add-ons"
-                                        className={tabClass(
-                                            tabErrors['add-ons'],
+                                        {!isDayUse && (
+                                            <TabsTrigger
+                                                value="discounts"
+                                                className={tabClass(
+                                                    tabErrors.discounts,
+                                                )}
+                                            >
+                                                <Percent data-icon="inline-start" />
+                                                Discounts
+                                            </TabsTrigger>
                                         )}
-                                    >
-                                        <Package data-icon="inline-start" />
-                                        Add-ons
-                                        {addOnCount > 0 && (
-                                            <Badge variant="secondary">
-                                                {addOnCount}
-                                            </Badge>
-                                        )}
-                                    </TabsTrigger>
-                                    {activities.length > 0 && (
                                         <TabsTrigger
-                                            value="activities"
+                                            value="add-ons"
                                             className={tabClass(
-                                                tabErrors.activities,
+                                                tabErrors['add-ons'],
                                             )}
                                         >
-                                            <Compass data-icon="inline-start" />
-                                            Activities
-                                            <Badge variant="secondary">
-                                                {
-                                                    activities.filter(
-                                                        (row) => row.ticked,
-                                                    ).length
-                                                }
-                                            </Badge>
+                                            <Package data-icon="inline-start" />
+                                            Add-ons
+                                            {addOnCount > 0 && (
+                                                <Badge variant="secondary">
+                                                    {addOnCount}
+                                                </Badge>
+                                            )}
                                         </TabsTrigger>
-                                    )}
-                                    <TabsTrigger
-                                        value="notes"
-                                        className={tabClass(tabErrors.notes)}
-                                    >
-                                        <NotebookText data-icon="inline-start" />
-                                        Notes
-                                    </TabsTrigger>
-                                </TabsList>
+                                        {activities.length > 0 && (
+                                            <TabsTrigger
+                                                value="activities"
+                                                className={tabClass(
+                                                    tabErrors.activities,
+                                                )}
+                                            >
+                                                <Compass data-icon="inline-start" />
+                                                Activities
+                                                <Badge variant="secondary">
+                                                    {
+                                                        activities.filter(
+                                                            (row) => row.ticked,
+                                                        ).length
+                                                    }
+                                                </Badge>
+                                            </TabsTrigger>
+                                        )}
+                                        <TabsTrigger
+                                            value="notes"
+                                            className={tabClass(
+                                                tabErrors.notes,
+                                            )}
+                                        >
+                                            <NotebookText data-icon="inline-start" />
+                                            Notes
+                                        </TabsTrigger>
+                                    </TabsList>
+                                </div>
 
                                 <TabsContent
                                     value="rooms"

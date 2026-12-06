@@ -48,12 +48,7 @@ class ReportsNavigation
                         active: request()->routeIs('reports.'.$key->value),
                     ),
                     array_filter(ReportKey::cases(), fn (ReportKey $key): bool => $key->listedInReportsMenu() && $key->isAvailable($property) && $key->category() === $category),
-                )), ...($category === ReportCategory::Audit ? [new NavItemData(
-                    title: __('Activity log'),
-                    href: route('reports.activity-log', ['property' => $property->code], absolute: false),
-                    icon: 'activity',
-                    active: request()->routeIs('reports.activity-log'),
-                )] : [])],
+                ))],
             ),
             ReportCategory::cases(),
         );
