@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__.'/../Support/GroupSetup.php';
+require_once __DIR__.'/../Support/NavigationHelpers.php';
 
 use App\Enums\DefaultRoleEnum;
 use App\Enums\PropertyStatus;
@@ -35,11 +36,31 @@ test('group mode opens only for staff who may open two or more live properties o
             ->where('property', null)
             ->where('propertyGroup.name', 'Tanini')
             ->has('propertySwitcher', 2)
-            ->where('navigation.contexts.0.key', 'group')
-            ->has('navigation.contexts', 1));
+            ->where('navigation.active', 'group-front-desk')
+            ->where('navigation.contexts.0.key', 'group-front-desk')
+            ->where('navigation.contexts.1.key', 'group-reports')
+            ->has('navigation.contexts', 2));
 
     $setup['kinabatangan']->forceFill(['status' => PropertyStatus::Suspended])->save();
     $this->get($url)->assertNotFound();
+});
+
+test('group mode has two rail areas, Front desk and Reports, and the reports pages mark Reports', function () {
+    $setup = liveGroupSetup();
+    grantKinabatangan($setup, $setup['manager'], DefaultRoleEnum::Manager);
+    $group = $setup['sepilok']->property_group_id;
+
+    $this->actingAs($setup['manager'])->get(route('group.dashboard', $group))
+        ->assertInertia(function (Assert $page): void {
+            expect(collect(navGroup($page, 'group-front-desk', 'Overview')['items'])->pluck('title')->all())
+                ->toBe(['Dashboard', 'Reservations', 'Timeline View'])
+                ->and(collect(navGroup($page, 'group-reports', 'Group reports')['items'])->pluck('title')->all())
+                ->toBe(['Forecast', 'Performance'])
+                ->and(navGroup($page, 'group-reports', 'Property reports')['items'])->not->toBeEmpty();
+        });
+
+    $this->get(route('group.reports', $group))
+        ->assertInertia(fn (Assert $page) => $page->where('navigation.active', 'group-reports'));
 });
 
 test('the property menu offers the group to staff with two properties in it, and nothing more to the others', function () {

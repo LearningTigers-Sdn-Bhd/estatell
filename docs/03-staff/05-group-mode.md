@@ -37,11 +37,12 @@ Changes still happen inside a property: group mode reads and exports, and every 
 ## Navigation
 
 - **Property menu** (navbar): an **All properties** section lists the groups the user may open (`groupSwitcher`), above the properties. In group mode the identity shows the group name and "All properties", and the menu lists the group's properties to open one.
-- **Back to the group in one click**: inside a property, the sidebar starts with an **All properties** section linking to each group dashboard the user may open (`app-sidebar.tsx`, from `groupSwitcher`). The property menu offers it too.
-- **Group sidebar**: one Group context (`NavigationContext::Group`, built by `GroupNavigation`), labelled with the group's name, in two sections (decided 2026-11-24):
-    - **Overview**: Dashboard, Reservations, Timeline View.
-    - **Reports**: Forecast, Performance (By property, By date, Bookings), then one item per report category that has a group report: Front desk, Revenue, Finance, Kitchen, Audit ([Property reports](#property-reports)).
-      No folio, night audit or settings: those always belong to one property.
+- **Back to the group in one click**: inside a property, **Properties** at the foot of the rail opens the group dashboard (one group) or a flyout listing the groups (several), from `groupSwitcher`. The property menu offers it too.
+- **Group rail** (decided 2026-12-04, built 2026-12-06): two areas built by `GroupNavigation`, in the Estatell primary since a group has no theme package:
+    - **Front desk** (`NavigationContext::GroupFrontDesk`): the Overview group with Dashboard, Reservations, Timeline View.
+    - **Reports** (`NavigationContext::GroupReports`): the Group reports group with Forecast and Performance (By property, By date, Bookings), then the Property reports group with one item per report category that has a group report: Front desk, Revenue, Finance, Kitchen, Audit ([Property reports](#property-reports)).
+    - **Properties** at the foot stays marked on every group page; staff go back to a property from the navbar property menu. No business date, no Night audit. The house icon opens the group dashboard.
+      No folio, night audit or settings: those always belong to one property. Routes stay `group.*`.
 - **No page header** on group pages (decided 2026-11-24): the breadcrumb names the page, so each page starts with its own controls and the Export menu on the right, to give the tables and charts the space.
 - Group pages have no current property: no business date in the footer, no permission team. Every link into a property names it (`/p/{code}/...`).
 - Routes: `routes/group.php` under `/g/{propertyGroup}` (`group.*`), behind `EnsureGroupAccess`, which puts the properties on the request (`groupProperties`) for the page and the switcher.
@@ -156,7 +157,7 @@ Every group page with a table has one **Export** button with **Export PDF** and 
 | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `GroupProperties`                                                                 | The groups a user may open, a group's properties for them, their permissions at each   |
 | `EnsureGroupAccess`                                                               | Lets in two or more Live properties; a support session only where it may view them all |
-| `GroupNavigation`                                                                 | The group sidebar                                                                      |
+| `GroupNavigation`                                                                 | The group rail                                                                         |
 | `GroupDashboard`, `GroupDashboardController`, `group/dashboard`                   | The dashboard                                                                          |
 | `GroupForecast`, `GroupForecastController`, `group/forecast`                      | The forecast and its CSV                                                               |
 | `GroupReservations`, `GroupReservationsController`, `group/reservations`          | Every property's bookings in one list                                                  |

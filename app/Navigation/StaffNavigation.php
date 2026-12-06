@@ -85,7 +85,7 @@ class StaffNavigation
             NavigationContext::Products => $this->products->groups($property, $user),
             NavigationContext::Reports => $this->reports->groups($property, $user),
             NavigationContext::ActivityLog => $this->activityLog->groups($property, $user),
-            NavigationContext::Group => [],
+            NavigationContext::GroupFrontDesk, NavigationContext::GroupReports => [],
         };
     }
 }

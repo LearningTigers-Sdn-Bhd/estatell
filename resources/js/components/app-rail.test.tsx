@@ -33,12 +33,20 @@ vi.mock('@/routes', () => ({
     dashboard: () => ({ url: '/p/ES1/dashboard', method: 'get' }),
 }));
 
-vi.mock('@/routes/group', () => ({
-    dashboard: {
-        url: ({ propertyGroup }: { propertyGroup: number }) =>
-            `/g/${propertyGroup}/dashboard`,
-    },
-}));
+vi.mock('@/routes/group', () => {
+    const url = ({ propertyGroup }: { propertyGroup: number }) =>
+        `/g/${propertyGroup}/dashboard`;
+
+    return {
+        dashboard: Object.assign(
+            (args: { propertyGroup: number }) => ({
+                url: url(args),
+                method: 'get',
+            }),
+            { url },
+        ),
+    };
+});
 
 const item = (title: string, href: string) => ({
     title,
@@ -53,10 +61,12 @@ const item = (title: string, href: string) => ({
 function render(
     groupSwitcher: { id: number; name: string }[] = [],
     canRunAudit = false,
+    propertyGroup: { id: number; name: string } | null = null,
 ): string {
     vi.mocked(usePage).mockReturnValue({
         props: {
             groupSwitcher,
+            propertyGroup,
             navigation: {
                 active: 'front-desk',
                 contexts: [
@@ -148,5 +158,22 @@ test('Run Night Audit sits above the business date when the user may run it', ()
     expect(render()).not.toContain('Night audit');
     expect(render([], true)).toMatch(
         /<button[^>]*aria-haspopup="dialog"[^>]*>.*?Night audit<\/span><\/button>.*?14 Oct/,
+    );
+});
+
+test('in group mode Properties stays marked and the logo opens the group dashboard', () => {
+    const html = render([{ id: 7, name: 'Pulau group' }], false, {
+        id: 7,
+        name: 'Pulau group',
+    });
+
+    expect(html).toMatch(
+        /<a href="\/g\/7\/dashboard"[^>]*aria-label="Dashboard"/,
+    );
+    expect(html).toMatch(
+        /<a href="\/g\/7\/dashboard"[^>]*data-state="current"[^>]*>.*?Properties<\/span>/,
+    );
+    expect(render([{ id: 7, name: 'Pulau group' }])).toMatch(
+        /<a href="\/g\/7\/dashboard"[^>]*data-state="idle"[^>]*>.*?Properties<\/span>/,
     );
 });

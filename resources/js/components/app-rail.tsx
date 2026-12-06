@@ -89,13 +89,14 @@ export function allPropertiesArea(
 
 /**
  * The full-height staff rail in the property's primary colour: the Estatell logo, one item per area from
- * `App\Navigation\StaffNavigation`, then All properties (group users only), Run Night Audit (when the user may run it)
+ * `App\Navigation\StaffNavigation` (or `GroupNavigation` in group mode, where Properties stays marked and the logo opens
+ * the group dashboard), then All properties (group users only), Run Night Audit (when the user may run it)
  * and the business date. Each area opens its
  * menu in the `AreaFlyout`. The current area is one step darker.
  * See docs/design-system/09-app-shell.md.
  */
 export function AppRail() {
-    const { navigation, groupSwitcher } = usePage().props;
+    const { navigation, groupSwitcher, propertyGroup } = usePage().props;
     const railRef = useRef<HTMLElement>(null);
     const [openKey, setOpenKey] = useState<string | null>(null);
     // True from the end of the flyout's open transition to the end of its close transition.
@@ -129,6 +130,9 @@ export function AppRail() {
         setOpenKey((current) => (current === key ? null : key));
     const stateOf = (key: string) =>
         railItemState(key, openKey, pendingKey ?? activeKey);
+    // In group mode Properties stays marked as well as the area, since every page there covers all the properties.
+    const propertiesState = (key: string): RailItemState =>
+        railItemState(key, openKey, propertyGroup ? key : null);
     // The flyout slides in from under the rail, so the rail stays above it while the flyout opens, shows or closes.
     // Only then: at other times dialogs must cover the rail.
     const raised = openKey !== null || flyoutShown;
@@ -144,7 +148,13 @@ export function AppRail() {
                 )}
             >
                 <Link
-                    href={dashboard()}
+                    href={
+                        propertyGroup
+                            ? groupDashboard({
+                                  propertyGroup: propertyGroup.id,
+                              })
+                            : dashboard()
+                    }
                     aria-label="Dashboard"
                     className="flex h-14 shrink-0 items-center justify-center outline-hidden focus-visible:ring-2 focus-visible:ring-rail-foreground"
                     onClick={() => setOpenKey(null)}
@@ -185,7 +195,7 @@ export function AppRail() {
                         <RailItem
                             label="Properties"
                             icon={<Network aria-hidden className="size-5" />}
-                            state="idle"
+                            state={propertiesState(allProperties.key)}
                             href={groupDashboard.url({
                                 propertyGroup: groupSwitcher[0].id,
                             })}
@@ -196,7 +206,7 @@ export function AppRail() {
                         <RailItem
                             label="Properties"
                             icon={<Network aria-hidden className="size-5" />}
-                            state={stateOf(allProperties.key)}
+                            state={propertiesState(allProperties.key)}
                             onClick={() => toggle(allProperties.key)}
                         />
                     )}

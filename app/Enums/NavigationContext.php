@@ -5,8 +5,8 @@ namespace App\Enums;
 use Illuminate\Support\Str;
 
 /**
- * The staff areas (sidebar contexts), in menu order. The active context comes from the current route name. Group is
- * the only context of group mode (`GroupNavigation`) and never shows inside a property.
+ * The staff areas (rail items), in menu order. The active context comes from the current route name. GroupFrontDesk
+ * and GroupReports are the two areas of group mode (`GroupNavigation`) and never show inside a property.
  */
 enum NavigationContext: string
 {
@@ -17,7 +17,8 @@ enum NavigationContext: string
     case Reports = 'reports';
     case ActivityLog = 'activity-log';
     case Settings = 'settings';
-    case Group = 'group';
+    case GroupFrontDesk = 'group-front-desk';
+    case GroupReports = 'group-reports';
 
     public function label(): string
     {
@@ -29,7 +30,8 @@ enum NavigationContext: string
             self::Reports => __('Reports'),
             self::ActivityLog => __('Log'),
             self::Settings => __('Settings'),
-            self::Group => __('Group'),
+            self::GroupFrontDesk => __('Front desk'),
+            self::GroupReports => __('Reports'),
         };
     }
 
@@ -46,7 +48,8 @@ enum NavigationContext: string
             self::Reports => 'chart-column',
             self::ActivityLog => 'activity',
             self::Settings => 'settings',
-            self::Group => 'network',
+            self::GroupFrontDesk => 'concierge-bell',
+            self::GroupReports => 'chart-column',
         };
     }
 
@@ -106,7 +109,21 @@ enum NavigationContext: string
             self::Reports => ['reports.*'],
             self::ActivityLog => ['reports.activity-log'],
             self::Settings => ['settings.*'],
-            self::Group => ['group.*'],
+            self::GroupFrontDesk => [
+                'group.dashboard',
+                'group.reservations',
+                'group.reservations.*',
+                'group.timeline',
+                'group.peek',
+            ],
+            self::GroupReports => [
+                'group.forecast',
+                'group.forecast.*',
+                'group.reports',
+                'group.reports.*',
+                'group.property-reports',
+                'group.property-reports.*',
+            ],
         };
     }
 
