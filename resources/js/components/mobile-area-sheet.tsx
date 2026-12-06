@@ -26,6 +26,8 @@ export function MobileAreaSheet() {
     const { navigation, groupSwitcher } = usePage().props;
     const [open, setOpen] = useState(false);
     const [auditOpen, setAuditOpen] = useState(false);
+    // Set when the sheet opens, not from each page, so a visit that lands while the sheet slides shut does not switch tabs.
+    const [tab, setTab] = useState<string | null>(null);
 
     if (!navigation || navigation.contexts.length === 0) {
         return null;
@@ -44,7 +46,10 @@ export function MobileAreaSheet() {
                 size="icon"
                 aria-label="Open menu"
                 className="-ml-1 md:hidden"
-                onClick={() => setOpen(true)}
+                onClick={() => {
+                    setTab(activeKey);
+                    setOpen(true);
+                }}
             >
                 <Menu aria-hidden />
             </Button>
@@ -54,8 +59,8 @@ export function MobileAreaSheet() {
                         <SheetTitle>Menu</SheetTitle>
                     </SheetHeader>
                     <Tabs
-                        key={activeKey}
-                        defaultValue={activeKey}
+                        value={tab ?? activeKey}
+                        onValueChange={(next) => setTab(next as string)}
                         className="min-h-0 flex-1 gap-0"
                     >
                         <div className="border-b p-2">

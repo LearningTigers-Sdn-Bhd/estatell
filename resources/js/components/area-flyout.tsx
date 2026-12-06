@@ -211,7 +211,7 @@ export function AreaFlyout({
             <SheetContent
                 side="left"
                 className="gap-0 data-[side=left]:left-(--rail-width) data-[side=left]:w-72"
-                overlayClassName="left-(--rail-width)"
+                overlayClassName="left-(--rail-width) supports-backdrop-filter:backdrop-blur-none"
             >
                 <SheetHeader className="border-b">
                     <SheetTitle>{shownArea?.label}</SheetTitle>
