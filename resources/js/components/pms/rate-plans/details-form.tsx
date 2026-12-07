@@ -1,8 +1,8 @@
-import { useForm } from "@inertiajs/react";
-import { EnumSelect } from "@/components/pms/enum-select";
-import type { EnumOption } from "@/components/pms/enum-select";
-import { UnsavedChangesDialog } from "@/components/pms/unsaved-changes-dialog";
-import { Button } from "@/components/ui/button";
+import { useForm } from '@inertiajs/react';
+import { EnumSelect } from '@/components/pms/enum-select';
+import type { EnumOption } from '@/components/pms/enum-select';
+import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
+import { Button } from '@/components/ui/button';
 import {
     Field,
     FieldContent,
@@ -10,18 +10,18 @@ import {
     FieldError,
     FieldGroup,
     FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+} from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import {
     InputGroup,
     InputGroupAddon,
     InputGroupInput,
-} from "@/components/ui/input-group";
-import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
-import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import { update } from "@/routes/settings/rate-plans";
+} from '@/components/ui/input-group';
+import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { update } from '@/routes/settings/rate-plans';
 
 type RatePlan = App.Data.Rates.RatePlanData;
 
@@ -136,56 +136,56 @@ export function DetailsForm({
 }) {
     const form = useForm({
         name: ratePlan.name,
-        description: ratePlan.description ?? "",
+        description: ratePlan.description ?? '',
         extra_adult_amount: ratePlan.extraAdultAmount,
         extra_child_amount: ratePlan.extraChildAmount,
         single_supplement: ratePlan.singleSupplement,
-        fixed_nights: String(ratePlan.fixedNights ?? ""),
-        day_use_min_hours: String(ratePlan.dayUseMinHours ?? ""),
-        day_use_max_hours: String(ratePlan.dayUseMaxHours ?? ""),
-        day_use_from: ratePlan.dayUseFrom ?? "",
-        day_use_until: ratePlan.dayUseUntil ?? "",
-        min_rooms: ratePlan.minRooms === null ? "" : String(ratePlan.minRooms),
-        max_rooms: ratePlan.maxRooms === null ? "" : String(ratePlan.maxRooms),
+        fixed_nights: String(ratePlan.fixedNights ?? ''),
+        day_use_min_hours: String(ratePlan.dayUseMinHours ?? ''),
+        day_use_max_hours: String(ratePlan.dayUseMaxHours ?? ''),
+        day_use_from: ratePlan.dayUseFrom ?? '',
+        day_use_until: ratePlan.dayUseUntil ?? '',
+        min_rooms: ratePlan.minRooms === null ? '' : String(ratePlan.minRooms),
+        max_rooms: ratePlan.maxRooms === null ? '' : String(ratePlan.maxRooms),
         group_rate_plan_id:
             ratePlan.groupRatePlanId === null
-                ? ""
+                ? ''
                 : String(ratePlan.groupRatePlanId),
         bookable_online: ratePlan.bookableOnline,
         is_complimentary: ratePlan.isComplimentary,
-        ...(ratePlan.pricingBasis === "package"
+        ...(ratePlan.pricingBasis === 'package'
             ? {
                   extra_night_rate_plan_id:
                       ratePlan.extraNightRatePlanId === null
-                          ? ""
+                          ? ''
                           : String(ratePlan.extraNightRatePlanId),
                   extra_bed_night_rate_plan_id:
                       ratePlan.extraBedNightRatePlanId === null
-                          ? ""
+                          ? ''
                           : String(ratePlan.extraBedNightRatePlanId),
                   drop_out_pricing: ratePlan.dropOutPricing as string,
                   single_supplement_percent:
-                      ratePlan.singleSupplementPercent ?? "",
+                      ratePlan.singleSupplementPercent ?? '',
                   bed_single_supplement_percent:
-                      ratePlan.bedSingleSupplementPercent ?? "",
+                      ratePlan.bedSingleSupplementPercent ?? '',
                   child_with_one_adult_pays_adult:
                       ratePlan.childWithOneAdultPaysAdult,
                   tour_facility_id:
                       ratePlan.tourFacilityId === null
-                          ? ""
+                          ? ''
                           : String(ratePlan.tourFacilityId),
               }
             : {}),
     });
     const guard = useUnsavedChanges(form.isDirty);
     const basis = ratePlan.pricingBasis;
-    const isPackage = basis === "package";
-    const isDayUse = basis === "day_use";
+    const isPackage = basis === 'package';
+    const isDayUse = basis === 'day_use';
     const extraGuests =
-        basis === "per_room" ||
-        (isPackage && ratePlan.packageUnit === "per_room");
-    const period = isPackage ? "Per stay" : "Per night";
-    const hasRoomLimits = basis !== "per_bed" && !isDayUse;
+        basis === 'per_room' ||
+        (isPackage && ratePlan.packageUnit === 'per_room');
+    const period = isPackage ? 'Per stay' : 'Per night';
+    const hasRoomLimits = basis !== 'per_bed' && !isDayUse;
 
     const save = (onSaved?: () => void) => {
         form.put(update.url({ ratePlan: ratePlan.id }), {
@@ -213,7 +213,7 @@ export function DetailsForm({
                         maxLength={100}
                         value={form.data.name}
                         onChange={(event) =>
-                            form.setData("name", event.target.value)
+                            form.setData('name', event.target.value)
                         }
                         aria-invalid={!!form.errors.name}
                     />
@@ -228,7 +228,7 @@ export function DetailsForm({
                         maxLength={2000}
                         value={form.data.description}
                         onChange={(event) =>
-                            form.setData("description", event.target.value)
+                            form.setData('description', event.target.value)
                         }
                         aria-invalid={!!form.errors.description}
                     />
@@ -259,7 +259,7 @@ export function DetailsForm({
                                 value={form.data.min_rooms}
                                 onChange={(event) =>
                                     form.setData(
-                                        "min_rooms",
+                                        'min_rooms',
                                         event.target.value,
                                     )
                                 }
@@ -283,8 +283,8 @@ export function DetailsForm({
                                         ...data,
                                         max_rooms: event.target.value,
                                         group_rate_plan_id:
-                                            event.target.value === ""
-                                                ? ""
+                                            event.target.value === ''
+                                                ? ''
                                                 : data.group_rate_plan_id,
                                     }))
                                 }
@@ -311,16 +311,16 @@ export function DetailsForm({
                             className="sm:max-w-sm"
                             options={groupRateOptions}
                             allLabel="No switch"
-                            disabled={form.data.max_rooms === ""}
+                            disabled={form.data.max_rooms === ''}
                             value={form.data.group_rate_plan_id}
                             onValueChange={(value) =>
-                                form.setData("group_rate_plan_id", value)
+                                form.setData('group_rate_plan_id', value)
                             }
                             aria-invalid={!!form.errors.group_rate_plan_id}
                         />
                         <FieldDescription>
-                            {form.data.max_rooms === ""
-                                ? "Set the most rooms first."
+                            {form.data.max_rooms === ''
+                                ? 'Set the most rooms first.'
                                 : groupRateOptions.length === 0
                                   ? 'No group rate to pick yet. Open the group rate plan, set its Rooms per booking to start above this plan (for example from 5, leave "to" empty) and save. It then shows here.'
                                   : `A booking with more than ${form.data.max_rooms} rooms switches its rooms on this rate to the group rate, at the desk and in the agent portal, and back when it has fewer.`}
@@ -343,7 +343,7 @@ export function DetailsForm({
                             disabled={nightsLockedReason !== null}
                             value={form.data.fixed_nights}
                             onChange={(event) =>
-                                form.setData("fixed_nights", event.target.value)
+                                form.setData('fixed_nights', event.target.value)
                             }
                             aria-invalid={!!form.errors.fixed_nights}
                         />
@@ -354,7 +354,7 @@ export function DetailsForm({
                         <FieldError>{form.errors.fixed_nights}</FieldError>
                     </Field>
                 )}
-                {isPackage && form.data.fixed_nights === "0" && (
+                {isPackage && form.data.fixed_nights === '0' && (
                     <Field data-invalid={!!form.errors.tour_facility_id}>
                         <FieldLabel htmlFor="tour_facility_id">
                             Tour facility
@@ -364,9 +364,9 @@ export function DetailsForm({
                             className="sm:max-w-sm"
                             options={tourFacilityOptions}
                             allLabel="None (price only)"
-                            value={form.data.tour_facility_id ?? ""}
+                            value={form.data.tour_facility_id ?? ''}
                             onValueChange={(value) =>
-                                form.setData("tour_facility_id", value)
+                                form.setData('tour_facility_id', value)
                             }
                             aria-invalid={!!form.errors.tour_facility_id}
                         />
@@ -377,7 +377,7 @@ export function DetailsForm({
                         <FieldError>{form.errors.tour_facility_id}</FieldError>
                     </Field>
                 )}
-                {isPackage && form.data.fixed_nights !== "0" && (
+                {isPackage && form.data.fixed_nights !== '0' && (
                     <Field
                         data-invalid={!!form.errors.extra_night_rate_plan_id}
                     >
@@ -389,9 +389,9 @@ export function DetailsForm({
                             className="sm:max-w-sm"
                             options={extraNightOptions}
                             allLabel="Not allowed"
-                            value={form.data.extra_night_rate_plan_id ?? ""}
+                            value={form.data.extra_night_rate_plan_id ?? ''}
                             onValueChange={(value) =>
-                                form.setData("extra_night_rate_plan_id", value)
+                                form.setData('extra_night_rate_plan_id', value)
                             }
                             aria-invalid={
                                 !!form.errors.extra_night_rate_plan_id
@@ -407,7 +407,7 @@ export function DetailsForm({
                         </FieldError>
                     </Field>
                 )}
-                {isPackage && form.data.fixed_nights !== "0" && (
+                {isPackage && form.data.fixed_nights !== '0' && (
                     <Field
                         data-invalid={
                             !!form.errors.extra_bed_night_rate_plan_id
@@ -421,10 +421,10 @@ export function DetailsForm({
                             className="sm:max-w-sm"
                             options={extraNightOptions}
                             allLabel="Not allowed"
-                            value={form.data.extra_bed_night_rate_plan_id ?? ""}
+                            value={form.data.extra_bed_night_rate_plan_id ?? ''}
                             onValueChange={(value) =>
                                 form.setData(
-                                    "extra_bed_night_rate_plan_id",
+                                    'extra_bed_night_rate_plan_id',
                                     value,
                                 )
                             }
@@ -450,9 +450,9 @@ export function DetailsForm({
                             id="drop_out_pricing"
                             className="sm:max-w-sm"
                             options={dropOutPricings}
-                            value={form.data.drop_out_pricing ?? "keep_price"}
+                            value={form.data.drop_out_pricing ?? 'keep_price'}
                             onValueChange={(value) =>
-                                form.setData("drop_out_pricing", value)
+                                form.setData('drop_out_pricing', value)
                             }
                             aria-invalid={!!form.errors.drop_out_pricing}
                         />
@@ -483,7 +483,7 @@ export function DetailsForm({
                                     value={form.data.day_use_min_hours}
                                     onChange={(event) =>
                                         form.setData(
-                                            "day_use_min_hours",
+                                            'day_use_min_hours',
                                             event.target.value,
                                         )
                                     }
@@ -510,7 +510,7 @@ export function DetailsForm({
                                     value={form.data.day_use_max_hours}
                                     onChange={(event) =>
                                         form.setData(
-                                            "day_use_max_hours",
+                                            'day_use_max_hours',
                                             event.target.value,
                                         )
                                     }
@@ -539,7 +539,7 @@ export function DetailsForm({
                                     value={form.data.day_use_from}
                                     onChange={(event) =>
                                         form.setData(
-                                            "day_use_from",
+                                            'day_use_from',
                                             event.target.value,
                                         )
                                     }
@@ -559,7 +559,7 @@ export function DetailsForm({
                                     value={form.data.day_use_until}
                                     onChange={(event) =>
                                         form.setData(
-                                            "day_use_until",
+                                            'day_use_until',
                                             event.target.value,
                                         )
                                     }
@@ -587,7 +587,7 @@ export function DetailsForm({
                             value={form.data.extra_adult_amount}
                             error={form.errors.extra_adult_amount}
                             onChange={(value) =>
-                                form.setData("extra_adult_amount", value)
+                                form.setData('extra_adult_amount', value)
                             }
                         />
                         <AmountField
@@ -598,41 +598,41 @@ export function DetailsForm({
                             value={form.data.extra_child_amount}
                             error={form.errors.extra_child_amount}
                             onChange={(value) =>
-                                form.setData("extra_child_amount", value)
+                                form.setData('extra_child_amount', value)
                             }
                         />
                     </>
                 )}
-                {(basis === "per_guest" ||
-                    (isPackage && ratePlan.packageUnit === "per_guest")) && (
+                {(basis === 'per_guest' ||
+                    (isPackage && ratePlan.packageUnit === 'per_guest')) && (
                     <AmountField
                         id="single_supplement"
                         label="Single supplement"
                         description={
                             isPackage
-                                ? "Per stay, added when one adult has the room. Not for beds. A percent below replaces it."
-                                : "Per night, added when one adult stays alone and no price is set for one adult."
+                                ? 'Per stay, added when one adult has the room. Not for beds. A percent below replaces it.'
+                                : 'Per night, added when one adult stays alone and no price is set for one adult.'
                         }
                         currency={currency}
                         value={form.data.single_supplement}
                         error={form.errors.single_supplement}
                         onChange={(value) =>
-                            form.setData("single_supplement", value)
+                            form.setData('single_supplement', value)
                         }
                     />
                 )}
-                {isPackage && ratePlan.packageUnit === "per_guest" && (
+                {isPackage && ratePlan.packageUnit === 'per_guest' && (
                     <>
                         <PercentField
                             id="single_supplement_percent"
                             label="Single supplement percent"
                             description="Per stay, a percent of the room type's adult price for that arrival, for example 30. Leave empty to use the amount above."
                             value={String(
-                                form.data.single_supplement_percent ?? "",
+                                form.data.single_supplement_percent ?? '',
                             )}
                             error={form.errors.single_supplement_percent}
                             onChange={(value) =>
-                                form.setData("single_supplement_percent", value)
+                                form.setData('single_supplement_percent', value)
                             }
                         />
                         <PercentField
@@ -640,12 +640,12 @@ export function DetailsForm({
                             label="Single supplement for a dorm bed"
                             description="Per stay, a percent of the bed price, when one guest books one bed alone. Leave empty for none."
                             value={String(
-                                form.data.bed_single_supplement_percent ?? "",
+                                form.data.bed_single_supplement_percent ?? '',
                             )}
                             error={form.errors.bed_single_supplement_percent}
                             onChange={(value) =>
                                 form.setData(
-                                    "bed_single_supplement_percent",
+                                    'bed_single_supplement_percent',
                                     value,
                                 )
                             }
@@ -658,7 +658,7 @@ export function DetailsForm({
                                 )}
                                 onCheckedChange={(checked) =>
                                     form.setData(
-                                        "child_with_one_adult_pays_adult",
+                                        'child_with_one_adult_pays_adult',
                                         checked,
                                     )
                                 }
@@ -681,7 +681,7 @@ export function DetailsForm({
                         id="rate-plan-complimentary"
                         checked={form.data.is_complimentary}
                         onCheckedChange={(checked) =>
-                            form.setData("is_complimentary", checked)
+                            form.setData('is_complimentary', checked)
                         }
                     />
                     <FieldContent>
@@ -701,7 +701,7 @@ export function DetailsForm({
                             id="rate-plan-book-online"
                             checked={form.data.bookable_online}
                             onCheckedChange={(checked) =>
-                                form.setData("bookable_online", checked)
+                                form.setData('bookable_online', checked)
                             }
                             disabled={!ratePlan.offerableOnline}
                         />
@@ -711,8 +711,8 @@ export function DetailsForm({
                             </FieldLabel>
                             <FieldDescription>
                                 {ratePlan.offerableOnline
-                                    ? "Guests can book this plan on your booking website."
-                                    : "Only active nightly plans open to everyone can be booked online."}
+                                    ? 'Guests can book this plan on your booking website.'
+                                    : 'Only active nightly plans open to everyone can be booked online.'}
                             </FieldDescription>
                         </FieldContent>
                     </Field>
