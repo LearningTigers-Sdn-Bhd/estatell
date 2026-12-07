@@ -1,10 +1,10 @@
-import { useForm } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
-import { DateRangePicker } from '@/components/pms/date-range-picker';
-import { EmptyState } from '@/components/pms/empty-state';
-import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import { useForm } from "@inertiajs/react";
+import { Plus, Trash2 } from "lucide-react";
+import { DateRangePicker } from "@/components/pms/date-range-picker";
+import { EmptyState } from "@/components/pms/empty-state";
+import { UnsavedChangesDialog } from "@/components/pms/unsaved-changes-dialog";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
     Field,
     FieldDescription,
@@ -12,13 +12,13 @@ import {
     FieldLabel,
     FieldLegend,
     FieldSet,
-} from '@/components/ui/field';
+} from "@/components/ui/field";
 import {
     InputGroup,
     InputGroupAddon,
     InputGroupInput,
-} from '@/components/ui/input-group';
-import { Spinner } from '@/components/ui/spinner';
+} from "@/components/ui/input-group";
+import { Spinner } from "@/components/ui/spinner";
 import {
     Table,
     TableBody,
@@ -26,9 +26,9 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from '@/components/ui/table';
-import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { update } from '@/routes/settings/rate-plans/pricing/package';
+} from "@/components/ui/table";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
+import { update } from "@/routes/settings/rate-plans/pricing/package";
 
 type RatePlan = App.Data.Rates.RatePlanData;
 type RoomType = App.Data.Rates.PackagePriceRoomTypeData;
@@ -43,6 +43,8 @@ type Row = {
     arrival_to: string;
     min_pax: string;
     max_pax: string;
+    /** Fewest paying guests in one room for this price; empty for none. */
+    min_guests: string;
     amount: string;
     /** Stay amount by age group id; empty uses the plan's child price. */
     child_amounts: Record<string, string>;
@@ -55,8 +57,8 @@ function RowInput({
     error,
     onChange,
     prefix,
-    width = 'w-44',
-    placeholder = '0.00',
+    width = "w-44",
+    placeholder = "0.00",
     integer = false,
 }: {
     label: string;
@@ -77,10 +79,10 @@ function RowInput({
                 <InputGroupInput
                     aria-label={label}
                     type="number"
-                    min={integer ? '1' : '0'}
-                    max={integer ? '99' : '9999999999.99'}
-                    step={integer ? '1' : '0.01'}
-                    inputMode={integer ? 'numeric' : 'decimal'}
+                    min={integer ? "1" : "0"}
+                    max={integer ? "99" : "9999999999.99"}
+                    step={integer ? "1" : "0.01"}
+                    inputMode={integer ? "numeric" : "decimal"}
                     placeholder={placeholder}
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
@@ -122,8 +124,9 @@ export function PackagePricingForm({
             room_type_id: price.roomTypeId,
             arrival_from: price.arrivalFrom,
             arrival_to: price.arrivalTo,
-            min_pax: price.minPax === null ? '' : String(price.minPax),
-            max_pax: price.maxPax === null ? '' : String(price.maxPax),
+            min_pax: price.minPax === null ? "" : String(price.minPax),
+            max_pax: price.maxPax === null ? "" : String(price.maxPax),
+            min_guests: price.minGuests === null ? "" : String(price.minGuests),
             amount: price.amount,
             child_amounts: { ...price.childAmounts },
         })),
@@ -132,22 +135,22 @@ export function PackagePricingForm({
     const guard = useUnsavedChanges(form.isDirty);
     const rows = form.data.prices;
     const errors = form.errors as Record<string, string | undefined>;
-    const perGuest = ratePlan.packageUnit === 'per_guest';
+    const perGuest = ratePlan.packageUnit === "per_guest";
     const childGroups = perGuest ? ageGroups : [];
     const isDayTour = ratePlan.fixedNights === 0;
     const nights = isDayTour
-        ? 'tour'
-        : `${ratePlan.fixedNights} ${ratePlan.fixedNights === 1 ? 'night' : 'nights'}`;
+        ? "tour"
+        : `${ratePlan.fixedNights} ${ratePlan.fixedNights === 1 ? "night" : "nights"}`;
     // A day package has no room types: its prices are one group, with no room type.
     const groups: {
         id: number | null;
         name: string;
         sellUnit: App.Enums.SellUnit;
     }[] = isDayTour
-        ? [{ id: null, name: 'Tour', sellUnit: 'room' }]
+        ? [{ id: null, name: "Tour", sellUnit: "room" }]
         : roomTypes;
 
-    const setRows = (next: Row[]) => form.setData('prices', next);
+    const setRows = (next: Row[]) => form.setData("prices", next);
 
     const setRow = (index: number, values: Partial<Row>) => {
         setRows(
@@ -163,11 +166,12 @@ export function PackagePricingForm({
             {
                 id: null,
                 room_type_id: roomTypeId,
-                arrival_from: '',
-                arrival_to: '',
-                min_pax: '',
-                max_pax: '',
-                amount: '',
+                arrival_from: "",
+                arrival_to: "",
+                min_pax: "",
+                max_pax: "",
+                min_guests: "",
+                amount: "",
                 child_amounts: {},
             },
         ]);
@@ -179,7 +183,7 @@ export function PackagePricingForm({
 
     const toggleWeekday = (value: string, checked: boolean) => {
         form.setData(
-            'weekdays',
+            "weekdays",
             checked
                 ? [...form.data.weekdays, value]
                 : form.data.weekdays.filter((day) => day !== value),
@@ -191,10 +195,11 @@ export function PackagePricingForm({
             ...data,
             prices: data.prices.map((row) => ({
                 ...row,
-                min_pax: row.min_pax === '' ? null : row.min_pax,
-                max_pax: row.max_pax === '' ? null : row.max_pax,
+                min_pax: row.min_pax === "" ? null : row.min_pax,
+                max_pax: row.max_pax === "" ? null : row.max_pax,
+                min_guests: row.min_guests === "" ? null : row.min_guests,
                 child_amounts: Object.entries(row.child_amounts)
-                    .filter(([, amount]) => amount !== '')
+                    .filter(([, amount]) => amount !== "")
                     .map(([groupId, amount]) => ({
                         property_age_group_id: Number(groupId),
                         amount,
@@ -260,10 +265,13 @@ export function PackagePricingForm({
                 const group = rows
                     .map((row, index) => ({ row, index }))
                     .filter(({ row }) => row.room_type_id === roomType.id);
+                // A room's fewest paying guests: a per-guest package's room, not a bed or a tour.
+                const roomMinimum =
+                    perGuest && !isDayTour && roomType.sellUnit === "room";
 
                 return (
                     <section
-                        key={roomType.id ?? 'tour'}
+                        key={roomType.id ?? "tour"}
                         className="flex flex-col gap-3"
                     >
                         <div>
@@ -271,17 +279,19 @@ export function PackagePricingForm({
                                 {roomType.name}
                             </h3>
                             <p className="text-sm text-muted-foreground">
-                                Price of the {nights}{' '}
+                                Price of the {nights}{" "}
                                 {perGuest
-                                    ? roomType.sellUnit === 'bed'
-                                        ? 'for each guest, one guest to a bed'
-                                        : 'for each adult'
-                                    : 'for the room'}
+                                    ? roomType.sellUnit === "bed"
+                                        ? "for each guest, one guest to a bed"
+                                        : "for each adult"
+                                    : "for the room"}
                                 , by arrival date. Guests is the paying guests
                                 of the whole booking (2, or 3 to 5); leave it
                                 empty for any number.
+                                {roomMinimum &&
+                                    " Fewest in room refuses a room with fewer paying guests (a family room priced for 3)."}
                                 {childGroups.length > 0 &&
-                                    ' A child price is for the stay; leave it empty to use the Children tab.'}
+                                    " A child price is for the stay; leave it empty to use the Children tab."}
                             </p>
                         </div>
                         <div className="overflow-auto rounded-lg border">
@@ -291,6 +301,11 @@ export function PackagePricingForm({
                                         <TableRow>
                                             <TableHead>Arrival dates</TableHead>
                                             <TableHead>Guests</TableHead>
+                                            {roomMinimum && (
+                                                <TableHead>
+                                                    Fewest in room
+                                                </TableHead>
+                                            )}
                                             <TableHead>Price</TableHead>
                                             {childGroups.map((group) => (
                                                 <TableHead key={group.id}>
@@ -314,7 +329,7 @@ export function PackagePricingForm({
                                         >
                                             <TableCell className="align-top">
                                                 <DateRangePicker
-                                                    className="w-64"
+                                                    className="w-80"
                                                     months={2}
                                                     unit="day"
                                                     placeholder="Pick arrival dates"
@@ -391,6 +406,28 @@ export function PackagePricingForm({
                                                     </div>
                                                 </div>
                                             </TableCell>
+                                            {roomMinimum && (
+                                                <TableCell className="align-top">
+                                                    <RowInput
+                                                        label="Fewest guests in the room"
+                                                        width="w-20"
+                                                        placeholder="Any"
+                                                        integer
+                                                        value={row.min_guests}
+                                                        error={
+                                                            errors[
+                                                                `prices.${index}.min_guests`
+                                                            ]
+                                                        }
+                                                        onChange={(value) =>
+                                                            setRow(index, {
+                                                                min_guests:
+                                                                    value,
+                                                            })
+                                                        }
+                                                    />
+                                                </TableCell>
+                                            )}
                                             <TableCell className="align-top">
                                                 <RowInput
                                                     label="Package price"
@@ -421,7 +458,7 @@ export function PackagePricingForm({
                                                         value={
                                                             row.child_amounts[
                                                                 String(group.id)
-                                                            ] ?? ''
+                                                            ] ?? ""
                                                         }
                                                         onChange={(value) =>
                                                             setRow(index, {
@@ -453,7 +490,11 @@ export function PackagePricingForm({
                                     ))}
                                     <TableRow>
                                         <TableCell
-                                            colSpan={4 + childGroups.length}
+                                            colSpan={
+                                                4 +
+                                                childGroups.length +
+                                                (roomMinimum ? 1 : 0)
+                                            }
                                         >
                                             <Button
                                                 type="button"
@@ -480,7 +521,7 @@ export function PackagePricingForm({
                     focusableWhenDisabled
                 >
                     {form.processing && <Spinner data-icon="inline-start" />}
-                    {following ? 'Save arrival days' : 'Save pricing'}
+                    {following ? "Save arrival days" : "Save pricing"}
                 </Button>
             </footer>
             <UnsavedChangesDialog

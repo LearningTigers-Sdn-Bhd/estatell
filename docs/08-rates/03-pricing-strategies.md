@@ -103,3 +103,4 @@ One adult in a room pays the plan's `single_supplement` (per night on a Per gues
 - The infant band is the property's youngest age group, when it has more than one (Tanini: Infant 0–3, Child 4–12). With one age group, any child waives it.
 - `RateQuoteService` sets `StayContext::$sharesWithChild`; `PackagePricing` and `PerGuestPricing` read it.
 - Examples (TK01, 2 pax tier): 1 adult = 1,183 + 370; 1 adult + child 6 = 1,183 + 947, no supplement; 1 adult + infant 2 = 1,183 + 0 + 370.
+- A package charged per guest can set the supplement as a percent of the adult price, add one for a guest alone in a dorm bed, and make a lone adult's child pay the adult price: see [Solo travellers and room minimums](../09-packages/02-package-prices.md#solo-travellers-and-room-minimums).

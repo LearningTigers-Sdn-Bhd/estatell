@@ -106,7 +106,12 @@ class RatePlanRequest extends FormRequest
                             }
                         },
                     ],
-                    ...($current->package_unit === PackageUnit::PerRoom ? ['extra_adult_amount' => $amount, 'extra_child_amount' => $amount] : ['single_supplement' => ['sometimes', 'decimal:0,2', 'min:0', 'max:9999999999']]),
+                    ...($current->package_unit === PackageUnit::PerRoom ? ['extra_adult_amount' => $amount, 'extra_child_amount' => $amount] : [
+                        'single_supplement' => ['sometimes', 'decimal:0,2', 'min:0', 'max:9999999999'],
+                        'single_supplement_percent' => ['sometimes', 'nullable', 'decimal:0,2', 'min:0', 'max:500'],
+                        'bed_single_supplement_percent' => ['sometimes', 'nullable', 'decimal:0,2', 'min:0', 'max:500'],
+                        'child_with_one_adult_pays_adult' => ['sometimes', 'boolean'],
+                    ]),
                     'extra_night_rate_plan_id' => ['sometimes', 'nullable', 'integer', $this->extraNightPlan($property, $current)],
                     'extra_bed_night_rate_plan_id' => ['sometimes', 'nullable', 'integer', $this->extraNightPlan($property, $current)],
                     'drop_out_pricing' => ['sometimes', 'nullable', Rule::enum(PackageDropOutPricing::class)],

@@ -36,6 +36,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $extra_adult_amount
  * @property string $extra_child_amount
  * @property string $single_supplement
+ * @property string|null $single_supplement_percent A per-guest package's single supplement as a percent of the adult price; replaces `single_supplement` when set.
+ * @property string|null $bed_single_supplement_percent A per-guest package's supplement for one guest alone in a dorm bed, as a percent of the bed price.
+ * @property bool $child_with_one_adult_pays_adult A per-guest package: one adult with a child, the child pays the adult price.
  * @property int|null $parent_rate_plan_id
  * @property RateDerivation|null $derivation
  * @property string|null $derivation_value
@@ -61,7 +64,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read RatePlan|null $parent
  */
 #[Fillable([
-    'name', 'description', 'is_complimentary', 'pricing_basis', 'fixed_nights', 'package_unit', 'extra_night_rate_plan_id', 'extra_bed_night_rate_plan_id', 'drop_out_pricing', 'tour_facility_id', 'day_use_min_hours', 'day_use_max_hours', 'day_use_from', 'day_use_until', 'extra_adult_amount', 'extra_child_amount', 'single_supplement', 'min_rooms', 'max_rooms', 'group_rate_plan_id',
+    'name', 'description', 'is_complimentary', 'pricing_basis', 'fixed_nights', 'package_unit', 'extra_night_rate_plan_id', 'extra_bed_night_rate_plan_id', 'drop_out_pricing', 'tour_facility_id', 'day_use_min_hours', 'day_use_max_hours', 'day_use_from', 'day_use_until', 'extra_adult_amount', 'extra_child_amount', 'single_supplement', 'single_supplement_percent', 'bed_single_supplement_percent', 'child_with_one_adult_pays_adult', 'min_rooms', 'max_rooms', 'group_rate_plan_id',
     'parent_rate_plan_id', 'derivation', 'derivation_value', 'early_departure_policy', 'needs_child_price_review', 'position', 'archived_at',
 ])]
 class RatePlan extends Model
@@ -96,6 +99,9 @@ class RatePlan extends Model
             'extra_adult_amount' => 'decimal:2',
             'extra_child_amount' => 'decimal:2',
             'single_supplement' => 'decimal:2',
+            'single_supplement_percent' => 'decimal:2',
+            'bed_single_supplement_percent' => 'decimal:2',
+            'child_with_one_adult_pays_adult' => 'boolean',
             'needs_child_price_review' => 'boolean',
             'archived_at' => 'datetime',
         ];

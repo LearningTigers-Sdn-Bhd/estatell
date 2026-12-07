@@ -39,6 +39,7 @@ class PackagePricingRequest extends FormRequest
             'prices.*.amount' => ['required', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999999.99'],
             'prices.*.min_pax' => ['nullable', 'integer', 'between:1,99'],
             'prices.*.max_pax' => ['nullable', 'integer', 'between:1,99'],
+            'prices.*.min_guests' => ['nullable', 'integer', 'between:1,99'],
             'prices.*.child_amounts' => ['nullable', 'array', 'max:10'],
             'prices.*.child_amounts.*.property_age_group_id' => ['required', 'integer', Rule::exists('property_age_groups', 'id')->where('property_id', $ratePlan->property_id)],
             'prices.*.child_amounts.*.amount' => ['nullable', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999999.99'],
@@ -90,7 +91,7 @@ class PackagePricingRequest extends FormRequest
     /**
      * A child amount left empty is not stored, so the plan's child price applies to that age group.
      *
-     * @return list<array{id: int|null, room_type_id: int|null, arrival_from: string, arrival_to: string, min_pax: int|null, max_pax: int|null, amount: string, child_amounts: array<int, string>}>
+     * @return list<array{id: int|null, room_type_id: int|null, arrival_from: string, arrival_to: string, min_pax: int|null, max_pax: int|null, min_guests: int|null, amount: string, child_amounts: array<int, string>}>
      */
     public function prices(): array
     {
@@ -102,6 +103,7 @@ class PackagePricingRequest extends FormRequest
                 'arrival_to' => $price['arrival_to'],
                 'min_pax' => isset($price['min_pax']) ? (int) $price['min_pax'] : null,
                 'max_pax' => isset($price['max_pax']) ? (int) $price['max_pax'] : null,
+                'min_guests' => isset($price['min_guests']) ? (int) $price['min_guests'] : null,
                 'amount' => (string) $price['amount'],
                 'child_amounts' => $this->childAmounts($price['child_amounts'] ?? []),
             ],

@@ -33,6 +33,9 @@ class RateQuote
 
     public const REFUSAL_PACKAGE_PRICE_MISSING = 'package_price_missing';
 
+    /** A package price row asks for more paying guests in the room than it has (a family room priced for 3). */
+    public const REFUSAL_PACKAGE_MIN_GUESTS = 'package_min_guests';
+
     public const REFUSAL_STAY_LENGTH_MISMATCH = 'stay_length_mismatch';
 
     public const REFUSAL_PACKAGE_BELOW_INCLUSIONS = 'package_below_inclusions';

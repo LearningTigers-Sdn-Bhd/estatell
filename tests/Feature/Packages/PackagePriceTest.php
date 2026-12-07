@@ -429,3 +429,22 @@ test('removing an age group removes its child amounts from the package rows', fu
         ->and(PackagePriceChildAmount::query()->exists())->toBeFalse()
         ->and($row->fresh())->not->toBeNull();
 });
+
+test('a row saves its room minimum, and a save with the same minimum changes nothing', function () {
+    [$owner, $property, $plan, $roomType] = packageSetup();
+
+    $this->actingAs($owner)->put(packageUrl($property, $plan), ['weekdays' => ALL_WEEKDAYS, 'prices' => [packageRow($roomType, ['min_guests' => 3, 'amount' => '1200'])]])
+        ->assertSessionHasNoErrors();
+
+    $row = PackagePrice::query()->sole();
+    $logged = Activity::query()->where('event', 'rate_plan.package_pricing_updated')->count();
+
+    $this->put(packageUrl($property, $plan), ['weekdays' => ALL_WEEKDAYS, 'prices' => [packageRow($roomType, ['id' => $row->id, 'min_guests' => 3, 'amount' => '1200'])]])
+        ->assertSessionHasNoErrors();
+
+    expect($row->min_guests)->toBe(3)
+        ->and(Activity::query()->where('event', 'rate_plan.package_pricing_updated')->count())->toBe($logged);
+
+    $this->put(packageUrl($property, $plan), ['weekdays' => ALL_WEEKDAYS, 'prices' => [packageRow($roomType, ['id' => $row->id, 'min_guests' => 100])]])
+        ->assertSessionHasErrors('prices.0.min_guests');
+});

@@ -15,6 +15,7 @@ use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\NightAvailability;
 use App\Services\Rates\DerivedRateResolver;
 use App\Services\Rates\Pricing\NightPrice;
+use App\Services\Rates\Pricing\PackagePricing;
 use App\Services\Rates\Pricing\QuoteRefused;
 use App\Services\Rates\Pricing\StayContext;
 use Brick\Math\RoundingMode;
@@ -170,7 +171,7 @@ class ChannelAriValues
             $end = CarbonImmutable::parse($period->arrival_to)->min($to);
 
             foreach ($occupancies as $adults) {
-                if (($period->min_pax !== null && $adults < $period->min_pax) || ($period->max_pax !== null && $adults > $period->max_pax)) {
+                if (($period->min_pax !== null && $adults < $period->min_pax) || ($period->max_pax !== null && $adults > $period->max_pax) || ($period->min_guests !== null && $adults < $period->min_guests)) {
                     continue;
                 }
 
@@ -196,7 +197,7 @@ class ChannelAriValues
             $extra = Money::of($pricingPlan->extra_adult_amount, $currency)->multipliedBy(max(0, $adults - $roomType->base_occupancy));
         } else {
             $base = $amount->multipliedBy($adults);
-            $extra = $adults === 1 && $roomType->sell_unit !== SellUnit::Bed ? Money::of($pricingPlan->single_supplement, $currency) : $extra;
+            $extra = $adults === 1 && $roomType->sell_unit !== SellUnit::Bed ? app(PackagePricing::class)->singleSupplement($pricingPlan, $amount) : $extra;
         }
 
         $night = NightPrice::of(CarbonImmutable::parse($period->arrival_from), $base, $extra, Money::zero($currency));

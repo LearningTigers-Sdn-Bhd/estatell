@@ -11,8 +11,11 @@ rate_plans                   fixed_nights (1 to 30), package_unit (PackageUnit)
                              both set on a package, both null on every other plan
                              extra_night_rate_plan_id, extra_bed_night_rate_plan_id (nullable, rate_plans), drop_out_pricing (PackageDropOutPricing,
                              null keeps the price): package only
+                             single_supplement_percent, bed_single_supplement_percent (nullable, 0–500),
+                             child_with_one_adult_pays_adult (bool, default false): per-guest package only
 package_prices               id, rate_plan_id, room_type_id, arrival_from, arrival_to,
-                             min_pax, max_pax (nullable, 1–99, min ≤ max), amount
+                             min_pax, max_pax (nullable, 1–99, min ≤ max),
+                             min_guests (nullable, 1–99), amount
 package_price_child_amounts  id, package_price_id (FK cascade), property_age_group_id (FK cascade),
                              amount (≥ 0), unique (package_price_id, property_age_group_id)
 rate_plan_arrival_weekdays   id, rate_plan_id, weekday (Weekday)
@@ -33,7 +36,7 @@ Package prices depend on the arrival date. A Friday arrival should cost one pric
 
 ## Meaning of `amount`
 
-- `PackageUnit::PerGuest`: price per adult per stay. Children use the plan's child prices (the Children tab shows for these plans). A Bed room type counts one guest per bed. One adult in a room adds the plan's `single_supplement` once for the stay, unless a child older than the infant band shares the room ([Single supplement](../08-rates/03-pricing-strategies.md#single-supplement)); not on a Bed room type. The Details tab shows it as **Single supplement**, per stay.
+- `PackageUnit::PerGuest`: price per adult per stay. Children use the plan's child prices (the Children tab shows for these plans). A Bed room type counts one guest per bed. One adult in a room adds the plan's single supplement once for the stay, unless a child older than the infant band shares the room ([Single supplement](../08-rates/03-pricing-strategies.md#single-supplement)): `single_supplement_percent` of the adult price when set, else the flat `single_supplement`. A Bed room type takes only the bed supplement percent. See [Solo travellers and room minimums](#solo-travellers-and-room-minimums). The Details tab shows them, per stay.
 - `PackageUnit::PerRoom`: price per room per stay, plus `extra_adult_amount` and `extra_child_amount` **per stay** for guests above the room type's `base_occupancy`. The Details tab shows both fields for these plans.
 
 ## Rules
@@ -58,6 +61,21 @@ Price sheets often price a package by the size of the group ("2 pax", "3–5 pax
 - A row's **child amount** for an age group (`package_price_child_amounts`) is that child's price for the stay and wins over the plan's child price. A group with no row amount uses the plan's child price. This also gives a different child price per room type (Civet sheet).
 - A package that follows another reads the parent's rows, tiers and child amounts.
 - The rate calendar and the derivation preview show the row for the fewest guests. Channels price each occupancy (one room of that many adults) from the row whose range holds it.
+
+## Solo travellers and room minimums
+
+Some price sheets price a solo traveller, a lone child and a small party in a big room by rule, not by amount (Sukau Greenview, 2027–2028: "Solo traveller +30%", "1 adult with 1 child (4–11) will be considered 2 adults", Family room "min. 3 adults"). Per-guest packages only.
+
+| Setting | Where | Rule |
+| --- | --- | --- |
+| `single_supplement_percent` | Details tab, **Single supplement percent** | One adult in a room (no child above the infant band) adds this percent of the row's adult price, once for the stay, rounded half up to the cent. It replaces the flat `single_supplement`; empty uses the flat amount. It follows the row, so it changes with the room type and the arrival period (Deluxe King 670 → 201.00; July 740 → 222.00) |
+| `bed_single_supplement_percent` | Details tab, **Single supplement for a dorm bed** | One guest who books one bed alone (one adult, one bed, no children, and the booking's only paying guest on the plan) adds this percent of the bed price. Empty: no supplement on beds (the default, as before). A bed in a larger party never pays it |
+| `child_with_one_adult_pays_adult` | Details tab, **A child with one adult pays as an adult** | One adult in a room: the first child whose price is not 0.00 pays the row's adult price instead of the child price. The breakdown names it ":group (adult price)". There is no single supplement (the child shares the room). Other children pay their child price. An infant the plan lets stay free stays free and does not take the adult price |
+| `package_prices.min_guests` | Pricing tab, **Fewest in room** (room types sold by the room) | The fewest paying guests in one room for the row's price: adults + children whose price is not 0.00. Fewer → refused `package_min_guests` ("This room type needs more guests for this package price."). Not on beds or tours. Channels send no price for occupancies below it |
+
+- These are read from the plan that prices the stay: a package that follows another uses its parent's settings and rows, then its own percent adjustment.
+- `min_pax` / `max_pax` still pick a tier by the **booking's** paying guests; `min_guests` checks **one room**. A sheet's "minimum 4 adults in July–August" for the whole group is a `min_pax` of 4 on the July–August rows (a smaller party finds no row: `package_price_missing`).
+- Examples (Sukau SGL007 4D3N, Deluxe King 1,750, child 60%, solo 30%): 1 adult 2,275.00; 1 adult + child 6 = 3,500.00 (flag on) or 2,800.00 (off); 1 adult + infant 1 = 2,275.00. SGL004 dorm bed 950, bed 30%: one guest alone 1,235.00. SGL003 Family 1,200, Fewest in room 3: 2 adults refused, 2 adults + child 8 = 3,120.00, 3 adults 3,600.00.
 
 ## Built first slice
 
@@ -118,7 +136,7 @@ Island Escape 3D2N, arrival 1-30 Jun: RM600 per adult. 2 adults + 1 child aged 8
 ## UI
 
 - **New plan:** choosing Package in the new plan Sheet adds Nights and Charged (per guest or per room).
-- **Pricing tab:** a package plan shows an "Arrival days" weekday picker and, for each linked room type, a table of arrival periods, **Guests** (fewest – most, empty for any), price and, for a package charged per guest, one child price per age group (empty uses the Children tab), with "Add period". It replaces the pricing form on the rate plan's Pricing tab. "Follow another plan" is offered as a percent of a package with the same unit and nights, and then the price grid is replaced by the follow form. The "Arrival days" picker stays, because a derived package keeps its own arrival days. A plan with no linked room types shows an empty state that points to the Room types tab.
-- **Details tab:** a package also shows its Nights. A package charged per room shows the extra adult and extra child amounts, per stay.
+- **Pricing tab:** a package plan shows an "Arrival days" weekday picker and, for each linked room type, a table of arrival periods, **Guests** (fewest – most, empty for any), **Fewest in room** (per-guest packages, room types sold by the room), price and, for a package charged per guest, one child price per age group (empty uses the Children tab), with "Add period". It replaces the pricing form on the rate plan's Pricing tab. "Follow another plan" is offered as a percent of a package with the same unit and nights, and then the price grid is replaced by the follow form. The "Arrival days" picker stays, because a derived package keeps its own arrival days. A plan with no linked room types shows an empty state that points to the Room types tab.
+- **Details tab:** a package also shows its Nights. A package charged per room shows the extra adult and extra child amounts, per stay. A package charged per guest shows Single supplement, Single supplement percent, Single supplement for a dorm bed and the switch "A child with one adult pays as an adult".
 - **Children tab:** shown only for packages charged per guest.
 - **Inclusions tab:** open to every plan, see [Inclusions](01-inclusions.md).

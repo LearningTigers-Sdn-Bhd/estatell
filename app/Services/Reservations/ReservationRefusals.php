@@ -144,6 +144,7 @@ class ReservationRefusals
             UnitPartyChangePreview::REFUSAL_NOTHING_CHANGED => __('The guests are the same as now.'),
             PackagePartyPrice::REFUSAL_NIGHTS_CHARGED => __('Every package night is charged. Post the difference as a charge on the folio.'),
             RateQuote::REFUSAL_PACKAGE_PRICE_MISSING => __('The package has no price for this party. Check its pax tiers in Settings › Rate plans.'),
+            RateQuote::REFUSAL_PACKAGE_MIN_GUESTS => __('This room type needs more guests for this package price.'),
             default => (string) array_values($this->unitErrors($code))[0],
         };
     }
@@ -293,6 +294,7 @@ class ReservationRefusals
             RateQuote::REFUSAL_STAY_LENGTH_MISMATCH => ['departure_date', __('This package sells a fixed number of nights.')],
             RateQuote::REFUSAL_RATE_MISSING => [self::FORM, $day === '' ? __('No rate is set for these dates.') : __('No rate is set for :date.', ['date' => $day])],
             RateQuote::REFUSAL_PACKAGE_PRICE_MISSING => [self::FORM, __('The package has no price for these dates.')],
+            RateQuote::REFUSAL_PACKAGE_MIN_GUESTS => ['adults', __('This room type needs more guests for this package price.')],
             RateQuote::REFUSAL_PACKAGE_BELOW_INCLUSIONS => [self::FORM, __('The package price is less than its inclusions.')],
             RateQuote::REFUSAL_RATE_BELOW_INCLUSIONS => [self::FORM, $day === '' ? __('The rate is less than its inclusions.') : __('The rate on :date is less than its inclusions.', ['date' => $day])],
             RateQuote::REFUSAL_CHILD_PRICE_MISSING => ['child_ages', __('No child price is set for these ages.')],

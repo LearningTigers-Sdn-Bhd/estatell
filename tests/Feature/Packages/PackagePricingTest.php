@@ -4,6 +4,7 @@ use App\Enums\AgeBandPricing;
 use App\Enums\ChargingUnit;
 use App\Enums\PackageUnit;
 use App\Enums\PricingBasis;
+use App\Enums\RateDerivation;
 use App\Enums\Weekday;
 use App\Models\PackagePrice;
 use App\Models\Property;
@@ -359,4 +360,97 @@ test('a package that follows a tiered package prices from the parent tier', func
     $agent->roomTypes()->attach($roomType);
 
     expect((string) packageQuote($agent, $roomType, adults: 2, party: new QuoteParty(4))->total->getAmount())->toBe('6370.20');
+});
+
+/*
+ * Sukau Greenview sheet, 2027–2028: a solo traveller pays a percent of the room type's adult price on top, a lone guest
+ * in a dorm bed pays a percent of the bed on top, one adult with a child pays two adult prices, and a family room is
+ * priced for 3. See docs/09-packages/02-package-prices.md#solo-travellers-and-room-minimums.
+ */
+test('a single supplement percent is a percent of the adult price and replaces the flat amount', function (int $adults, array $childAges, string $expected) {
+    [$property, $plan, $roomType] = packageQuoteSetup(nights: 1, amount: '670.00', planAttributes: ['single_supplement' => '100.00', 'single_supplement_percent' => '30.00']);
+    $roomType->forceFill(['max_children' => 2])->save();
+    packageChildPrice($property, $plan, AgeBandPricing::Free, null, 0, 3);
+    packageChildPrice($property, $plan, AgeBandPricing::Percent, '60', 4, 11);
+
+    expect((string) packageQuote($plan, $roomType, adults: $adults, childAges: $childAges)->total->getAmount())->toBe($expected);
+})->with([
+    'one adult: 670 + 30%' => [1, [], '871.00'],
+    'one adult and an infant: still a solo' => [1, [2], '871.00'],
+    'one adult and a child of 8: no supplement' => [1, [8], '1072.00'],
+    'two adults' => [2, [], '1340.00'],
+]);
+
+test('the percent supplement rounds half up to the cent', function () {
+    [, $plan, $roomType] = packageQuoteSetup(nights: 1, amount: '605.00', planAttributes: ['single_supplement_percent' => '30.00']);
+
+    expect((string) packageQuote($plan, $roomType, adults: 1)->total->getAmount())->toBe('786.50');
+});
+
+test('a guest alone in a dorm bed pays the bed supplement percent, a bed in a larger party does not', function (?string $percent, int $beds, ?QuoteParty $party, string $expected) {
+    [, $plan, $bed] = packageQuoteSetup(amount: '950.00', bed: true, planAttributes: ['single_supplement_percent' => '30.00', 'bed_single_supplement_percent' => $percent]);
+
+    expect((string) packageQuote($plan, $bed, adults: 1, beds: $beds, party: $party)->total->getAmount())->toBe($expected);
+})->with([
+    'one guest, 30%' => ['30.00', 1, null, '1235.00'],
+    'one guest, 40%' => ['40.00', 1, null, '1330.00'],
+    'one guest, no bed percent' => [null, 1, null, '950.00'],
+    'one bed of a party of two' => ['30.00', 1, new QuoteParty(2), '950.00'],
+    'three beds' => ['30.00', 3, null, '2850.00'],
+]);
+
+test('with a child with one adult pays as an adult, the first paying child of a lone adult pays the adult price', function (bool $asAdult, int $adults, array $childAges, string $expected) {
+    [$property, $plan, $roomType] = packageQuoteSetup(nights: 3, amount: '1750.00', planAttributes: ['single_supplement_percent' => '30.00', 'child_with_one_adult_pays_adult' => $asAdult]);
+    $roomType->forceFill(['max_children' => 2])->save();
+    packageChildPrice($property, $plan, AgeBandPricing::Free, null, 0, 3);
+    packageChildPrice($property, $plan, AgeBandPricing::Percent, '60', 4, 11);
+
+    expect((string) packageQuote($plan, $roomType, adults: $adults, childAges: $childAges)->total->getAmount())->toBe($expected);
+})->with([
+    'on: one adult and a child of 6 pay as two adults' => [true, 1, [6], '3500.00'],
+    'off: the child pays 60%' => [false, 1, [6], '2800.00'],
+    'on: an infant is free, the adult pays the supplement' => [true, 1, [1], '2275.00'],
+    'on: an infant and a child, the child pays as an adult' => [true, 1, [1, 6], '3500.00'],
+    'on: two children, the second pays 60%' => [true, 1, [6, 9], '4550.00'],
+    'on: two adults and a child, the child pays 60%' => [true, 2, [6], '4550.00'],
+]);
+
+test('the breakdown names the child who pays the adult price', function () {
+    [$property, $plan, $roomType] = packageQuoteSetup(nights: 3, amount: '1750.00', planAttributes: ['child_with_one_adult_pays_adult' => true]);
+    packageChildPrice($property, $plan, AgeBandPricing::Percent, '60', 4, 11);
+    $arrival = Date::parse('2026-06-10');
+    $breakdown = app(RateQuoteService::class)->packageBreakdown(new RateQuoteRequest($plan->fresh(), $roomType, $arrival, $arrival->addDays(3), 1, [6]));
+
+    expect(array_map(fn ($part) => [$part->label, (string) $part->amount->getAmount()], $breakdown['parts']))->toBe([['Adult', '1750.00'], ['Age 4 (adult price)', '1750.00']]);
+});
+
+test('a price row with a room minimum refuses a room with fewer paying guests', function (int $adults, array $childAges, ?string $expected) {
+    [$property, $plan, $roomType] = packageQuoteSetup(amount: '1200.00');
+    $roomType->forceFill(['max_adults' => 4, 'max_children' => 2])->save();
+    PackagePrice::query()->where('rate_plan_id', $plan->id)->update(['min_guests' => 3]);
+    packageChildPrice($property, $plan, AgeBandPricing::Free, null, 0, 3);
+    packageChildPrice($property, $plan, AgeBandPricing::Percent, '60', 4, 11);
+    $quote = packageQuote($plan, $roomType, adults: $adults, childAges: $childAges);
+
+    expect($expected === null ? $quote->refusal : (string) $quote->total->getAmount())->toBe($expected ?? RateQuote::REFUSAL_PACKAGE_MIN_GUESTS);
+})->with([
+    'three adults' => [3, [], '3600.00'],
+    'two adults and a child count as three' => [2, [8], '3120.00'],
+    'two adults and a free infant are two' => [2, [1], null],
+    'two adults' => [2, [], null],
+]);
+
+test('a room minimum does not apply to a dorm bed', function () {
+    [, $plan, $bed] = packageQuoteSetup(amount: '690.00', bed: true);
+    PackagePrice::query()->where('rate_plan_id', $plan->id)->update(['min_guests' => 3]);
+
+    expect((string) packageQuote($plan, $bed, adults: 1)->total->getAmount())->toBe('690.00');
+});
+
+test('a package that follows a percent-supplement package prices the supplement from the parent', function () {
+    [$property, $parent, $roomType] = packageQuoteSetup(nights: 1, amount: '670.00', planAttributes: ['single_supplement_percent' => '30.00']);
+    $child = RatePlan::factory()->for($property)->package(PackageUnit::PerGuest, 1)->create(['parent_rate_plan_id' => $parent->id, 'derivation' => RateDerivation::Percent, 'derivation_value' => '-10.00']);
+    $child->roomTypes()->attach($roomType);
+
+    expect((string) packageQuote($child, $roomType, adults: 1)->total->getAmount())->toBe('783.90');
 });
