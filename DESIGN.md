@@ -45,7 +45,16 @@ Every page uses one archetype: **Index, Detail, Form, Settings, Wizard, Board, G
 
 Page tabs (Detail and Settings) are links, never client-only state. Each tab has its own route and controller method (`/…/{id}`, `/…/{id}/staff`; `/settings`, `/settings/operations`). A refresh keeps the open tab, and the server sends only that tab's data. Render them with `TabLinks` (inside `DetailLayout` on Detail pages). Every tab has an icon before its label. The open tab is also the last breadcrumb, with a menu of the other tabs (`withTabCrumb`; see docs/design-system/09-app-shell.md).
 
-The staff app has four core areas: **Front desk, Finance, Reports, Settings**, plus **POS** when the property's POS feature is enabled (Account is in the user menu). A navbar holds the property identity and the user menu. Area links in the sidebar footer (other areas open in a new tab) switch between them; the sidebar lists only the active area. It always shows the business date and the system date. Navigation is defined in PHP (`app/Navigation/`), never as lists in React.
+**Style workshop** is the team's name for the settings page style from #261 (Settings › Property): a fixed-height `Workspace` (`variant: 'fixed'`, `PageHeader` + `TabLinks`), one `PanelHeading` or `SettingsSection` with an icon per section, the floating `SaveBar` with the unsaved changes guard, `rounded-xl` tables, `OptionalBadge` on optional fields, and previews in a 28rem rail (`asideWidth="wide"`) under a "Preview" heading. Pages that save on their own show `AutoSaveStatus` in the heading and have no Save bar. Details: docs/design-system/04-page-archetypes.md (Detail workspace).
+
+The staff app has these areas, in rail order: **Front desk, Products, POS, Finance, Reports, Log, Settings** (POS only when the property's POS feature is on; Account is in the user menu). The shell (see docs/design-system/09-app-shell.md):
+
+- **Rail** (`AppRail`, from `md` up): full height, 5 rem, in the property's primary (`rail-*` tokens, never `sidebar-*`). Logo on top, each area as an icon over a one-line label, the current area one step darker. At the foot: **Properties** (group users), **Night audit** (when the user may run it) and the business date. Labels keep 4.5:1 on every package.
+- **Flyout** (`AreaFlyout`): a rail item opens its menu in a sheet beside the rail, over dimmed (not blurred) content. Groups keep their small labels with a divider between them; the current page has a primary tint. Picking a page closes it, and pages open in the same tab.
+- **Right column:** the navbar (property identity left; search, help, theme, bell and user menu right), then the breadcrumb row, whose first crumb is the area.
+- **Mobile** (below `md`): no rail. ☰ opens `MobileAreaSheet`: Search, one tab per area (icon over a one-line label, the selected tab with a rounded border in the current-page tint) and that area's menu. The navbar keeps the identity, which truncates, and the user menu.
+- **Group mode** (`/g/{group}`): the same rail with two areas, Front desk and Reports, in the Estatell primary; Properties stays marked; no business date.
+- Navigation is defined in PHP (`app/Navigation/`), never as lists in React. Admin, partner and account shells keep their sidebars for now.
 
 ## 5. Form containers
 

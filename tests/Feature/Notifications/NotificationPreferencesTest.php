@@ -11,6 +11,8 @@ use App\Models\UserNotificationPreference;
 use App\Services\Notifications\NotificationPreferences;
 use Inertia\Testing\AssertableInertia as Assert;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 test('notification channels resolve enum defaults without stored preferences', function () {
     $user = User::factory()->create();
     $preferences = app(NotificationPreferences::class);
@@ -135,7 +137,7 @@ test('owners view and update the property notification matrix', function () {
                 'editable' => true,
                 'disabledReason' => null,
             ])
-            ->where('navigation.contexts.3.groups.6.items.0.title', 'Notifications'));
+            ->tap(fn (Assert $page) => expect(navGroup($page, 'settings', 'System')['items'][0]['title'])->toBe('Notifications')));
 
     $this->put(route('settings.notifications.update', [$owner->property->code, 'night_audit_completed', 'mail']), ['enabled' => false])
         ->assertRedirect($route)

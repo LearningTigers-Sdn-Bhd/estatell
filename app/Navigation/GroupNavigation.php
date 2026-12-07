@@ -13,13 +13,13 @@ use App\Http\Requests\Group\GroupPropertyReportRequest;
 use App\Models\PropertyGroup;
 
 /**
- * The sidebar of group mode (`/g/{group}`): one Group context with an Overview section (dashboard, reservations,
- * timeline) and a Reports section (forecast, performance, and the property reports by category). Each page shows only the properties
- * where the user's role allows it, so the items need no permission here. See docs/03-staff/05-group-mode.md.
+ * The rail of group mode (`/g/{group}`): two areas, Front desk (dashboard, reservations, timeline) and Reports (forecast
+ * and performance, then the property reports by category). Each page shows only the properties where the user's role
+ * allows it, so the items need no permission here. See docs/03-staff/05-group-mode.md.
  */
 class GroupNavigation
 {
-    /** The sidebar icon of each report category. */
+    /** The menu icon of each report category. */
     private const array CATEGORY_ICONS = [
         'front-desk' => 'concierge-bell',
         'revenue' => 'chart-pie',
@@ -54,7 +54,7 @@ class GroupNavigation
         $openCategory = request()->routeIs('group.property-reports*')
             ? (ReportKey::tryFrom((string) request()->query('report'))?->category() ?? ReportCategory::tryFrom((string) request()->query('category')) ?? ReportCategory::FrontDesk)
             : null;
-        $reports = [
+        $groupReports = [
             new NavItemData(
                 title: __('Forecast'),
                 href: route('group.forecast', $key, absolute: false),
@@ -67,6 +67,8 @@ class GroupNavigation
                 icon: 'chart-column',
                 active: request()->routeIs('group.reports*'),
             ),
+        ];
+        $propertyReports = [
             ...array_map(fn (ReportCategory $category): NavItemData => new NavItemData(
                 title: $category->label(),
                 href: route('group.property-reports', [...$key, 'category' => $category->value], absolute: false),
@@ -76,17 +78,30 @@ class GroupNavigation
         ];
 
         return new StaffNavigationData(
-            active: NavigationContext::Group,
-            contexts: [new NavContextData(
-                key: NavigationContext::Group,
-                label: $group->name,
-                icon: NavigationContext::Group->icon(),
-                href: $overview[0]->href,
-                groups: [
+            active: NavigationContext::forRoute(request()->route()?->getName()) ?? NavigationContext::GroupFrontDesk,
+            contexts: [
+                $this->area(NavigationContext::GroupFrontDesk, [
                     new NavGroupData(label: __('Overview'), items: $overview),
-                    new NavGroupData(label: __('Reports'), items: $reports),
-                ],
-            )],
+                ]),
+                $this->area(NavigationContext::GroupReports, [
+                    new NavGroupData(label: __('Group reports'), items: $groupReports),
+                    new NavGroupData(label: __('Property reports'), items: $propertyReports),
+                ]),
+            ],
+        );
+    }
+
+    /**
+     * @param  list<NavGroupData>  $groups
+     */
+    private function area(NavigationContext $context, array $groups): NavContextData
+    {
+        return new NavContextData(
+            key: $context,
+            label: $context->label(),
+            icon: $context->icon(),
+            href: $groups[0]->items[0]->href,
+            groups: $groups,
         );
     }
 }

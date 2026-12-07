@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 /** @param array<string, mixed> $overrides */
 function taxPayload(array $overrides = []): array
 {
@@ -95,8 +97,8 @@ test('the page loads the bounded catalogue with what each tax applies to', funct
             ->missing('transactionCodes')
             ->where('rateTypes', TaxRateType::options())
             ->where('currency.code', 'MYR')
-            ->where('navigation.contexts.3.groups.3.items.0.title', 'Taxes')
-            ->where('navigation.contexts.3.groups.3.items.0.active', true));
+            ->where('navigation.active', 'products')
+            ->tap(fn (Assert $page) => expect(navItem($page, 'products', 'Taxes')['active'])->toBeTrue()));
 });
 
 test('owners create a tax with its posting code and normalized values', function () {

@@ -19,7 +19,9 @@ class StaffNavigation
         private FrontDeskNavigation $frontDesk,
         private PosNavigation $pos,
         private FinanceNavigation $finance,
+        private ProductsNavigation $products,
         private ReportsNavigation $reports,
+        private ActivityLogNavigation $activityLog,
         private SettingsNavigation $settings,
     ) {}
 
@@ -80,8 +82,10 @@ class StaffNavigation
             NavigationContext::Pos => $this->pos->groups($property, $user),
             NavigationContext::Settings => $this->settings->groups($property, $user),
             NavigationContext::Finance => $this->finance->groups($property, $user),
+            NavigationContext::Products => $this->products->groups($property, $user),
             NavigationContext::Reports => $this->reports->groups($property, $user),
-            NavigationContext::Group => [],
+            NavigationContext::ActivityLog => $this->activityLog->groups($property, $user),
+            NavigationContext::GroupFrontDesk, NavigationContext::GroupReports => [],
         };
     }
 }

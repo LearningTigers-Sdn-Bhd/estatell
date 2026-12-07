@@ -53,38 +53,6 @@ class FrontDeskNavigation
                     active: request()->routeIs('activities.*'),
                 ) : null,
             ]))),
-            new NavGroupData(label: __('Rooms'), items: array_values(array_filter([
-                $user->can(PermissionEnum::RoomsBlock->value) ? new NavItemData(
-                    title: __('Room blocks'),
-                    href: route('front-desk.room-blocks.index', ['property' => $property->code], absolute: false),
-                    icon: 'ban',
-                    active: request()->routeIs('front-desk.room-blocks.*'),
-                ) : null,
-                $user->can(PermissionEnum::HousekeepingView->value) ? new NavItemData(
-                    title: __('Housekeeping'),
-                    href: route('housekeeping.index', ['property' => $property->code], absolute: false),
-                    icon: 'spray-can',
-                    active: request()->routeIs('housekeeping.*'),
-                ) : null,
-                $user->can(PermissionEnum::ReservationsView->value) && Transportation::allows($property, TransportMode::Boat) ? new NavItemData(
-                    title: __('Boat Trips'),
-                    href: route('boats.index', ['property' => $property->code], absolute: false),
-                    icon: 'ship',
-                    active: request()->routeIs('boats.*'),
-                ) : null,
-                $user->can(PermissionEnum::ReservationsView->value) && Transportation::allows($property, TransportMode::Road) ? new NavItemData(
-                    title: __('Transfers'),
-                    href: route('transfers.index', ['property' => $property->code], absolute: false),
-                    icon: 'bus',
-                    active: request()->routeIs('transfers.*'),
-                ) : null,
-                $user->can(PermissionEnum::ReportsView->value) ? new NavItemData(
-                    title: __('House status'),
-                    href: route('reports.house-status', ['property' => $property->code], absolute: false),
-                    icon: 'layout-grid',
-                    active: request()->routeIs('reports.house-status'),
-                ) : null,
-            ]))),
             new NavGroupData(label: __('Reservations'), items: array_values(array_filter([
                 $user->can(PermissionEnum::ReservationsView->value) ? new NavItemData(
                     title: __('All reservations'),
@@ -97,6 +65,18 @@ class FrontDeskNavigation
                     href: route('events.index', ['property' => $property->code], absolute: false),
                     icon: 'calendar-heart',
                     active: request()->routeIs('events.*'),
+                ) : null,
+                $user->can(PermissionEnum::ReservationsView->value) && Transportation::allows($property, TransportMode::Boat) ? new NavItemData(
+                    title: __('Boat Trips'),
+                    href: route('boats.index', ['property' => $property->code], absolute: false),
+                    icon: 'ship',
+                    active: request()->routeIs('boats.*'),
+                ) : null,
+                $user->can(PermissionEnum::ReservationsView->value) && Transportation::allows($property, TransportMode::Road) ? new NavItemData(
+                    title: __('Transfers'),
+                    href: route('transfers.index', ['property' => $property->code], absolute: false),
+                    icon: 'bus',
+                    active: request()->routeIs('transfers.*'),
                 ) : null,
             ]))),
             new NavGroupData(label: __('Guest Services'), items: array_values(array_filter([
@@ -117,6 +97,26 @@ class FrontDeskNavigation
                     href: route('ai-chats.index', ['property' => $property->code], absolute: false),
                     icon: 'bot',
                     active: request()->routeIs('ai-chats.*'),
+                ) : null,
+            ]))),
+            new NavGroupData(label: __('Rooms'), items: array_values(array_filter([
+                $user->can(PermissionEnum::RoomsBlock->value) ? new NavItemData(
+                    title: __('Room blocks'),
+                    href: route('front-desk.room-blocks.index', ['property' => $property->code], absolute: false),
+                    icon: 'ban',
+                    active: request()->routeIs('front-desk.room-blocks.*'),
+                ) : null,
+                $user->can(PermissionEnum::HousekeepingView->value) ? new NavItemData(
+                    title: __('Housekeeping'),
+                    href: route('housekeeping.index', ['property' => $property->code], absolute: false),
+                    icon: 'spray-can',
+                    active: request()->routeIs('housekeeping.*'),
+                ) : null,
+                $user->can(PermissionEnum::ReportsView->value) ? new NavItemData(
+                    title: __('House status'),
+                    href: route('reports.house-status', ['property' => $property->code], absolute: false),
+                    icon: 'layout-grid',
+                    active: request()->routeIs('reports.house-status'),
                 ) : null,
             ]))),
             new NavGroupData(label: __('Operations'), items: array_values(array_filter([

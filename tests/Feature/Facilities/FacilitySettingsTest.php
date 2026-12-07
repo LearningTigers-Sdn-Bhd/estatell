@@ -16,7 +16,7 @@ use App\Models\PropertySetting;
 use App\Models\Tax;
 use App\Models\TransactionCode;
 use App\Models\User;
-use App\Navigation\SettingsNavigation;
+use App\Navigation\ProductsNavigation;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
@@ -366,7 +366,7 @@ test('Settings › Activities lists only activities with their session times, an
             ->has('facilities', 1)
             ->where('facilities.0.name', 'Public onsen'));
 
-    $titles = collect(app(SettingsNavigation::class)->groups($property, $owner))->flatMap->items->pluck('title')->all();
+    $titles = collect(app(ProductsNavigation::class)->groups($property, $owner))->flatMap->items->pluck('title')->all();
     expect($titles)->toContain('Activities', 'Facilities');
 });
 

@@ -72,7 +72,7 @@ You pay                              Guest pays at the resort
 
 ## Screens
 
-- **Settings › Agent payments** (`settings.agent-payments.edit|update`, `settings.manage`, Billing setup): Deposit (%), Deposit due within (hours), Full payment (days before arrival). `SaveAgentPaymentTerms` logs `agent_payment_terms.updated`.
+- **Settings › Agent payments** (`settings.agent-payments.edit|update`, `settings.manage`, Finance › Setup): Deposit (%), Deposit due within (hours), Full payment (days before arrival). `SaveAgentPaymentTerms` logs `agent_payment_terms.updated`.
 - **Company › Credit**, with **Pay at check-out**: **Payment schedule** (switch) and the three terms, empty for the property's. The page shows the property's terms (`AgentPaymentTermsData`) in each empty field and in the switch's description. Deposit due within converts the hours to days as staff type (`depositHoursHint`, display only).
 - **Reservation page:** a **Payment schedule** section in the summary card (`PaymentScheduleData`): each stage with its amount, "by 17 Oct, 20:00" and Paid, Due or Overdue.
 

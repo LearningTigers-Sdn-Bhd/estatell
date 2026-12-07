@@ -6,7 +6,7 @@ type Props = {
     rows: { label: string; lines: string[] }[];
     /** Names the section for screen readers when the heading is not enough. */
     label?: string;
-    /** The Print design sizes, inside a document preview. */
+    /** The Print configuration sizes, inside a document preview. */
     styles?: ReturnType<typeof documentStyles>;
 };
 

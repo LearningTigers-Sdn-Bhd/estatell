@@ -17,6 +17,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/PrintingSetup.php';
+require_once __DIR__.'/../Support/NavigationHelpers.php';
 
 test('new properties get the booking summary settings with their defaults', function () {
     [, $property] = printingProperty();
@@ -175,8 +176,8 @@ test('both tabs send the switches, the print look, the bank accounts and the men
             ->where('sampleDocument.profile.name', $property->name)
             ->where('sampleDocument.currency', 'MYR')
             ->where('sampleDocument.totalInWords', 'Ringgit Malaysia two thousand and four only')
-            ->where('navigation.contexts.3.groups.4.items.2.title', 'Booking summary')
-            ->where('navigation.contexts.3.groups.4.items.2.active', true));
+            ->where('navigation.active', 'settings')
+            ->tap(fn (Assert $page) => expect(navItem($page, 'settings', 'Booking summary')['active'])->toBeTrue()));
 })->with([['booking-summary', 'general'], ['booking-summary/details', 'details']]);
 
 test('the sample booking summary is a PDF that reads the booking summary switches', function () {

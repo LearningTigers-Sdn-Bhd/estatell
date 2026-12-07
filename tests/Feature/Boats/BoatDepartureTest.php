@@ -26,6 +26,7 @@ use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/BoatRouteHelpers.php';
+require_once __DIR__.'/../Support/NavigationHelpers.php';
 
 function boatDepartureEnable(Property $property): void
 {
@@ -78,7 +79,7 @@ test('the Boats routes return 404 and the settings item is hidden while the feat
 
     $this->actingAs($owner)
         ->get(route('settings.meal-periods', $property->code))
-        ->assertInertia(fn (Assert $page) => $page->missing('navigation.contexts.3.groups.0.items.3'));
+        ->assertInertia(fn (Assert $page) => expect(navItem($page, 'products', 'Transportation'))->toBeNull());
 
     boatDepartureEnable($property);
 
@@ -87,8 +88,8 @@ test('the Boats routes return 404 and the settings item is hidden while the feat
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/transportation/schedule')
-            ->where('navigation.contexts.3.groups.0.items.3.title', 'Transportation')
-            ->where('navigation.contexts.3.groups.0.items.3.active', true));
+            ->where('navigation.active', 'products')
+            ->tap(fn (Assert $page) => expect(navItem($page, 'products', 'Transportation')['active'])->toBeTrue()));
 });
 
 test('the old Boats settings links open Routes, and the old Departures link opens Boat schedules', function () {

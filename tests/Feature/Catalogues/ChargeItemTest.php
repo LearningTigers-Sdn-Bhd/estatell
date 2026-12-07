@@ -26,6 +26,8 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 /**
  * @param  array<string, mixed>  $overrides
  * @return array<string, mixed>
@@ -415,21 +417,22 @@ test('routes enforce settings permission and property scoping', function () {
     expect($otherItem->refresh()->name)->not->toBe('Breakfast buffet');
 });
 
-test('the settings sidebar lists charge items only with settings permission', function () {
+test('the products sidebar lists charge items only with settings permission', function () {
     $owner = User::factory()->owner()->create();
     $frontDesk = User::factory()->withRole(DefaultRoleEnum::FrontDesk)->create();
     PropertySetting::factory()->for($owner->property)->create();
 
     $this->actingAs($owner)
         ->get(route('settings.charge-items.index', $owner->property->code))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('navigation.contexts.3.groups.3.label', 'Billing setup')
-            ->where('navigation.contexts.3.groups.3.items.1.title', 'Charge items')
-            ->where('navigation.contexts.3.groups.3.items.1.active', true));
+        ->assertInertia(function (Assert $page) {
+            $page->where('navigation.active', 'products');
+
+            expect(navGroup($page, 'products', 'Extras')['items'][0])->toMatchArray(['title' => 'Charge items', 'active' => true]);
+        });
 
     $this->actingAs($frontDesk)
         ->get(route('dashboard', $frontDesk->property->code))
-        ->assertInertia(fn (Assert $page) => $page->missing('navigation.contexts.3.groups.3.items.0'));
+        ->assertInertia(fn (Assert $page) => expect(navItem($page, 'products', 'Charge items'))->toBeNull());
 });
 
 /**

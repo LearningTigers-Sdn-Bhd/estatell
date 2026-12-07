@@ -62,7 +62,7 @@ Database CHECKs enforce every row of this table.
 
 ## Page
 
-Settings → Billing setup → Discounts (permission `settings.manage`). The list shows name, code, pricing ("10%", "MYR 50.00" or "Enter when used") and scope ("Room only", "All charges", or the selected item names). Active rows move up and down with arrow buttons. The form is a sheet; the charge picker appears only for Selected and lists inactive charges too.
+Products → Rates → Discounts (permission `settings.manage`). The list shows name, code, pricing ("10%", "MYR 50.00" or "Enter when used") and scope ("Room only", "All charges", or the selected item names). Active rows move up and down with arrow buttons. The form is a sheet; the charge picker appears only for Selected and lists inactive charges too.
 
 ## Permissions
 

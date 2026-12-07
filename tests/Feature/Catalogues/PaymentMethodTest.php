@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 /** @param array<string, mixed> $overrides */
 function paymentMethodPayload(PaymentMethod $paymentMethod, array $overrides = []): array
 {
@@ -120,8 +122,8 @@ test('the page loads the bounded catalogue and surcharge picker data', function 
             ->where('types', PaymentMethodType::addableOptions())
             ->where('surchargeTypes', SurchargeType::options())
             ->where('currency.code', 'MYR')
-            ->where('navigation.contexts.3.groups.3.items.2.title', 'Payment methods')
-            ->where('navigation.contexts.3.groups.3.items.2.active', true));
+            ->where('navigation.active', 'products')
+            ->tap(fn (Assert $page) => expect(navItem($page, 'products', 'Payment methods')['active'])->toBeTrue()));
 });
 
 test('owners update payment settings and the code of a preset method', function () {

@@ -174,7 +174,7 @@ export function RegistrationCardLayoutForm({
                     <PanelHeading
                         icon={Eye}
                         title="Preview"
-                        description="The card with sample guest details. Fonts and footer come from Print design."
+                        description="The card with sample guest details. Fonts and footer come from Print configuration."
                     />
                     <RegistrationCardSample
                         look={look}

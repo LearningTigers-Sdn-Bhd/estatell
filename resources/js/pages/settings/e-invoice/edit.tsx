@@ -13,7 +13,6 @@ import { PageHeader } from '@/components/pms/page-header';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { Workspace } from '@/components/pms/workspace';
-import { edit as settingsEdit } from '@/routes/settings';
 import { business, connection, general } from '@/routes/settings/e-invoice';
 
 type Tab = 'general' | 'connection' | 'business';
@@ -112,10 +111,7 @@ export default function EInvoiceSettings({
 EInvoiceSettings.layout = (props: { tab: Tab }) => ({
     variant: 'fixed',
     breadcrumbs: withTabCrumb(
-        [
-            { title: 'Settings', href: settingsEdit() },
-            { title: 'E-invoicing', href: general() },
-        ],
+        [{ title: 'E-invoicing', href: general() }],
         eInvoiceTabs(),
         props.tab,
     ),

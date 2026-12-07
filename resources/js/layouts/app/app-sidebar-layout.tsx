@@ -1,45 +1,49 @@
-import { AppContent } from '@/components/app-content';
-import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { AppNavbar } from '@/components/app-navbar';
-import { AppShell } from '@/components/app-shell';
+import { AppRail } from '@/components/app-rail';
 import { DemoBanner } from '@/components/demo-banner';
+import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { DoorCardWatcher } from '@/components/pms/door-card-watcher';
-import { AppSidebar } from '@/components/app-sidebar';
 import { StaffWorkspaceHeader } from '@/components/staff-workspace-header';
 import { cn } from '@/lib/utils';
 import type { AppLayoutProps } from '@/types';
 
+/**
+ * The staff shell: the impersonation and demo banners across the top, then the full-height area rail on the left
+ * (from `md` up) and, on the right, the navbar, the breadcrumb row and the scrolling content.
+ * See docs/design-system/09-app-shell.md.
+ */
 export default function AppSidebarLayout({
     children,
     breadcrumbs = [],
     variant = 'default',
 }: AppLayoutProps) {
     return (
-        <AppShell variant="sidebar">
-            <div
-                data-staff-shell
-                className="flex h-svh w-full flex-col overflow-hidden overscroll-none"
-            >
-                <ImpersonationBanner />
-                <DemoBanner />
-                <DoorCardWatcher />
-                <AppNavbar surface="sidebar" />
-                <StaffWorkspaceHeader breadcrumbs={breadcrumbs} />
-                <div className="flex min-h-0 flex-1">
-                    <AppSidebar />
-                    <AppContent
-                        variant="sidebar"
+        <div
+            data-staff-shell
+            className="flex h-svh w-full flex-col overflow-hidden overscroll-none"
+        >
+            <ImpersonationBanner />
+            <DemoBanner />
+            <DoorCardWatcher />
+            <div className="flex min-h-0 flex-1">
+                <div className="hidden md:flex">
+                    <AppRail />
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col">
+                    <AppNavbar surface="sidebar" menu="areas" />
+                    <StaffWorkspaceHeader breadcrumbs={breadcrumbs} />
+                    <main
                         className={cn(
-                            'min-h-0 min-w-0 overscroll-none',
+                            'relative flex min-h-0 w-full min-w-0 flex-1 flex-col overscroll-none bg-background',
                             variant === 'fixed'
                                 ? 'overflow-hidden'
                                 : 'overflow-x-clip overflow-y-auto',
                         )}
                     >
                         {children}
-                    </AppContent>
+                    </main>
                 </div>
             </div>
-        </AppShell>
+        </div>
     );
 }

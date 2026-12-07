@@ -14,6 +14,8 @@ use App\Models\User;
 use App\Services\Property\CountryProfiles;
 use Inertia\Testing\AssertableInertia as Assert;
 
+require_once __DIR__.'/../Support/NavigationHelpers.php';
+
 function policyProperty(User $owner): Property
 {
     $property = $owner->property;
@@ -55,7 +57,8 @@ test('each policy tab renders its form, options and a free preview', function (s
             ->where('locales.0.value', 'en')
             ->where('preview.sampleNight', '100.00')
             ->where('preview.lines.0.free', true)
-            ->where('navigation.contexts.3.groups.3.items.3.active', true));
+            ->where('navigation.active', 'products')
+            ->tap(fn (Assert $page) => expect(navItem($page, 'products', 'Room revenue')['active'])->toBeTrue()));
 })->with([
     'no-show' => ['no-show', ['first_night', 'whole_stay']],
     'cancellation' => ['cancellation', ['first_night', 'whole_stay']],

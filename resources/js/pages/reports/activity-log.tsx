@@ -69,10 +69,10 @@ export default function ActivityLog({ entries, search, sort }: Props) {
 
     return (
         <>
-            <Head title="Activity log" />
+            <Head title="Property Changelogs" />
             <div className="flex flex-1 flex-col gap-4 p-4">
                 <PageHeader
-                    title="Activity log"
+                    title="Property Changelogs"
                     description="Recorded actions for this property. Times use your browser's time zone."
                 />
                 <FilterBar
@@ -117,5 +117,5 @@ export default function ActivityLog({ entries, search, sort }: Props) {
 }
 
 ActivityLog.layout = {
-    breadcrumbs: [{ title: 'Activity log', href: activityLog() }],
+    breadcrumbs: [{ title: 'Property Changelogs', href: activityLog() }],
 };
