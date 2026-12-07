@@ -66,6 +66,7 @@ use App\Models\User;
 use App\Services\Rates\RateQuote;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Laravel\Pennant\Feature;
 use RuntimeException;
@@ -91,6 +92,8 @@ use RuntimeException;
  * run reuses what exists, updates the itineraries and books nothing more. Sukau has its own group, so the Demo group's
  * staff get no access. Room counts, activity seats, meal values and drive times are placeholders until Sukau confirms
  * them. See docs/estatell/sukau/2026-12-07-sukau-greenview-estatell-setup-plan.md (outside the repo).
+ *
+ * @phpstan-type Lookups array{roomTypes: Collection<string, RoomType>, ageGroups: Collection<string, PropertyAgeGroup>, facilities: Collection<string, Facility>, meals: Collection<string, ChargeItem>, mealPeriods: array<string, int>}
  */
 class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
 {
@@ -207,10 +210,11 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
         $this->policies($property, $owner);
         $this->activities($property, $owner);
         $this->routes($property, $owner, $items['TR_PRIV_4']);
+        $lookups = $this->lookups($property);
         $plans = [];
 
         foreach (self::PACKAGES as $code => $package) {
-            $plans[$code] = $this->package($property, $owner, $code, $package);
+            $plans[$code] = $this->package($property, $owner, $code, $package, $lookups);
         }
 
         $this->roomOnly($property, $owner);
@@ -221,7 +225,7 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
             return;
         }
 
-        $this->book($property, $owner, $plans);
+        $this->book($property, $owner, $plans, $lookups['roomTypes']);
     }
 
     /** The lodge in its own group, created once. */
@@ -350,8 +354,8 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
             $this->check(app(UpdateTax::class)($owner, $sst, $data), 'SST included in the price');
         }
 
-        foreach (ChargeItem::query()->where('property_id', $property->id)->whereIn('name', ['Breakfast', 'Lunch', 'Dinner'])->with('transactionCode')->get() as $item) {
-            $taxIds = Tax::query()->where('property_id', $property->id)->whereHas('applicableTransactionCodes', fn ($codes) => $codes->whereKey($item->transaction_code_id))->pluck('id')->all();
+        foreach (ChargeItem::query()->where('property_id', $property->id)->whereIn('name', ['Breakfast', 'Lunch', 'Dinner'])->with('transactionCode.applicableTaxes')->get() as $item) {
+            $taxIds = $item->transactionCode->applicableTaxes->pluck('id')->all();
 
             if (in_array($sst->id, $taxIds, true)) {
                 continue;
@@ -372,6 +376,8 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
      */
     private function chargeItems(Property $property, User $owner): array
     {
+        $existing = ChargeItem::query()->where('property_id', $property->id)->with('transactionCode')->get()->keyBy(fn (ChargeItem $item): string => $item->transactionCode->code);
+        $sst = $this->sstIds($property);
         $items = [];
 
         foreach ([
@@ -382,12 +388,12 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
             ['Gomantong Cave camera fee (DSLR, amount to confirm)', 'GOM_CAMERA', '1.00', ChargingUnit::PerItem, TransactionCategory::Other, false],
             ['Card fee 2.5%', 'CARD_FEE', '1.00', ChargingUnit::PerItem, TransactionCategory::Other, false],
             ['Online card fee 3%', 'ONLINE_CARD_FEE', '1.00', ChargingUnit::PerItem, TransactionCategory::Other, false],
-        ] as [$name, $code, $amount, $unit, $category, $sst]) {
-            $items[$code] = ChargeItem::query()->where('property_id', $property->id)->whereHas('transactionCode', fn ($codes) => $codes->where('code', $code))->first()
+        ] as [$name, $code, $amount, $unit, $category, $taxed]) {
+            $items[$code] = $existing->get($code)
                 ?? app(CreateChargeItem::class)($property, $owner, [
                     'name' => $name, 'code' => $code, 'category' => $category->value, 'description' => null, 'default_amount' => $amount,
                     'charging_unit' => $unit->value, 'allow_override' => true, 'active' => true,
-                    'tax_ids' => $sst ? Tax::query()->where('property_id', $property->id)->where('code', 'SST')->pluck('id')->all() : [],
+                    'tax_ids' => $taxed ? $sst : [],
                 ]);
         }
 
@@ -401,8 +407,10 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
      */
     private function paymentMethods(Property $property, User $owner, array $items): void
     {
+        $methods = PaymentMethod::query()->where('property_id', $property->id)->get()->keyBy(fn (PaymentMethod $method): string => $method->type->value);
+
         foreach ([PaymentMethodType::Card->value => ['2.50', 'CARD_FEE'], PaymentMethodType::Online->value => ['3.00', 'ONLINE_CARD_FEE']] as $type => [$percent, $code]) {
-            $method = PaymentMethod::query()->where('property_id', $property->id)->where('type', $type)->first();
+            $method = $methods->get($type);
 
             if ($method === null) {
                 $this->check(app(CreatePaymentMethod::class)($property, $owner, [
@@ -448,17 +456,18 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
 
     private function activities(Property $property, User $owner): void
     {
-        $sst = array_values(array_map(intval(...), Tax::query()->where('property_id', $property->id)->where('code', 'SST')->pluck('id')->all()));
+        $sst = $this->sstIds($property);
+        $existing = Facility::query()->where('property_id', $property->id)->with('sessions')->get()->keyBy('name');
 
         foreach (self::ACTIVITIES as $name => [$capacity, $sessions]) {
-            $facility = Facility::query()->where('property_id', $property->id)->where('name', $name)->with('sessions')->first()
+            $facility = $existing->get($name)
                 ?? app(CreateFacility::class)($property, $owner, [
                     'name' => $name, 'kind' => 'activity', 'booked_by' => FacilityBookedBy::Person->value, 'capacity' => $capacity, 'default_amount' => null,
                     'rate_basis' => FacilityRateBasis::Each->value, 'active' => true, 'tax_ids' => $sst,
                 ]);
 
             foreach ($sessions as [$starts, $ends]) {
-                if (! $facility->sessions()->get()->contains(fn ($session): bool => substr((string) $session->starts_at, 0, 5) === $starts)) {
+                if (! $facility->sessions->contains(fn ($session): bool => substr((string) $session->starts_at, 0, 5) === $starts)) {
                     app(SaveFacilitySession::class)($owner, $facility, ['starts_at' => $starts, 'ends_at' => $ends]);
                 }
             }
@@ -494,12 +503,13 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
      * One package plan with its prices, rules, meals, activities and stay.
      *
      * @param  array{0: string, 1: int, 2: string, 3: string, 4: string|null, 5: list<int>, 6: list<int>, 7: list<int|null>|null, 8: array<int, list<string>>}  $package
+     * @param  Lookups  $lookups
      */
-    private function package(Property $property, User $owner, string $code, array $package): RatePlan
+    private function package(Property $property, User $owner, string $code, array $package, array $lookups): RatePlan
     {
         [$title, $nights, $lunch, $solo, $dormSolo, $regular, $july, $season2026, $days] = $package;
         $name = "{$code} {$title} (Published)";
-        $roomTypes = RoomType::query()->where('property_id', $property->id)->whereIn('name', self::ORDER)->get()->keyBy('name');
+        $roomTypes = $lookups['roomTypes'];
         $plan = RatePlan::query()->where('property_id', $property->id)->where('name', $name)->first()
             ?? app(CreateRatePlan::class)($property, $owner, [
                 'name' => $name,
@@ -517,7 +527,7 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
             'child_with_one_adult_pays_adult' => true,
         ]), "the solo rules of {$name}");
 
-        $groups = PropertyAgeGroup::query()->where('property_id', $property->id)->get()->keyBy('label');
+        $groups = $lookups['ageGroups'];
         $this->check(app(SaveRatePlanChildPrices::class)($owner, $plan, [
             ['property_age_group_id' => $groups['Infant']->id, 'pricing' => 'free', 'value' => null],
             ['property_age_group_id' => $groups['Child']->id, 'pricing' => 'percent', 'value' => '60'],
@@ -527,13 +537,13 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
             $this->check(app(SavePackagePricing::class)($owner, $plan, $this->rows($code, $roomTypes->all(), $regular, $july, $season2026), []), "the prices of {$name}");
         }
 
-        $this->check(app(SaveRatePlanInclusions::class)($owner, $plan, $this->meals($property, $plan, $lunch)), "the meals of {$name}");
+        $this->check(app(SaveRatePlanInclusions::class)($owner, $plan, $this->meals($plan, $lunch, $lookups['meals'], $lookups['mealPeriods'])), "the meals of {$name}");
         $this->check(app(SaveRatePlanPackageLegs::class)($owner, $plan, [
             ['property_id' => $property->id, 'partner_rate_plan_id' => null, 'default_nights' => $nights, 'third_party_name' => null],
         ]), "the stay of {$name}");
 
         // Saved on every run (existing rows kept by facility and day), so an itinerary change here reaches the plan.
-        $facilities = Facility::query()->where('property_id', $property->id)->with('sessions')->get()->keyBy('name');
+        $facilities = $lookups['facilities'];
         $existing = $plan->activities()->get();
         $activities = [];
 
@@ -597,9 +607,11 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
      * Breakfast every morning after arrival, dinner every night, lunch as the sheet says (none; one = from the day after
      * arrival to the last night; every = from arrival).
      *
+     * @param  Collection<string, ChargeItem>  $items  Breakfast, Lunch and Dinner by name
+     * @param  array<string, int>  $periods  Meal period ids by name
      * @return list<array{id: int|null, charge_item_id: int, meal_period_id: int|null, charging_unit: string, quantity: int, allocated_amount: string, starts_on: string, ends_on: string}>
      */
-    private function meals(Property $property, RatePlan $plan, string $lunch): array
+    private function meals(RatePlan $plan, string $lunch, Collection $items, array $periods): array
     {
         $rows = [];
         $existing = $plan->inclusions()->get()->keyBy('charge_item_id');
@@ -609,11 +621,11 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
                 continue;
             }
 
-            $item = ChargeItem::query()->where('property_id', $property->id)->where('name', $period)->firstOrFail();
+            $item = $items[$period];
             $rows[] = [
                 'id' => $existing->get($item->id)?->id,
                 'charge_item_id' => $item->id,
-                'meal_period_id' => MealPeriod::query()->where('property_id', $property->id)->where('name', $period)->value('id'),
+                'meal_period_id' => $periods[$period] ?? null,
                 'charging_unit' => ChargingUnit::PerGuestNight->value,
                 'quantity' => 1,
                 'allocated_amount' => (string) $item->default_amount,
@@ -629,8 +641,9 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
      * Package bookings checked against the sheets: each total, or the refusal the sheet's rule expects.
      *
      * @param  array<string, RatePlan>  $plans
+     * @param  Collection<string, RoomType>  $roomTypes
      */
-    private function book(Property $property, User $booker, array $plans): void
+    private function book(Property $property, User $booker, array $plans, Collection $roomTypes): void
     {
         if (PackageStay::query()->where('selling_property_id', $property->id)->exists()) {
             return;
@@ -657,7 +670,7 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
         foreach ($bookings as [$code, $arrival, $roomTypeName, $rooms, [$guest, $nationality], $expected]) {
             $plan = $plans[$code];
             $start = CarbonImmutable::parse($arrival);
-            $roomType = RoomType::query()->where('property_id', $property->id)->where('name', $roomTypeName)->firstOrFail();
+            $roomType = $roomTypes[$roomTypeName];
             $lines = array_merge(...array_map(fn (array $room): array => PackageLineInputData::forRoom($roomType, $roomType->id, $room[0], $room[1]), $rooms));
             $result = app(CreatePackageBooking::class)($booker, $property, new PackageBookingData(
                 ratePlanId: $plan->id,
@@ -688,6 +701,28 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
 
             $this->command?->info("{$result->seller->reference} {$code} {$roomTypeName}, {$guest}: {$total} matches the sheet.");
         }
+    }
+
+    /**
+     * What the packages and bookings look up, loaded once.
+     *
+     * @return Lookups
+     */
+    private function lookups(Property $property): array
+    {
+        return [
+            'roomTypes' => RoomType::query()->where('property_id', $property->id)->whereIn('name', self::ORDER)->get()->keyBy('name'),
+            'ageGroups' => PropertyAgeGroup::query()->where('property_id', $property->id)->get()->keyBy('label'),
+            'facilities' => Facility::query()->where('property_id', $property->id)->with('sessions')->get()->keyBy('name'),
+            'meals' => ChargeItem::query()->where('property_id', $property->id)->whereIn('name', ['Breakfast', 'Lunch', 'Dinner'])->get()->keyBy('name'),
+            'mealPeriods' => MealPeriod::query()->where('property_id', $property->id)->pluck('id', 'name')->map(fn (mixed $id): int => (int) $id)->all(),
+        ];
+    }
+
+    /** @return list<int> */
+    private function sstIds(Property $property): array
+    {
+        return array_values(array_map(intval(...), Tax::query()->where('property_id', $property->id)->where('code', 'SST')->pluck('id')->all()));
     }
 
     private function check(bool $saved, string $what): void
