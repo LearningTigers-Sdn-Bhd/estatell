@@ -20,9 +20,9 @@ class SavePackagePricing
 
     /**
      * Replace a package plan's stay prices and arrival weekdays. Price rows with an `id` are updated, rows without one
-     * are added, and rows left out are removed. Each row has an optional pax range, an optional room minimum (`min_guests`) and its own child amounts by age
-     * group, which replace the row's stored ones. A plan that can start on all seven weekdays stores none, which means
-     * any day.
+     * are added, and rows left out are removed. Each row has an optional pax range, an optional room minimum
+     * (`min_guests`) and its own child amounts by age group, which replace the row's stored ones. A plan that can start
+     * on all seven weekdays stores none, which means any day.
      *
      * A package that follows another has no prices of its own, so only its arrival weekdays save.
      *

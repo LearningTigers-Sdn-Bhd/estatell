@@ -7,7 +7,6 @@ use App\Enums\PackageUnit;
 use App\Enums\SellUnit;
 use App\Models\PackagePrice;
 use App\Models\PropertyAgeGroup;
-use App\Models\RatePlan;
 use App\Models\RatePlanInclusion;
 use App\Services\Packages\InclusionAllocator;
 use App\Services\Rates\RateQuote;
@@ -36,7 +35,7 @@ use Carbon\CarbonImmutable;
  */
 class PackagePricing implements StayPricing
 {
-    public function __construct(private InclusionAllocator $inclusionAllocator) {}
+    public function __construct(private InclusionAllocator $inclusionAllocator, private PackageSupplements $supplements) {}
 
     public function priceStay(StayContext $stay, CarbonImmutable $arrival, CarbonImmutable $departure): array
     {
@@ -170,7 +169,7 @@ class PackagePricing implements StayPricing
             }
 
             $parts = [$part(trans_choice('Bed|Beds', $stay->beds), $stay->beds, $amount), ...array_map(fn (int $groupId): PackagePricePart => $part(__(':group (shares a bed)', ['group' => $groups[$groupId] ?? __('Child')]), 1, Money::zero($stay->currency), true), $stay->childAgeGroupIds)];
-            $bedSupplement = $this->bedSingleSupplement($plan, $amount);
+            $bedSupplement = $this->supplements->bed($plan, $amount);
 
             if ($stay->adults === 1 && $stay->beds === 1 && $stay->childAgeGroupIds === [] && $stay->partyPax === 1 && $bedSupplement->isPositive()) {
                 $parts[] = $part(__('Single supplement'), 1, $bedSupplement);
@@ -218,36 +217,13 @@ class PackagePricing implements StayPricing
             throw new QuoteRefused(RateQuote::REFUSAL_PACKAGE_MIN_GUESTS, $arrival);
         }
 
-        $supplement = $this->singleSupplement($plan, $amount);
+        $supplement = $this->supplements->single($plan, $amount);
 
         if ($stay->adults === 1 && ! $stay->sharesWithChild && $supplement->isPositive()) {
             $parts[] = $part(__('Single supplement'), 1, $supplement);
         }
 
         return $parts;
-    }
-
-    /**
-     * A lone adult's supplement on a per-guest package: the plan's percent of the adult price when it sets one, else its
-     * flat single supplement. Rounded half up to the cent.
-     */
-    public function singleSupplement(RatePlan $plan, Money $adultAmount): Money
-    {
-        if ($plan->single_supplement_percent !== null) {
-            return $adultAmount->multipliedBy(BigDecimal::of($plan->single_supplement_percent)->dividedBy(100, 8), RoundingMode::HalfUp);
-        }
-
-        return Money::of($plan->single_supplement, $adultAmount->getCurrency());
-    }
-
-    /**
-     * The supplement of one guest alone in a dorm bed: the plan's bed percent of the bed price, or nothing.
-     */
-    public function bedSingleSupplement(RatePlan $plan, Money $bedAmount): Money
-    {
-        return $plan->bed_single_supplement_percent === null
-            ? Money::zero($bedAmount->getCurrency())
-            : $bedAmount->multipliedBy(BigDecimal::of($plan->bed_single_supplement_percent)->dividedBy(100, 8), RoundingMode::HalfUp);
     }
 
     /**
