@@ -201,7 +201,7 @@ test('rates of another property never show', function () {
         ->assertInertia(fn (Assert $page) => $page->has('calendar.roomTypes', 1)->has('calendar.roomTypes.0.plans.0.cells', 0));
 });
 
-test('plans whose prices run out are listed, and priced, derived and package plans are not', function () {
+test('plans whose prices run out are listed, and priced, derived, package and complimentary plans are not', function () {
     [$owner, $property, $plan, $roomType] = calendarSetup();
     $this->travelTo(now()->setDate(2026, 10, 15));
     $priced = RatePlan::factory()->for($property)->create(['name' => 'Priced']);
@@ -211,6 +211,8 @@ test('plans whose prices run out are listed, and priced, derived and package pla
     $derived->roomTypes()->attach($roomType);
     $package = RatePlan::factory()->for($property)->package()->create();
     $package->roomTypes()->attach($roomType);
+    $complimentary = RatePlan::factory()->for($property)->create(['name' => 'Package stay', 'is_complimentary' => true]);
+    $complimentary->roomTypes()->attach($roomType);
 
     $this->actingAs($owner)
         ->get(route('rates.calendar', $property->code))
@@ -753,8 +755,6 @@ test('a bulk edit of several plans saves each over the whole range in one go', f
         ->and(Rate::query()->where('rate_plan_id', $second->id)->first())->amount->toBe('240.00')->min_stay->toBe(2);
 });
 
-test('a bulk edit of several plans saves nothing when one plan is refused', function () {
-    [$owner, $property, $plan, $roomType] = calendarSetup();
 test('a bulk edit from the Timeline goes back to the Timeline', function () {
     [$owner, $property, $plan, $roomType] = calendarSetup();
     $timeline = route('front-desk.timeline', [$property->code, 'from' => '2026-10-05', 'to' => '2026-10-18']);
@@ -778,6 +778,8 @@ test('a bulk edit refuses an unknown place to go back to', function () {
     expect(Rate::query()->where('rate_plan_id', $plan->id)->count())->toBe(0);
 });
 
+test('a bulk edit of several plans saves nothing when one plan is refused', function () {
+    [$owner, $property, $plan, $roomType] = calendarSetup();
     $derived = RatePlan::factory()->for($property)->create([
         'parent_rate_plan_id' => $plan->id, 'derivation' => RateDerivation::Percent, 'derivation_value' => '-10',
     ]);
