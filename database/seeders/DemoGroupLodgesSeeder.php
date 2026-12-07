@@ -208,7 +208,7 @@ class DemoGroupLodgesSeeder extends Seeder
      *
      * @param  list<string>  $names  Owner, manager, front desk and housekeeping.
      */
-    private function createStaff(Property $property, string $slug, array $names): User
+    protected function createStaff(Property $property, string $slug, array $names): User
     {
         $roles = [DefaultRoleEnum::Owner, DefaultRoleEnum::Manager, DefaultRoleEnum::FrontDesk, DefaultRoleEnum::Housekeeping];
         $users = [];
@@ -322,7 +322,7 @@ class DemoGroupLodgesSeeder extends Seeder
     /**
      * Give the Kopi Lane owner and manager the Manager role here, so the group pages show the lodge to them.
      */
-    private function openToGroupStaff(Property $property, User $owner): void
+    protected function openToGroupStaff(Property $property, User $owner): void
     {
         $manager = Role::query()->where('property_id', $property->id)->where('default_role', DefaultRoleEnum::Manager)->firstOrFail();
 
