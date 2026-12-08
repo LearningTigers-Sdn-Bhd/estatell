@@ -86,6 +86,22 @@ export function canResetFilters(filters: ReservationFilters): boolean {
     );
 }
 
+/**
+ * The number on the Filters button: one for each filter in the filter row that differs from the default (Status,
+ * source, stay). A filter the open tab hides is not counted: Status shows on All only, the stay dates not on Arrivals
+ * and Departures. Search is in the toolbar, so it is not counted.
+ */
+export function activeFilterCount(
+    filters: ReservationFilters,
+    shown: { status: boolean; stay: boolean },
+): number {
+    return [
+        shown.status && filters.statuses.length > 0,
+        filters.source !== '',
+        shown.stay && filters.stay.mode !== 'default',
+    ].filter(Boolean).length;
+}
+
 /** The state after Reset: search, Status, source and stay return to their defaults, and the tab stays. */
 export function resetFilters(filters: ReservationFilters): ReservationFilters {
     return {

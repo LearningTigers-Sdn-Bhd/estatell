@@ -1,5 +1,6 @@
 import { expect, test } from 'vite-plus/test';
 import {
+    activeFilterCount,
     canResetFilters,
     hasActiveFilters,
     reservationQuery,
@@ -85,4 +86,21 @@ test('reset is offered only when search, Status, source or stay differ from the 
             stay: { mode: 'all', from: null, to: null },
         }),
     ).toBe(true);
+});
+
+test('the Filters count has one per filter set in the row, and skips search and hidden filters', () => {
+    const shown = { status: true, stay: true };
+
+    expect(activeFilterCount(clean, shown)).toBe(0);
+    expect(activeFilterCount({ ...clean, search: 'tan' }, shown)).toBe(0);
+
+    const filters: ReservationFilters = {
+        ...clean,
+        statuses: ['confirmed', 'cancelled'],
+        source: '3',
+        stay: { mode: 'all', from: null, to: null },
+    };
+
+    expect(activeFilterCount(filters, shown)).toBe(3);
+    expect(activeFilterCount(filters, { status: false, stay: false })).toBe(1);
 });

@@ -48,10 +48,11 @@ Reservations                                                              [+ New
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Filters** is a `CollapsibleTrigger`, as on the [timeline](../18-front-desk/03-stay-view.md) (`StayViewFiltersToggle`). Its label counts the active filters.
-- **View ▾**: Sort by (6 fields and a direction button, in place of 12 options), Group by, and **Fields…** (`settings.manage` only). List view also sorts by column header.
+- **Filters** is a `CollapsibleTrigger`, as on the [timeline](../18-front-desk/03-stay-view.md) (`StayViewFiltersToggle`). Its badge counts the filters set in the row, one per filter, and only those the open tab shows. Search is not counted. Built.
+- **View ▾**: Sort by (6 fields and a direction button, in place of 12 options), Group by, and **Fields…** (`settings.manage` only). List view also sorts by column header, with the same `sort` value, so both always show the same sort.
+- **Cards | List** stays outside the View menu.
 - **Export ▾**: PDF, CSV, Excel, then a link to the matching Guest list report ("Arrivals by room ↗").
-- Arrivals and Departures get **To do | Everyone**. To do is today's rule (Confirmed units arriving, Checked in units departing). Everyone matches the Guest list report.
+- Arrivals and Departures get **To do | Everyone**. To do is today's rule (Confirmed units arriving, Checked in units departing). Everyone matches the Guest list report. The mode is in the URL: `filter[movement]=all` for Everyone; To do is the default and adds nothing. The tab counts follow the open mode.
 
 ## Phase 0: shared rules and money
 

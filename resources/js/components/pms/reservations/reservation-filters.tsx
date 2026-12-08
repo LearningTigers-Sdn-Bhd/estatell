@@ -1,9 +1,15 @@
-import { ChevronDown, LayoutGrid, List } from 'lucide-react';
+import { ChevronDown, Funnel, FunnelX, LayoutGrid, List } from 'lucide-react';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FilterBar } from '@/components/pms/filter-bar';
+import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -13,8 +19,9 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import { sourceSelectOptions } from './booking-source-options';
-import { canResetFilters } from './reservation-query';
+import { activeFilterCount, canResetFilters } from './reservation-query';
 import type { ReservationFilters, ReservationView } from './reservation-query';
+import { useReservationFiltersOpen } from './use-reservation-filters-open';
 
 type StatusOption = App.Data.Reservations.ReservationStatusCountData;
 
@@ -78,10 +85,12 @@ function StatusFilter({
 }
 
 /**
- * Search, Status, source, stay dates, sort and the Cards or List switch. `statusOptions` null hides Status (every tab
- * but All). `showStay` false hides the stay dates (the Arrivals and Departures tabs use the business date). Reset shows
- * only while a filter differs from the default. Search, Status, source and stay run on the server through `onChange`.
- * The view switch makes no request.
+ * The toolbar: search, the Filters toggle, sort and the Cards or List switch. Under it the filter row slides open and
+ * closed: Status, source, stay dates and Reset. The toggle counts the filters set in the row (`activeFilterCount`), and
+ * the open row is remembered in this browser. `statusOptions` null hides Status (every tab but All). `showStay` false
+ * hides the stay dates (the Arrivals and Departures tabs use the business date). Reset shows only while a filter differs
+ * from the default. Search, Status, source and stay run on the server through `onChange`. The view switch makes no
+ * request.
  */
 export function ReservationFiltersBar({
     filters,
@@ -108,83 +117,106 @@ export function ReservationFiltersBar({
     onViewChange: (view: ReservationView) => void;
     onReset: () => void;
 }) {
-    return (
-        <FilterBar
-            search={filters.search}
-            onSearchChange={(search) => onChange({ search })}
-            searchPlaceholder="Search reservations by ref, guest, phone or email"
-        >
-            {statusOptions !== null && (
-                <StatusFilter
-                    options={statusOptions}
-                    value={filters.statuses}
-                    onChange={(statuses) => onChange({ statuses })}
-                />
-            )}
-            <EnumSelect
-                options={sourceSelectOptions(sources)}
-                value={filters.source}
-                onValueChange={(source) => onChange({ source })}
-                allLabel="All sources"
-                aria-label="Source"
-                className="w-40"
-            />
-            {showStay && (
-                <DateRangePicker
-                    openEnded
-                    from={filters.stay.from ?? ''}
-                    to={filters.stay.to ?? ''}
-                    onChange={(from, to) =>
-                        onChange({
-                            stay: { mode: 'custom', from, to: to || null },
-                        })
-                    }
-                    onClear={() =>
-                        onChange({
-                            stay: { mode: 'all', from: null, to: null },
-                        })
-                    }
-                    clearLabel="All dates"
-                    placeholder="All dates"
-                    unit="night"
-                    months={2}
-                    className="w-auto min-w-52"
-                />
-            )}
-            {canResetFilters(filters) && (
-                <Button type="button" variant="ghost" onClick={onReset}>
-                    Reset
-                </Button>
-            )}
-            <EnumSelect
-                options={sorts}
-                value={sort}
-                onValueChange={onSortChange}
-                aria-label="Sort"
-                className={cn('w-52', view === 'list' && 'lg:hidden')}
-            />
-            <ToggleGroup
-                variant="outline"
-                spacing={0}
-                aria-label="View"
-                value={[view]}
-                onValueChange={(values) => {
-                    const next = values[0];
+    const [open, setOpen] = useReservationFiltersOpen();
+    const count = activeFilterCount(filters, {
+        status: statusOptions !== null,
+        stay: showStay,
+    });
 
-                    if (next === 'cards' || next === 'list') {
-                        onViewChange(next);
-                    }
-                }}
+    return (
+        <Collapsible open={open} onOpenChange={setOpen}>
+            <FilterBar
+                search={filters.search}
+                onSearchChange={(search) => onChange({ search })}
+                searchPlaceholder="Search reservations by ref, guest, phone or email"
             >
-                <ToggleGroupItem value="cards" aria-label="Cards">
-                    <LayoutGrid />
-                    Cards
-                </ToggleGroupItem>
-                <ToggleGroupItem value="list" aria-label="List">
-                    <List />
-                    List
-                </ToggleGroupItem>
-            </ToggleGroup>
-        </FilterBar>
+                <CollapsibleTrigger
+                    render={<Button type="button" variant="outline" />}
+                >
+                    {open ? <FunnelX aria-hidden /> : <Funnel aria-hidden />}
+                    Filters
+                    {count > 0 && <Badge variant="secondary">{count}</Badge>}
+                </CollapsibleTrigger>
+                <EnumSelect
+                    options={sorts}
+                    value={sort}
+                    onValueChange={onSortChange}
+                    aria-label="Sort"
+                    className={cn('w-52', view === 'list' && 'lg:hidden')}
+                />
+                <ToggleGroup
+                    variant="outline"
+                    spacing={0}
+                    aria-label="View"
+                    value={[view]}
+                    onValueChange={(values) => {
+                        const next = values[0];
+
+                        if (next === 'cards' || next === 'list') {
+                            onViewChange(next);
+                        }
+                    }}
+                >
+                    <ToggleGroupItem value="cards" aria-label="Cards">
+                        <LayoutGrid />
+                        Cards
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="list" aria-label="List">
+                        <List />
+                        List
+                    </ToggleGroupItem>
+                </ToggleGroup>
+            </FilterBar>
+            <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                    {statusOptions !== null && (
+                        <StatusFilter
+                            options={statusOptions}
+                            value={filters.statuses}
+                            onChange={(statuses) => onChange({ statuses })}
+                        />
+                    )}
+                    <EnumSelect
+                        options={sourceSelectOptions(sources)}
+                        value={filters.source}
+                        onValueChange={(source) => onChange({ source })}
+                        allLabel="All sources"
+                        aria-label="Source"
+                        className="w-40"
+                    />
+                    {showStay && (
+                        <DateRangePicker
+                            openEnded
+                            from={filters.stay.from ?? ''}
+                            to={filters.stay.to ?? ''}
+                            onChange={(from, to) =>
+                                onChange({
+                                    stay: {
+                                        mode: 'custom',
+                                        from,
+                                        to: to || null,
+                                    },
+                                })
+                            }
+                            onClear={() =>
+                                onChange({
+                                    stay: { mode: 'all', from: null, to: null },
+                                })
+                            }
+                            clearLabel="All dates"
+                            placeholder="All dates"
+                            unit="night"
+                            months={2}
+                            className="w-auto min-w-52"
+                        />
+                    )}
+                    {canResetFilters(filters) && (
+                        <Button type="button" variant="ghost" onClick={onReset}>
+                            Reset
+                        </Button>
+                    )}
+                </div>
+            </CollapsibleContent>
+        </Collapsible>
     );
 }
