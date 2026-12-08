@@ -56,8 +56,10 @@ function FilterMenuTrigger({
 }
 
 /** Splits the options by their `group`, in the order the groups first appear. */
-function grouped(options: EnumOption[]): [string, EnumOption[]][] {
-    const groups = new Map<string, EnumOption[]>();
+function grouped<TOption extends { group?: string }>(
+    options: TOption[],
+): [string, TOption[]][] {
+    const groups = new Map<string, TOption[]>();
 
     for (const option of options) {
         const name = option.group ?? '';
@@ -134,7 +136,8 @@ export function FilterMenu({
 /**
  * Tick one or more values from a menu. The button reads "{label}: All" with nothing ticked, "{label}: Confirmed" with
  * one, and the label with a count badge with more. The menu stays open while ticking, and each tick calls `onChange`
- * with the ticked values in the order of the options. An option's `count` shows after its label.
+ * with the ticked values in the order of the options. An option's `count` shows after its label, and options
+ * with a `group` sit under its heading.
  */
 export function FilterTickMenu({
     label,
@@ -143,7 +146,12 @@ export function FilterTickMenu({
     onChange,
 }: {
     label: string;
-    options: { value: string; label: string; count?: number }[];
+    options: {
+        value: string;
+        label: string;
+        count?: number;
+        group?: string;
+    }[];
     value: string[];
     onChange: (value: string[]) => void;
 }) {
@@ -159,30 +167,40 @@ export function FilterTickMenu({
                 }
                 count={value.length > 1 ? value.length : undefined}
             />
-            <DropdownMenuContent align="start" className="w-48">
-                {options.map((option) => (
-                    <DropdownMenuCheckboxItem
-                        key={option.value}
-                        checked={value.includes(option.value)}
-                        onCheckedChange={(checked) =>
-                            onChange(
-                                options
-                                    .map((item) => item.value)
-                                    .filter((item) =>
-                                        item === option.value
-                                            ? checked
-                                            : value.includes(item),
-                                    ),
-                            )
-                        }
-                    >
-                        {option.label}
-                        {option.count !== undefined && (
-                            <span className="ml-auto text-muted-foreground tabular-nums">
-                                {option.count}
-                            </span>
+            <DropdownMenuContent
+                align="start"
+                className="max-h-72 w-max max-w-sm min-w-48"
+            >
+                {grouped(options).map(([name, items]) => (
+                    <DropdownMenuGroup key={name}>
+                        {name !== '' && (
+                            <DropdownMenuLabel>{name}</DropdownMenuLabel>
                         )}
-                    </DropdownMenuCheckboxItem>
+                        {items.map((option) => (
+                            <DropdownMenuCheckboxItem
+                                key={option.value}
+                                checked={value.includes(option.value)}
+                                onCheckedChange={(checked) =>
+                                    onChange(
+                                        options
+                                            .map((item) => item.value)
+                                            .filter((item) =>
+                                                item === option.value
+                                                    ? checked
+                                                    : value.includes(item),
+                                            ),
+                                    )
+                                }
+                            >
+                                {option.label}
+                                {option.count !== undefined && (
+                                    <span className="ml-auto text-muted-foreground tabular-nums">
+                                        {option.count}
+                                    </span>
+                                )}
+                            </DropdownMenuCheckboxItem>
+                        ))}
+                    </DropdownMenuGroup>
                 ))}
             </DropdownMenuContent>
         </DropdownMenu>

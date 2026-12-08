@@ -37,6 +37,7 @@ class ResetReservationView
             $view->update($default->only(ReservationViews::VALUES));
             $view->statuses()->delete();
             $view->statuses()->createMany($default->statuses->map(fn (ReservationViewStatus $status): array => ['status' => $status->status])->all());
+            $view->bookingSources()->detach();
             $view->remarkKinds()->delete();
             $view->remarkKinds()->createMany($default->remarkKinds->map(fn (ReservationViewRemarkKind $kind): array => ['kind' => $kind->kind])->all());
 
@@ -47,7 +48,7 @@ class ResetReservationView
                 ->withProperties(['property_id' => $property->id, 'reservation_view_id' => $view->id, 'name' => $view->name])
                 ->log("Reservation view {$view->name} reset to its default");
 
-            return $view->load(['statuses', 'remarkKinds']);
+            return $view->load(['statuses', 'bookingSources', 'remarkKinds']);
         });
     }
 }

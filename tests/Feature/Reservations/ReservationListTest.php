@@ -358,6 +358,7 @@ test('the source filter narrows the list', function () {
 
     expect(listedReferences($user, $property, ['filter' => ['source' => (string) $phone->id]]))->toBe([$onPhone->reference])
         ->and(listedReferences($user, $property, ['filter' => ['source' => (string) $inactive->id]]))->toBe([$onInactive->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['source' => "{$phone->id},{$inactive->id},x"]]))->toEqualCanonicalizing([$onPhone->reference, $onInactive->reference])
         ->and(listedReferences($user, $property, ['filter' => ['source' => (string) $foreign->id]]))->toBe([])
         ->and(listedReferences($user, $property, ['filter' => ['source' => 'phone']]))->toHaveCount(3);
 
@@ -947,9 +948,9 @@ test('a custom view keeps its rule, statuses, source, remark, relative dates and
         'name' => 'Phone this week',
         'date_offset_days' => 1,
         'date_span_days' => 3,
-        'booking_source_id' => $phone,
         'sort' => '-arrival',
     ]);
+    $view->bookingSources()->attach($phone);
     $view->statuses()->create(['status' => ReservationStatus::Confirmed]);
 
     expect(listedReferences($user, $property, ['filter' => ['tab' => (string) $view->id]]))->toBe([$later->reference, $tomorrow->reference])
@@ -963,11 +964,24 @@ test('a custom view keeps its rule, statuses, source, remark, relative dates and
         ->where('views.5.count', 2)
         ->where('openView.key', (string) $view->id)
         ->where('openView.statuses', ['confirmed'])
-        ->where('openView.source', (string) $phone)
+        ->where('openView.sources', [(string) $phone])
         ->where('filters.tab', (string) $view->id)
-        ->where('filters.source', (string) $phone)
+        ->where('filters.sources', [(string) $phone])
         ->where('filters.stay', ['mode' => 'default', 'from' => '2026-10-13', 'to' => '2026-10-15'])
         ->where('sort', '-arrival'));
+});
+
+test('a view keeps its deleted source, and the Source filter still lists it', function () {
+    [$user, $property] = listOwner();
+    listReservation($property);
+    $deleted = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Old agent']);
+    $view = ReservationView::factory()->for($property)->withSources($deleted)->create();
+    $deleted->delete();
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => (string) $view->id]]))->assertInertia(fn (Assert $page) => $page
+        ->has('reservations.data', 0)
+        ->where('filters.sources', [(string) $deleted->id])
+        ->where('sources', fn ($sources): bool => collect($sources)->contains('id', $deleted->id)));
 });
 
 test('a view with no date offset has all dates, and a movement view with one moves its date', function () {

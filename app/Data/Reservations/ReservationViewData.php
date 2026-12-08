@@ -4,6 +4,7 @@ namespace App\Data\Reservations;
 
 use App\Enums\ReservationViewIcon;
 use App\Enums\ReservationViewRule;
+use App\Models\BookingSource;
 use App\Models\ReservationView;
 use App\Models\ReservationViewRemarkKind;
 use App\Models\ReservationViewStatus;
@@ -12,7 +13,7 @@ use Spatie\LaravelData\Data;
 /**
  * One saved view of the reservations list: a tab with its count, and the values the page compares the filters with,
  * so the URL keeps only what differs from the open view. `key` is the `filter[tab]` value. `count` is null for a
- * hidden view. `isChanged` is true for a built-in view that differs from its code default, for Reset to default. `statuses`, `source` and `remarks` are empty for any, and `movement` is `all` for Everyone, as in the page filters.
+ * hidden view. `isChanged` is true for a built-in view that differs from its code default, for Reset to default. `statuses`, `sources` (booking source ids) and `remarks` are empty for any, and `movement` is `all` for Everyone, as in the page filters.
  * `dateOffsetDays` null is all dates and `dateSpanDays` null open-ended, for the quick dates. See
  * docs/12-reservations/18-list-views.md#phase-3-saved-views.
  */
@@ -20,6 +21,7 @@ class ReservationViewData extends Data
 {
     /**
      * @param  list<string>  $statuses
+     * @param  list<string>  $sources
      * @param  list<string>  $remarks
      */
     public function __construct(
@@ -32,7 +34,7 @@ class ReservationViewData extends Data
         public bool $isChanged,
         public ?int $count,
         public array $statuses,
-        public string $source,
+        public array $sources,
         public array $remarks,
         public string $movement,
         public string $sort,
@@ -52,7 +54,7 @@ class ReservationViewData extends Data
             isChanged: $isChanged,
             count: $count,
             statuses: array_values(array_map(fn (ReservationViewStatus $status): string => $status->status->value, $view->statuses->all())),
-            source: $view->booking_source_id === null ? '' : (string) $view->booking_source_id,
+            sources: array_values(array_map(fn (BookingSource $source): string => (string) $source->id, $view->bookingSources->all())),
             remarks: array_values(array_map(fn (ReservationViewRemarkKind $kind): string => $kind->kind->value, $view->remarkKinds->all())),
             movement: $view->shows_everyone ? 'all' : '',
             sort: $view->sort,

@@ -12,7 +12,8 @@ export type ReservationFilters = {
     tab: string;
     /** The ticked statuses of the Status filter (All rule only). Empty means every status. */
     statuses: string[];
-    source: string;
+    /** The ticked booking source ids: a reservation from any of them. Empty means every source. */
+    sources: string[];
     /** The ticked kinds of the Remarks filter: a reservation with any of them. Empty means every reservation. */
     remarks: string[];
     /** The mode of the Arrivals and Departures tabs: empty for To do, `all` for Everyone. */
@@ -27,13 +28,13 @@ export type ReservationFilters = {
  */
 export type ViewDefaults = Pick<
     App.Data.Reservations.ReservationViewData,
-    'statuses' | 'source' | 'remarks' | 'movement' | 'sort'
+    'statuses' | 'sources' | 'remarks' | 'movement' | 'sort'
 >;
 
 /** The values of a view with no filters, sorted by arrival: the All view. */
 export const NO_VIEW_DEFAULTS: ViewDefaults = {
     statuses: [],
-    source: '',
+    sources: [],
     remarks: [],
     movement: '',
     sort: 'arrival',
@@ -62,17 +63,6 @@ function ticksDiffer(ticked: string[], viewTicked: string[]): string {
     }
 
     return ticked.length === 0 ? ANY : ticked.join(',');
-}
-
-/**
- * The URL value of one filter: nothing when it matches the view, `any` when it is cleared where the view sets one.
- */
-function differs(value: string, viewValue: string): string {
-    if (value === viewValue) {
-        return '';
-    }
-
-    return value === '' ? ANY : value;
 }
 
 /** The field of a sort value: `-arrival` and `arrival` are both `arrival`. */
@@ -125,7 +115,7 @@ export function reservationQuery(state: ReservationQueryState): {
             ['tab', filters.tab === 'all' ? '' : filters.tab],
             ['search', filters.search],
             ['statuses', ticksDiffer(filters.statuses, defaults.statuses)],
-            ['source', differs(filters.source, defaults.source)],
+            ['source', ticksDiffer(filters.sources, defaults.sources)],
             ['remark', ticksDiffer(filters.remarks, defaults.remarks)],
             ['movement', movement],
             ['day', filters.day],
@@ -173,7 +163,7 @@ export function hasActiveFilters(
 }
 
 /**
- * True when the screen has something a view can save: Status, source, remarks, dates, the sort, or To do or Everyone
+ * True when the screen has something a view can save: Status, sources, remarks, dates, the sort, or To do or Everyone
  * differs from the open view. The dates are the day on Arrivals and Departures (`isMovement`) and the stay dates on the
  * other views. Search is never saved.
  */
@@ -185,7 +175,7 @@ export function differsFromView(
 ): boolean {
     return (
         !sameTicks(filters.statuses, defaults.statuses) ||
-        filters.source !== defaults.source ||
+        !sameTicks(filters.sources, defaults.sources) ||
         !sameTicks(filters.remarks, defaults.remarks) ||
         sort !== defaults.sort ||
         (isMovement
@@ -196,7 +186,7 @@ export function differsFromView(
 
 /**
  * The number on the Filters button: one for each filter in the filter row that differs from the open view (Status,
- * source, remarks, stay). A filter the open view hides is not counted: Status shows on the All rule only, and
+ * sources, remarks, stay). A filter the open view hides is not counted: Status shows on the All rule only, and
  * Arrivals and Departures show a day in place of the stay dates. Search is in the toolbar, so it is not counted.
  */
 export function activeFilterCount(
@@ -206,7 +196,7 @@ export function activeFilterCount(
 ): number {
     return [
         shown.status && !sameTicks(filters.statuses, defaults.statuses),
-        filters.source !== defaults.source,
+        !sameTicks(filters.sources, defaults.sources),
         !sameTicks(filters.remarks, defaults.remarks),
         shown.stay ? filters.stay.mode !== 'default' : filters.day !== '',
     ].filter(Boolean).length;
@@ -221,7 +211,7 @@ export function resetFilters(
         search: '',
         tab: filters.tab,
         statuses: defaults.statuses,
-        source: defaults.source,
+        sources: defaults.sources,
         remarks: defaults.remarks,
         movement: defaults.movement,
         day: '',

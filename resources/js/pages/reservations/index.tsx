@@ -295,7 +295,7 @@ export default function ReservationsIndex({
                 search: '',
                 tab: 'all',
                 statuses: [],
-                source: '',
+                sources: [],
                 remarks: [],
                 movement: '',
                 day: '',

@@ -12,7 +12,7 @@ import { DatePicker } from '@/components/pms/date-picker';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FilterBar } from '@/components/pms/filter-bar';
-import { FilterMenu, FilterTickMenu } from '@/components/pms/filter-menu';
+import { FilterTickMenu } from '@/components/pms/filter-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -215,14 +215,11 @@ export function ReservationFiltersBar({
                             onChange={(statuses) => onChange({ statuses })}
                         />
                     )}
-                    <FilterMenu
+                    <FilterTickMenu
                         label="Source"
-                        options={[
-                            { value: '', label: 'All' },
-                            ...sourceSelectOptions(sources),
-                        ]}
-                        value={filters.source}
-                        onValueChange={(source) => onChange({ source })}
+                        options={sourceSelectOptions(sources)}
+                        value={filters.sources}
+                        onChange={(next) => onChange({ sources: next })}
                     />
                     <FilterTickMenu
                         label="Remarks"

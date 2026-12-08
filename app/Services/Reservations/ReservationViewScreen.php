@@ -35,7 +35,7 @@ class ReservationViewScreen
      * The values a view keeps of the filters. Statuses apply to the All rule only, and Everyone to Arrivals and
      * Departures only.
      *
-     * @return array{rule: ReservationViewRule, statuses: list<ReservationStatus>, booking_source_id: ?int, remark_kinds: list<RemarkKind>, shows_everyone: bool, date_offset_days: ?int, date_span_days: ?int, sort: string}
+     * @return array{rule: ReservationViewRule, statuses: list<ReservationStatus>, sources: list<int>, remark_kinds: list<RemarkKind>, shows_everyone: bool, date_offset_days: ?int, date_span_days: ?int, sort: string}
      */
     public function values(Property $property, ReservationListFiltersData $filters): array
     {
@@ -44,7 +44,7 @@ class ReservationViewScreen
         return [
             'rule' => $filters->rule,
             'statuses' => $filters->rule === ReservationViewRule::All ? $filters->statuses : [],
-            'booking_source_id' => $filters->source,
+            'sources' => $filters->sources,
             'remark_kinds' => $filters->remarks,
             'shows_everyone' => $filters->rule->movement() !== null && $filters->everyone,
             'date_offset_days' => $offset,
@@ -55,7 +55,7 @@ class ReservationViewScreen
 
     /**
      * Why the filters cannot be saved, or null. The dates must be a quick date or those the view already has, and the
-     * source one of the property's.
+     * sources all the property's.
      */
     public function problem(Property $property, ReservationListFiltersData $filters, ReservationView $view): ?string
     {
@@ -70,8 +70,8 @@ class ReservationViewScreen
             return __('Pick a quick date to save. Other calendar dates cannot be saved.');
         }
 
-        if ($filters->source !== null && ! BookingSource::query()->where('property_id', $property->id)->whereKey($filters->source)->exists()) {
-            return __('The source on screen no longer exists. Pick another one first.');
+        if ($filters->sources !== [] && BookingSource::query()->where('property_id', $property->id)->whereKey($filters->sources)->count() !== count($filters->sources)) {
+            return __('A source on screen no longer exists. Pick the sources again first.');
         }
 
         return null;

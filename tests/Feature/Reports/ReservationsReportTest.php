@@ -73,7 +73,7 @@ test('the rows follow the open saved view, its source among them', function () {
     $phone = BookingSource::factory()->create(['property_id' => $property->id]);
     $kept = reservationsReportBooking($property, '2026-10-12', ['booking_source_id' => $phone->id]);
     reservationsReportBooking($property, '2026-10-13');
-    $view = ReservationView::factory()->for($property)->create(['booking_source_id' => $phone->id]);
+    $view = ReservationView::factory()->for($property)->withSources($phone)->create();
     $filters = app(ReservationDirectory::class)->filters($property, Request::create('/', 'GET', ['filter' => ['tab' => (string) $view->id]]));
 
     expect(array_map(fn (ReservationRow $row): int => $row->key, reservationsReportRows($property, $filters)))->toBe([$kept->id]);

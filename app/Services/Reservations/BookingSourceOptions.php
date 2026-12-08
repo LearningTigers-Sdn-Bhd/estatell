@@ -35,24 +35,26 @@ class BookingSourceOptions
 
     /**
      * Every source of the property for the list filter. Inactive sources stay, and so do deleted sources that a booking
-     * uses, because old bookings have them.
+     * uses, because old bookings have them. The ticked sources are always listed, so staff can untick a deleted one.
      *
+     * @param  list<int>  $ticked
      * @return list<BookingSourceOptionData>
      */
-    public function forFilter(Property $property): array
+    public function forFilter(Property $property, array $ticked = []): array
     {
-        return $this->data($this->sources($property, withDeletedInUse: true));
+        return $this->data($this->sources($property, withDeletedInUse: true, ticked: $ticked));
     }
 
     /**
+     * @param  list<int>  $ticked
      * @return Collection<int, BookingSource>
      */
-    private function sources(Property $property, bool $withDeletedInUse = false): Collection
+    private function sources(Property $property, bool $withDeletedInUse = false, array $ticked = []): Collection
     {
         return BookingSource::query()
             ->where('property_id', $property->id)
             ->when($withDeletedInUse, fn (Builder $query) => $query->withTrashed()->where(
-                fn (Builder $query) => $query->whereNull('deleted_at')->orWhereHas('reservations'),
+                fn (Builder $query) => $query->whereNull('deleted_at')->orWhereHas('reservations')->orWhereIn('id', $ticked),
             ))
             ->ordered()
             ->get()

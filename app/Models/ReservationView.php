@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -29,14 +30,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ReservationViewRule $rule
  * @property int|null $date_offset_days Days after the business date the dates start. Null means all dates.
  * @property int|null $date_span_days How many days the dates cover. Null means open-ended.
- * @property int|null $booking_source_id
  * @property bool $shows_everyone Everyone instead of To do, for the Arrivals and Departures rules.
  * @property string $sort A list sort name, with a leading `-` for descending.
  * @property PageOrientation|null $orientation The paper orientation of the view's own fields. Null means it has none and follows the property's.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['builtin_key', 'name', 'icon', 'position', 'is_hidden', 'rule', 'date_offset_days', 'date_span_days', 'booking_source_id', 'shows_everyone', 'sort', 'orientation'])]
+#[Fillable(['builtin_key', 'name', 'icon', 'position', 'is_hidden', 'rule', 'date_offset_days', 'date_span_days', 'shows_everyone', 'sort', 'orientation'])]
 class ReservationView extends Model
 {
     /** @use HasFactory<ReservationViewFactory> */
@@ -69,11 +69,14 @@ class ReservationView extends Model
     }
 
     /**
-     * @return BelongsTo<BookingSource, $this>
+     * The booking sources the view keeps: a reservation from any of them. None keeps every source. Deleted sources
+     * count, so a view never widens when one is deleted.
+     *
+     * @return BelongsToMany<BookingSource, $this>
      */
-    public function bookingSource(): BelongsTo
+    public function bookingSources(): BelongsToMany
     {
-        return $this->belongsTo(BookingSource::class);
+        return $this->belongsToMany(BookingSource::class, 'reservation_view_booking_sources')->withTrashed();
     }
 
     /**

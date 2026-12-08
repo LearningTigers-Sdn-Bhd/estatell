@@ -18,7 +18,7 @@ const clean: ReservationFilters = {
     search: '',
     tab: 'all',
     statuses: [],
-    source: '',
+    sources: [],
     remarks: [],
     movement: '',
     day: '',
@@ -37,7 +37,7 @@ test('filters, sort and view are kept in the query', () => {
         ...clean,
         search: 'tan',
         statuses: ['confirmed', 'cancelled'],
-        source: '3',
+        sources: ['3', '5'],
         remarks: ['dietary', 'payment'],
         stay: { mode: 'custom', from: '2026-10-12', to: null },
     };
@@ -47,7 +47,7 @@ test('filters, sort and view are kept in the query', () => {
             filter: {
                 search: 'tan',
                 statuses: 'confirmed,cancelled',
-                source: '3',
+                source: '3,5',
                 remark: 'dietary,payment',
                 stay: '2026-10-12_',
             },
@@ -71,7 +71,7 @@ test('reset keeps the tab and clears everything else', () => {
         search: 'tan',
         tab: 'in_house',
         statuses: ['completed'],
-        source: '3',
+        sources: ['3'],
         remarks: ['payment'],
         movement: 'all',
         day: '2026-10-11',
@@ -82,7 +82,7 @@ test('reset keeps the tab and clears everything else', () => {
         search: '',
         tab: 'in_house',
         statuses: [],
-        source: '',
+        sources: [],
         remarks: [],
         movement: '',
         day: '',
@@ -100,7 +100,7 @@ test('a screen differs from its view by Status, source, remarks, dates or sort, 
     expect(differs({})).toBe(false);
     expect(differs({ tab: 'in_house', search: 'tan' })).toBe(false);
     expect(differs({ statuses: ['cancelled'] })).toBe(true);
-    expect(differs({ source: '3' })).toBe(true);
+    expect(differs({ sources: ['3'] })).toBe(true);
     expect(differs({ remarks: ['dietary'] })).toBe(true);
     expect(differs({ stay: { mode: 'all', from: null, to: null } })).toBe(true);
     expect(differs({}, '-total')).toBe(true);
@@ -118,7 +118,7 @@ test('the Filters count has one per filter set in the row, and skips search and 
     const filters: ReservationFilters = {
         ...clean,
         statuses: ['confirmed', 'cancelled'],
-        source: '3',
+        sources: ['3'],
         remarks: ['housekeeping'],
         stay: { mode: 'all', from: null, to: null },
     };
@@ -162,7 +162,7 @@ test('the Everyone mode is kept in the query, and To do adds nothing', () => {
 /** The Diet view: every status but Cancelled, and dietary remarks. */
 const diet: ViewDefaults = {
     statuses: ['confirmed', 'in_house', 'completed'],
-    source: '',
+    sources: [],
     remarks: ['dietary'],
     movement: '',
     sort: 'arrival',
@@ -227,7 +227,7 @@ test('reset returns to the open view', () => {
 
 test('another tab keeps what the page changed, without the Status filter or the open tab', () => {
     const state = {
-        filters: { ...onDiet, search: 'tan', statuses: [], source: '3' },
+        filters: { ...onDiet, search: 'tan', statuses: [], sources: ['3'] },
         sort: 'arrival',
         view: 'list' as const,
         defaults: diet,
@@ -247,7 +247,7 @@ function filters(stay: ReservationFilters['stay']): ReservationFilters {
         search: '',
         tab: 'all',
         statuses: [],
-        source: '',
+        sources: [],
         remarks: [],
         movement: '',
         day: '',

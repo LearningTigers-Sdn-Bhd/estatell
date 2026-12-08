@@ -23,11 +23,18 @@ function backfillMigration(): object
 }
 
 /**
- * Saved reservation views point at booking sources, so the backfill's `down()` could not drop them. Their migration
- * comes later; take it down first. The test transaction puts it back.
+ * Saved reservation views point at booking sources, so the backfill's `down()` could not drop them. Their migrations
+ * come later; take them down first, the last one first. The test transaction puts them back.
  */
 beforeEach(function () {
-    (include database_path('migrations/2026_12_08_032102_create_reservation_views_tables.php'))->down();
+    foreach ([
+        '2026_12_08_051328_create_reservation_view_booking_sources_table',
+        '2026_12_08_045348_create_reservation_view_remark_kinds_table',
+        '2026_12_08_043254_add_fields_to_reservation_views',
+        '2026_12_08_032102_create_reservation_views_tables',
+    ] as $migration) {
+        (include database_path("migrations/{$migration}.php"))->down();
+    }
 });
 
 /**

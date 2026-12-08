@@ -6,6 +6,7 @@ use App\Enums\BuiltinReservationView;
 use App\Enums\RemarkKind;
 use App\Enums\ReservationViewIcon;
 use App\Enums\ReservationViewRule;
+use App\Models\BookingSource;
 use App\Models\Property;
 use App\Models\ReservationView;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -34,7 +35,6 @@ class ReservationViewFactory extends Factory
             'rule' => ReservationViewRule::All,
             'date_offset_days' => 0,
             'date_span_days' => null,
-            'booking_source_id' => null,
             'shows_everyone' => false,
             'sort' => 'arrival',
         ];
@@ -60,6 +60,11 @@ class ReservationViewFactory extends Factory
             fn (RemarkKind $kind): array => ['kind' => $kind],
             array_values($kinds),
         )));
+    }
+
+    public function withSources(BookingSource ...$sources): static
+    {
+        return $this->afterCreating(fn (ReservationView $view) => $view->bookingSources()->attach(array_column($sources, 'id')));
     }
 
     public function hidden(): static

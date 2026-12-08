@@ -55,12 +55,12 @@ test('only settings.manage may change views, and another property or an unknown 
 });
 
 test('saving the screen keeps the open rule, filters and sort, with dates relative to the business date', function () {
-    $phone = BookingSource::factory()->create(['property_id' => $this->property->id]);
+    [$phone, $email] = BookingSource::factory()->count(2)->create(['property_id' => $this->property->id])->all();
 
     $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), [
         'name' => ' Phone, next week ',
         'icon' => 'briefcase',
-        'filter' => ['source' => (string) $phone->id, 'remark' => 'dietary,payment', 'statuses' => 'confirmed,in_house', 'stay' => '2026-10-12_2026-10-18'],
+        'filter' => ['source' => "{$phone->id},{$email->id}", 'remark' => 'dietary,payment', 'statuses' => 'confirmed,in_house', 'stay' => '2026-10-12_2026-10-18'],
         'sort' => '-total',
     ])->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Phone, next week saved.']);
 
@@ -71,7 +71,7 @@ test('saving the screen keeps the open rule, filters and sort, with dates relati
         ->and($view->icon)->toBe(ReservationViewIcon::Briefcase)
         ->and($view->rule)->toBe(ReservationViewRule::All)
         ->and($view->position)->toBe(5)
-        ->and($view->booking_source_id)->toBe($phone->id)
+        ->and($view->bookingSources->modelKeys())->toEqualCanonicalizing([$phone->id, $email->id])
         ->and($view->remarkKinds->pluck('kind')->all())->toEqualCanonicalizing([RemarkKind::Dietary, RemarkKind::Payment])
         ->and($view->statuses->pluck('status')->all())->toEqualCanonicalizing([ReservationStatus::Confirmed, ReservationStatus::InHouse])
         ->and([$view->date_offset_days, $view->date_span_days])->toBe([0, 7])
@@ -135,10 +135,11 @@ test('saving the screen to a view keeps its name, icon and rule, and the page ke
 
     $diet = ReservationView::query()->with('statuses')->sole();
 
-    expect($diet->only(['name', 'icon', 'rule', 'booking_source_id', 'date_offset_days', 'date_span_days', 'sort']))->toBe([
-        'name' => 'Diet', 'icon' => ReservationViewIcon::Utensils, 'rule' => ReservationViewRule::All, 'booking_source_id' => $phone->id,
+    expect($diet->only(['name', 'icon', 'rule', 'date_offset_days', 'date_span_days', 'sort']))->toBe([
+        'name' => 'Diet', 'icon' => ReservationViewIcon::Utensils, 'rule' => ReservationViewRule::All,
         'date_offset_days' => 1, 'date_span_days' => 1, 'sort' => '-booked',
     ])
+        ->and($diet->bookingSources->modelKeys())->toBe([$phone->id])
         ->and($diet->remarkKinds()->count())->toBe(0)
         ->and($diet->statuses->pluck('status')->all())->toBe([ReservationStatus::Cancelled]);
 });
@@ -268,6 +269,17 @@ test('resetting a changed built-in view restores its values and keeps its place'
         ->and(Activity::query()->where('event', 'reservation_view.reset')->count())->toBe(1);
 });
 
+test('a source alone makes a built-in view changed, and a reset removes it', function () {
+    $phone = BookingSource::factory()->create(['property_id' => $this->property->id]);
+    $index = route('reservations.index', ['property' => $this->property->code]);
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'screen', ['viewKey' => 'all']), ['filter' => ['source' => (string) $phone->id]]);
+
+    $this->actingAs($this->owner)->get($index)->assertInertia(fn (Assert $page) => $page->where('openView.isChanged', true));
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'reset', ['viewKey' => 'all']));
+
+    expect(ReservationView::query()->sole()->bookingSources()->count())->toBe(0);
+});
+
 test('a reset is refused for a custom or unchanged view, when the default name is taken, and without settings.manage', function () {
     $custom = ReservationView::factory()->for($this->property)->create(['name' => 'VIP']);
     $viewer = User::factory()->for($this->property)->withPermissions(['reservations.view'])->create();
@@ -317,10 +329,11 @@ test('a screen with only an end date cannot be saved, except on a movement view,
     expect(ReservationView::query()->sole()->date_offset_days)->toBe(0);
 });
 
-test('a new view takes only a source of the property', function () {
+test('a new view takes only sources of the property', function () {
+    $own = BookingSource::factory()->create(['property_id' => $this->property->id]);
     $other = BookingSource::factory()->create();
 
-    foreach ([$other->id, 999999999] as $source) {
+    foreach ([$other->id, 999999999, "{$own->id},{$other->id}"] as $source) {
         $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), ['name' => 'Source', 'icon' => 'star', 'filter' => ['source' => (string) $source]])
             ->assertSessionHasErrors('start_from');
     }

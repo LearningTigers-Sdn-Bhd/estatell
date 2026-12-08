@@ -11,6 +11,7 @@ use App\Enums\TransportMode;
 use App\Enums\UnitMovement;
 use App\Enums\UnitStatus;
 use App\Features\Transportation;
+use App\Models\BookingSource;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Models\Reservation;
@@ -231,7 +232,7 @@ class ReservationDirectory
         return new ReservationListFiltersData(
             rule: $view->rule,
             statuses: $withStatuses ? $this->statuses($request, $view) : $this->viewStatuses($view),
-            source: $this->source($request, $view),
+            sources: $this->sources($request, $view),
             search: is_string($search) && trim($search) !== '' ? trim($search) : null,
             remarks: $this->remarks($request, $view),
             stayMode: $stay['mode'],
@@ -288,7 +289,7 @@ class ReservationDirectory
     }
 
     /**
-     * The rule of the filters, then source, search and remarks. All keeps the stay range and the Status filter; In
+     * The rule of the filters, then sources, search and remarks. All keeps the stay range and the Status filter; In
      * house keeps units staying in the range; Arrivals and Departures keep units moving on the one date.
      *
      * @param  Builder<Reservation>  $query
@@ -307,7 +308,7 @@ class ReservationDirectory
             $this->applyMovement($query, $property, $movement, CarbonImmutable::parse($filters->stayFrom ?? $this->defaultStayFrom($property)), $filters->everyone);
         }
 
-        $this->applySource($query, $filters->source === null ? null : (string) $filters->source);
+        $this->applySources($query, $filters->sources);
         $this->applySearch($query, $property, $filters->search);
         $this->applyRemarks($query, $filters->remarks);
     }
@@ -321,7 +322,7 @@ class ReservationDirectory
     {
         $query = $this->base($property);
 
-        $this->applySource($query, $filters->source === null ? null : (string) $filters->source);
+        $this->applySources($query, $filters->sources);
         $this->applySearch($query, $property, $filters->search);
         $this->applyRemarks($query, $filters->remarks);
         $this->applyStay($query, ['mode' => $filters->stayMode, 'from' => $filters->stayFrom, 'to' => $filters->stayTo]);
@@ -382,17 +383,23 @@ class ReservationDirectory
     }
 
     /**
-     * The booking source id in `filter[source]`, or the view's. `any` is every source. A value that is not a number is ignored.
+     * The ticked booking source ids of `filter[source]` (a comma list), or the view's. `any` ticks nothing. A value that
+     * is not a number is ignored, and a list of only such values gives the view's.
+     *
+     * @return list<int>
      */
-    private function source(Request $request, ReservationView $view): ?int
+    private function sources(Request $request, ReservationView $view): array
     {
         $value = $request->input('filter.source');
 
         if ($value === self::ANY) {
-            return null;
+            return [];
         }
 
-        return is_string($value) && ctype_digit($value) && strlen($value) < 19 ? (int) $value : $view->booking_source_id;
+        $values = is_array($value) ? $value : (is_string($value) ? explode(',', $value) : []);
+        $ids = array_map(intval(...), array_filter($values, fn (mixed $id): bool => is_string($id) && ctype_digit($id) && strlen($id) < 19));
+
+        return array_values(array_unique($ids !== [] ? $ids : $view->bookingSources->map(fn (BookingSource $source): int => $source->id)->all()));
     }
 
     /**
@@ -541,14 +548,17 @@ class ReservationDirectory
     }
 
     /**
+     * Keep the reservations from any of the booking sources. No ids keeps every source.
+     *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
+     * @param  list<int>  $ids
      */
-    private function applySource(Builder $query, mixed $value): void
+    private function applySources(Builder $query, array $ids): void
     {
-        if (is_string($value) && ctype_digit($value) && strlen($value) < 19) {
-            $query->where('reservations.booking_source_id', (int) $value);
+        if ($ids !== []) {
+            $query->whereIn('reservations.booking_source_id', $ids);
         }
     }
 
