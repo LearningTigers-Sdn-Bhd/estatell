@@ -61,7 +61,8 @@ class ChangeUnitDates
      * Nights that stay keep their stored prices, rate plan and room or bed: a rate change never touches an existing
      * booking. Nights that go are deleted. Nights that are added are priced by `RateQuoteService` for the added
      * stretch only (so a long-stay discount does not reach the old nights), and they try to keep the room or bed of
-     * the neighbouring night when it is free (`unassignedNights` counts those that could not). Each nightly add-on
+     * the neighbouring night when it is free (`unassignedNights` counts those that could not). When no old night stays,
+     * the neighbour is the nearest night of the old stay, so a stay moved to other dates keeps its room. Each nightly add-on
      * gets rows for the new nights (`AddNightlyAddOnRows`).
      *
      * A shorter departure runs `ProcessEarlyDeparture`: the removal of the unused nights, and the early departure policy
@@ -218,6 +219,7 @@ class ChangeUnitDates
 
             $currency = $locked->property->settings?->currency->getCurrencyCode() ?? 'MYR';
             $previousTotal = $this->total($locked, $currency);
+            $previousNights = $locked->nights()->orderBy('date')->get();
             $fee = '0.00';
             $feeCharged = false;
 
@@ -241,7 +243,7 @@ class ChangeUnitDates
             ($this->syncTransfersToStay)($locked);
             event(ReservationChanged::forUnit($locked, $previousArrival, $previousDeparture));
 
-            $unassigned = $this->addNights($locked, $roomType, $addedNights, $prices, $template);
+            $unassigned = $this->addNights($locked, $roomType, $addedNights, $prices, $previousNights, $template);
 
             // A package's kept nights take their new price too: the package moves with the stay.
             foreach ($package === null ? [] : $prices as $date => $columns) {
@@ -337,23 +339,25 @@ class ChangeUnitDates
     }
 
     /**
-     * Create the added nights, and give each the room or bed of the nearest kept night when it is free. A guest who
-     * came earlier (`$template`, the booked first night) gets the nights before the booked arrival with the template's price, and its room or
-     * bed when no kept night is next to it.
+     * Create the added nights, and give each the room or bed of the nearest kept night when it is free. With no kept
+     * night, the nearest night of the old stay counts, unless its room or bed is no longer sold. A guest who came
+     * earlier (`$template`, the booked first night) gets the nights before the booked arrival with the template's price.
      *
      * @param  list<CarbonImmutable>  $added
      * @param  array<string, array<string, mixed>>  $prices  The night columns by date: the price, and for a package night its rate plan.
+     * @param  Collection<int, UnitNight>  $previous  The nights before the change, in date order.
      * @return int the number of added nights left without a room or bed that the neighbour had
      */
-    private function addNights(ReservationUnit $unit, RoomType $roomType, array $added, array $prices, ?UnitNight $template = null): int
+    private function addNights(ReservationUnit $unit, RoomType $roomType, array $added, array $prices, Collection $previous, ?UnitNight $template = null): int
     {
         $kept = $unit->nights()->orderBy('date')->get();
         $unassigned = 0;
 
         foreach ($this->runs($added) as $run) {
-            $neighbour = $this->neighbour($kept, $run[0]) ?? $template;
+            $neighbour = $this->neighbour($kept->isEmpty() ? $previous : $kept, $run[0]);
             $carried = $neighbour === null ? null : ($roomType->sell_unit === SellUnit::Room ? $neighbour->room_id : $neighbour->bed_id);
             $free = $carried !== null
+                && ($kept->isNotEmpty() || $this->freeUnits->isSellable($roomType, $carried))
                 && $this->freeUnits->firstTakenNight($roomType, $carried, $run[0], $run[array_key_last($run)]->addDay(), $unit->id, $unit->arrival_time, $unit->departure_time) === null;
 
             foreach ($run as $date) {
@@ -379,14 +383,14 @@ class ChangeUnitDates
     }
 
     /**
-     * The kept night next to a run: the one before it, or the first one after it.
+     * The night next to a run: the last one before it, or the first one after it.
      *
-     * @param  Collection<int, UnitNight>  $kept
+     * @param  Collection<int, UnitNight>  $nights
      */
-    private function neighbour($kept, CarbonImmutable $runStart): ?UnitNight
+    private function neighbour(Collection $nights, CarbonImmutable $runStart): ?UnitNight
     {
-        return $kept->last(fn (UnitNight $night): bool => $night->date->lt($runStart))
-            ?? $kept->first(fn (UnitNight $night): bool => $night->date->gt($runStart));
+        return $nights->last(fn (UnitNight $night): bool => $night->date->lt($runStart))
+            ?? $nights->first(fn (UnitNight $night): bool => $night->date->gt($runStart));
     }
 
     private function total(ReservationUnit $unit, string $currency): Money
