@@ -50,7 +50,7 @@ type Item = App.Data.Reservations.ReservationListItemData;
  * occupancy, what was booked (room types, the package, the channel reference) as one-line rows, the dietary remark when
  * there is one, and the money strip (Room total, Paid, Balance).
  * The title is a stretched link that opens the reservation. `fields` holds the visible layout fields: the room box, the
- * source badge, the Balance cell, the company, the meal plan and each remark follow them. The Dietary line shows on
+ * source badge, the Balance cell, the company (a line under the stay strip), the meal plan and each remark follow them. The Dietary line shows on
  * the Diet tab (`withDietary`) even when hidden.
  */
 export function ReservationCard({
@@ -68,12 +68,6 @@ export function ReservationCard({
         icon: LucideIcon;
         text: string | null;
     }[] = [
-        {
-            key: 'company',
-            label: 'Company',
-            icon: Building2,
-            text: reservation.company,
-        },
         {
             key: 'meal_plan',
             label: 'Meal plan',
@@ -220,6 +214,15 @@ export function ReservationCard({
                         )}
                     </div>
                 </dl>
+                {fields.has('company') && reservation.company !== null && (
+                    <p className="flex min-w-0 items-center gap-1.5 text-sm">
+                        <Building2
+                            aria-label="Company"
+                            className="size-4 shrink-0 text-muted-foreground"
+                        />
+                        <span className="truncate">{reservation.company}</span>
+                    </p>
+                )}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                     <StatusBadge status={reservation.status} />
                     {fields.has('source') && (
