@@ -128,7 +128,8 @@ class ReservationController extends Controller
     {
         $views = $viewList->all($property);
         $open = $viewList->open($views, $request);
-        $filters = $directory->filters($property, $request, $open);
+        $businessDate = $directory->defaultStayFrom($property);
+        $filters = $directory->filters($property, $request, $open, businessDate: $businessDate);
         $reservations = $directory->paginate($property, $request, $filters);
         $page = $reservations->getCollection();
         $settings = $property->settings;
@@ -139,7 +140,7 @@ class ReservationController extends Controller
         $packages = $packageTags->forReservations($page);
         $count = fn (ReservationView $view): int => $view === $open
             ? $reservations->total()
-            : $directory->count($property, $directory->filters($property, $request, $view, withStatuses: false));
+            : $directory->count($property, $directory->filters($property, $request, $view, withStatuses: false, businessDate: $businessDate));
         $viewData = fn (ReservationView $view, ?int $count): ReservationViewData => ReservationViewData::fromModel($view, $viewList->key($view), $count, $viewList->isChanged($view));
 
         $reservations->setCollection($page->map(fn (Reservation $reservation): ReservationListItemData => ReservationListItemData::fromModel(
@@ -162,7 +163,7 @@ class ReservationController extends Controller
             'canManageViews' => $request->user()->can(PermissionEnum::SettingsManage->value),
             'viewIcons' => ReservationViewIcon::options(),
             'statusOptions' => $this->statusOptions($directory->statusCounts($property, $filters)),
-            'businessDate' => $directory->defaultStayFrom($property)->toDateString(),
+            'quickDatesFrom' => $businessDate->toDateString(),
             'movementDate' => $open->rule->movement() === null ? null : $filters->stayFrom,
             'filters' => [
                 'search' => $filters->search ?? '',
@@ -172,7 +173,7 @@ class ReservationController extends Controller
                 'remark' => $filters->remark->value ?? '',
                 'movement' => $filters->everyone ? ReservationDirectory::MOVEMENT_EVERYONE : '',
                 'day' => $directory->day($request) ?? '',
-                'stay' => $directory->stay($property, $request, $open),
+                'stay' => $directory->stay($property, $request, $open, $businessDate),
             ],
             'remarkKinds' => RemarkKind::options(),
             'sort' => $filters->sort,

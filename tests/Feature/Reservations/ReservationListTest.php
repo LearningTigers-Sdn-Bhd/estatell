@@ -489,7 +489,8 @@ test('a picked day replaces the date of the arrivals and departures tabs and the
     expect(listedReferences($user, $property, ['filter' => ['tab' => 'arrivals', 'day' => '2026-10-13']]))->toBe([$tomorrow->reference]);
 
     $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => 'departures', 'day' => '2026-10-13']]))->assertInertia(fn (Assert $page) => $page
-        ->where('businessDate', '2026-10-12')
+        ->where('quickDatesFrom', '2026-10-12')
+        ->where('businessDate.date', '2026-10-12')
         ->where('movementDate', '2026-10-13')
         ->where('filters.day', '2026-10-13')
         ->where('views.0.count', 2)
@@ -860,10 +861,10 @@ test('the list needs a constant number of queries with lazy loading prevented', 
 
     // The property's appearance setting (theme package) adds 1. The Finance menu's Payouts check
     // (`PropertyPayouts::isShown`, on every staff page since the rail) adds 2. The In house count by the unit rule
-    // (its own count and business date read) adds 2. The Fields layout and the relations of the fields a property can
+    // adds 1. The list reads the business date once for every view. The Fields layout and the relations of the fields a property can
     // show (company, sales person, market segment, meal plan) add 3. The saved views of the property add 1; the open
     // view's count is the page total, so it adds none.
-    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(39);
+    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(34);
 });
 
 test('staff see the all reservations item in the front desk context only with reservations.view', function () {

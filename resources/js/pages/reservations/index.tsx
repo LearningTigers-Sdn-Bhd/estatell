@@ -68,8 +68,8 @@ type Props = {
     viewIcons: EnumOption[];
     /** The Status filter options of the All rule, each with its count. */
     statusOptions: App.Data.Reservations.ReservationStatusCountData[];
-    /** The business date, or today before go-live. The quick dates count from it. */
-    businessDate: string;
+    /** The business date, or today before go-live. The quick dates count from it. Not named `businessDate`: the shell shares that. */
+    quickDatesFrom: string;
     /** The day of an open Arrivals or Departures view, otherwise null. These views skip the stay filter. */
     movementDate: string | null;
     filters: ReservationFilters;
@@ -141,7 +141,7 @@ export default function ReservationsIndex({
     canManageViews,
     viewIcons: viewIconOptions,
     statusOptions,
-    businessDate,
+    quickDatesFrom: businessDate,
     movementDate,
     filters,
     sort,

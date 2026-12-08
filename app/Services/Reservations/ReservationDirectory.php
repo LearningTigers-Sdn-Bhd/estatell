@@ -99,10 +99,10 @@ class ReservationDirectory
      *
      * @return array{mode: 'default'|'all'|'custom', from: ?string, to: ?string}
      */
-    public function stay(Property $property, Request $request, ReservationView $view): array
+    public function stay(Property $property, Request $request, ReservationView $view, ?CarbonImmutable $businessDate = null): array
     {
         $value = $request->input('filter.stay');
-        $from = $view->date_offset_days === null ? null : $this->defaultStayFrom($property)->addDays($view->date_offset_days);
+        $from = $view->date_offset_days === null ? null : ($businessDate ?? $this->defaultStayFrom($property))->addDays($view->date_offset_days);
         $default = [
             'mode' => 'default',
             'from' => $from?->toDateString(),
@@ -127,11 +127,11 @@ class ReservationDirectory
     /**
      * The one date of an Arrivals or Departures view: `filter[day]`, or the business date plus the view's offset.
      */
-    public function movementDate(Property $property, Request $request, ReservationView $view): CarbonImmutable
+    public function movementDate(Property $property, Request $request, ReservationView $view, ?CarbonImmutable $businessDate = null): CarbonImmutable
     {
         $day = $this->day($request);
 
-        return $day === null ? $this->defaultStayFrom($property)->addDays($view->date_offset_days ?? 0) : CarbonImmutable::parse($day);
+        return $day === null ? ($businessDate ?? $this->defaultStayFrom($property))->addDays($view->date_offset_days ?? 0) : CarbonImmutable::parse($day);
     }
 
     /**
@@ -210,9 +210,10 @@ class ReservationDirectory
      * The filters and sort of a view with the request's, read once. The view's values are the defaults and a URL value
      * replaces one: `any` clears a filter the view sets, `filter[movement]=todo` turns its Everyone off. Without
      * `$view`, the request's open view. `$withStatuses` false skips the URL's Status filter, for the count of a tab that
-     * is not open. An unknown sort falls back to the view's.
+     * is not open. `$businessDate` is `defaultStayFrom()` when the caller has read it, so a page with many views
+     * reads it once. An unknown sort falls back to the view's.
      */
-    public function filters(Property $property, Request $request, ?ReservationView $view = null, bool $withStatuses = true): ReservationListFiltersData
+    public function filters(Property $property, Request $request, ?ReservationView $view = null, bool $withStatuses = true, ?CarbonImmutable $businessDate = null): ReservationListFiltersData
     {
         $view ??= $this->openView($property, $request);
         $search = $request->input('filter.search');
@@ -220,9 +221,9 @@ class ReservationDirectory
         $movement = $view->rule->movement();
 
         if ($movement === null) {
-            $stay = $this->stay($property, $request, $view);
+            $stay = $this->stay($property, $request, $view, $businessDate);
         } else {
-            $date = $this->movementDate($property, $request, $view)->toDateString();
+            $date = $this->movementDate($property, $request, $view, $businessDate)->toDateString();
             $stay = ['mode' => 'custom', 'from' => $date, 'to' => $date];
         }
 
