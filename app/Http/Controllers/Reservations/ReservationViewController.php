@@ -123,7 +123,9 @@ class ReservationViewController extends Controller
         $view = $this->findOrFail($property, $viewKey);
 
         if (! $hideView($property, $request->user(), $viewKey)) {
-            return $this->refused(__('At least one view stays on the tab bar.'));
+            return $this->refused($view->is_hidden
+                ? __('The views changed. Reload the page and try again.')
+                : __('At least one view stays on the tab bar.'));
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name hidden. Show it again from the ⋮ menu of any tab.', ['name' => $view->name])]);

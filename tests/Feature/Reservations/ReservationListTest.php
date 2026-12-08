@@ -679,14 +679,16 @@ test('the list sorts by balance either way, reading no folio as 0', function () 
         ->and(listedReferences($user, $property, ['sort' => '-balance']))->toBe([$owing->reference, $none->reference, $deposit->reference]);
 });
 
-test('equal sort values are ordered by id and an unknown sort is refused', function () {
+test('equal sort values are ordered by id and an unknown sort falls back to the view\'s', function () {
     [$user, $property] = listOwner();
     $first = listReservation($property);
     $second = listReservation($property);
 
-    expect(listedReferences($user, $property))->toBe([$first->reference, $second->reference]);
+    expect(listedReferences($user, $property))->toBe([$first->reference, $second->reference])
+        ->and(listedReferences($user, $property, ['sort' => 'colour']))->toBe([$first->reference, $second->reference])
+        ->and(listedReferences($user, $property, ['sort' => '-reference,arrival']))->toBe([$first->reference, $second->reference]);
 
-    $this->actingAs($user)->get(listUrl($property, ['sort' => 'colour']))->assertStatus(400);
+    $this->actingAs($user)->get(listUrl($property, ['sort' => 'colour']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('sort', 'arrival'));
 });
 
 test('the list has 24 reservations a page and keeps the filters in the page links', function () {

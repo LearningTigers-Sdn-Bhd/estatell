@@ -13,6 +13,8 @@ use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Services\Reports\ReservationsReport;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -63,6 +65,29 @@ test('front desk exports the list with its filters and sort, without reports.vie
 
     expect($rows[0][0])->toBe('Reference')
         ->and(array_column(array_slice($rows, 1), 0))->toBe([$late->reference, $early->reference]);
+});
+
+test('an export of ticked rows reads only those reservations', function () {
+    [$front, $property] = reportSetup(DefaultRoleEnum::FrontDesk);
+    $first = exportBooking($property, '2026-10-12');
+    exportBooking($property, '2026-10-13');
+    $third = exportBooking($property, '2026-10-14');
+    $read = [];
+    DB::listen(function (QueryExecuted $query) use (&$read): void {
+        if (str_contains($query->sql, 'from "reservations"') && str_contains($query->sql, '"reservations"."id" in')) {
+            $read[] = $query->bindings;
+        }
+    });
+
+    $response = $this->actingAs($front)->post("/p/{$property->code}/reservations/export/spreadsheet", [
+        'format' => 'csv',
+        'from' => '2026-10-10',
+        'to' => '2026-10-31',
+        'rowKeys' => [$third->id, (string) $first->id],
+    ])->assertOk();
+
+    expect(array_column(array_slice(exportCsv($response->streamedContent()), 1), 0))->toBe([$first->reference, $third->reference])
+        ->and($read)->not->toBeEmpty();
 });
 
 test('the export has the fields of the open view', function () {

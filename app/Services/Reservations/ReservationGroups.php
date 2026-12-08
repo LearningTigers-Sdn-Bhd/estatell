@@ -69,7 +69,7 @@ class ReservationGroups
     }
 
     /**
-     * The groups in the order of the list, with their rows, and for room rows the rooms, beds, adults and children of the
+     * The groups in the order of the list (two properties with the same name keep the order of `order()`: by id), with their rows, and for room rows the rooms, beds, adults and children of the
      * units that hold inventory. One query.
      *
      * @param  Builder<Reservation>  $query  The filtered list query, without columns or sort.
@@ -85,6 +85,7 @@ class ReservationGroups
             DB::raw(($prefixed ? $this->propertyKey($filters->groupBy) : $this->key($filters->groupBy)).' as group_key'),
             DB::raw($this->key($filters->groupBy).' as group_value'),
             DB::raw(($prefixed ? self::PROPERTY_NAME : 'null::text').' as group_property'),
+            DB::raw(($prefixed ? 'reservations.property_id' : 'null::bigint').' as group_property_id'),
             DB::raw($this->position($filters->groupBy).' as group_position'),
             DB::raw($this->name($filters->groupBy).' as group_name'),
             DB::raw($listsRooms ? "room_unit.status in ({$holding}) as is_held" : 'false as is_held'),
@@ -95,13 +96,14 @@ class ReservationGroups
 
         return array_values(DB::query()
             ->fromSub($rows, 'grouped')
-            ->groupBy('group_key', 'group_value', 'group_property', 'group_position', 'group_name')
+            ->groupBy('group_key', 'group_value', 'group_property', 'group_property_id', 'group_position', 'group_name')
             ->selectRaw('group_key, group_value, group_property, group_name, count(*) as total,
                 count(*) filter (where is_held and not is_bed) as rooms,
                 count(*) filter (where is_held and is_bed) as beds,
                 coalesce(sum(adults) filter (where is_held), 0) as adults,
                 coalesce(sum(children) filter (where is_held), 0) as children')
             ->orderByRaw('lower(group_property) nulls first')
+            ->orderBy('group_property_id')
             ->orderByRaw('group_position'.$this->direction($filters).' nulls last')
             ->orderBy('group_key')
             ->get()

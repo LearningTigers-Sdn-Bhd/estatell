@@ -35,8 +35,6 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\AllowedSort;
-use Spatie\QueryBuilder\Enums\SortDirection;
 use Spatie\QueryBuilder\QueryBuilder;
 
 /**
@@ -210,17 +208,13 @@ class ReservationDirectory
         }
 
         $this->groups->order($query, $filters, count($scope->properties) > 1);
+        $this->orderBySort($query, $filters);
 
         return QueryBuilder::for($query, $request)
             ->allowedFilters(...array_map(
                 fn (string $name): AllowedFilter => AllowedFilter::callback($name, fn () => null),
                 ['tab', 'status', 'statuses', 'source', 'company', 'sales_person', 'segment', 'search', 'remark', 'stay', 'movement', 'day', 'property'],
             ))
-            ->allowedSorts(...array_map(
-                fn (string $name): AllowedSort => $this->sort($name),
-                array_keys(self::SORTS),
-            ))
-            ->defaultSort($this->sort(ltrim($filters->sort, '-'), str_starts_with($filters->sort, '-')))
             ->orderBy('reservations.id')
             ->when($listsRooms, fn ($rows) => $rows->orderBy('room_unit.id'))
             ->paginate(self::PER_PAGE)
@@ -251,17 +245,17 @@ class ReservationDirectory
 
     /**
      * Every row of the filters, for the Reservations report: the same rows as the list page, in the same order, with no
-     * pages. Grouped by a room field, one row per room, like `paginate()`. `$limit` keeps only the first rows.
+     * pages. Grouped by a room field, one row per room, like `paginate()`. `$ids` keeps only those reservations (the
+     * rows ticked for an export), each with all its rooms. `$limit` keeps only the first rows.
      *
+     * @param  list<int>|null  $ids  Reservation ids; null for every reservation of the filters.
      * @return EloquentCollection<int, Reservation>
      */
-    public function all(Property|ReservationListScope $scope, ReservationListFiltersData $filters, ?int $limit = null): EloquentCollection
+    public function all(Property|ReservationListScope $scope, ReservationListFiltersData $filters, ?int $limit = null, ?array $ids = null): EloquentCollection
     {
         $scope = ReservationListScope::of($scope);
-        $descending = str_starts_with($filters->sort, '-');
-        $name = ltrim($filters->sort, '-');
-        $column = self::SORTS[$name] ?? self::SORTS['arrival'];
-        $query = $this->query($scope, $filters);
+        $query = $this->query($scope, $filters)
+            ->when($ids !== null, fn (Builder $rows) => $rows->whereIn('reservations.id', $ids));
         $listsRooms = $filters->groupBy->listsRooms();
 
         if ($listsRooms) {
@@ -270,9 +264,9 @@ class ReservationDirectory
         }
 
         $this->groups->order($query, $filters, count($scope->properties) > 1);
+        $this->orderBySort($query, $filters);
 
         return $query
-            ->orderByRaw($column.($descending ? ' desc' : ' asc'))
             ->orderBy('reservations.id')
             ->when($listsRooms, fn (Builder $rows) => $rows->orderBy('room_unit.id'))
             ->when($limit !== null, fn (Builder $rows) => $rows->limit((int) $limit))
@@ -639,12 +633,17 @@ class ReservationDirectory
         );
     }
 
-    private function sort(string $name, bool $defaultDescending = false): AllowedSort
+    /**
+     * Sort by the filters' sort, after the group. `filters()` has already turned an unknown sort into the view's, so the
+     * list and its export sort alike and an old or edited `sort` never fails the page.
+     *
+     * @param  Builder<Reservation>  $query
+     */
+    private function orderBySort(Builder $query, ReservationListFiltersData $filters): void
     {
-        $column = self::SORTS[$name];
-        $sort = AllowedSort::callback($name, fn (Builder $query, bool $descending) => $query->orderByRaw($column.($descending ? ' desc' : ' asc')));
+        $column = self::SORTS[ltrim($filters->sort, '-')] ?? self::SORTS['arrival'];
 
-        return $defaultDescending ? $sort->defaultDirection(SortDirection::Descending) : $sort;
+        $query->orderByRaw($column.(str_starts_with($filters->sort, '-') ? ' desc' : ' asc'));
     }
 
     /**

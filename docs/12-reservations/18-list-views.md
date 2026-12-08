@@ -94,13 +94,14 @@ Built. The two sources did differ: the list's total was the booked room nights a
 
 - The collapsible filter row, the Sort menu, the **Remarks** filter (`filter[remark]`, a comma list of `RemarkKind` values: the reservation has any of those remarks with text) and To do | Everyone.
 - Built: the filter row, the Sort menu (the field and its direction, two radio groups), the Remarks filter and To do | Everyone. Every tab count follows the Remarks filter. The Diet tab uses the same remark rule. Everyone drops the pending status from the Arriving or Departing rule.
+- The list and its export sort alike, from `ReservationDirectory::filters()`: an unknown `sort` (an old link, an edited URL) falls back to the view's sort, never an error.
 - No new table. The open state and the view are kept like the timeline preferences.
 
 ## Phase 2: fields and export
 
 - `ReportKey::Reservations`: one row per reservation, category Front desk, 366 days, Portrait. Its columns are the fields of the list: reference, booker, stay, units, rooms, source, status, total, paid, balance, then hidden ones such as market segment, sales person, company, meal plan and the four remarks.
 - **Fields** opens `ReportLayoutSheet`. List view shows the visible columns in order. Cards show only card fields (source, rooms, balance, company, meal plan, remarks); the others are `lockedKeys` in the sheet.
-- `ReportExportMenu` sends the tab, filters, sort and selected rows, never row data. The report class reuses the `ReservationDirectory` query.
+- `ReportExportMenu` sends the tab, filters, sort and selected rows, never row data. The report class reuses the `ReservationDirectory` query. Selected rows narrow that query by reservation id, so an export of a few rows reads only those.
 - Kitchen extra: the In-house report gains Meal plan and Dietary remarks (hidden by default).
 - Built: In-house Meal plan (the meals of the unit's rate plan, `MealPlanLabel`, as on Arrivals) and Dietary remarks (the reservation's dietary remark), both hidden by default, after Company.
 - Built: `ReportKey::Reservations` and `ReservationsReport`. `ReservationDirectory::filters()` reads the tab, filters and sort of the URL once into `ReservationListFiltersData`; the list page and the report run the same query with it. The report's date range replaces the stay filter. It keeps the list's sort, so the page and exports do not sort it again (`hasFixedOrder`). It is not in the Reports menu, and its export routes are off until the Export menu is built. Billed is a hidden field too, as in the other reports.

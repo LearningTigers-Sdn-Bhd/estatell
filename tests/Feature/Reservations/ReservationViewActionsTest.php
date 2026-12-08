@@ -221,6 +221,13 @@ test('hiding a view lists it under hidden views, showing puts it back, and the l
     expect(ReservationView::query()->where('is_hidden', false)->pluck('builtin_key')->all())->toBe([BuiltinReservationView::Diet]);
 });
 
+test('hiding a view that is already hidden says the views changed', function () {
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'hide', ['viewKey' => 'diet']));
+
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'hide', ['viewKey' => 'diet']))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'The views changed. Reload the page and try again.']);
+});
+
 test('a custom view can be deleted, a built-in one only hidden', function () {
     $custom = ReservationView::factory()->for($this->property)->create(['name' => 'VIP']);
     $custom->statuses()->create(['status' => ReservationStatus::Confirmed]);

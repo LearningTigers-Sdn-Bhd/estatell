@@ -52,13 +52,8 @@ class ReservationsReport implements HasSections, Report
      */
     public function rowsFor(Property|ReservationListScope $scope, ReservationListFiltersData $listFilters, ?array $rowKeys = null, ?int $limit = null): array
     {
-        $reservations = $this->directory->all($scope, $listFilters, $limit);
+        $reservations = $this->directory->all($scope, $listFilters, $limit, $rowKeys === null ? null : array_values(array_unique(array_map(intval(...), $rowKeys))));
         $listsRooms = $listFilters->groupBy->listsRooms();
-
-        if ($rowKeys !== null) {
-            $wanted = array_flip(array_map('intval', $rowKeys));
-            $reservations = $reservations->filter(fn (Reservation $reservation): bool => isset($wanted[$reservation->id]))->values();
-        }
 
         $headingByRow = [];
 
