@@ -10,6 +10,7 @@ import {
     Sigma,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { EnumSelect } from '@/components/pms/enum-select';
 import { MultiCombobox } from '@/components/pms/multi-combobox';
 import { Button } from '@/components/ui/button';
 import {
