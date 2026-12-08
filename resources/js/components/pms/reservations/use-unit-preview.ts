@@ -15,7 +15,7 @@ export function useUnitPreview<T>(
     body: Record<string, string | number[]> = {},
     delay = 0,
 ): { preview: T | null; errors: Record<string, string>; reload: () => void } {
-    const http = useHttp<Record<string, string | number[]>, T>('post', url, {});
+    const http = useHttp<Record<string, string | number[]>, T>({});
     const [preview, setPreview] = useState<{ url: string; answer: T } | null>(
         null,
     );
@@ -31,7 +31,8 @@ export function useUnitPreview<T>(
         let current = true;
         const timer = window.setTimeout(() => {
             http.transform(() => JSON.parse(key));
-            http.submit({
+            // The url goes with each call: `useHttp` keeps the one from its first render.
+            http.submit('post', url, {
                 onError: (invalid) =>
                     current && setErrors(invalid as Record<string, string>),
             })
