@@ -2,6 +2,9 @@ import { expect, test } from 'vite-plus/test';
 import {
     activeFilterCount,
     canResetFilters,
+    isDescending,
+    sortField,
+    sortValue,
     hasActiveFilters,
     reservationQuery,
     resetFilters,
@@ -14,6 +17,7 @@ const clean: ReservationFilters = {
     status: '',
     statuses: [],
     source: '',
+    remark: '',
     stay: { mode: 'default', from: '2026-10-10', to: null },
 };
 
@@ -30,6 +34,7 @@ test('filters, sort and view are kept in the query', () => {
         search: 'tan',
         statuses: ['confirmed', 'cancelled'],
         source: '3',
+        remark: 'dietary',
         stay: { mode: 'custom', from: '2026-10-12', to: null },
     };
 
@@ -39,6 +44,7 @@ test('filters, sort and view are kept in the query', () => {
                 search: 'tan',
                 statuses: 'confirmed,cancelled',
                 source: '3',
+                remark: 'dietary',
                 stay: '2026-10-12_',
             },
             sort: '-total',
@@ -62,6 +68,7 @@ test('reset keeps the tab and clears everything else', () => {
         status: 'in_house',
         statuses: ['completed'],
         source: '3',
+        remark: 'payment',
         stay: { mode: 'all', from: null, to: null },
     };
 
@@ -70,16 +77,18 @@ test('reset keeps the tab and clears everything else', () => {
         status: 'in_house',
         statuses: [],
         source: '',
+        remark: '',
         stay: { mode: 'default', from: null, to: null },
     });
 });
 
-test('reset is offered only when search, Status, source or stay differ from the default', () => {
+test('reset is offered only when search, Status, source, remarks or stay differ from the default', () => {
     expect(canResetFilters(clean)).toBe(false);
     expect(canResetFilters({ ...clean, status: 'in_house' })).toBe(false);
     expect(canResetFilters({ ...clean, statuses: ['cancelled'] })).toBe(true);
     expect(canResetFilters({ ...clean, search: 'tan' })).toBe(true);
     expect(canResetFilters({ ...clean, source: '3' })).toBe(true);
+    expect(canResetFilters({ ...clean, remark: 'dietary' })).toBe(true);
     expect(
         canResetFilters({
             ...clean,
@@ -98,9 +107,19 @@ test('the Filters count has one per filter set in the row, and skips search and 
         ...clean,
         statuses: ['confirmed', 'cancelled'],
         source: '3',
+        remark: 'housekeeping',
         stay: { mode: 'all', from: null, to: null },
     };
 
-    expect(activeFilterCount(filters, shown)).toBe(3);
-    expect(activeFilterCount(filters, { status: false, stay: false })).toBe(1);
+    expect(activeFilterCount(filters, shown)).toBe(4);
+    expect(activeFilterCount(filters, { status: false, stay: false })).toBe(2);
+});
+
+test('a sort value splits into its field and direction and back', () => {
+    expect(sortField('-arrival')).toBe('arrival');
+    expect(sortField('total')).toBe('total');
+    expect(isDescending('-arrival')).toBe(true);
+    expect(isDescending('total')).toBe(false);
+    expect(sortValue('balance', true)).toBe('-balance');
+    expect(sortValue('balance', false)).toBe('balance');
 });

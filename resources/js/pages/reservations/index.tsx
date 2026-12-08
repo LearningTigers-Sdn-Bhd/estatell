@@ -20,6 +20,7 @@ import {
 import { ReservationCard } from '@/components/pms/reservations/reservation-card';
 import { ReservationFiltersBar } from '@/components/pms/reservations/reservation-filters';
 import { ReservationList } from '@/components/pms/reservations/reservation-list';
+import type { SortOption } from '@/components/pms/reservations/reservation-view-menu';
 import {
     hasActiveFilters,
     reservationQuery,
@@ -47,8 +48,11 @@ type Props = {
     movementDate: string | null;
     filters: ReservationFilters;
     sort: string;
-    sorts: EnumOption[];
+    /** The Sort by fields of the View menu. */
+    sorts: SortOption[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
+    /** The Remarks filter options: the remark kinds. */
+    remarkKinds: EnumOption[];
     currency: App.Data.Property.CurrencyData | null;
     hasReservations: boolean;
     canManage: boolean;
@@ -110,6 +114,7 @@ export default function ReservationsIndex({
     sort,
     sorts,
     sources,
+    remarkKinds,
     currency,
     hasReservations,
     canManage,
@@ -151,6 +156,7 @@ export default function ReservationsIndex({
                 status: '',
                 statuses: [],
                 source: '',
+                remark: '',
                 stay: { mode: 'default', from: null, to: null },
             },
         });
@@ -242,6 +248,7 @@ export default function ReservationsIndex({
                         sort={sort}
                         sorts={sorts}
                         sources={sources}
+                        remarkKinds={remarkKinds}
                         statusOptions={
                             filters.status === '' ? statusOptions : null
                         }

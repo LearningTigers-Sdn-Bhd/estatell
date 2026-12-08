@@ -13,6 +13,8 @@ export type ReservationFilters = {
     /** The ticked statuses of the Status filter (All tab only). Empty means every status. */
     statuses: string[];
     source: string;
+    /** The Remarks filter: a remark kind, or empty for any. */
+    remark: string;
     stay: StayFilter;
 };
 
@@ -23,6 +25,21 @@ export type ReservationQueryState = {
 };
 
 export const DEFAULT_SORT = 'arrival';
+
+/** The field of a sort value: `-arrival` and `arrival` are both `arrival`. */
+export function sortField(sort: string): string {
+    return sort.startsWith('-') ? sort.slice(1) : sort;
+}
+
+/** True when the sort runs the second way: latest, highest or Z first. */
+export function isDescending(sort: string): boolean {
+    return sort.startsWith('-');
+}
+
+/** The sort value of a field and a direction. */
+export function sortValue(field: string, descending: boolean): string {
+    return descending ? `-${field}` : field;
+}
 
 /** The `filter[stay]` value of a stay range: `from_to`, where an open end is left empty. */
 export function stayValue(stay: StayFilter): string | undefined {
@@ -52,6 +69,7 @@ export function reservationQuery(state: ReservationQueryState): {
             ['status', filters.status],
             ['statuses', filters.statuses.join(',')],
             ['source', filters.source],
+            ['remark', filters.remark],
             ['stay', stayValue(filters.stay) ?? ''],
         ].filter(([, value]) => value !== ''),
     );
@@ -72,23 +90,25 @@ export function hasActiveFilters(filters: ReservationFilters): boolean {
         filters.status !== '' ||
         filters.statuses.length > 0 ||
         filters.source !== '' ||
+        filters.remark !== '' ||
         filters.stay.mode !== 'default'
     );
 }
 
-/** True when Reset would change something: search, Status, source or stay differ from the default. The tab stays. */
+/** True when Reset would change something: search, Status, source, remarks or stay differ from the default. The tab stays. */
 export function canResetFilters(filters: ReservationFilters): boolean {
     return (
         filters.search !== '' ||
         filters.statuses.length > 0 ||
         filters.source !== '' ||
+        filters.remark !== '' ||
         filters.stay.mode !== 'default'
     );
 }
 
 /**
  * The number on the Filters button: one for each filter in the filter row that differs from the default (Status,
- * source, stay). A filter the open tab hides is not counted: Status shows on All only, the stay dates not on Arrivals
+ * source, remarks, stay). A filter the open tab hides is not counted: Status shows on All only, the stay dates not on Arrivals
  * and Departures. Search is in the toolbar, so it is not counted.
  */
 export function activeFilterCount(
@@ -98,17 +118,19 @@ export function activeFilterCount(
     return [
         shown.status && filters.statuses.length > 0,
         filters.source !== '',
+        filters.remark !== '',
         shown.stay && filters.stay.mode !== 'default',
     ].filter(Boolean).length;
 }
 
-/** The state after Reset: search, Status, source and stay return to their defaults, and the tab stays. */
+/** The state after Reset: search, Status, source, remarks and stay return to their defaults, and the tab stays. */
 export function resetFilters(filters: ReservationFilters): ReservationFilters {
     return {
         search: '',
         status: filters.status,
         statuses: [],
         source: '',
+        remark: '',
         stay: { mode: 'default', from: null, to: null },
     };
 }

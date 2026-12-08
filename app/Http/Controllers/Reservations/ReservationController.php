@@ -150,8 +150,10 @@ class ReservationController extends Controller
                 'status' => $directory->tab($request),
                 'statuses' => array_map(fn (ReservationStatus $status): string => $status->value, $statuses),
                 'source' => $request->string('filter.source')->toString(),
+                'remark' => $directory->remark($request)->value ?? '',
                 'stay' => $directory->stay($property, $request),
             ],
+            'remarkKinds' => RemarkKind::options(),
             'sort' => $request->string('sort', 'arrival')->toString(),
             'sorts' => $this->sortOptions(),
             'sources' => $sourceOptions->forFilter($property),
@@ -686,23 +688,20 @@ class ReservationController extends Controller
     }
 
     /**
-     * @return list<array{value: string, label: string}>
+     * The fields of the View menu's Sort by, each with the words of its two directions. The URL value is the field
+     * (`arrival`) or, for the second direction, the field with a minus (`-arrival`).
+     *
+     * @return list<array{value: string, label: string, ascending: string, descending: string}>
      */
     private function sortOptions(): array
     {
         return [
-            ['value' => 'arrival', 'label' => __('Arrival, earliest first')],
-            ['value' => '-arrival', 'label' => __('Arrival, latest first')],
-            ['value' => 'departure', 'label' => __('Departure, earliest first')],
-            ['value' => '-departure', 'label' => __('Departure, latest first')],
-            ['value' => 'reference', 'label' => __('Reference, A to Z')],
-            ['value' => '-reference', 'label' => __('Reference, Z to A')],
-            ['value' => 'total', 'label' => __('Total, lowest first')],
-            ['value' => '-total', 'label' => __('Total, highest first')],
-            ['value' => 'balance', 'label' => __('Balance, lowest first')],
-            ['value' => '-balance', 'label' => __('Balance, highest first')],
-            ['value' => 'booked', 'label' => __('Booked, oldest first')],
-            ['value' => '-booked', 'label' => __('Booked, newest first')],
+            ['value' => 'arrival', 'label' => __('Arrival'), 'ascending' => __('Earliest first'), 'descending' => __('Latest first')],
+            ['value' => 'departure', 'label' => __('Departure'), 'ascending' => __('Earliest first'), 'descending' => __('Latest first')],
+            ['value' => 'reference', 'label' => __('Reference'), 'ascending' => __('A to Z'), 'descending' => __('Z to A')],
+            ['value' => 'total', 'label' => __('Total'), 'ascending' => __('Lowest first'), 'descending' => __('Highest first')],
+            ['value' => 'balance', 'label' => __('Balance'), 'ascending' => __('Lowest first'), 'descending' => __('Highest first')],
+            ['value' => 'booked', 'label' => __('Booked'), 'ascending' => __('Oldest first'), 'descending' => __('Newest first')],
         ];
     }
 }

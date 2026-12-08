@@ -153,6 +153,7 @@ class ReservationDirectory
                 AllowedFilter::callback('statuses', fn () => null),
                 AllowedFilter::callback('source', fn (Builder $query, mixed $value) => $this->applySource($query, $value)),
                 AllowedFilter::callback('search', fn (Builder $query, mixed $value) => $this->applySearch($query, $property, $value)),
+                AllowedFilter::callback('remark', fn (Builder $query) => $this->applyRemark($query, $this->remark($request))),
                 AllowedFilter::callback('stay', fn () => null),
             )
             ->allowedSorts(...array_map(
@@ -179,6 +180,7 @@ class ReservationDirectory
 
         $this->applySource($query, $request->input('filter.source'));
         $this->applySearch($query, $property, $request->input('filter.search'));
+        $this->applyRemark($query, $this->remark($request));
         $this->applyStay($query, $this->stay($property, $request));
 
         return $query->toBase()
@@ -190,7 +192,7 @@ class ReservationDirectory
     }
 
     /**
-     * One count per movement tab for the business date. They follow the search and source filters, not the stay
+     * One count per movement tab for the business date. They follow the search, source and remarks filters, not the stay
      * filter, because a movement tab always shows the business date.
      *
      * @return array<string, int> By movement value
@@ -205,6 +207,7 @@ class ReservationDirectory
 
             $this->applySource($query, $request->input('filter.source'));
             $this->applySearch($query, $property, $request->input('filter.search'));
+            $this->applyRemark($query, $this->remark($request));
             $this->applyMovement($query, $property, $movement, $date);
 
             $counts[$movement->value] = $query->count();
@@ -214,7 +217,7 @@ class ReservationDirectory
     }
 
     /**
-     * The In house tab count. Like the tab, it follows the search, source and stay filters, not the Status filter.
+     * The In house tab count. Like the tab, it follows the search, source, remarks and stay filters, not the Status filter.
      */
     public function inHouseCount(Property $property, Request $request): int
     {
@@ -222,13 +225,14 @@ class ReservationDirectory
 
         $this->applySource($query, $request->input('filter.source'));
         $this->applySearch($query, $property, $request->input('filter.search'));
+        $this->applyRemark($query, $this->remark($request));
         $this->applyInHouse($query, $property, $this->stay($property, $request));
 
         return $query->count();
     }
 
     /**
-     * The Diet tab count. Like the tab, it follows the search, source and stay filters and leaves out Cancelled.
+     * The Diet tab count. Like the tab, it follows the search, source, remarks and stay filters and leaves out Cancelled.
      */
     public function dietaryCount(Property $property, Request $request): int
     {
@@ -236,6 +240,7 @@ class ReservationDirectory
 
         $this->applySource($query, $request->input('filter.source'));
         $this->applySearch($query, $property, $request->input('filter.search'));
+        $this->applyRemark($query, $this->remark($request));
         $this->applyDietary($query, $this->stay($property, $request));
 
         return $query->count();
@@ -281,6 +286,16 @@ class ReservationDirectory
         }
 
         return $statuses;
+    }
+
+    /**
+     * The Remarks filter: the remark kind in `filter[remark]`, or null for any. An unknown value is ignored.
+     */
+    public function remark(Request $request): ?RemarkKind
+    {
+        $value = $request->input('filter.remark');
+
+        return is_string($value) ? RemarkKind::tryFrom($value) : null;
     }
 
     /**
@@ -462,12 +477,28 @@ class ReservationDirectory
     private function applyDietary(Builder $query, array $stay): void
     {
         $this->applyStay($query, $stay);
-        $query->where('reservations.status', '!=', ReservationStatus::Cancelled->value)
-            ->whereExists(fn ($remarks) => $remarks->selectRaw('1')
-                ->from('reservation_remarks')
-                ->whereColumn('reservation_remarks.reservation_id', 'reservations.id')
-                ->where('reservation_remarks.kind', RemarkKind::Dietary->value)
-                ->where('reservation_remarks.body', '!=', ''));
+        $query->where('reservations.status', '!=', ReservationStatus::Cancelled->value);
+        $this->applyRemark($query, RemarkKind::Dietary);
+    }
+
+    /**
+     * Keep the reservations with a remark of the kind that has text. Null keeps every reservation.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    private function applyRemark(Builder $query, ?RemarkKind $kind): void
+    {
+        if ($kind === null) {
+            return;
+        }
+
+        $query->whereExists(fn ($remarks) => $remarks->selectRaw('1')
+            ->from('reservation_remarks')
+            ->whereColumn('reservation_remarks.reservation_id', 'reservations.id')
+            ->where('reservation_remarks.kind', $kind->value)
+            ->where('reservation_remarks.body', '!=', ''));
     }
 
     /**

@@ -17,10 +17,11 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { cn } from '@/lib/utils';
 import { sourceSelectOptions } from './booking-source-options';
 import { activeFilterCount, canResetFilters } from './reservation-query';
 import type { ReservationFilters, ReservationView } from './reservation-query';
+import { ReservationViewMenu } from './reservation-view-menu';
+import type { SortOption } from './reservation-view-menu';
 import { useReservationFiltersOpen } from './use-reservation-filters-open';
 
 type StatusOption = App.Data.Reservations.ReservationStatusCountData;
@@ -85,11 +86,11 @@ function StatusFilter({
 }
 
 /**
- * The toolbar: search, the Filters toggle, sort and the Cards or List switch. Under it the filter row slides open and
- * closed: Status, source, stay dates and Reset. The toggle counts the filters set in the row (`activeFilterCount`), and
+ * The toolbar: search, the Filters toggle, the View menu (sort) and the Cards or List switch. Under it the filter row
+ * slides open and closed: Status, source, remarks, stay dates and Reset. The toggle counts the filters set in the row (`activeFilterCount`), and
  * the open row is remembered in this browser. `statusOptions` null hides Status (every tab but All). `showStay` false
  * hides the stay dates (the Arrivals and Departures tabs use the business date). Reset shows only while a filter differs
- * from the default. Search, Status, source and stay run on the server through `onChange`. The view switch makes no
+ * from the default. Search, Status, source, remarks, stay and sort run on the server through `onChange`. The view switch makes no
  * request.
  */
 export function ReservationFiltersBar({
@@ -97,6 +98,7 @@ export function ReservationFiltersBar({
     sort,
     sorts,
     sources,
+    remarkKinds,
     statusOptions,
     view,
     showStay = true,
@@ -107,8 +109,10 @@ export function ReservationFiltersBar({
 }: {
     filters: ReservationFilters;
     sort: string;
-    sorts: EnumOption[];
+    sorts: SortOption[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
+    /** The Remarks filter options: the remark kinds. */
+    remarkKinds: EnumOption[];
     statusOptions: StatusOption[] | null;
     view: ReservationView;
     showStay?: boolean;
@@ -137,12 +141,10 @@ export function ReservationFiltersBar({
                     Filters
                     {count > 0 && <Badge variant="secondary">{count}</Badge>}
                 </CollapsibleTrigger>
-                <EnumSelect
-                    options={sorts}
-                    value={sort}
-                    onValueChange={onSortChange}
-                    aria-label="Sort"
-                    className={cn('w-52', view === 'list' && 'lg:hidden')}
+                <ReservationViewMenu
+                    sort={sort}
+                    sorts={sorts}
+                    onSortChange={onSortChange}
                 />
                 <ToggleGroup
                     variant="outline"
@@ -183,6 +185,14 @@ export function ReservationFiltersBar({
                         allLabel="All sources"
                         aria-label="Source"
                         className="w-40"
+                    />
+                    <EnumSelect
+                        options={remarkKinds}
+                        value={filters.remark}
+                        onValueChange={(remark) => onChange({ remark })}
+                        allLabel="All remarks"
+                        aria-label="Remarks"
+                        className="w-48"
                     />
                     {showStay && (
                         <DateRangePicker

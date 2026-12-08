@@ -360,6 +360,46 @@ test('the source filter narrows the list', function () {
         ->where('sources.2.typeLabel', 'Direct'));
 });
 
+test('the remarks filter keeps reservations with a remark of that kind with text and ignores an unknown kind', function () {
+    [$user, $property] = listOwner();
+    listReservation($property);
+    $housekeeping = listReservation($property);
+    ReservationRemark::factory()->for($housekeeping)->create(['kind' => RemarkKind::Housekeeping, 'body' => 'Extra towels']);
+    $payment = listReservation($property);
+    ReservationRemark::factory()->for($payment)->create(['kind' => RemarkKind::Payment, 'body' => 'Pays by company']);
+    $blank = listReservation($property);
+    ReservationRemark::factory()->for($blank)->create(['kind' => RemarkKind::Housekeeping, 'body' => '']);
+
+    expect(listedReferences($user, $property, ['filter' => ['remark' => 'housekeeping']]))->toBe([$housekeeping->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['remark' => 'payment']]))->toBe([$payment->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['remark' => 'package']]))->toBe([])
+        ->and(listedReferences($user, $property, ['filter' => ['remark' => 'nonsense']]))->toHaveCount(4);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['remark' => 'nonsense']]))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.remark', '')
+        ->has('remarkKinds', 4)
+        ->where('remarkKinds.1', ['value' => 'dietary', 'label' => 'Dietary remarks']));
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['remark' => 'payment']]))
+        ->assertInertia(fn (Assert $page) => $page->where('filters.remark', 'payment'));
+});
+
+test('the tab counts follow the remarks filter', function () {
+    [$user, $property] = listOwner();
+    listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
+    $inHouse = listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
+    ReservationRemark::factory()->for($inHouse)->create(['kind' => RemarkKind::Dietary, 'body' => 'Vegan']);
+    ReservationRemark::factory()->for($inHouse)->create(['kind' => RemarkKind::Housekeeping, 'body' => 'Late make-up']);
+    $dietary = listReservation($property);
+    ReservationRemark::factory()->for($dietary)->create(['kind' => RemarkKind::Dietary, 'body' => 'Halal']);
+
+    $counts = fn (array $query): array => collect(test()->actingAs($user)->get(listUrl($property, $query))->original->getData()['page']['props']['statusCounts'])
+        ->mapWithKeys(fn (array $row): array => [$row['value'] => $row['count']])
+        ->all();
+
+    expect($counts([]))->toBe(['' => 3, 'arrivals' => 0, 'departures' => 0, 'in_house' => 2, 'dietary' => 2])
+        ->and($counts(['filter' => ['remark' => 'housekeeping']]))->toBe(['' => 1, 'arrivals' => 0, 'departures' => 0, 'in_house' => 1, 'dietary' => 1]);
+});
+
 test('the tab and status counts follow every filter except the status, and All follows the ticked statuses', function () {
     [$user, $property] = listOwner();
     $phone = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Phone'])->id;
@@ -501,6 +541,10 @@ test('the list sorts by arrival, departure, reference, total and booked date, ei
         ->and($refs('-booked'))->toBe([$a->reference, $c->reference, $b->reference])
         ->and($refs('reference'))->toBe(collect([$a, $b, $c])->pluck('reference')->sort()->values()->all())
         ->and($refs('-reference'))->toBe(collect([$a, $b, $c])->pluck('reference')->sort()->reverse()->values()->all());
+
+    $this->actingAs($user)->get(listUrl($property))->assertInertia(fn (Assert $page) => $page
+        ->has('sorts', 6)
+        ->where('sorts.0', ['value' => 'arrival', 'label' => 'Arrival', 'ascending' => 'Earliest first', 'descending' => 'Latest first']));
 });
 
 test('paid and balance add up the folios that are not Voided, and are 0.00 without one', function () {
