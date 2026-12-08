@@ -700,6 +700,11 @@ export default function ReservationShow({
                                 reservationId={reservation.id}
                                 rows={unitRows}
                                 units={units}
+                                canChangeDates={canManage}
+                                canWaiveFees={canWaiveFees}
+                                canOverrideRestrictions={
+                                    canOverrideRestrictions
+                                }
                                 canChangePrice={canChangePrice}
                                 hasBoats={hasBoats}
                                 toggle={unitsToggle}
@@ -712,6 +717,7 @@ export default function ReservationShow({
                             <UnitsTab
                                 reservationId={reservation.id}
                                 unit={unit}
+                                units={units}
                                 viewToggle={unitsToggle}
                                 summaryToggle={summaryToggle}
                                 showStatus={units.length > 1}

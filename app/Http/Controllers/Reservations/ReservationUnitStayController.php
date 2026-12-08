@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Reservations;
 use App\Actions\FrontDesk\CancelUnitAndRefund;
 use App\Actions\FrontDesk\CancelUnitsAndRefund;
 use App\Actions\FrontDesk\CancelUnitsResult;
+use App\Actions\FrontDesk\ChangeGroupDates;
 use App\Actions\FrontDesk\ChangeUnitDates;
 use App\Actions\FrontDesk\CheckInAllUnits;
 use App\Actions\FrontDesk\CheckInAndCollect;
@@ -29,6 +30,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\SystemTransactionCode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservations\CancelReservationRequest;
+use App\Http\Requests\Reservations\ChangeGroupDatesRequest;
 use App\Http\Requests\Reservations\ChangeUnitDatesRequest;
 use App\Http\Requests\Reservations\CheckInAllRequest;
 use App\Http\Requests\Reservations\CheckInUnitRequest;
@@ -47,6 +49,7 @@ use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Services\FrontDesk\CheckOutAsDayUseQuote;
 use App\Services\Payments\PaymentRefusals;
+use App\Services\Reservations\GroupDatesPreview;
 use App\Services\Reservations\ReservationRefusals;
 use App\Services\Reservations\UnitActionPreview;
 use Illuminate\Http\JsonResponse;
@@ -343,6 +346,34 @@ class ReservationUnitStayController extends Controller
         return $this->respond($property, $reservation, $result->refusal, $refusals, __('Dates changed.'), $result->unassignedNights > 0
             ? trans_choice(':count added night needs a room.|:count added nights need a room.', $result->unassignedNights)
             : null);
+    }
+
+    /**
+     * What Change dates does to each picked unit of the reservation, read only.
+     */
+    public function groupDatesPreview(ChangeGroupDatesRequest $request, Property $property, Reservation $reservation, GroupDatesPreview $preview): JsonResponse
+    {
+        return response()->json($preview->preview($reservation, $request->unitIds(), $request->arrival(), $request->departure()));
+    }
+
+    /**
+     * Give the picked units the same dates, all or nothing. A refusal names the unit.
+     */
+    public function changeGroupDates(ChangeGroupDatesRequest $request, Property $property, Reservation $reservation, ChangeGroupDates $changeGroupDates, ReservationRefusals $refusals): RedirectResponse
+    {
+        $result = $changeGroupDates($request->user(), $reservation, $request->unitIds(), $request->arrival(), $request->departure(), $request->restrictionOverrideReason());
+        $page = route('reservations.show', ['property' => $property, 'reservation' => $reservation]);
+
+        if ($result->isRefused()) {
+            return back(fallback: $page)->withErrors($refusals->groupDatesErrors((string) $result->refusal, $result->failedUnit, $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value)));
+        }
+
+        $message = trans_choice('Dates changed on :count unit.|Dates changed on :count units.', $result->changed);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $result->unassignedUnits > 0
+            ? $message.' '.trans_choice(':count unit needs a room.|:count units need a room.', $result->unassignedUnits)
+            : $message]);
+
+        return back(fallback: $page);
     }
 
     /**

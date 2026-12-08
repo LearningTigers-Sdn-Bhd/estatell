@@ -196,6 +196,39 @@ test('a new night whose room is taken stays unassigned and is counted', function
         ->and($setup['unit']->nights()->whereNull('room_id')->count())->toBe(1);
 });
 
+test('a stay moved to dates that do not overlap keeps its room when it is free', function (int $arrival, int $departure) {
+    $setup = datesSetup(['arrival_date' => today()->addDays(3)->toDateString(), 'departure_date' => today()->addDays(5)->toDateString()]);
+
+    $result = changeDates($setup, today()->addDays($arrival), today()->addDays($departure));
+
+    expect($result->isRefused())->toBeFalse()
+        ->and($result->unassignedNights)->toBe(0)
+        ->and($setup['unit']->nights()->orderBy('date')->pluck('room_id')->all())->toBe([$setup['rooms']->first()->id, $setup['rooms']->first()->id]);
+})->with(['later' => [6, 8], 'earlier' => [0, 2]]);
+
+test('a stay moved to dates that do not overlap has no room when its room is taken or archived', function (bool $archived) {
+    $setup = datesSetup(['departure_date' => today()->addDays(3)->toDateString()]);
+    $room = $setup['rooms']->first();
+
+    if ($archived) {
+        $room->forceFill(['archived_at' => now()])->save();
+    } else {
+        $other = ReservationUnit::factory()->for(Reservation::factory()->create(['property_id' => $setup['property']->id]))->withNights()->create([
+            'room_type_id' => $setup['roomType']->id,
+            'rate_plan_id' => $setup['plan']->id,
+            'arrival_date' => today()->addDays(6)->toDateString(),
+            'departure_date' => today()->addDays(7)->toDateString(),
+        ]);
+        $other->nights()->update(['room_id' => $room->id]);
+    }
+
+    $result = changeDates($setup, today()->addDays(5), today()->addDays(7));
+
+    expect($result->isRefused())->toBeFalse()
+        ->and($result->unassignedNights)->toBe(2)
+        ->and($setup['unit']->nights()->whereNull('room_id')->count())->toBe(2);
+})->with(['taken' => false, 'archived' => true]);
+
 test('moving the arrival earlier or later adds or removes nights at the front with no fee', function () {
     $setup = datesSetup();
 

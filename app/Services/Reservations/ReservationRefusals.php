@@ -4,6 +4,7 @@ namespace App\Services\Reservations;
 
 use App\Actions\Folio\FolioStatusResult;
 use App\Actions\Folio\PostingResult;
+use App\Actions\FrontDesk\ChangeGroupDatesResult;
 use App\Actions\FrontDesk\UnitStayResult;
 use App\Actions\Reservations\AddOnResult;
 use App\Actions\Reservations\ArrivalImportResult;
@@ -132,6 +133,29 @@ class ReservationRefusals
     }
 
     /**
+     * The errors to flash back to Change dates for several units. A problem with the dates or the override reason keeps
+     * its field; any other refusal is a form error. The message starts with the unit label, so staff know which room to
+     * fix, except for an arrival in the past and the override reason, which are the same for every unit.
+     *
+     * @return array<string, string>
+     */
+    public function groupDatesErrors(string $code, ?string $unit = null, bool $canOverrideRestrictions = false): array
+    {
+        if ($code === ChangeGroupDatesResult::REFUSAL_NO_UNITS) {
+            return ['unit_ids' => __('Pick at least one unit.')];
+        }
+
+        $errors = $this->unitErrors($code, canOverrideRestrictions: $canOverrideRestrictions);
+        $field = (string) array_key_first($errors);
+
+        if ($code === UnitStayResult::REFUSAL_ARRIVAL_IN_PAST || $field === 'restriction_override_reason') {
+            return $errors;
+        }
+
+        return [in_array($field, ['arrival_date', 'departure_date'], true) ? $field : self::FORM => $unit === null ? $errors[$field] : $unit.': '.$errors[$field]];
+    }
+
+    /**
      * The message of a refused Change guests: its own codes, else the shared unit and quote messages.
      */
     public function partyMessage(string $code): string
@@ -221,6 +245,7 @@ class ReservationRefusals
             UnitStayResult::REFUSAL_NOT_OVERDUE => [self::FORM, __('This guest was not due to leave yesterday.')],
             UnitStayResult::REFUSAL_INVALID_STAY => ['departure_date', __('Departure must be after arrival.')],
             UnitStayResult::REFUSAL_DATES_UNCHANGED => ['departure_date', __('The dates are the same as now.')],
+            ChangeGroupDatesResult::REFUSAL_SHORTER_IN_HOUSE => [self::FORM, __('Checked-in guests can only stay longer here. To leave earlier, change one unit at a time, because a fee can apply.')],
             UnitStayResult::REFUSAL_ARRIVAL_LOCKED => ['arrival_date', __('Arrival cannot change once the guest is in the house.')],
             UnitStayResult::REFUSAL_ARRIVAL_IN_PAST => ['arrival_date', __('Arrival cannot be before the business date.')],
             UnitStayResult::REFUSAL_DEPARTURE_IN_PAST => ['departure_date', __('Departure cannot be before the business date.')],
