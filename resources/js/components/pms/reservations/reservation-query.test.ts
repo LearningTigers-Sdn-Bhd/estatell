@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import {
     activeFilterCount,
-    canResetFilters,
+    differsFromView,
     exportRange,
     isDescending,
     sortField,
@@ -66,7 +66,7 @@ test('stay values cover the default, all dates and both ends', () => {
     ).toBe('2026-10-01_2026-10-31');
 });
 
-test('reset keeps the tab and its mode and clears everything else', () => {
+test('reset keeps the tab and clears everything else', () => {
     const filters: ReservationFilters = {
         search: 'tan',
         tab: 'in_house',
@@ -84,25 +84,29 @@ test('reset keeps the tab and its mode and clears everything else', () => {
         statuses: [],
         source: '',
         remark: '',
-        movement: 'all',
+        movement: '',
         day: '',
         stay: { mode: 'default', from: null, to: null },
     });
 });
 
-test('reset is offered only when search, Status, source, remarks or stay differ from the default', () => {
-    expect(canResetFilters(clean)).toBe(false);
-    expect(canResetFilters({ ...clean, tab: 'in_house' })).toBe(false);
-    expect(canResetFilters({ ...clean, statuses: ['cancelled'] })).toBe(true);
-    expect(canResetFilters({ ...clean, search: 'tan' })).toBe(true);
-    expect(canResetFilters({ ...clean, source: '3' })).toBe(true);
-    expect(canResetFilters({ ...clean, remark: 'dietary' })).toBe(true);
-    expect(
-        canResetFilters({
-            ...clean,
-            stay: { mode: 'all', from: null, to: null },
-        }),
-    ).toBe(true);
+test('a screen differs from its view by Status, source, remarks, dates or sort, never by search or tab', () => {
+    const differs = (
+        changes: Partial<ReservationFilters>,
+        sort = 'arrival',
+        isMovement = false,
+    ) => differsFromView({ ...clean, ...changes }, sort, undefined, isMovement);
+
+    expect(differs({})).toBe(false);
+    expect(differs({ tab: 'in_house', search: 'tan' })).toBe(false);
+    expect(differs({ statuses: ['cancelled'] })).toBe(true);
+    expect(differs({ source: '3' })).toBe(true);
+    expect(differs({ remark: 'dietary' })).toBe(true);
+    expect(differs({ stay: { mode: 'all', from: null, to: null } })).toBe(true);
+    expect(differs({}, '-total')).toBe(true);
+    expect(differs({ movement: 'all' })).toBe(false);
+    expect(differs({ movement: 'all' }, 'arrival', true)).toBe(true);
+    expect(hasActiveFilters({ ...clean, search: 'tan' })).toBe(true);
 });
 
 test('the Filters count has one per filter set in the row, and skips search and hidden filters', () => {
@@ -180,7 +184,7 @@ test("the open view's own values stay out of the query", () => {
             defaults: diet,
         }),
     ).toEqual({ filter: { tab: 'diet' } });
-    expect(canResetFilters(onDiet, diet)).toBe(false);
+    expect(differsFromView(onDiet, 'arrival', diet)).toBe(false);
     expect(activeFilterCount(onDiet, { status: true, stay: true }, diet)).toBe(
         0,
     );
@@ -264,8 +268,8 @@ test('the picked day is kept on every tab, and counts only on arrivals and depar
     });
     expect(activeFilterCount(picked, { status: false, stay: false })).toBe(1);
     expect(activeFilterCount(picked, { status: true, stay: true })).toBe(0);
-    expect(canResetFilters(picked, undefined, true)).toBe(true);
-    expect(canResetFilters(picked)).toBe(false);
+    expect(differsFromView(picked, 'arrival', undefined, true)).toBe(true);
+    expect(differsFromView(picked, 'arrival')).toBe(false);
 });
 
 test('arrivals and departures export their day', () => {

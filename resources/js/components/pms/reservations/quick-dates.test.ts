@@ -1,5 +1,11 @@
 import { expect, test } from 'vite-plus/test';
-import { dayPresets, pickedDay, pickedStay, stayPresets } from './quick-dates';
+import {
+    canSaveDates,
+    dayPresets,
+    pickedDay,
+    pickedStay,
+    stayPresets,
+} from './quick-dates';
 
 const fromToday = { dateOffsetDays: 0, dateSpanDays: null };
 
@@ -39,4 +45,26 @@ test("picking the view's own day clears the day filter", () => {
     expect(pickedDay('2026-12-09', '2026-12-08', tomorrow)).toBe('');
     expect(pickedDay('2026-12-08', '2026-12-08', tomorrow)).toBe('2026-12-08');
     expect(pickedDay('', '2026-12-08', tomorrow)).toBe('');
+});
+
+test('only quick dates and the dates of the view can be saved', () => {
+    const stay = (from: string | null, to: string | null) =>
+        canSaveDates(
+            { day: '', stay: { mode: 'custom', from, to } },
+            '2026-12-08',
+            null,
+        );
+    const day = (picked: string, shown: string) =>
+        canSaveDates(
+            { day: picked, stay: { mode: 'default', from: null, to: null } },
+            '2026-12-08',
+            shown,
+        );
+
+    expect(stay('2026-12-08', '2026-12-14')).toBe(true);
+    expect(stay('2026-12-20', '2026-12-25')).toBe(false);
+    expect(stay(null, '2026-12-25')).toBe(false);
+    expect(day('2026-12-09', '2026-12-09')).toBe(true);
+    expect(day('2026-12-20', '2026-12-20')).toBe(false);
+    expect(day('', '2026-12-11')).toBe(true);
 });

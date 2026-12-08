@@ -3,26 +3,27 @@
 namespace App\Actions\Reservations;
 
 use App\Data\Reservations\ReservationListFiltersData;
+use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewIcon;
 use App\Models\Property;
 use App\Models\ReservationView;
 use App\Models\User;
-use App\Services\Reservations\ReservationDirectory;
 use App\Services\Reservations\ReservationViews;
-use Carbon\CarbonImmutable;
+use App\Services\Reservations\ReservationViewScreen;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 class CreateReservationView
 {
     public function __construct(
         private ReservationViews $views,
-        private ReservationDirectory $directory,
+        private ReservationViewScreen $screen,
         private SaveReservationView $saveView,
     ) {}
 
     /**
      * Save the screen as a custom view after the others: the rule of the open view, with the filters, dates and sort
-     * on screen. Stay dates become relative to the business date: All dates is no offset and an open end no span.
+     * on screen (`ReservationViewScreen`). The caller checks that the screen can be saved.
      *
      * Returns null when the name is taken ignoring case. Nothing is written or logged then.
      */
@@ -36,26 +37,18 @@ class CreateReservationView
                 return null;
             }
 
-            [$offset, $span] = $this->relativeDates($property, $filters);
+            $values = $this->screen->values($property, $filters);
             $view = new ReservationView([
+                ...Arr::except($values, ['statuses']),
                 'name' => $name,
                 'icon' => $icon,
                 'position' => max([-1, ...array_map(fn (ReservationView $view): int => $view->position, $this->views->all($property))]) + 1,
                 'is_hidden' => false,
-                'rule' => $filters->rule,
-                'date_offset_days' => $offset,
-                'date_span_days' => $span,
-                'booking_source_id' => $filters->source,
-                'remark_kind' => $filters->remark,
-                'shows_everyone' => $filters->rule->movement() !== null && $filters->everyone,
-                'sort' => $filters->sort,
             ]);
             $view->property_id = $property->id;
             ($this->saveView)($view);
 
-            if ($filters->rule->movement() === null) {
-                $view->statuses()->createMany(array_map(fn ($status): array => ['status' => $status], $filters->statuses));
-            }
+            $view->statuses()->createMany(array_map(fn (ReservationStatus $status): array => ['status' => $status], $values['statuses']));
 
             activity()
                 ->performedOn($view)
@@ -66,28 +59,5 @@ class CreateReservationView
 
             return $view;
         });
-    }
-
-    /**
-     * The offset and span of the filters' dates from the business date. The Arrivals and Departures rules carry their
-     * one date in both ends.
-     *
-     * @return array{0: ?int, 1: ?int}
-     */
-    private function relativeDates(Property $property, ReservationListFiltersData $filters): array
-    {
-        if ($filters->stayMode === 'all' || $filters->stayFrom === null) {
-            return [null, null];
-        }
-
-        $businessDate = $this->directory->defaultStayFrom($property);
-        $from = CarbonImmutable::parse($filters->stayFrom);
-        $offset = (int) $businessDate->diffInDays($from, false);
-
-        if ($filters->rule->movement() !== null || $filters->stayTo === null) {
-            return [$offset, null];
-        }
-
-        return [$offset, max(1, min(366, (int) $from->diffInDays(CarbonImmutable::parse($filters->stayTo), false) + 1))];
     }
 }

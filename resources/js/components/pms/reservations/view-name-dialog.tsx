@@ -34,6 +34,8 @@ type Props = {
     icons: EnumOption[];
     /** New view only: what is on screen, for This screen. */
     screen: ListScreen;
+    /** New view only: false when the dates on screen are no quick date, so This screen cannot be picked. */
+    canSaveScreen: boolean;
 };
 
 function ViewNameForm({
@@ -44,11 +46,12 @@ function ViewNameForm({
     openKey,
     icons,
     screen,
+    canSaveScreen,
 }: Props) {
     const form = useForm({
         name: view?.name ?? '',
         icon: view?.icon ?? 'star',
-        start_from: THIS_SCREEN,
+        start_from: canSaveScreen ? THIS_SCREEN : openKey,
     });
 
     const submit = () => {
@@ -88,7 +91,7 @@ function ViewNameForm({
             description={
                 view
                     ? undefined
-                    : 'A new tab for every staff member. You can edit it later.'
+                    : 'A new tab for every staff member. Change it later from the toolbar.'
             }
             errors={form.errors}
             processing={form.processing}
@@ -120,7 +123,14 @@ function ViewNameForm({
                         id="view-start-from"
                         name="start_from"
                         options={[
-                            { value: THIS_SCREEN, label: 'This screen' },
+                            {
+                                value: THIS_SCREEN,
+                                label: 'This screen',
+                                disabled: !canSaveScreen,
+                                description: canSaveScreen
+                                    ? undefined
+                                    : 'Pick a quick date first',
+                            },
                             ...views.map((one) => {
                                 const Icon = viewIcons[one.icon];
 
@@ -138,7 +148,7 @@ function ViewNameForm({
                     />
                     <FieldDescription>
                         {form.data.start_from === THIS_SCREEN
-                            ? 'Copies the filters, dates and sort you see now. Dates count from the business date.'
+                            ? 'Copies the filters, dates and sort you see now. The search is not saved.'
                             : 'Copies the filters, dates and sort saved in that view.'}
                     </FieldDescription>
                     <FieldError>{form.errors.start_from}</FieldError>
@@ -155,7 +165,7 @@ function ViewNameForm({
 }
 
 /** The icon grid of a view: one toggle per `ReservationViewIcon`. */
-export function ViewIconField({
+function ViewIconField({
     icons,
     value,
     onChange,

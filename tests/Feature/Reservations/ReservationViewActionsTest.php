@@ -60,7 +60,7 @@ test('saving the screen keeps the open rule, filters and sort, with dates relati
     $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), [
         'name' => ' Phone, next week ',
         'icon' => 'briefcase',
-        'filter' => ['source' => (string) $phone->id, 'remark' => 'payment', 'statuses' => 'confirmed,in_house', 'stay' => '2026-10-13_2026-10-19'],
+        'filter' => ['source' => (string) $phone->id, 'remark' => 'payment', 'statuses' => 'confirmed,in_house', 'stay' => '2026-10-12_2026-10-18'],
         'sort' => '-total',
     ])->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Phone, next week saved.']);
 
@@ -74,7 +74,7 @@ test('saving the screen keeps the open rule, filters and sort, with dates relati
         ->and($view->booking_source_id)->toBe($phone->id)
         ->and($view->remark_kind)->toBe(RemarkKind::Payment)
         ->and($view->statuses->pluck('status')->all())->toEqualCanonicalizing([ReservationStatus::Confirmed, ReservationStatus::InHouse])
-        ->and([$view->date_offset_days, $view->date_span_days])->toBe([1, 7])
+        ->and([$view->date_offset_days, $view->date_span_days])->toBe([0, 7])
         ->and($view->sort)->toBe('-total')
         ->and(Activity::query()->where('event', 'reservation_view.created')->count())->toBe(1);
 });
@@ -123,35 +123,51 @@ test('renaming a built-in view gives it a row with its code values, and the list
         ->assertInertia(fn (Assert $page) => $page->where('views.4.name', 'Kitchen')->where('views.4.icon', 'star')->where('canManageViews', true));
 });
 
-test('editing a view saves every value, and a rule drops the values it does not use', function () {
-    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'all']), [
-        'rule' => 'all',
-        'statuses' => ['cancelled'],
-        'remark_kind' => 'housekeeping',
-        'shows_everyone' => true,
-        'date_offset_days' => -2,
-        'date_span_days' => 5,
+test('saving the screen to a view keeps its name, icon and rule, and the page keeps the search', function () {
+    $phone = BookingSource::factory()->create(['property_id' => $this->property->id]);
+
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'screen', ['viewKey' => 'diet']), [
+        'filter' => ['tab' => 'diet', 'search' => 'Lim', 'statuses' => 'cancelled', 'source' => (string) $phone->id, 'remark' => 'any', 'stay' => '2026-10-13_2026-10-13'],
         'sort' => '-booked',
-    ])->assertSessionHasNoErrors();
+    ])
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Diet saved.'])
+        ->assertRedirect(route('reservations.index', ['property' => $this->property->code, 'filter' => ['tab' => 'diet', 'search' => 'Lim']]));
 
-    $all = ReservationView::query()->with('statuses')->sole();
+    $diet = ReservationView::query()->with('statuses')->sole();
 
-    expect($all->statuses->pluck('status')->all())->toBe([ReservationStatus::Cancelled])
-        ->and($all->shows_everyone)->toBeFalse()
-        ->and([$all->date_offset_days, $all->date_span_days])->toBe([-2, 5])
-        ->and($all->sort)->toBe('-booked');
+    expect($diet->only(['name', 'icon', 'rule', 'booking_source_id', 'remark_kind', 'date_offset_days', 'date_span_days', 'sort']))->toBe([
+        'name' => 'Diet', 'icon' => ReservationViewIcon::Utensils, 'rule' => ReservationViewRule::All, 'booking_source_id' => $phone->id,
+        'remark_kind' => null, 'date_offset_days' => 1, 'date_span_days' => 1, 'sort' => '-booked',
+    ])
+        ->and($diet->statuses->pluck('status')->all())->toBe([ReservationStatus::Cancelled]);
+});
 
-    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'all']), ['rule' => 'departures', 'shows_everyone' => true, 'date_offset_days' => null, 'date_span_days' => 4])
-        ->assertSessionHasNoErrors();
-    $all->refresh()->load('statuses');
+test('saving an arrivals screen to its view keeps the day and Everyone', function () {
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'screen', ['viewKey' => 'arrivals']), ['filter' => ['tab' => 'arrivals', 'day' => '2026-10-13', 'movement' => 'all']]);
 
-    expect($all->rule)->toBe(ReservationViewRule::Departures)
-        ->and($all->statuses)->toBeEmpty()
-        ->and($all->shows_everyone)->toBeTrue()
-        ->and([$all->date_offset_days, $all->date_span_days])->toBe([null, null]);
+    expect(ReservationView::query()->sole()->only(['rule', 'date_offset_days', 'date_span_days', 'shows_everyone']))->toBe([
+        'rule' => ReservationViewRule::Arrivals, 'date_offset_days' => 1, 'date_span_days' => null, 'shows_everyone' => true,
+    ]);
+});
 
-    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'all']), ['date_span_days' => 400, 'sort' => 'name', 'statuses' => ['gone']])
-        ->assertSessionHasErrors(['date_span_days', 'sort', 'statuses.0']);
+test('only quick dates or the dates of the view can be saved to it', function () {
+    $refused = ['type' => 'error', 'message' => 'Pick a quick date to save. Other calendar dates cannot be saved.'];
+    $custom = ReservationView::factory()->for($this->property)->create(['rule' => ReservationViewRule::All, 'date_offset_days' => 7, 'date_span_days' => 3, 'sort' => 'arrival']);
+    $viewer = User::factory()->for($this->property)->withPermissions(['reservations.view'])->create();
+
+    $this->actingAs($viewer)->put(viewUrl($this->property, 'screen', ['viewKey' => 'diet']))->assertForbidden();
+
+    foreach (['2026-10-20_2026-10-25', '_2026-10-20', '2026-10-10_'] as $stay) {
+        $this->actingAs($this->owner)->put(viewUrl($this->property, 'screen', ['viewKey' => 'all']), ['filter' => ['stay' => $stay]])->assertInertiaFlash('toast', $refused);
+    }
+
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'screen', ['viewKey' => 'arrivals']), ['filter' => ['day' => '2026-10-20']])->assertInertiaFlash('toast', $refused);
+
+    expect(Activity::query()->where('event', 'reservation_view.updated')->count())->toBe(0);
+
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'screen', ['viewKey' => (string) $custom->id]), ['sort' => '-total']);
+
+    expect($custom->refresh()->only(['date_offset_days', 'date_span_days', 'sort']))->toBe(['date_offset_days' => 7, 'date_span_days' => 3, 'sort' => '-total']);
 });
 
 test('moving a view saves every position, and the first view cannot move left', function () {
@@ -233,7 +249,8 @@ test('resetting a changed built-in view restores its values and keeps its place'
 
     $this->actingAs($this->owner)->get($index)->assertInertia(fn (Assert $page) => $page->where('views.3.key', 'diet')->where('views.3.isChanged', false));
 
-    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'diet']), ['name' => 'Kitchen', 'icon' => 'star', 'statuses' => ['confirmed'], 'remark_kind' => null, 'date_offset_days' => 3, 'sort' => '-total']);
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'diet']), ['name' => 'Kitchen', 'icon' => 'star']);
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'screen', ['viewKey' => 'diet']), ['filter' => ['statuses' => 'confirmed', 'remark' => 'any', 'stay' => 'all'], 'sort' => '-total']);
     $this->actingAs($this->owner)->get($index)->assertInertia(fn (Assert $page) => $page->where('views.3.isChanged', true)->where('views.0.isChanged', false));
 
     $this->actingAs($this->owner)->post(viewUrl($this->property, 'reset', ['viewKey' => 'diet']))

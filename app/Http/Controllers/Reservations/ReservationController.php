@@ -38,7 +38,6 @@ use App\Enums\RemarkKind;
 use App\Enums\ReportKey;
 use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewIcon;
-use App\Enums\ReservationViewRule;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
 use App\Enums\TransactionKind;
@@ -162,7 +161,6 @@ class ReservationController extends Controller
             )),
             'canManageViews' => $request->user()->can(PermissionEnum::SettingsManage->value),
             'viewIcons' => ReservationViewIcon::options(),
-            'viewRules' => ReservationViewRule::options(),
             'statusOptions' => $this->statusOptions($directory->statusCounts($property, $filters)),
             'businessDate' => $directory->defaultStayFrom($property)->toDateString(),
             'movementDate' => $open->rule->movement() === null ? null : $filters->stayFrom,

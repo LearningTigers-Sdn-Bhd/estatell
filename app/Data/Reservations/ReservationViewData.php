@@ -12,7 +12,7 @@ use Spatie\LaravelData\Data;
  * One saved view of the reservations list: a tab with its count, and the values the page compares the filters with,
  * so the URL keeps only what differs from the open view. `key` is the `filter[tab]` value. `count` is null for a
  * hidden view. `isChanged` is true for a built-in view that differs from its code default, for Reset to default. `source` and `remark` are empty for any, and `movement` is `all` for Everyone, as in the page filters.
- * `dateOffsetDays` null is all dates and `dateSpanDays` null open-ended, for the Edit sheet. See
+ * `dateOffsetDays` null is all dates and `dateSpanDays` null open-ended, for the quick dates. See
  * docs/12-reservations/18-list-views.md#phase-3-saved-views.
  */
 class ReservationViewData extends Data

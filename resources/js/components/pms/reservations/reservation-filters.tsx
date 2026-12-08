@@ -18,11 +18,18 @@ import {
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { sourceSelectOptions } from './booking-source-options';
-import { dayPresets, pickedDay, pickedStay, stayPresets } from './quick-dates';
+import {
+    canSaveDates,
+    dayPresets,
+    pickedDay,
+    pickedStay,
+    stayPresets,
+} from './quick-dates';
 import type { RelativeDates } from './quick-dates';
-import { activeFilterCount, canResetFilters } from './reservation-query';
+import { activeFilterCount, differsFromView } from './reservation-query';
 import type {
     ReservationFilters,
     ReservationView,
@@ -98,7 +105,9 @@ function StatusFilter({
  * slides open and closed: Status, source, remarks, stay dates and Reset. The toggle counts the filters set in the row (`activeFilterCount`), and
  * the open row is remembered in this browser. `statusOptions` null hides Status (every rule but All). The dates
  * have a quick list beside the calendar; Arrivals and Departures views (`movementDate`) pick one day. The count and Reset compare with the open view's
- * values (`defaults`); Reset shows only while a filter differs from them. Search, Status, source, remarks, stay and sort run on the server through `onChange`. The view switch makes no
+ * values (`defaults`); Reset shows while the screen
+ * differs from them, and **Save to {view}** (`onSave`) while something a view can keep does. Both stay in sight when the
+ * row is closed. Search, Status, source, remarks, stay and sort run on the server through `onChange`. The view switch makes no
  * request.
  */
 export function ReservationFiltersBar({
@@ -116,6 +125,9 @@ export function ReservationFiltersBar({
     onSortChange,
     onViewChange,
     onReset,
+    onSave,
+    saving = false,
+    viewName,
     onEditFields,
     exportMenu,
 }: {
@@ -137,6 +149,12 @@ export function ReservationFiltersBar({
     onSortChange: (sort: string) => void;
     onViewChange: (view: ReservationView) => void;
     onReset: () => void;
+    /** Saves the screen to the open view. Left out for staff without `settings.manage`. */
+    onSave?: () => void;
+    /** The save is running. */
+    saving?: boolean;
+    /** The name of the open view, for the Save button. */
+    viewName: string;
     /** Opens the Fields sheet. Left out for staff without `settings.manage`. */
     onEditFields?: () => void;
     /** The Export menu, after the View menu. */
@@ -150,6 +168,42 @@ export function ReservationFiltersBar({
             stay: movementDate === null,
         },
         defaults,
+    );
+
+    const differs = differsFromView(
+        filters,
+        sort,
+        defaults,
+        movementDate !== null,
+    );
+    const canSave = canSaveDates(filters, businessDate, movementDate);
+    const actions = (differs || filters.search !== '') && (
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {onSave && differs && !canSave && (
+                <span
+                    id="save-view-hint"
+                    className="text-sm text-muted-foreground"
+                >
+                    Pick a quick date to save
+                </span>
+            )}
+            <Button type="button" variant="ghost" onClick={onReset}>
+                Reset
+            </Button>
+            {onSave && differs && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!canSave || saving}
+                    focusableWhenDisabled
+                    aria-describedby={canSave ? undefined : 'save-view-hint'}
+                    onClick={onSave}
+                >
+                    {saving && <Spinner data-icon="inline-start" />}
+                    Save to {viewName}
+                </Button>
+            )}
+        </div>
     );
 
     return (
@@ -254,17 +308,10 @@ export function ReservationFiltersBar({
                             className="w-auto"
                         />
                     )}
-                    {canResetFilters(
-                        filters,
-                        defaults,
-                        movementDate !== null,
-                    ) && (
-                        <Button type="button" variant="ghost" onClick={onReset}>
-                            Reset
-                        </Button>
-                    )}
+                    {open && actions}
                 </div>
             </CollapsibleContent>
+            {!open && actions && <div className="flex pt-2">{actions}</div>}
         </Collapsible>
     );
 }

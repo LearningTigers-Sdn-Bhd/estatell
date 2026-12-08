@@ -19,7 +19,7 @@ class UpdateReservationView
     ) {}
 
     /**
-     * Rename or edit a view. A built-in view gets its row now. Statuses apply to the All rule only, and Everyone to
+     * Rename a view, or save the screen to it (`ReservationViewScreen`). A built-in view gets its row now. Statuses apply to the All rule only, and Everyone to
      * Arrivals and Departures only, so other rules drop them.
      *
      * Returns null when the view is gone or the name is taken ignoring case. Nothing is written or logged then.

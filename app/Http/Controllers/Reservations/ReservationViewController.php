@@ -17,12 +17,13 @@ use App\Models\Property;
 use App\Models\ReservationView;
 use App\Services\Reservations\ReservationDirectory;
 use App\Services\Reservations\ReservationViews;
+use App\Services\Reservations\ReservationViewScreen;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 /**
- * The saved views of the reservations list: save the screen as a view, rename or edit one, move, hide, show,
+ * The saved views of the reservations list: save the screen as a new view or to one, rename, move, hide, show,
  * reset and delete. `{viewKey}` is a built-in key or a custom view id of the property. `open` is the key of the tab the
  * user is on: a change to another tab keeps that page. See
  * docs/12-reservations/18-list-views.md#phase-3-saved-views.
@@ -56,6 +57,31 @@ class ReservationViewController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name saved.', ['name' => $view->name])]);
 
         return $this->isOtherTab($request, $viewKey) ? back() : $this->toView($property, $view);
+    }
+
+    /**
+     * Save the filters, dates and sort on screen to the view. Its name, icon and rule stay. The search is not saved, so
+     * the page keeps it.
+     */
+    public function saveScreen(Request $request, Property $property, string $viewKey, ReservationDirectory $directory, ReservationViewScreen $screen, UpdateReservationView $updateView): RedirectResponse
+    {
+        $current = $this->findOrFail($property, $viewKey);
+        $filters = $directory->filters($property, $request, $current);
+        $problem = $screen->problem($property, $filters, $current);
+
+        if ($problem !== null) {
+            return $this->refused($problem);
+        }
+
+        $view = $updateView($property, $request->user(), $viewKey, $screen->values($property, $filters));
+
+        if ($view === null) {
+            return $this->refused(__('The views changed. Reload the page and try again.'));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name saved.', ['name' => $view->name])]);
+
+        return $this->toView($property, $view, $filters->search);
     }
 
     public function move(Request $request, Property $property, string $viewKey, MoveReservationView $moveView): RedirectResponse
@@ -142,11 +168,12 @@ class ReservationViewController extends Controller
         return $this->views->find($property, $viewKey) ?? abort(404);
     }
 
-    private function toView(Property $property, ReservationView $view): RedirectResponse
+    private function toView(Property $property, ReservationView $view, ?string $search = null): RedirectResponse
     {
         $key = $this->views->key($view);
+        $filter = [...($key === 'all' ? [] : ['tab' => $key]), ...($search === null ? [] : ['search' => $search])];
 
-        return to_route('reservations.index', ['property' => $property, ...($key === 'all' ? [] : ['filter' => ['tab' => $key]])]);
+        return to_route('reservations.index', ['property' => $property, ...($filter === [] ? [] : ['filter' => $filter])]);
     }
 
     private function refused(string $message): RedirectResponse

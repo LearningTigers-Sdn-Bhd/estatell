@@ -85,16 +85,6 @@ class ReservationDirectory
     ) {}
 
     /**
-     * The sort names of the list, for a view's saved sort.
-     *
-     * @return list<string>
-     */
-    public static function sortNames(): array
-    {
-        return array_keys(self::SORTS);
-    }
-
-    /**
      * The business date, or today before the property goes live. View dates count from it.
      */
     public function defaultStayFrom(Property $property): CarbonImmutable

@@ -19,6 +19,7 @@ import {
     LOCKED_FIELDS,
     ReservationList,
 } from '@/components/pms/reservations/reservation-list';
+import { canSaveDates } from '@/components/pms/reservations/quick-dates';
 import type { SortOption } from '@/components/pms/reservations/reservation-view-menu';
 import {
     exportRange,
@@ -50,6 +51,7 @@ import {
     pdf as exportPdf,
     spreadsheet as exportSpreadsheet,
 } from '@/routes/reservations/export';
+import { screen as saveView } from '@/routes/reservations/views';
 
 type Item = App.Data.Reservations.ReservationListItemData;
 
@@ -64,7 +66,6 @@ type Props = {
     /** `settings.manage`: the ⋮ menu of each tab and + New view. */
     canManageViews: boolean;
     viewIcons: EnumOption[];
-    viewRules: EnumOption[];
     /** The Status filter options of the All rule, each with its count. */
     statusOptions: App.Data.Reservations.ReservationStatusCountData[];
     /** The business date, or today before go-live. The quick dates count from it. */
@@ -139,7 +140,6 @@ export default function ReservationsIndex({
     hiddenViews,
     canManageViews,
     viewIcons: viewIconOptions,
-    viewRules,
     statusOptions,
     businessDate,
     movementDate,
@@ -165,6 +165,7 @@ export default function ReservationsIndex({
         name: ViewOverlay | null;
         view: Props['openView'];
     }>({ name: null, view: openView });
+    const [savingView, setSavingView] = useState(false);
     const shownLayout = layoutDraft ?? layout;
     const fields = useMemo(
         () =>
@@ -190,7 +191,9 @@ export default function ReservationsIndex({
                         filters: changes.reset
                             ? resetFilters(filters, openView)
                             : { ...filters, ...changes.filters },
-                        sort: changes.sort ?? sort,
+                        sort:
+                            changes.sort ??
+                            (changes.reset ? openView.sort : sort),
                         view,
                         defaults: changes.defaults ?? openView,
                     }),
@@ -268,6 +271,15 @@ export default function ReservationsIndex({
             )}
         </ReportExportMenu>
     );
+
+    const saveScreen = () =>
+        router.put(saveView.url({ viewKey: openView.key }), screen, {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setSavingView(true),
+            onSuccess: () => router.flushAll(),
+            onFinish: () => setSavingView(false),
+        });
 
     const pagination = toPaginationData(reservations.meta);
     const clearFilters = () =>
@@ -420,6 +432,9 @@ export default function ReservationsIndex({
                         onSortChange={(next) => visit({ sort: next })}
                         onViewChange={(next: ReservationView) => setView(next)}
                         onReset={() => visit({ reset: true })}
+                        onSave={canManageViews ? saveScreen : undefined}
+                        saving={savingView}
+                        viewName={openView.name}
                         onEditFields={
                             canEditLayout
                                 ? () => setLayoutDraft(layout)
@@ -500,15 +515,12 @@ export default function ReservationsIndex({
                     views={[...views, ...hiddenViews]}
                     openKey={openView.key}
                     icons={viewIconOptions}
-                    rules={viewRules}
-                    statuses={statusOptions.map((status) => ({
-                        value: status.value,
-                        label: status.label,
-                    }))}
-                    sources={sources}
-                    remarkKinds={remarkKinds}
-                    sorts={sorts}
                     screen={screen}
+                    canSaveScreen={canSaveDates(
+                        filters,
+                        businessDate,
+                        movementDate,
+                    )}
                 />
             )}
 

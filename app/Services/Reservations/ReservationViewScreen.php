@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Services\Reservations;
+
+use App\Data\Reservations\ReservationListFiltersData;
+use App\Enums\RemarkKind;
+use App\Enums\ReservationStatus;
+use App\Enums\ReservationViewRule;
+use App\Models\BookingSource;
+use App\Models\Property;
+use App\Models\ReservationView;
+use Carbon\CarbonImmutable;
+
+/**
+ * What a saved view keeps of the reservations list on screen: the rule, filters, dates and sort, never the search. The
+ * dates become relative to the business date, so only quick dates can be saved. See
+ * docs/12-reservations/18-list-views.md#phase-3-saved-views.
+ */
+class ReservationViewScreen
+{
+    /**
+     * The offset and span of each quick date of the stay filter, as in `quick-dates.ts`: From today, Today, Tomorrow,
+     * Next 7 days, Next 30 days and All dates.
+     */
+    private const array STAY_QUICK_DATES = [[0, null], [0, 1], [1, 1], [0, 7], [0, 30], [null, null]];
+
+    /**
+     * Today and Tomorrow, the quick dates of the Arrivals and Departures rules.
+     */
+    private const array DAY_QUICK_DATES = [[0, null], [1, null]];
+
+    public function __construct(private ReservationDirectory $directory) {}
+
+    /**
+     * The values a view keeps of the filters. Statuses apply to the All rule only, and Everyone to Arrivals and
+     * Departures only.
+     *
+     * @return array{rule: ReservationViewRule, statuses: list<ReservationStatus>, booking_source_id: ?int, remark_kind: ?RemarkKind, shows_everyone: bool, date_offset_days: ?int, date_span_days: ?int, sort: string}
+     */
+    public function values(Property $property, ReservationListFiltersData $filters): array
+    {
+        [$offset, $span] = $this->relativeDates($property, $filters);
+
+        return [
+            'rule' => $filters->rule,
+            'statuses' => $filters->rule === ReservationViewRule::All ? $filters->statuses : [],
+            'booking_source_id' => $filters->source,
+            'remark_kind' => $filters->remark,
+            'shows_everyone' => $filters->rule->movement() !== null && $filters->everyone,
+            'date_offset_days' => $offset,
+            'date_span_days' => $span,
+            'sort' => $filters->sort,
+        ];
+    }
+
+    /**
+     * Why the filters cannot be saved, or null. The dates must be a quick date or those the view already has, and the
+     * source one of the property's.
+     */
+    public function problem(Property $property, ReservationListFiltersData $filters, ReservationView $view): ?string
+    {
+        $isMovement = $filters->rule->movement() !== null;
+        $allowed = [
+            ...($isMovement ? self::DAY_QUICK_DATES : self::STAY_QUICK_DATES),
+            [$view->date_offset_days, $isMovement ? null : $view->date_span_days],
+        ];
+        $hasOnlyEnd = $filters->stayFrom === null && $filters->stayTo !== null;
+
+        if ($hasOnlyEnd || ! in_array($this->relativeDates($property, $filters), $allowed, true)) {
+            return __('Pick a quick date to save. Other calendar dates cannot be saved.');
+        }
+
+        if ($filters->source !== null && ! BookingSource::query()->where('property_id', $property->id)->whereKey($filters->source)->exists()) {
+            return __('The source on screen no longer exists. Pick another one first.');
+        }
+
+        return null;
+    }
+
+    /**
+     * The offset and span of the filters' dates from the business date: All dates is no offset and an open end no span.
+     * The Arrivals and Departures rules carry their one day in both ends and have no span.
+     *
+     * @return array{0: ?int, 1: ?int}
+     */
+    private function relativeDates(Property $property, ReservationListFiltersData $filters): array
+    {
+        if ($filters->stayFrom === null) {
+            return [null, null];
+        }
+
+        $from = CarbonImmutable::parse($filters->stayFrom);
+        $businessDate = CarbonImmutable::parse($this->directory->defaultStayFrom($property)->toDateString());
+        $offset = (int) $businessDate->diffInDays($from, false);
+
+        return $filters->rule->movement() !== null || $filters->stayTo === null
+            ? [$offset, null]
+            : [$offset, (int) $from->diffInDays(CarbonImmutable::parse($filters->stayTo), false) + 1];
+    }
+}

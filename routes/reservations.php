@@ -74,6 +74,7 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
             Route::post('/', 'store')->name('store');
             Route::prefix('{viewKey}')->where(['viewKey' => '[a-z_]+|[0-9]+'])->group(function () {
                 Route::put('/', 'update')->name('update');
+                Route::put('screen', 'saveScreen')->name('screen');
                 Route::post('move', 'move')->name('move');
                 Route::post('hide', 'hide')->name('hide');
                 Route::post('show', 'show')->name('show');

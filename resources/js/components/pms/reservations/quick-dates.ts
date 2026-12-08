@@ -1,6 +1,6 @@
 import type { DatePreset, DateRangePreset } from '@/lib/date-presets';
 import { shiftDate } from './reservation-query';
-import type { StayFilter } from './reservation-query';
+import type { ReservationFilters, StayFilter } from './reservation-query';
 
 /** Dates counted from the business date, as a saved view keeps them. No offset is all dates; no span is open-ended. */
 export type RelativeDates = {
@@ -49,6 +49,33 @@ export function dayPresets(businessDate: string): DatePreset[] {
         { label: 'Today', date: businessDate },
         { label: 'Tomorrow', date: shiftDate(businessDate, 1) },
     ];
+}
+
+/**
+ * True when a view can save the dates on screen: its own, or a quick date. Other calendar dates are for the visit only,
+ * because saved dates move with the business date. The server checks the same (`ReservationViewScreen`).
+ */
+export function canSaveDates(
+    filters: Pick<ReservationFilters, 'day' | 'stay'>,
+    businessDate: string,
+    movementDate: string | null,
+): boolean {
+    if (movementDate !== null) {
+        return (
+            filters.day === '' ||
+            dayPresets(businessDate).some(({ date }) => date === movementDate)
+        );
+    }
+
+    const { mode, from, to } = filters.stay;
+
+    return (
+        mode === 'default' ||
+        stayPresets(businessDate).some(
+            (preset) =>
+                preset.from === (from ?? '') && preset.to === (to ?? ''),
+        )
+    );
 }
 
 /** The stay filter of picked dates: the view's own when they match it, so the URL stays clean. */

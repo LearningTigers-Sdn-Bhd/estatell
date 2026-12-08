@@ -3,10 +3,10 @@
 namespace App\Http\Requests\Reservations;
 
 use App\Enums\ReservationViewIcon;
-use App\Models\BookingSource;
 use App\Models\Property;
 use App\Services\Reservations\ReservationDirectory;
 use App\Services\Reservations\ReservationViews;
+use App\Services\Reservations\ReservationViewScreen;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -43,8 +43,7 @@ class StoreReservationViewRequest extends FormRequest
     }
 
     /**
-     * A view's dates count from a start, so a screen with only an end date cannot be saved. The source must be one of the
-     * property's.
+     * A screen a view cannot keep is refused on Start from.
      *
      * @return list<Closure(Validator): void>
      */
@@ -52,14 +51,12 @@ class StoreReservationViewRequest extends FormRequest
     {
         return [function (Validator $validator): void {
             $property = $this->property();
-            $filters = app(ReservationDirectory::class)->filters($property, $this);
+            $directory = app(ReservationDirectory::class);
+            $open = $directory->openView($property, $this);
+            $problem = app(ReservationViewScreen::class)->problem($property, $directory->filters($property, $this, $open), $open);
 
-            if ($filters->rule->movement() === null && $filters->stayFrom === null && $filters->stayTo !== null) {
-                $validator->errors()->add('start_from', __('Pick a start date on the list first. A view cannot have only an end date.'));
-            }
-
-            if ($filters->source !== null && ! BookingSource::query()->where('property_id', $property->id)->whereKey($filters->source)->exists()) {
-                $validator->errors()->add('start_from', __('The source on screen no longer exists. Pick another one first.'));
+            if ($problem !== null) {
+                $validator->errors()->add('start_from', $problem);
             }
         }];
     }

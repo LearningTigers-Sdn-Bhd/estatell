@@ -161,24 +161,32 @@ export function hasActiveFilters(
     filters: ReservationFilters,
     defaults: ViewDefaults = NO_VIEW_DEFAULTS,
 ): boolean {
-    return filters.tab !== 'all' || canResetFilters(filters, defaults);
+    return (
+        filters.tab !== 'all' ||
+        filters.search !== '' ||
+        differsFromView(filters, defaults.sort, defaults)
+    );
 }
 
 /**
- * True when Reset would change something: search, Status, source, remarks or dates differ from the open view. The dates
- * are the day on Arrivals and Departures (`isMovement`) and the stay dates on the other views.
+ * True when the screen has something a view can save: Status, source, remarks, dates, the sort, or To do or Everyone
+ * differs from the open view. The dates are the day on Arrivals and Departures (`isMovement`) and the stay dates on the
+ * other views. Search is never saved.
  */
-export function canResetFilters(
+export function differsFromView(
     filters: ReservationFilters,
+    sort: string,
     defaults: ViewDefaults = NO_VIEW_DEFAULTS,
     isMovement = false,
 ): boolean {
     return (
-        filters.search !== '' ||
         !sameStatuses(filters.statuses, defaults.statuses) ||
         filters.source !== defaults.source ||
         filters.remark !== defaults.remark ||
-        (isMovement ? filters.day !== '' : filters.stay.mode !== 'default')
+        sort !== defaults.sort ||
+        (isMovement
+            ? filters.day !== '' || filters.movement !== defaults.movement
+            : filters.stay.mode !== 'default')
     );
 }
 
@@ -200,7 +208,7 @@ export function activeFilterCount(
     ].filter(Boolean).length;
 }
 
-/** The state after Reset: search, Status, source, remarks and dates return to the open view's. The view and its To do or Everyone mode stay. */
+/** The filters after Reset: the open view as saved, with no search. */
 export function resetFilters(
     filters: ReservationFilters,
     defaults: ViewDefaults = NO_VIEW_DEFAULTS,
@@ -211,7 +219,7 @@ export function resetFilters(
         statuses: defaults.statuses,
         source: defaults.source,
         remark: defaults.remark,
-        movement: filters.movement,
+        movement: defaults.movement,
         day: '',
         stay: { mode: 'default', from: null, to: null },
     };

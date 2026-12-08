@@ -6,7 +6,6 @@ import {
     MoreVertical,
     Pencil,
     RotateCcw,
-    SlidersHorizontal,
     Trash2,
 } from 'lucide-react';
 import type { EnumOption } from '@/components/pms/enum-select';
@@ -31,18 +30,16 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import { destroy, hide, move, reset, show } from '@/routes/reservations/views';
-import type { SortOption } from './reservation-view-menu';
-import { ViewEditSheet } from './view-edit-sheet';
 import { viewIcons } from './view-icons';
 import { ViewNameDialog } from './view-name-dialog';
 import type { ListScreen } from './view-name-dialog';
 
 type View = App.Data.Reservations.ReservationViewData;
 
-export type ViewOverlay = 'new' | 'rename' | 'edit' | 'reset' | 'delete';
+export type ViewOverlay = 'new' | 'rename' | 'reset' | 'delete';
 
 /**
- * The ⋮ menu inside a view's tab, for staff with `settings.manage`. It changes its own view, open or not: Rename, Edit,
+ * The ⋮ menu inside a view's tab, for staff with `settings.manage`. It changes its own view, open or not: Rename,
  * Move left, Move right, Hide, then Reset to default (a changed built-in view) or Delete (a custom one). Hidden views
  * are listed at the end to show again. See docs/12-reservations/18-list-views.md#phase-3-saved-views.
  */
@@ -87,10 +84,6 @@ export function ViewTabMenu({
                 <DropdownMenuItem onClick={() => onOverlay('rename')}>
                     <Pencil />
                     Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onOverlay('edit')}>
-                    <SlidersHorizontal />
-                    Edit
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -180,13 +173,10 @@ type OverlaysProps = {
     views: View[];
     openKey: string;
     icons: EnumOption[];
-    rules: EnumOption[];
-    statuses: EnumOption[];
-    sources: App.Data.Reservations.BookingSourceOptionData[];
-    remarkKinds: EnumOption[];
-    sorts: SortOption[];
     /** The list's `filter[...]` and `sort` on screen, for a new view from This screen. */
     screen: ListScreen;
+    /** False when the dates on screen are no quick date, so a new view cannot start from This screen. */
+    canSaveScreen: boolean;
 };
 
 /** The overlays of the view menus and **+ New view**, one at a time. */
@@ -197,12 +187,8 @@ export function SavedViewOverlays({
     views,
     openKey,
     icons,
-    rules,
-    statuses,
-    sources,
-    remarkKinds,
-    sorts,
     screen,
+    canSaveScreen,
 }: OverlaysProps) {
     const close = (open: boolean) => !open && onClose();
 
@@ -216,6 +202,7 @@ export function SavedViewOverlays({
                 openKey={openKey}
                 icons={icons}
                 screen={screen}
+                canSaveScreen={canSaveScreen}
             />
             <ViewNameDialog
                 open={overlay === 'rename'}
@@ -225,18 +212,7 @@ export function SavedViewOverlays({
                 openKey={openKey}
                 icons={icons}
                 screen={screen}
-            />
-            <ViewEditSheet
-                open={overlay === 'edit'}
-                onOpenChange={close}
-                view={view}
-                openKey={openKey}
-                icons={icons}
-                rules={rules}
-                statuses={statuses}
-                sources={sources}
-                remarkKinds={remarkKinds}
-                sorts={sorts}
+                canSaveScreen={canSaveScreen}
             />
             <ViewConfirm
                 open={overlay === 'reset'}
