@@ -24,7 +24,7 @@ use App\Actions\Rooms\CreateRoomType;
 use App\Actions\Rooms\GenerateBeds;
 use App\Actions\Rooms\GenerateRooms;
 use App\Actions\Staff\AssignOwnerRole;
-use App\Actions\Staff\AssignStaffRole;
+use App\Actions\Staff\CreateStaffWithTemporaryPassword;
 use App\Actions\Transportation\SaveTransportRoute;
 use App\Data\Catalogues\TaxInputData;
 use App\Data\Packages\PackageBookingData;
@@ -64,6 +64,7 @@ use App\Models\TransportRoute;
 use App\Models\UnitNight;
 use App\Models\User;
 use App\Services\Rates\RateQuote;
+use App\Services\Staff\TemporaryPasswordGenerator;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -87,8 +88,8 @@ use RuntimeException;
  * - Terms: cancellation 50% from 9 days before arrival and 100% after (low season), no-show 100%; card 2.5%, online 3%.
  * - Outside production only: ten package bookings checked against the sheets (and two the sheets refuse).
  *
- * Run: `php artisan db:seed --class=SukauGreenviewSeeder` with `SUKAU_OWNER_PASSWORD` and `SUKAU_MANAGER_PASSWORD` in
- * `.env` (where the config is cached, run `php artisan config:cache` after adding them). It creates Sukau's Owner (Ree) and Manager logins; the passwords never enter the repo. A second
+ * Run: `php artisan db:seed --class=SukauGreenviewSeeder` (production: `--force`). It creates Sukau's Owner (Ree) and
+ * Manager logins with generated temp passwords, printed once and changed at first sign-in. A second
  * run reuses what exists, updates the itineraries and books nothing more. Sukau has its own group, so the Demo group's
  * staff get no access. Room counts, activity seats, meal values and drive times are placeholders until Sukau confirms
  * them. See docs/estatell/sukau/2026-12-07-sukau-greenview-estatell-setup-plan.md (outside the repo).
@@ -114,12 +115,11 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
     private const string DORM = 'Dormitory';
 
     /**
-     * Sukau's own logins: name, email, role, and the config key of its password (`SUKAU_OWNER_PASSWORD`, `SUKAU_MANAGER_PASSWORD`; never in the repo).
+     * Sukau's own logins: the Owner, then the Manager (name, email).
      */
-    private const array STAFF = [
-        ['Ree', 'ree@sukaugreenviewtravel.com', DefaultRoleEnum::Owner, 'seeding.sukau_owner_password'],
-        ['Sukau Greenview Travel', 'sukau_greenviewtravel@yahoo.com', DefaultRoleEnum::Manager, 'seeding.sukau_manager_password'],
-    ];
+    private const array OWNER = ['Ree', 'ree@sukaugreenviewtravel.com'];
+
+    private const array MANAGER = ['Sukau Greenview Travel', 'sukau_greenviewtravel@yahoo.com'];
 
     /** Order of the price lists below. */
     private const array ORDER = ['Deluxe Family Room', 'Deluxe King', 'Deluxe Twin/Double', 'Standard Room', self::DORM];
@@ -194,7 +194,7 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
     public function run(): void
     {
         $property = $this->property();
-        $owner = User::query()->where('email', self::STAFF[0][1])->firstOrFail();
+        $owner = User::query()->where('email', self::OWNER[1])->firstOrFail();
         setPermissionsTeamId($property->id);
 
         foreach ([BedRoomTypes::class, Facilities::class] as $feature) {
@@ -273,46 +273,41 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
     protected function openToGroupStaff(Property $property, User $owner): void {}
 
     /**
-     * Sukau's two logins in place of the demo's four, their passwords from `SUKAU_OWNER_PASSWORD` and
-     * `SUKAU_MANAGER_PASSWORD` (config/seeding.php).
+     * Sukau's two logins in place of the demo's four, each with a generated temp password that works for
+     * CreateStaffWithTemporaryPassword::VALID_DAYS days and must be changed at first sign-in, the way staff added in the
+     * app start. The temp passwords are printed once; the Owner also sees the Manager's on the Staff page.
      *
-     * @param  list<string>  $names  Unused: the names are in STAFF.
+     * @param  list<string>  $names  Unused: the names are in OWNER and MANAGER.
      */
     protected function createStaff(Property $property, string $slug, array $names): User
     {
-        [$owner, $manager] = array_map(fn (array $staff): User => $this->login($property, ...$staff), self::STAFF);
-        app(AssignOwnerRole::class)($property, $owner);
-        $role = Role::query()->where('property_id', $property->id)->where('default_role', DefaultRoleEnum::Manager)->firstOrFail();
+        foreach ([self::OWNER[1], self::MANAGER[1]] as $email) {
+            if (User::query()->where('email', $email)->exists()) {
+                throw new RuntimeException("{$email} already has an Estatell account.");
+            }
+        }
 
-        if (! app(AssignStaffRole::class)($owner, $property, $manager, $role)) {
-            throw new RuntimeException("Could not make {$manager->email} a Manager at ".self::LODGE.'.');
+        [$name, $email] = self::OWNER;
+        $password = app(TemporaryPasswordGenerator::class)->generate();
+        $owner = new User(['name' => $name, 'email' => $email, 'password' => $password]);
+        $owner->forceFill([
+            'property_id' => $property->id,
+            'email_verified_at' => now(),
+            'temporary_password' => $password,
+            'temporary_password_expires_at' => now()->addDays(CreateStaffWithTemporaryPassword::VALID_DAYS),
+            'must_change_password' => true,
+        ])->save();
+        $owner->memberships()->create(['property_id' => $property->id]);
+        app(AssignOwnerRole::class)($property, $owner);
+
+        $role = Role::query()->where('property_id', $property->id)->where('default_role', DefaultRoleEnum::Manager)->firstOrFail();
+        $manager = app(CreateStaffWithTemporaryPassword::class)($property, $owner, self::MANAGER[0], self::MANAGER[1], $role);
+
+        foreach ([$owner, $manager] as $user) {
+            $this->command?->warn("{$user->email}: temp password {$user->temporary_password} (change at first sign-in, valid ".CreateStaffWithTemporaryPassword::VALID_DAYS.' days)');
         }
 
         return $owner;
-    }
-
-    /**
-     * One login, its password from config/seeding.php.
-     */
-    private function login(Property $property, string $name, string $email, DefaultRoleEnum $role, string $key): User
-    {
-        $password = config($key);
-
-        if (! is_string($password) || strlen($password) < 8) {
-            throw new RuntimeException('Set SUKAU_OWNER_PASSWORD and SUKAU_MANAGER_PASSWORD (at least 8 characters each) before seeding Sukau Greenview.');
-        }
-
-        if (User::query()->where('email', $email)->exists()) {
-            throw new RuntimeException("{$email} already has an Estatell account.");
-        }
-
-        $user = new User(['name' => $name, 'email' => $email, 'password' => $password]);
-        $user->property_id = $property->id;
-        $user->email_verified_at = now();
-        $user->save();
-        $user->memberships()->create(['property_id' => $property->id]);
-
-        return $user;
     }
 
     private function dormitory(Property $property, User $owner): RoomType
