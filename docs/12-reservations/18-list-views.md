@@ -96,11 +96,11 @@ Built. The two sources did differ: the list's total was the booked room nights a
 ## Phase 2: fields and export
 
 - `ReportKey::Reservations`: one row per reservation, category Front desk, 366 days, Portrait. Its columns are the fields of the list: reference, booker, stay, units, rooms, source, status, total, paid, balance, then hidden ones such as market segment, sales person, company, meal plan and the four remarks.
-- **Fields…** opens `ReportLayoutSheet`. List view shows the visible columns in order. Cards show only card fields (source, rooms, balance, meal plan, remarks); the others are `lockedKeys` in the sheet.
+- **Fields…** opens `ReportLayoutSheet`. List view shows the visible columns in order. Cards show only card fields (source, rooms, balance, company, meal plan, remarks); the others are `lockedKeys` in the sheet.
 - `ReportExportMenu` sends the tab, filters, sort and selected rows, never row data. The report class reuses the `ReservationDirectory` query.
 - Kitchen extra: the In-house report gains Meal plan and Dietary remarks (hidden by default).
 - Built: `ReportKey::Reservations` and `ReservationsReport`. `ReservationDirectory::filters()` reads the tab, filters and sort of the URL once into `ReservationListFiltersData`; the list page and the report run the same query with it. The report's date range replaces the stay filter. It keeps the list's sort, so the page and exports do not sort it again (`hasFixedOrder`). It is not in the Reports menu, and its export routes are off until the Export menu is built. Billed is a hidden field too, as in the other reports.
-- Built: **Fields…** in the View menu and the fields in List view and on cards. One property layout for both views (user, 2026-12-08): List view shows the visible fields in order; cards follow only Source, Rooms, Balance, Meal plan and the remarks, and keep the rest of their design. Reference is locked on, like Name on the Guests list. Dietary remarks is visible by default, so cards keep their dietary line. The sheet has no orientation or Preview PDF until the Export menu.
+- Built: **Fields…** in the View menu and the fields in List view and on cards. One property layout for both views (user, 2026-12-08): List view shows the visible fields in order; cards follow only Source, Rooms, Balance, Company, Meal plan and the remarks, and keep the rest of their design. Company was added as a card field after the first build (user, 2026-12-08). Reference is locked on, like Name on the Guests list. Dietary remarks is visible by default, so cards keep their dietary line. The sheet has no orientation or Preview PDF until the Export menu.
 
 ## Phase 3: saved views
 

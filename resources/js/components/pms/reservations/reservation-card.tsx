@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
 import {
     Baby,
+    Building2,
     BedDouble,
     Ellipsis,
     Package,
@@ -49,7 +50,7 @@ type Item = App.Data.Reservations.ReservationListItemData;
  * occupancy, what was booked (room types, the package, the channel reference) as one-line rows, the dietary remark when
  * there is one, and the money strip (Room total, Paid, Balance).
  * The title is a stretched link that opens the reservation. `fields` holds the visible layout fields: the room box, the
- * source badge, the Balance cell, the meal plan and each remark follow them. The Dietary line shows on
+ * source badge, the Balance cell, the company, the meal plan and each remark follow them. The Dietary line shows on
  * the Diet tab (`withDietary`) even when hidden.
  */
 export function ReservationCard({
@@ -67,6 +68,12 @@ export function ReservationCard({
         icon: LucideIcon;
         text: string | null;
     }[] = [
+        {
+            key: 'company',
+            label: 'Company',
+            icon: Building2,
+            text: reservation.company,
+        },
         {
             key: 'meal_plan',
             label: 'Meal plan',

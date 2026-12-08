@@ -382,7 +382,7 @@ export default function ReservationsIndex({
                     description={
                         view === 'list'
                             ? 'Choose the fields, in the order List view shows them, and how each aligns. Reference always shows. The list behind this panel shows your changes.'
-                            : 'Cards show only Source, Rooms, Balance, Meal plan and the remarks. The order and the other fields are for List view. The cards behind this panel show your changes.'
+                            : 'Cards show only Source, Rooms, Balance, Company, Meal plan and the remarks. The order and the other fields are for List view. The cards behind this panel show your changes.'
                     }
                 />
             )}
