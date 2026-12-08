@@ -5,6 +5,13 @@ import { DatePicker } from '@/components/pms/date-picker';
 import { DateText } from '@/components/pms/date-text';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyText } from '@/components/pms/money-text';
+import { MultiSelectWithAll } from '@/components/pms/multi-select-with-all';
+import {
+    datesUnits,
+    mainDatesUnits,
+    sameStay,
+    shortList,
+} from '@/components/pms/reservations/change-dates-units';
 import { useUnitPreview } from '@/components/pms/reservations/use-unit-preview';
 import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
@@ -17,16 +24,25 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    dates as groupDates,
+    datesPreview as groupDatesPreview,
+} from '@/routes/reservations';
 import { dates, datesPreview } from '@/routes/reservations/units';
 
 type Unit = App.Data.Reservations.ReservationUnitData;
+type UnitOption = App.Data.Reservations.ReservationUnitOptionData;
 type Preview = App.Data.Reservations.UnitDatesPreviewData;
+type GroupPreview = App.Data.Reservations.GroupDatesPreviewData;
 
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     reservationId: number;
-    unit: Unit;
+    /** The unit whose menu opened the form. Not given from the group button. */
+    unit?: Unit;
+    /** Every unit of the reservation. With two or more that can change together, the form has a Units field. */
+    units?: UnitOption[];
     canWaiveFees: boolean;
     canOverrideRestrictions: boolean;
     /** Opens Check in. Given when the user may check in: an arrival moved to yesterday then saves and goes on to it. */
@@ -46,32 +62,78 @@ function ChangeDatesForm({
     onOpenChange,
     reservationId,
     unit,
+    units = [],
     canWaiveFees,
     canOverrideRestrictions,
     onCheckIn,
     currency,
 }: Props) {
-    const key = { reservation: reservationId, unit: unit.id };
-    const inHouse = unit.status.value === 'checked_in';
+    const choices = datesUnits(units);
+    // An in-house unit changes alone, and so does the only unit of a reservation.
+    const pickable =
+        unit === undefined ||
+        (choices.length > 1 && choices.some((one) => one.id === unit.id));
+    const start = unit === undefined ? mainDatesUnits(choices) : [unit];
+    const inHouse = unit?.status.value === 'checked_in';
     const form = useForm({
-        arrival_date: unit.arrival,
-        departure_date: unit.departure,
+        unit_ids: start.map((one) => one.id),
+        arrival_date: start[0]?.arrival ?? '',
+        departure_date: start[0]?.departure ?? '',
         do_not_charge: false,
         reason: '',
         restriction_override_reason: '',
         expected_fee: '',
     });
     const { data, errors } = form;
-    const complete = data.arrival_date !== '' && data.departure_date !== '';
-    const { preview, reload } = useUnitPreview<Preview>(
+    const unitIds = data.unit_ids;
+    const picked: { id: number; arrival: string; departure: string }[] =
+        pickable ? choices.filter((one) => unitIds.includes(one.id)) : start;
+    const together = picked.length > 1;
+    const complete =
+        picked.length > 0 &&
+        data.arrival_date !== '' &&
+        data.departure_date !== '';
+    const key = { reservation: reservationId, unit: picked[0]?.id ?? 0 };
+    const { preview: unitPreview, reload } = useUnitPreview<Preview>(
         datesPreview.url(key),
-        open && complete,
+        open && complete && !together,
         {
             arrival_date: data.arrival_date,
             departure_date: data.departure_date,
         },
         300,
     );
+
+    const { preview: groupAnswer } = useUnitPreview<GroupPreview>(
+        groupDatesPreview.url({ reservation: reservationId }),
+        open && complete && together,
+        {
+            unit_ids: unitIds,
+            arrival_date: data.arrival_date,
+            departure_date: data.departure_date,
+        },
+        300,
+    );
+    // One unit has its own preview, with the fee and the earlier arrival. Both have the totals.
+    const preview = together || !complete ? null : unitPreview;
+    const groupPreview =
+        together &&
+        complete &&
+        groupAnswer !== null &&
+        (groupAnswer.error !== null ||
+            (groupAnswer.lines.length === picked.length &&
+                groupAnswer.lines.every((line) =>
+                    unitIds.includes(line.unitId),
+                )))
+            ? groupAnswer
+            : null;
+    const shown = groupPreview ?? preview;
+    const lines = groupPreview?.lines ?? [];
+    const refused = lines.filter((line) => line.error !== null);
+    const sameError =
+        refused.length === lines.length &&
+        refused.every((line) => line.error === refused[0].error);
+    const needRoom = lines.filter((line) => line.needsRoom);
 
     useEffect(() => {
         if (errors.expected_fee) {
@@ -81,58 +143,117 @@ function ChangeDatesForm({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [errors.expected_fee]);
 
-    const unchanged =
-        data.arrival_date === unit.arrival &&
-        data.departure_date === unit.departure;
+    const unchanged = picked.every((one) =>
+        sameStay(one, {
+            arrival: data.arrival_date,
+            departure: data.departure_date,
+        }),
+    );
+    const mixedDates = picked.some((one) => !sameStay(one, picked[0]));
     const hasFee = preview?.fee != null && Number(preview.fee) > 0;
     const showWaive = canWaiveFees && preview?.isEarlyDeparture && hasFee;
     const ready =
-        complete && !unchanged && preview !== null && preview.error === null;
+        complete &&
+        !unchanged &&
+        shown !== null &&
+        shown.error === null &&
+        refused.length === 0;
     const thenCheckIn =
-        onCheckIn !== undefined && preview?.arrivedEarlier === true;
+        onCheckIn !== undefined &&
+        picked[0]?.id === unit?.id &&
+        preview?.arrivedEarlier === true;
 
     const submit = () => {
         form.transform((values) => ({
             ...values,
             do_not_charge: Boolean(showWaive) && values.do_not_charge,
-            restriction_override_reason: preview?.restricted
+            restriction_override_reason: shown?.restricted
                 ? values.restriction_override_reason
                 : '',
             expected_fee: preview?.isEarlyDeparture ? (preview.fee ?? '') : '',
         }));
-        form.put(dates.url(key), {
+        const url = together
+            ? groupDates.url({ reservation: reservationId })
+            : dates.url(key);
+        form.put(url, {
             preserveScroll: true,
             except: KEEP_OPTIONS,
             onSuccess: () => {
                 onOpenChange(false);
 
                 if (thenCheckIn) {
-                    onCheckIn();
+                    onCheckIn?.();
                 }
             },
         });
     };
 
-    const difference = Number(preview?.difference ?? 0);
+    const difference = Number(shown?.difference ?? 0);
 
     return (
         <FormOverlay
             variant="dialog"
             open={open}
             onOpenChange={onOpenChange}
-            title={`Change dates · ${unit.roomType}`}
-            description={unit.primaryGuest ?? 'No primary guest'}
+            title={
+                pickable ? 'Change dates' : `Change dates · ${unit?.roomType}`
+            }
+            description={
+                pickable
+                    ? 'The picked units get the same arrival and departure.'
+                    : (unit?.primaryGuest ?? 'No primary guest')
+            }
             errors={errors}
             onSubmit={submit}
-            submitLabel={thenCheckIn ? 'Save and check in' : 'Save dates'}
+            submitLabel={
+                thenCheckIn
+                    ? 'Save and check in'
+                    : together
+                      ? `Save dates · ${picked.length} units`
+                      : 'Save dates'
+            }
             processing={form.processing}
             submitDisabled={!ready}
         >
+            {pickable && (
+                <Field data-invalid={!!errors.unit_ids}>
+                    <FieldLabel htmlFor="dates-unit_ids">Units</FieldLabel>
+                    <MultiSelectWithAll
+                        id="dates-unit_ids"
+                        name="unit_ids"
+                        choices={choices.map((one) => ({
+                            id: one.id,
+                            label: one.label,
+                        }))}
+                        allLabel="All units"
+                        placeholder="Choose the units, e.g. F1, F2"
+                        emptyLabel="No matching units."
+                        value={unitIds}
+                        onValueChange={(value) =>
+                            form.setData('unit_ids', value)
+                        }
+                        invalid={!!errors.unit_ids}
+                    />
+                    {units.some((one) => one.status.value === 'checked_in') && (
+                        <FieldDescription>
+                            Checked-in units are not listed. Change each one
+                            from its own menu.
+                        </FieldDescription>
+                    )}
+                    {mixedDates && (
+                        <p className="text-sm text-warning-text">
+                            These units have different dates now. All of them
+                            get the dates below.
+                        </p>
+                    )}
+                    <FieldError>{errors.unit_ids}</FieldError>
+                </Field>
+            )}
             <Field data-invalid={!!errors.arrival_date}>
                 <FieldLabel htmlFor="dates-arrival_date">Arrival</FieldLabel>
                 {inHouse ? (
                     <p className="flex items-center gap-2 text-sm">
-                        <DateText date={unit.arrival} />
+                        <DateText date={data.arrival_date} />
                         <span className="flex items-center gap-1 text-muted-foreground">
                             <Lock aria-hidden className="size-3.5" />
                             Locked once the guest is in the house
@@ -176,24 +297,48 @@ function ChangeDatesForm({
                     onChange={(value) => form.setData('departure_date', value)}
                     aria-invalid={!!errors.departure_date}
                 />
-                {preview !== null && preview.error === null && (
+                {shown !== null && shown.error === null && (
                     <FieldDescription>
-                        {preview.nights}{' '}
-                        {preview.nights === 1 ? 'night' : 'nights'}
+                        {shown.nights} {shown.nights === 1 ? 'night' : 'nights'}
                     </FieldDescription>
                 )}
                 <FieldError>{errors.departure_date}</FieldError>
             </Field>
-            {preview?.error != null && (
-                <p className="text-sm text-destructive">{preview.error}</p>
+            {shown?.error != null && (
+                <p className="text-sm text-destructive">{shown.error}</p>
             )}
-            {preview !== null && preview.error === null && !unchanged && (
+            {refused.length > 0 &&
+                (sameError ? (
+                    <p className="text-sm text-destructive">
+                        {refused[0].error}
+                    </p>
+                ) : (
+                    <ul className="flex flex-col gap-1 text-sm text-destructive">
+                        {refused.slice(0, 3).map((line) => (
+                            <li key={line.unitId}>
+                                {line.label}: {line.error}
+                            </li>
+                        ))}
+                        {refused.length > 3 && (
+                            <li>+{refused.length - 3} more</li>
+                        )}
+                    </ul>
+                ))}
+            {needRoom.length > 0 && (
+                <p className="text-sm text-warning-text">
+                    {needRoom.length === 1
+                        ? '1 unit needs another room: '
+                        : `${needRoom.length} units need another room: `}
+                    {shortList(needRoom.map((line) => line.label))}
+                </p>
+            )}
+            {shown !== null && shown.newTotal !== null && !unchanged && (
                 <dl className="flex flex-col gap-1 rounded-lg border p-3 text-sm">
                     <div className="flex justify-between gap-4">
                         <dt className="text-muted-foreground">Was</dt>
                         <dd>
                             <MoneyText
-                                amount={preview.previousTotal ?? '0'}
+                                amount={shown.previousTotal ?? '0'}
                                 currency={currency}
                             />
                         </dd>
@@ -202,7 +347,7 @@ function ChangeDatesForm({
                         <dt className="text-muted-foreground">Now</dt>
                         <dd>
                             <MoneyText
-                                amount={preview.newTotal ?? '0'}
+                                amount={shown.newTotal}
                                 currency={currency}
                             />
                         </dd>
@@ -218,7 +363,7 @@ function ChangeDatesForm({
                             />
                         </dd>
                     </div>
-                    {preview.arrivedEarlier && (
+                    {preview?.arrivedEarlier && (
                         <p className="text-muted-foreground">
                             The nights before the booked arrival keep the booked
                             price.
@@ -295,7 +440,7 @@ function ChangeDatesForm({
                     </Field>
                 </>
             )}
-            {preview?.restricted &&
+            {shown?.restricted &&
                 (canOverrideRestrictions ? (
                     <Field data-invalid={!!errors.restriction_override_reason}>
                         <FieldLabel htmlFor="dates-restriction_override_reason">
@@ -335,6 +480,10 @@ function ChangeDatesForm({
 /**
  * Change dates, Extend stay and Early departure in one form. The price difference and the early departure fee come
  * from the server as the dates change. An in-house unit can change only its departure.
+ *
+ * In a group the form has a Units field, so staff can go from one unit to several without closing it: a unit's menu
+ * picks that unit, and the group button picks the units on the group's main dates. One picked unit saves as before,
+ * several save together, all or nothing. See docs/18-front-desk/01-check-in-and-check-out.md#change-the-dates-of-a-group.
  */
 export function ChangeDatesDialog(props: Props) {
     return <ChangeDatesForm key={useFreshOnOpen(props.open)} {...props} />;

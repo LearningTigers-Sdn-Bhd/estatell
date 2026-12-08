@@ -51,6 +51,8 @@ const ICONS: Record<App.Enums.UnitAction, LucideIcon> = {
 type DialogProps = {
     reservationId: number;
     unit: Unit;
+    /** Every unit of the reservation, so Change dates can take in the others. */
+    units?: App.Data.Reservations.ReservationUnitOptionData[];
     canWaiveFees: boolean;
     canOverrideRestrictions: boolean;
     paymentOptions?: App.Data.Payments.PaymentFormOptionsData;
@@ -65,6 +67,7 @@ type DialogProps = {
 export function UnitActionDialogs({
     reservationId,
     unit,
+    units,
     canWaiveFees,
     canOverrideRestrictions,
     paymentOptions,
@@ -159,6 +162,7 @@ export function UnitActionDialogs({
             />
             <ChangeDatesDialog
                 {...common}
+                units={units}
                 open={action === 'change-dates'}
                 canWaiveFees={canWaiveFees}
                 canOverrideRestrictions={canOverrideRestrictions}

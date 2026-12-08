@@ -497,7 +497,29 @@ One Dialog cancels several units, so a group is not cancelled one Dialog at a ti
 
 ### Change the dates of a group
 
-`ChangeGroupDates` (`app/Actions/FrontDesk/`) gives the picked units of a reservation the same arrival and departure. Changing one unit alone still uses `ChangeUnitDates`. The action, its preview and its routes are built; the form comes next.
+`ChangeGroupDates` (`app/Actions/FrontDesk/`) gives the picked units of a reservation the same arrival and departure. Changing one unit alone still uses `ChangeUnitDates`. One Dialog (`ChangeDatesDialog`) does both.
+
+```
+┌ Change dates ───────────────────────────────────┐
+│ Units      [ All units (30)                   ] │
+│ Arrival    [ 22 Dec 2026 ]                      │
+│ Departure  [ 24 Dec 2026 ]  2 nights            │
+│ 2 units need another room: Twin · B3, Twin · B7 │
+│ Was / Now / Difference                          │
+│              [Cancel] [Save dates · 30 units]   │
+└─────────────────────────────────────────────────┘
+```
+
+| Opened from                                                  | Units field                                                                     |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| **Change dates** on the Units tab, All view                  | The units on the dates most units share, with those dates filled in             |
+| The ⋯ menu of a Confirmed unit in a group                    | That unit. Staff can pick more units or **All units**, and the typed dates stay |
+| An in-house unit, or the only unit that can change its dates | No field. The form is for that unit alone, with its fee and its locked arrival  |
+
+- **One unit picked** uses the routes of one unit, so **Save and check in** still works for the unit whose menu opened the form. **Two or more** use the group routes.
+- Only Confirmed overnight units are listed (`datesUnits()` in `change-dates-units.ts`). When a unit is in house, a line says to change it from its own menu.
+- When the picked units have different dates now, a warning says that all of them get the dates in the form.
+- The Dialog names at most three units that cannot move or need another room, then "+N more". When every unit has the same problem, it shows once.
 
 | Rule                 | Detail                                                                                                                                                                              |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -214,6 +214,7 @@ export function UnitsList({
 export function UnitsTab({
     reservationId,
     unit,
+    units,
     viewToggle,
     summaryToggle,
     showStatus = true,
@@ -231,6 +232,8 @@ export function UnitsTab({
 }: {
     reservationId: number;
     unit: Unit | null;
+    /** Every unit of the reservation, for Change dates. */
+    units: UnitOption[];
     viewToggle?: ReactNode;
     summaryToggle?: ReactNode;
     showStatus?: boolean;
@@ -285,6 +288,7 @@ export function UnitsTab({
                     <UnitActionsMenu
                         reservationId={reservationId}
                         unit={unit}
+                        units={units}
                         canWaiveFees={canWaiveFees}
                         canOverrideRestrictions={canOverrideRestrictions}
                         paymentOptions={paymentOptions}

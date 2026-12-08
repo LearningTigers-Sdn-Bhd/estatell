@@ -16,7 +16,9 @@ export function useUnitPreview<T>(
     delay = 0,
 ): { preview: T | null; errors: Record<string, string>; reload: () => void } {
     const http = useHttp<Record<string, string | number[]>, T>('post', url, {});
-    const [preview, setPreview] = useState<T | null>(null);
+    const [preview, setPreview] = useState<{ url: string; answer: T } | null>(
+        null,
+    );
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [attempt, setAttempt] = useState(0);
     const key = JSON.stringify(body);
@@ -39,7 +41,7 @@ export function useUnitPreview<T>(
                     }
 
                     setErrors({});
-                    setPreview(answer);
+                    setPreview({ url, answer });
                 })
                 .catch(() => current && setPreview(null));
         }, delay);
@@ -53,7 +55,8 @@ export function useUnitPreview<T>(
     }, [active, url, key, attempt, delay]);
 
     return {
-        preview,
+        // An answer for another url, for example another unit, is never shown.
+        preview: preview?.url === url ? preview.answer : null,
         errors,
         reload: () => setAttempt((count) => count + 1),
     };
