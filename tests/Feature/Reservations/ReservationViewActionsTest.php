@@ -8,8 +8,11 @@ use App\Enums\ReservationViewIcon;
 use App\Enums\ReservationViewRule;
 use App\Models\BookingSource;
 use App\Models\BusinessDate;
+use App\Models\Company;
+use App\Models\MarketSegment;
 use App\Models\Property;
 use App\Models\PropertySetting;
+use App\Models\Reservation;
 use App\Models\ReservationView;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -268,6 +271,38 @@ test('resetting a changed built-in view restores its values and keeps its place'
         ->and($diet->statuses->pluck('status')->all())->toEqualCanonicalizing([ReservationStatus::Confirmed, ReservationStatus::InHouse, ReservationStatus::Completed])
         ->and(Activity::query()->where('event', 'reservation_view.reset')->count())->toBe(1);
 });
+
+test('a view keeps its companies, sales people and segments, a copy takes them, and a reset removes them', function () {
+    $company = Company::factory()->create(['property_id' => $this->property->id]);
+    $segment = MarketSegment::factory()->create(['property_id' => $this->property->id]);
+    Reservation::factory()->create(['property_id' => $this->property->id, 'company_id' => $company->id, 'market_segment_id' => $segment->id, 'sales_person_id' => $this->owner->id]);
+    $picks = fn (ReservationView $view): array => [$view->companies()->allRelatedIds()->all(), $view->salesPeople()->allRelatedIds()->all(), $view->marketSegments()->allRelatedIds()->all()];
+    $saved = [[$company->id], [$this->owner->id], [$segment->id]];
+
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'screen', ['viewKey' => 'all']), [
+        'filter' => ['company' => (string) $company->id, 'sales_person' => (string) $this->owner->id, 'segment' => (string) $segment->id],
+    ]);
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), ['name' => 'Copy', 'icon' => 'star', 'filter' => ['tab' => 'all']])->assertSessionHasNoErrors();
+
+    $all = ReservationView::query()->where('builtin_key', 'all')->sole();
+    expect($picks($all))->toBe($saved)
+        ->and($picks(ReservationView::query()->where('name', 'Copy')->sole()))->toBe($saved);
+
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'reset', ['viewKey' => 'all']));
+
+    expect($picks($all))->toBe([[], [], []]);
+});
+
+test('a view refuses a company, sales person or segment of another property', function (string $filter, Closure $foreign) {
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'screen', ['viewKey' => 'all']), ['filter' => [$filter => (string) $foreign()->id]])
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'A company, sales person or segment on screen is no longer in use. Pick them again first.']);
+
+    expect(ReservationView::query()->count())->toBe(0);
+})->with([
+    'company' => ['company', fn () => Company::factory()->create()],
+    'sales person' => ['sales_person', fn () => User::factory()->create()],
+    'segment' => ['segment', fn () => MarketSegment::factory()->create()],
+]);
 
 test('a source alone makes a built-in view changed, and a reset removes it', function () {
     $phone = BookingSource::factory()->create(['property_id' => $this->property->id]);

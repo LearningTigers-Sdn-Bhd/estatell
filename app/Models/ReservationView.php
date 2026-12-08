@@ -90,6 +90,36 @@ class ReservationView extends Model
     }
 
     /**
+     * The companies the view keeps. None keeps every reservation.
+     *
+     * @return BelongsToMany<Company, $this>
+     */
+    public function companies(): BelongsToMany
+    {
+        return $this->belongsToMany(Company::class, 'reservation_view_companies');
+    }
+
+    /**
+     * The sales people the view keeps. None keeps every reservation.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function salesPeople(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'reservation_view_sales_people', relatedPivotKey: 'sales_person_id');
+    }
+
+    /**
+     * The market segments the view keeps, deleted ones included. None keeps every reservation.
+     *
+     * @return BelongsToMany<MarketSegment, $this>
+     */
+    public function marketSegments(): BelongsToMany
+    {
+        return $this->belongsToMany(MarketSegment::class, 'reservation_view_market_segments')->withTrashed();
+    }
+
+    /**
      * The remark kinds the view keeps: a reservation with any of them. None keeps every reservation.
      *
      * @return HasMany<ReservationViewRemarkKind, $this>

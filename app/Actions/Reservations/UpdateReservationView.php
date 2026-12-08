@@ -25,7 +25,7 @@ class UpdateReservationView
      *
      * Returns null when the view is gone or the name is taken ignoring case. Nothing is written or logged then.
      *
-     * @param  array{name?: string, icon?: mixed, rule?: ReservationViewRule, statuses?: list<ReservationStatus>, sources?: list<int>, remark_kinds?: list<RemarkKind>, shows_everyone?: bool, date_offset_days?: ?int, date_span_days?: ?int, sort?: string}  $attributes
+     * @param  array{name?: string, icon?: mixed, rule?: ReservationViewRule, statuses?: list<ReservationStatus>, sources?: list<int>, companies?: list<int>, sales_people?: list<int>, market_segments?: list<int>, remark_kinds?: list<RemarkKind>, shows_everyone?: bool, date_offset_days?: ?int, date_span_days?: ?int, sort?: string}  $attributes
      */
     public function __invoke(Property $property, User $actor, string $key, array $attributes): ?ReservationView
     {
@@ -37,7 +37,7 @@ class UpdateReservationView
                 return null;
             }
 
-            $view->fill(Arr::except($attributes, ['statuses', 'sources', 'remark_kinds']));
+            $view->fill(Arr::except($attributes, ['statuses', 'sources', 'companies', 'sales_people', 'market_segments', 'remark_kinds']));
 
             if (isset($attributes['name'])) {
                 $view->name = trim($attributes['name']);
@@ -64,6 +64,18 @@ class UpdateReservationView
                 $view->bookingSources()->sync($attributes['sources']);
             }
 
+            if (array_key_exists('companies', $attributes)) {
+                $view->companies()->sync($attributes['companies']);
+            }
+
+            if (array_key_exists('sales_people', $attributes)) {
+                $view->salesPeople()->sync($attributes['sales_people']);
+            }
+
+            if (array_key_exists('market_segments', $attributes)) {
+                $view->marketSegments()->sync($attributes['market_segments']);
+            }
+
             if (array_key_exists('remark_kinds', $attributes)) {
                 $view->remarkKinds()->delete();
                 $view->remarkKinds()->createMany(array_map(fn (RemarkKind $kind): array => ['kind' => $kind], $attributes['remark_kinds']));
@@ -76,7 +88,7 @@ class UpdateReservationView
                 ->withProperties(['property_id' => $property->id, 'reservation_view_id' => $view->id, 'name' => $view->name])
                 ->log("Reservation view {$view->name} updated");
 
-            return $view->load(['statuses', 'bookingSources', 'remarkKinds']);
+            return $view->load(['statuses', 'bookingSources', 'companies', 'salesPeople', 'marketSegments', 'remarkKinds']);
         });
     }
 }

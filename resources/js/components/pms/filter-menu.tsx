@@ -1,9 +1,18 @@
 import { ChevronDown } from 'lucide-react';
 import { useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Combobox,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxList,
+    ComboboxTrigger,
+} from '@/components/ui/combobox';
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -16,20 +25,35 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 /**
- * The button of a filter menu: "Source: Walk-in" with a `value`, or the label with a badge when more than one is
+ * The text of a filter button: "Source: Walk-in" with a `value`, or the label with a badge when more than one is
  * ticked (`count`).
  */
-function FilterMenuTrigger({
+function FilterButtonText({
     label,
     value,
     count,
-    icon,
 }: {
     label: string;
     value?: ReactNode;
     count?: number;
-    icon?: ReactNode;
 }) {
+    return (
+        <>
+            {value === undefined ? (
+                label
+            ) : (
+                <>
+                    <span className="text-muted-foreground">{label}:</span>
+                    <span className="max-w-48 truncate">{value}</span>
+                </>
+            )}
+            {count !== undefined && <Badge variant="secondary">{count}</Badge>}
+        </>
+    );
+}
+
+/** The button of a filter menu. */
+function FilterMenuTrigger(props: ComponentProps<typeof FilterButtonText>) {
     return (
         <DropdownMenuTrigger
             render={
@@ -40,19 +64,30 @@ function FilterMenuTrigger({
                 />
             }
         >
-            {icon}
-            {value === undefined ? (
-                label
-            ) : (
-                <>
-                    <span className="text-muted-foreground">{label}:</span>
-                    <span className="max-w-48 truncate">{value}</span>
-                </>
-            )}
-            {count !== undefined && <Badge variant="secondary">{count}</Badge>}
+            <FilterButtonText {...props} />
             <ChevronDown data-icon="inline-end" />
         </DropdownMenuTrigger>
     );
+}
+
+/**
+ * What the button of a tick list says: All, the one ticked label, or a count. A ticked value that is not among the
+ * options counts too, so the button never reads All while a filter is on.
+ */
+function tickedText(
+    options: { value: string; label: string }[],
+    value: string[],
+): { value?: string; count?: number } {
+    if (value.length === 0) {
+        return { value: 'All' };
+    }
+
+    const only =
+        value.length === 1
+            ? options.find((option) => option.value === value[0])
+            : undefined;
+
+    return only ? { value: only.label } : { count: value.length };
 }
 
 /** Splits the options by their `group`, in the order the groups first appear. */
@@ -157,16 +192,7 @@ export function FilterTickMenu({
 }) {
     return (
         <DropdownMenu>
-            <FilterMenuTrigger
-                label={label}
-                value={
-                    value.length > 1
-                        ? undefined
-                        : (options.find((option) => option.value === value[0])
-                              ?.label ?? 'All')
-                }
-                count={value.length > 1 ? value.length : undefined}
-            />
+            <FilterMenuTrigger label={label} {...tickedText(options, value)} />
             <DropdownMenuContent
                 align="start"
                 className="max-h-72 w-max max-w-sm min-w-48"
@@ -204,5 +230,78 @@ export function FilterTickMenu({
                 ))}
             </DropdownMenuContent>
         </DropdownMenu>
+    );
+}
+
+/**
+ * `FilterTickMenu` with a search box on top, for a list too long to scan. The button reads the same. The menu and the
+ * search text stay while ticking.
+ */
+export function FilterSearchMenu({
+    label,
+    options,
+    value,
+    onChange,
+}: {
+    label: string;
+    options: EnumOption[];
+    value: string[];
+    onChange: (value: string[]) => void;
+}) {
+    const noun = label.toLowerCase();
+
+    return (
+        <Combobox
+            items={options}
+            multiple
+            value={options.filter((option) => value.includes(option.value))}
+            onValueChange={(next: EnumOption[]) =>
+                onChange(
+                    options
+                        .filter((option) =>
+                            next.some((one) => one.value === option.value),
+                        )
+                        .map((option) => option.value),
+                )
+            }
+            onInputValueChange={(_, details) => {
+                if (details.isItemPress) {
+                    details.cancel();
+                }
+            }}
+            isItemEqualToValue={(item: EnumOption, picked: EnumOption) =>
+                item.value === picked.value
+            }
+        >
+            <ComboboxTrigger
+                render={
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="max-w-full pr-2 [&>svg]:text-foreground"
+                    />
+                }
+            >
+                <FilterButtonText
+                    label={label}
+                    {...tickedText(options, value)}
+                />
+            </ComboboxTrigger>
+            <ComboboxContent className="w-64">
+                <ComboboxInput
+                    showTrigger={false}
+                    placeholder={`Search ${noun}`}
+                    aria-label={`Search ${noun}`}
+                />
+                <ComboboxEmpty>No {noun} matches.</ComboboxEmpty>
+                <ComboboxList>
+                    {(option: EnumOption) => (
+                        <ComboboxItem key={option.value} value={option}>
+                            <span className="truncate">{option.label}</span>
+                        </ComboboxItem>
+                    )}
+                </ComboboxList>
+            </ComboboxContent>
+        </Combobox>
     );
 }

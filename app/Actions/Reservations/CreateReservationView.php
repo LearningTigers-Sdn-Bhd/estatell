@@ -42,7 +42,7 @@ class CreateReservationView
 
             $values = $this->screen->values($property, $filters);
             $view = new ReservationView([
-                ...Arr::except($values, ['statuses', 'sources', 'remark_kinds']),
+                ...Arr::except($values, ['statuses', 'sources', 'companies', 'sales_people', 'market_segments', 'remark_kinds']),
                 'name' => $name,
                 'icon' => $icon,
                 'position' => max([-1, ...array_map(fn (ReservationView $view): int => $view->position, $this->views->all($property))]) + 1,
@@ -54,6 +54,9 @@ class CreateReservationView
 
             $view->statuses()->createMany(array_map(fn (ReservationStatus $status): array => ['status' => $status], $values['statuses']));
             $view->bookingSources()->sync($values['sources']);
+            $view->companies()->sync($values['companies']);
+            $view->salesPeople()->sync($values['sales_people']);
+            $view->marketSegments()->sync($values['market_segments']);
             $view->remarkKinds()->createMany(array_map(fn (RemarkKind $kind): array => ['kind' => $kind], $values['remark_kinds']));
             $view->columns()->createMany($from->columns->map(fn (ReservationViewColumn $column): array => $column->only(['column_key', 'position', 'is_visible', 'align']))->all());
 

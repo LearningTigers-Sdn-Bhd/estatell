@@ -15,6 +15,7 @@ import {
 } from '@/components/pms/pagination-footer';
 import { ReservationCard } from '@/components/pms/reservations/reservation-card';
 import { ReservationFiltersBar } from '@/components/pms/reservations/reservation-filters';
+import type { ReservationFilterOptions } from '@/components/pms/reservations/reservation-filters';
 import {
     LOCKED_FIELDS,
     ReservationList,
@@ -82,6 +83,8 @@ type Props = {
     /** The fields of the Sort menu. */
     sorts: SortOption[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
+    /** The Company, Sales person and Segment filter options: those a booking or a saved view uses. */
+    filterOptions: ReservationFilterOptions;
     /** The Remarks filter options: the remark kinds. */
     remarkKinds: EnumOption[];
     currency: App.Data.Property.CurrencyData | null;
@@ -152,6 +155,7 @@ export default function ReservationsIndex({
     sort,
     sorts,
     sources,
+    filterOptions,
     remarkKinds,
     currency,
     hasReservations,
@@ -296,6 +300,9 @@ export default function ReservationsIndex({
                 tab: 'all',
                 statuses: [],
                 sources: [],
+                companies: [],
+                salesPeople: [],
+                marketSegments: [],
                 remarks: [],
                 movement: '',
                 day: '',
@@ -427,6 +434,7 @@ export default function ReservationsIndex({
                         sort={sort}
                         sorts={sorts}
                         sources={sources}
+                        filterOptions={filterOptions}
                         remarkKinds={remarkKinds}
                         statusOptions={
                             openView.rule === 'all' ? statusOptions : null

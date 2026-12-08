@@ -14,6 +14,10 @@ export type ReservationFilters = {
     statuses: string[];
     /** The ticked booking source ids: a reservation from any of them. Empty means every source. */
     sources: string[];
+    /** The ticked company ids, sales person ids and market segment ids. Empty means every reservation. */
+    companies: string[];
+    salesPeople: string[];
+    marketSegments: string[];
     /** The ticked kinds of the Remarks filter: a reservation with any of them. Empty means every reservation. */
     remarks: string[];
     /** The mode of the Arrivals and Departures tabs: empty for To do, `all` for Everyone. */
@@ -23,18 +27,34 @@ export type ReservationFilters = {
     stay: StayFilter;
 };
 
+/** The tick lists every view shows, and the name of each in the URL. */
+const PICK_FILTERS = {
+    sources: 'source',
+    companies: 'company',
+    salesPeople: 'sales_person',
+    marketSegments: 'segment',
+    remarks: 'remark',
+} as const;
+
+type PickFilter = keyof typeof PICK_FILTERS;
+
+const PICK_KEYS = Object.keys(PICK_FILTERS) as PickFilter[];
+
 /**
  * The values of the open saved view: the filters and sort it opens with. The URL keeps only what differs from them.
  */
 export type ViewDefaults = Pick<
     App.Data.Reservations.ReservationViewData,
-    'statuses' | 'sources' | 'remarks' | 'movement' | 'sort'
+    'statuses' | PickFilter | 'movement' | 'sort'
 >;
 
 /** The values of a view with no filters, sorted by arrival: the All view. */
 export const NO_VIEW_DEFAULTS: ViewDefaults = {
     statuses: [],
     sources: [],
+    companies: [],
+    salesPeople: [],
+    marketSegments: [],
     remarks: [],
     movement: '',
     sort: 'arrival',
@@ -115,8 +135,10 @@ export function reservationQuery(state: ReservationQueryState): {
             ['tab', filters.tab === 'all' ? '' : filters.tab],
             ['search', filters.search],
             ['statuses', ticksDiffer(filters.statuses, defaults.statuses)],
-            ['source', ticksDiffer(filters.sources, defaults.sources)],
-            ['remark', ticksDiffer(filters.remarks, defaults.remarks)],
+            ...PICK_KEYS.map((key) => [
+                PICK_FILTERS[key],
+                ticksDiffer(filters[key], defaults[key]),
+            ]),
             ['movement', movement],
             ['day', filters.day],
             ['stay', stayValue(filters.stay) ?? ''],
@@ -163,7 +185,7 @@ export function hasActiveFilters(
 }
 
 /**
- * True when the screen has something a view can save: Status, sources, remarks, dates, the sort, or To do or Everyone
+ * True when the screen has something a view can save: Status, another tick list, dates, the sort, or To do or Everyone
  * differs from the open view. The dates are the day on Arrivals and Departures (`isMovement`) and the stay dates on the
  * other views. Search is never saved.
  */
@@ -175,8 +197,7 @@ export function differsFromView(
 ): boolean {
     return (
         !sameTicks(filters.statuses, defaults.statuses) ||
-        !sameTicks(filters.sources, defaults.sources) ||
-        !sameTicks(filters.remarks, defaults.remarks) ||
+        PICK_KEYS.some((key) => !sameTicks(filters[key], defaults[key])) ||
         sort !== defaults.sort ||
         (isMovement
             ? filters.day !== '' || filters.movement !== defaults.movement
@@ -186,7 +207,7 @@ export function differsFromView(
 
 /**
  * The number on the Filters button: one for each filter in the filter row that differs from the open view (Status,
- * sources, remarks, stay). A filter the open view hides is not counted: Status shows on the All rule only, and
+ * the other tick lists, stay). A filter the open view hides is not counted: Status shows on the All rule only, and
  * Arrivals and Departures show a day in place of the stay dates. Search is in the toolbar, so it is not counted.
  */
 export function activeFilterCount(
@@ -196,8 +217,7 @@ export function activeFilterCount(
 ): number {
     return [
         shown.status && !sameTicks(filters.statuses, defaults.statuses),
-        !sameTicks(filters.sources, defaults.sources),
-        !sameTicks(filters.remarks, defaults.remarks),
+        ...PICK_KEYS.map((key) => !sameTicks(filters[key], defaults[key])),
         shown.stay ? filters.stay.mode !== 'default' : filters.day !== '',
     ].filter(Boolean).length;
 }
@@ -212,6 +232,9 @@ export function resetFilters(
         tab: filters.tab,
         statuses: defaults.statuses,
         sources: defaults.sources,
+        companies: defaults.companies,
+        salesPeople: defaults.salesPeople,
+        marketSegments: defaults.marketSegments,
         remarks: defaults.remarks,
         movement: defaults.movement,
         day: '',

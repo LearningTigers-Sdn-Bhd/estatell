@@ -11,7 +11,6 @@ use App\Enums\TransportMode;
 use App\Enums\UnitMovement;
 use App\Enums\UnitStatus;
 use App\Features\Transportation;
-use App\Models\BookingSource;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Models\Reservation;
@@ -61,7 +60,7 @@ class ReservationDirectory
     public const string MOVEMENT_TO_DO = 'todo';
 
     /**
-     * A filter cleared where the open view sets one (`filter[source]=any`, `filter[remark]=any`, `filter[statuses]=any`).
+     * A filter cleared where the open view sets one (`filter[source]=any`, as for every tick list).
      */
     public const string ANY = 'any';
 
@@ -179,7 +178,7 @@ class ReservationDirectory
         return QueryBuilder::for($this->query($property, $filters), $request)
             ->allowedFilters(...array_map(
                 fn (string $name): AllowedFilter => AllowedFilter::callback($name, fn () => null),
-                ['tab', 'status', 'statuses', 'source', 'search', 'remark', 'stay', 'movement', 'day'],
+                ['tab', 'status', 'statuses', 'source', 'company', 'sales_person', 'segment', 'search', 'remark', 'stay', 'movement', 'day'],
             ))
             ->allowedSorts(...array_map(
                 fn (string $name): AllowedSort => $this->sort($name),
@@ -232,7 +231,10 @@ class ReservationDirectory
         return new ReservationListFiltersData(
             rule: $view->rule,
             statuses: $withStatuses ? $this->statuses($request, $view) : $this->viewStatuses($view),
-            sources: $this->sources($request, $view),
+            sources: $this->pickedIds($request, 'source', $view->bookingSources),
+            companies: $this->pickedIds($request, 'company', $view->companies),
+            salesPeople: $this->pickedIds($request, 'sales_person', $view->salesPeople),
+            marketSegments: $this->pickedIds($request, 'segment', $view->marketSegments),
             search: is_string($search) && trim($search) !== '' ? trim($search) : null,
             remarks: $this->remarks($request, $view),
             stayMode: $stay['mode'],
@@ -289,7 +291,7 @@ class ReservationDirectory
     }
 
     /**
-     * The rule of the filters, then sources, search and remarks. All keeps the stay range and the Status filter; In
+     * The rule of the filters, then the ticked sources, companies, sales people and segments, search and remarks. All keeps the stay range and the Status filter; In
      * house keeps units staying in the range; Arrivals and Departures keep units moving on the one date.
      *
      * @param  Builder<Reservation>  $query
@@ -308,7 +310,7 @@ class ReservationDirectory
             $this->applyMovement($query, $property, $movement, CarbonImmutable::parse($filters->stayFrom ?? $this->defaultStayFrom($property)), $filters->everyone);
         }
 
-        $this->applySources($query, $filters->sources);
+        $this->applyPicks($query, $filters);
         $this->applySearch($query, $property, $filters->search);
         $this->applyRemarks($query, $filters->remarks);
     }
@@ -322,7 +324,7 @@ class ReservationDirectory
     {
         $query = $this->base($property);
 
-        $this->applySources($query, $filters->sources);
+        $this->applyPicks($query, $filters);
         $this->applySearch($query, $property, $filters->search);
         $this->applyRemarks($query, $filters->remarks);
         $this->applyStay($query, ['mode' => $filters->stayMode, 'from' => $filters->stayFrom, 'to' => $filters->stayTo]);
@@ -383,23 +385,24 @@ class ReservationDirectory
     }
 
     /**
-     * The ticked booking source ids of `filter[source]` (a comma list), or the view's. `any` ticks nothing. A value that
-     * is not a number is ignored, and a list of only such values gives the view's.
+     * The ticked ids of `filter[{name}]` (a comma list), or those the view saved. `any` ticks nothing. A value that is not
+     * a number is ignored, and a list of only such values gives the view's.
      *
+     * @param  EloquentCollection<int, covariant Model>  $saved
      * @return list<int>
      */
-    private function sources(Request $request, ReservationView $view): array
+    private function pickedIds(Request $request, string $name, EloquentCollection $saved): array
     {
-        $value = $request->input('filter.source');
+        $value = $request->input("filter.{$name}");
 
         if ($value === self::ANY) {
             return [];
         }
 
         $values = is_array($value) ? $value : (is_string($value) ? explode(',', $value) : []);
-        $ids = array_map(intval(...), array_filter($values, fn (mixed $id): bool => is_string($id) && ctype_digit($id) && strlen($id) < 19));
+        $ids = array_filter($values, fn (mixed $id): bool => is_string($id) && ctype_digit($id) && strlen($id) < 19);
 
-        return array_values(array_unique($ids !== [] ? $ids : $view->bookingSources->map(fn (BookingSource $source): int => $source->id)->all()));
+        return array_values(array_unique(array_map(intval(...), $ids !== [] ? $ids : $saved->modelKeys())));
     }
 
     /**
@@ -548,17 +551,26 @@ class ReservationDirectory
     }
 
     /**
-     * Keep the reservations from any of the booking sources. No ids keeps every source.
+     * Keep the reservations with any of the ticked sources, companies, sales people and market segments. A filter with
+     * nothing ticked keeps every reservation, and the filters combine.
      *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
-     * @param  list<int>  $ids
      */
-    private function applySources(Builder $query, array $ids): void
+    private function applyPicks(Builder $query, ReservationListFiltersData $filters): void
     {
-        if ($ids !== []) {
-            $query->whereIn('reservations.booking_source_id', $ids);
+        $picks = [
+            'booking_source_id' => $filters->sources,
+            'company_id' => $filters->companies,
+            'sales_person_id' => $filters->salesPeople,
+            'market_segment_id' => $filters->marketSegments,
+        ];
+
+        foreach ($picks as $column => $ids) {
+            if ($ids !== []) {
+                $query->whereIn("reservations.{$column}", $ids);
+            }
         }
     }
 

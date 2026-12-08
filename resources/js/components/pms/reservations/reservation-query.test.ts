@@ -19,6 +19,9 @@ const clean: ReservationFilters = {
     tab: 'all',
     statuses: [],
     sources: [],
+    companies: [],
+    salesPeople: [],
+    marketSegments: [],
     remarks: [],
     movement: '',
     day: '',
@@ -38,6 +41,9 @@ test('filters, sort and view are kept in the query', () => {
         search: 'tan',
         statuses: ['confirmed', 'cancelled'],
         sources: ['3', '5'],
+        companies: ['7', '8'],
+        salesPeople: ['2'],
+        marketSegments: ['4'],
         remarks: ['dietary', 'payment'],
         stay: { mode: 'custom', from: '2026-10-12', to: null },
     };
@@ -48,6 +54,9 @@ test('filters, sort and view are kept in the query', () => {
                 search: 'tan',
                 statuses: 'confirmed,cancelled',
                 source: '3,5',
+                company: '7,8',
+                sales_person: '2',
+                segment: '4',
                 remark: 'dietary,payment',
                 stay: '2026-10-12_',
             },
@@ -72,6 +81,9 @@ test('reset keeps the tab and clears everything else', () => {
         tab: 'in_house',
         statuses: ['completed'],
         sources: ['3'],
+        companies: ['7'],
+        salesPeople: ['8'],
+        marketSegments: ['9'],
         remarks: ['payment'],
         movement: 'all',
         day: '2026-10-11',
@@ -83,6 +95,9 @@ test('reset keeps the tab and clears everything else', () => {
         tab: 'in_house',
         statuses: [],
         sources: [],
+        companies: [],
+        salesPeople: [],
+        marketSegments: [],
         remarks: [],
         movement: '',
         day: '',
@@ -101,6 +116,7 @@ test('a screen differs from its view by Status, source, remarks, dates or sort, 
     expect(differs({ tab: 'in_house', search: 'tan' })).toBe(false);
     expect(differs({ statuses: ['cancelled'] })).toBe(true);
     expect(differs({ sources: ['3'] })).toBe(true);
+    expect(differs({ companies: ['7'] })).toBe(true);
     expect(differs({ remarks: ['dietary'] })).toBe(true);
     expect(differs({ stay: { mode: 'all', from: null, to: null } })).toBe(true);
     expect(differs({}, '-total')).toBe(true);
@@ -163,6 +179,9 @@ test('the Everyone mode is kept in the query, and To do adds nothing', () => {
 const diet: ViewDefaults = {
     statuses: ['confirmed', 'in_house', 'completed'],
     sources: [],
+    companies: [],
+    salesPeople: [],
+    marketSegments: [],
     remarks: ['dietary'],
     movement: '',
     sort: 'arrival',
@@ -248,6 +267,9 @@ function filters(stay: ReservationFilters['stay']): ReservationFilters {
         tab: 'all',
         statuses: [],
         sources: [],
+        companies: [],
+        salesPeople: [],
+        marketSegments: [],
         remarks: [],
         movement: '',
         day: '',

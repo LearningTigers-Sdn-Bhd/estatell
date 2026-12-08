@@ -98,6 +98,7 @@ use App\Services\Reservations\MarketSegments;
 use App\Services\Reservations\ReservationActivityLog;
 use App\Services\Reservations\ReservationBoatSetup;
 use App\Services\Reservations\ReservationDirectory;
+use App\Services\Reservations\ReservationFilterOptions;
 use App\Services\Reservations\ReservationFormOptions;
 use App\Services\Reservations\ReservationGuestRows;
 use App\Services\Reservations\ReservationOverview;
@@ -123,7 +124,7 @@ class ReservationController extends Controller
     /**
      * List the property's reservations: the saved views as tabs, then search, filters and sorting in the URL.
      */
-    public function index(Request $request, Property $property, ReservationDirectory $directory, ReservationViews $viewList, ReservationRoomBox $roomBox, ReservationBoatSummary $boatSummary, BookingSourceOptions $sourceOptions, ReservationPackageTags $packageTags, ReservationViewFields $viewFields): Response
+    public function index(Request $request, Property $property, ReservationDirectory $directory, ReservationViews $viewList, ReservationRoomBox $roomBox, ReservationBoatSummary $boatSummary, BookingSourceOptions $sourceOptions, ReservationFilterOptions $filterOptions, ReservationPackageTags $packageTags, ReservationViewFields $viewFields): Response
     {
         $views = $viewList->all($property);
         $open = $viewList->open($views, $request);
@@ -169,6 +170,9 @@ class ReservationController extends Controller
                 'tab' => $viewList->key($open),
                 'statuses' => array_map(fn (ReservationStatus $status): string => $status->value, $filters->statuses),
                 'sources' => array_map(strval(...), $filters->sources),
+                'companies' => array_map(strval(...), $filters->companies),
+                'salesPeople' => array_map(strval(...), $filters->salesPeople),
+                'marketSegments' => array_map(strval(...), $filters->marketSegments),
                 'remarks' => array_column($filters->remarks, 'value'),
                 'movement' => $filters->everyone ? ReservationDirectory::MOVEMENT_EVERYONE : '',
                 'day' => $directory->day($request) ?? '',
@@ -178,6 +182,7 @@ class ReservationController extends Controller
             'sort' => $filters->sort,
             'sorts' => $this->sortOptions(),
             'sources' => $sourceOptions->forFilter($property, $filters->sources),
+            'filterOptions' => $filterOptions->all($property),
             'currency' => $settings === null ? null : CurrencyData::fromCurrency($settings->currency),
             'hasReservations' => $property->reservations()->exists(),
             'canManage' => $request->user()->can(PermissionEnum::ReservationsManage->value),

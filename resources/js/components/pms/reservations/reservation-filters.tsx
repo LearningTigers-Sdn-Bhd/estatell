@@ -12,7 +12,7 @@ import { DatePicker } from '@/components/pms/date-picker';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FilterBar } from '@/components/pms/filter-bar';
-import { FilterTickMenu } from '@/components/pms/filter-menu';
+import { FilterSearchMenu, FilterTickMenu } from '@/components/pms/filter-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,16 +41,23 @@ import { ReservationSortMenu } from './reservation-sort-menu';
 import type { SortOption } from './reservation-sort-menu';
 import { useReservationFiltersOpen } from './use-reservation-filters-open';
 
+/** The options of the filters that list only what the property uses. */
+export type ReservationFilterOptions = Record<
+    'companies' | 'salesPeople' | 'marketSegments',
+    EnumOption[]
+>;
+
 type StatusOption = App.Data.Reservations.ReservationStatusCountData;
 
 /**
  * The toolbar: the Cards or List switch, search, the Filters toggle, the Sort menu, **Fields** (`onEditFields`) and the
- * Export menu. Under it the filter row slides open and closed: Status, source, remarks, stay dates and Reset. The toggle
+ * Export menu. Under it the filter row slides open and closed: Status, source, company, sales person, segment, remarks, stay dates
+ * and Reset. The toggle
  * counts the filters set in the row (`activeFilterCount`), and the open row is remembered in this browser.
  * `statusOptions` null hides Status (every rule but All). The dates have a quick list beside the calendar; Arrivals and
  * Departures views (`movementDate`) pick one day. The count and Reset compare with the open view's values (`defaults`);
  * Reset shows while the screen differs from them, and **Save view** (`onSave`) while something a view can keep
- * does. Both stay in sight when the row is closed. Search, Status, source, remarks, stay and sort run on the server
+ * does. Both stay in sight when the row is closed. Search, the filters and sort run on the server
  * through `onChange`. The Cards or List switch makes no request.
  */
 export function ReservationFiltersBar({
@@ -58,6 +65,7 @@ export function ReservationFiltersBar({
     sort,
     sorts,
     sources,
+    filterOptions,
     remarkKinds,
     statusOptions,
     view,
@@ -77,6 +85,8 @@ export function ReservationFiltersBar({
     sort: string;
     sorts: SortOption[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
+    /** A filter with no options and nothing ticked is hidden. */
+    filterOptions: ReservationFilterOptions;
     /** The Remarks filter options: the remark kinds. */
     remarkKinds: EnumOption[];
     statusOptions: StatusOption[] | null;
@@ -221,6 +231,37 @@ export function ReservationFiltersBar({
                         value={filters.sources}
                         onChange={(next) => onChange({ sources: next })}
                     />
+                    {(filterOptions.companies.length > 0 ||
+                        filters.companies.length > 0) && (
+                        <FilterSearchMenu
+                            label="Company"
+                            options={filterOptions.companies}
+                            value={filters.companies}
+                            onChange={(companies) => onChange({ companies })}
+                        />
+                    )}
+                    {(filterOptions.salesPeople.length > 0 ||
+                        filters.salesPeople.length > 0) && (
+                        <FilterSearchMenu
+                            label="Sales person"
+                            options={filterOptions.salesPeople}
+                            value={filters.salesPeople}
+                            onChange={(salesPeople) =>
+                                onChange({ salesPeople })
+                            }
+                        />
+                    )}
+                    {(filterOptions.marketSegments.length > 0 ||
+                        filters.marketSegments.length > 0) && (
+                        <FilterTickMenu
+                            label="Segment"
+                            options={filterOptions.marketSegments}
+                            value={filters.marketSegments}
+                            onChange={(marketSegments) =>
+                                onChange({ marketSegments })
+                            }
+                        />
+                    )}
                     <FilterTickMenu
                         label="Remarks"
                         options={remarkKinds}

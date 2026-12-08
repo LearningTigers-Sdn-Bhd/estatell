@@ -11,9 +11,11 @@ use App\Enums\UnitStatus;
 use App\Models\Bed;
 use App\Models\BookingSource;
 use App\Models\BusinessDate;
+use App\Models\Company;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Guest;
+use App\Models\MarketSegment;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Reservation;
@@ -865,8 +867,8 @@ test('the list needs a constant number of queries with lazy loading prevented', 
     // (`PropertyPayouts::isShown`, on every staff page since the rail) adds 2. The In house count by the unit rule
     // adds 1. The list reads the business date once for every view. The Fields layout and the relations of the fields a property can
     // show (company, sales person, market segment, meal plan) add 3. The saved views of the property add 1; the open
-    // view's count is the page total, so it adds none.
-    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(34);
+    // view's count is the page total, so it adds none. The Company, Sales person and Segment filter options add 3.
+    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(37);
 });
 
 test('staff see the all reservations item in the front desk context only with reservations.view', function () {
@@ -969,6 +971,42 @@ test('a custom view keeps its rule, statuses, source, remark, relative dates and
         ->where('filters.sources', [(string) $phone])
         ->where('filters.stay', ['mode' => 'default', 'from' => '2026-10-13', 'to' => '2026-10-15'])
         ->where('sort', '-arrival'));
+});
+
+test('the company, sales person and segment filters keep any ticked value, and combine', function () {
+    [$user, $property] = listOwner();
+    [$tan, $lim] = Company::factory()->count(2)->create(['property_id' => $property->id])->all();
+    $segment = MarketSegment::factory()->create(['property_id' => $property->id]);
+    $onTan = listReservation($property, ['company_id' => $tan->id, 'sales_person_id' => $user->id]);
+    $onLim = listReservation($property, ['company_id' => $lim->id, 'market_segment_id' => $segment->id]);
+    listReservation($property);
+
+    expect(listedReferences($user, $property, ['filter' => ['company' => "{$tan->id},{$lim->id}"]]))->toEqualCanonicalizing([$onTan->reference, $onLim->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['sales_person' => (string) $user->id]]))->toBe([$onTan->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['segment' => (string) $segment->id]]))->toBe([$onLim->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['company' => (string) $tan->id, 'segment' => (string) $segment->id]]))->toBe([]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['company' => (string) $tan->id]]))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.companies', [(string) $tan->id])
+        ->where('statusOptions', fn ($options): bool => collect($options)->sum('count') === 1));
+});
+
+test('the company, sales person and segment filters list only what a booking or view of the property uses', function () {
+    [$user, $property] = listOwner();
+    $used = Company::factory()->create(['property_id' => $property->id, 'name' => 'Tan Travel']);
+    $saved = Company::factory()->create(['property_id' => $property->id, 'name' => 'Lim Tours']);
+    Company::factory()->create(['property_id' => $property->id, 'name' => 'Never booked']);
+    $segment = MarketSegment::factory()->create(['property_id' => $property->id, 'name' => 'Leisure']);
+    listReservation($property, ['company_id' => $used->id, 'market_segment_id' => $segment->id]);
+    $segment->delete();
+    ReservationView::factory()->for($property)->create()->companies()->attach($saved);
+    $stranger = User::factory()->create();
+    listReservation($stranger->property, ['sales_person_id' => $stranger->id]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['sales_person' => (string) $stranger->id]]))->assertInertia(fn (Assert $page) => $page
+        ->where('filterOptions.companies', [['value' => (string) $saved->id, 'label' => 'Lim Tours'], ['value' => (string) $used->id, 'label' => 'Tan Travel']])
+        ->where('filterOptions.marketSegments', [['value' => (string) $segment->id, 'label' => 'Leisure']])
+        ->where('filterOptions.salesPeople', []));
 });
 
 test('a view keeps its deleted source, and the Source filter still lists it', function () {
