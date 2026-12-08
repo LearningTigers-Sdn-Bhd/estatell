@@ -547,7 +547,8 @@ When the arrivals differ, the note also says "Each unit keeps its own arrival da
 - **Preview:** `GroupDatesPreview` returns one line per unit (`unchanged`, `restricted`, `needsRoom`, `error`) and the total before and after of the units that move. The totals are null while a unit is refused. The price of each unit comes from `UnitActionPreview::dates()`.
 - **Counted together:** rooms left and room numbers are counted over the picked units in the order of the save. Five units cannot move into three free rooms, and two units cannot keep the same room.
 - **`CarriedRooms`** (`app/Services/FrontDesk/`) finds the room or bed the added nights take over. `ChangeUnitDates` and the preview both ask it.
-- **Errors:** a problem with the dates or the override reason shows on its field. Any other refusal starts with the unit ("Deluxe King · 106: No unit of this room type is free for these dates.").
+- **Save waits for the preview:** after a change of dates or units, **Save dates** is disabled until the preview of those dates is in. This also holds for one unit.
+- **Errors:** a problem with the dates or the override reason shows on its field, any other at the top of the form. The message starts with the unit, except for an arrival before the business date and the override reason, which are the same for every unit ("Deluxe King · 106: No unit of this room type is free for these dates.").
 
 ## Taxes and deposit
 

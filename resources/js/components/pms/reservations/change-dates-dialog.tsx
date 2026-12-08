@@ -112,7 +112,11 @@ function ChangeDatesForm({
     const complete =
         picked.length > 0 && arrival !== '' && data.departure_date !== '';
     const key = { reservation: reservationId, unit: picked[0]?.id ?? 0 };
-    const { preview: unitPreview, reload } = useUnitPreview<Preview>(
+    const {
+        preview: unitPreview,
+        isCurrent: isUnitCurrent,
+        reload,
+    } = useUnitPreview<Preview>(
         datesPreview.url(key),
         open && complete && !together,
         {
@@ -122,17 +126,18 @@ function ChangeDatesForm({
         300,
     );
 
-    const { preview: groupAnswer } = useUnitPreview<GroupPreview>(
-        groupDatesPreview.url({ reservation: reservationId }),
-        open && complete && together,
-        {
-            unit_ids: unitIds,
-            arrival_date: arrival,
-            keep_arrival: locked ? '1' : '0',
-            departure_date: data.departure_date,
-        },
-        300,
-    );
+    const { preview: groupAnswer, isCurrent: isGroupCurrent } =
+        useUnitPreview<GroupPreview>(
+            groupDatesPreview.url({ reservation: reservationId }),
+            open && complete && together,
+            {
+                unit_ids: unitIds,
+                arrival_date: arrival,
+                keep_arrival: locked ? '1' : '0',
+                departure_date: data.departure_date,
+            },
+            300,
+        );
     // One unit has its own preview, with the fee and the earlier arrival. Both have the totals.
     const preview = together || !complete ? null : unitPreview;
     const groupPreview =
@@ -178,6 +183,7 @@ function ChangeDatesForm({
     const ready =
         complete &&
         !unchanged &&
+        (together ? isGroupCurrent : isUnitCurrent) &&
         shown !== null &&
         shown.error === null &&
         refused.length === 0;

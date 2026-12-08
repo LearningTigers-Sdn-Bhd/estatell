@@ -134,7 +134,8 @@ class ReservationRefusals
 
     /**
      * The errors to flash back to Change dates for several units. A problem with the dates or the override reason keeps
-     * its field; any other refusal is a form error that starts with the unit label, so staff know which room to fix.
+     * its field; any other refusal is a form error. The message starts with the unit label, so staff know which room to
+     * fix, except for an arrival in the past and the override reason, which are the same for every unit.
      *
      * @return array<string, string>
      */
@@ -147,11 +148,11 @@ class ReservationRefusals
         $errors = $this->unitErrors($code, canOverrideRestrictions: $canOverrideRestrictions);
         $field = (string) array_key_first($errors);
 
-        if (in_array($field, ['arrival_date', 'departure_date', 'restriction_override_reason'], true)) {
+        if ($code === UnitStayResult::REFUSAL_ARRIVAL_IN_PAST || $field === 'restriction_override_reason') {
             return $errors;
         }
 
-        return [self::FORM => $unit === null ? $errors[$field] : $unit.': '.$errors[$field]];
+        return [in_array($field, ['arrival_date', 'departure_date'], true) ? $field : self::FORM => $unit === null ? $errors[$field] : $unit.': '.$errors[$field]];
     }
 
     /**

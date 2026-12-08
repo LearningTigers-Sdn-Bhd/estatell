@@ -203,6 +203,36 @@ test('a checked-in unit that would leave earlier refuses the whole change, in th
         ->and(groupDatesOf($confirmed))->toBe(['2026-10-15', '2026-10-17']);
 });
 
+test('an overdue checked-in unit cannot get a departure before the business date, in the preview and the save', function () {
+    $setup = groupDatesSetup();
+    $overdue = groupDatesUnit($setup, $setup['reservation'], $setup['rooms'][2], '2026-10-10', '2026-10-12');
+    $overdue->forceFill(['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()->subDays(4)])->save();
+    $setup['units'] = [$overdue];
+    $payload = [...groupDatesPayload($setup, departure: '2026-10-13'), 'keep_arrival' => '1'];
+
+    $this->actingAs(groupDatesStaff($setup))
+        ->postJson(groupDatesUrl($setup, 'dates/preview'), $payload)
+        ->assertOk()
+        ->assertJsonPath('lines.0.error', 'Departure cannot be before the business date.');
+
+    $this->put(groupDatesUrl($setup), $payload)
+        ->assertSessionHasErrors(['departure_date' => $setup['roomType']->name.' · '.$setup['rooms'][2]->number.': Departure cannot be before the business date.']);
+
+    expect(groupDatesOf($overdue))->toBe(['2026-10-10', '2026-10-12']);
+});
+
+test('a date error names the unit only when it is about that unit', function () {
+    $setup = groupDatesSetup();
+    $this->actingAs(groupDatesStaff($setup))
+        ->put(groupDatesUrl($setup), groupDatesPayload($setup, '2026-10-13', '2026-10-16'))
+        ->assertSessionHasErrors(['arrival_date' => 'Arrival cannot be before the business date.']);
+
+    $setup['units'][1]->forceFill(['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()])->save();
+
+    $this->put(groupDatesUrl($setup), groupDatesPayload($setup))
+        ->assertSessionHasErrors(['arrival_date' => $setup['roomType']->name.' · '.$setup['rooms'][1]->number.': Arrival cannot change once the guest is in the house.']);
+});
+
 test('the arrival is required unless the units keep their own', function () {
     $setup = groupDatesSetup();
 
