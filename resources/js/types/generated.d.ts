@@ -6900,12 +6900,15 @@ name: string,
 icon: App.Enums.ReservationViewIcon,
 rule: App.Enums.ReservationViewRule,
 isBuiltin: boolean,
-count: number,
+isHidden: boolean,
+count: number | null,
 statuses: string[],
 source: string,
 remark: string,
 movement: string,
 sort: string,
+dateOffsetDays: number | null,
+dateSpanDays: number | null,
 };
 export type RoomTypeOptionData = {
 id: number,
@@ -7980,7 +7983,7 @@ export type ReportGroup = 'day' | 'month' | 'method' | 'staff' | 'room_type' | '
 export type ReportKey = 'arrivals' | 'departures' | 'in-house' | 'occupancy' | 'history-forecast' | 'on-the-books' | 'booking-changes' | 'revenue' | 'payments' | 'folio-ledger' | 'tax' | 'meal-counts' | 'night-audit-history' | 'outstanding-balance' | 'deposit-liability' | 'non-national-guests' | 'police-report' | 'housekeeping-tasks' | 'housekeeping-items' | 'housekeeping-log' | 'house-status' | 'agent-payments' | 'boat-manifest' | 'checked-out' | 'daily-revenue' | 'daily-charges' | 'guests' | 'ai-chats' | 'booking-performance' | 'facility-bookings' | 'transfer-manifest' | 'reservations';
 export type ReservationRoomBoxState = 'assigned' | 'unassigned' | 'auto_assign' | 'cancelled' | 'no_show';
 export type ReservationStatus = 'confirmed' | 'in_house' | 'completed' | 'cancelled';
-export type ReservationViewIcon = 'calendar-days' | 'log-in' | 'log-out' | 'concierge-bell' | 'utensils';
+export type ReservationViewIcon = 'calendar-days' | 'log-in' | 'log-out' | 'concierge-bell' | 'utensils' | 'star' | 'users' | 'briefcase' | 'clock' | 'bed-double' | 'wallet' | 'tag' | 'flag';
 export type ReservationViewRule = 'all' | 'arrivals' | 'departures' | 'in_house';
 export type RevisionKind = 'new' | 'modified' | 'cancelled';
 export type RoomBlockReason = 'maintenance' | 'owner_use' | 'out_of_order' | 'other';

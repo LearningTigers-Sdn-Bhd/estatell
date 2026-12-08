@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Http\Controllers\Reservations;
+
+use App\Actions\Reservations\CreateReservationView;
+use App\Actions\Reservations\DeleteReservationView;
+use App\Actions\Reservations\HideReservationView;
+use App\Actions\Reservations\MoveReservationView;
+use App\Actions\Reservations\ShowReservationView;
+use App\Actions\Reservations\UpdateReservationView;
+use App\Enums\ReservationViewIcon;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Reservations\StoreReservationViewRequest;
+use App\Http\Requests\Reservations\UpdateReservationViewRequest;
+use App\Models\Property;
+use App\Models\ReservationView;
+use App\Services\Reservations\ReservationDirectory;
+use App\Services\Reservations\ReservationViews;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+
+/**
+ * The saved views of the reservations list: save the screen as a view, rename or edit one, move, hide, show and
+ * delete. `{viewKey}` is a built-in key or a custom view id of the property. See
+ * docs/12-reservations/18-list-views.md#phase-3-saved-views.
+ */
+class ReservationViewController extends Controller
+{
+    public function __construct(private ReservationViews $views) {}
+
+    public function store(StoreReservationViewRequest $request, Property $property, ReservationDirectory $directory, CreateReservationView $createView): RedirectResponse
+    {
+        $view = $createView($property, $request->user(), $request->string('name')->toString(), ReservationViewIcon::from($request->string('icon')->toString()), $directory->filters($property, $request));
+
+        if ($view === null) {
+            return $this->refused(__('Another view already uses this name.'));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name saved.', ['name' => $view->name])]);
+
+        return $this->toView($property, $view);
+    }
+
+    public function update(UpdateReservationViewRequest $request, Property $property, string $viewKey, UpdateReservationView $updateView): RedirectResponse
+    {
+        $this->findOrFail($property, $viewKey);
+        $view = $updateView($property, $request->user(), $viewKey, $request->viewAttributes());
+
+        if ($view === null) {
+            return $this->refused(__('The views changed. Reload the page and try again.'));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name saved.', ['name' => $view->name])]);
+
+        return $this->toView($property, $view);
+    }
+
+    public function move(Request $request, Property $property, string $viewKey, MoveReservationView $moveView): RedirectResponse
+    {
+        $this->findOrFail($property, $viewKey);
+        $direction = $request->validate(['direction' => ['required', 'in:left,right']])['direction'];
+
+        if (! $moveView($property, $request->user(), $viewKey, $direction)) {
+            return $this->refused(__('The views changed. Reload the page and try again.'));
+        }
+
+        return back();
+    }
+
+    public function hide(Request $request, Property $property, string $viewKey, HideReservationView $hideView): RedirectResponse
+    {
+        $view = $this->findOrFail($property, $viewKey);
+
+        if (! $hideView($property, $request->user(), $viewKey)) {
+            return $this->refused(__('At least one view stays on the tab bar.'));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name hidden. Show it again from + New view.', ['name' => $view->name])]);
+
+        return to_route('reservations.index', $property);
+    }
+
+    public function show(Request $request, Property $property, string $viewKey, ShowReservationView $showView): RedirectResponse
+    {
+        $view = $this->findOrFail($property, $viewKey);
+
+        if (! $showView($property, $request->user(), $viewKey)) {
+            return $this->refused(__('The views changed. Reload the page and try again.'));
+        }
+
+        return $this->toView($property, $view);
+    }
+
+    public function destroy(Request $request, Property $property, string $viewKey, DeleteReservationView $deleteView): RedirectResponse
+    {
+        $view = $this->findOrFail($property, $viewKey);
+
+        if (! $deleteView($property, $request->user(), $viewKey)) {
+            return $this->refused($view->builtin_key === null
+                ? __('At least one view stays on the tab bar.')
+                : __(':name is built in. Hide it instead.', ['name' => $view->name]));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name deleted.', ['name' => $view->name])]);
+
+        return to_route('reservations.index', $property);
+    }
+
+    private function findOrFail(Property $property, string $viewKey): ReservationView
+    {
+        return $this->views->find($property, $viewKey) ?? abort(404);
+    }
+
+    private function toView(Property $property, ReservationView $view): RedirectResponse
+    {
+        $key = $this->views->key($view);
+
+        return to_route('reservations.index', ['property' => $property, ...($key === 'all' ? [] : ['filter' => ['tab' => $key]])]);
+    }
+
+    private function refused(string $message): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
+
+        return back();
+    }
+}

@@ -37,6 +37,8 @@ use App\Enums\PosQrSessionKind;
 use App\Enums\RemarkKind;
 use App\Enums\ReportKey;
 use App\Enums\ReservationStatus;
+use App\Enums\ReservationViewIcon;
+use App\Enums\ReservationViewRule;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
 use App\Enums\TransactionKind;
@@ -153,6 +155,13 @@ class ReservationController extends Controller
             'reservations' => ReservationListItemData::collect($reservations, PaginatedDataCollection::class),
             'views' => array_map(fn (ReservationView $view): ReservationViewData => ReservationViewData::fromModel($view, $viewList->key($view), $count($view)), $viewList->visible($views)),
             'openView' => ReservationViewData::fromModel($open, $viewList->key($open), $reservations->total()),
+            'hiddenViews' => array_values(array_map(
+                fn (ReservationView $view): ReservationViewData => ReservationViewData::fromModel($view, $viewList->key($view), null),
+                array_filter($views, fn (ReservationView $view): bool => $view->is_hidden),
+            )),
+            'canManageViews' => $request->user()->can(PermissionEnum::SettingsManage->value),
+            'viewIcons' => ReservationViewIcon::options(),
+            'viewRules' => ReservationViewRule::options(),
             'statusOptions' => $this->statusOptions($directory->statusCounts($property, $filters)),
             'movementDate' => $open->rule->movement() === null ? null : $filters->stayFrom,
             'filters' => [

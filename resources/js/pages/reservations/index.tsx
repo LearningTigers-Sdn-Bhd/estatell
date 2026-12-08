@@ -1,13 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import {
-    CalendarDays,
-    ConciergeBell,
-    ExternalLink,
-    LogIn,
-    LogOut,
-    Utensils,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { CalendarDays, ExternalLink, LogIn, LogOut } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
@@ -41,7 +33,9 @@ import type {
     ReservationView,
     ViewDefaults,
 } from '@/components/pms/reservations/reservation-query';
+import { SavedViewControls } from '@/components/pms/reservations/saved-view-controls';
 import { useReservationView } from '@/components/pms/reservations/use-reservation-view';
+import { viewIcons } from '@/components/pms/reservations/view-icons';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
@@ -61,6 +55,12 @@ type Props = {
     views: App.Data.Reservations.ReservationViewData[];
     /** The open view: the filters and sort it opens with. */
     openView: App.Data.Reservations.ReservationViewData;
+    /** The hidden views, listed under + New view to show again. */
+    hiddenViews: App.Data.Reservations.ReservationViewData[];
+    /** `settings.manage`: the ⋮ menu of the open view and + New view. */
+    canManageViews: boolean;
+    viewIcons: EnumOption[];
+    viewRules: EnumOption[];
     /** The Status filter options of the All rule, each with its count. */
     statusOptions: App.Data.Reservations.ReservationStatusCountData[];
     /** The date of an open Arrivals or Departures view, otherwise null. These views skip the stay filter. */
@@ -94,14 +94,6 @@ const guestListTabs: Partial<
     arrivals: { tab: 'arrivals', label: 'Arrivals by room' },
     departures: { tab: 'departures', label: 'Departures by room' },
     in_house: { tab: 'in-house', label: 'In-house by room' },
-};
-
-const viewIcons: Record<App.Enums.ReservationViewIcon, LucideIcon> = {
-    'calendar-days': CalendarDays,
-    'log-in': LogIn,
-    'log-out': LogOut,
-    'concierge-bell': ConciergeBell,
-    utensils: Utensils,
 };
 
 /**
@@ -138,6 +130,10 @@ export default function ReservationsIndex({
     reservations,
     views,
     openView,
+    hiddenViews,
+    canManageViews,
+    viewIcons: viewIconOptions,
+    viewRules,
     statusOptions,
     movementDate,
     filters,
@@ -347,6 +343,32 @@ export default function ReservationsIndex({
                 <TabLinks
                     tabs={tabs}
                     activeTab={filters.tab}
+                    trailing={
+                        canManageViews ? (
+                            <SavedViewControls
+                                views={views}
+                                openView={openView}
+                                hiddenViews={hiddenViews}
+                                icons={viewIconOptions}
+                                rules={viewRules}
+                                statuses={statusOptions.map((status) => ({
+                                    value: status.value,
+                                    label: status.label,
+                                }))}
+                                sources={sources}
+                                remarkKinds={remarkKinds}
+                                sorts={sorts}
+                                screen={(({ view: _view, ...rest }) => rest)(
+                                    reservationQuery({
+                                        filters,
+                                        sort,
+                                        view,
+                                        defaults: openView,
+                                    }),
+                                )}
+                            />
+                        ) : undefined
+                    }
                     panelWidth="full"
                     className="flex flex-col gap-4"
                     panelClassName="flex flex-col gap-4"

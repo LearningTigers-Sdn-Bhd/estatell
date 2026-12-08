@@ -1,0 +1,213 @@
+<?php
+
+use App\Enums\BuiltinReservationView;
+use App\Enums\DefaultRoleEnum;
+use App\Enums\RemarkKind;
+use App\Enums\ReservationStatus;
+use App\Enums\ReservationViewIcon;
+use App\Enums\ReservationViewRule;
+use App\Models\BookingSource;
+use App\Models\BusinessDate;
+use App\Models\Property;
+use App\Models\PropertySetting;
+use App\Models\ReservationView;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Activitylog\Models\Activity;
+
+beforeEach(function () {
+    $this->owner = User::factory()->withRole(DefaultRoleEnum::Owner)->create();
+    $this->property = $this->owner->property;
+    PropertySetting::factory()->for($this->property)->create();
+    BusinessDate::factory()->for($this->property)->create(['date' => '2026-10-12']);
+});
+
+/**
+ * @param  array<string, mixed>  $parameters
+ */
+function viewUrl(Property $property, string $name, array $parameters = []): string
+{
+    return route("reservations.views.{$name}", ['property' => $property->code, ...$parameters]);
+}
+
+/**
+ * @return list<string> The keys of the stored views in position order.
+ */
+function storedViewKeys(Property $property): array
+{
+    return ReservationView::query()->where('property_id', $property->id)->orderBy('position')->get()
+        ->map(fn (ReservationView $view): string => $view->builtin_key->value ?? (string) $view->id)
+        ->all();
+}
+
+test('only settings.manage may change views, and another property or an unknown key is 404', function () {
+    $viewer = User::factory()->for($this->property)->withPermissions(['reservations.view'])->create();
+    $other = ReservationView::factory()->create();
+
+    $this->actingAs($viewer)->post(viewUrl($this->property, 'store'), ['name' => 'Mine', 'icon' => 'star'])->assertForbidden();
+    $this->actingAs($viewer)->put(viewUrl($this->property, 'update', ['viewKey' => 'diet']), ['name' => 'Kitchen'])->assertForbidden();
+    $this->actingAs($viewer)->post(viewUrl($this->property, 'hide', ['viewKey' => 'diet']))->assertForbidden();
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => (string) $other->id]), ['name' => 'Kitchen'])->assertNotFound();
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'hide', ['viewKey' => 'nonsense']))->assertNotFound();
+    $this->actingAs($this->owner)->post(viewUrl($other->property, 'hide', ['viewKey' => 'diet']))->assertNotFound();
+
+    expect(ReservationView::query()->where('property_id', $this->property->id)->count())->toBe(0);
+});
+
+test('saving the screen keeps the open rule, filters and sort, with dates relative to the business date', function () {
+    $phone = BookingSource::factory()->create(['property_id' => $this->property->id]);
+
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), [
+        'name' => ' Phone, next week ',
+        'icon' => 'briefcase',
+        'filter' => ['source' => (string) $phone->id, 'remark' => 'payment', 'statuses' => 'confirmed,in_house', 'stay' => '2026-10-13_2026-10-19'],
+        'sort' => '-total',
+    ])->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Phone, next week saved.']);
+
+    $view = ReservationView::query()->with('statuses')->sole();
+
+    expect($view->name)->toBe('Phone, next week')
+        ->and($view->builtin_key)->toBeNull()
+        ->and($view->icon)->toBe(ReservationViewIcon::Briefcase)
+        ->and($view->rule)->toBe(ReservationViewRule::All)
+        ->and($view->position)->toBe(5)
+        ->and($view->booking_source_id)->toBe($phone->id)
+        ->and($view->remark_kind)->toBe(RemarkKind::Payment)
+        ->and($view->statuses->pluck('status')->all())->toEqualCanonicalizing([ReservationStatus::Confirmed, ReservationStatus::InHouse])
+        ->and([$view->date_offset_days, $view->date_span_days])->toBe([1, 7])
+        ->and($view->sort)->toBe('-total')
+        ->and(Activity::query()->where('event', 'reservation_view.created')->count())->toBe(1);
+});
+
+test('saving an arrivals screen keeps the rule and Everyone, and all dates or an open end keep no span', function () {
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), ['name' => 'Everyone in', 'icon' => 'log-in', 'filter' => ['tab' => 'arrivals', 'movement' => 'all']])
+        ->assertRedirect();
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), ['name' => 'Ever', 'icon' => 'clock', 'filter' => ['stay' => 'all']]);
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), ['name' => 'From today', 'icon' => 'clock']);
+
+    $views = ReservationView::query()->orderBy('id')->get();
+
+    expect($views[0]->rule)->toBe(ReservationViewRule::Arrivals)
+        ->and($views[0]->shows_everyone)->toBeTrue()
+        ->and([$views[0]->date_offset_days, $views[0]->date_span_days])->toBe([0, null])
+        ->and([$views[1]->date_offset_days, $views[1]->date_span_days])->toBe([null, null])
+        ->and([$views[2]->date_offset_days, $views[2]->date_span_days])->toBe([0, null])
+        ->and($views->pluck('position')->all())->toBe([5, 6, 7]);
+});
+
+test('a view name is unique in the property ignoring case, built-in names included', function () {
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), ['name' => 'diet', 'icon' => 'star'])
+        ->assertSessionHasErrors('name');
+    ReservationView::factory()->for($this->property)->create(['name' => 'VIP']);
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'arrivals']), ['name' => 'vip'])
+        ->assertSessionHasErrors('name');
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'arrivals']), ['name' => 'arrivals', 'icon' => 'flag'])
+        ->assertSessionHasNoErrors();
+
+    expect(ReservationView::query()->count())->toBe(2);
+});
+
+test('renaming a built-in view gives it a row with its code values, and the list shows it', function () {
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'diet']), ['name' => 'Kitchen', 'icon' => 'star'])
+        ->assertRedirect(route('reservations.index', ['property' => $this->property->code, 'filter' => ['tab' => 'diet']]));
+
+    $diet = ReservationView::query()->with('statuses')->sole();
+
+    expect($diet->builtin_key)->toBe(BuiltinReservationView::Diet)
+        ->and($diet->name)->toBe('Kitchen')
+        ->and($diet->remark_kind)->toBe(RemarkKind::Dietary)
+        ->and($diet->position)->toBe(4)
+        ->and($diet->statuses->pluck('status')->all())->toEqualCanonicalizing([ReservationStatus::Confirmed, ReservationStatus::InHouse, ReservationStatus::Completed]);
+
+    $this->actingAs($this->owner)->get(route('reservations.index', ['property' => $this->property->code]))
+        ->assertInertia(fn (Assert $page) => $page->where('views.4.name', 'Kitchen')->where('views.4.icon', 'star')->where('canManageViews', true));
+});
+
+test('editing a view saves every value, and a rule drops the values it does not use', function () {
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'all']), [
+        'rule' => 'all',
+        'statuses' => ['cancelled'],
+        'remark_kind' => 'housekeeping',
+        'shows_everyone' => true,
+        'date_offset_days' => -2,
+        'date_span_days' => 5,
+        'sort' => '-booked',
+    ])->assertSessionHasNoErrors();
+
+    $all = ReservationView::query()->with('statuses')->sole();
+
+    expect($all->statuses->pluck('status')->all())->toBe([ReservationStatus::Cancelled])
+        ->and($all->shows_everyone)->toBeFalse()
+        ->and([$all->date_offset_days, $all->date_span_days])->toBe([-2, 5])
+        ->and($all->sort)->toBe('-booked');
+
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'all']), ['rule' => 'departures', 'shows_everyone' => true, 'date_offset_days' => null, 'date_span_days' => 4])
+        ->assertSessionHasNoErrors();
+    $all->refresh()->load('statuses');
+
+    expect($all->rule)->toBe(ReservationViewRule::Departures)
+        ->and($all->statuses)->toBeEmpty()
+        ->and($all->shows_everyone)->toBeTrue()
+        ->and([$all->date_offset_days, $all->date_span_days])->toBe([null, null]);
+
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'all']), ['date_span_days' => 400, 'sort' => 'name', 'statuses' => ['gone']])
+        ->assertSessionHasErrors(['date_span_days', 'sort', 'statuses.0']);
+});
+
+test('moving a view saves every position, and the first view cannot move left', function () {
+    $custom = ReservationView::factory()->for($this->property)->create(['position' => 5]);
+
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'move', ['viewKey' => 'in_house']), ['direction' => 'left'])->assertRedirect();
+
+    expect(storedViewKeys($this->property))->toBe(['all', 'arrivals', 'in_house', 'departures', 'diet', (string) $custom->id]);
+
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'move', ['viewKey' => 'all']), ['direction' => 'left'])
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'The views changed. Reload the page and try again.']);
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'move', ['viewKey' => (string) $custom->id]), ['direction' => 'up'])
+        ->assertSessionHasErrors('direction');
+
+    expect(Activity::query()->where('event', 'reservation_view.moved')->count())->toBe(1);
+});
+
+test('a move skips hidden views', function () {
+    ReservationView::factory()->for($this->property)->builtin(BuiltinReservationView::Departures)->hidden()->create();
+
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'move', ['viewKey' => 'in_house']), ['direction' => 'left']);
+
+    expect(storedViewKeys($this->property))->toBe(['all', 'in_house', 'arrivals', 'departures', 'diet']);
+});
+
+test('hiding a view lists it under hidden views, showing puts it back, and the last tab stays', function () {
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'hide', ['viewKey' => 'diet']))
+        ->assertRedirect(route('reservations.index', ['property' => $this->property->code]));
+
+    $this->actingAs($this->owner)->get(route('reservations.index', ['property' => $this->property->code]))
+        ->assertInertia(fn (Assert $page) => $page->has('views', 4)->has('hiddenViews', 1)->where('hiddenViews.0.key', 'diet')->where('hiddenViews.0.count', null));
+
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'show', ['viewKey' => 'diet']))
+        ->assertRedirect(route('reservations.index', ['property' => $this->property->code, 'filter' => ['tab' => 'diet']]));
+
+    expect(ReservationView::query()->sole()->is_hidden)->toBeFalse();
+
+    foreach (['all', 'arrivals', 'departures', 'in_house'] as $key) {
+        $this->actingAs($this->owner)->post(viewUrl($this->property, 'hide', ['viewKey' => $key]));
+    }
+
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'hide', ['viewKey' => 'diet']))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'At least one view stays on the tab bar.']);
+
+    expect(ReservationView::query()->where('is_hidden', false)->pluck('builtin_key')->all())->toBe([BuiltinReservationView::Diet]);
+});
+
+test('a custom view can be deleted, a built-in one only hidden', function () {
+    $custom = ReservationView::factory()->for($this->property)->create(['name' => 'VIP']);
+    $custom->statuses()->create(['status' => ReservationStatus::Confirmed]);
+
+    $this->actingAs($this->owner)->delete(viewUrl($this->property, 'destroy', ['viewKey' => (string) $custom->id]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'VIP deleted.']);
+    $this->actingAs($this->owner)->delete(viewUrl($this->property, 'destroy', ['viewKey' => 'diet']))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Diet is built in. Hide it instead.']);
+
+    expect(ReservationView::query()->count())->toBe(0)
+        ->and(Activity::query()->where('event', 'reservation_view.deleted')->count())->toBe(1);
+});

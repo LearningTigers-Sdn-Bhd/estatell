@@ -10,8 +10,9 @@ use Spatie\LaravelData\Data;
 
 /**
  * One saved view of the reservations list: a tab with its count, and the values the page compares the filters with,
- * so the URL keeps only what differs from the open view. `key` is the `filter[tab]` value. `source` and `remark` are
- * empty for any, and `movement` is `all` for Everyone, as in the page filters. See
+ * so the URL keeps only what differs from the open view. `key` is the `filter[tab]` value. `count` is null for a
+ * hidden view. `source` and `remark` are empty for any, and `movement` is `all` for Everyone, as in the page filters.
+ * `dateOffsetDays` null is all dates and `dateSpanDays` null open-ended, for the Edit sheet. See
  * docs/12-reservations/18-list-views.md#phase-3-saved-views.
  */
 class ReservationViewData extends Data
@@ -25,15 +26,18 @@ class ReservationViewData extends Data
         public ReservationViewIcon $icon,
         public ReservationViewRule $rule,
         public bool $isBuiltin,
-        public int $count,
+        public bool $isHidden,
+        public ?int $count,
         public array $statuses,
         public string $source,
         public string $remark,
         public string $movement,
         public string $sort,
+        public ?int $dateOffsetDays,
+        public ?int $dateSpanDays,
     ) {}
 
-    public static function fromModel(ReservationView $view, string $key, int $count): self
+    public static function fromModel(ReservationView $view, string $key, ?int $count): self
     {
         return new self(
             key: $key,
@@ -41,12 +45,15 @@ class ReservationViewData extends Data
             icon: $view->icon,
             rule: $view->rule,
             isBuiltin: $view->builtin_key !== null,
+            isHidden: $view->is_hidden,
             count: $count,
             statuses: array_values(array_map(fn (ReservationViewStatus $status): string => $status->status->value, $view->statuses->all())),
             source: $view->booking_source_id === null ? '' : (string) $view->booking_source_id,
             remark: $view->remark_kind->value ?? '',
             movement: $view->shows_everyone ? 'all' : '',
             sort: $view->sort,
+            dateOffsetDays: $view->date_offset_days,
+            dateSpanDays: $view->date_span_days,
         );
     }
 }

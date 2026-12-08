@@ -26,6 +26,17 @@ enum ReservationViewRule: string
     }
 
     /**
+     * @return list<array{value: string, label: string}>
+     */
+    public static function options(): array
+    {
+        return array_map(
+            fn (self $rule): array => ['value' => $rule->value, 'label' => $rule->label()],
+            self::cases(),
+        );
+    }
+
+    /**
      * The movement of the Arrivals and Departures rules, or null for the others.
      */
     public function movement(): ?UnitMovement

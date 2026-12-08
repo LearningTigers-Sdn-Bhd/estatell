@@ -85,6 +85,37 @@ class ReservationViews
     }
 
     /**
+     * The view of a `filter[tab]` key among the property's views, hidden ones included, or null for an unknown key or a
+     * view of another property.
+     */
+    public function find(Property $property, string $key): ?ReservationView
+    {
+        foreach ($this->all($property) as $view) {
+            if ($this->key($view) === $key) {
+                return $view;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * True when another view of the property has the name, ignoring case. Built-in names count while they have no row.
+     */
+    public function nameTaken(Property $property, string $name, ?ReservationView $except = null): bool
+    {
+        foreach ($this->all($property) as $view) {
+            $same = $except !== null && $this->key($view) === $this->key($except);
+
+            if (! $same && mb_strtolower($view->name) === mb_strtolower(trim($name))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The `filter[tab]` value of a view: the built-in key, or the id of a custom view.
      */
     public function key(ReservationView $view): string

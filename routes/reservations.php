@@ -36,6 +36,7 @@ use App\Http\Controllers\Reservations\ReservationUnitController;
 use App\Http\Controllers\Reservations\ReservationUnitPartyController;
 use App\Http\Controllers\Reservations\ReservationUnitStayController;
 use App\Http\Controllers\Reservations\ReservationUnitTaxWaiverController;
+use App\Http\Controllers\Reservations\ReservationViewController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(function () {
@@ -68,6 +69,17 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
         Route::get('/', [ReservationController::class, 'index'])->name('index');
         Route::post('export/pdf', [ReservationExportController::class, 'pdf'])->name('export.pdf');
         Route::post('export/spreadsheet', [ReservationExportController::class, 'spreadsheet'])->name('export.spreadsheet');
+
+        Route::prefix('views')->name('views.')->middleware('can:'.PermissionEnum::SettingsManage->value)->controller(ReservationViewController::class)->group(function () {
+            Route::post('/', 'store')->name('store');
+            Route::prefix('{viewKey}')->where(['viewKey' => '[a-z_]+|[0-9]+'])->group(function () {
+                Route::put('/', 'update')->name('update');
+                Route::post('move', 'move')->name('move');
+                Route::post('hide', 'hide')->name('hide');
+                Route::post('show', 'show')->name('show');
+                Route::delete('/', 'destroy')->name('destroy');
+            });
+        });
 
         Route::prefix('{reservation}')->group(function () {
             Route::get('/', [ReservationController::class, 'show'])->name('show');

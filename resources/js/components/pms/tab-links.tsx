@@ -65,6 +65,8 @@ type Props = {
     panelWidth?: 'default' | 'full';
     /** Extra classes for the tab panel, for example to make it a flex column that fills the page. */
     panelClassName?: string;
+    /** Controls after the tabs, outside the scrolling row, for example a menu of the open tab. */
+    trailing?: ReactNode;
     /** Content of the active tab. */
     children: ReactNode;
 };
@@ -81,6 +83,7 @@ export function TabLinks({
     triggerClassName,
     panelWidth = 'default',
     panelClassName,
+    trailing,
     children,
 }: Props) {
     const rowRef = useRef<HTMLDivElement>(null);
@@ -97,34 +100,37 @@ export function TabLinks({
 
     return (
         <Tabs value={activeTab} className={cn('min-w-0', className)}>
-            <div
-                ref={rowRef}
-                className="relative -mb-1.5 no-scrollbar max-w-full shrink-0 overflow-x-auto pb-1.5"
-            >
-                <TabsList variant="line">
-                    {tabs.map((tab) => (
-                        <TabsTrigger
-                            key={tab.value}
-                            value={tab.value}
-                            className={cn(
-                                'flex-none md:min-w-28',
-                                triggerClassName,
-                            )}
-                            nativeButton={false}
-                            render={
-                                <Link
-                                    href={tab.href}
-                                    preserveScroll
-                                    preserveState
-                                    prefetch
-                                />
-                            }
-                        >
-                            <tab.icon aria-hidden />
-                            {tab.label}
-                        </TabsTrigger>
-                    ))}
-                </TabsList>
+            <div className="flex max-w-full min-w-0 shrink-0 items-center gap-1">
+                <div
+                    ref={rowRef}
+                    className="relative -mb-1.5 no-scrollbar max-w-full min-w-0 shrink overflow-x-auto pb-1.5"
+                >
+                    <TabsList variant="line">
+                        {tabs.map((tab) => (
+                            <TabsTrigger
+                                key={tab.value}
+                                value={tab.value}
+                                className={cn(
+                                    'flex-none md:min-w-28',
+                                    triggerClassName,
+                                )}
+                                nativeButton={false}
+                                render={
+                                    <Link
+                                        href={tab.href}
+                                        preserveScroll
+                                        preserveState
+                                        prefetch
+                                    />
+                                }
+                            >
+                                <tab.icon aria-hidden />
+                                {tab.label}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                </div>
+                {trailing}
             </div>
             <div
                 role="tabpanel"

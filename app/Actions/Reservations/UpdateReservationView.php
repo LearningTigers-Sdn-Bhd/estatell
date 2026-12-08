@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Actions\Reservations;
+
+use App\Enums\ReservationStatus;
+use App\Enums\ReservationViewRule;
+use App\Models\Property;
+use App\Models\ReservationView;
+use App\Models\User;
+use App\Services\Reservations\ReservationViews;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+
+class UpdateReservationView
+{
+    public function __construct(
+        private ReservationViews $views,
+        private SaveReservationView $saveView,
+    ) {}
+
+    /**
+     * Rename or edit a view. A built-in view gets its row now. Statuses apply to the All rule only, and Everyone to
+     * Arrivals and Departures only, so other rules drop them.
+     *
+     * Returns null when the view is gone or the name is taken ignoring case. Nothing is written or logged then.
+     *
+     * @param  array{name?: string, icon?: mixed, rule?: ReservationViewRule, statuses?: list<ReservationStatus>, booking_source_id?: ?int, remark_kind?: mixed, shows_everyone?: bool, date_offset_days?: ?int, date_span_days?: ?int, sort?: string}  $attributes
+     */
+    public function __invoke(Property $property, User $actor, string $key, array $attributes): ?ReservationView
+    {
+        return DB::transaction(function () use ($property, $actor, $key, $attributes): ?ReservationView {
+            Property::query()->lockForUpdate()->findOrFail($property->id);
+            $view = $this->views->find($property, $key);
+
+            if ($view === null || (isset($attributes['name']) && (trim($attributes['name']) === '' || $this->views->nameTaken($property, $attributes['name'], $view)))) {
+                return null;
+            }
+
+            $view->fill(Arr::except($attributes, ['statuses']));
+
+            if (isset($attributes['name'])) {
+                $view->name = trim($attributes['name']);
+            }
+
+            if ($view->date_offset_days === null) {
+                $view->date_span_days = null;
+            }
+
+            if ($view->rule->movement() === null) {
+                $view->shows_everyone = false;
+            }
+
+            ($this->saveView)($view);
+
+            if ($view->rule !== ReservationViewRule::All) {
+                $view->statuses()->delete();
+            } elseif (array_key_exists('statuses', $attributes)) {
+                $view->statuses()->delete();
+                $view->statuses()->createMany(array_map(fn (ReservationStatus $status): array => ['status' => $status], $attributes['statuses']));
+            }
+
+            activity()
+                ->performedOn($view)
+                ->causedBy($actor)
+                ->event('reservation_view.updated')
+                ->withProperties(['property_id' => $property->id, 'reservation_view_id' => $view->id, 'name' => $view->name])
+                ->log("Reservation view {$view->name} updated");
+
+            return $view->load('statuses');
+        });
+    }
+}
