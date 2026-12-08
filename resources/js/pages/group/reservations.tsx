@@ -5,7 +5,6 @@ import { formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FilterMenu } from '@/components/pms/filter-menu';
-import { GroupExportMenu } from '@/components/pms/group/group-export-menu';
 import {
     ReservationPeekSheet,
     type PeekTarget,
@@ -14,6 +13,7 @@ import {
     PaginationFooter,
     toPaginationData,
 } from '@/components/pms/pagination-footer';
+import { ReportExportMenu } from '@/components/pms/reports/report-export-menu';
 import { MovementMode } from '@/components/pms/reservations/movement-mode';
 import { ReservationCard } from '@/components/pms/reservations/reservation-card';
 import { ReservationFiltersBar } from '@/components/pms/reservations/reservation-filters';
@@ -21,6 +21,7 @@ import { ReservationGroupHeading } from '@/components/pms/reservations/reservati
 import type { ReservationFilterOptions } from '@/components/pms/reservations/reservation-filters';
 import { ReservationList } from '@/components/pms/reservations/reservation-list';
 import {
+    exportRange,
     hasActiveFilters,
     NO_VIEW_DEFAULTS,
     reservationQuery,
@@ -42,9 +43,9 @@ import type { TabLink } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
 import { dashboard as groupDashboard, reservations } from '@/routes/group';
 import {
-    exportMethod as exportCsv,
     pdf as exportPdf,
-} from '@/routes/group/reservations';
+    spreadsheet as exportSpreadsheet,
+} from '@/routes/group/reservations/export';
 
 type Group = { id: number; name: string };
 type Item = App.Data.Reservations.ReservationListItemData;
@@ -91,22 +92,6 @@ function withProperty(query: Query, property: string): Query {
     return property === ''
         ? query
         : { ...query, filter: { ...query.filter, property } };
-}
-
-/** The old export routes read `search`, `from`, `to` and `property` until the export moves to the list's filters. */
-function exportQuery(
-    filters: ReservationFilters,
-    movementDate: string | null,
-    property: string,
-): Record<string, string> {
-    return Object.fromEntries(
-        Object.entries({
-            search: filters.search,
-            from: movementDate ?? filters.stay.from ?? '',
-            to: movementDate ?? filters.stay.to ?? '',
-            property,
-        }).filter(([, value]) => value !== ''),
-    );
 }
 
 /**
@@ -244,6 +229,12 @@ export default function GroupReservations({
             defaults: NO_VIEW_DEFAULTS,
             property: '',
         });
+    const range = exportRange(filters, movementDate);
+    /** The screen as the export routes read it: the list's filters with the property, and its grouping. */
+    const exportQuery = withProperty(
+        reservationQuery({ filters, sort, groupBy, view, defaults: openView }),
+        property,
+    );
     const movementDay =
         movementDate === null || movementDate === businessDate
             ? 'today'
@@ -376,27 +367,28 @@ export default function GroupReservations({
                             )
                         }
                         exportMenu={
-                            <GroupExportMenu
-                                pdfUrl={exportPdf.url(
-                                    { propertyGroup: group.id },
-                                    {
-                                        query: exportQuery(
-                                            filters,
-                                            movementDate,
-                                            property,
-                                        ),
-                                    },
-                                )}
-                                csvUrl={exportCsv.url(
-                                    { propertyGroup: group.id },
-                                    {
-                                        query: exportQuery(
-                                            filters,
-                                            movementDate,
-                                            property,
-                                        ),
-                                    },
-                                )}
+                            <ReportExportMenu
+                                report="reservations"
+                                dates={'blocked' in range ? {} : range}
+                                filter={exportQuery.filter ?? {}}
+                                params={
+                                    exportQuery.group_by === undefined
+                                        ? {}
+                                        : { group_by: exportQuery.group_by }
+                                }
+                                sort={sort}
+                                rowKeys={[]}
+                                pdfUrl={exportPdf.url({
+                                    propertyGroup: group.id,
+                                })}
+                                spreadsheetUrl={exportSpreadsheet.url({
+                                    propertyGroup: group.id,
+                                })}
+                                blockedReason={
+                                    'blocked' in range
+                                        ? range.blocked
+                                        : undefined
+                                }
                             />
                         }
                     />

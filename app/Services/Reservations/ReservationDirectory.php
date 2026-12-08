@@ -251,11 +251,11 @@ class ReservationDirectory
 
     /**
      * Every row of the filters, for the Reservations report: the same rows as the list page, in the same order, with no
-     * pages. Grouped by a room field, one row per room, like `paginate()`.
+     * pages. Grouped by a room field, one row per room, like `paginate()`. `$limit` keeps only the first rows.
      *
      * @return EloquentCollection<int, Reservation>
      */
-    public function all(Property|ReservationListScope $scope, ReservationListFiltersData $filters): EloquentCollection
+    public function all(Property|ReservationListScope $scope, ReservationListFiltersData $filters, ?int $limit = null): EloquentCollection
     {
         $scope = ReservationListScope::of($scope);
         $descending = str_starts_with($filters->sort, '-');
@@ -275,6 +275,7 @@ class ReservationDirectory
             ->orderByRaw($column.($descending ? ' desc' : ' asc'))
             ->orderBy('reservations.id')
             ->when($listsRooms, fn (Builder $rows) => $rows->orderBy('room_unit.id'))
+            ->when($limit !== null, fn (Builder $rows) => $rows->limit((int) $limit))
             ->get();
     }
 

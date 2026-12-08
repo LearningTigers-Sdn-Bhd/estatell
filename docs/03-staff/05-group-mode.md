@@ -121,8 +121,10 @@ A single property gets the same look-ahead in Reports › History & forecast: th
 - **Group** heads the list by **Property** by default, or by any field of the property list (`group_by`). A field whose values belong to a property (source, company, room type and the like) has its own groups at each property, named "Harimau Ridge Lodge · Deluxe King".
 - Fields: the default fields with **Property** first. Money shows in each row's currency; the header names the currency when every property listed has the same one.
 - Built by `GroupReservationList` and `ReservationDirectory` with a `ReservationListScope`. Queries do not grow with the bookings on a page (tested).
-- **Export** (`group.reservations.export`, `group.reservations.pdf`): CSV or PDF of every matching booking, up to 5,000, by search, the dates and the property. The export moves to the list's filters in the last commit of Phase 5.
-    - The export is still built by `GroupReservations`.
+- **Export** (`group.reservations.export.pdf`, `group.reservations.export.spreadsheet`, POST): PDF, CSV or Excel of the rows on screen, with the list's tab, filters, sort and grouping (`GroupReservationExport`). The page and the export read the same screen (`GroupReservationList::screen()`).
+    - Columns: the default fields with **Property** first. When the properties listed use more than one currency, a **Currency** column follows Property and the money headings name no currency.
+    - The browser sends the stay dates (`from`, `to`). All dates cannot export; at most 366 days and 5,000 rows. While the tab's dates are relative, each property keeps its own business date, and the PDF says so.
+    - Grouped, the PDF prints a heading row per group and CSV and Excel have a Group column first. Where the role does not show guests, the booker is left empty.
 - **A row or card opens the [reservation panel](#reservation-panel)** (2026-11-26), not the property: the owner reads the booking without leaving the group, and the panel links into the property. The reference and the card menu link into the property.
 
 ## Reservation panel
@@ -149,10 +151,10 @@ Added 2026-11-26 so owners and managers can read any lodge's booking from group 
 
 ## Exports
 
-Every group page with a table has one **Export** button with **Export PDF** and **Export CSV** (`GroupExportMenu`): Forecast, Performance, each report category and Reservations. Routes: `group.forecast.pdf`, `group.reports.pdf`, `group.property-reports.pdf`, `group.reservations.pdf` beside the `….export` CSV routes.
+Every group page with a table has one **Export** button with **Export PDF** and **Export CSV** (`GroupExportMenu`): Forecast, Performance and each report category. Routes: `group.forecast.pdf`, `group.reports.pdf`, `group.property-reports.pdf` beside the `….export` CSV routes. Reservations uses the property list's export menu (`ReportExportMenu`) with PDF, CSV and Excel; see [Reservations](#reservations).
 
 - Both files come from the same headings and rows (`GroupTableExport`), so they always match. The PDF opens in a new tab.
-- The PDF is **landscape A4** (decided 2026-11-24: the group tables run to 12–16 columns, which portrait cannot fit). It has no property letterhead: it names the group and "All properties", the page and its dates or filters, and the time printed. Totals and all-properties rows print bold; numbers align right. More than 10 columns print a size smaller.
+- The PDF is **landscape A4** (decided 2026-11-24: the group tables run to 12–16 columns, which portrait cannot fit). It has no property letterhead: it names the group and "All properties", the page and its dates or filters, and the time printed. Totals and all-properties rows print bold, and a grouped list prints a heading row per group; numbers align right. More than 10 columns print a size smaller.
 
 ## Code
 

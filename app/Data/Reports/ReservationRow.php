@@ -19,6 +19,8 @@ use Spatie\LaravelData\Data;
  * of `ReportKey::Reservations`. `key` is the reservation id. Dates, units, rooms and the meal plan come from the units
  * that hold inventory, or from every unit when none does, like the list. The money comes from `ReservationMoney`.
  *
+ * In group mode a row also has its `property` and `currency` (`inGroup()`).
+ *
  * Grouped, `group` is the label of the row's group and `group_title` its export heading with the counts. Grouped by a room field, a row is one room (a unit): `key` is the
  * list's row key and the dates, room, status and meal plan are the unit's. The money shows on the first room of a
  * booking only; its other rooms have `billed_to`, the reference, in Balance and no other money.
@@ -53,7 +55,24 @@ class ReservationRow extends Data implements ReportRow
         public ?string $group = null,
         public ?string $group_title = null,
         public ?string $billed_to = null,
+        public ?int $property_id = null,
+        public ?string $property = null,
+        public ?string $currency = null,
     ) {}
+
+    /**
+     * The row in Group › Reservations: with its property's name and currency code. Where the role does not show
+     * guests, the booker is left empty, like the list.
+     */
+    public function inGroup(string $property, ?string $currency, bool $showsGuests): self
+    {
+        $row = clone $this;
+        $row->property = $property;
+        $row->currency = $currency;
+        $row->booker = $showsGuests ? $this->booker : '';
+
+        return $row;
+    }
 
     /**
      * @return array<string, string>
@@ -141,6 +160,7 @@ class ReservationRow extends Data implements ReportRow
             group: $group?->label,
             group_title: $group?->title(),
             billed_to: $unit === null || $reservation->getAttribute('is_first_row') ? null : $reservation->reference,
+            property_id: $reservation->property_id,
         );
     }
 
@@ -153,6 +173,8 @@ class ReservationRow extends Data implements ReportRow
     {
         return [
             'group' => $this->group ?? '',
+            'property' => $this->property ?? '',
+            'currency' => $this->currency ?? '',
             'reference' => $this->reference,
             'booker' => $this->booker,
             'units' => $this->units,

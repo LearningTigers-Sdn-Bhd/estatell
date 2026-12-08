@@ -170,20 +170,66 @@ test('a property whose role does not show reservations is left out, and guest na
         ->assertInertia(fn (Assert $page) => $page->has('reservations.data', 0)->has('leftOut', 2));
 });
 
-test('the CSV has every matching booking with its property', function () {
+/**
+ * The rows of a CSV export, header first.
+ *
+ * @return list<list<string>>
+ */
+function groupExportCsv(string $content): array
+{
+    return array_map(str_getcsv(...), array_values(array_filter(explode("\n", trim(str_replace("\u{FEFF}", '', $content))))));
+}
+
+test('the export has the rows on screen with their property, as PDF, CSV and Excel', function () {
     $setup = liveGroupSetup();
     grantKinabatangan($setup, $setup['manager'], DefaultRoleEnum::Manager);
-    groupBooking($setup['sepilok'], $setup, 'sepilok', 'Ann Lee');
-    groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Ben Tan');
+    $ann = groupBooking($setup['sepilok'], $setup, 'sepilok', 'Ann Lee');
+    $ben = groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Ben Tan');
+    groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Later Stay', '2026-12-20');
+    $groupId = $setup['sepilok']->property_group_id;
+    $dates = ['from' => '2026-10-14', 'to' => '2026-11-14'];
 
-    $csv = $this->actingAs($setup['manager'])
-        ->get(route('group.reservations.export', $setup['sepilok']->property_group_id))
+    $rows = groupExportCsv($this->actingAs($setup['manager'])
+        ->post(route('group.reservations.export.spreadsheet', $groupId), [...$dates, 'format' => 'csv'])
         ->assertOk()
-        ->streamedContent();
+        ->streamedContent());
 
-    expect($csv)->toStartWith('Property,Reference,Guest')
-        ->toContain('Ann Lee')
-        ->toContain('Ben Tan');
+    expect(array_slice($rows[0], 0, 4))->toBe(['Group', 'Property', 'Reference', 'Booker'])
+        ->and(array_map(fn (array $row): array => array_slice($row, 0, 4), array_slice($rows, 1)))->toBe([
+            ['Tanini Kinabatangan', 'Tanini Kinabatangan', $ben->reference, 'Ben Tan'],
+            [$setup['sepilok']->name, $setup['sepilok']->name, $ann->reference, 'Ann Lee'],
+        ]);
+
+    $picked = groupExportCsv($this->post(route('group.reservations.export.spreadsheet', $groupId), [...$dates, 'format' => 'csv', 'group_by' => 'none', 'filter' => ['property' => $setup['sepilok']->code]])
+        ->assertOk()
+        ->streamedContent());
+
+    expect($picked[0][0])->toBe('Property')
+        ->and(array_column(array_slice($picked, 1), 1))->toBe([$ann->reference]);
+
+    $this->post(route('group.reservations.export.spreadsheet', $groupId), [...$dates, 'format' => 'xlsx'])->assertOk()->assertDownload();
+
+    $pdf = $this->post(route('group.reservations.export.pdf', $groupId), $dates)->assertOk();
+
+    expect($pdf->headers->get('Content-Type'))->toBe('application/pdf')
+        ->and($pdf->getContent())->toStartWith('%PDF');
+});
+
+test('the export needs dates, at most 366 days, and hides guest names the role does not show', function () {
+    $setup = liveGroupSetup();
+    $noGuests = Role::query()->create(['property_id' => $setup['kinabatangan']->id, 'name' => 'Bookings only']);
+    $noGuests->givePermissionTo('reservations.view');
+    app(GrantPropertyAccess::class)($setup['kinabatanganOwner'], $setup['kinabatangan'], $setup['manager'], $noGuests);
+    $hidden = groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Hidden Name');
+    $url = route('group.reservations.export.spreadsheet', $setup['sepilok']->property_group_id);
+
+    $this->actingAs($setup['manager'])->postJson($url, ['format' => 'csv'])->assertJsonValidationErrors(['from', 'to']);
+    $this->postJson($url, ['format' => 'csv', 'from' => '2026-01-01', 'to' => '2027-01-02'])->assertJsonValidationErrors('to');
+
+    $rows = groupExportCsv($this->post($url, ['format' => 'csv', 'from' => '2026-01-01', 'to' => '2027-01-01', 'group_by' => 'none'])->assertOk()->streamedContent());
+
+    expect(array_slice($rows[1], 0, 3))->toBe(['Tanini Kinabatangan', $hidden->reference, ''])
+        ->and(implode(',', array_merge(...$rows)))->not->toContain('Hidden Name');
 });
 
 test('a page of bookings costs the same queries however many bookings it shows', function () {

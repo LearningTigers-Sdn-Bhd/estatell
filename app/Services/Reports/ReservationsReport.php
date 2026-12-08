@@ -6,6 +6,7 @@ use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportSection;
 use App\Data\Reports\ReservationRow;
 use App\Data\Reservations\ReservationListFiltersData;
+use App\Data\Reservations\ReservationListScope;
 use App\Enums\ReservationGrouping;
 use App\Models\Property;
 use App\Models\Reservation;
@@ -38,7 +39,20 @@ class ReservationsReport implements HasSections, Report
     public function rows(Property $property, ReportFilters $filters, ?array $rowKeys = null): array
     {
         $listFilters = ($filters->reservationList ?? new ReservationListFiltersData)->withStay($filters->from, $filters->to);
-        $reservations = $this->directory->all($property, $listFilters);
+
+        return $this->rowsFor($property, $listFilters, $rowKeys);
+    }
+
+    /**
+     * The rows of the list filters over one property or several (group mode), with the stay already set.
+     *
+     * @param  list<int|string>|null  $rowKeys  As in `rows()`.
+     * @param  int|null  $limit  The most rows; null for every row.
+     * @return list<ReservationRow>
+     */
+    public function rowsFor(Property|ReservationListScope $scope, ReservationListFiltersData $listFilters, ?array $rowKeys = null, ?int $limit = null): array
+    {
+        $reservations = $this->directory->all($scope, $listFilters, $limit);
         $listsRooms = $listFilters->groupBy->listsRooms();
 
         if ($rowKeys !== null) {
@@ -48,7 +62,7 @@ class ReservationsReport implements HasSections, Report
 
         $headingByRow = [];
 
-        foreach ($this->directory->allGroupHeadings($property, $listFilters, $reservations) as $heading) {
+        foreach ($this->directory->allGroupHeadings($scope, $listFilters, $reservations) as $heading) {
             foreach ($heading->rowKeys as $key) {
                 $headingByRow[$key] = $heading;
             }

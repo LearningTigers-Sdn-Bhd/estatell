@@ -2,6 +2,7 @@
 
 namespace App\Services\Group;
 
+use App\Data\Group\GroupReservationScreen;
 use App\Data\Reservations\ReservationListFiltersData;
 use App\Data\Reservations\ReservationListScope;
 use App\Enums\BuiltinReservationView;
@@ -28,7 +29,43 @@ class GroupReservationList
     public function __construct(
         private ReservationDirectory $directory,
         private ReservationViews $views,
+        private GroupReservations $reservations,
     ) {}
+
+    /**
+     * The list as the request opens it, for the page and its exports. With no property listed (no role shows
+     * reservations) the dates are read with the group's first property and the list is empty.
+     *
+     * @param  Collection<int, Property>  $properties  The group's properties the user may open.
+     */
+    public function screen(Request $request, Collection $properties): GroupReservationScreen
+    {
+        [$visible, $guests, $leftOut] = $this->reservations->scope($request->user(), $properties);
+        $visible = $visible->load('settings')->sortBy('name')->values();
+        $picked = $this->picked($visible, $request);
+        $listed = $picked === null ? $visible : $visible->where('id', $picked->id)->values();
+        $first = $listed->first() ?? $properties->firstOrFail();
+        $businessDates = $this->businessDates($listed);
+        $businessDate = $businessDates[$first->id] ?? $this->directory->defaultStayFrom($first);
+        $views = $this->views();
+        $open = $this->views->open($views, $request);
+        $filters = $this->filters($first, $request, $open, $businessDate, $picked !== null);
+
+        return new GroupReservationScreen(
+            visible: $visible,
+            guests: $guests,
+            leftOut: $leftOut,
+            picked: $picked,
+            listed: $listed,
+            first: $first,
+            businessDates: $businessDates,
+            businessDate: $businessDate,
+            views: $views,
+            open: $open,
+            filters: $filters,
+            scope: $this->scope($listed, $businessDates, $businessDate, $filters, $request, $guests),
+        );
+    }
 
     /**
      * The built-in views, in code order, as their code defaults grouped by property.

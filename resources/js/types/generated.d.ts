@@ -5918,6 +5918,9 @@ payment_remarks: string | null,
 group: string | null,
 group_title: string | null,
 billed_to: string | null,
+property_id: number | null,
+property: string | null,
+currency: string | null,
 };
 export type RevenueChartCodeData = {
 code: string,
