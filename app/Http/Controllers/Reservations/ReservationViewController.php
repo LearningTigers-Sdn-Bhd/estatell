@@ -64,7 +64,7 @@ class ReservationViewController extends Controller
     }
 
     /**
-     * Save the filters, dates and sort on screen to the view. Its name, icon and rule stay. The search is not saved, so
+     * Save the filters, dates, sort and grouping on screen to the view. Its name, icon and rule stay. The search is not saved, so
      * the page keeps it.
      */
     public function saveScreen(Request $request, Property $property, string $viewKey, ReservationDirectory $directory, ReservationViewScreen $screen, UpdateReservationView $updateView): RedirectResponse

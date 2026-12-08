@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\BuiltinReservationView;
 use App\Enums\RemarkKind;
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationViewIcon;
 use App\Enums\ReservationViewRule;
 use App\Models\BookingSource;
@@ -37,6 +38,7 @@ class ReservationViewFactory extends Factory
             'date_span_days' => null,
             'shows_everyone' => false,
             'sort' => 'arrival',
+            'group_by' => ReservationGrouping::None,
         ];
     }
 

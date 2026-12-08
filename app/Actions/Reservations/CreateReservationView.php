@@ -24,8 +24,8 @@ class CreateReservationView
     ) {}
 
     /**
-     * Save the screen as a custom view after the others: the rule of the open view, with the filters, dates and sort
-     * on screen (`ReservationViewScreen`). The caller checks that the screen can be saved. `$from` is the view it starts
+     * Save the screen as a custom view after the others: the rule of the open view, with the filters, dates, sort
+     * and grouping on screen (`ReservationViewScreen`). The caller checks that the screen can be saved. `$from` is the view it starts
      * from: its own fields are copied, and without any the new view follows the property's too.
      *
      * Returns null when the name is taken ignoring case. Nothing is written or logged then.

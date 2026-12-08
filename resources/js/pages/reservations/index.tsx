@@ -128,9 +128,9 @@ function reservationTabs(
     views: Props['views'],
     filters: ReservationFilters,
     sort: string,
+    groupBy: ReservationGrouping,
     defaults: ViewDefaults,
     view: ReservationView = 'cards',
-    groupBy: ReservationGrouping = 'none',
 ): TabLink[] {
     return views.map((tab) => ({
         value: tab.key,
@@ -237,7 +237,7 @@ export default function ReservationsIndex({
                             (changes.reset ? openView.sort : sort),
                         groupBy:
                             changes.groupBy ??
-                            (changes.reset ? 'none' : groupBy),
+                            (changes.reset ? openView.groupBy : groupBy),
                         view,
                         defaults: changes.defaults ?? openView,
                     }),
@@ -253,9 +253,9 @@ export default function ReservationsIndex({
         views,
         filters,
         sort,
+        groupBy,
         openView,
         view,
-        groupBy,
     ).map((tab, at) => ({
         ...tab,
         menu: canManageViews ? (
@@ -271,6 +271,7 @@ export default function ReservationsIndex({
     const { view: _view, ...screen } = reservationQuery({
         filters,
         sort,
+        groupBy,
         view,
         defaults: openView,
     });
@@ -662,11 +663,17 @@ export default function ReservationsIndex({
 }
 
 ReservationsIndex.layout = (
-    props: Pick<Props, 'views' | 'openView' | 'filters' | 'sort'>,
+    props: Pick<Props, 'views' | 'openView' | 'filters' | 'sort' | 'groupBy'>,
 ) => ({
     breadcrumbs: withTabCrumb(
         [{ title: 'Reservations', href: index() }],
-        reservationTabs(props.views, props.filters, props.sort, props.openView),
+        reservationTabs(
+            props.views,
+            props.filters,
+            props.sort,
+            props.groupBy,
+            props.openView,
+        ),
         props.filters.tab,
     ),
 });

@@ -3,6 +3,7 @@
 use App\Enums\BuiltinReservationView;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\RemarkKind;
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewIcon;
 use App\Enums\ReservationViewRule;
@@ -374,4 +375,26 @@ test('a new view takes only sources of the property', function () {
     }
 
     expect(ReservationView::query()->count())->toBe(0);
+});
+
+test('a view keeps its grouping, a copy takes it, the URL replaces it for the visit, and a reset removes it', function () {
+    $index = fn (array $query = []): string => route('reservations.index', ['property' => $this->property->code, 'filter' => ['tab' => 'diet'], ...$query]);
+
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'screen', ['viewKey' => 'diet']), ['filter' => ['tab' => 'diet'], 'group_by' => 'source'])
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Diet saved.']);
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), ['name' => 'Copy', 'icon' => 'star', 'filter' => ['tab' => 'diet']])
+        ->assertSessionHasNoErrors();
+
+    expect(ReservationView::query()->pluck('group_by')->all())->toBe([ReservationGrouping::Source, ReservationGrouping::Source]);
+
+    $this->get($index())->assertInertia(fn (Assert $page) => $page->where('groupBy', 'source')->where('openView.groupBy', 'source')->where('openView.isChanged', true));
+    $this->get($index(['group_by' => 'none']))->assertInertia(fn (Assert $page) => $page->where('groupBy', 'none')->where('openView.groupBy', 'source'));
+    $this->get($index(['group_by' => 'nope']))->assertInertia(fn (Assert $page) => $page->where('groupBy', 'source'));
+
+    $this->post(viewUrl($this->property, 'reset', ['viewKey' => 'diet']));
+    $this->get($index())->assertInertia(fn (Assert $page) => $page->where('groupBy', 'none')->where('openView.isChanged', false));
+
+    $this->put(viewUrl($this->property, 'screen', ['viewKey' => (string) ReservationView::query()->where('name', 'Copy')->sole()->id]), ['group_by' => 'none']);
+
+    expect(ReservationView::query()->where('name', 'Copy')->sole()->group_by)->toBe(ReservationGrouping::None);
 });

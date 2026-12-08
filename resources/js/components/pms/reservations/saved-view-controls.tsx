@@ -173,7 +173,7 @@ type OverlaysProps = {
     views: View[];
     openKey: string;
     icons: EnumOption[];
-    /** The list's `filter[...]` and `sort` on screen, for a new view from This screen. */
+    /** The list's `filter[...]`, `sort` and `group_by` on screen, for a new view from This screen. */
     screen: ListScreen;
     /** False when the dates on screen are no quick date, so a new view cannot start from This screen. */
     canSaveScreen: boolean;
@@ -220,7 +220,7 @@ export function SavedViewOverlays({
                 form={reset.form({ viewKey: view.key })}
                 openKey={openKey}
                 title={`Reset ${view.name} to its default?`}
-                description="Its name, icon, filters, dates and sort go back to the default for every staff member. The tab keeps its place."
+                description="Its name, icon, filters, dates, sort and grouping go back to the default for every staff member. The tab keeps its place."
                 submitLabel="Reset view"
             />
             <ViewConfirm

@@ -17,7 +17,7 @@ class ResetReservationView
     ) {}
 
     /**
-     * Put a built-in view back to its code default: name, icon, rule, filters, dates and sort. It keeps its place on the
+     * Put a built-in view back to its code default: name, icon, rule, filters, dates, sort and grouping. It keeps its place on the
      * tab bar, and a hidden view stays hidden.
      *
      * Returns null when the view is gone, custom or not changed, or when another view now uses its default name. Nothing

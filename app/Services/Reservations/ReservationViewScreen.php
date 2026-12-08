@@ -4,6 +4,7 @@ namespace App\Services\Reservations;
 
 use App\Data\Reservations\ReservationListFiltersData;
 use App\Enums\RemarkKind;
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewRule;
 use App\Models\BookingSource;
@@ -12,7 +13,7 @@ use App\Models\ReservationView;
 use Carbon\CarbonImmutable;
 
 /**
- * What a saved view keeps of the reservations list on screen: the rule, filters, dates and sort, never the search. The
+ * What a saved view keeps of the reservations list on screen: the rule, filters, dates, sort and grouping, never the search. The
  * dates become relative to the business date, so only quick dates can be saved. See
  * docs/12-reservations/18-list-views.md#phase-3-saved-views.
  */
@@ -38,7 +39,7 @@ class ReservationViewScreen
      * The values a view keeps of the filters. Statuses apply to the All rule only, and Everyone to Arrivals and
      * Departures only.
      *
-     * @return array{rule: ReservationViewRule, statuses: list<ReservationStatus>, sources: list<int>, companies: list<int>, sales_people: list<int>, market_segments: list<int>, remark_kinds: list<RemarkKind>, shows_everyone: bool, date_offset_days: ?int, date_span_days: ?int, sort: string}
+     * @return array{rule: ReservationViewRule, statuses: list<ReservationStatus>, sources: list<int>, companies: list<int>, sales_people: list<int>, market_segments: list<int>, remark_kinds: list<RemarkKind>, shows_everyone: bool, date_offset_days: ?int, date_span_days: ?int, sort: string, group_by: ReservationGrouping}
      */
     public function values(Property $property, ReservationListFiltersData $filters): array
     {
@@ -56,6 +57,7 @@ class ReservationViewScreen
             'date_offset_days' => $offset,
             'date_span_days' => $span,
             'sort' => $filters->sort,
+            'group_by' => $filters->groupBy,
         ];
     }
 

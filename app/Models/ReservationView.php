@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BuiltinReservationView;
 use App\Enums\PageOrientation;
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationViewIcon;
 use App\Enums\ReservationViewRule;
 use Carbon\CarbonImmutable;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A saved view of the reservations list, shared by every user of the property: a tab with a rule, filters, relative
- * dates and a sort. A built-in view (`builtin_key`) has a row only once the property edits or hides it. See
+ * dates, a sort and a grouping. A built-in view (`builtin_key`) has a row only once the property edits or hides it. See
  * docs/12-reservations/18-list-views.md#phase-3-saved-views.
  *
  * @property int $id
@@ -32,11 +33,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $date_span_days How many days the dates cover. Null means open-ended.
  * @property bool $shows_everyone Everyone instead of To do, for the Arrivals and Departures rules.
  * @property string $sort A list sort name, with a leading `-` for descending.
+ * @property ReservationGrouping $group_by The field that heads the list.
  * @property PageOrientation|null $orientation The paper orientation of the view's own fields. Null means it has none and follows the property's.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['builtin_key', 'name', 'icon', 'position', 'is_hidden', 'rule', 'date_offset_days', 'date_span_days', 'shows_everyone', 'sort', 'orientation'])]
+#[Fillable(['builtin_key', 'name', 'icon', 'position', 'is_hidden', 'rule', 'date_offset_days', 'date_span_days', 'shows_everyone', 'sort', 'group_by', 'orientation'])]
 class ReservationView extends Model
 {
     /** @use HasFactory<ReservationViewFactory> */
@@ -56,6 +58,7 @@ class ReservationView extends Model
             'date_offset_days' => 'integer',
             'date_span_days' => 'integer',
             'shows_everyone' => 'boolean',
+            'group_by' => ReservationGrouping::class,
             'orientation' => PageOrientation::class,
         ];
     }

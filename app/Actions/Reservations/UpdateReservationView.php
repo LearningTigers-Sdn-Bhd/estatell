@@ -3,6 +3,7 @@
 namespace App\Actions\Reservations;
 
 use App\Enums\RemarkKind;
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewRule;
 use App\Models\Property;
@@ -25,7 +26,7 @@ class UpdateReservationView
      *
      * Returns null when the view is gone or the name is taken ignoring case. Nothing is written or logged then.
      *
-     * @param  array{name?: string, icon?: mixed, rule?: ReservationViewRule, statuses?: list<ReservationStatus>, sources?: list<int>, companies?: list<int>, sales_people?: list<int>, market_segments?: list<int>, remark_kinds?: list<RemarkKind>, shows_everyone?: bool, date_offset_days?: ?int, date_span_days?: ?int, sort?: string}  $attributes
+     * @param  array{name?: string, icon?: mixed, rule?: ReservationViewRule, statuses?: list<ReservationStatus>, sources?: list<int>, companies?: list<int>, sales_people?: list<int>, market_segments?: list<int>, remark_kinds?: list<RemarkKind>, shows_everyone?: bool, date_offset_days?: ?int, date_span_days?: ?int, sort?: string, group_by?: ReservationGrouping}  $attributes
      */
     public function __invoke(Property $property, User $actor, string $key, array $attributes): ?ReservationView
     {

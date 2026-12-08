@@ -4,6 +4,7 @@ namespace App\Services\Reservations;
 
 use App\Enums\BuiltinReservationView;
 use App\Enums\RemarkKind;
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationStatus;
 use App\Models\BookingSource;
 use App\Models\Company;
@@ -26,7 +27,7 @@ class ReservationViews
      * The values Reset to default puts back on a built-in view, next to its statuses, remark kinds and the
      * sources, companies, sales people and segments, which no default has. Its position and hidden state are not among them.
      */
-    public const array VALUES = ['name', 'icon', 'rule', 'date_offset_days', 'date_span_days', 'shows_everyone', 'sort'];
+    public const array VALUES = ['name', 'icon', 'rule', 'date_offset_days', 'date_span_days', 'shows_everyone', 'sort', 'group_by'];
 
     /**
      * Every view of the property, hidden ones included, in tab order. Built-ins come from code unless stored.
@@ -180,6 +181,7 @@ class ReservationViews
             'date_span_days' => null,
             'shows_everyone' => false,
             'sort' => 'arrival',
+            'group_by' => ReservationGrouping::None,
         ]);
 
         $view->setRelation('bookingSources', (new BookingSource)->newCollection());

@@ -185,6 +185,7 @@ const diet: ViewDefaults = {
     remarks: ['dietary'],
     movement: '',
     sort: 'arrival',
+    groupBy: 'none',
 };
 
 const onDiet: ReservationFilters = {
@@ -354,4 +355,28 @@ test('the grouping is kept in the query and on the other tabs, and none adds not
         group_by: 'source',
         filter: { tab: 'arrivals' },
     });
+});
+
+test('a view keeps its grouping: the query has only another one, and none clears it', () => {
+    const defaults: ViewDefaults = { ...diet, groupBy: 'status' };
+    const state = {
+        filters: onDiet,
+        sort: 'arrival',
+        view: 'cards',
+        defaults,
+    } as const;
+
+    expect(reservationQuery({ ...state, groupBy: 'status' }).group_by).toBe(
+        undefined,
+    );
+    expect(reservationQuery({ ...state, groupBy: 'none' }).group_by).toBe(
+        'none',
+    );
+    expect(differsFromView(onDiet, 'arrival', defaults)).toBe(false);
+    expect(differsFromView(onDiet, 'arrival', defaults, false, 'status')).toBe(
+        false,
+    );
+    expect(differsFromView(onDiet, 'arrival', defaults, false, 'none')).toBe(
+        true,
+    );
 });

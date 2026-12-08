@@ -17,9 +17,13 @@ import { viewIcons } from './view-icons';
 type View = App.Data.Reservations.ReservationViewData;
 
 /** The list's `filter[...]` and `sort`, which the server reads like the list. */
-export type ListScreen = { filter?: Record<string, string>; sort?: string };
+export type ListScreen = {
+    filter?: Record<string, string>;
+    sort?: string;
+    group_by?: string;
+};
 
-/** The Start from value that copies the filters, dates and sort on screen. */
+/** The Start from value that copies the filters, dates, sort and grouping on screen. */
 const THIS_SCREEN = 'screen';
 
 type Props = {

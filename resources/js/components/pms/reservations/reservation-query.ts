@@ -46,11 +46,11 @@ type PickFilter = keyof typeof PICK_FILTERS;
 const PICK_KEYS = Object.keys(PICK_FILTERS) as PickFilter[];
 
 /**
- * The values of the open saved view: the filters and sort it opens with. The URL keeps only what differs from them.
+ * The values of the open saved view: the filters, sort and grouping it opens with. The URL keeps only what differs from them.
  */
 export type ViewDefaults = Pick<
     App.Data.Reservations.ReservationViewData,
-    'statuses' | PickFilter | 'movement' | 'sort'
+    'statuses' | PickFilter | 'movement' | 'sort' | 'groupBy'
 >;
 
 /** The values of a view with no filters, sorted by arrival: the All view. */
@@ -63,13 +63,14 @@ export const NO_VIEW_DEFAULTS: ViewDefaults = {
     remarks: [],
     movement: '',
     sort: 'arrival',
+    groupBy: 'none',
 };
 
 export type ReservationQueryState = {
     filters: ReservationFilters;
     sort: string;
     view: ReservationView;
-    /** The field that heads the list. Default: none. */
+    /** The field that heads the list. Default: the open view's. */
     groupBy?: ReservationGrouping;
     /** The open view's values. Default: none, as on the All view. */
     defaults?: ViewDefaults;
@@ -158,7 +159,7 @@ export function reservationQuery(state: ReservationQueryState): {
         ...(state.sort && state.sort !== defaults.sort
             ? { sort: state.sort }
             : {}),
-        ...(state.groupBy && state.groupBy !== 'none'
+        ...(state.groupBy && state.groupBy !== defaults.groupBy
             ? { group_by: state.groupBy }
             : {}),
         ...(state.view === 'list' ? { view: state.view } : {}),
@@ -196,7 +197,7 @@ export function hasActiveFilters(
 }
 
 /**
- * True when the screen has something a view can save: Status, another tick list, dates, the sort, or To do or Everyone
+ * True when the screen has something a view can save: Status, another tick list, dates, the sort, the grouping, or To do or Everyone
  * differs from the open view. The dates are the day on Arrivals and Departures (`isMovement`) and the stay dates on the
  * other views. Search is never saved.
  */
@@ -205,11 +206,13 @@ export function differsFromView(
     sort: string,
     defaults: ViewDefaults = NO_VIEW_DEFAULTS,
     isMovement = false,
+    groupBy: ReservationGrouping = defaults.groupBy,
 ): boolean {
     return (
         !sameTicks(filters.statuses, defaults.statuses) ||
         PICK_KEYS.some((key) => !sameTicks(filters[key], defaults[key])) ||
         sort !== defaults.sort ||
+        groupBy !== defaults.groupBy ||
         (isMovement
             ? filters.day !== '' || filters.movement !== defaults.movement
             : filters.stay.mode !== 'default')

@@ -15,7 +15,7 @@ use Illuminate\Validation\Validator;
 use LogicException;
 
 /**
- * Saves the screen as a reservations list view: a name and an icon, with the list's `filter[...]` and `sort`, which
+ * Saves the screen as a reservations list view: a name and an icon, with the list's `filter[...]`, `sort` and `group_by`, which
  * `ReservationDirectory::filters()` reads like the list. A screen a view cannot keep is refused on `start_from`. See docs/12-reservations/18-list-views.md#phase-3-saved-views.
  */
 class StoreReservationViewRequest extends FormRequest

@@ -2,6 +2,7 @@
 
 namespace App\Data\Reservations;
 
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationViewIcon;
 use App\Enums\ReservationViewRule;
 use App\Models\ReservationView;
@@ -43,6 +44,7 @@ class ReservationViewData extends Data
         public array $remarks,
         public string $movement,
         public string $sort,
+        public ReservationGrouping $groupBy,
         public ?int $dateOffsetDays,
         public ?int $dateSpanDays,
     ) {}
@@ -66,6 +68,7 @@ class ReservationViewData extends Data
             remarks: array_values(array_map(fn (ReservationViewRemarkKind $kind): string => $kind->kind->value, $view->remarkKinds->all())),
             movement: $view->shows_everyone ? 'all' : '',
             sort: $view->sort,
+            groupBy: $view->group_by,
             dateOffsetDays: $view->date_offset_days,
             dateSpanDays: $view->date_span_days,
         );

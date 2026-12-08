@@ -6923,6 +6923,7 @@ marketSegments: string[],
 remarks: string[],
 movement: string,
 sort: string,
+groupBy: App.Enums.ReservationGrouping,
 dateOffsetDays: number | null,
 dateSpanDays: number | null,
 };

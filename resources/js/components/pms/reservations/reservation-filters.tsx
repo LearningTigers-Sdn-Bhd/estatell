@@ -134,6 +134,7 @@ export function ReservationFiltersBar({
         sort,
         defaults,
         movementDate !== null,
+        groupBy,
     );
     const canSave = canSaveDates(filters, businessDate, movementDate);
     const actions = (differs || filters.search !== '') && (
