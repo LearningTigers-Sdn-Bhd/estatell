@@ -3,8 +3,10 @@
 namespace App\Services\Reservations;
 
 use App\Data\Reservations\ReservationListFiltersData;
+use App\Enums\BuiltinReservationView;
 use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
+use App\Enums\ReservationViewRule;
 use App\Enums\TransportMode;
 use App\Enums\UnitMovement;
 use App\Enums\UnitStatus;
@@ -13,6 +15,8 @@ use App\Models\Guest;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\ReservationView;
+use App\Models\ReservationViewStatus;
 use App\Models\UnitGuest;
 use App\Services\Guests\GuestMatcher;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -27,10 +31,12 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
+use Spatie\QueryBuilder\Enums\SortDirection;
 use Spatie\QueryBuilder\QueryBuilder;
 
 /**
- * The reservation list of one property: search, filters, sorts, pagination and status counts from the URL.
+ * The reservation list of one property: the open saved view with the search, filters and sort of the URL, pagination
+ * and counts.
  *
  * Each row carries the dates, unit counts and occupancy of the units that hold inventory (dates fall back to all units
  * when none does), from one grouped sub-query, and the money figures of `ReservationMoney`, joined once. See docs/12-reservations/06-reservation-page.md.
@@ -41,19 +47,21 @@ class ReservationDirectory
 
     public const string STAY_ALL = 'all';
 
-    public const string TAB_IN_HOUSE = 'in_house';
-
     /**
-     * The Diet tab: reservations with a dietary remark, for the kitchen. It follows the stay, search and source filters
-     * and leaves out Cancelled reservations.
-     */
-    public const string TAB_DIETARY = 'dietary';
-
-    /**
-     * The Everyone mode of the Arrivals and Departures tabs (`filter[movement]=all`): every unit arriving or departing on
-     * the business date, done or not. The default, To do, keeps the units still to make the move.
+     * The Everyone mode of the Arrivals and Departures rules (`filter[movement]=all`): every unit arriving or departing
+     * on the date, done or not. To do keeps the units still to make the move.
      */
     public const string MOVEMENT_EVERYONE = 'all';
+
+    /**
+     * To do where the open view saves Everyone (`filter[movement]=todo`).
+     */
+    public const string MOVEMENT_TO_DO = 'todo';
+
+    /**
+     * A filter cleared where the open view sets one (`filter[source]=any`, `filter[remark]=any`, `filter[statuses]=any`).
+     */
+    public const string ANY = 'any';
 
     /**
      * Sort names and the column each one sorts by.
@@ -73,10 +81,11 @@ class ReservationDirectory
         private GuestMatcher $guestMatcher,
         private UnitRules $unitRules,
         private ReservationMoney $money,
+        private ReservationViews $views,
     ) {}
 
     /**
-     * The first date of the default stay filter: the business date, or today before the property goes live.
+     * The business date, or today before the property goes live. View dates count from it.
      */
     public function defaultStayFrom(Property $property): CarbonImmutable
     {
@@ -84,15 +93,21 @@ class ReservationDirectory
     }
 
     /**
-     * The stay filter of the request. `mode` is `default` (from the default date, no end), `all` or `custom`.
-     * A custom value is `from_to`, and either date may be empty.
+     * The stay filter of the request for the open view. `mode` is `default` (the view's own dates), `all` or `custom`.
+     * A custom value is `from_to`, and either date may be empty. The view's dates are "business date + offset" for its
+     * span, open-ended without one; a view with no offset has all dates.
      *
      * @return array{mode: 'default'|'all'|'custom', from: ?string, to: ?string}
      */
-    public function stay(Property $property, Request $request): array
+    public function stay(Property $property, Request $request, ReservationView $view): array
     {
         $value = $request->input('filter.stay');
-        $default = ['mode' => 'default', 'from' => $this->defaultStayFrom($property)->toDateString(), 'to' => null];
+        $from = $view->date_offset_days === null ? null : $this->defaultStayFrom($property)->addDays($view->date_offset_days);
+        $default = [
+            'mode' => 'default',
+            'from' => $from?->toDateString(),
+            'to' => $from === null || $view->date_span_days === null ? null : $from->addDays($view->date_span_days - 1)->toDateString(),
+        ];
 
         if (! is_string($value) || $value === '') {
             return $default;
@@ -107,6 +122,14 @@ class ReservationDirectory
         }
 
         return ['mode' => 'custom', 'from' => ($match[1] ?? '') ?: null, 'to' => ($match[2] ?? '') ?: null];
+    }
+
+    /**
+     * The one date of an Arrivals or Departures view: the business date plus the view's offset.
+     */
+    public function movementDate(Property $property, ReservationView $view): CarbonImmutable
+    {
+        return $this->defaultStayFrom($property)->addDays($view->date_offset_days ?? 0);
     }
 
     /**
@@ -128,20 +151,24 @@ class ReservationDirectory
     }
 
     /**
+     * One page of the list. Without `$filters`, those of the request's open view.
+     *
      * @return LengthAwarePaginator<int, Reservation>
      */
-    public function paginate(Property $property, Request $request): LengthAwarePaginator
+    public function paginate(Property $property, Request $request, ?ReservationListFiltersData $filters = null): LengthAwarePaginator
     {
-        return QueryBuilder::for($this->query($property, $this->filters($property, $request)), $request)
+        $filters ??= $this->filters($property, $request);
+
+        return QueryBuilder::for($this->query($property, $filters), $request)
             ->allowedFilters(...array_map(
                 fn (string $name): AllowedFilter => AllowedFilter::callback($name, fn () => null),
-                ['status', 'statuses', 'source', 'search', 'remark', 'stay', 'movement'],
+                ['tab', 'status', 'statuses', 'source', 'search', 'remark', 'stay', 'movement'],
             ))
             ->allowedSorts(...array_map(
                 fn (string $name): AllowedSort => $this->sort($name),
                 array_keys(self::SORTS),
             ))
-            ->defaultSort($this->sort('arrival'))
+            ->defaultSort($this->sort(ltrim($filters->sort, '-'), str_starts_with($filters->sort, '-')))
             ->orderBy('reservations.id')
             ->paginate(self::PER_PAGE)
             ->withQueryString();
@@ -165,27 +192,56 @@ class ReservationDirectory
     }
 
     /**
-     * The filters and sort of the request, read once. An unknown sort falls back to arrival.
+     * The filters and sort of a view with the request's, read once. The view's values are the defaults and a URL value
+     * replaces one: `any` clears a filter the view sets, `filter[movement]=todo` turns its Everyone off. Without
+     * `$view`, the request's open view. `$withStatuses` false skips the URL's Status filter, for the count of a tab that
+     * is not open. An unknown sort falls back to the view's.
      */
-    public function filters(Property $property, Request $request): ReservationListFiltersData
+    public function filters(Property $property, Request $request, ?ReservationView $view = null, bool $withStatuses = true): ReservationListFiltersData
     {
-        $stay = $this->stay($property, $request);
-        $source = $request->input('filter.source');
+        $view ??= $this->openView($property, $request);
         $search = $request->input('filter.search');
         $sort = $request->input('sort');
+        $movement = $view->rule->movement();
+
+        if ($movement === null) {
+            $stay = $this->stay($property, $request, $view);
+        } else {
+            $date = $this->movementDate($property, $view)->toDateString();
+            $stay = ['mode' => 'custom', 'from' => $date, 'to' => $date];
+        }
 
         return new ReservationListFiltersData(
-            tab: $this->tab($request),
-            statuses: $this->statuses($request),
-            source: is_string($source) && ctype_digit($source) && strlen($source) < 19 ? (int) $source : null,
+            rule: $view->rule,
+            statuses: $withStatuses ? $this->statuses($request, $view) : $this->viewStatuses($view),
+            source: $this->source($request, $view),
             search: is_string($search) && trim($search) !== '' ? trim($search) : null,
-            remark: $this->remark($request),
+            remark: $this->remark($request, $view),
             stayMode: $stay['mode'],
             stayFrom: $stay['from'],
             stayTo: $stay['to'],
-            everyone: $this->everyone($request),
-            sort: is_string($sort) && isset(self::SORTS[ltrim($sort, '-')]) ? $sort : 'arrival',
+            everyone: $this->everyone($request, $view),
+            sort: is_string($sort) && isset(self::SORTS[ltrim($sort, '-')]) ? $sort : (isset(self::SORTS[ltrim($view->sort, '-')]) ? $view->sort : 'arrival'),
         );
+    }
+
+    /**
+     * The open view of the request among the property's views.
+     */
+    public function openView(Property $property, Request $request): ReservationView
+    {
+        return $this->views->open($this->views->all($property), $request);
+    }
+
+    /**
+     * How many reservations the filters keep.
+     */
+    public function count(Property $property, ReservationListFiltersData $filters): int
+    {
+        $query = $this->base($property);
+        $this->apply($query, $property, $filters);
+
+        return $query->count();
     }
 
     /**
@@ -205,23 +261,8 @@ class ReservationDirectory
             'stay.children',
             ...$this->money->columns(),
         ]);
-        $stay = ['mode' => $filters->stayMode, 'from' => $filters->stayFrom, 'to' => $filters->stayTo];
-        $movement = UnitMovement::tryFrom($filters->tab);
 
-        if ($filters->tab === self::TAB_DIETARY) {
-            $this->applyDietary($query, $stay);
-        } elseif ($filters->tab === self::TAB_IN_HOUSE) {
-            $this->applyInHouse($query, $property, $stay);
-        } elseif ($movement === null) {
-            $this->applyStay($query, $stay);
-            $this->applyStatuses($query, $filters->statuses);
-        } else {
-            $this->applyMovement($query, $property, $movement, $this->defaultStayFrom($property), $filters->everyone);
-        }
-
-        $this->applySource($query, $filters->source === null ? null : (string) $filters->source);
-        $this->applySearch($query, $property, $filters->search);
-        $this->applyRemark($query, $filters->remark);
+        $this->apply($query, $property, $filters);
 
         return $query
             ->with(['booker', 'bookingSource', 'remarks', 'company', 'salesPerson', 'marketSegment'])
@@ -230,18 +271,43 @@ class ReservationDirectory
     }
 
     /**
-     * One count per status for the reservations that match every filter except the status.
+     * The rule of the filters, then source, search and remarks. All keeps the stay range and the Status filter; In
+     * house keeps units staying in the range; Arrivals and Departures keep units moving on the one date.
+     *
+     * @param  Builder<Reservation>  $query
+     */
+    private function apply(Builder $query, Property $property, ReservationListFiltersData $filters): void
+    {
+        $stay = ['mode' => $filters->stayMode, 'from' => $filters->stayFrom, 'to' => $filters->stayTo];
+        $movement = $filters->rule->movement();
+
+        if ($filters->rule === ReservationViewRule::InHouse) {
+            $this->applyInHouse($query, $property, $stay);
+        } elseif ($movement === null) {
+            $this->applyStay($query, $stay);
+            $this->applyStatuses($query, $filters->statuses);
+        } else {
+            $this->applyMovement($query, $property, $movement, CarbonImmutable::parse($filters->stayFrom ?? $this->defaultStayFrom($property)), $filters->everyone);
+        }
+
+        $this->applySource($query, $filters->source === null ? null : (string) $filters->source);
+        $this->applySearch($query, $property, $filters->search);
+        $this->applyRemark($query, $filters->remark);
+    }
+
+    /**
+     * One count per status for the reservations that match every filter except the status, for the Status filter.
      *
      * @return array<string, int> By status value
      */
-    public function statusCounts(Property $property, Request $request): array
+    public function statusCounts(Property $property, ReservationListFiltersData $filters): array
     {
         $query = $this->base($property);
 
-        $this->applySource($query, $request->input('filter.source'));
-        $this->applySearch($query, $property, $request->input('filter.search'));
-        $this->applyRemark($query, $this->remark($request));
-        $this->applyStay($query, $this->stay($property, $request));
+        $this->applySource($query, $filters->source === null ? null : (string) $filters->source);
+        $this->applySearch($query, $property, $filters->search);
+        $this->applyRemark($query, $filters->remark);
+        $this->applyStay($query, ['mode' => $filters->stayMode, 'from' => $filters->stayFrom, 'to' => $filters->stayTo]);
 
         return $query->toBase()
             ->select('reservations.status', DB::raw('count(*) as total'))
@@ -252,88 +318,28 @@ class ReservationDirectory
     }
 
     /**
-     * One count per movement tab for the business date, in the open mode (To do or Everyone). They follow the search,
-     * source and remarks filters, not the stay filter, because a movement tab always shows the business date.
-     *
-     * @return array<string, int> By movement value
-     */
-    public function movementCounts(Property $property, Request $request): array
-    {
-        $date = $this->defaultStayFrom($property);
-        $counts = [];
-
-        foreach (UnitMovement::cases() as $movement) {
-            $query = $this->base($property);
-
-            $this->applySource($query, $request->input('filter.source'));
-            $this->applySearch($query, $property, $request->input('filter.search'));
-            $this->applyRemark($query, $this->remark($request));
-            $this->applyMovement($query, $property, $movement, $date, $this->everyone($request));
-
-            $counts[$movement->value] = $query->count();
-        }
-
-        return $counts;
-    }
-
-    /**
-     * The In house tab count. Like the tab, it follows the search, source, remarks and stay filters, not the Status filter.
-     */
-    public function inHouseCount(Property $property, Request $request): int
-    {
-        $query = $this->base($property);
-
-        $this->applySource($query, $request->input('filter.source'));
-        $this->applySearch($query, $property, $request->input('filter.search'));
-        $this->applyRemark($query, $this->remark($request));
-        $this->applyInHouse($query, $property, $this->stay($property, $request));
-
-        return $query->count();
-    }
-
-    /**
-     * The Diet tab count. Like the tab, it follows the search, source, remarks and stay filters and leaves out Cancelled.
-     */
-    public function dietaryCount(Property $property, Request $request): int
-    {
-        $query = $this->base($property);
-
-        $this->applySource($query, $request->input('filter.source'));
-        $this->applySearch($query, $property, $request->input('filter.search'));
-        $this->applyRemark($query, $this->remark($request));
-        $this->applyDietary($query, $this->stay($property, $request));
-
-        return $query->count();
-    }
-
-    /**
-     * The open tab: empty for All, a movement value (`arrivals`, `departures`), `in_house` or `dietary`. Any other value opens All,
-     * so an old link to a status tab (`filter[status]=cancelled`) lands on All with that status ticked.
-     */
-    public function tab(Request $request): string
-    {
-        $value = $request->input('filter.status');
-
-        if (! is_string($value)) {
-            return '';
-        }
-
-        return UnitMovement::tryFrom($value) !== null || in_array($value, [self::TAB_IN_HOUSE, self::TAB_DIETARY], true) ? $value : '';
-    }
-
-    /**
-     * The ticked statuses of the Status filter, from `filter[statuses]` (a comma list). Unknown values are ignored. An old
-     * status tab link (`filter[status]=confirmed`, `completed` or `cancelled`) ticks that status. Empty means every status.
+     * The ticked statuses of the Status filter, from `filter[statuses]` (a comma list), or the view's when the URL has
+     * none. `any` ticks nothing. Unknown values are ignored. An old status tab link (`filter[status]=confirmed`,
+     * `completed` or `cancelled`) ticks that status. Empty means every status.
      *
      * @return list<ReservationStatus>
      */
-    public function statuses(Request $request): array
+    private function statuses(Request $request, ReservationView $view): array
     {
         $value = $request->input('filter.statuses');
-        $values = is_array($value) ? $value : (is_string($value) ? explode(',', $value) : []);
         $legacy = $request->input('filter.status');
 
-        if ($this->tab($request) === '' && is_string($legacy)) {
+        if ($value === self::ANY) {
+            return [];
+        }
+
+        if ($value === null && (! is_string($legacy) || ReservationStatus::tryFrom($legacy) === null || BuiltinReservationView::fromLegacyTab($legacy) !== null)) {
+            return $this->viewStatuses($view);
+        }
+
+        $values = is_array($value) ? $value : (is_string($value) ? explode(',', $value) : []);
+
+        if (is_string($legacy)) {
             $values[] = $legacy;
         }
 
@@ -349,31 +355,54 @@ class ReservationDirectory
     }
 
     /**
-     * The Remarks filter: the remark kind in `filter[remark]`, or null for any. An unknown value is ignored.
+     * @return list<ReservationStatus>
      */
-    public function remark(Request $request): ?RemarkKind
+    private function viewStatuses(ReservationView $view): array
+    {
+        $saved = $view->statuses->map(fn (ReservationViewStatus $status): ReservationStatus => $status->status)->all();
+
+        return array_values(array_filter(ReservationStatus::cases(), fn (ReservationStatus $status): bool => in_array($status, $saved, true)));
+    }
+
+    /**
+     * The booking source id in `filter[source]`, or the view's. `any` is every source. A value that is not a number is ignored.
+     */
+    private function source(Request $request, ReservationView $view): ?int
+    {
+        $value = $request->input('filter.source');
+
+        if ($value === self::ANY) {
+            return null;
+        }
+
+        return is_string($value) && ctype_digit($value) && strlen($value) < 19 ? (int) $value : $view->booking_source_id;
+    }
+
+    /**
+     * The Remarks filter: the remark kind in `filter[remark]`, or the view's. `any` is every reservation. An unknown
+     * value is ignored.
+     */
+    private function remark(Request $request, ReservationView $view): ?RemarkKind
     {
         $value = $request->input('filter.remark');
 
-        return is_string($value) ? RemarkKind::tryFrom($value) : null;
+        if ($value === self::ANY) {
+            return null;
+        }
+
+        return (is_string($value) ? RemarkKind::tryFrom($value) : null) ?? $view->remark_kind;
     }
 
     /**
-     * True for the Everyone mode of the movement tabs (`filter[movement]=all`). Any other value is To do.
+     * True for Everyone: `filter[movement]=all`, or the view's when the URL has no mode. `todo` is To do.
      */
-    public function everyone(Request $request): bool
+    private function everyone(Request $request, ReservationView $view): bool
     {
-        return $request->input('filter.movement') === self::MOVEMENT_EVERYONE;
-    }
-
-    /**
-     * The movement tab of the request, or null for All and In house.
-     */
-    public function movement(Request $request): ?UnitMovement
-    {
-        $value = $request->input('filter.status');
-
-        return is_string($value) ? UnitMovement::tryFrom($value) : null;
+        return match ($request->input('filter.movement')) {
+            self::MOVEMENT_EVERYONE => true,
+            self::MOVEMENT_TO_DO => false,
+            default => $view->shows_everyone,
+        };
     }
 
     /**
@@ -431,11 +460,12 @@ class ReservationDirectory
         );
     }
 
-    private function sort(string $name): AllowedSort
+    private function sort(string $name, bool $defaultDescending = false): AllowedSort
     {
         $column = self::SORTS[$name];
+        $sort = AllowedSort::callback($name, fn (Builder $query, bool $descending) => $query->orderByRaw($column.($descending ? ' desc' : ' asc')));
 
-        return AllowedSort::callback($name, fn (Builder $query, bool $descending) => $query->orderByRaw($column.($descending ? ' desc' : ' asc')));
+        return $defaultDescending ? $sort->defaultDirection(SortDirection::Descending) : $sort;
     }
 
     /**
@@ -537,19 +567,6 @@ class ReservationDirectory
                     ->select('reservation_units.reservation_id')
                     ->whereIn('reservation_units.id', UnitGuest::query()->select('unit_guests.reservation_unit_id')->whereIn('unit_guests.guest_id', $guests())));
         });
-    }
-
-    /**
-     * The Diet tab: the stay filter, no Cancelled reservation, and a dietary remark with text.
-     *
-     * @param  Builder<Reservation>  $query
-     * @param  array{mode: string, from: ?string, to: ?string}  $stay
-     */
-    private function applyDietary(Builder $query, array $stay): void
-    {
-        $this->applyStay($query, $stay);
-        $query->where('reservations.status', '!=', ReservationStatus::Cancelled->value);
-        $this->applyRemark($query, RemarkKind::Dietary);
     }
 
     /**

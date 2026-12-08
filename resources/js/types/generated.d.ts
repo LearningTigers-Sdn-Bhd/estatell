@@ -6731,7 +6731,7 @@ guest: App.Data.Guests.GuestOptionData | null,
 documents: App.Data.Guests.GuestIdentityDocumentData[],
 };
 export type ReservationListFiltersData = {
-tab: string,
+rule: App.Enums.ReservationViewRule,
 statuses: App.Enums.ReservationStatus[],
 source: number | null,
 search: string | null,
@@ -6893,6 +6893,19 @@ total: string,
 status: App.Data.Shared.BadgeData,
 boatIn: string | null,
 boatOut: string | null,
+};
+export type ReservationViewData = {
+key: string,
+name: string,
+icon: App.Enums.ReservationViewIcon,
+rule: App.Enums.ReservationViewRule,
+isBuiltin: boolean,
+count: number,
+statuses: string[],
+source: string,
+remark: string,
+movement: string,
+sort: string,
 };
 export type RoomTypeOptionData = {
 id: number,
@@ -7767,6 +7780,7 @@ export type BookingHoldStatus = 'held' | 'paid' | 'confirmed' | 'expired';
 export type BookingSourceIcon = 'phone' | 'message-circle' | 'mail' | 'globe' | 'users' | 'handshake' | 'briefcase-business' | 'building-2' | 'footprints' | 'ticket' | 'megaphone' | 'star';
 export type BookingSourceType = 'direct' | 'ota' | 'company' | 'walk_in' | 'booking_engine';
 export type BookingSummaryTitle = 'proforma_invoice' | 'booking_summary' | 'reservation_summary';
+export type BuiltinReservationView = 'all' | 'arrivals' | 'departures' | 'in_house' | 'diet';
 export type BusinessDateStatus = 'open' | 'auditing' | 'closed';
 export type ChannelAlertEvent = 'non_acked_booking' | 'booking_unmapped_room' | 'booking_unmapped_rate' | 'sync_error' | 'rate_error' | 'structure_sync_failed' | 'removal_blocked' | 'ota_payment_not_posted';
 export type ChannelConnectionStatus = 'draft' | 'mapped' | 'active' | 'paused' | 'error';
@@ -7966,6 +7980,8 @@ export type ReportGroup = 'day' | 'month' | 'method' | 'staff' | 'room_type' | '
 export type ReportKey = 'arrivals' | 'departures' | 'in-house' | 'occupancy' | 'history-forecast' | 'on-the-books' | 'booking-changes' | 'revenue' | 'payments' | 'folio-ledger' | 'tax' | 'meal-counts' | 'night-audit-history' | 'outstanding-balance' | 'deposit-liability' | 'non-national-guests' | 'police-report' | 'housekeeping-tasks' | 'housekeeping-items' | 'housekeeping-log' | 'house-status' | 'agent-payments' | 'boat-manifest' | 'checked-out' | 'daily-revenue' | 'daily-charges' | 'guests' | 'ai-chats' | 'booking-performance' | 'facility-bookings' | 'transfer-manifest' | 'reservations';
 export type ReservationRoomBoxState = 'assigned' | 'unassigned' | 'auto_assign' | 'cancelled' | 'no_show';
 export type ReservationStatus = 'confirmed' | 'in_house' | 'completed' | 'cancelled';
+export type ReservationViewIcon = 'calendar-days' | 'log-in' | 'log-out' | 'concierge-bell' | 'utensils';
+export type ReservationViewRule = 'all' | 'arrivals' | 'departures' | 'in_house';
 export type RevisionKind = 'new' | 'modified' | 'cancelled';
 export type RoomBlockReason = 'maintenance' | 'owner_use' | 'out_of_order' | 'other';
 export type RoomBlockRefusal = 'unavailable' | 'ended' | 'blocked' | 'has_stay';

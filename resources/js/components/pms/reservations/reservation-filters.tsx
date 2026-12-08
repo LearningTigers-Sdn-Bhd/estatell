@@ -20,7 +20,11 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { sourceSelectOptions } from './booking-source-options';
 import { activeFilterCount, canResetFilters } from './reservation-query';
-import type { ReservationFilters, ReservationView } from './reservation-query';
+import type {
+    ReservationFilters,
+    ReservationView,
+    ViewDefaults,
+} from './reservation-query';
 import { ReservationViewMenu } from './reservation-view-menu';
 import type { SortOption } from './reservation-view-menu';
 import { useReservationFiltersOpen } from './use-reservation-filters-open';
@@ -89,9 +93,9 @@ function StatusFilter({
 /**
  * The toolbar: search, the Filters toggle, the View menu (sort, and Fields… with `onEditFields`), the Export menu and the Cards or List switch. Under it the filter row
  * slides open and closed: Status, source, remarks, stay dates and Reset. The toggle counts the filters set in the row (`activeFilterCount`), and
- * the open row is remembered in this browser. `statusOptions` null hides Status (every tab but All). `showStay` false
- * hides the stay dates (the Arrivals and Departures tabs use the business date). Reset shows only while a filter differs
- * from the default. Search, Status, source, remarks, stay and sort run on the server through `onChange`. The view switch makes no
+ * the open row is remembered in this browser. `statusOptions` null hides Status (every rule but All). `showStay` false
+ * hides the stay dates (Arrivals and Departures views use one date). The count and Reset compare with the open view's
+ * values (`defaults`); Reset shows only while a filter differs from them. Search, Status, source, remarks, stay and sort run on the server through `onChange`. The view switch makes no
  * request.
  */
 export function ReservationFiltersBar({
@@ -102,6 +106,7 @@ export function ReservationFiltersBar({
     remarkKinds,
     statusOptions,
     view,
+    defaults,
     showStay = true,
     onChange,
     onSortChange,
@@ -118,6 +123,8 @@ export function ReservationFiltersBar({
     remarkKinds: EnumOption[];
     statusOptions: StatusOption[] | null;
     view: ReservationView;
+    /** The open view's values: the filter count and Reset compare with them. */
+    defaults: ViewDefaults;
     showStay?: boolean;
     onChange: (changes: Partial<ReservationFilters>) => void;
     onSortChange: (sort: string) => void;
@@ -129,10 +136,14 @@ export function ReservationFiltersBar({
     exportMenu?: ReactNode;
 }) {
     const [open, setOpen] = useReservationFiltersOpen();
-    const count = activeFilterCount(filters, {
-        status: statusOptions !== null,
-        stay: showStay,
-    });
+    const count = activeFilterCount(
+        filters,
+        {
+            status: statusOptions !== null,
+            stay: showStay,
+        },
+        defaults,
+    );
 
     return (
         <Collapsible open={open} onOpenChange={setOpen}>
@@ -229,7 +240,7 @@ export function ReservationFiltersBar({
                             className="w-auto min-w-52"
                         />
                     )}
-                    {canResetFilters(filters) && (
+                    {canResetFilters(filters, defaults) && (
                         <Button type="button" variant="ghost" onClick={onReset}>
                             Reset
                         </Button>

@@ -4,7 +4,7 @@
 
 Rebuild the toolbar and tabs of the [reservations list](06-reservation-page.md#reservations-list-index-archetype) so it shares its rules, fields and export with the reports. Tabs become saved views, and the list can group rows.
 
-**Status:** planned 2026-12-08. Phase 0 built (shared unit rules and one money source); the rest not built. Branch `feat/reservations-list`, one branch and one PR. Items are in the [checklist](../checklist.md#reservations-list-redesign).
+**Status:** planned 2026-12-08. Phases 0 to 2 built; Phase 3 in progress. Branch `feat/reservations-list`, one branch and one PR. Items are in the [checklist](../checklist.md#reservations-list-redesign).
 
 ## Why
 
@@ -19,14 +19,14 @@ Rebuild the toolbar and tabs of the [reservations list](06-reservation-page.md#r
 
 Agreed with the user on 2026-12-08.
 
-| #   | Decision                                                                                                        |
-| --- | --------------------------------------------------------------------------------------------------------------- |
-| 1   | Fields and saved views belong to the property, like report layouts. Changing them needs `settings.manage`.      |
-| 2   | Export is refused while the stay filter is All dates, and is capped at 366 days.                                |
-| 3   | The Departures report keeps its columns. The Tanini columns stay on Arrivals only (docs fixed in `22e31d5`).    |
-| 4   | Diet becomes a built-in view: Staying, with the Remarks filter set to Dietary.                                  |
-| 5   | Grouping by a room field lists one row per room. Meal time lists a room under each meal its rate plan includes. |
-| 6   | No personal views.                                                                                              |
+| #   | Decision                                                                                                                                                                                                               |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Fields and saved views belong to the property, like report layouts. Changing them needs `settings.manage`.                                                                                                             |
+| 2   | Export is refused while the stay filter is All dates, and is capped at 366 days.                                                                                                                                       |
+| 3   | The Departures report keeps its columns. The Tanini columns stay on Arrivals only (docs fixed in `22e31d5`).                                                                                                           |
+| 4   | Diet becomes a built-in view: the All rule, every status but Cancelled, and the Remarks filter set to Dietary. It keeps the rule the Diet tab had, so the kitchen also sees guests still to arrive (user, 2026-12-08). |
+| 5   | Grouping by a room field lists one row per room. Meal time lists a room under each meal its rate plan includes.                                                                                                        |
+| 6   | No personal views.                                                                                                                                                                                                     |
 
 ## Permissions
 
@@ -106,19 +106,32 @@ Built. The two sources did differ: the list's total was the booked room nights a
 
 ## Phase 3: saved views
 
-A view is a tab: a name, an icon, a rule, filters, relative dates, a sort, a Group by and its own fields.
+A view is a tab: a name, an icon, a rule, filters, relative dates and a sort. Group by joins it in Phase 4.
 
-| Table                       | Columns                                                                                                                                                                               |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reservation_views`         | `property_id`, `name`, `icon`, `position`, `is_builtin`, `is_hidden`, `rule`, `date_offset_days`, `date_span_days` (null: open-ended), `source_id`, `remark_kind`, `sort`, `group_by` |
-| `reservation_view_statuses` | `reservation_view_id`, `status`                                                                                                                                                       |
-| `reservation_view_columns`  | `reservation_view_id`, `column_key`, `position`, `is_visible` (the shape of `report_layout_columns`)                                                                                  |
+| Table                       | Columns                                                                                                                                                                                                                                         |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reservation_views`         | `property_id`, `builtin_key` (null for a custom view), `name`, `icon`, `position`, `is_hidden`, `rule`, `date_offset_days` (null: all dates), `date_span_days` (null: open-ended), `booking_source_id`, `remark_kind`, `shows_everyone`, `sort` |
+| `reservation_view_statuses` | `reservation_view_id`, `status`                                                                                                                                                                                                                 |
+| `reservation_view_columns`  | `reservation_view_id`, `column_key`, `position`, `is_visible` (the shape of `report_layout_columns`). Added with the second item, when **Fields…** can change one view.                                                                         |
+
+Decided (user, 2026-12-08):
+
+| #   | Decision                                                                                                                                                                                                                                      |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **No row means the code default**, as for report layouts. The five built-in views (`BuiltinReservationView`) live in code. A property gets a `reservation_views` row for one only when it edits or hides it. Nothing is seeded or backfilled. |
+| 2   | A view with no `reservation_view_columns` rows uses the property's fields (`ReportKey::Reservations`, Phase 2).                                                                                                                               |
+| 3   | `shows_everyone` keeps To do or Everyone, so a view can save "Arrivals, Everyone". It applies to the Arrivals and Departures rules only.                                                                                                      |
+| 4   | `group_by` is added in Phase 4, with the grouping that reads it.                                                                                                                                                                              |
 
 - No jsonb: every filter is a column.
-- Dates are relative to the business date, never fixed: "business date + 1 day".
-- Built-in views for every property: All, Arrivals, Departures, In house, Diet. They can be edited and hidden, not deleted.
-- **+ New view** saves the filters, dates, sort, group and fields on screen. The tab ⋮ menu: Rename, Edit, Move left, Move right, Hide, Delete (custom views only, through an AlertDialog).
-- The open view is in the URL (`?view={id}`). An old Diet link (`filter[status]=dietary`) opens the Diet view.
+- Dates are relative to the business date, never fixed: from "business date + `date_offset_days`" for `date_span_days` days. Arrivals and Departures use the one date "business date + `date_offset_days`".
+- Rules (`ReservationViewRule`): All (the stay range and the Status filter), Arrivals, Departures (the [unit rules](#shared-unit-rules), To do or Everyone) and In house (the Staying unit rule).
+- Built-in views for every property: All, Arrivals, Departures, In house and Diet. They can be edited and hidden, not deleted. Diet is the All rule with every status but Cancelled and the Remarks filter set to Dietary.
+- **+ New view** saves the filters, dates and sort on screen. The tab ⋮ menu: Rename, Edit, Move left, Move right, Hide, Delete (custom views only, through an AlertDialog).
+- The open view is in the URL as `filter[tab]`: the key of a built-in view (`arrivals`) or the id of a custom one. `view` already holds Cards or List. An old tab link (`filter[status]=arrivals`, `departures`, `in_house` or `dietary`) opens the matching built-in view.
+- **The URL holds only what differs from the open view.** A view's values are the defaults; a URL value replaces one for the visit. A filter cleared where the view sets one is sent as `any` (`filter[source]`, `filter[remark]`, `filter[statuses]`), and To do where the view saves Everyone as `filter[movement]=todo`.
+- Each tab count is the reservations its link would show: the view's values with the URL's, except the Status filter, which only the open tab keeps.
+- Built: `reservation_views` and `reservation_view_statuses`, `BuiltinReservationView`, `ReservationViewRule` and `ReservationViewIcon`. `ReservationViews` reads the property's views (code defaults merged with stored rows) and the open one; `ReservationDirectory::filters()` lays the URL over the open view, and `count()` counts each other tab. The page gets `views` (visible tabs with counts) and `openView`; `reservationQuery` and `tabQuery` keep only what differs from the open view. The open tab's count is the page total, so the list adds one query (the views). The dashboard Arrivals and Departures tiles link with `filter[tab]`.
 
 ## Phase 4: Group by
 

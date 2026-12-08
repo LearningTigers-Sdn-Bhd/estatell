@@ -1,0 +1,62 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Enums\BuiltinReservationView;
+use App\Enums\ReservationViewIcon;
+use App\Enums\ReservationViewRule;
+use App\Models\Property;
+use App\Models\ReservationView;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+/**
+ * A custom view of the All rule from the business date, open-ended.
+ *
+ * @extends Factory<ReservationView>
+ */
+class ReservationViewFactory extends Factory
+{
+    /**
+     * Define the model's default state.
+     *
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        return [
+            'property_id' => Property::factory(),
+            'builtin_key' => null,
+            'name' => fake()->words(2, true),
+            'icon' => ReservationViewIcon::CalendarDays,
+            'position' => 10,
+            'is_hidden' => false,
+            'rule' => ReservationViewRule::All,
+            'date_offset_days' => 0,
+            'date_span_days' => null,
+            'booking_source_id' => null,
+            'remark_kind' => null,
+            'shows_everyone' => false,
+            'sort' => 'arrival',
+        ];
+    }
+
+    /**
+     * The stored row of a built-in view, with its code values.
+     */
+    public function builtin(BuiltinReservationView $builtin): static
+    {
+        return $this->state([
+            'builtin_key' => $builtin,
+            'name' => $builtin->label(),
+            'icon' => $builtin->icon(),
+            'position' => array_search($builtin, BuiltinReservationView::cases(), true),
+            'rule' => $builtin->rule(),
+            'remark_kind' => $builtin->remarkKind(),
+        ]);
+    }
+
+    public function hidden(): static
+    {
+        return $this->state(['is_hidden' => true]);
+    }
+}

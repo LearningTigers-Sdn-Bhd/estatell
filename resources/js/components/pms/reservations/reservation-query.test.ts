@@ -10,12 +10,13 @@ import {
     reservationQuery,
     resetFilters,
     stayValue,
+    tabQuery,
 } from './reservation-query';
-import type { ReservationFilters } from './reservation-query';
+import type { ReservationFilters, ViewDefaults } from './reservation-query';
 
 const clean: ReservationFilters = {
     search: '',
-    status: '',
+    tab: 'all',
     statuses: [],
     source: '',
     remark: '',
@@ -67,7 +68,7 @@ test('stay values cover the default, all dates and both ends', () => {
 test('reset keeps the tab and its mode and clears everything else', () => {
     const filters: ReservationFilters = {
         search: 'tan',
-        status: 'in_house',
+        tab: 'in_house',
         statuses: ['completed'],
         source: '3',
         remark: 'payment',
@@ -77,7 +78,7 @@ test('reset keeps the tab and its mode and clears everything else', () => {
 
     expect(resetFilters(filters)).toEqual({
         search: '',
-        status: 'in_house',
+        tab: 'in_house',
         statuses: [],
         source: '',
         remark: '',
@@ -88,7 +89,7 @@ test('reset keeps the tab and its mode and clears everything else', () => {
 
 test('reset is offered only when search, Status, source, remarks or stay differ from the default', () => {
     expect(canResetFilters(clean)).toBe(false);
-    expect(canResetFilters({ ...clean, status: 'in_house' })).toBe(false);
+    expect(canResetFilters({ ...clean, tab: 'in_house' })).toBe(false);
     expect(canResetFilters({ ...clean, statuses: ['cancelled'] })).toBe(true);
     expect(canResetFilters({ ...clean, search: 'tan' })).toBe(true);
     expect(canResetFilters({ ...clean, source: '3' })).toBe(true);
@@ -131,18 +132,18 @@ test('a sort value splits into its field and direction and back', () => {
 test('the Everyone mode is kept in the query, and To do adds nothing', () => {
     expect(
         reservationQuery({
-            filters: { ...clean, status: 'arrivals', movement: 'all' },
+            filters: { ...clean, tab: 'arrivals', movement: 'all' },
             sort: 'arrival',
             view: 'cards',
         }),
-    ).toEqual({ filter: { status: 'arrivals', movement: 'all' } });
+    ).toEqual({ filter: { tab: 'arrivals', movement: 'all' } });
     expect(
         reservationQuery({
-            filters: { ...clean, status: 'arrivals' },
+            filters: { ...clean, tab: 'arrivals' },
             sort: 'arrival',
             view: 'cards',
         }),
-    ).toEqual({ filter: { status: 'arrivals' } });
+    ).toEqual({ filter: { tab: 'arrivals' } });
     expect(
         activeFilterCount(
             { ...clean, movement: 'all' },
@@ -151,10 +152,93 @@ test('the Everyone mode is kept in the query, and To do adds nothing', () => {
     ).toBe(0);
 });
 
+/** The Diet view: every status but Cancelled, and dietary remarks. */
+const diet: ViewDefaults = {
+    statuses: ['confirmed', 'in_house', 'completed'],
+    source: '',
+    remark: 'dietary',
+    movement: '',
+    sort: 'arrival',
+};
+
+const onDiet: ReservationFilters = {
+    ...clean,
+    tab: 'diet',
+    statuses: ['in_house', 'confirmed', 'completed'],
+    remark: 'dietary',
+};
+
+test("the open view's own values stay out of the query", () => {
+    expect(
+        reservationQuery({
+            filters: onDiet,
+            sort: 'arrival',
+            view: 'cards',
+            defaults: diet,
+        }),
+    ).toEqual({ filter: { tab: 'diet' } });
+    expect(canResetFilters(onDiet, diet)).toBe(false);
+    expect(activeFilterCount(onDiet, { status: true, stay: true }, diet)).toBe(
+        0,
+    );
+});
+
+test('a filter cleared where the view sets one is sent as any, and To do as todo', () => {
+    expect(
+        reservationQuery({
+            filters: { ...onDiet, statuses: [], remark: '' },
+            sort: 'arrival',
+            view: 'cards',
+            defaults: diet,
+        }),
+    ).toEqual({ filter: { tab: 'diet', statuses: 'any', remark: 'any' } });
+    expect(
+        reservationQuery({
+            filters: { ...clean, tab: 'arrivals' },
+            sort: '-booked',
+            view: 'cards',
+            defaults: {
+                ...diet,
+                statuses: [],
+                remark: '',
+                movement: 'all',
+                sort: '-booked',
+            },
+        }),
+    ).toEqual({ filter: { tab: 'arrivals', movement: 'todo' } });
+});
+
+test('reset returns to the open view', () => {
+    expect(
+        resetFilters({ ...onDiet, search: 'tan', remark: '' }, diet),
+    ).toEqual({
+        ...onDiet,
+        statuses: diet.statuses,
+        stay: { mode: 'default', from: null, to: null },
+    });
+});
+
+test('another tab keeps what the page changed, without the Status filter or the open tab', () => {
+    const state = {
+        filters: { ...onDiet, search: 'tan', statuses: [], source: '3' },
+        sort: 'arrival',
+        view: 'list' as const,
+        defaults: diet,
+    };
+
+    expect(tabQuery(state, 'in_house')).toEqual({
+        filter: { tab: 'in_house', search: 'tan', source: '3' },
+        view: 'list',
+    });
+    expect(tabQuery({ ...state, filters: onDiet }, 'all')).toEqual({
+        view: 'list',
+    });
+});
+
 function filters(stay: ReservationFilters['stay']): ReservationFilters {
     return {
         search: '',
-        status: '',
+        tab: 'all',
         statuses: [],
         source: '',
         remark: '',

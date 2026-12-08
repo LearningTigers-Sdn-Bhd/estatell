@@ -63,8 +63,8 @@ test('the in house tab and the in-house report pick the same units on the busine
     $user = User::factory()->for($this->property)->withPermissions(['reservations.view'])->create();
     $reportUnits = app(InHouseReport::class)->query($this->property, new ReportFilters('2026-10-10', '2026-10-10'))->get();
 
-    $this->actingAs($user)->get(route('reservations.index', ['property' => $this->property->code, 'filter' => ['status' => 'in_house']]))
+    $this->actingAs($user)->get(route('reservations.index', ['property' => $this->property->code, 'filter' => ['tab' => 'in_house']]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('reservations.data', fn ($rows) => collect($rows)->pluck('id')->sort()->values()->all() === $reportUnits->pluck('reservation_id')->unique()->sort()->values()->all())
-            ->where('statusCounts.3.count', 3));
+            ->where('views.3.count', 3));
 });

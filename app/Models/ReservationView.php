@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\BuiltinReservationView;
+use App\Enums\RemarkKind;
+use App\Enums\ReservationViewIcon;
+use App\Enums\ReservationViewRule;
+use Carbon\CarbonImmutable;
+use Database\Factories\ReservationViewFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A saved view of the reservations list, shared by every user of the property: a tab with a rule, filters, relative
+ * dates and a sort. A built-in view (`builtin_key`) has a row only once the property edits or hides it. See
+ * docs/12-reservations/18-list-views.md#phase-3-saved-views.
+ *
+ * @property int $id
+ * @property int $property_id
+ * @property BuiltinReservationView|null $builtin_key Null for a custom view.
+ * @property string $name
+ * @property ReservationViewIcon $icon
+ * @property int $position
+ * @property bool $is_hidden
+ * @property ReservationViewRule $rule
+ * @property int|null $date_offset_days Days after the business date the dates start. Null means all dates.
+ * @property int|null $date_span_days How many days the dates cover. Null means open-ended.
+ * @property int|null $booking_source_id
+ * @property RemarkKind|null $remark_kind
+ * @property bool $shows_everyone Everyone instead of To do, for the Arrivals and Departures rules.
+ * @property string $sort A list sort name, with a leading `-` for descending.
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ */
+#[Fillable(['builtin_key', 'name', 'icon', 'position', 'is_hidden', 'rule', 'date_offset_days', 'date_span_days', 'booking_source_id', 'remark_kind', 'shows_everyone', 'sort'])]
+class ReservationView extends Model
+{
+    /** @use HasFactory<ReservationViewFactory> */
+    use HasFactory;
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function casts(): array
+    {
+        return [
+            'builtin_key' => BuiltinReservationView::class,
+            'icon' => ReservationViewIcon::class,
+            'position' => 'integer',
+            'is_hidden' => 'boolean',
+            'rule' => ReservationViewRule::class,
+            'date_offset_days' => 'integer',
+            'date_span_days' => 'integer',
+            'remark_kind' => RemarkKind::class,
+            'shows_everyone' => 'boolean',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Property, $this>
+     */
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(Property::class);
+    }
+
+    /**
+     * @return BelongsTo<BookingSource, $this>
+     */
+    public function bookingSource(): BelongsTo
+    {
+        return $this->belongsTo(BookingSource::class);
+    }
+
+    /**
+     * The statuses the view keeps. None keeps every status.
+     *
+     * @return HasMany<ReservationViewStatus, $this>
+     */
+    public function statuses(): HasMany
+    {
+        return $this->hasMany(ReservationViewStatus::class);
+    }
+}

@@ -8,9 +8,9 @@ export type StayFilter = {
 
 export type ReservationFilters = {
     search: string;
-    /** The tab: empty for All, `arrivals`, `departures` or `in_house`. */
-    status: string;
-    /** The ticked statuses of the Status filter (All tab only). Empty means every status. */
+    /** The open view: a built-in key (`all`, `arrivals`, `diet`, …) or a custom view id. */
+    tab: string;
+    /** The ticked statuses of the Status filter (All rule only). Empty means every status. */
     statuses: string[];
     source: string;
     /** The Remarks filter: a remark kind, or empty for any. */
@@ -20,13 +20,49 @@ export type ReservationFilters = {
     stay: StayFilter;
 };
 
+/**
+ * The values of the open saved view: the filters and sort it opens with. The URL keeps only what differs from them.
+ */
+export type ViewDefaults = Pick<
+    App.Data.Reservations.ReservationViewData,
+    'statuses' | 'source' | 'remark' | 'movement' | 'sort'
+>;
+
+/** The values of a view with no filters, sorted by arrival: the All view. */
+export const NO_VIEW_DEFAULTS: ViewDefaults = {
+    statuses: [],
+    source: '',
+    remark: '',
+    movement: '',
+    sort: 'arrival',
+};
+
 export type ReservationQueryState = {
     filters: ReservationFilters;
     sort: string;
     view: ReservationView;
+    /** The open view's values. Default: none, as on the All view. */
+    defaults?: ViewDefaults;
 };
 
-export const DEFAULT_SORT = 'arrival';
+/** A filter cleared where the open view sets one, as on the server (`ReservationDirectory::ANY`). */
+export const ANY = 'any';
+
+/** True when two status lists tick the same statuses, in any order. */
+function sameStatuses(a: string[], b: string[]): boolean {
+    return a.length === b.length && a.every((status) => b.includes(status));
+}
+
+/**
+ * The URL value of one filter: nothing when it matches the view, `any` when it is cleared where the view sets one.
+ */
+function differs(value: string, viewValue: string): string {
+    if (value === viewValue) {
+        return '';
+    }
+
+    return value === '' ? ANY : value;
+}
 
 /** The field of a sort value: `-arrival` and `arrival` are both `arrival`. */
 export function sortField(sort: string): string {
@@ -57,7 +93,8 @@ export function stayValue(stay: StayFilter): string | undefined {
 }
 
 /**
- * The URL query of the list for a state. Defaults are left out, so a clean URL means the default list.
+ * The URL query of the list for a state. Only what differs from the open view is kept, so a clean URL means the view
+ * as saved. The All view adds no `filter[tab]`.
  */
 export function reservationQuery(state: ReservationQueryState): {
     filter?: Record<string, string>;
@@ -65,75 +102,108 @@ export function reservationQuery(state: ReservationQueryState): {
     view?: ReservationView;
 } {
     const { filters } = state;
+    const defaults = state.defaults ?? NO_VIEW_DEFAULTS;
+    const statuses = sameStatuses(filters.statuses, defaults.statuses)
+        ? ''
+        : filters.statuses.length === 0
+          ? ANY
+          : filters.statuses.join(',');
+    const movement =
+        filters.movement === defaults.movement
+            ? ''
+            : filters.movement === ''
+              ? 'todo'
+              : filters.movement;
     const filter = Object.fromEntries(
         [
+            ['tab', filters.tab === 'all' ? '' : filters.tab],
             ['search', filters.search],
-            ['status', filters.status],
-            ['statuses', filters.statuses.join(',')],
-            ['source', filters.source],
-            ['remark', filters.remark],
-            ['movement', filters.movement],
+            ['statuses', statuses],
+            ['source', differs(filters.source, defaults.source)],
+            ['remark', differs(filters.remark, defaults.remark)],
+            ['movement', movement],
             ['stay', stayValue(filters.stay) ?? ''],
         ].filter(([, value]) => value !== ''),
     );
 
     return {
         ...(Object.keys(filter).length > 0 ? { filter } : {}),
-        ...(state.sort && state.sort !== DEFAULT_SORT
+        ...(state.sort && state.sort !== defaults.sort
             ? { sort: state.sort }
             : {}),
         ...(state.view === 'list' ? { view: state.view } : {}),
     };
 }
 
-/** True when any filter differs from the default list. The tab counts as a filter. */
-export function hasActiveFilters(filters: ReservationFilters): boolean {
-    return (
-        filters.search !== '' ||
-        filters.status !== '' ||
-        filters.statuses.length > 0 ||
-        filters.source !== '' ||
-        filters.remark !== '' ||
-        filters.stay.mode !== 'default'
-    );
+/**
+ * The query of another view's tab: what the open page changed from its view, Status filter aside, which belongs to
+ * the open view. The server counts each tab the same way.
+ */
+export function tabQuery(
+    state: ReservationQueryState,
+    tab: string,
+): ReturnType<typeof reservationQuery> {
+    const { filter = {}, ...rest } = reservationQuery(state);
+    const { statuses: _statuses, tab: _tab, ...kept } = filter;
+    const next = tab === 'all' ? kept : { ...kept, tab };
+
+    return {
+        ...rest,
+        ...(Object.keys(next).length > 0 ? { filter: next } : {}),
+    };
 }
 
-/** True when Reset would change something: search, Status, source, remarks or stay differ from the default. The tab stays. */
-export function canResetFilters(filters: ReservationFilters): boolean {
+/** True when the list shows anything but the All view as saved. The view counts as a filter. */
+export function hasActiveFilters(
+    filters: ReservationFilters,
+    defaults: ViewDefaults = NO_VIEW_DEFAULTS,
+): boolean {
+    return filters.tab !== 'all' || canResetFilters(filters, defaults);
+}
+
+/** True when Reset would change something: search, Status, source, remarks or stay differ from the open view. */
+export function canResetFilters(
+    filters: ReservationFilters,
+    defaults: ViewDefaults = NO_VIEW_DEFAULTS,
+): boolean {
     return (
         filters.search !== '' ||
-        filters.statuses.length > 0 ||
-        filters.source !== '' ||
-        filters.remark !== '' ||
+        !sameStatuses(filters.statuses, defaults.statuses) ||
+        filters.source !== defaults.source ||
+        filters.remark !== defaults.remark ||
         filters.stay.mode !== 'default'
     );
 }
 
 /**
- * The number on the Filters button: one for each filter in the filter row that differs from the default (Status,
- * source, remarks, stay). A filter the open tab hides is not counted: Status shows on All only, the stay dates not on Arrivals
- * and Departures. Search is in the toolbar, so it is not counted.
+ * The number on the Filters button: one for each filter in the filter row that differs from the open view (Status,
+ * source, remarks, stay). A filter the open view hides is not counted: Status shows on the All rule only, the stay
+ * dates not on Arrivals and Departures. Search is in the toolbar, so it is not counted.
  */
 export function activeFilterCount(
     filters: ReservationFilters,
     shown: { status: boolean; stay: boolean },
+    defaults: ViewDefaults = NO_VIEW_DEFAULTS,
 ): number {
     return [
-        shown.status && filters.statuses.length > 0,
-        filters.source !== '',
-        filters.remark !== '',
+        shown.status && !sameStatuses(filters.statuses, defaults.statuses),
+        filters.source !== defaults.source,
+        filters.remark !== defaults.remark,
         shown.stay && filters.stay.mode !== 'default',
     ].filter(Boolean).length;
 }
 
-/** The state after Reset: search, Status, source, remarks and stay return to their defaults. The tab and its To do or Everyone mode stay. */
-export function resetFilters(filters: ReservationFilters): ReservationFilters {
+/** The state after Reset: search, Status, source, remarks and stay return to the open view's. The view and its To do or Everyone mode stay. */
+export function resetFilters(
+    filters: ReservationFilters,
+    defaults: ViewDefaults = NO_VIEW_DEFAULTS,
+): ReservationFilters {
     return {
         search: '',
-        status: filters.status,
-        statuses: [],
-        source: '',
-        remark: '',
+        tab: filters.tab,
+        statuses: defaults.statuses,
+        source: defaults.source,
+        remark: defaults.remark,
         movement: filters.movement,
         stay: { mode: 'default', from: null, to: null },
     };

@@ -4,16 +4,18 @@ namespace App\Data\Reservations;
 
 use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
+use App\Enums\ReservationViewRule;
 use Spatie\LaravelData\Data;
 
 /**
- * The filters and sort of the reservations list, read once from the URL by `ReservationDirectory::filters()`. The list
- * page and the Reservations report both run the list query with it, so they keep the same reservations in the same order.
+ * The filters and sort of the reservations list: the open view's with the URL's, read once by
+ * `ReservationDirectory::filters()`. The list page and the Reservations report both run the list query with it, so they
+ * keep the same reservations in the same order.
  *
- * `tab` is empty for All, a movement value (`arrivals`, `departures`), `in_house` or `dietary`. `statuses` (empty for
- * every status) applies only on All. `stayMode` is `default`, `all` or `custom`, and `stayFrom` and `stayTo` are `Y-m-d`
- * or null for an open end. `everyone` is the Everyone mode of the movement tabs. `sort` is a list sort name with a
- * leading `-` for descending. See docs/12-reservations/18-list-views.md.
+ * `rule` is the view's rule. `statuses` (empty for every status) applies only to the All rule. `stayMode` is `default`
+ * (the view's dates), `all` or `custom`, and `stayFrom` and `stayTo` are `Y-m-d` or null for an open end; the Arrivals
+ * and Departures rules carry their one date in both. `everyone` is their Everyone mode. `sort` is a list sort name with
+ * a leading `-` for descending. See docs/12-reservations/18-list-views.md.
  */
 class ReservationListFiltersData extends Data
 {
@@ -21,7 +23,7 @@ class ReservationListFiltersData extends Data
      * @param  list<ReservationStatus>  $statuses
      */
     public function __construct(
-        public string $tab = '',
+        public ReservationViewRule $rule = ReservationViewRule::All,
         public array $statuses = [],
         public ?int $source = null,
         public ?string $search = null,
@@ -39,7 +41,7 @@ class ReservationListFiltersData extends Data
     public function withStay(string $from, string $to): self
     {
         return new self(
-            tab: $this->tab,
+            rule: $this->rule,
             statuses: $this->statuses,
             source: $this->source,
             search: $this->search,

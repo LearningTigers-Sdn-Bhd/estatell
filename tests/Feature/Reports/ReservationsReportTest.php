@@ -13,6 +13,7 @@ use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
+use App\Models\ReservationView;
 use App\Services\Reports\ReportLayoutResolver;
 use App\Services\Reservations\ReservationDirectory;
 use Illuminate\Http\Request;
@@ -65,6 +66,17 @@ test('the rows are the list page\'s reservations in the list\'s order for the sa
 
     expect($listed)->toBe([$second->reference, $first->reference])
         ->and(array_map(fn (ReservationRow $row): string => $row->reference, reservationsReportRows($property, $filters)))->toBe($listed);
+});
+
+test('the rows follow the open saved view, its source among them', function () {
+    [, $property] = reportSetup();
+    $phone = BookingSource::factory()->create(['property_id' => $property->id]);
+    $kept = reservationsReportBooking($property, '2026-10-12', ['booking_source_id' => $phone->id]);
+    reservationsReportBooking($property, '2026-10-13');
+    $view = ReservationView::factory()->for($property)->create(['booking_source_id' => $phone->id]);
+    $filters = app(ReservationDirectory::class)->filters($property, Request::create('/', 'GET', ['filter' => ['tab' => (string) $view->id]]));
+
+    expect(array_map(fn (ReservationRow $row): int => $row->key, reservationsReportRows($property, $filters)))->toBe([$kept->id]);
 });
 
 test('the report date range is the stay filter', function () {

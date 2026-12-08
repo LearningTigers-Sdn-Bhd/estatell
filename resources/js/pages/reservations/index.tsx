@@ -31,12 +31,15 @@ import type { SortOption } from '@/components/pms/reservations/reservation-view-
 import {
     exportRange,
     hasActiveFilters,
+    NO_VIEW_DEFAULTS,
     reservationQuery,
     resetFilters,
+    tabQuery,
 } from '@/components/pms/reservations/reservation-query';
 import type {
     ReservationFilters,
     ReservationView,
+    ViewDefaults,
 } from '@/components/pms/reservations/reservation-query';
 import { useReservationView } from '@/components/pms/reservations/use-reservation-view';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
@@ -54,11 +57,13 @@ type Item = App.Data.Reservations.ReservationListItemData;
 
 type Props = {
     reservations: Illuminate.LengthAwarePaginator<number, Item>;
-    /** The tabs: All, Arrivals, Departures, In house and Diet, each with its count. */
-    statusCounts: App.Data.Reservations.ReservationStatusCountData[];
-    /** The Status filter options of the All tab, each with its count. */
+    /** The tabs: the property's saved views that are not hidden, each with its count. */
+    views: App.Data.Reservations.ReservationViewData[];
+    /** The open view: the filters and sort it opens with. */
+    openView: App.Data.Reservations.ReservationViewData;
+    /** The Status filter options of the All rule, each with its count. */
     statusOptions: App.Data.Reservations.ReservationStatusCountData[];
-    /** The business date of an open Arrivals or Departures tab, otherwise null. These tabs skip the stay filter. */
+    /** The date of an open Arrivals or Departures view, otherwise null. These views skip the stay filter. */
     movementDate: string | null;
     filters: ReservationFilters;
     sort: string;
@@ -82,60 +87,57 @@ type Props = {
     orientationOptions: EnumOption[];
 };
 
-/** The Guest list report that matches a tab, by room: its tab and label. */
-const guestListTabs: Record<string, { tab: string; label: string }> = {
+/** The Guest list report that matches a view's rule, by room: its tab and label. */
+const guestListTabs: Partial<
+    Record<App.Enums.ReservationViewRule, { tab: string; label: string }>
+> = {
     arrivals: { tab: 'arrivals', label: 'Arrivals by room' },
     departures: { tab: 'departures', label: 'Departures by room' },
     in_house: { tab: 'in-house', label: 'In-house by room' },
 };
 
-const statusIcons: Record<string, LucideIcon> = {
-    '': CalendarDays,
-    arrivals: LogIn,
-    departures: LogOut,
-    in_house: ConciergeBell,
-    dietary: Utensils,
+const viewIcons: Record<App.Enums.ReservationViewIcon, LucideIcon> = {
+    'calendar-days': CalendarDays,
+    'log-in': LogIn,
+    'log-out': LogOut,
+    'concierge-bell': ConciergeBell,
+    utensils: Utensils,
 };
 
 /**
- * One tab per status with its count, for the tab bar and the breadcrumbs. Each tab keeps the other filters and the
- * sort. The breadcrumbs pass no view, so their links open the default view.
+ * One tab per saved view with its count, for the tab bar and the breadcrumbs. Each tab keeps what the open page
+ * changed from its view, Status filter aside (`tabQuery`). The breadcrumbs pass no view, so their links open the
+ * default view.
  */
 function reservationTabs(
-    statusCounts: Props['statusCounts'],
+    views: Props['views'],
     filters: ReservationFilters,
     sort: string,
+    defaults: ViewDefaults,
     view: ReservationView = 'cards',
 ): TabLink[] {
-    return statusCounts.map((tab) => ({
-        value: tab.value === '' ? 'all' : tab.value,
-        title: tab.label,
+    return views.map((tab) => ({
+        value: tab.key,
+        title: tab.name,
         label: (
             <>
-                {tab.label}
+                {tab.name}
                 <span className="text-muted-foreground tabular-nums">
                     {tab.count}
                 </span>
             </>
         ),
-        icon: statusIcons[tab.value] ?? CalendarDays,
+        icon: viewIcons[tab.icon],
         href: index.url(undefined, {
-            query: reservationQuery({
-                filters: {
-                    ...filters,
-                    status: tab.value,
-                    statuses: tab.value === '' ? filters.statuses : [],
-                },
-                sort,
-                view,
-            }),
+            query: tabQuery({ filters, sort, view, defaults }, tab.key),
         }),
     }));
 }
 
 export default function ReservationsIndex({
     reservations,
-    statusCounts,
+    views,
+    openView,
     statusOptions,
     movementDate,
     filters,
@@ -172,31 +174,35 @@ export default function ReservationsIndex({
             filters?: Partial<ReservationFilters>;
             sort?: string;
             reset?: boolean;
+            /** The view the visit lands on, when it is not the open one: Clear filters opens All. */
+            defaults?: ViewDefaults;
         }) => {
             router.get(
                 index.url(undefined, {
                     query: reservationQuery({
                         filters: changes.reset
-                            ? resetFilters(filters)
+                            ? resetFilters(filters, openView)
                             : { ...filters, ...changes.filters },
                         sort: changes.sort ?? sort,
                         view,
+                        defaults: changes.defaults ?? openView,
                     }),
                 }),
                 {},
                 { preserveState: true, preserveScroll: true, replace: true },
             );
         },
-        [filters, sort, view],
+        [filters, sort, view, openView],
     );
 
-    const tabs = reservationTabs(statusCounts, filters, sort, view);
+    const tabs = reservationTabs(views, filters, sort, openView, view);
     const range = exportRange(filters, movementDate);
     const exportDates = 'blocked' in range ? null : range;
     const { stay: _stay, ...exportFilter } =
-        reservationQuery({ filters, sort, view }).filter ?? {};
+        reservationQuery({ filters, sort, view, defaults: openView }).filter ??
+        {};
     const guestListTab = canViewReports
-        ? guestListTabs[filters.status]
+        ? guestListTabs[openView.rule]
         : undefined;
     const guestListDate = movementDate ?? filters.stay.from;
     const exportMenu = (
@@ -240,13 +246,14 @@ export default function ReservationsIndex({
         visit({
             filters: {
                 search: '',
-                status: '',
+                tab: 'all',
                 statuses: [],
                 source: '',
                 remark: '',
                 movement: '',
                 stay: { mode: 'default', from: null, to: null },
             },
+            defaults: NO_VIEW_DEFAULTS,
         });
     const showAllDates = () =>
         visit({
@@ -256,25 +263,25 @@ export default function ReservationsIndex({
         movementDate !== null ? (
             filters.movement === 'all' ? (
                 <EmptyState
-                    icon={filters.status === 'departures' ? LogOut : LogIn}
+                    icon={openView.rule === 'departures' ? LogOut : LogIn}
                     title={
-                        filters.status === 'departures'
+                        openView.rule === 'departures'
                             ? 'No departures today'
                             : 'No arrivals today'
                     }
                 />
             ) : (
                 <EmptyState
-                    icon={filters.status === 'departures' ? LogOut : LogIn}
+                    icon={openView.rule === 'departures' ? LogOut : LogIn}
                     title={
-                        filters.status === 'departures'
+                        openView.rule === 'departures'
                             ? 'No departures left today'
                             : 'No arrivals left today'
                     }
                     description="Guests leave To do once they are checked in or out. Everyone shows them all."
                 />
             )
-        ) : hasActiveFilters(filters) ? (
+        ) : hasActiveFilters(filters, openView) ? (
             <EmptyState
                 icon={CalendarDays}
                 title="No reservations match these filters"
@@ -303,7 +310,7 @@ export default function ReservationsIndex({
             />
         );
     const showsDefaultHint =
-        filters.status === '' &&
+        openView.rule === 'all' &&
         (filters.statuses.includes('completed') ||
             filters.statuses.includes('cancelled')) &&
         filters.stay.mode === 'default';
@@ -314,7 +321,7 @@ export default function ReservationsIndex({
                     key={reservation.id}
                     reservation={reservation}
                     fields={fields}
-                    withDietary={filters.status === 'dietary'}
+                    withDietary={filters.remark === 'dietary'}
                 />
             ))}
         </div>
@@ -339,7 +346,7 @@ export default function ReservationsIndex({
 
                 <TabLinks
                     tabs={tabs}
-                    activeTab={filters.status === '' ? 'all' : filters.status}
+                    activeTab={filters.tab}
                     panelWidth="full"
                     className="flex flex-col gap-4"
                     panelClassName="flex flex-col gap-4"
@@ -351,8 +358,9 @@ export default function ReservationsIndex({
                         sources={sources}
                         remarkKinds={remarkKinds}
                         statusOptions={
-                            filters.status === '' ? statusOptions : null
+                            openView.rule === 'all' ? statusOptions : null
                         }
+                        defaults={openView}
                         view={view}
                         showStay={movementDate === null}
                         onChange={(changes) => visit({ filters: changes })}
@@ -369,7 +377,7 @@ export default function ReservationsIndex({
 
                     {movementDate !== null && (
                         <MovementMode
-                            departures={filters.status === 'departures'}
+                            departures={openView.rule === 'departures'}
                             everyone={filters.movement === 'all'}
                             date={movementDate}
                             onChange={(everyone) =>
@@ -401,7 +409,7 @@ export default function ReservationsIndex({
                             <div className="hidden lg:block">
                                 <ReservationList
                                     reservations={reservations.data}
-                                    withDietary={filters.status === 'dietary'}
+                                    withDietary={filters.remark === 'dietary'}
                                     currency={currency}
                                     layout={shownLayout}
                                     sort={sort}
@@ -455,11 +463,11 @@ export default function ReservationsIndex({
 }
 
 ReservationsIndex.layout = (
-    props: Pick<Props, 'statusCounts' | 'filters' | 'sort'>,
+    props: Pick<Props, 'views' | 'openView' | 'filters' | 'sort'>,
 ) => ({
     breadcrumbs: withTabCrumb(
         [{ title: 'Reservations', href: index() }],
-        reservationTabs(props.statusCounts, props.filters, props.sort),
-        props.filters.status === '' ? 'all' : props.filters.status,
+        reservationTabs(props.views, props.filters, props.sort, props.openView),
+        props.filters.tab,
     ),
 });

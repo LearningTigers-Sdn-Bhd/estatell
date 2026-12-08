@@ -19,6 +19,7 @@ use App\Data\Reservations\ReservationMoneyData;
 use App\Data\Reservations\ReservationStatusCountData;
 use App\Data\Reservations\ReservationUnitData;
 use App\Data\Reservations\ReservationUnitOptionData;
+use App\Data\Reservations\ReservationViewData;
 use App\Data\Reservations\UnitTaxWaiverFormData;
 use App\Data\Shared\BadgeData;
 use App\Enums\BillingMode;
@@ -42,7 +43,6 @@ use App\Enums\TransactionKind;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitAction;
-use App\Enums\UnitMovement;
 use App\Enums\UnitStatus;
 use App\Features\DoorLocks;
 use App\Features\Facilities;
@@ -57,6 +57,7 @@ use App\Models\Property;
 use App\Models\RatePlanPackageLeg;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\ReservationView;
 use App\Models\Tax;
 use App\Models\UnitAddOn;
 use App\Models\UnitGuest;
@@ -103,6 +104,7 @@ use App\Services\Reservations\ReservationGuestRows;
 use App\Services\Reservations\ReservationOverview;
 use App\Services\Reservations\ReservationRoomBox;
 use App\Services\Reservations\ReservationUnitRows;
+use App\Services\Reservations\ReservationViews;
 use App\Services\Reservations\SalesPeople;
 use App\Services\Reservations\UnitActionMenu;
 use App\Services\Transportation\ReservationTransport;
@@ -119,11 +121,14 @@ use Spatie\LaravelData\PaginatedDataCollection;
 class ReservationController extends Controller
 {
     /**
-     * List the property's reservations with status tabs, search, filters and sorting in the URL.
+     * List the property's reservations: the saved views as tabs, then search, filters and sorting in the URL.
      */
-    public function index(Request $request, Property $property, ReservationDirectory $directory, ReservationRoomBox $roomBox, ReservationBoatSummary $boatSummary, BookingSourceOptions $sourceOptions, ReservationPackageTags $packageTags, ReportLayoutResolver $layoutResolver): Response
+    public function index(Request $request, Property $property, ReservationDirectory $directory, ReservationViews $viewList, ReservationRoomBox $roomBox, ReservationBoatSummary $boatSummary, BookingSourceOptions $sourceOptions, ReservationPackageTags $packageTags, ReportLayoutResolver $layoutResolver): Response
     {
-        $reservations = $directory->paginate($property, $request);
+        $views = $viewList->all($property);
+        $open = $viewList->open($views, $request);
+        $filters = $directory->filters($property, $request, $open);
+        $reservations = $directory->paginate($property, $request, $filters);
         $page = $reservations->getCollection();
         $settings = $property->settings;
         $boxes = $roomBox->forReservations($page, (bool) $settings?->auto_assign_rooms);
@@ -131,8 +136,9 @@ class ReservationController extends Controller
         $canViewGuest = $request->user()->can(PermissionEnum::GuestsView->value);
         $boats = Transportation::allows($property, TransportMode::Boat) ? $boatSummary->forReservations($page) : [];
         $packages = $packageTags->forReservations($page);
-        $counts = $directory->statusCounts($property, $request);
-        $statuses = $directory->statuses($request);
+        $count = fn (ReservationView $view): int => $view === $open
+            ? $reservations->total()
+            : $directory->count($property, $directory->filters($property, $request, $view, withStatuses: false));
 
         $reservations->setCollection($page->map(fn (Reservation $reservation): ReservationListItemData => ReservationListItemData::fromModel(
             $reservation,
@@ -145,20 +151,21 @@ class ReservationController extends Controller
 
         return Inertia::render('reservations/index', [
             'reservations' => ReservationListItemData::collect($reservations, PaginatedDataCollection::class),
-            'statusCounts' => $this->tabCounts($counts, $directory->movementCounts($property, $request), $statuses, $directory->inHouseCount($property, $request), $directory->dietaryCount($property, $request)),
-            'statusOptions' => $this->statusOptions($counts),
-            'movementDate' => $directory->movement($request) === null ? null : $directory->defaultStayFrom($property)->toDateString(),
+            'views' => array_map(fn (ReservationView $view): ReservationViewData => ReservationViewData::fromModel($view, $viewList->key($view), $count($view)), $viewList->visible($views)),
+            'openView' => ReservationViewData::fromModel($open, $viewList->key($open), $reservations->total()),
+            'statusOptions' => $this->statusOptions($directory->statusCounts($property, $filters)),
+            'movementDate' => $open->rule->movement() === null ? null : $filters->stayFrom,
             'filters' => [
-                'search' => $request->string('filter.search')->toString(),
-                'status' => $directory->tab($request),
-                'statuses' => array_map(fn (ReservationStatus $status): string => $status->value, $statuses),
-                'source' => $request->string('filter.source')->toString(),
-                'remark' => $directory->remark($request)->value ?? '',
-                'movement' => $directory->everyone($request) ? ReservationDirectory::MOVEMENT_EVERYONE : '',
-                'stay' => $directory->stay($property, $request),
+                'search' => $filters->search ?? '',
+                'tab' => $viewList->key($open),
+                'statuses' => array_map(fn (ReservationStatus $status): string => $status->value, $filters->statuses),
+                'source' => $filters->source === null ? '' : (string) $filters->source,
+                'remark' => $filters->remark->value ?? '',
+                'movement' => $filters->everyone ? ReservationDirectory::MOVEMENT_EVERYONE : '',
+                'stay' => $directory->stay($property, $request, $open),
             ],
             'remarkKinds' => RemarkKind::options(),
-            'sort' => $request->string('sort', 'arrival')->toString(),
+            'sort' => $filters->sort,
             'sorts' => $this->sortOptions(),
             'sources' => $sourceOptions->forFilter($property),
             'currency' => $settings === null ? null : CurrencyData::fromCurrency($settings->currency),
@@ -651,34 +658,6 @@ class ReservationController extends Controller
             'boatSetup' => Inertia::optional(fn () => $hasBoats ? app(ReservationBoatSetup::class)->forUnits($overview['models'], $canManage) : []),
             ...$tabProps($overview['units'], $overview['models']),
         ]);
-    }
-
-    /**
-     * All, Arrivals, Departures, In house and Diet, each with its count. All counts the ticked statuses, or every status
-     * when none is ticked.
-     *
-     * @param  array<string, int>  $counts  By status value
-     * @param  array<string, int>  $movementCounts  By movement value
-     * @param  list<ReservationStatus>  $statuses  The ticked statuses of the Status filter
-     * @param  int  $inHouseCount  The In house tab count
-     * @param  int  $dietaryCount  The Diet tab count
-     * @return list<ReservationStatusCountData>
-     */
-    private function tabCounts(array $counts, array $movementCounts, array $statuses, int $inHouseCount, int $dietaryCount): array
-    {
-        $all = $statuses === []
-            ? array_sum($counts)
-            : array_sum(array_map(fn (ReservationStatus $status): int => $counts[$status->value] ?? 0, $statuses));
-
-        return [
-            new ReservationStatusCountData('', __('All'), $all),
-            ...array_map(
-                fn (UnitMovement $movement): ReservationStatusCountData => new ReservationStatusCountData($movement->value, $movement->label(), $movementCounts[$movement->value] ?? 0),
-                UnitMovement::cases(),
-            ),
-            new ReservationStatusCountData(ReservationStatus::InHouse->value, ReservationStatus::InHouse->label(), $inHouseCount),
-            new ReservationStatusCountData(ReservationDirectory::TAB_DIETARY, __('Diet'), $dietaryCount),
-        ];
     }
 
     /**

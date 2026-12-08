@@ -23,6 +23,14 @@ function backfillMigration(): object
 }
 
 /**
+ * Saved reservation views point at booking sources, so the backfill's `down()` could not drop them. Their migration
+ * comes later; take it down first. The test transaction puts it back.
+ */
+beforeEach(function () {
+    (include database_path('migrations/2026_12_08_032102_create_reservation_views_tables.php'))->down();
+});
+
+/**
  * A reservation row in the old shape. Run it between `down()` and `up()`: the factory cannot build it then.
  */
 function oldReservation(Property $property, string $source, ?string $channelName = null): int
