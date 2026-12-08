@@ -46,7 +46,7 @@ export function MovementCard({
                                 icon={icon}
                                 tone={tone}
                                 href={index.url(undefined, {
-                                    query: { filter: { status } },
+                                    query: { filter: { tab: status } },
                                 })}
                             />
                         </div>

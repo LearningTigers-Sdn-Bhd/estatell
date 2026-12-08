@@ -5,6 +5,7 @@ namespace App\Services\Meals;
 use App\Models\MealPeriod;
 use App\Models\RatePlan;
 use App\Models\RatePlanInclusion;
+use Illuminate\Support\Collection;
 
 /**
  * The meals a rate plan includes, as one line for reports: "Breakfast, Lunch, Dinner", in meal time order. Uses the
@@ -17,14 +18,26 @@ class MealPlanLabel
      */
     public function forRatePlan(?RatePlan $ratePlan): ?string
     {
-        $names = $ratePlan?->inclusions
-            ->map(fn (RatePlanInclusion $inclusion): ?MealPeriod => $inclusion->mealPeriod)
+        return implode(', ', $this->names(collect([$ratePlan]))) ?: null;
+    }
+
+    /**
+     * The meals that any of the plans includes, each once, in meal time order. Expects `inclusions.mealPeriod` to be
+     * loaded on the plans.
+     *
+     * @param  Collection<int, RatePlan|null>  $ratePlans
+     * @return list<string>
+     */
+    public function names(Collection $ratePlans): array
+    {
+        return array_values($ratePlans
+            ->filter()
+            ->flatMap(fn (RatePlan $ratePlan): Collection => $ratePlan->inclusions->toBase()
+                ->map(fn (RatePlanInclusion $inclusion): ?MealPeriod => $inclusion->mealPeriod))
             ->filter()
             ->unique('id')
             ->sortBy(fn (MealPeriod $period): string => $period->starts_at)
             ->map(fn (MealPeriod $period): string => $period->name)
-            ->implode(', ');
-
-        return $names === null || $names === '' ? null : $names;
+            ->all());
     }
 }

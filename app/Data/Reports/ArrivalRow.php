@@ -39,6 +39,7 @@ class ArrivalRow extends Data implements ReportRow
         public BadgeData $status,
         public string $total,
         public string $paid,
+        public string $billed,
         public string $balance,
         public string $departure,
         public string $departure_time,
@@ -80,6 +81,7 @@ class ArrivalRow extends Data implements ReportRow
             'status' => $this->status->label,
             'total' => number_format((float) $this->total, 2),
             'paid' => number_format((float) $this->paid, 2),
+            'billed' => number_format((float) $this->billed, 2),
             'balance' => number_format((float) $this->balance, 2),
             'departure' => CarbonImmutable::parse($this->departure)->format('j M Y'),
             'departure_time' => $this->departure_time,
@@ -111,6 +113,7 @@ class ArrivalRow extends Data implements ReportRow
             'status' => $this->status->label,
             'total' => round((float) $this->total, 2),
             'paid' => round((float) $this->paid, 2),
+            'billed' => round((float) $this->billed, 2),
             'balance' => round((float) $this->balance, 2),
             'departure' => $this->departure,
             'departure_time' => $this->departure_time,
@@ -151,7 +154,7 @@ class ArrivalRow extends Data implements ReportRow
      * @param  string|null  $pickUp  The road transfer in (`TransferLabel`), null without one or while Transfers is off.
      * @param  string|null  $dropOff  The road transfer out, likewise.
      * @param  string|null  $room  The room number or bed label of the first night, when one is assigned.
-     * @param  array{total: string, paid: string, balance: string}  $money  The total, paid and balance of the reservation.
+     * @param  array{total: string, paid: string, billed: string, balance: string}  $money  The total, paid, billed and balance of the reservation.
      */
     public static function fromModel(ReservationUnit $unit, ?string $room, array $money, ?string $boat = null, ?string $pickUp = null, ?string $dropOff = null): self
     {
@@ -181,6 +184,7 @@ class ArrivalRow extends Data implements ReportRow
             status: BadgeData::fromUnitStatus($unit->status),
             total: $money['total'],
             paid: $money['paid'],
+            billed: $money['billed'],
             balance: $money['balance'],
             departure: $unit->departure_date->toDateString(),
             departure_time: substr($unit->departure_time, 0, 5),

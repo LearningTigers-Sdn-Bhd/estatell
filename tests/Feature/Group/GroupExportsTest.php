@@ -21,7 +21,6 @@ test('every group page with an export gives a landscape PDF of the same rows', f
     'forecast' => ['group.forecast.pdf', '?from=2026-10&months=2'],
     'performance' => ['group.reports.pdf', '?from=2026-10-14&to=2026-10-14'],
     'property report' => ['group.property-reports.pdf', '?report=arrivals&from=2026-10-14&to=2026-10-14'],
-    'reservations' => ['group.reservations.pdf', ''],
 ]);
 
 test('a report category opens on its first report and lists only its reports as tabs', function () {

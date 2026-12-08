@@ -88,7 +88,7 @@ test('the page opens on the business date and lists the units that arrive', func
         ->has('businessDate.timeZone')
         ->where('maxRangeDays', 31)
         ->where('sort', 'arrival')
-        ->has('layout.columns', 30)
+        ->has('layout.columns', 31)
         ->where('layout.orientation', 'portrait')
         ->where('canEditLayout', true)
         ->has('rows.data', 1)
@@ -277,7 +277,7 @@ test('the arrivals report is in the registry with its columns', function () {
     $keys = array_map(fn ($column): string => $column->key, ReportKey::Arrivals->columns());
     $visible = array_map(fn ($column): string => $column->key, array_filter(ReportKey::Arrivals->columns(), fn ($column): bool => $column->defaultVisible));
 
-    expect($keys)->toBe(['reservation', 'guest', 'phone', 'arrival', 'arrival_time', 'departure', 'departure_time', 'boat', 'pick_up', 'drop_off', 'nights', 'unit', 'room_type', 'room', 'rate', 'rate_plan', 'meal_plan', 'guests', 'adults', 'children', 'company', 'source', 'market_segment', 'sales_person', 'booked_by', 'status', 'total', 'paid', 'balance', 'housekeeping_remarks', 'dietary_remarks', 'package_remarks', 'payment_remarks'])
+    expect($keys)->toBe(['reservation', 'guest', 'phone', 'arrival', 'arrival_time', 'departure', 'departure_time', 'boat', 'pick_up', 'drop_off', 'nights', 'unit', 'room_type', 'room', 'rate', 'rate_plan', 'meal_plan', 'guests', 'adults', 'children', 'company', 'source', 'market_segment', 'sales_person', 'booked_by', 'status', 'total', 'paid', 'billed', 'balance', 'housekeeping_remarks', 'dietary_remarks', 'package_remarks', 'payment_remarks'])
         ->and(array_values($visible))->toBe(['reservation', 'guest', 'arrival', 'arrival_time', 'boat', 'nights', 'unit', 'status', 'total', 'paid', 'balance'])
         ->and(ReportKey::Arrivals->maxRangeDays())->toBe(31)
         ->and(ReportKey::Arrivals->report())->toBeInstanceOf(ArrivalsReport::class);

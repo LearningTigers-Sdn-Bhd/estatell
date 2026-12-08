@@ -38,6 +38,20 @@ class ReportLayoutResolver
     }
 
     /**
+     * Resolves a layout another module stores in the shape of `report_layout_columns`, such as the fields of a saved
+     * reservations view.
+     *
+     * @param  list<array{column_key: string, position: int, is_visible: bool, align: ?ColumnAlign}>  $columns  In order.
+     */
+    public function fromStored(Property $property, ReportKey $report, PageOrientation $orientation, array $columns): ReportLayoutData
+    {
+        $layout = new ReportLayout(['report_key' => $report, 'orientation' => $orientation]);
+        $layout->setRelation('columns', (new ReportLayoutColumn)->newCollection(array_map(fn (array $column): ReportLayoutColumn => new ReportLayoutColumn($column), $columns)));
+
+        return $this->merge($layout, $report->columnsFor($property));
+    }
+
+    /**
      * Applies a stored layout to the columns the code has for the report.
      *
      * @param  list<ReportColumn>  $codeColumns

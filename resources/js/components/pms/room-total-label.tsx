@@ -7,14 +7,19 @@ import {
 
 /**
  * "Room total" with an info tooltip: the figure counts room nights only, so a correct payment never looks like an
- * overpayment. Used by the reservation list and card and the Stay View peek sheet.
+ * overpayment. A table header adds the `currency` ("Room total (MYR)"). Used by the reservation list and card and the
+ * Stay View peek sheet.
  */
-export function RoomTotalLabel() {
+export function RoomTotalLabel({
+    currency = null,
+}: {
+    currency?: App.Data.Property.CurrencyData | null;
+}) {
     const label = 'Room nights only, before tax and extras.';
 
     return (
         <span className="inline-flex items-center gap-1">
-            Room total
+            Room total{currency ? ` (${currency.code})` : ''}
             <Tooltip>
                 <TooltipTrigger
                     render={
