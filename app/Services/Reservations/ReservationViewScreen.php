@@ -35,7 +35,7 @@ class ReservationViewScreen
      * The values a view keeps of the filters. Statuses apply to the All rule only, and Everyone to Arrivals and
      * Departures only.
      *
-     * @return array{rule: ReservationViewRule, statuses: list<ReservationStatus>, booking_source_id: ?int, remark_kind: ?RemarkKind, shows_everyone: bool, date_offset_days: ?int, date_span_days: ?int, sort: string}
+     * @return array{rule: ReservationViewRule, statuses: list<ReservationStatus>, booking_source_id: ?int, remark_kinds: list<RemarkKind>, shows_everyone: bool, date_offset_days: ?int, date_span_days: ?int, sort: string}
      */
     public function values(Property $property, ReservationListFiltersData $filters): array
     {
@@ -45,7 +45,7 @@ class ReservationViewScreen
             'rule' => $filters->rule,
             'statuses' => $filters->rule === ReservationViewRule::All ? $filters->statuses : [],
             'booking_source_id' => $filters->source,
-            'remark_kind' => $filters->remark,
+            'remark_kinds' => $filters->remarks,
             'shows_everyone' => $filters->rule->movement() !== null && $filters->everyone,
             'date_offset_days' => $offset,
             'date_span_days' => $span,

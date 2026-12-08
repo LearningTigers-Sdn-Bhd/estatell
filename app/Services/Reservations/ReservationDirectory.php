@@ -16,6 +16,7 @@ use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\ReservationView;
+use App\Models\ReservationViewRemarkKind;
 use App\Models\ReservationViewStatus;
 use App\Models\UnitGuest;
 use App\Services\Guests\GuestMatcher;
@@ -232,7 +233,7 @@ class ReservationDirectory
             statuses: $withStatuses ? $this->statuses($request, $view) : $this->viewStatuses($view),
             source: $this->source($request, $view),
             search: is_string($search) && trim($search) !== '' ? trim($search) : null,
-            remark: $this->remark($request, $view),
+            remarks: $this->remarks($request, $view),
             stayMode: $stay['mode'],
             stayFrom: $stay['from'],
             stayTo: $stay['to'],
@@ -308,7 +309,7 @@ class ReservationDirectory
 
         $this->applySource($query, $filters->source === null ? null : (string) $filters->source);
         $this->applySearch($query, $property, $filters->search);
-        $this->applyRemark($query, $filters->remark);
+        $this->applyRemarks($query, $filters->remarks);
     }
 
     /**
@@ -322,7 +323,7 @@ class ReservationDirectory
 
         $this->applySource($query, $filters->source === null ? null : (string) $filters->source);
         $this->applySearch($query, $property, $filters->search);
-        $this->applyRemark($query, $filters->remark);
+        $this->applyRemarks($query, $filters->remarks);
         $this->applyStay($query, ['mode' => $filters->stayMode, 'from' => $filters->stayFrom, 'to' => $filters->stayTo]);
 
         return $query->toBase()
@@ -395,18 +396,23 @@ class ReservationDirectory
     }
 
     /**
-     * The Remarks filter: the remark kind in `filter[remark]`, or the view's. `any` is every reservation. An unknown
-     * value is ignored.
+     * The ticked kinds of the Remarks filter, from `filter[remark]` (a comma list), or the view's. `any` ticks nothing.
+     * Unknown values are ignored, and a list of only unknown values gives the view's.
+     *
+     * @return list<RemarkKind>
      */
-    private function remark(Request $request, ReservationView $view): ?RemarkKind
+    private function remarks(Request $request, ReservationView $view): array
     {
         $value = $request->input('filter.remark');
 
         if ($value === self::ANY) {
-            return null;
+            return [];
         }
 
-        return (is_string($value) ? RemarkKind::tryFrom($value) : null) ?? $view->remark_kind;
+        $ticked = fn (array $values): array => array_values(array_filter(RemarkKind::cases(), fn (RemarkKind $kind): bool => in_array($kind->value, $values, true)));
+        $kinds = $ticked(is_array($value) ? $value : (is_string($value) ? explode(',', $value) : []));
+
+        return $kinds !== [] ? $kinds : $ticked($view->remarkKinds->map(fn (ReservationViewRemarkKind $kind): string => $kind->kind->value)->all());
     }
 
     /**
@@ -586,22 +592,23 @@ class ReservationDirectory
     }
 
     /**
-     * Keep the reservations with a remark of the kind that has text. Null keeps every reservation.
+     * Keep the reservations with a remark of any of the kinds that has text. No kinds keeps every reservation.
      *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
+     * @param  list<RemarkKind>  $kinds
      */
-    private function applyRemark(Builder $query, ?RemarkKind $kind): void
+    private function applyRemarks(Builder $query, array $kinds): void
     {
-        if ($kind === null) {
+        if ($kinds === []) {
             return;
         }
 
         $query->whereExists(fn ($remarks) => $remarks->selectRaw('1')
             ->from('reservation_remarks')
             ->whereColumn('reservation_remarks.reservation_id', 'reservations.id')
-            ->where('reservation_remarks.kind', $kind->value)
+            ->whereIn('reservation_remarks.kind', array_column($kinds, 'value'))
             ->where('reservation_remarks.body', '!=', ''));
     }
 

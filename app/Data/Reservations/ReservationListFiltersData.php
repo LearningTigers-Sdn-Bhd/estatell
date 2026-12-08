@@ -12,7 +12,8 @@ use Spatie\LaravelData\Data;
  * `ReservationDirectory::filters()`. The list page and the Reservations report both run the list query with it, so they
  * keep the same reservations in the same order.
  *
- * `rule` is the view's rule. `statuses` (empty for every status) applies only to the All rule. `stayMode` is `default`
+ * `rule` is the view's rule. `statuses` (empty for every status) applies only to the All rule. `remarks` keeps a reservation with any of the kinds (empty for
+ * every reservation). `stayMode` is `default`
  * (the view's dates), `all` or `custom`, and `stayFrom` and `stayTo` are `Y-m-d` or null for an open end; the Arrivals
  * and Departures rules carry their one date in both. `everyone` is their Everyone mode. `sort` is a list sort name with
  * a leading `-` for descending. See docs/12-reservations/18-list-views.md.
@@ -21,13 +22,14 @@ class ReservationListFiltersData extends Data
 {
     /**
      * @param  list<ReservationStatus>  $statuses
+     * @param  list<RemarkKind>  $remarks
      */
     public function __construct(
         public ReservationViewRule $rule = ReservationViewRule::All,
         public array $statuses = [],
         public ?int $source = null,
         public ?string $search = null,
-        public ?RemarkKind $remark = null,
+        public array $remarks = [],
         public string $stayMode = 'all',
         public ?string $stayFrom = null,
         public ?string $stayTo = null,
@@ -45,7 +47,7 @@ class ReservationListFiltersData extends Data
             statuses: $this->statuses,
             source: $this->source,
             search: $this->search,
-            remark: $this->remark,
+            remarks: $this->remarks,
             stayMode: 'custom',
             stayFrom: $from,
             stayTo: $to,

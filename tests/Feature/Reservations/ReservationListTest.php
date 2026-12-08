@@ -367,7 +367,7 @@ test('the source filter narrows the list', function () {
         ->where('sources.2.typeLabel', 'Direct'));
 });
 
-test('the remarks filter keeps reservations with a remark of that kind with text and ignores an unknown kind', function () {
+test('the remarks filter keeps reservations with a remark of any ticked kind with text and ignores an unknown kind', function () {
     [$user, $property] = listOwner();
     listReservation($property);
     $housekeeping = listReservation($property);
@@ -379,15 +379,16 @@ test('the remarks filter keeps reservations with a remark of that kind with text
 
     expect(listedReferences($user, $property, ['filter' => ['remark' => 'housekeeping']]))->toBe([$housekeeping->reference])
         ->and(listedReferences($user, $property, ['filter' => ['remark' => 'payment']]))->toBe([$payment->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['remark' => 'housekeeping,payment']]))->toEqualCanonicalizing([$housekeeping->reference, $payment->reference])
         ->and(listedReferences($user, $property, ['filter' => ['remark' => 'package']]))->toBe([])
         ->and(listedReferences($user, $property, ['filter' => ['remark' => 'nonsense']]))->toHaveCount(4);
 
     $this->actingAs($user)->get(listUrl($property, ['filter' => ['remark' => 'nonsense']]))->assertInertia(fn (Assert $page) => $page
-        ->where('filters.remark', '')
+        ->where('filters.remarks', [])
         ->has('remarkKinds', 4)
-        ->where('remarkKinds.1', ['value' => 'dietary', 'label' => 'Dietary remarks']));
-    $this->actingAs($user)->get(listUrl($property, ['filter' => ['remark' => 'payment']]))
-        ->assertInertia(fn (Assert $page) => $page->where('filters.remark', 'payment'));
+        ->where('remarkKinds.1', ['value' => 'dietary', 'label' => 'Dietary']));
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['remark' => 'payment,nonsense,housekeeping']]))
+        ->assertInertia(fn (Assert $page) => $page->where('filters.remarks', ['housekeeping', 'payment']));
 });
 
 test('the tab counts follow the remarks filter', function () {
@@ -440,7 +441,7 @@ test('the tabs are All, Arrivals, Departures, In house and Diet, and the status 
         ->where('views.4.key', 'diet')
         ->where('views.4.name', 'Diet')
         ->where('views.4.statuses', ['confirmed', 'in_house', 'completed'])
-        ->where('views.4.remark', 'dietary')
+        ->where('views.4.remarks', ['dietary'])
         ->where('openView.key', 'all')
         ->has('statusOptions', 4)
         ->where('statusOptions.0.value', 'confirmed')

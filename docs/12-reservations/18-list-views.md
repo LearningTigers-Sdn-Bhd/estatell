@@ -52,7 +52,7 @@ Reservations                                                              [+ New
 - **Sort ▾** (user, 2026-12-08): one of 6 fields, then a direction, in place of 12 options. The button reads "Sort: Arrival" with an arrow. It was called View; that word now means only the tabs. List view also sorts by column header, with the same `sort` value, so both always show the same sort.
 - **Fields** is a button after Sort (`settings.manage` only). Group by gets its own **Group** button beside Sort in Phase 4.
 - **Cards | List** comes first, before search. On a phone it sits above search.
-- Each menu of the filter row reads "{label}: {picked}" (`FilterMenu`), for example **Source: All** and **Dates: From today** (**Day: Today** on Arrivals and Departures). Status with two or more ticked shows a count badge. The calendar button has a fixed width, so the row does not move when the dates change.
+- Each menu of the filter row reads "{label}: {picked}" (`FilterMenu`), for example **Source: All** and **Dates: From today** (**Day: Today** on Arrivals and Departures). Status and Remarks are tick lists (`FilterTickMenu`): with two or more ticked they show a count badge. The calendar button has a fixed width, so the row does not move when the dates change.
 - **Export ▾**: PDF, CSV, Excel, then a link to the matching Guest list report ("Arrivals by room ↗").
 - Arrivals and Departures get **To do | Everyone**. To do is today's rule (Confirmed units arriving, Checked in units departing). Everyone matches the Guest list report. The mode is in the URL: `filter[movement]=all` for Everyone; To do is the default and adds nothing. The tab counts follow the open mode.
 
@@ -91,7 +91,7 @@ Built. The two sources did differ: the list's total was the booked room nights a
 
 ## Phase 1: toolbar
 
-- The collapsible filter row, the Sort menu, the **Remarks** filter (`filter[remark]`, a `RemarkKind` value: the reservation has that remark with text) and To do | Everyone.
+- The collapsible filter row, the Sort menu, the **Remarks** filter (`filter[remark]`, a comma list of `RemarkKind` values: the reservation has any of those remarks with text) and To do | Everyone.
 - Built: the filter row, the Sort menu (the field and its direction, two radio groups), the Remarks filter and To do | Everyone. Every tab count follows the Remarks filter. The Diet tab uses the same remark rule. Everyone drops the pending status from the Arriving or Departing rule.
 - No new table. The open state and the view are kept like the timeline preferences.
 
@@ -110,11 +110,12 @@ Built. The two sources did differ: the list's total was the booked room nights a
 
 A view is a tab: a name, an icon, a rule, filters, relative dates and a sort. Group by joins it in Phase 4.
 
-| Table                       | Columns                                                                                                                                                                                                                                                                              |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `reservation_views`         | `property_id`, `builtin_key` (null for a custom view), `name`, `icon`, `position`, `is_hidden`, `rule`, `date_offset_days` (null: all dates), `date_span_days` (null: open-ended), `booking_source_id`, `remark_kind`, `shows_everyone`, `sort`, `orientation` (null: no own fields) |
-| `reservation_view_statuses` | `reservation_view_id`, `status`                                                                                                                                                                                                                                                      |
-| `reservation_view_columns`  | `reservation_view_id`, `column_key`, `position`, `is_visible`, `align` (the shape of `report_layout_columns`)                                                                                                                                                                        |
+| Table                           | Columns                                                                                                                                                                                                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reservation_views`             | `property_id`, `builtin_key` (null for a custom view), `name`, `icon`, `position`, `is_hidden`, `rule`, `date_offset_days` (null: all dates), `date_span_days` (null: open-ended), `booking_source_id`, `shows_everyone`, `sort`, `orientation` (null: no own fields) |
+| `reservation_view_statuses`     | `reservation_view_id`, `status`                                                                                                                                                                                                                                       |
+| `reservation_view_remark_kinds` | `reservation_view_id`, `kind`. Unique together. No rows: every reservation.                                                                                                                                                                                           |
+| `reservation_view_columns`      | `reservation_view_id`, `column_key`, `position`, `is_visible`, `align` (the shape of `report_layout_columns`)                                                                                                                                                         |
 
 Decided (user, 2026-12-08):
 

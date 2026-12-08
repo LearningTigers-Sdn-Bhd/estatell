@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
+    DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuGroup,
     DropdownMenuLabel,
@@ -18,7 +19,7 @@ import {
  * The button of a filter menu: "Source: Walk-in" with a `value`, or the label with a badge when more than one is
  * ticked (`count`).
  */
-export function FilterMenuTrigger({
+function FilterMenuTrigger({
     label,
     value,
     count,
@@ -125,6 +126,64 @@ export function FilterMenu({
                         </DropdownMenuGroup>
                     ))}
                 </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/**
+ * Tick one or more values from a menu. The button reads "{label}: All" with nothing ticked, "{label}: Confirmed" with
+ * one, and the label with a count badge with more. The menu stays open while ticking, and each tick calls `onChange`
+ * with the ticked values in the order of the options. An option's `count` shows after its label.
+ */
+export function FilterTickMenu({
+    label,
+    options,
+    value,
+    onChange,
+}: {
+    label: string;
+    options: { value: string; label: string; count?: number }[];
+    value: string[];
+    onChange: (value: string[]) => void;
+}) {
+    return (
+        <DropdownMenu>
+            <FilterMenuTrigger
+                label={label}
+                value={
+                    value.length > 1
+                        ? undefined
+                        : (options.find((option) => option.value === value[0])
+                              ?.label ?? 'All')
+                }
+                count={value.length > 1 ? value.length : undefined}
+            />
+            <DropdownMenuContent align="start" className="w-48">
+                {options.map((option) => (
+                    <DropdownMenuCheckboxItem
+                        key={option.value}
+                        checked={value.includes(option.value)}
+                        onCheckedChange={(checked) =>
+                            onChange(
+                                options
+                                    .map((item) => item.value)
+                                    .filter((item) =>
+                                        item === option.value
+                                            ? checked
+                                            : value.includes(item),
+                                    ),
+                            )
+                        }
+                    >
+                        {option.label}
+                        {option.count !== undefined && (
+                            <span className="ml-auto text-muted-foreground tabular-nums">
+                                {option.count}
+                            </span>
+                        )}
+                    </DropdownMenuCheckboxItem>
+                ))}
             </DropdownMenuContent>
         </DropdownMenu>
     );

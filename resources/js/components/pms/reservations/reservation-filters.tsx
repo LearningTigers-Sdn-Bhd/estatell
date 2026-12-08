@@ -12,7 +12,7 @@ import { DatePicker } from '@/components/pms/date-picker';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FilterBar } from '@/components/pms/filter-bar';
-import { FilterMenu, FilterMenuTrigger } from '@/components/pms/filter-menu';
+import { FilterMenu, FilterTickMenu } from '@/components/pms/filter-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,11 +20,6 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import {
-    DropdownMenu,
-    DropdownMenuCheckboxItem,
-    DropdownMenuContent,
-} from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { sourceSelectOptions } from './booking-source-options';
@@ -47,56 +42,6 @@ import type { SortOption } from './reservation-sort-menu';
 import { useReservationFiltersOpen } from './use-reservation-filters-open';
 
 type StatusOption = App.Data.Reservations.ReservationStatusCountData;
-
-/** Tick one or more statuses. The menu stays open while ticking, and each tick reloads the list. */
-function StatusFilter({
-    options,
-    value,
-    onChange,
-}: {
-    options: StatusOption[];
-    value: string[];
-    onChange: (statuses: string[]) => void;
-}) {
-    return (
-        <DropdownMenu>
-            <FilterMenuTrigger
-                label="Status"
-                value={
-                    value.length > 1
-                        ? undefined
-                        : (options.find((option) => option.value === value[0])
-                              ?.label ?? 'All')
-                }
-                count={value.length > 1 ? value.length : undefined}
-            />
-            <DropdownMenuContent align="start" className="w-48">
-                {options.map((option) => (
-                    <DropdownMenuCheckboxItem
-                        key={option.value}
-                        checked={value.includes(option.value)}
-                        onCheckedChange={(checked) =>
-                            onChange(
-                                options
-                                    .map((item) => item.value)
-                                    .filter((item) =>
-                                        item === option.value
-                                            ? checked
-                                            : value.includes(item),
-                                    ),
-                            )
-                        }
-                    >
-                        {option.label}
-                        <span className="ml-auto text-muted-foreground tabular-nums">
-                            {option.count}
-                        </span>
-                    </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
-}
 
 /**
  * The toolbar: the Cards or List switch, search, the Filters toggle, the Sort menu, **Fields** (`onEditFields`) and the
@@ -263,7 +208,8 @@ export function ReservationFiltersBar({
             <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
                 <div className="flex flex-wrap items-center gap-2 pt-2">
                     {statusOptions !== null && (
-                        <StatusFilter
+                        <FilterTickMenu
+                            label="Status"
                             options={statusOptions}
                             value={filters.statuses}
                             onChange={(statuses) => onChange({ statuses })}
@@ -278,11 +224,11 @@ export function ReservationFiltersBar({
                         value={filters.source}
                         onValueChange={(source) => onChange({ source })}
                     />
-                    <FilterMenu
+                    <FilterTickMenu
                         label="Remarks"
-                        options={[{ value: '', label: 'All' }, ...remarkKinds]}
-                        value={filters.remark}
-                        onValueChange={(remark) => onChange({ remark })}
+                        options={remarkKinds}
+                        value={filters.remarks}
+                        onChange={(remarks) => onChange({ remarks })}
                     />
                     {movementDate === null ? (
                         <DateRangePicker

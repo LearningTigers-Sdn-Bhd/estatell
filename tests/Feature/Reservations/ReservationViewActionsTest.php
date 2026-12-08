@@ -60,7 +60,7 @@ test('saving the screen keeps the open rule, filters and sort, with dates relati
     $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), [
         'name' => ' Phone, next week ',
         'icon' => 'briefcase',
-        'filter' => ['source' => (string) $phone->id, 'remark' => 'payment', 'statuses' => 'confirmed,in_house', 'stay' => '2026-10-12_2026-10-18'],
+        'filter' => ['source' => (string) $phone->id, 'remark' => 'dietary,payment', 'statuses' => 'confirmed,in_house', 'stay' => '2026-10-12_2026-10-18'],
         'sort' => '-total',
     ])->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Phone, next week saved.']);
 
@@ -72,7 +72,7 @@ test('saving the screen keeps the open rule, filters and sort, with dates relati
         ->and($view->rule)->toBe(ReservationViewRule::All)
         ->and($view->position)->toBe(5)
         ->and($view->booking_source_id)->toBe($phone->id)
-        ->and($view->remark_kind)->toBe(RemarkKind::Payment)
+        ->and($view->remarkKinds->pluck('kind')->all())->toEqualCanonicalizing([RemarkKind::Dietary, RemarkKind::Payment])
         ->and($view->statuses->pluck('status')->all())->toEqualCanonicalizing([ReservationStatus::Confirmed, ReservationStatus::InHouse])
         ->and([$view->date_offset_days, $view->date_span_days])->toBe([0, 7])
         ->and($view->sort)->toBe('-total')
@@ -115,7 +115,7 @@ test('renaming a built-in view gives it a row with its code values, and the list
 
     expect($diet->builtin_key)->toBe(BuiltinReservationView::Diet)
         ->and($diet->name)->toBe('Kitchen')
-        ->and($diet->remark_kind)->toBe(RemarkKind::Dietary)
+        ->and($diet->remarkKinds->pluck('kind')->all())->toBe([RemarkKind::Dietary])
         ->and($diet->position)->toBe(4)
         ->and($diet->statuses->pluck('status')->all())->toEqualCanonicalizing([ReservationStatus::Confirmed, ReservationStatus::InHouse, ReservationStatus::Completed]);
 
@@ -135,10 +135,11 @@ test('saving the screen to a view keeps its name, icon and rule, and the page ke
 
     $diet = ReservationView::query()->with('statuses')->sole();
 
-    expect($diet->only(['name', 'icon', 'rule', 'booking_source_id', 'remark_kind', 'date_offset_days', 'date_span_days', 'sort']))->toBe([
+    expect($diet->only(['name', 'icon', 'rule', 'booking_source_id', 'date_offset_days', 'date_span_days', 'sort']))->toBe([
         'name' => 'Diet', 'icon' => ReservationViewIcon::Utensils, 'rule' => ReservationViewRule::All, 'booking_source_id' => $phone->id,
-        'remark_kind' => null, 'date_offset_days' => 1, 'date_span_days' => 1, 'sort' => '-booked',
+        'date_offset_days' => 1, 'date_span_days' => 1, 'sort' => '-booked',
     ])
+        ->and($diet->remarkKinds()->count())->toBe(0)
         ->and($diet->statuses->pluck('status')->all())->toBe([ReservationStatus::Cancelled]);
 });
 
@@ -229,8 +230,8 @@ test('a custom view can be deleted, a built-in one only hidden', function () {
 });
 
 test('a new view can start from a saved view, with its values and not those on screen', function () {
-    $source = ReservationView::factory()->for($this->property)->create([
-        'name' => 'Next week', 'rule' => ReservationViewRule::All, 'date_offset_days' => 7, 'date_span_days' => 7, 'remark_kind' => RemarkKind::Payment, 'sort' => '-total',
+    $source = ReservationView::factory()->for($this->property)->withRemarks(RemarkKind::Payment)->create([
+        'name' => 'Next week', 'rule' => ReservationViewRule::All, 'date_offset_days' => 7, 'date_span_days' => 7, 'sort' => '-total',
     ]);
     $source->statuses()->create(['status' => ReservationStatus::Confirmed]);
 
@@ -239,7 +240,8 @@ test('a new view can start from a saved view, with its values and not those on s
 
     $copy = ReservationView::query()->with('statuses')->where('name', 'Copy')->sole();
 
-    expect($copy->only(['rule', 'date_offset_days', 'date_span_days', 'remark_kind', 'sort']))->toBe($source->only(['rule', 'date_offset_days', 'date_span_days', 'remark_kind', 'sort']))
+    expect($copy->only(['rule', 'date_offset_days', 'date_span_days', 'sort']))->toBe($source->only(['rule', 'date_offset_days', 'date_span_days', 'sort']))
+        ->and($copy->remarkKinds()->pluck('kind')->all())->toBe([RemarkKind::Payment])
         ->and($copy->statuses->pluck('status')->all())->toBe([ReservationStatus::Confirmed]);
 });
 
@@ -258,9 +260,10 @@ test('resetting a changed built-in view restores its values and keeps its place'
 
     $diet = ReservationView::query()->with('statuses')->where('builtin_key', 'diet')->sole();
 
-    expect($diet->only(['name', 'icon', 'remark_kind', 'date_offset_days', 'sort', 'position']))->toBe([
-        'name' => 'Diet', 'icon' => ReservationViewIcon::Utensils, 'remark_kind' => RemarkKind::Dietary, 'date_offset_days' => 0, 'sort' => 'arrival', 'position' => 3,
+    expect($diet->only(['name', 'icon', 'date_offset_days', 'sort', 'position']))->toBe([
+        'name' => 'Diet', 'icon' => ReservationViewIcon::Utensils, 'date_offset_days' => 0, 'sort' => 'arrival', 'position' => 3,
     ])
+        ->and($diet->remarkKinds()->pluck('kind')->all())->toBe([RemarkKind::Dietary])
         ->and($diet->statuses->pluck('status')->all())->toEqualCanonicalizing([ReservationStatus::Confirmed, ReservationStatus::InHouse, ReservationStatus::Completed])
         ->and(Activity::query()->where('event', 'reservation_view.reset')->count())->toBe(1);
 });

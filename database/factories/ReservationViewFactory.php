@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\BuiltinReservationView;
+use App\Enums\RemarkKind;
 use App\Enums\ReservationViewIcon;
 use App\Enums\ReservationViewRule;
 use App\Models\Property;
@@ -34,7 +35,6 @@ class ReservationViewFactory extends Factory
             'date_offset_days' => 0,
             'date_span_days' => null,
             'booking_source_id' => null,
-            'remark_kind' => null,
             'shows_everyone' => false,
             'sort' => 'arrival',
         ];
@@ -51,8 +51,15 @@ class ReservationViewFactory extends Factory
             'icon' => $builtin->icon(),
             'position' => array_search($builtin, BuiltinReservationView::cases(), true),
             'rule' => $builtin->rule(),
-            'remark_kind' => $builtin->remarkKind(),
-        ]);
+        ])->withRemarks(...$builtin->remarkKinds());
+    }
+
+    public function withRemarks(RemarkKind ...$kinds): static
+    {
+        return $this->afterCreating(fn (ReservationView $view) => $view->remarkKinds()->createMany(array_map(
+            fn (RemarkKind $kind): array => ['kind' => $kind],
+            array_values($kinds),
+        )));
     }
 
     public function hidden(): static

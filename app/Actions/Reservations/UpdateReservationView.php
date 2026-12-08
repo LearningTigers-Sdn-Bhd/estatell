@@ -2,6 +2,7 @@
 
 namespace App\Actions\Reservations;
 
+use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewRule;
 use App\Models\Property;
@@ -24,7 +25,7 @@ class UpdateReservationView
      *
      * Returns null when the view is gone or the name is taken ignoring case. Nothing is written or logged then.
      *
-     * @param  array{name?: string, icon?: mixed, rule?: ReservationViewRule, statuses?: list<ReservationStatus>, booking_source_id?: ?int, remark_kind?: mixed, shows_everyone?: bool, date_offset_days?: ?int, date_span_days?: ?int, sort?: string}  $attributes
+     * @param  array{name?: string, icon?: mixed, rule?: ReservationViewRule, statuses?: list<ReservationStatus>, booking_source_id?: ?int, remark_kinds?: list<RemarkKind>, shows_everyone?: bool, date_offset_days?: ?int, date_span_days?: ?int, sort?: string}  $attributes
      */
     public function __invoke(Property $property, User $actor, string $key, array $attributes): ?ReservationView
     {
@@ -36,7 +37,7 @@ class UpdateReservationView
                 return null;
             }
 
-            $view->fill(Arr::except($attributes, ['statuses']));
+            $view->fill(Arr::except($attributes, ['statuses', 'remark_kinds']));
 
             if (isset($attributes['name'])) {
                 $view->name = trim($attributes['name']);
@@ -59,6 +60,11 @@ class UpdateReservationView
                 $view->statuses()->createMany(array_map(fn (ReservationStatus $status): array => ['status' => $status], $attributes['statuses']));
             }
 
+            if (array_key_exists('remark_kinds', $attributes)) {
+                $view->remarkKinds()->delete();
+                $view->remarkKinds()->createMany(array_map(fn (RemarkKind $kind): array => ['kind' => $kind], $attributes['remark_kinds']));
+            }
+
             activity()
                 ->performedOn($view)
                 ->causedBy($actor)
@@ -66,7 +72,7 @@ class UpdateReservationView
                 ->withProperties(['property_id' => $property->id, 'reservation_view_id' => $view->id, 'name' => $view->name])
                 ->log("Reservation view {$view->name} updated");
 
-            return $view->load('statuses');
+            return $view->load(['statuses', 'remarkKinds']);
         });
     }
 }

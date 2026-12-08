@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Enums\BuiltinReservationView;
 use App\Enums\PageOrientation;
-use App\Enums\RemarkKind;
 use App\Enums\ReservationViewIcon;
 use App\Enums\ReservationViewRule;
 use Carbon\CarbonImmutable;
@@ -31,14 +30,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $date_offset_days Days after the business date the dates start. Null means all dates.
  * @property int|null $date_span_days How many days the dates cover. Null means open-ended.
  * @property int|null $booking_source_id
- * @property RemarkKind|null $remark_kind
  * @property bool $shows_everyone Everyone instead of To do, for the Arrivals and Departures rules.
  * @property string $sort A list sort name, with a leading `-` for descending.
  * @property PageOrientation|null $orientation The paper orientation of the view's own fields. Null means it has none and follows the property's.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['builtin_key', 'name', 'icon', 'position', 'is_hidden', 'rule', 'date_offset_days', 'date_span_days', 'booking_source_id', 'remark_kind', 'shows_everyone', 'sort', 'orientation'])]
+#[Fillable(['builtin_key', 'name', 'icon', 'position', 'is_hidden', 'rule', 'date_offset_days', 'date_span_days', 'booking_source_id', 'shows_everyone', 'sort', 'orientation'])]
 class ReservationView extends Model
 {
     /** @use HasFactory<ReservationViewFactory> */
@@ -57,7 +55,6 @@ class ReservationView extends Model
             'rule' => ReservationViewRule::class,
             'date_offset_days' => 'integer',
             'date_span_days' => 'integer',
-            'remark_kind' => RemarkKind::class,
             'shows_everyone' => 'boolean',
             'orientation' => PageOrientation::class,
         ];
@@ -87,6 +84,16 @@ class ReservationView extends Model
     public function statuses(): HasMany
     {
         return $this->hasMany(ReservationViewStatus::class);
+    }
+
+    /**
+     * The remark kinds the view keeps: a reservation with any of them. None keeps every reservation.
+     *
+     * @return HasMany<ReservationViewRemarkKind, $this>
+     */
+    public function remarkKinds(): HasMany
+    {
+        return $this->hasMany(ReservationViewRemarkKind::class);
     }
 
     /**

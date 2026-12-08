@@ -61,11 +61,14 @@ enum BuiltinReservationView: string
         };
     }
 
-    public function remarkKind(): ?RemarkKind
+    /**
+     * @return list<RemarkKind>
+     */
+    public function remarkKinds(): array
     {
         return match ($this) {
-            self::Diet => RemarkKind::Dietary,
-            default => null,
+            self::Diet => [RemarkKind::Dietary],
+            default => [],
         };
     }
 

@@ -296,7 +296,7 @@ export default function ReservationsIndex({
                 tab: 'all',
                 statuses: [],
                 source: '',
-                remark: '',
+                remarks: [],
                 movement: '',
                 day: '',
                 stay: { mode: 'default', from: null, to: null },
@@ -374,7 +374,7 @@ export default function ReservationsIndex({
                     key={reservation.id}
                     reservation={reservation}
                     fields={fields}
-                    withDietary={filters.remark === 'dietary'}
+                    withDietary={filters.remarks.includes('dietary')}
                 />
             ))}
         </div>
@@ -483,7 +483,9 @@ export default function ReservationsIndex({
                             <div className="hidden lg:block">
                                 <ReservationList
                                     reservations={reservations.data}
-                                    withDietary={filters.remark === 'dietary'}
+                                    withDietary={filters.remarks.includes(
+                                        'dietary',
+                                    )}
                                     currency={currency}
                                     layout={shownLayout}
                                     sort={sort}

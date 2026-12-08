@@ -13,8 +13,8 @@ export type ReservationFilters = {
     /** The ticked statuses of the Status filter (All rule only). Empty means every status. */
     statuses: string[];
     source: string;
-    /** The Remarks filter: a remark kind, or empty for any. */
-    remark: string;
+    /** The ticked kinds of the Remarks filter: a reservation with any of them. Empty means every reservation. */
+    remarks: string[];
     /** The mode of the Arrivals and Departures tabs: empty for To do, `all` for Everyone. */
     movement: string;
     /** The day picked for the Arrivals and Departures views, or empty for the view's own day. */
@@ -27,14 +27,14 @@ export type ReservationFilters = {
  */
 export type ViewDefaults = Pick<
     App.Data.Reservations.ReservationViewData,
-    'statuses' | 'source' | 'remark' | 'movement' | 'sort'
+    'statuses' | 'source' | 'remarks' | 'movement' | 'sort'
 >;
 
 /** The values of a view with no filters, sorted by arrival: the All view. */
 export const NO_VIEW_DEFAULTS: ViewDefaults = {
     statuses: [],
     source: '',
-    remark: '',
+    remarks: [],
     movement: '',
     sort: 'arrival',
 };
@@ -50,9 +50,18 @@ export type ReservationQueryState = {
 /** A filter cleared where the open view sets one, as on the server (`ReservationDirectory::ANY`). */
 export const ANY = 'any';
 
-/** True when two status lists tick the same statuses, in any order. */
-function sameStatuses(a: string[], b: string[]): boolean {
-    return a.length === b.length && a.every((status) => b.includes(status));
+/** True when two filter lists tick the same values, in any order. */
+function sameTicks(a: string[], b: string[]): boolean {
+    return a.length === b.length && a.every((value) => b.includes(value));
+}
+
+/** The URL value of a tick list: nothing when it matches the view, `any` when nothing is ticked where the view ticks one. */
+function ticksDiffer(ticked: string[], viewTicked: string[]): string {
+    if (sameTicks(ticked, viewTicked)) {
+        return '';
+    }
+
+    return ticked.length === 0 ? ANY : ticked.join(',');
 }
 
 /**
@@ -105,11 +114,6 @@ export function reservationQuery(state: ReservationQueryState): {
 } {
     const { filters } = state;
     const defaults = state.defaults ?? NO_VIEW_DEFAULTS;
-    const statuses = sameStatuses(filters.statuses, defaults.statuses)
-        ? ''
-        : filters.statuses.length === 0
-          ? ANY
-          : filters.statuses.join(',');
     const movement =
         filters.movement === defaults.movement
             ? ''
@@ -120,9 +124,9 @@ export function reservationQuery(state: ReservationQueryState): {
         [
             ['tab', filters.tab === 'all' ? '' : filters.tab],
             ['search', filters.search],
-            ['statuses', statuses],
+            ['statuses', ticksDiffer(filters.statuses, defaults.statuses)],
             ['source', differs(filters.source, defaults.source)],
-            ['remark', differs(filters.remark, defaults.remark)],
+            ['remark', ticksDiffer(filters.remarks, defaults.remarks)],
             ['movement', movement],
             ['day', filters.day],
             ['stay', stayValue(filters.stay) ?? ''],
@@ -180,9 +184,9 @@ export function differsFromView(
     isMovement = false,
 ): boolean {
     return (
-        !sameStatuses(filters.statuses, defaults.statuses) ||
+        !sameTicks(filters.statuses, defaults.statuses) ||
         filters.source !== defaults.source ||
-        filters.remark !== defaults.remark ||
+        !sameTicks(filters.remarks, defaults.remarks) ||
         sort !== defaults.sort ||
         (isMovement
             ? filters.day !== '' || filters.movement !== defaults.movement
@@ -201,9 +205,9 @@ export function activeFilterCount(
     defaults: ViewDefaults = NO_VIEW_DEFAULTS,
 ): number {
     return [
-        shown.status && !sameStatuses(filters.statuses, defaults.statuses),
+        shown.status && !sameTicks(filters.statuses, defaults.statuses),
         filters.source !== defaults.source,
-        filters.remark !== defaults.remark,
+        !sameTicks(filters.remarks, defaults.remarks),
         shown.stay ? filters.stay.mode !== 'default' : filters.day !== '',
     ].filter(Boolean).length;
 }
@@ -218,7 +222,7 @@ export function resetFilters(
         tab: filters.tab,
         statuses: defaults.statuses,
         source: defaults.source,
-        remark: defaults.remark,
+        remarks: defaults.remarks,
         movement: defaults.movement,
         day: '',
         stay: { mode: 'default', from: null, to: null },

@@ -3,9 +3,11 @@
 namespace App\Services\Reservations;
 
 use App\Enums\BuiltinReservationView;
+use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
 use App\Models\Property;
 use App\Models\ReservationView;
+use App\Models\ReservationViewRemarkKind;
 use App\Models\ReservationViewStatus;
 use Illuminate\Http\Request;
 
@@ -17,10 +19,10 @@ use Illuminate\Http\Request;
 class ReservationViews
 {
     /**
-     * The values Reset to default puts back on a built-in view, next to its statuses. Its position and hidden state are
+     * The values Reset to default puts back on a built-in view, next to its statuses and remark kinds. Its position and hidden state are
      * not among them.
      */
-    public const array VALUES = ['name', 'icon', 'rule', 'date_offset_days', 'date_span_days', 'booking_source_id', 'remark_kind', 'shows_everyone', 'sort'];
+    public const array VALUES = ['name', 'icon', 'rule', 'date_offset_days', 'date_span_days', 'booking_source_id', 'shows_everyone', 'sort'];
 
     /**
      * Every view of the property, hidden ones included, in tab order. Built-ins come from code unless stored.
@@ -31,7 +33,7 @@ class ReservationViews
     {
         $stored = ReservationView::query()
             ->where('property_id', $property->id)
-            ->with('statuses')
+            ->with(['statuses', 'remarkKinds'])
             ->get();
         $views = [];
 
@@ -132,7 +134,7 @@ class ReservationViews
 
     /**
      * True when a built-in view no longer has the values of its code default, so Reset to default would change it. A
-     * custom view has no default. Needs the statuses.
+     * custom view has no default. Needs the statuses and remark kinds.
      */
     public function isChanged(ReservationView $view): bool
     {
@@ -142,8 +144,9 @@ class ReservationViews
 
         $default = $this->codeDefault($view->builtin_key, $view->position);
         $statuses = fn (ReservationView $one): array => $one->statuses->map(fn (ReservationViewStatus $status): string => $status->status->value)->sort()->values()->all();
+        $kinds = fn (ReservationView $one): array => $one->remarkKinds->map(fn (ReservationViewRemarkKind $kind): string => $kind->kind->value)->sort()->values()->all();
 
-        return $view->only(self::VALUES) !== $default->only(self::VALUES) || $statuses($view) !== $statuses($default);
+        return $view->only(self::VALUES) !== $default->only(self::VALUES) || $statuses($view) !== $statuses($default) || $kinds($view) !== $kinds($default);
     }
 
     private function unsaved(Property $property, BuiltinReservationView $builtin, int $position): ReservationView
@@ -169,10 +172,14 @@ class ReservationViews
             'date_offset_days' => 0,
             'date_span_days' => null,
             'booking_source_id' => null,
-            'remark_kind' => $builtin->remarkKind(),
             'shows_everyone' => false,
             'sort' => 'arrival',
         ]);
+
+        $view->setRelation('remarkKinds', (new ReservationViewRemarkKind)->newCollection(array_map(
+            fn (RemarkKind $kind): ReservationViewRemarkKind => new ReservationViewRemarkKind(['kind' => $kind]),
+            $builtin->remarkKinds(),
+        )));
 
         return $view->setRelation('statuses', (new ReservationViewStatus)->newCollection(array_map(
             fn (ReservationStatus $status): ReservationViewStatus => new ReservationViewStatus(['status' => $status]),

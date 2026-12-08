@@ -4,6 +4,7 @@ namespace App\Actions\Reservations;
 
 use App\Models\Property;
 use App\Models\ReservationView;
+use App\Models\ReservationViewRemarkKind;
 use App\Models\ReservationViewStatus;
 use App\Models\User;
 use App\Services\Reservations\ReservationViews;
@@ -36,6 +37,8 @@ class ResetReservationView
             $view->update($default->only(ReservationViews::VALUES));
             $view->statuses()->delete();
             $view->statuses()->createMany($default->statuses->map(fn (ReservationViewStatus $status): array => ['status' => $status->status])->all());
+            $view->remarkKinds()->delete();
+            $view->remarkKinds()->createMany($default->remarkKinds->map(fn (ReservationViewRemarkKind $kind): array => ['kind' => $kind->kind])->all());
 
             activity()
                 ->performedOn($view)
@@ -44,7 +47,7 @@ class ResetReservationView
                 ->withProperties(['property_id' => $property->id, 'reservation_view_id' => $view->id, 'name' => $view->name])
                 ->log("Reservation view {$view->name} reset to its default");
 
-            return $view->load('statuses');
+            return $view->load(['statuses', 'remarkKinds']);
         });
     }
 }
