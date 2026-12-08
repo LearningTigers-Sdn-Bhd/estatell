@@ -250,7 +250,7 @@ export function ReservationFiltersBar({
                             placeholder="All dates"
                             unit="night"
                             months={2}
-                            className="w-80 max-w-full"
+                            className="w-auto max-w-full"
                         />
                     ) : (
                         <DatePicker

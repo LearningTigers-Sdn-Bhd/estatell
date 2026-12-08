@@ -228,7 +228,7 @@ export function DateRangePicker({
             >
                 <CalendarDays data-icon="inline-start" />
                 {openEnded && fromDate && !toDateValue ? (
-                    <span className="tabular-nums">{label(fromDate)} – …</span>
+                    <span className="tabular-nums">From {label(fromDate)}</span>
                 ) : fromDate && toDateValue ? (
                     <span className="tabular-nums">
                         {label(fromDate)} – {label(toDateValue)}

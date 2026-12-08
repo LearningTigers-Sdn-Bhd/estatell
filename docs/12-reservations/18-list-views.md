@@ -44,7 +44,7 @@ Reservations                                                              [+ New
 [▦ All 48 ⋮] [→ Arrivals 6 ⋮] [↦ Departures 4 ⋮] [⌂ In house 21 ⋮] [🍴 Diet 3 ⋮] [+ New view]
 [▦ │ ☰] [🔍 Search by ref, guest, phone or email ] [⏷ Filters 2] [Sort: Arrival ↑ ▾] [Fields] [Export ▾]
 ┌──────────────────────────────────────────────────────────────────────────────────┐
-│ [Status 3 ▾] [Source: All ▾] [Remarks: Dietary ▾] [Dates: From today ▾] [📅 08 Dec 2026 – …] │
+│ [Status 3 ▾] [Source: All ▾] [Remarks: Dietary ▾] [Dates: From today ▾] [📅 From 08 Dec 2026] │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -52,7 +52,7 @@ Reservations                                                              [+ New
 - **Sort ▾** (user, 2026-12-08): one of 6 fields, then a direction, in place of 12 options. The button reads "Sort: Arrival" with an arrow. It was called View; that word now means only the tabs. List view also sorts by column header, with the same `sort` value, so both always show the same sort.
 - **Fields** is a button after Sort (`settings.manage` only). Group by gets its own **Group** button beside Sort in Phase 4.
 - **Cards | List** comes first, before search. On a phone it sits above search.
-- Each menu of the filter row reads "{label}: {picked}" (`FilterMenu`), for example **Source: All** and **Dates: From today** (**Day: Today** on Arrivals and Departures). Status and Remarks are tick lists (`FilterTickMenu`): with two or more ticked they show a count badge. The calendar button has a fixed width, so the row does not move when the dates change.
+- Each menu of the filter row reads "{label}: {picked}" (`FilterMenu`), for example **Source: All** and **Dates: From today** (**Day: Today** on Arrivals and Departures). Status and Remarks are tick lists (`FilterTickMenu`): with two or more ticked they show a count badge. The calendar button fits its text: "From 08 Dec 2026" with no end date, or "08 Dec 2026 – 14 Dec 2026 · 7 nights".
 - **Export ▾**: PDF, CSV, Excel, then a link to the matching Guest list report ("Arrivals by room ↗").
 - Arrivals and Departures get **To do | Everyone**. To do is today's rule (Confirmed units arriving, Checked in units departing). Everyone matches the Guest list report. The mode is in the URL: `filter[movement]=all` for Everyone; To do is the default and adds nothing. The tab counts follow the open mode.
 
