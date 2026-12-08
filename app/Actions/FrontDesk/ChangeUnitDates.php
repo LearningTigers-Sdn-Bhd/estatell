@@ -18,9 +18,9 @@ use App\Models\RoomType;
 use App\Models\UnitNight;
 use App\Models\User;
 use App\Services\Availability\AvailabilityService;
-use App\Services\Availability\FreeUnits;
 use App\Services\Availability\NightAvailability;
 use App\Services\FrontDesk\ArrivedEarlier;
+use App\Services\FrontDesk\CarriedRooms;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Packages\PackageStayDates;
 use App\Services\Rates\RateQuoteRequest;
@@ -38,7 +38,7 @@ class ChangeUnitDates
         private CurrentBusinessDate $currentBusinessDate,
         private RestrictionCheck $restrictionCheck,
         private AvailabilityService $availability,
-        private FreeUnits $freeUnits,
+        private CarriedRooms $carriedRooms,
         private RateQuoteService $rateQuoteService,
         private ProcessEarlyDeparture $processEarlyDeparture,
         private AddNightlyAddOnRows $addNightlyAddOnRows,
@@ -339,8 +339,7 @@ class ChangeUnitDates
     }
 
     /**
-     * Create the added nights, and give each the room or bed of the nearest kept night when it is free. With no kept
-     * night, the nearest night of the old stay counts, unless its room or bed is no longer sold. A guest who came
+     * Create the added nights, and give each the room or bed `CarriedRooms` finds when it is free. A guest who came
      * earlier (`$template`, the booked first night) gets the nights before the booked arrival with the template's price.
      *
      * @param  list<CarbonImmutable>  $added
@@ -350,16 +349,9 @@ class ChangeUnitDates
      */
     private function addNights(ReservationUnit $unit, RoomType $roomType, array $added, array $prices, Collection $previous, ?UnitNight $template = null): int
     {
-        $kept = $unit->nights()->orderBy('date')->get();
         $unassigned = 0;
 
-        foreach ($this->runs($added) as $run) {
-            $neighbour = $this->neighbour($kept->isEmpty() ? $previous : $kept, $run[0]);
-            $carried = $neighbour === null ? null : ($roomType->sell_unit === SellUnit::Room ? $neighbour->room_id : $neighbour->bed_id);
-            $free = $carried !== null
-                && ($kept->isNotEmpty() || $this->freeUnits->isSellable($roomType, $carried))
-                && $this->freeUnits->firstTakenNight($roomType, $carried, $run[0], $run[array_key_last($run)]->addDay(), $unit->id, $unit->arrival_time, $unit->departure_time) === null;
-
+        foreach ($this->carriedRooms->forRuns($unit, $roomType, $previous, $this->runs($added), $unit->arrival_date->toImmutable(), $unit->departure_date->toImmutable()) as ['dates' => $run, 'carried' => $carried, 'free' => $free]) {
             foreach ($run as $date) {
                 $amounts = $prices[$date->toDateString()]
                     ?? $template?->only(['base_amount', 'extra_amount', 'supplement_amount', 'discount_amount', 'amount'])
@@ -380,17 +372,6 @@ class ChangeUnitDates
         }
 
         return $unassigned;
-    }
-
-    /**
-     * The night next to a run: the last one before it, or the first one after it.
-     *
-     * @param  Collection<int, UnitNight>  $nights
-     */
-    private function neighbour(Collection $nights, CarbonImmutable $runStart): ?UnitNight
-    {
-        return $nights->last(fn (UnitNight $night): bool => $night->date->lt($runStart))
-            ?? $nights->first(fn (UnitNight $night): bool => $night->date->gt($runStart));
     }
 
     private function total(ReservationUnit $unit, string $currency): Money

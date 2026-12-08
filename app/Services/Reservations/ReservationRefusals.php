@@ -4,6 +4,7 @@ namespace App\Services\Reservations;
 
 use App\Actions\Folio\FolioStatusResult;
 use App\Actions\Folio\PostingResult;
+use App\Actions\FrontDesk\ChangeGroupDatesResult;
 use App\Actions\FrontDesk\UnitStayResult;
 use App\Actions\Reservations\AddOnResult;
 use App\Actions\Reservations\ArrivalImportResult;
@@ -125,6 +126,28 @@ class ReservationRefusals
         $field = (string) array_key_first($errors);
 
         if (in_array($field, ['price', 'reason'], true)) {
+            return $errors;
+        }
+
+        return [self::FORM => $unit === null ? $errors[$field] : $unit.': '.$errors[$field]];
+    }
+
+    /**
+     * The errors to flash back to Change dates for several units. A problem with the dates or the override reason keeps
+     * its field; any other refusal is a form error that starts with the unit label, so staff know which room to fix.
+     *
+     * @return array<string, string>
+     */
+    public function groupDatesErrors(string $code, ?string $unit = null, bool $canOverrideRestrictions = false): array
+    {
+        if ($code === ChangeGroupDatesResult::REFUSAL_NO_UNITS) {
+            return ['unit_ids' => __('Pick at least one unit.')];
+        }
+
+        $errors = $this->unitErrors($code, canOverrideRestrictions: $canOverrideRestrictions);
+        $field = (string) array_key_first($errors);
+
+        if (in_array($field, ['arrival_date', 'departure_date', 'restriction_override_reason'], true)) {
             return $errors;
         }
 

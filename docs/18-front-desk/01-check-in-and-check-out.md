@@ -497,7 +497,7 @@ One Dialog cancels several units, so a group is not cancelled one Dialog at a ti
 
 ### Change the dates of a group
 
-`ChangeGroupDates` (`app/Actions/FrontDesk/`) gives the picked units of a reservation the same arrival and departure. Changing one unit alone still uses `ChangeUnitDates`. The action is built; the form and its routes come next.
+`ChangeGroupDates` (`app/Actions/FrontDesk/`) gives the picked units of a reservation the same arrival and departure. Changing one unit alone still uses `ChangeUnitDates`. The action, its preview and its routes are built; the form comes next.
 
 | Rule                 | Detail                                                                                                                                                                              |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -508,6 +508,12 @@ One Dialog cancels several units, so a group is not cancelled one Dialog at a ti
 | Restrictions         | One override reason for every unit                                                                                                                                                  |
 | Arrival before today | Refused (`arrival_in_past`). [Guest came before the booked arrival](#guest-came-before-the-booked-arrival) is for one unit                                                          |
 | Log                  | Each unit keeps its own `reservation.unit_dates_changed` entry                                                                                                                      |
+
+- **Routes:** `POST …/{reservation}/dates/preview` (`reservations.dates-preview`) and `PUT …/{reservation}/dates` (`reservations.dates`), both with `reservations.manage`. They take `unit_ids`, `arrival_date`, `departure_date` and `restriction_override_reason`, which is passed on only with `rates.override-restrictions`.
+- **Preview:** `GroupDatesPreview` returns one line per unit (`unchanged`, `restricted`, `needsRoom`, `error`) and the total before and after of the units that move. The totals are null while a unit is refused. The price of each unit comes from `UnitActionPreview::dates()`.
+- **Counted together:** rooms left and room numbers are counted over the picked units in the order of the save. Five units cannot move into three free rooms, and two units cannot keep the same room.
+- **`CarriedRooms`** (`app/Services/FrontDesk/`) finds the room or bed the added nights take over. `ChangeUnitDates` and the preview both ask it.
+- **Errors:** a problem with the dates or the override reason shows on its field. Any other refusal starts with the unit ("Deluxe King · 106: No unit of this room type is free for these dates.").
 
 ## Taxes and deposit
 

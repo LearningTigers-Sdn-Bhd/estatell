@@ -240,6 +240,8 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
         Route::middleware('transportation')->put('transport', [ReservationTransportController::class, 'setMany'])->name('transport.set-many');
         Route::post('cancel/preview', [ReservationUnitStayController::class, 'cancelAllPreview'])->name('cancel-preview');
         Route::post('cancel', [ReservationUnitStayController::class, 'cancelAll'])->name('cancel');
+        Route::post('dates/preview', [ReservationUnitStayController::class, 'groupDatesPreview'])->name('dates-preview');
+        Route::put('dates', [ReservationUnitStayController::class, 'changeGroupDates'])->name('dates');
         Route::post('package/cancel-linked', [PackageBookingController::class, 'cancelLinked'])->name('package.cancel-linked');
         Route::post('add-ons/preview', [ReservationAddOnController::class, 'preview'])->name('add-ons.preview');
         Route::post('add-ons', [ReservationAddOnController::class, 'store'])->name('add-ons.store');

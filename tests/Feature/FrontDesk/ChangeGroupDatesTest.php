@@ -3,6 +3,7 @@
 use App\Actions\FrontDesk\ChangeGroupDates;
 use App\Actions\FrontDesk\ChangeGroupDatesResult;
 use App\Actions\FrontDesk\UnitStayResult;
+use App\Enums\PermissionEnum;
 use App\Enums\UnitStatus;
 use App\Models\BusinessDate;
 use App\Models\Property;
@@ -14,6 +15,7 @@ use App\Models\ReservationUnit;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\User;
+use App\Services\Reservations\ReservationRefusals;
 use Illuminate\Support\Collection;
 use Spatie\Activitylog\Models\Activity;
 
@@ -169,4 +171,144 @@ test('units of another reservation are ignored and none left is refused', functi
 
     expect(changeGroupDates($setup, '2026-10-20', '2026-10-22', [$foreign->id])->refusal)->toBe(ChangeGroupDatesResult::REFUSAL_NO_UNITS)
         ->and(groupDatesOf($foreign))->toBe(['2026-10-15', '2026-10-17']);
+});
+
+/**
+ * @param  array{property: Property, reservation: Reservation}  $setup
+ */
+function groupDatesUrl(array $setup, string $path = 'dates'): string
+{
+    return "/p/{$setup['property']->code}/reservations/{$setup['reservation']->id}/{$path}";
+}
+
+/**
+ * @param  array{units: list<ReservationUnit>}  $setup
+ * @return array{unit_ids: list<int>, arrival_date: string, departure_date: string}
+ */
+function groupDatesPayload(array $setup, string $arrival = '2026-10-20', string $departure = '2026-10-22'): array
+{
+    return ['unit_ids' => array_map(fn (ReservationUnit $unit): int => $unit->id, $setup['units']), 'arrival_date' => $arrival, 'departure_date' => $departure];
+}
+
+/**
+ * @param  array{property: Property}  $setup
+ * @param  list<PermissionEnum>  $permissions
+ */
+function groupDatesStaff(array $setup, array $permissions = [PermissionEnum::ReservationsView, PermissionEnum::ReservationsManage]): User
+{
+    return User::factory()->for($setup['property'])->withPermissions($permissions)->create();
+}
+
+test('the preview adds up the units, names the one that needs a room and writes nothing', function () {
+    $setup = groupDatesSetup();
+    groupDatesUnit($setup, Reservation::factory()->create(['property_id' => $setup['property']->id]), $setup['rooms'][1], '2026-10-20', '2026-10-22');
+
+    $this->actingAs(groupDatesStaff($setup))
+        ->postJson(groupDatesUrl($setup, 'dates/preview'), groupDatesPayload($setup))
+        ->assertOk()
+        ->assertJsonPath('error', null)
+        ->assertJsonPath('nights', 2)
+        ->assertJsonPath('previousTotal', '400.00')
+        ->assertJsonPath('newTotal', '480.00')
+        ->assertJsonPath('difference', '80.00')
+        ->assertJsonPath('lines.0.needsRoom', false)
+        ->assertJsonPath('lines.1.needsRoom', true)
+        ->assertJsonPath('lines.1.label', $setup['roomType']->name.' · '.$setup['rooms'][1]->number)
+        ->assertJsonPath('lines.1.error', null);
+
+    expect(groupDatesOf($setup['units'][0]))->toBe(['2026-10-15', '2026-10-17']);
+});
+
+test('the preview counts the rooms left over the units together', function () {
+    $setup = groupDatesSetup();
+    $elsewhere = Reservation::factory()->create(['property_id' => $setup['property']->id]);
+    groupDatesUnit($setup, $elsewhere, $setup['rooms'][1], '2026-10-20', '2026-10-22');
+    groupDatesUnit($setup, $elsewhere, $setup['rooms'][2], '2026-10-20', '2026-10-22');
+
+    $this->actingAs(groupDatesStaff($setup))
+        ->postJson(groupDatesUrl($setup, 'dates/preview'), groupDatesPayload($setup))
+        ->assertOk()
+        ->assertJsonPath('lines.0.error', null)
+        ->assertJsonPath('lines.1.error', 'No unit of this room type is free for these dates.')
+        ->assertJsonPath('newTotal', null);
+});
+
+test('two units that had the same room on other dates cannot both keep it, in the preview and the save', function () {
+    $setup = groupDatesSetup();
+    $later = groupDatesUnit($setup, $setup['reservation'], $setup['rooms'][0], '2026-10-17', '2026-10-19');
+    $setup['units'] = [$setup['units'][0], $later];
+
+    $this->actingAs(groupDatesStaff($setup))
+        ->postJson(groupDatesUrl($setup, 'dates/preview'), groupDatesPayload($setup))
+        ->assertOk()
+        ->assertJsonPath('lines.0.needsRoom', false)
+        ->assertJsonPath('lines.1.needsRoom', true);
+
+    expect(changeGroupDates($setup, '2026-10-20', '2026-10-22')->unassignedUnits)->toBe(1)
+        ->and($later->nights()->whereNull('room_id')->count())->toBe(2);
+});
+
+test('the preview marks a checked-in unit, a unit already on the dates and a restriction', function () {
+    $setup = groupDatesSetup();
+    $setup['units'][] = groupDatesUnit($setup, $setup['reservation'], $setup['rooms'][2], '2026-10-20', '2026-10-22');
+    $setup['units'][1]->forceFill(['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()])->save();
+    Rate::query()->where('date', '2026-10-20')->update(['closed_to_arrival' => true]);
+
+    $this->actingAs(groupDatesStaff($setup))
+        ->postJson(groupDatesUrl($setup, 'dates/preview'), groupDatesPayload($setup))
+        ->assertOk()
+        ->assertJsonPath('restricted', true)
+        ->assertJsonPath('lines.0.restricted', true)
+        ->assertJsonPath('lines.1.error', 'This unit cannot do that in its current status.')
+        ->assertJsonPath('lines.2.unchanged', true);
+});
+
+test('the preview refuses a departure that is not after the arrival', function () {
+    $setup = groupDatesSetup();
+
+    $this->actingAs(groupDatesStaff($setup))
+        ->postJson(groupDatesUrl($setup, 'dates/preview'), groupDatesPayload($setup, '2026-10-20', '2026-10-20'))
+        ->assertOk()
+        ->assertJsonPath('error', 'Departure must be after arrival.');
+});
+
+test('the route changes the units and the toast counts them', function () {
+    $setup = groupDatesSetup();
+
+    $this->actingAs(groupDatesStaff($setup))
+        ->put(groupDatesUrl($setup), groupDatesPayload($setup))
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.message', 'Dates changed on 2 units.');
+
+    expect(groupDatesOf($setup['units'][1]))->toBe(['2026-10-20', '2026-10-22']);
+});
+
+test('the route names the refused unit and drops the override reason of a user without the permission', function () {
+    $setup = groupDatesSetup();
+    Rate::query()->where('date', '2026-10-20')->update(['closed_to_arrival' => true]);
+    $payload = [...groupDatesPayload($setup), 'restriction_override_reason' => 'Regular group'];
+
+    $this->actingAs(groupDatesStaff($setup))
+        ->put(groupDatesUrl($setup), $payload)
+        ->assertSessionHasErrors([ReservationRefusals::FORM => $setup['roomType']->name.' · '.$setup['rooms'][0]->number.': The new nights break a rate restriction, for example a minimum stay. Ask someone who may book past restrictions.']);
+
+    expect(groupDatesOf($setup['units'][0]))->toBe(['2026-10-15', '2026-10-17']);
+
+    $this->actingAs(groupDatesStaff($setup, [PermissionEnum::ReservationsView, PermissionEnum::ReservationsManage, PermissionEnum::RatesOverrideRestrictions]))
+        ->put(groupDatesUrl($setup), $payload)
+        ->assertSessionHasNoErrors();
+
+    expect(groupDatesOf($setup['units'][0]))->toBe(['2026-10-20', '2026-10-22']);
+});
+
+test('the routes need reservations.manage and a reservation of the property', function () {
+    $setup = groupDatesSetup();
+    $other = groupDatesSetup();
+    $viewer = groupDatesStaff($setup, [PermissionEnum::ReservationsView]);
+
+    $this->actingAs($viewer)->put(groupDatesUrl($setup), groupDatesPayload($setup))->assertForbidden();
+    $this->actingAs($viewer)->postJson(groupDatesUrl($setup, 'dates/preview'), groupDatesPayload($setup))->assertForbidden();
+    $this->actingAs(groupDatesStaff($setup))
+        ->put(groupDatesUrl(['property' => $setup['property'], 'reservation' => $other['reservation']]), groupDatesPayload($other))
+        ->assertNotFound();
 });

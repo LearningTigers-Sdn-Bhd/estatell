@@ -6484,6 +6484,23 @@ settleMaster: boolean,
 masterAfter: string | null,
 onePayment: string | null,
 };
+export type GroupDatesPreviewData = {
+lines: App.Data.Reservations.GroupDatesPreviewLineData[],
+nights: number,
+previousTotal: string | null,
+newTotal: string | null,
+difference: string | null,
+restricted: boolean,
+error: string | null,
+};
+export type GroupDatesPreviewLineData = {
+unitId: number,
+label: string,
+unchanged: boolean,
+restricted: boolean,
+needsRoom: boolean,
+error: string | null,
+};
 export type GroupNightPricePreviewData = {
 lines: App.Data.Reservations.GroupNightPricePreviewLineData[],
 difference: string | null,

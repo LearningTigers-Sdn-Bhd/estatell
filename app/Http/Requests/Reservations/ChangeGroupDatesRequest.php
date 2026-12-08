@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Http\Requests\Reservations;
+
+use App\Enums\PermissionEnum;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * Change dates for several units and its preview: the picked units, the dates and the override reason.
+ */
+class ChangeGroupDatesRequest extends FormRequest
+{
+    /**
+     * The `can:reservations.manage` route middleware authorizes this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Only the shape is checked here. `ChangeGroupDates` ignores ids of other reservations.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'unit_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'unit_ids.*' => ['integer'],
+            'arrival_date' => ['required', 'date_format:Y-m-d'],
+            'departure_date' => ['required', 'date_format:Y-m-d'],
+            'restriction_override_reason' => ['nullable', 'string', 'max:500'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'unit_ids.required' => __('Pick at least one unit.'),
+            'unit_ids.min' => __('Pick at least one unit.'),
+        ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function unitIds(): array
+    {
+        return array_values(array_map(intval(...), (array) $this->input('unit_ids')));
+    }
+
+    public function arrival(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->string('arrival_date')->toString())->startOfDay();
+    }
+
+    public function departure(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->string('departure_date')->toString())->startOfDay();
+    }
+
+    /**
+     * Only a user with `rates.override-restrictions` can pass the reason.
+     */
+    public function restrictionOverrideReason(): ?string
+    {
+        return filled($this->input('restriction_override_reason')) && $this->user()->can(PermissionEnum::RatesOverrideRestrictions->value)
+            ? $this->string('restriction_override_reason')->toString()
+            : null;
+    }
+}

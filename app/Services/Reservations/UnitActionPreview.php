@@ -1058,7 +1058,7 @@ class UnitActionPreview
      *
      * @return list<non-empty-list<CarbonImmutable>>
      */
-    private function addedRuns(CarbonImmutable $newArrival, CarbonImmutable $newDeparture, CarbonImmutable $oldArrival, CarbonImmutable $oldDeparture): array
+    public function addedRuns(CarbonImmutable $newArrival, CarbonImmutable $newDeparture, CarbonImmutable $oldArrival, CarbonImmutable $oldDeparture): array
     {
         $runs = [];
 
