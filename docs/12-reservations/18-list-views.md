@@ -48,6 +48,7 @@ Reservations                                                              [+ New
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+- **Fixed height from `lg` up** (user, 2026-12-08): on the property list and in group mode, the header, tabs, toolbar and hints stay in place. Only the list or the cards scroll, with the pagination at the end of the scroll. The column titles do not stick. Below `lg` the page scrolls as a whole. The pages keep the `default` layout variant: their column takes `lg:min-h-0`, so it fits the shell, and one inner block scrolls.
 - **Filters** is a `CollapsibleTrigger`, as on the [timeline](../18-front-desk/03-stay-view.md) (`StayViewFiltersToggle`). Its badge counts the filters set in the row, one per filter, and only those the open tab shows. Search is not counted. Built.
 - **Sort ▾** (user, 2026-12-08): one of 6 fields, then a direction, in place of 12 options. The button reads "Sort: Arrival" with an arrow. It was called View; that word now means only the tabs. List view also sorts by column header, with the same `sort` value, so both always show the same sort.
 - **Fields** is a button after Sort (`settings.manage` only). **Group ▾** sits between Sort and Fields, for everyone, and reads "Group: Source" ([Phase 4](#phase-4-group-by)).

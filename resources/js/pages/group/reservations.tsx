@@ -314,13 +314,13 @@ export default function GroupReservations({
         <>
             <Head title={`${group.name} reservations`} />
 
-            <div className="flex flex-1 flex-col gap-4 p-4">
+            <div className="flex flex-1 flex-col gap-4 p-4 lg:min-h-0">
                 <TabLinks
                     tabs={tabs}
                     activeTab={filters.tab}
                     panelWidth="full"
-                    className="flex flex-col gap-4"
-                    panelClassName="flex flex-col gap-4"
+                    className="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
+                    panelClassName="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
                 >
                     <ReservationFiltersBar
                         filters={filters}
@@ -428,39 +428,41 @@ export default function GroupReservations({
                         </p>
                     )}
 
-                    {view === 'list' ? (
-                        <>
-                            <div className="hidden lg:block">
-                                <ReservationList
-                                    reservations={page.data}
-                                    withDietary={filters.remarks.includes(
-                                        'dietary',
-                                    )}
-                                    currency={currency}
-                                    layout={layout}
-                                    groups={groups}
-                                    isFolded={isFolded}
-                                    onToggleGroup={toggleGroup}
-                                    sort={sort}
-                                    onSortChange={(next) =>
-                                        visit({ sort: next })
-                                    }
-                                    pagination={pagination}
-                                    empty={empty}
-                                    onRowClick={open}
-                                />
-                            </div>
-                            <div className="flex flex-col gap-4 lg:hidden">
+                    <div className="relative flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+                        {view === 'list' ? (
+                            <>
+                                <div className="hidden lg:block">
+                                    <ReservationList
+                                        reservations={page.data}
+                                        withDietary={filters.remarks.includes(
+                                            'dietary',
+                                        )}
+                                        currency={currency}
+                                        layout={layout}
+                                        groups={groups}
+                                        isFolded={isFolded}
+                                        onToggleGroup={toggleGroup}
+                                        sort={sort}
+                                        onSortChange={(next) =>
+                                            visit({ sort: next })
+                                        }
+                                        pagination={pagination}
+                                        empty={empty}
+                                        onRowClick={open}
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-4 lg:hidden">
+                                    {cards}
+                                    <PaginationFooter pagination={pagination} />
+                                </div>
+                            </>
+                        ) : (
+                            <>
                                 {cards}
                                 <PaginationFooter pagination={pagination} />
-                            </div>
-                        </>
-                    ) : (
-                        <>
-                            {cards}
-                            <PaginationFooter pagination={pagination} />
-                        </>
-                    )}
+                            </>
+                        )}
+                    </div>
                 </TabLinks>
             </div>
 
