@@ -142,7 +142,7 @@ class ReservationController extends Controller
 
         return Inertia::render('reservations/index', [
             'reservations' => ReservationListItemData::collect($reservations, PaginatedDataCollection::class),
-            'statusCounts' => $this->tabCounts($counts, $directory->movementCounts($property, $request), $statuses, $directory->dietaryCount($property, $request)),
+            'statusCounts' => $this->tabCounts($counts, $directory->movementCounts($property, $request), $statuses, $directory->inHouseCount($property, $request), $directory->dietaryCount($property, $request)),
             'statusOptions' => $this->statusOptions($counts),
             'movementDate' => $directory->movement($request) === null ? null : $directory->defaultStayFrom($property)->toDateString(),
             'filters' => [
@@ -650,10 +650,11 @@ class ReservationController extends Controller
      * @param  array<string, int>  $counts  By status value
      * @param  array<string, int>  $movementCounts  By movement value
      * @param  list<ReservationStatus>  $statuses  The ticked statuses of the Status filter
+     * @param  int  $inHouseCount  The In house tab count
      * @param  int  $dietaryCount  The Diet tab count
      * @return list<ReservationStatusCountData>
      */
-    private function tabCounts(array $counts, array $movementCounts, array $statuses, int $dietaryCount): array
+    private function tabCounts(array $counts, array $movementCounts, array $statuses, int $inHouseCount, int $dietaryCount): array
     {
         $all = $statuses === []
             ? array_sum($counts)
@@ -665,7 +666,7 @@ class ReservationController extends Controller
                 fn (UnitMovement $movement): ReservationStatusCountData => new ReservationStatusCountData($movement->value, $movement->label(), $movementCounts[$movement->value] ?? 0),
                 UnitMovement::cases(),
             ),
-            new ReservationStatusCountData(ReservationStatus::InHouse->value, ReservationStatus::InHouse->label(), $counts[ReservationStatus::InHouse->value] ?? 0),
+            new ReservationStatusCountData(ReservationStatus::InHouse->value, ReservationStatus::InHouse->label(), $inHouseCount),
             new ReservationStatusCountData(ReservationDirectory::TAB_DIETARY, __('Diet'), $dietaryCount),
         ];
     }

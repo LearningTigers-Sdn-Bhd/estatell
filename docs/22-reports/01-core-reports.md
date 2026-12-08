@@ -78,7 +78,7 @@ Reports → Audit → Activity log opens `GET /p/{code}/reports/activity-log` (`
 
 ## Arrivals columns
 
-Arrivals lists the reservation units that arrive in the range. The row `key` is the reservation unit id.
+Arrivals lists the reservation units that arrive in the range: the **Arriving** rule of `UnitRules` ([shared unit rules](../12-reservations/18-list-views.md#shared-unit-rules)). The row `key` is the reservation unit id.
 
 | Key                    | Label                | Align | Default visible |
 | ---------------------- | -------------------- | ----- | --------------- |
@@ -141,6 +141,7 @@ Each report has a stable column list like Arrivals. Proposed in the overview and
 - **In-house** (`room` is the default sort) lists the Checked in and Checked out units with arrival on or before the date and departure after it, so the arrival day counts and the departure day does not. Dates alone are enough: an early check-out moves the departure date and removes the unused nights, so a unit that left early is in-house on the dates it stayed. `unit_nights` is read only for **Room**, the room or bed of that date. Confirmed units are left out: an expected or missed arrival belongs on Arrivals, not In-house. Defaults visible: all columns except Company, the two time columns and the split `adults` and `children`. In-house has a total row that sums `adults` and `children` and counts the total, paid and balance of each reservation once; `guests` has no figure.
 - **One-date URL.** A report with `maxRangeDays()` of null takes `?date=Y-m-d` (default: the business date) in the page URL, the exports and the layout preview. `ReportFilters` keeps `from` = `to` = that date, and the page props still send `from` and `to`. `from` and `to` are ignored for these reports.
 - **Boat column.** Arrivals and Departures have a `boat` column after the time column, only while the [Boats](../24-transportation/06-legs.md#front-desk) feature is on. A `ReportColumn` can name a `feature`; `ReportKey::columnsFor($property)` and `ReportLayoutResolver` leave the column out of the layout while the feature is off, and `fromDraft` drops it from a saved draft. When the feature comes on, the column joins a stored layout after the column before it in code order, with its default visibility. Both reports order rows by date, time and id.
+- Arrivals, Departures and In-house take their units from `UnitRules` (`app/Services/Reservations/`): Arriving, Departing and Staying from and to the date. Police and Non-national guests use Staying over the range through `StayUnits`. The [reservations list](../12-reservations/18-list-views.md#shared-unit-rules) uses the same rules.
 - Arrivals, Departures and In-house share `UnitReportRows` (the guest, company and money lookups) and the figures of their total rows.
 - **Money totals.** **Total**, **Paid** and **Balance** on each row are the figures of the whole reservation, so a reservation with three units shows them on three rows. The total row adds each reservation's figures once, matched by reservation number. An export of selected rows counts only the reservations of those rows. `UnitReportRows::moneyTotals()` does this for Arrivals, Departures, In-house and Checked out. Total and Paid are visible by default; a saved layout gets them after the column before them in code order.
 

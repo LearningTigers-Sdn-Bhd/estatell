@@ -4,7 +4,7 @@
 
 Rebuild the toolbar and tabs of the [reservations list](06-reservation-page.md#reservations-list-index-archetype) so it shares its rules, fields and export with the reports. Tabs become saved views, and the list can group rows.
 
-**Status:** planned 2026-12-08, not built. Branch `feat/reservations-list`, one branch and one PR. Items are in the [checklist](../checklist.md#reservations-list-redesign).
+**Status:** planned 2026-12-08. Phase 0 shared unit rules built; the rest not built. Branch `feat/reservations-list`, one branch and one PR. Items are in the [checklist](../checklist.md#reservations-list-redesign).
 
 ## Why
 
@@ -55,9 +55,20 @@ Reservations                                                              [+ New
 
 ## Phase 0: shared rules and money
 
-- One service in `app/Services/Reservations/` with the rules **Arriving**, **Departing**, **Staying** and **All**. Each returns a `reservation_units` query for a property and dates.
-- `ReservationDirectory` groups the units by reservation. The Arrivals, Departures and In-house reports list them per unit.
-- In house moves to the report's rule: Checked in and Checked out units staying on the date.
+### Shared unit rules
+
+Built. `UnitRules` (`app/Services/Reservations/`) returns a `reservation_units` query for a property and a date range. Both ends are inclusive, and a null end is open.
+
+| Rule      | Units                                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Arriving  | Units that hold inventory (Confirmed, Checked in, Checked out) arriving in the range                                            |
+| Departing | The same units departing in the range                                                                                           |
+| Staying   | Checked in and Checked out units with arrival on or before the last date and departure after the first date, or a day use in it |
+| All       | Units of any status, by the Staying date rule. Not used yet: saved views use it in Phase 3                                      |
+
+- The Arrivals, Departures and In-house reports list the units, one row each. Police and Non-national guests use Staying through `StayUnits`.
+- `ReservationDirectory` keeps the reservations with a matching unit, so a group counts once. The Arrivals and Departures tabs add the To do status (Confirmed, Checked in) on the business date.
+- The In house tab uses Staying over the stay filter. The default range starts at the business date, so it matches the In-house report on that date: a unit departing that day is in Departures, and a group with one room checked in shows.
 - One money source for the list and the reports. **To verify** first: whether the two sources ever differ, for example on `billed` (company billing) or Voided folios.
 
 ## Phase 1: toolbar

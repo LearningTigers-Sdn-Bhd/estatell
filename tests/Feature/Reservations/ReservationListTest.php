@@ -234,13 +234,19 @@ test('a malformed stay falls back to the default', function () {
         ->assertInertia(fn (Assert $page) => $page->where('filters.stay.mode', 'default'));
 });
 
-test('the in house tab lists in-house reservations and an unknown tab opens All', function () {
+test('the in house tab lists reservations with a unit staying, by the unit rule, and an unknown tab opens All', function () {
     [$user, $property] = listOwner();
     $confirmed = listReservation($property);
-    $inHouse = listReservation($property, ['status' => ReservationStatus::InHouse]);
+    $inHouse = listReservation($property, ['status' => ReservationStatus::InHouse], [['arrival_date' => '2026-10-09', 'departure_date' => '2026-10-12', 'status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
+    $group = listReservation($property, ['status' => ReservationStatus::InHouse], [
+        ['arrival_date' => '2026-10-09', 'departure_date' => '2026-10-12', 'status' => UnitStatus::CheckedIn, 'checked_in_at' => now()],
+        ['arrival_date' => '2026-10-12', 'departure_date' => '2026-10-15'],
+    ]);
+    $leavingToday = listReservation($property, ['status' => ReservationStatus::InHouse], [['arrival_date' => '2026-10-08', 'departure_date' => '2026-10-10', 'status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
 
-    expect(listedReferences($user, $property, ['filter' => ['status' => 'in_house']]))->toBe([$inHouse->reference])
-        ->and(listedReferences($user, $property, ['filter' => ['status' => 'bogus']]))->toEqualCanonicalizing([$confirmed->reference, $inHouse->reference]);
+    expect(listedReferences($user, $property, ['filter' => ['status' => 'in_house']]))->toEqualCanonicalizing([$inHouse->reference, $group->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['status' => 'in_house', 'stay' => '2026-10-09_2026-10-09']]))->toEqualCanonicalizing([$inHouse->reference, $group->reference, $leavingToday->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['status' => 'bogus']]))->toEqualCanonicalizing([$confirmed->reference, $inHouse->reference, $group->reference]);
 });
 
 test('the status filter keeps the ticked statuses and ignores unknown ones', function () {
@@ -271,7 +277,7 @@ test('an old status tab link opens All with that status ticked', function () {
 test('the in house tab ignores the status filter', function () {
     [$user, $property] = listOwner();
     listReservation($property, ['status' => ReservationStatus::Cancelled]);
-    $inHouse = listReservation($property, ['status' => ReservationStatus::InHouse]);
+    $inHouse = listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
 
     expect(listedReferences($user, $property, ['filter' => ['status' => 'in_house', 'statuses' => 'cancelled']]))->toBe([$inHouse->reference]);
 });
@@ -358,9 +364,9 @@ test('the tab and status counts follow every filter except the status, and All f
     [$user, $property] = listOwner();
     $phone = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Phone'])->id;
     listReservation($property, ['booking_source_id' => $phone]);
-    listReservation($property, ['booking_source_id' => $phone, 'status' => ReservationStatus::InHouse]);
+    listReservation($property, ['booking_source_id' => $phone, 'status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
     listReservation($property, ['booking_source_id' => $phone, 'status' => ReservationStatus::Cancelled]);
-    listReservation($property, ['status' => ReservationStatus::InHouse]);
+    listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
     listReservation($property, ['status' => ReservationStatus::Completed], [['arrival_date' => '2026-09-01', 'departure_date' => '2026-09-02']]);
 
     $counts = fn (array $query, string $prop): array => collect(test()->actingAs($user)->get(listUrl($property, $query))->original->getData()['page']['props'][$prop])
@@ -745,8 +751,9 @@ test('the list needs a constant number of queries with lazy loading prevented', 
     $many = $queries(8);
 
     // The property's appearance setting (theme package) adds 1. The Finance menu's Payouts check
-    // (`PropertyPayouts::isShown`, on every staff page since the rail) adds 2.
-    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(33);
+    // (`PropertyPayouts::isShown`, on every staff page since the rail) adds 2. The In house count by the unit rule
+    // (its own count and business date read) adds 2.
+    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(35);
 });
 
 test('staff see the all reservations item in the front desk context only with reservations.view', function () {

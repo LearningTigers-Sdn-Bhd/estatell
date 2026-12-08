@@ -111,7 +111,7 @@ Planned on 2026-12-08. Branch `feat/reservations-list`, one branch and one PR fo
 
 - [x] `docs(reports): match departures columns to the code` — the Departures row and note list the real columns; the Tanini columns are Arrivals only. Done in `22e31d5`.
 - [x] `docs(reservations): plan the reservations list redesign` — the spec and these items.
-- [ ] `refactor(reservations): share the unit rules with the guest list` — Arriving, Departing, Staying and All in one service; the tabs group by reservation, the Arrivals, Departures and In-house reports list units. In house uses the unit rule. Docs: [Phase 0](12-reservations/18-list-views.md#phase-0-shared-rules-and-money).
+- [x] `refactor(reservations): share the unit rules with the guest list` — Arriving, Departing, Staying and All in one service; the tabs group by reservation, the Arrivals, Departures and In-house reports list units. In house uses the unit rule. Docs: [Phase 0](12-reservations/18-list-views.md#phase-0-shared-rules-and-money).
 - [ ] `refactor(reservations): use one money source for list and reports` — first check whether `ReservationDirectory::moneyColumns` and `FolioBalance::figuresForReservations()` ever differ. Docs: [Phase 0](12-reservations/18-list-views.md#phase-0-shared-rules-and-money).
 - [ ] `feat(reservations): fold the filters into a collapsible row` — the Filters toggle with a count, as on the timeline. Docs: [Screen](12-reservations/18-list-views.md#screen).
 - [ ] `feat(reservations): add the view menu and remarks filter` — Sort by with a direction button, `filter[remark]`. Docs: [Phase 1](12-reservations/18-list-views.md#phase-1-toolbar).

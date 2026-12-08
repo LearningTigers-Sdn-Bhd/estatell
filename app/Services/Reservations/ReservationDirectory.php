@@ -69,6 +69,7 @@ class ReservationDirectory
         private CurrentBusinessDate $currentBusinessDate,
         private PropertyToday $propertyToday,
         private GuestMatcher $guestMatcher,
+        private UnitRules $unitRules,
     ) {}
 
     /**
@@ -146,11 +147,13 @@ class ReservationDirectory
 
         if ($this->tab($request) === self::TAB_DIETARY) {
             $this->applyDietary($base, $this->stay($property, $request));
+        } elseif ($this->tab($request) === self::TAB_IN_HOUSE) {
+            $this->applyInHouse($base, $property, $this->stay($property, $request));
         } elseif ($movement === null) {
             $this->applyStay($base, $this->stay($property, $request));
-            $this->applyStatuses($base, $this->tab($request) === self::TAB_IN_HOUSE ? [ReservationStatus::InHouse] : $this->statuses($request));
+            $this->applyStatuses($base, $this->statuses($request));
         } else {
-            $this->applyMovement($base, $movement, $this->defaultStayFrom($property));
+            $this->applyMovement($base, $property, $movement, $this->defaultStayFrom($property));
         }
 
         return QueryBuilder::for($base, $request)
@@ -211,12 +214,26 @@ class ReservationDirectory
 
             $this->applySource($query, $request->input('filter.source'));
             $this->applySearch($query, $property, $request->input('filter.search'));
-            $this->applyMovement($query, $movement, $date);
+            $this->applyMovement($query, $property, $movement, $date);
 
             $counts[$movement->value] = $query->count();
         }
 
         return $counts;
+    }
+
+    /**
+     * The In house tab count. Like the tab, it follows the search, source and stay filters, not the Status filter.
+     */
+    public function inHouseCount(Property $property, Request $request): int
+    {
+        $query = $this->base($property);
+
+        $this->applySource($query, $request->input('filter.source'));
+        $this->applySearch($query, $property, $request->input('filter.search'));
+        $this->applyInHouse($query, $property, $this->stay($property, $request));
+
+        return $query->count();
     }
 
     /**
@@ -392,19 +409,37 @@ class ReservationDirectory
     }
 
     /**
-     * Keep the reservations with a unit that still has to make the move on the date. A group counts once.
+     * Keep the reservations with a unit that still has to make the move on the date: the Arriving or Departing unit
+     * rule on that date, with the unit still in the movement's pending status. A group counts once.
      *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
      */
-    private function applyMovement(Builder $query, UnitMovement $movement, CarbonImmutable $date): void
+    private function applyMovement(Builder $query, Property $property, UnitMovement $movement, CarbonImmutable $date): void
     {
-        $query->whereExists(fn ($units) => $units->selectRaw('1')
-            ->from('reservation_units')
-            ->whereColumn('reservation_units.reservation_id', 'reservations.id')
-            ->whereDate('reservation_units.'.$movement->dateColumn(), $date->toDateString())
-            ->where('reservation_units.status', $movement->pendingStatus()->value));
+        $day = $date->toDateString();
+        $units = $movement === UnitMovement::Arrivals
+            ? $this->unitRules->arriving($property, $day, $day)
+            : $this->unitRules->departing($property, $day, $day);
+
+        $query->whereIn('reservations.id', $units
+            ->where('reservation_units.status', $movement->pendingStatus()->value)
+            ->select('reservation_units.reservation_id'));
+    }
+
+    /**
+     * The In house tab: reservations with a unit that stays in the stay filter range, by the Staying unit rule of the
+     * In-house report. The default range starts at the business date, so a unit departing that day is in Departures,
+     * not here. A group counts once.
+     *
+     * @param  Builder<Reservation>  $query
+     * @param  array{mode: string, from: ?string, to: ?string}  $stay
+     */
+    private function applyInHouse(Builder $query, Property $property, array $stay): void
+    {
+        $query->whereIn('reservations.id', $this->unitRules->staying($property, $stay['from'], $stay['to'])
+            ->select('reservation_units.reservation_id'));
     }
 
     /**
