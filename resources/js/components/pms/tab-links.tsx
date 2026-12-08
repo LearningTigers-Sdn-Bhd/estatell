@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react';
 import type { InertiaLinkProps } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
@@ -14,6 +14,8 @@ export type TabLink = {
     href: NonNullable<InertiaLinkProps['href']>;
     /** The tab's name in the breadcrumbs, when `label` is not plain text (a count or a badge). */
     title?: string;
+    /** A menu button inside the tab, after its label, for example ⋮. It sits beside the link, over its end padding. */
+    menu?: ReactNode;
 };
 
 /** The plain name of a tab, for the breadcrumbs. */
@@ -65,11 +67,21 @@ type Props = {
     panelWidth?: 'default' | 'full';
     /** Extra classes for the tab panel, for example to make it a flex column that fills the page. */
     panelClassName?: string;
-    /** Controls after the tabs, outside the scrolling row, for example a menu of the open tab. */
+    /** Controls after the tabs, outside the scrolling row, for example a button that adds a tab. */
     trailing?: ReactNode;
     /** Content of the active tab. */
     children: ReactNode;
 };
+
+/**
+ * Keeps the arrow keys of a tab's menu from also moving the focus between the tabs: React events of an open menu bubble
+ * to the tab list. Other keys pass, so Escape still closes the menu.
+ */
+function keepMenuKeys(event: KeyboardEvent) {
+    if (event.key.startsWith('Arrow') || ['Home', 'End'].includes(event.key)) {
+        event.stopPropagation();
+    }
+}
 
 /**
  * Page tabs where each tab is a link to its own URL, so the open tab survives a refresh and can be shared.
@@ -93,8 +105,10 @@ export function TabLinks({
         const active = row?.querySelector<HTMLElement>('[data-active]');
 
         if (row && active) {
-            row.scrollLeft =
-                active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+            row.scrollLeft +=
+                active.getBoundingClientRect().left -
+                row.getBoundingClientRect().left -
+                (row.clientWidth - active.offsetWidth) / 2;
         }
     }, [activeTab]);
 
@@ -106,28 +120,50 @@ export function TabLinks({
                     className="relative -mb-1.5 no-scrollbar max-w-full min-w-0 shrink overflow-x-auto pb-1.5"
                 >
                     <TabsList variant="line">
-                        {tabs.map((tab) => (
-                            <TabsTrigger
-                                key={tab.value}
-                                value={tab.value}
-                                className={cn(
-                                    'flex-none md:min-w-28',
-                                    triggerClassName,
-                                )}
-                                nativeButton={false}
-                                render={
-                                    <Link
-                                        href={tab.href}
-                                        preserveScroll
-                                        preserveState
-                                        prefetch
-                                    />
-                                }
-                            >
-                                <tab.icon aria-hidden />
-                                {tab.label}
-                            </TabsTrigger>
-                        ))}
+                        {tabs.map((tab) => {
+                            const trigger = (
+                                <TabsTrigger
+                                    key={tab.value}
+                                    value={tab.value}
+                                    className={cn(
+                                        'flex-none md:min-w-28',
+                                        tab.menu && 'pr-8',
+                                        triggerClassName,
+                                    )}
+                                    nativeButton={false}
+                                    render={
+                                        <Link
+                                            href={tab.href}
+                                            preserveScroll
+                                            preserveState
+                                            prefetch
+                                        />
+                                    }
+                                >
+                                    <tab.icon aria-hidden />
+                                    {tab.label}
+                                </TabsTrigger>
+                            );
+
+                            return tab.menu ? (
+                                <div
+                                    key={tab.value}
+                                    role="presentation"
+                                    className="relative flex h-full flex-none items-center"
+                                >
+                                    {trigger}
+                                    <div
+                                        role="presentation"
+                                        className="absolute inset-y-0 right-1 flex items-center"
+                                        onKeyDown={keepMenuKeys}
+                                    >
+                                        {tab.menu}
+                                    </div>
+                                </div>
+                            ) : (
+                                trigger
+                            );
+                        })}
                     </TabsList>
                 </div>
                 {trailing}

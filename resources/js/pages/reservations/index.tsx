@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { CalendarDays, ExternalLink, LogIn, LogOut } from 'lucide-react';
+import { CalendarDays, ExternalLink, LogIn, LogOut, Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
@@ -33,7 +33,11 @@ import type {
     ReservationView,
     ViewDefaults,
 } from '@/components/pms/reservations/reservation-query';
-import { SavedViewControls } from '@/components/pms/reservations/saved-view-controls';
+import {
+    SavedViewOverlays,
+    ViewTabMenu,
+} from '@/components/pms/reservations/saved-view-controls';
+import type { ViewOverlay } from '@/components/pms/reservations/saved-view-controls';
 import { useReservationView } from '@/components/pms/reservations/use-reservation-view';
 import { viewIcons } from '@/components/pms/reservations/view-icons';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
@@ -55,9 +59,9 @@ type Props = {
     views: App.Data.Reservations.ReservationViewData[];
     /** The open view: the filters and sort it opens with. */
     openView: App.Data.Reservations.ReservationViewData;
-    /** The hidden views, listed under + New view to show again. */
+    /** The hidden views, listed in each tab's ⋮ menu to show again. */
     hiddenViews: App.Data.Reservations.ReservationViewData[];
-    /** `settings.manage`: the ⋮ menu of the open view and + New view. */
+    /** `settings.manage`: the ⋮ menu of each tab and + New view. */
     canManageViews: boolean;
     viewIcons: EnumOption[];
     viewRules: EnumOption[];
@@ -154,6 +158,10 @@ export default function ReservationsIndex({
     const [view, setView] = useReservationView();
     const [layoutDraft, setLayoutDraft] =
         useState<App.Data.Reports.ReportLayoutData | null>(null);
+    const [viewOverlay, setViewOverlay] = useState<{
+        name: ViewOverlay | null;
+        view: Props['openView'];
+    }>({ name: null, view: openView });
     const shownLayout = layoutDraft ?? layout;
     const fields = useMemo(
         () =>
@@ -191,7 +199,28 @@ export default function ReservationsIndex({
         [filters, sort, view, openView],
     );
 
-    const tabs = reservationTabs(views, filters, sort, openView, view);
+    const tabs = reservationTabs(views, filters, sort, openView, view).map(
+        (tab, at) => ({
+            ...tab,
+            menu: canManageViews ? (
+                <ViewTabMenu
+                    view={views[at]}
+                    views={views}
+                    hiddenViews={hiddenViews}
+                    openKey={openView.key}
+                    onOverlay={(name) =>
+                        setViewOverlay({ name, view: views[at] })
+                    }
+                />
+            ) : undefined,
+        }),
+    );
+    const { view: _view, ...screen } = reservationQuery({
+        filters,
+        sort,
+        view,
+        defaults: openView,
+    });
     const range = exportRange(filters, movementDate);
     const exportDates = 'blocked' in range ? null : range;
     const { stay: _stay, ...exportFilter } =
@@ -345,28 +374,20 @@ export default function ReservationsIndex({
                     activeTab={filters.tab}
                     trailing={
                         canManageViews ? (
-                            <SavedViewControls
-                                views={views}
-                                openView={openView}
-                                hiddenViews={hiddenViews}
-                                icons={viewIconOptions}
-                                rules={viewRules}
-                                statuses={statusOptions.map((status) => ({
-                                    value: status.value,
-                                    label: status.label,
-                                }))}
-                                sources={sources}
-                                remarkKinds={remarkKinds}
-                                sorts={sorts}
-                                screen={(({ view: _view, ...rest }) => rest)(
-                                    reservationQuery({
-                                        filters,
-                                        sort,
-                                        view,
-                                        defaults: openView,
-                                    }),
-                                )}
-                            />
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                    setViewOverlay({
+                                        name: 'new',
+                                        view: openView,
+                                    })
+                                }
+                            >
+                                <Plus data-icon="inline-start" />
+                                New view
+                            </Button>
                         ) : undefined
                     }
                     panelWidth="full"
@@ -455,6 +476,31 @@ export default function ReservationsIndex({
                     )}
                 </TabLinks>
             </div>
+
+            {canManageViews && (
+                <SavedViewOverlays
+                    overlay={viewOverlay.name}
+                    view={viewOverlay.view}
+                    onClose={() =>
+                        setViewOverlay((current) => ({
+                            ...current,
+                            name: null,
+                        }))
+                    }
+                    views={[...views, ...hiddenViews]}
+                    openKey={openView.key}
+                    icons={viewIconOptions}
+                    rules={viewRules}
+                    statuses={statusOptions.map((status) => ({
+                        value: status.value,
+                        label: status.label,
+                    }))}
+                    sources={sources}
+                    remarkKinds={remarkKinds}
+                    sorts={sorts}
+                    screen={screen}
+                />
+            )}
 
             {canEditLayout && layoutDraft && (
                 <ReportLayoutSheet

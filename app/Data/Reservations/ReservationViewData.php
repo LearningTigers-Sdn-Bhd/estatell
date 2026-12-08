@@ -11,7 +11,7 @@ use Spatie\LaravelData\Data;
 /**
  * One saved view of the reservations list: a tab with its count, and the values the page compares the filters with,
  * so the URL keeps only what differs from the open view. `key` is the `filter[tab]` value. `count` is null for a
- * hidden view. `source` and `remark` are empty for any, and `movement` is `all` for Everyone, as in the page filters.
+ * hidden view. `isChanged` is true for a built-in view that differs from its code default, for Reset to default. `source` and `remark` are empty for any, and `movement` is `all` for Everyone, as in the page filters.
  * `dateOffsetDays` null is all dates and `dateSpanDays` null open-ended, for the Edit sheet. See
  * docs/12-reservations/18-list-views.md#phase-3-saved-views.
  */
@@ -27,6 +27,7 @@ class ReservationViewData extends Data
         public ReservationViewRule $rule,
         public bool $isBuiltin,
         public bool $isHidden,
+        public bool $isChanged,
         public ?int $count,
         public array $statuses,
         public string $source,
@@ -37,7 +38,7 @@ class ReservationViewData extends Data
         public ?int $dateSpanDays,
     ) {}
 
-    public static function fromModel(ReservationView $view, string $key, ?int $count): self
+    public static function fromModel(ReservationView $view, string $key, ?int $count, bool $isChanged): self
     {
         return new self(
             key: $key,
@@ -46,6 +47,7 @@ class ReservationViewData extends Data
             rule: $view->rule,
             isBuiltin: $view->builtin_key !== null,
             isHidden: $view->is_hidden,
+            isChanged: $isChanged,
             count: $count,
             statuses: array_values(array_map(fn (ReservationViewStatus $status): string => $status->status->value, $view->statuses->all())),
             source: $view->booking_source_id === null ? '' : (string) $view->booking_source_id,

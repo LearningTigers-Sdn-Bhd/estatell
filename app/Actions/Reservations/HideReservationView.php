@@ -15,7 +15,7 @@ class HideReservationView
     ) {}
 
     /**
-     * Take a view off the tab bar. It stays in the + New view menu under Hidden views. A built-in view gets its row now.
+     * Take a view off the tab bar. It stays in the ⋮ menu of every tab under Hidden views. A built-in view gets its row now.
      *
      * Returns false when the view is gone, already hidden, or the last view shown. Nothing is written or logged then.
      */

@@ -77,6 +77,7 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
                 Route::post('move', 'move')->name('move');
                 Route::post('hide', 'hide')->name('hide');
                 Route::post('show', 'show')->name('show');
+                Route::post('reset', 'reset')->name('reset');
                 Route::delete('/', 'destroy')->name('destroy');
             });
         });

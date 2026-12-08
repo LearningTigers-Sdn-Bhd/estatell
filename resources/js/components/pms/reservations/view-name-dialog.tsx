@@ -1,8 +1,14 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
+import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import {
+    Field,
+    FieldDescription,
+    FieldError,
+    FieldLabel,
+} from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { store, update } from '@/routes/reservations/views';
@@ -10,35 +16,65 @@ import { viewIcons } from './view-icons';
 
 type View = App.Data.Reservations.ReservationViewData;
 
+/** The list's `filter[...]` and `sort`, which the server reads like the list. */
+export type ListScreen = { filter?: Record<string, string>; sort?: string };
+
+/** The Start from value that copies the filters, dates and sort on screen. */
+const THIS_SCREEN = 'screen';
+
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** The view to rename, or null to save the screen as a new view. */
+    /** The view to rename, or null for a new view. */
     view: View | null;
+    /** New view only: the views it can start from. */
+    views: View[];
+    /** The key of the open tab. Renaming another tab keeps the page. */
+    openKey: string;
     icons: EnumOption[];
-    /** New view only: the list's `filter[...]` and `sort` on screen, which the server reads like the list. */
-    screen?: { filter?: Record<string, string>; sort?: string };
+    /** New view only: what is on screen, for This screen. */
+    screen: ListScreen;
 };
 
-function ViewNameForm({ open, onOpenChange, view, icons, screen }: Props) {
+function ViewNameForm({
+    open,
+    onOpenChange,
+    view,
+    views,
+    openKey,
+    icons,
+    screen,
+}: Props) {
     const form = useForm({
         name: view?.name ?? '',
         icon: view?.icon ?? 'star',
+        start_from: THIS_SCREEN,
     });
 
     const submit = () => {
         const options = {
             preserveScroll: true,
-            onSuccess: () => onOpenChange(false),
+            onSuccess: () => {
+                router.flushAll();
+                onOpenChange(false);
+            },
         };
 
         if (view) {
+            form.transform(({ name, icon }) => ({ name, icon, open: openKey }));
             form.put(update.url({ viewKey: view.key }), options);
 
             return;
         }
 
-        form.transform((data) => ({ ...data, ...screen }));
+        // A view's tab with no other filter is the view as saved.
+        form.transform(({ name, icon, start_from }) => ({
+            name,
+            icon,
+            ...(start_from === THIS_SCREEN
+                ? screen
+                : { filter: { tab: start_from } }),
+        }));
         form.post(store.url(), options);
     };
 
@@ -48,11 +84,11 @@ function ViewNameForm({ open, onOpenChange, view, icons, screen }: Props) {
             size="sm"
             open={open}
             onOpenChange={onOpenChange}
-            title={view ? `Rename ${view.name}` : 'Save as a view'}
+            title={view ? `Rename ${view.name}` : 'New view'}
             description={
                 view
                     ? undefined
-                    : 'A new tab with the filters, dates and sort on screen. Dates count from the business date.'
+                    : 'A new tab for every staff member. You can edit it later.'
             }
             errors={form.errors}
             processing={form.processing}
@@ -75,6 +111,38 @@ function ViewNameForm({ open, onOpenChange, view, icons, screen }: Props) {
                 />
                 <FieldError>{form.errors.name}</FieldError>
             </Field>
+            {!view && (
+                <Field>
+                    <FieldLabel htmlFor="view-start-from">
+                        Start from
+                    </FieldLabel>
+                    <EnumSelect
+                        id="view-start-from"
+                        name="start_from"
+                        options={[
+                            { value: THIS_SCREEN, label: 'This screen' },
+                            ...views.map((one) => {
+                                const Icon = viewIcons[one.icon];
+
+                                return {
+                                    value: one.key,
+                                    label: one.name,
+                                    icon: <Icon aria-hidden />,
+                                };
+                            }),
+                        ]}
+                        value={form.data.start_from}
+                        onValueChange={(from) =>
+                            form.setData('start_from', from)
+                        }
+                    />
+                    <FieldDescription>
+                        {form.data.start_from === THIS_SCREEN
+                            ? 'Copies the filters, dates and sort you see now. Dates count from the business date.'
+                            : 'Copies the filters, dates and sort saved in that view.'}
+                    </FieldDescription>
+                </Field>
+            )}
             <ViewIconField
                 icons={icons}
                 value={form.data.icon}
@@ -135,7 +203,7 @@ export function ViewIconField({
     );
 }
 
-/** Save the screen as a view, or rename one. The form starts fresh each time the Dialog opens. */
+/** Create a view from the screen or another view, or rename one. The form starts fresh each time the Dialog opens. */
 export function ViewNameDialog(props: Props) {
     const key = useFreshOnOpen(props.open);
 

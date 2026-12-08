@@ -141,6 +141,7 @@ class ReservationController extends Controller
         $count = fn (ReservationView $view): int => $view === $open
             ? $reservations->total()
             : $directory->count($property, $directory->filters($property, $request, $view, withStatuses: false));
+        $viewData = fn (ReservationView $view, ?int $count): ReservationViewData => ReservationViewData::fromModel($view, $viewList->key($view), $count, $viewList->isChanged($view));
 
         $reservations->setCollection($page->map(fn (Reservation $reservation): ReservationListItemData => ReservationListItemData::fromModel(
             $reservation,
@@ -153,10 +154,10 @@ class ReservationController extends Controller
 
         return Inertia::render('reservations/index', [
             'reservations' => ReservationListItemData::collect($reservations, PaginatedDataCollection::class),
-            'views' => array_map(fn (ReservationView $view): ReservationViewData => ReservationViewData::fromModel($view, $viewList->key($view), $count($view)), $viewList->visible($views)),
-            'openView' => ReservationViewData::fromModel($open, $viewList->key($open), $reservations->total()),
+            'views' => array_map(fn (ReservationView $view): ReservationViewData => $viewData($view, $count($view)), $viewList->visible($views)),
+            'openView' => $viewData($open, $reservations->total()),
             'hiddenViews' => array_values(array_map(
-                fn (ReservationView $view): ReservationViewData => ReservationViewData::fromModel($view, $viewList->key($view), null),
+                fn (ReservationView $view): ReservationViewData => $viewData($view, null),
                 array_filter($views, fn (ReservationView $view): bool => $view->is_hidden),
             )),
             'canManageViews' => $request->user()->can(PermissionEnum::SettingsManage->value),

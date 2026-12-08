@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -25,6 +25,8 @@ type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     view: View;
+    /** The key of the open tab. Editing another tab keeps the page. */
+    openKey: string;
     icons: EnumOption[];
     rules: EnumOption[];
     /** The Status filter options: every reservation status. */
@@ -51,6 +53,7 @@ function ViewEditForm({
     open,
     onOpenChange,
     view,
+    openKey,
     icons,
     rules,
     statuses,
@@ -96,10 +99,14 @@ function ViewEditForm({
             date_span_days:
                 data.all_dates || isMovement ? null : days(data.date_span_days),
             sort: data.sort,
+            open: openKey,
         }));
         form.put(update.url({ viewKey: view.key }), {
             preserveScroll: true,
-            onSuccess: () => onOpenChange(false),
+            onSuccess: () => {
+                router.flushAll();
+                onOpenChange(false);
+            },
         });
     };
 

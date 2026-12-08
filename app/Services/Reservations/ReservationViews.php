@@ -17,6 +17,12 @@ use Illuminate\Http\Request;
 class ReservationViews
 {
     /**
+     * The values Reset to default puts back on a built-in view, next to its statuses. Its position and hidden state are
+     * not among them.
+     */
+    public const array VALUES = ['name', 'icon', 'rule', 'date_offset_days', 'date_span_days', 'booking_source_id', 'remark_kind', 'shows_everyone', 'sort'];
+
+    /**
      * Every view of the property, hidden ones included, in tab order. Built-ins come from code unless stored.
      *
      * @return list<ReservationView>
@@ -31,7 +37,7 @@ class ReservationViews
 
         foreach (BuiltinReservationView::cases() as $position => $builtin) {
             $views[] = $stored->first(fn (ReservationView $view): bool => $view->builtin_key === $builtin)
-                ?? $this->builtin($property, $builtin, $position);
+                ?? $this->unsaved($property, $builtin, $position);
         }
 
         foreach ($stored as $view) {
@@ -124,9 +130,33 @@ class ReservationViews
     }
 
     /**
-     * The code default of a built-in view, not saved.
+     * True when a built-in view no longer has the values of its code default, so Reset to default would change it. A
+     * custom view has no default. Needs the statuses.
      */
-    private function builtin(Property $property, BuiltinReservationView $builtin, int $position): ReservationView
+    public function isChanged(ReservationView $view): bool
+    {
+        if ($view->builtin_key === null || ! $view->exists) {
+            return false;
+        }
+
+        $default = $this->codeDefault($view->builtin_key, $view->position);
+        $statuses = fn (ReservationView $one): array => $one->statuses->map(fn (ReservationViewStatus $status): string => $status->status->value)->sort()->values()->all();
+
+        return $view->only(self::VALUES) !== $default->only(self::VALUES) || $statuses($view) !== $statuses($default);
+    }
+
+    private function unsaved(Property $property, BuiltinReservationView $builtin, int $position): ReservationView
+    {
+        $view = $this->codeDefault($builtin, $position);
+        $view->property_id = $property->id;
+
+        return $view;
+    }
+
+    /**
+     * The code default of a built-in view, not saved and with no property.
+     */
+    public function codeDefault(BuiltinReservationView $builtin, int $position): ReservationView
     {
         $view = new ReservationView([
             'builtin_key' => $builtin,
@@ -142,7 +172,6 @@ class ReservationViews
             'shows_everyone' => false,
             'sort' => 'arrival',
         ]);
-        $view->property_id = $property->id;
 
         return $view->setRelation('statuses', (new ReservationViewStatus)->newCollection(array_map(
             fn (ReservationStatus $status): ReservationViewStatus => new ReservationViewStatus(['status' => $status]),

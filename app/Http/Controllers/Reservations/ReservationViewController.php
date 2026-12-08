@@ -6,6 +6,7 @@ use App\Actions\Reservations\CreateReservationView;
 use App\Actions\Reservations\DeleteReservationView;
 use App\Actions\Reservations\HideReservationView;
 use App\Actions\Reservations\MoveReservationView;
+use App\Actions\Reservations\ResetReservationView;
 use App\Actions\Reservations\ShowReservationView;
 use App\Actions\Reservations\UpdateReservationView;
 use App\Enums\ReservationViewIcon;
@@ -21,8 +22,9 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 /**
- * The saved views of the reservations list: save the screen as a view, rename or edit one, move, hide, show and
- * delete. `{viewKey}` is a built-in key or a custom view id of the property. See
+ * The saved views of the reservations list: save the screen as a view, rename or edit one, move, hide, show,
+ * reset and delete. `{viewKey}` is a built-in key or a custom view id of the property. `open` is the key of the tab the
+ * user is on: a change to another tab keeps that page. See
  * docs/12-reservations/18-list-views.md#phase-3-saved-views.
  */
 class ReservationViewController extends Controller
@@ -53,7 +55,7 @@ class ReservationViewController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name saved.', ['name' => $view->name])]);
 
-        return $this->toView($property, $view);
+        return $this->isOtherTab($request, $viewKey) ? back() : $this->toView($property, $view);
     }
 
     public function move(Request $request, Property $property, string $viewKey, MoveReservationView $moveView): RedirectResponse
@@ -76,9 +78,9 @@ class ReservationViewController extends Controller
             return $this->refused(__('At least one view stays on the tab bar.'));
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name hidden. Show it again from + New view.', ['name' => $view->name])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name hidden. Show it again from the ⋮ menu of any tab.', ['name' => $view->name])]);
 
-        return to_route('reservations.index', $property);
+        return $this->isOtherTab($request, $viewKey) ? back() : to_route('reservations.index', $property);
     }
 
     public function show(Request $request, Property $property, string $viewKey, ShowReservationView $showView): RedirectResponse
@@ -104,7 +106,35 @@ class ReservationViewController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name deleted.', ['name' => $view->name])]);
 
-        return to_route('reservations.index', $property);
+        return $this->isOtherTab($request, $viewKey) ? back() : to_route('reservations.index', $property);
+    }
+
+    public function reset(Request $request, Property $property, string $viewKey, ResetReservationView $resetView): RedirectResponse
+    {
+        $current = $this->findOrFail($property, $viewKey);
+        $view = $resetView($property, $request->user(), $viewKey);
+
+        if ($view === null) {
+            $name = $current->builtin_key?->label();
+
+            return $this->refused($name !== null && $this->views->nameTaken($property, $name, $current)
+                ? __('Another view is named :name. Rename it first.', ['name' => $name])
+                : __('The views changed. Reload the page and try again.'));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name reset to its default.', ['name' => $view->name])]);
+
+        return $this->isOtherTab($request, $viewKey) ? back() : $this->toView($property, $view);
+    }
+
+    /**
+     * True when the user changed a tab they are not on, so they stay where they are.
+     */
+    private function isOtherTab(Request $request, string $viewKey): bool
+    {
+        $open = $request->input('open');
+
+        return is_string($open) && $open !== '' && $open !== $viewKey;
     }
 
     private function findOrFail(Property $property, string $viewKey): ReservationView

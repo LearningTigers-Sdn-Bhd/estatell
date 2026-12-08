@@ -211,3 +211,69 @@ test('a custom view can be deleted, a built-in one only hidden', function () {
     expect(ReservationView::query()->count())->toBe(0)
         ->and(Activity::query()->where('event', 'reservation_view.deleted')->count())->toBe(1);
 });
+
+test('a new view can start from a saved view, with its values and not those on screen', function () {
+    $source = ReservationView::factory()->for($this->property)->create([
+        'name' => 'Next week', 'rule' => ReservationViewRule::All, 'date_offset_days' => 7, 'date_span_days' => 7, 'remark_kind' => RemarkKind::Payment, 'sort' => '-total',
+    ]);
+    $source->statuses()->create(['status' => ReservationStatus::Confirmed]);
+
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), ['name' => 'Copy', 'icon' => 'star', 'filter' => ['tab' => (string) $source->id]])
+        ->assertSessionHasNoErrors();
+
+    $copy = ReservationView::query()->with('statuses')->where('name', 'Copy')->sole();
+
+    expect($copy->only(['rule', 'date_offset_days', 'date_span_days', 'remark_kind', 'sort']))->toBe($source->only(['rule', 'date_offset_days', 'date_span_days', 'remark_kind', 'sort']))
+        ->and($copy->statuses->pluck('status')->all())->toBe([ReservationStatus::Confirmed]);
+});
+
+test('resetting a changed built-in view restores its values and keeps its place', function () {
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'move', ['viewKey' => 'diet']), ['direction' => 'left']);
+    $index = route('reservations.index', ['property' => $this->property->code]);
+
+    $this->actingAs($this->owner)->get($index)->assertInertia(fn (Assert $page) => $page->where('views.3.key', 'diet')->where('views.3.isChanged', false));
+
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'diet']), ['name' => 'Kitchen', 'icon' => 'star', 'statuses' => ['confirmed'], 'remark_kind' => null, 'date_offset_days' => 3, 'sort' => '-total']);
+    $this->actingAs($this->owner)->get($index)->assertInertia(fn (Assert $page) => $page->where('views.3.isChanged', true)->where('views.0.isChanged', false));
+
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'reset', ['viewKey' => 'diet']))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Diet reset to its default.']);
+
+    $diet = ReservationView::query()->with('statuses')->where('builtin_key', 'diet')->sole();
+
+    expect($diet->only(['name', 'icon', 'remark_kind', 'date_offset_days', 'sort', 'position']))->toBe([
+        'name' => 'Diet', 'icon' => ReservationViewIcon::Utensils, 'remark_kind' => RemarkKind::Dietary, 'date_offset_days' => 0, 'sort' => 'arrival', 'position' => 3,
+    ])
+        ->and($diet->statuses->pluck('status')->all())->toEqualCanonicalizing([ReservationStatus::Confirmed, ReservationStatus::InHouse, ReservationStatus::Completed])
+        ->and(Activity::query()->where('event', 'reservation_view.reset')->count())->toBe(1);
+});
+
+test('a reset is refused for a custom or unchanged view, when the default name is taken, and without settings.manage', function () {
+    $custom = ReservationView::factory()->for($this->property)->create(['name' => 'VIP']);
+    $viewer = User::factory()->for($this->property)->withPermissions(['reservations.view'])->create();
+    $changed = ['type' => 'error', 'message' => 'The views changed. Reload the page and try again.'];
+
+    $this->actingAs($viewer)->post(viewUrl($this->property, 'reset', ['viewKey' => 'diet']))->assertForbidden();
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'reset', ['viewKey' => (string) $custom->id]))->assertInertiaFlash('toast', $changed);
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'reset', ['viewKey' => 'diet']))->assertInertiaFlash('toast', $changed);
+
+    $this->actingAs($this->owner)->put(viewUrl($this->property, 'update', ['viewKey' => 'diet']), ['name' => 'Kitchen']);
+    $custom->update(['name' => 'diet']);
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'reset', ['viewKey' => 'diet']))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Another view is named Diet. Rename it first.']);
+
+    expect(Activity::query()->where('event', 'reservation_view.reset')->count())->toBe(0);
+});
+
+test('changing a tab that is not open keeps the page', function () {
+    $custom = ReservationView::factory()->for($this->property)->create(['name' => 'VIP']);
+    $page = route('reservations.index', ['property' => $this->property->code, 'filter' => ['tab' => 'diet', 'search' => 'Lim']]);
+    $this->actingAs($this->owner)->from($page);
+
+    $this->put(viewUrl($this->property, 'update', ['viewKey' => 'arrivals']), ['name' => 'Coming', 'open' => 'diet'])->assertRedirect($page);
+    $this->from($page)->post(viewUrl($this->property, 'reset', ['viewKey' => 'arrivals']), ['open' => 'diet'])->assertRedirect($page);
+    $this->from($page)->post(viewUrl($this->property, 'hide', ['viewKey' => 'arrivals']), ['open' => 'diet'])->assertRedirect($page);
+    $this->from($page)->delete(viewUrl($this->property, 'destroy', ['viewKey' => (string) $custom->id]), ['open' => 'diet'])->assertRedirect($page);
+    $this->from($page)->post(viewUrl($this->property, 'hide', ['viewKey' => 'diet']), ['open' => 'diet'])
+        ->assertRedirect(route('reservations.index', ['property' => $this->property->code]));
+});
