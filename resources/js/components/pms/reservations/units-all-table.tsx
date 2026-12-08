@@ -85,6 +85,7 @@ export function UnitsAllTable({
     toggle,
     summaryToggle,
     canChangeDates,
+    canWaiveFees,
     canOverrideRestrictions,
     canChangePrice,
     hasBoats,
@@ -102,6 +103,7 @@ export function UnitsAllTable({
     summaryToggle: ReactNode;
     /** Shows Change dates (`reservations.manage`). */
     canChangeDates: boolean;
+    canWaiveFees: boolean;
     canOverrideRestrictions: boolean;
     /** Shows Change price (`reservations.change-price`). */
     canChangePrice: boolean;
@@ -287,7 +289,7 @@ export function UnitsAllTable({
                     onOpenChange={setChangingDates}
                     reservationId={reservationId}
                     units={units}
-                    canWaiveFees={false}
+                    canWaiveFees={canWaiveFees}
                     canOverrideRestrictions={canOverrideRestrictions}
                     currency={currency}
                 />

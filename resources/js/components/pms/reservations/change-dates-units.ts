@@ -2,14 +2,18 @@ type UnitOption = App.Data.Reservations.ReservationUnitOptionData;
 
 type Stay = Pick<UnitOption, 'arrival' | 'departure'>;
 
+/** A unit picked in the form, from the unit list or the open unit. */
+export type PickedUnit = Stay & { id: number; status: { value: string } };
+
 /**
- * The units that can change dates together: Confirmed and overnight (a day use arrives and departs on one date). An
- * in-house unit has a locked arrival and can have a fee, so it changes alone.
+ * The units that can change dates together: Confirmed or in house, and overnight (a day use arrives and departs on
+ * one date).
  */
 export function datesUnits(units: UnitOption[]): UnitOption[] {
     return units.filter(
         (unit) =>
-            unit.status.value === 'confirmed' && unit.arrival < unit.departure,
+            ['confirmed', 'checked_in'].includes(unit.status.value) &&
+            unit.arrival < unit.departure,
     );
 }
 
@@ -29,6 +33,33 @@ export function mainDatesUnits(units: UnitOption[]): UnitOption[] {
             (most, group) => (group.length > most.length ? group : most),
             [],
         );
+}
+
+export function isInHouse(unit: PickedUnit): boolean {
+    return unit.status.value === 'checked_in';
+}
+
+/**
+ * Why the arrival cannot change, or null when it can: one checked-in unit among the picked ones locks it for all.
+ */
+export function lockedArrivalNote(picked: PickedUnit[]): string | null {
+    if (!picked.some(isInHouse)) {
+        return null;
+    }
+
+    if (picked.length === 1) {
+        return 'Already checked in. You can only change the departure.';
+    }
+
+    return [
+        picked.every(isInHouse)
+            ? 'These guests have checked in.'
+            : 'Some guests have checked in.',
+        ...(picked.some((unit) => unit.arrival !== picked[0].arrival)
+            ? ['Each unit keeps its own arrival date.']
+            : []),
+        'You can only change the departure.',
+    ].join(' ');
 }
 
 /**

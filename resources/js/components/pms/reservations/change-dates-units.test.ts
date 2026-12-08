@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
     datesUnits,
+    lockedArrivalNote,
     mainDatesUnits,
     shortList,
 } from '@/components/pms/reservations/change-dates-units';
@@ -24,7 +25,7 @@ function unit(
 const ids = (units: UnitOption[]) => units.map((one) => one.id);
 
 describe('datesUnits', () => {
-    it('keeps only Confirmed overnight units', () => {
+    it('keeps the Confirmed and checked-in overnight units', () => {
         expect(
             ids(
                 datesUnits([
@@ -34,7 +35,30 @@ describe('datesUnits', () => {
                     unit(4, '2026-12-21', '2026-12-21'),
                 ]),
             ),
-        ).toEqual([1]);
+        ).toEqual([1, 2]);
+    });
+});
+
+describe('lockedArrivalNote', () => {
+    const confirmed = unit(1, '2026-12-08', '2026-12-11');
+    const inHouse = unit(2, '2026-12-08', '2026-12-11', 'checked_in');
+    const earlier = unit(3, '2026-12-07', '2026-12-11', 'checked_in');
+
+    it('is null while no picked unit is checked in', () => {
+        expect(lockedArrivalNote([])).toBeNull();
+        expect(lockedArrivalNote([confirmed])).toBeNull();
+    });
+
+    it('says who locks the arrival and when arrivals differ', () => {
+        expect(lockedArrivalNote([inHouse])).toBe(
+            'Already checked in. You can only change the departure.',
+        );
+        expect(lockedArrivalNote([confirmed, inHouse])).toBe(
+            'Some guests have checked in. You can only change the departure.',
+        );
+        expect(lockedArrivalNote([inHouse, earlier])).toBe(
+            'These guests have checked in. Each unit keeps its own arrival date. You can only change the departure.',
+        );
     });
 });
 

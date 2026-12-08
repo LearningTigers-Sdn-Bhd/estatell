@@ -244,6 +244,7 @@ class ReservationRefusals
             UnitStayResult::REFUSAL_NOT_OVERDUE => [self::FORM, __('This guest was not due to leave yesterday.')],
             UnitStayResult::REFUSAL_INVALID_STAY => ['departure_date', __('Departure must be after arrival.')],
             UnitStayResult::REFUSAL_DATES_UNCHANGED => ['departure_date', __('The dates are the same as now.')],
+            ChangeGroupDatesResult::REFUSAL_SHORTER_IN_HOUSE => [self::FORM, __('Checked-in guests can only stay longer here. To leave earlier, change one unit at a time, because a fee can apply.')],
             UnitStayResult::REFUSAL_ARRIVAL_LOCKED => ['arrival_date', __('Arrival cannot change once the guest is in the house.')],
             UnitStayResult::REFUSAL_ARRIVAL_IN_PAST => ['arrival_date', __('Arrival cannot be before the business date.')],
             UnitStayResult::REFUSAL_DEPARTURE_IN_PAST => ['departure_date', __('Departure cannot be before the business date.')],

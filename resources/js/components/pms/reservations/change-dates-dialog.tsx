@@ -2,16 +2,18 @@ import { useForm } from '@inertiajs/react';
 import { Lock } from 'lucide-react';
 import { useEffect } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
-import { DateText } from '@/components/pms/date-text';
+import { formatDate } from '@/components/pms/date-text';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyText } from '@/components/pms/money-text';
 import { MultiSelectWithAll } from '@/components/pms/multi-select-with-all';
 import {
     datesUnits,
+    lockedArrivalNote,
     mainDatesUnits,
     sameStay,
     shortList,
 } from '@/components/pms/reservations/change-dates-units';
+import type { PickedUnit } from '@/components/pms/reservations/change-dates-units';
 import { useUnitPreview } from '@/components/pms/reservations/use-unit-preview';
 import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
@@ -23,6 +25,11 @@ import {
     FieldError,
     FieldLabel,
 } from '@/components/ui/field';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupInput,
+} from '@/components/ui/input-group';
 import { Textarea } from '@/components/ui/textarea';
 import {
     dates as groupDates,
@@ -69,12 +76,11 @@ function ChangeDatesForm({
     currency,
 }: Props) {
     const choices = datesUnits(units);
-    // An in-house unit changes alone, and so does the only unit of a reservation.
+    // The only unit that can change has no Units field.
     const pickable =
         unit === undefined ||
         (choices.length > 1 && choices.some((one) => one.id === unit.id));
     const start = unit === undefined ? mainDatesUnits(choices) : [unit];
-    const inHouse = unit?.status.value === 'checked_in';
     const form = useForm({
         unit_ids: start.map((one) => one.id),
         arrival_date: start[0]?.arrival ?? '',
@@ -86,19 +92,31 @@ function ChangeDatesForm({
     });
     const { data, errors } = form;
     const unitIds = data.unit_ids;
-    const picked: { id: number; arrival: string; departure: string }[] =
-        pickable ? choices.filter((one) => unitIds.includes(one.id)) : start;
+    const picked: PickedUnit[] = pickable
+        ? choices.filter((one) => unitIds.includes(one.id))
+        : start;
     const together = picked.length > 1;
+    const lockedNote = lockedArrivalNote(picked);
+    const locked = lockedNote !== null;
+    const sameArrival = picked.every(
+        (one) => one.arrival === picked[0].arrival,
+    );
+    // A locked arrival is each unit's own. The typed one stays in the form for when the checked-in units are removed.
+    const arrival = locked ? picked[0].arrival : data.arrival_date;
+    const lastArrival = locked
+        ? picked.reduce(
+              (last, one) => (one.arrival > last ? one.arrival : last),
+              '',
+          )
+        : data.arrival_date;
     const complete =
-        picked.length > 0 &&
-        data.arrival_date !== '' &&
-        data.departure_date !== '';
+        picked.length > 0 && arrival !== '' && data.departure_date !== '';
     const key = { reservation: reservationId, unit: picked[0]?.id ?? 0 };
     const { preview: unitPreview, reload } = useUnitPreview<Preview>(
         datesPreview.url(key),
         open && complete && !together,
         {
-            arrival_date: data.arrival_date,
+            arrival_date: arrival,
             departure_date: data.departure_date,
         },
         300,
@@ -109,7 +127,8 @@ function ChangeDatesForm({
         open && complete && together,
         {
             unit_ids: unitIds,
-            arrival_date: data.arrival_date,
+            arrival_date: arrival,
+            keep_arrival: locked ? '1' : '0',
             departure_date: data.departure_date,
         },
         300,
@@ -145,11 +164,15 @@ function ChangeDatesForm({
 
     const unchanged = picked.every((one) =>
         sameStay(one, {
-            arrival: data.arrival_date,
+            arrival: locked ? one.arrival : arrival,
             departure: data.departure_date,
         }),
     );
-    const mixedDates = picked.some((one) => !sameStay(one, picked[0]));
+    const mixedDates = picked.some((one) =>
+        locked
+            ? one.departure !== picked[0].departure
+            : !sameStay(one, picked[0]),
+    );
     const hasFee = preview?.fee != null && Number(preview.fee) > 0;
     const showWaive = canWaiveFees && preview?.isEarlyDeparture && hasFee;
     const ready =
@@ -166,6 +189,8 @@ function ChangeDatesForm({
     const submit = () => {
         form.transform((values) => ({
             ...values,
+            arrival_date: arrival,
+            keep_arrival: locked,
             do_not_charge: Boolean(showWaive) && values.do_not_charge,
             restriction_override_reason: shown?.restricted
                 ? values.restriction_override_reason
@@ -200,7 +225,9 @@ function ChangeDatesForm({
             }
             description={
                 pickable
-                    ? 'The picked units get the same arrival and departure.'
+                    ? locked
+                        ? 'The picked units get the same departure.'
+                        : 'The picked units get the same arrival and departure.'
                     : (unit?.primaryGuest ?? 'No primary guest')
             }
             errors={errors}
@@ -234,16 +261,11 @@ function ChangeDatesForm({
                         }
                         invalid={!!errors.unit_ids}
                     />
-                    {units.some((one) => one.status.value === 'checked_in') && (
-                        <FieldDescription>
-                            Checked-in units are not listed. Change each one
-                            from its own menu.
-                        </FieldDescription>
-                    )}
                     {mixedDates && (
                         <p className="text-sm text-warning-text">
-                            These units have different dates now. All of them
-                            get the dates below.
+                            {locked
+                                ? 'These units have different departures now. All of them get the departure below.'
+                                : 'These units have different dates now. All of them get the dates below.'}
                         </p>
                     )}
                     <FieldError>{errors.unit_ids}</FieldError>
@@ -251,14 +273,28 @@ function ChangeDatesForm({
             )}
             <Field data-invalid={!!errors.arrival_date}>
                 <FieldLabel htmlFor="dates-arrival_date">Arrival</FieldLabel>
-                {inHouse ? (
-                    <p className="flex items-center gap-2 text-sm">
-                        <DateText date={data.arrival_date} />
-                        <span className="flex items-center gap-1 text-muted-foreground">
-                            <Lock aria-hidden className="size-3.5" />
-                            Locked once the guest is in the house
-                        </span>
-                    </p>
+                {locked ? (
+                    <>
+                        <InputGroup>
+                            <InputGroupInput
+                                id="dates-arrival_date"
+                                value={
+                                    sameArrival
+                                        ? formatDate(arrival)
+                                        : 'Different dates'
+                                }
+                                aria-describedby="dates-arrival_note"
+                                disabled
+                                readOnly
+                            />
+                            <InputGroupAddon align="inline-end">
+                                <Lock aria-hidden />
+                            </InputGroupAddon>
+                        </InputGroup>
+                        <FieldDescription id="dates-arrival_note">
+                            {lockedNote}
+                        </FieldDescription>
+                    </>
                 ) : (
                     <DatePicker
                         id="dates-arrival_date"
@@ -289,19 +325,18 @@ function ChangeDatesForm({
                 <DatePicker
                     id="dates-departure_date"
                     value={data.departure_date}
-                    min={
-                        data.arrival_date
-                            ? nextDay(data.arrival_date)
-                            : undefined
-                    }
+                    min={lastArrival ? nextDay(lastArrival) : undefined}
                     onChange={(value) => form.setData('departure_date', value)}
                     aria-invalid={!!errors.departure_date}
                 />
-                {shown !== null && shown.error === null && (
-                    <FieldDescription>
-                        {shown.nights} {shown.nights === 1 ? 'night' : 'nights'}
-                    </FieldDescription>
-                )}
+                {shown !== null &&
+                    shown.error === null &&
+                    shown.nights !== null && (
+                        <FieldDescription>
+                            {shown.nights}{' '}
+                            {shown.nights === 1 ? 'night' : 'nights'}
+                        </FieldDescription>
+                    )}
                 <FieldError>{errors.departure_date}</FieldError>
             </Field>
             {shown?.error != null && (
@@ -479,7 +514,8 @@ function ChangeDatesForm({
 
 /**
  * Change dates, Extend stay and Early departure in one form. The price difference and the early departure fee come
- * from the server as the dates change. An in-house unit can change only its departure.
+ * from the server as the dates change. A checked-in unit can change only its departure, and so can every unit picked
+ * with it.
  *
  * In a group the form has a Units field, so staff can go from one unit to several without closing it: a unit's menu
  * picks that unit, and the group button picks the units on the group's main dates. One picked unit saves as before,

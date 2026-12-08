@@ -701,6 +701,7 @@ export default function ReservationShow({
                                 rows={unitRows}
                                 units={units}
                                 canChangeDates={canManage}
+                                canWaiveFees={canWaiveFees}
                                 canOverrideRestrictions={
                                     canOverrideRestrictions
                                 }

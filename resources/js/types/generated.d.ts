@@ -6486,7 +6486,7 @@ onePayment: string | null,
 };
 export type GroupDatesPreviewData = {
 lines: App.Data.Reservations.GroupDatesPreviewLineData[],
-nights: number,
+nights: number | null,
 previousTotal: string | null,
 newTotal: string | null,
 difference: string | null,

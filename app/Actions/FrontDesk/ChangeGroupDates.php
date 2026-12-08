@@ -21,10 +21,11 @@ class ChangeGroupDates
     ) {}
 
     /**
-     * Give the picked units of a reservation the same arrival and departure, all or nothing. The units and then their
-     * room types are locked in id order, `ChangeUnitDates` runs once per unit, and the first refusal rolls every unit
-     * back and names its unit. Only Confirmed units can change together (`invalid_status`): a CheckedIn unit has a
-     * locked arrival and can have a fee, so it changes alone. A unit already on the dates is skipped, and when every
+     * Give the picked units of a reservation the same arrival and departure, all or nothing. With `$arrival` null each
+     * unit keeps its own arrival and only the departure changes, which is how CheckedIn units change together. The units
+     * and then their room types are locked in id order, `ChangeUnitDates` runs once per unit, and the first refusal rolls
+     * every unit back and names its unit. A CheckedIn unit can only stay longer here (`shorter_in_house`): leaving
+     * earlier can have a fee per unit, so it changes alone. A unit already on the dates is skipped, and when every
      * unit is, the change is refused (`dates_unchanged`). A unit id that is not a unit of the reservation is ignored,
      * and no unit left is refused (`no_units_selected`).
      *
@@ -34,7 +35,7 @@ class ChangeGroupDates
      *
      * @param  list<int>  $unitIds
      */
-    public function __invoke(User $actor, Reservation $reservation, array $unitIds, CarbonInterface $arrival, CarbonInterface $departure, ?string $restrictionOverrideReason = null): ChangeGroupDatesResult
+    public function __invoke(User $actor, Reservation $reservation, array $unitIds, ?CarbonInterface $arrival, CarbonInterface $departure, ?string $restrictionOverrideReason = null): ChangeGroupDatesResult
     {
         DB::beginTransaction();
 
@@ -56,9 +57,9 @@ class ChangeGroupDates
 
             foreach ($units as $unit) {
                 /** @var ReservationUnit $unit */
-                $result = $unit->status === UnitStatus::Confirmed
-                    ? ($this->changeUnitDates)($actor, $unit, $arrival, $departure, restrictionOverrideReason: $restrictionOverrideReason)
-                    : StayDatesResult::refused(UnitStayResult::REFUSAL_INVALID_STATUS);
+                $result = $unit->status === UnitStatus::CheckedIn && $departure->toDateString() < $unit->departure_date->toDateString()
+                    ? StayDatesResult::refused(ChangeGroupDatesResult::REFUSAL_SHORTER_IN_HOUSE)
+                    : ($this->changeUnitDates)($actor, $unit, $arrival ?? $unit->arrival_date, $departure, restrictionOverrideReason: $restrictionOverrideReason);
 
                 if ($result->refusal === UnitStayResult::REFUSAL_DATES_UNCHANGED) {
                     continue;

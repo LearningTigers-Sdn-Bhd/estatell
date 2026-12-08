@@ -2,6 +2,7 @@
 
 namespace App\Services\Reservations;
 
+use App\Actions\FrontDesk\ChangeGroupDatesResult;
 use App\Actions\FrontDesk\UnitStayResult;
 use App\Data\Reservations\GroupDatesPreviewData;
 use App\Data\Reservations\GroupDatesPreviewLineData;
@@ -32,18 +33,21 @@ class GroupDatesPreview
 
     /**
      * @param  list<int>  $unitIds
+     * @param  CarbonImmutable|null  $newArrival  Null when each unit keeps its own arrival.
      */
-    public function preview(Reservation $reservation, array $unitIds, CarbonImmutable $arrival, CarbonImmutable $departure): GroupDatesPreviewData
+    public function preview(Reservation $reservation, array $unitIds, ?CarbonImmutable $newArrival, CarbonImmutable $departure): GroupDatesPreviewData
     {
-        if ($departure->lte($arrival)) {
+        if ($newArrival !== null && $departure->lte($newArrival)) {
             return GroupDatesPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_INVALID_STAY));
         }
 
         $units = $reservation->units()->whereIn('id', $unitIds)->with(['roomType', 'property', 'nights' => fn ($nights) => $nights->orderBy('date')])->orderBy('id')->get();
         $assigned = $this->roomBox->assignmentsForUnits(array_values(array_map(intval(...), $units->modelKeys())));
+        $arrivals = $units->map(fn (ReservationUnit $unit): string => ($newArrival ?? $unit->arrival_date)->toDateString())->unique();
+        $firstArrival = CarbonImmutable::parse($arrivals->min() ?? $departure);
         $left = [];
 
-        foreach ($this->availability->nightsForRoomTypes($units->pluck('roomType')->unique('id'), $arrival, $departure) as $roomTypeId => $nights) {
+        foreach ($this->availability->nightsForRoomTypes($units->pluck('roomType')->unique('id'), $firstArrival, $departure) as $roomTypeId => $nights) {
             foreach ($nights as $night) {
                 $left[$roomTypeId][$night->date->toDateString()] = $night->available;
             }
@@ -56,10 +60,13 @@ class GroupDatesPreview
 
         foreach ($units as $unit) {
             /** @var ReservationUnit $unit */
+            $arrival = $newArrival ?? $unit->arrival_date->toImmutable()->startOfDay();
             $unchanged = $unit->arrival_date->isSameDay($arrival) && $unit->departure_date->isSameDay($departure);
             $refusal = match (true) {
-                $unit->status !== UnitStatus::Confirmed => UnitStayResult::REFUSAL_INVALID_STATUS,
+                ! in_array($unit->status, [UnitStatus::Confirmed, UnitStatus::CheckedIn], true) => UnitStayResult::REFUSAL_INVALID_STATUS,
                 $unit->stay_type === StayType::DayUse => UnitStayResult::REFUSAL_DAY_USE_UNIT,
+                $unit->status === UnitStatus::CheckedIn && $departure->toDateString() < $unit->departure_date->toDateString() => ChangeGroupDatesResult::REFUSAL_SHORTER_IN_HOUSE,
+                $unit->status === UnitStatus::CheckedIn && ! $unit->arrival_date->isSameDay($arrival) => UnitStayResult::REFUSAL_ARRIVAL_LOCKED,
                 default => null,
             };
             $error = $refusal === null ? null : $this->refusals->message($refusal);
@@ -98,7 +105,7 @@ class GroupDatesPreview
 
         return new GroupDatesPreviewData(
             lines: $lines,
-            nights: (int) $arrival->diffInDays($departure),
+            nights: $arrivals->count() === 1 && $departure->gt($firstArrival) ? (int) $firstArrival->diffInDays($departure) : null,
             previousTotal: $complete ? (string) $previousTotal->toScale(2) : null,
             newTotal: $complete ? (string) $newTotal->toScale(2) : null,
             difference: $complete ? (string) $newTotal->minus($previousTotal)->toScale(2) : null,

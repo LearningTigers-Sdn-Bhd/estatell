@@ -67,9 +67,9 @@ function groupDatesUnit(array $setup, Reservation $reservation, Room $room, stri
  * @param  array{actor: User, reservation: Reservation, units: list<ReservationUnit>}  $setup
  * @param  list<int>|null  $unitIds
  */
-function changeGroupDates(array $setup, string $arrival, string $departure, ?array $unitIds = null, ?string $override = null): ChangeGroupDatesResult
+function changeGroupDates(array $setup, ?string $arrival, string $departure, ?array $unitIds = null, ?string $override = null): ChangeGroupDatesResult
 {
-    return app(ChangeGroupDates::class)($setup['actor'], $setup['reservation'], $unitIds ?? array_map(fn (ReservationUnit $unit): int => $unit->id, $setup['units']), today()->parse($arrival), today()->parse($departure), $override);
+    return app(ChangeGroupDates::class)($setup['actor'], $setup['reservation'], $unitIds ?? array_map(fn (ReservationUnit $unit): int => $unit->id, $setup['units']), $arrival === null ? null : today()->parse($arrival), today()->parse($departure), $override);
 }
 
 /**
@@ -137,16 +137,78 @@ test('a unit whose room is taken still moves and is counted', function () {
         ->and($setup['units'][1]->nights()->whereNull('room_id')->count())->toBe(2);
 });
 
-test('a checked-in unit refuses the whole change', function () {
+test('a new arrival with a checked-in unit refuses the whole change', function () {
     $setup = groupDatesSetup();
     [$first, $second] = $setup['units'];
     $second->forceFill(['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()])->save();
 
-    $result = changeGroupDates($setup, '2026-10-15', '2026-10-18');
+    $result = changeGroupDates($setup, '2026-10-16', '2026-10-18');
 
-    expect($result->refusal)->toBe(UnitStayResult::REFUSAL_INVALID_STATUS)
+    expect($result->refusal)->toBe(UnitStayResult::REFUSAL_ARRIVAL_LOCKED)
         ->and($result->failedUnitId)->toBe($second->id)
         ->and(groupDatesOf($first))->toBe(['2026-10-15', '2026-10-17']);
+});
+
+/**
+ * The group with its second unit in house since 2026-10-13, leaving on 2026-10-16.
+ *
+ * @return array{property: Property, actor: User, reservation: Reservation, units: list<ReservationUnit>, roomType: RoomType, plan: RatePlan, rooms: Collection<int, Room>}
+ */
+function groupDatesInHouseSetup(): array
+{
+    $setup = groupDatesSetup();
+    $inHouse = groupDatesUnit($setup, $setup['reservation'], $setup['rooms'][2], '2026-10-13', '2026-10-16');
+    $inHouse->forceFill(['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()->subDay()])->save();
+
+    return [...$setup, 'units' => [$setup['units'][0], $inHouse]];
+}
+
+test('checked-in and confirmed units get one departure and each keeps its own arrival and room', function () {
+    $setup = groupDatesInHouseSetup();
+    [$confirmed, $inHouse] = $setup['units'];
+
+    $this->actingAs(groupDatesStaff($setup))
+        ->postJson(groupDatesUrl($setup, 'dates/preview'), [...groupDatesPayload($setup, departure: '2026-10-18'), 'arrival_date' => '', 'keep_arrival' => '1'])
+        ->assertOk()
+        ->assertJsonPath('nights', null)
+        ->assertJsonPath('previousTotal', '500.00')
+        ->assertJsonPath('newTotal', '860.00')
+        ->assertJsonPath('lines.0.error', null)
+        ->assertJsonPath('lines.1.error', null)
+        ->assertJsonPath('lines.1.needsRoom', false);
+
+    $this->put(groupDatesUrl($setup), [...groupDatesPayload($setup, departure: '2026-10-18'), 'arrival_date' => '', 'keep_arrival' => true])
+        ->assertSessionHasNoErrors();
+
+    expect(groupDatesOf($confirmed))->toBe(['2026-10-15', '2026-10-18'])
+        ->and(groupDatesOf($inHouse))->toBe(['2026-10-13', '2026-10-18'])
+        ->and($inHouse->nights()->pluck('room_id')->unique()->all())->toBe([$setup['rooms'][2]->id])
+        ->and((string) $inHouse->nights()->sum('amount'))->toBe('540.00');
+});
+
+test('a checked-in unit that would leave earlier refuses the whole change, in the preview and the save', function () {
+    $setup = groupDatesInHouseSetup();
+    [$confirmed, $inHouse] = $setup['units'];
+    $inHouse->forceFill(['departure_date' => '2026-10-19'])->save();
+
+    $this->actingAs(groupDatesStaff($setup))
+        ->postJson(groupDatesUrl($setup, 'dates/preview'), [...groupDatesPayload($setup, departure: '2026-10-18'), 'keep_arrival' => '1'])
+        ->assertJsonPath('lines.0.error', null)
+        ->assertJsonPath('lines.1.error', 'Checked-in guests can only stay longer here. To leave earlier, change one unit at a time, because a fee can apply.');
+
+    $result = changeGroupDates($setup, null, '2026-10-18');
+
+    expect($result->refusal)->toBe(ChangeGroupDatesResult::REFUSAL_SHORTER_IN_HOUSE)
+        ->and($result->failedUnitId)->toBe($inHouse->id)
+        ->and(groupDatesOf($confirmed))->toBe(['2026-10-15', '2026-10-17']);
+});
+
+test('the arrival is required unless the units keep their own', function () {
+    $setup = groupDatesSetup();
+
+    $this->actingAs(groupDatesStaff($setup))
+        ->put(groupDatesUrl($setup), [...groupDatesPayload($setup), 'arrival_date' => ''])
+        ->assertSessionHasErrors('arrival_date');
 });
 
 test('a unit already on the dates is skipped, and a change that moves no unit is refused', function () {
@@ -259,7 +321,7 @@ test('the preview marks a checked-in unit, a unit already on the dates and a res
         ->assertOk()
         ->assertJsonPath('restricted', true)
         ->assertJsonPath('lines.0.restricted', true)
-        ->assertJsonPath('lines.1.error', 'This unit cannot do that in its current status.')
+        ->assertJsonPath('lines.1.error', 'Arrival cannot change once the guest is in the house.')
         ->assertJsonPath('lines.2.unchanged', true);
 });
 

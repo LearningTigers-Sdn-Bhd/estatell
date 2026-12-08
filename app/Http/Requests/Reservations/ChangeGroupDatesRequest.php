@@ -6,9 +6,11 @@ use App\Enums\PermissionEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
- * Change dates for several units and its preview: the picked units, the dates and the override reason.
+ * Change dates for several units and its preview: the picked units, the dates and the override reason. With
+ * `keep_arrival` each unit keeps its own arrival and only the departure changes.
  */
 class ChangeGroupDatesRequest extends FormRequest
 {
@@ -30,7 +32,8 @@ class ChangeGroupDatesRequest extends FormRequest
         return [
             'unit_ids' => ['required', 'array', 'min:1', 'max:200'],
             'unit_ids.*' => ['integer'],
-            'arrival_date' => ['required', 'date_format:Y-m-d'],
+            'keep_arrival' => ['boolean'],
+            'arrival_date' => [Rule::requiredIf(! $this->boolean('keep_arrival')), 'nullable', 'date_format:Y-m-d'],
             'departure_date' => ['required', 'date_format:Y-m-d'],
             'restriction_override_reason' => ['nullable', 'string', 'max:500'],
         ];
@@ -55,9 +58,9 @@ class ChangeGroupDatesRequest extends FormRequest
         return array_values(array_map(intval(...), (array) $this->input('unit_ids')));
     }
 
-    public function arrival(): CarbonImmutable
+    public function arrival(): ?CarbonImmutable
     {
-        return CarbonImmutable::parse($this->string('arrival_date')->toString())->startOfDay();
+        return $this->boolean('keep_arrival') ? null : CarbonImmutable::parse($this->string('arrival_date')->toString())->startOfDay();
     }
 
     public function departure(): CarbonImmutable

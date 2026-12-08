@@ -13,6 +13,8 @@ class ChangeGroupDatesResult
 {
     public const REFUSAL_NO_UNITS = 'no_units_selected';
 
+    public const REFUSAL_SHORTER_IN_HOUSE = 'shorter_in_house';
+
     private function __construct(
         public readonly ?string $refusal,
         public readonly int $changed = 0,
