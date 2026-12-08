@@ -1,5 +1,12 @@
 import { usePage } from '@inertiajs/react';
-import { ChevronDown, Download } from 'lucide-react';
+import {
+    ChevronDown,
+    Download,
+    FileSpreadsheet,
+    FileText,
+    FileType,
+    Info,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -96,10 +103,14 @@ export function ReportExportMenu({
                     {label}
                     <ChevronDown data-icon="inline-end" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" side={side}>
+                <DropdownMenuContent align="end" side={side} className="w-56">
                     <DropdownMenuGroup>
                         {blockedReason !== undefined && (
-                            <DropdownMenuLabel className="max-w-56 font-normal whitespace-normal">
+                            <DropdownMenuLabel className="flex items-start gap-2 font-normal whitespace-normal">
+                                <Info
+                                    aria-hidden
+                                    className="mt-0.5 size-4 shrink-0"
+                                />
                                 {blockedReason}
                             </DropdownMenuLabel>
                         )}
@@ -107,18 +118,21 @@ export function ReportExportMenu({
                             disabled={blockedReason !== undefined}
                             onClick={() => formRef.current?.submit()}
                         >
+                            <FileText aria-hidden />
                             PDF
                         </DropdownMenuItem>
                         <DropdownMenuItem
                             disabled={blockedReason !== undefined}
                             onClick={() => download('csv')}
                         >
+                            <FileType aria-hidden />
                             CSV
                         </DropdownMenuItem>
                         <DropdownMenuItem
                             disabled={blockedReason !== undefined}
                             onClick={() => download('xlsx')}
                         >
+                            <FileSpreadsheet aria-hidden />
                             Excel
                         </DropdownMenuItem>
                     </DropdownMenuGroup>
