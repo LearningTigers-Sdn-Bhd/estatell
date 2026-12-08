@@ -1,7 +1,12 @@
 <?php
 
+use App\Data\Reports\ReportFilters;
+use App\Data\Reports\ReportSection;
+use App\Data\Reports\ReservationRow;
+use App\Data\Reservations\ReservationListFiltersData;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\HousekeepingStatus;
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationStatus;
 use App\Enums\UnitStatus;
 use App\Models\Bed;
@@ -19,6 +24,7 @@ use App\Models\RoomGroup;
 use App\Models\RoomType;
 use App\Models\UnitNight;
 use App\Models\User;
+use App\Services\Reports\ReservationsReport;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -250,4 +256,26 @@ test('room rows need a constant number of queries with lazy loading prevented', 
     roomRows(['group_by' => 'room_type']);
 
     expect($queries(2))->toBe($queries(6));
+});
+
+test('the export lists one row per room under its group, with the money on the first room only', function () {
+    $booking = rowReservation($this->property, 'R-1');
+    rowUnit($booking, $this->suite, rowRoom($this->suite, '205'), ['adults' => 1]);
+    rowUnit($booking, $this->deluxe, rowRoom($this->deluxe, '101'), ['adults' => 2, 'children' => 1]);
+    rowUnit($booking, $this->deluxe, rowRoom($this->deluxe, '102'), ['adults' => 2]);
+    $filters = new ReportFilters(from: '2026-10-12', to: '2026-10-31', reservationList: new ReservationListFiltersData(groupBy: ReservationGrouping::RoomType));
+    $report = app(ReservationsReport::class);
+    $rows = $report->rows($this->property, $filters);
+
+    expect(array_map(fn (ReservationRow $row): array => [$row->group, $row->rooms, $row->units, $row->cells()['balance']], $rows))->toBe([
+        ['Deluxe', '101', 'Deluxe', $rows[0]->cells()['balance']],
+        ['Deluxe', '102', 'Deluxe', 'Billed to R-1'],
+        ['Suite', '205', 'Suite', 'Billed to R-1'],
+    ])
+        ->and($rows[0]->billed_to)->toBeNull()
+        ->and($rows[1]->values()['total'])->toBe('')
+        ->and(array_map(fn (ReportSection $section): string => $section->title, $report->sections($rows, $filters)))->toBe([
+            'Deluxe · 2 rooms · 4 adults · 1 child',
+            'Suite · 1 room · 1 adult',
+        ]);
 });

@@ -280,6 +280,8 @@ export default function ReservationsIndex({
     const { stay: _stay, ...exportFilter } =
         reservationQuery({ filters, sort, view, defaults: openView }).filter ??
         {};
+    const exportParams: Record<string, string> =
+        screen.group_by === undefined ? {} : { group_by: screen.group_by };
     const guestListTab = canViewReports
         ? guestListTabs[openView.rule]
         : undefined;
@@ -289,6 +291,7 @@ export default function ReservationsIndex({
             report="reservations"
             dates={exportDates ?? {}}
             filter={exportFilter}
+            params={exportParams}
             sort={sort}
             rowKeys={[]}
             pdfUrl={exportPdf.url()}
@@ -628,6 +631,7 @@ export default function ReservationsIndex({
                                 ([name, value]) => [`filter[${name}]`, value],
                             ),
                         ),
+                        ...exportParams,
                         sort,
                     }}
                     urls={{

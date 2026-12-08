@@ -5892,7 +5892,7 @@ export type ReportTotals = {
 figures: Record<string, number | string | null>,
 };
 export type ReservationRow = {
-key: number,
+key: string | number,
 reference: string,
 booker: string,
 arrival: string | null,
@@ -5915,6 +5915,9 @@ housekeeping_remarks: string | null,
 dietary_remarks: string | null,
 package_remarks: string | null,
 payment_remarks: string | null,
+group: string | null,
+group_title: string | null,
+billed_to: string | null,
 };
 export type RevenueChartCodeData = {
 code: string,

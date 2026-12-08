@@ -2,11 +2,13 @@
 
 namespace App\Data\Reports;
 
+use App\Data\Reservations\ReservationGroupData;
 use App\Enums\RemarkKind;
 use App\Models\Reservation;
 use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
 use App\Services\Meals\MealPlanLabel;
+use App\Services\Reservations\ReservationGroups;
 use App\Services\Reservations\StayLabel;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -16,12 +18,16 @@ use Spatie\LaravelData\Data;
  * One row of the Reservations report: one reservation of the reservations list. The property names are the column keys
  * of `ReportKey::Reservations`. `key` is the reservation id. Dates, units, rooms and the meal plan come from the units
  * that hold inventory, or from every unit when none does, like the list. The money comes from `ReservationMoney`.
- * See docs/12-reservations/18-list-views.md#phase-2-fields-and-export.
+ *
+ * Grouped, `group` is the label of the row's group and `group_title` its export heading with the counts. Grouped by a room field, a row is one room (a unit): `key` is the
+ * list's row key and the dates, room, status and meal plan are the unit's. The money shows on the first room of a
+ * booking only; its other rooms have `billed_to`, the reference, in Balance and no other money.
+ * See docs/12-reservations/18-list-views.md#phase-2-fields-and-export and #phase-4-group-by.
  */
 class ReservationRow extends Data implements ReportRow
 {
     public function __construct(
-        public int $key,
+        public int|string $key,
         public string $reference,
         public string $booker,
         public ?string $arrival,
@@ -44,6 +50,9 @@ class ReservationRow extends Data implements ReportRow
         public ?string $dietary_remarks,
         public ?string $package_remarks,
         public ?string $payment_remarks,
+        public ?string $group = null,
+        public ?string $group_title = null,
+        public ?string $billed_to = null,
     ) {}
 
     /**
@@ -51,9 +60,13 @@ class ReservationRow extends Data implements ReportRow
      */
     public function cells(): array
     {
+        if ($this->billed_to !== null) {
+            return [...$this->texts(), 'stay' => $this->stayCell(), ...$this->billedToMoney()];
+        }
+
         return [
             ...$this->texts(),
-            'stay' => $this->arrival === null ? '' : CarbonImmutable::parse($this->arrival)->format('j M Y').' – '.CarbonImmutable::parse($this->departure)->format('j M Y').' ('.$this->length().')',
+            'stay' => $this->stayCell(),
             'total' => number_format((float) $this->total, 2),
             'paid' => number_format((float) $this->paid, 2),
             'billed' => number_format((float) $this->billed, 2),
@@ -66,6 +79,10 @@ class ReservationRow extends Data implements ReportRow
      */
     public function values(): array
     {
+        if ($this->billed_to !== null) {
+            return [...$this->texts(), 'stay' => $this->arrival === null ? '' : "{$this->arrival} – {$this->departure}", ...$this->billedToMoney()];
+        }
+
         return [
             ...$this->texts(),
             'stay' => $this->arrival === null ? '' : "{$this->arrival} – {$this->departure}",
@@ -80,31 +97,35 @@ class ReservationRow extends Data implements ReportRow
      * Expects the list query of `ReservationDirectory`, with its relations.
      *
      * @param  array<int, string>  $assigned  The room number or bed label of the first night, by unit id.
+     * @param  ReservationUnit|null  $unit  The unit of a room row, or null for a row of the whole reservation.
+     * @param  ReservationGroupData|null  $group  The row's group, or null when the list is not grouped.
      */
-    public static function fromModel(Reservation $reservation, array $assigned): self
+    public static function fromModel(Reservation $reservation, array $assigned, ?ReservationUnit $unit = null, ?ReservationGroupData $group = null): self
     {
         $liveUnits = (int) $reservation->getAttribute('live_units');
-        $counted = $reservation->units->filter(fn (ReservationUnit $unit): bool => $liveUnits === 0 || $unit->status->holdsInventory());
-        $arrival = $reservation->getAttribute('first_arrival');
-        $departure = $reservation->getAttribute('last_departure');
+        $counted = $unit !== null
+            ? $reservation->units->where('id', $unit->id)
+            : $reservation->units->filter(fn (ReservationUnit $one): bool => $liveUnits === 0 || $one->status->holdsInventory());
+        $arrival = $unit?->arrival_date->toDateString() ?? $reservation->getAttribute('first_arrival');
+        $departure = $unit?->departure_date->toDateString() ?? $reservation->getAttribute('last_departure');
         $mealPlans = app(MealPlanLabel::class);
         $remark = fn (RemarkKind $kind): ?string => $reservation->remarks
             ->first(fn (ReservationRemark $remark): bool => $remark->kind === $kind && $remark->body !== '')?->body;
 
         return new self(
-            key: $reservation->id,
+            key: $unit === null ? $reservation->id : app(ReservationGroups::class)->rowKey($reservation),
             reference: $reservation->reference,
             booker: $reservation->booker->full_name,
             arrival: $arrival,
             departure: $departure,
             nights: $arrival === null ? 0 : (int) CarbonImmutable::parse($arrival)->diffInDays(CarbonImmutable::parse($departure)),
             stay_label: app(StayLabel::class)->forUnits($counted),
-            units: $counted->countBy(fn (ReservationUnit $unit): string => $unit->roomType->name)
+            units: $unit !== null ? (string) $reservation->getAttribute('row_room_type') : $counted->countBy(fn (ReservationUnit $unit): string => $unit->roomType->name)
                 ->map(fn (int $count, string $name): string => __(':count× :name', ['count' => $count, 'name' => $name]))
                 ->implode(', '),
-            rooms: $counted->map(fn (ReservationUnit $unit): ?string => $assigned[$unit->id] ?? null)->filter()->implode(', '),
+            rooms: $unit !== null ? (string) $reservation->getAttribute('row_assigned') : $counted->map(fn (ReservationUnit $one): ?string => $assigned[$one->id] ?? null)->filter()->implode(', '),
             source: $reservation->bookingSource->name,
-            status: $reservation->status->label(),
+            status: $unit?->status->label() ?? $reservation->status->label(),
             total: BigDecimal::of((string) $reservation->getAttribute('stay_total'))->toScale(2)->__toString(),
             paid: (string) $reservation->getAttribute('paid'),
             billed: (string) $reservation->getAttribute('billed'),
@@ -117,6 +138,9 @@ class ReservationRow extends Data implements ReportRow
             dietary_remarks: $remark(RemarkKind::Dietary),
             package_remarks: $remark(RemarkKind::Package),
             payment_remarks: $remark(RemarkKind::Payment),
+            group: $group?->label,
+            group_title: $group?->title(),
+            billed_to: $unit === null || $reservation->getAttribute('is_first_row') ? null : $reservation->reference,
         );
     }
 
@@ -128,6 +152,7 @@ class ReservationRow extends Data implements ReportRow
     private function texts(): array
     {
         return [
+            'group' => $this->group ?? '',
             'reference' => $this->reference,
             'booker' => $this->booker,
             'units' => $this->units,
@@ -143,6 +168,22 @@ class ReservationRow extends Data implements ReportRow
             'package_remarks' => $this->package_remarks ?? '',
             'payment_remarks' => $this->payment_remarks ?? '',
         ];
+    }
+
+    private function stayCell(): string
+    {
+        return $this->arrival === null ? '' : CarbonImmutable::parse($this->arrival)->format('j M Y').' – '.CarbonImmutable::parse($this->departure)->format('j M Y').' ('.$this->length().')';
+    }
+
+    /**
+     * The money cells of a booking's other room: "Billed to {reference}" in Balance, the rest empty, so one balance never
+     * reads as several.
+     *
+     * @return array<string, string>
+     */
+    private function billedToMoney(): array
+    {
+        return ['total' => '', 'paid' => '', 'billed' => '', 'balance' => __('Billed to :reference', ['reference' => $this->billed_to])];
     }
 
     /**

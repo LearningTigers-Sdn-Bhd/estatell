@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Reservations;
 
 use App\Enums\ReportKey;
+use App\Enums\ReservationGrouping;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservations\ExportReservationsRequest;
 use App\Http\Requests\Reservations\PreviewReservationFieldsRequest;
@@ -19,7 +20,8 @@ use Symfony\Component\HttpFoundation\Response;
  * The PDF and the spreadsheet of the reservations list. Front desk staff do not have `reports.view`, so these routes
  * call the same services as `ReportExportController` behind `reservations.view`. The browser sends the dates, the
  * list's filters and sort and the selected ids, never row data: the server runs the list query again with the fields
- * of the open view. The rows keep the list's sort.
+ * of the open view. The rows keep the list's grouping and sort: grouped, the PDF has a heading per group and the
+ * spreadsheet a Group column first.
  */
 class ReservationExportController extends Controller
 {
@@ -42,7 +44,14 @@ class ReservationExportController extends Controller
         $rows = $report->report()->rows($property, $filters, $request->rowKeys());
 
         return response()
-            ->download($reportSpreadsheet->write($viewFields->layout($property, $directory->openView($property, $request)), $rows, $format, null, $property->loadMissing('settings')->settings?->currency->getCurrencyCode()), $reportSpreadsheet->filename($report, $filters, $format))
+            ->download($reportSpreadsheet->write(
+                $viewFields->layout($property, $directory->openView($property, $request)),
+                $rows,
+                $format,
+                null,
+                $property->loadMissing('settings')->settings?->currency->getCurrencyCode(),
+                withGroup: ($filters->reservationList->groupBy ?? ReservationGrouping::None) !== ReservationGrouping::None,
+            ), $reportSpreadsheet->filename($report, $filters, $format))
             ->deleteFileAfterSend();
     }
 

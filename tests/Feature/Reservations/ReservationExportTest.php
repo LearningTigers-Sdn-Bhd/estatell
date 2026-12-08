@@ -2,12 +2,17 @@
 
 require_once __DIR__.'/../Support/ReportSetup.php';
 
+use App\Data\Reports\ReportFilters;
+use App\Data\Reports\ReportSection;
+use App\Data\Reservations\ReservationListFiltersData;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\ReportKey;
+use App\Enums\ReservationGrouping;
 use App\Models\BookingSource;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Services\Reports\ReservationsReport;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -106,3 +111,37 @@ test('the list tells the page whether to link the guest list report', function (
     [DefaultRoleEnum::Manager, true],
     [DefaultRoleEnum::FrontDesk, false],
 ]);
+
+test('a grouped export has a group column in the spreadsheet and a heading per group in the pdf', function () {
+    [$front, $property] = reportSetup(DefaultRoleEnum::FrontDesk);
+    $walkIn = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Walk-in']);
+    $agoda = BookingSource::factory()->ota()->create(['property_id' => $property->id, 'name' => 'Agoda']);
+    $walker = exportBooking($property, '2026-10-12', ['booking_source_id' => $walkIn->id]);
+    $first = exportBooking($property, '2026-10-13', ['booking_source_id' => $agoda->id]);
+    $second = exportBooking($property, '2026-10-14', ['booking_source_id' => $agoda->id]);
+
+    $rows = exportCsv($this->actingAs($front)->post("/p/{$property->code}/reservations/export/spreadsheet", [
+        'format' => 'csv', 'from' => '2026-10-10', 'to' => '2026-10-31', 'group_by' => 'source',
+    ])->assertOk()->streamedContent());
+
+    expect(array_slice($rows[0], 0, 2))->toBe(['Group', 'Reference'])
+        ->and(array_map(fn (array $row): array => array_slice($row, 0, 2), array_slice($rows, 1)))->toBe([
+            ['Agoda', $first->reference],
+            ['Agoda', $second->reference],
+            ['Walk-in', $walker->reference],
+        ]);
+
+    $filters = new ReportFilters(from: '2026-10-10', to: '2026-10-31', reservationList: new ReservationListFiltersData(groupBy: ReservationGrouping::Source));
+    $report = app(ReservationsReport::class);
+    $sections = $report->sections($report->rows($property, $filters), $filters);
+
+    expect(array_map(fn (ReportSection $section): array => [$section->title, count($section->rowKeys)], $sections))->toBe([
+        ['Agoda · 2 reservations', 2],
+        ['Walk-in · 1 reservation', 1],
+    ])
+        ->and($report->sections([], new ReportFilters(from: '2026-10-10', to: '2026-10-31')))->toBeNull();
+
+    $pdf = $this->actingAs($front)->post("/p/{$property->code}/reservations/export/pdf", ['from' => '2026-10-10', 'to' => '2026-10-31', 'group_by' => 'source'])->assertOk();
+
+    expect($pdf->headers->get('Content-Type'))->toContain('application/pdf');
+});

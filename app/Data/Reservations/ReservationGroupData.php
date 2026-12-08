@@ -38,4 +38,25 @@ class ReservationGroupData extends Data
             rowKeys: $rowKeys,
         );
     }
+
+    /**
+     * The heading of an export: the label and the size of the whole group, as on screen ("Breakfast · 12 rooms · 20
+     * adults · 4 children"). Matches `groupSummary()` in `group-summary.ts`.
+     */
+    public function title(): string
+    {
+        if ($this->rooms === null) {
+            return $this->label.' · '.trans_choice(':count reservation|:count reservations', $this->reservations ?? 0);
+        }
+
+        $rooms = $this->rooms;
+
+        return implode(' · ', array_filter([
+            $this->label,
+            $rooms->rooms > 0 || $rooms->beds === 0 ? trans_choice(':count room|:count rooms', $rooms->rooms) : null,
+            $rooms->beds > 0 ? trans_choice(':count bed|:count beds', $rooms->beds) : null,
+            $rooms->adults > 0 ? trans_choice(':count adult|:count adults', $rooms->adults) : null,
+            $rooms->children > 0 ? trans_choice(':count child|:count children', $rooms->children) : null,
+        ]));
+    }
 }

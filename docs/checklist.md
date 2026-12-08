@@ -135,7 +135,7 @@ Planned on 2026-12-08. Branch `feat/reservations-list`, one branch and one PR fo
 - [x] `feat(reservations): group the list by reservation fields` — `ReservationGrouping`, `group_by` in the URL, grouped on the server, folding headings. Docs: [Phase 4](12-reservations/18-list-views.md#phase-4-group-by).
 - [x] `feat(reservations): save the grouping in a view` — `reservation_views.group_by`; Save view and Reset include it. Split from the item above (user, 2026-12-08).
 - [x] `feat(reservations): group by room fields with room rows` — Room type, Room group, Housekeeping status, Meal time. Decided: no Room status; the room of the list's date; "Billed to {reference}" on the other rooms of a booking; only the rooms the tab is about (user, 2026-12-08).
-- [ ] `feat(reservations): export the grouped list` — heading rows in the PDF, a Group column in CSV and Excel (user, 2026-12-08).
+- [x] `feat(reservations): export the grouped list` — headings in the PDF, a Group column first in CSV and Excel. Decided: the heading has the screen's counts; folded groups are still exported; no row tick boxes (user, 2026-12-08).
 - [ ] `feat(group): reuse views, filters and grouping in group mode` — Docs: [Phase 5](12-reservations/18-list-views.md#phase-5-group-mode).
 
 ## Next

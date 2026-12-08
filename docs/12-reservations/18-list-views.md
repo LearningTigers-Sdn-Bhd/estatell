@@ -151,7 +151,7 @@ Decided (user, 2026-12-08):
 
 ## Phase 4: Group by
 
-Built in four commits (user, 2026-12-08): the list by reservation fields, the grouping saved in a view, room fields with room rows, then the export. Built so far: the first three.
+Built in four commits (user, 2026-12-08): the list by reservation fields, the grouping saved in a view, room fields with room rows, then the export.
 
 `ReservationGrouping` (room fields reuse the `room_group` and `room_type` values of `StayViewGrouping`):
 
@@ -164,7 +164,7 @@ Built in four commits (user, 2026-12-08): the list by reservation fields, the gr
 - The list is paginated, so the server groups: it sorts by the group first, then by the Sort menu, then pages. One count query fills the headings. A heading that runs onto the next page reads "Deluxe (continued)".
 - Headings fold in the browser with no request. Room-field headings show rooms, adults and children.
 - Cards are grouped under the same headings.
-- Export: a bold heading row in the PDF, a Group column in CSV and Excel.
+- Export: a bold heading per group in the PDF, a Group column in CSV and Excel.
 
 Decided for room rows (user, 2026-12-08):
 
@@ -191,6 +191,11 @@ Decided for room rows (user, 2026-12-08):
     - The money shows on the topmost row of the booking in the list. By meal time a room has a row per meal, so its other rows also read "Billed to {reference}". List view says it in Balance, or in the first money column shown; the other money cells are empty.
     - Room types and room groups follow the property's order, and meals their start time. "No room group" comes before "No room yet". A bed uses its own housekeeping status. Day use has no meals.
     - The heading names beds sold one by one apart from rooms ("2 rooms · 4 beds · 8 adults"). Cancelled and no-show units are listed only for a booking with no other unit, and never counted.
+- Built: the export keeps the grouping (user, 2026-12-08). `ReservationDirectory::all()` reads the same rows as the list, in the same order, with no pages, and the browser sends `group_by` when it differs from the open view.
+    - PDF: one table per group under a bold heading with the same text as the screen ("Breakfast · 12 rooms · 20 adults · 4 children"). Not grouped, one plain table as before.
+    - CSV and Excel: a **Group** column first, with the group's name only. Not grouped, no Group column.
+    - Room rows are one row per room. A booking's other rooms read "Billed to {reference}" in Balance, with the other money cells empty, so the money adds up once.
+    - Groups folded on screen are still exported. Folding only tidies the screen.
 
 ## Phase 5: group mode
 

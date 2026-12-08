@@ -28,7 +28,7 @@ import { pdf, spreadsheet } from '@/routes/reports';
  * Exports a report as PDF, CSV or Excel. The browser sends the dates, the sort and the selected row keys, never row
  * data. With no row keys the server exports every row that matches the dates. The PDF opens in a new tab through a
  * native form POST; CSV and Excel download through `postDownload`. `filter` sends a page's own filters as `filter[...]`
- * (the reservations list). With `blockedReason` the three formats are disabled and the reason shows in the menu.
+ * (the reservations list), and `params` other page values as they are (its `group_by`). With `blockedReason` the three formats are disabled and the reason shows in the menu.
  * `children` adds items after a separator, such as a link to a matching report.
  */
 export function ReportExportMenu({
@@ -41,6 +41,7 @@ export function ReportExportMenu({
     spreadsheetUrl,
     label = 'Export',
     filter = {},
+    params = {},
     blockedReason,
     children,
 }: {
@@ -58,6 +59,8 @@ export function ReportExportMenu({
     label?: string;
     /** A page's own filters, sent as `filter[name]`. */
     filter?: Record<string, string>;
+    /** Other page values, sent under their own name, such as `group_by`. */
+    params?: Record<string, string>;
     /** Why the page cannot export now, for example "Pick dates to export." The formats are disabled. */
     blockedReason?: string;
     /** Extra items after a separator. */
@@ -73,6 +76,7 @@ export function ReportExportMenu({
             format,
             ...dates,
             ...(Object.keys(filter).length > 0 ? { filter } : {}),
+            ...params,
             sort,
             ...(rowKeys.length > 0 ? { rowKeys } : {}),
         })
@@ -163,6 +167,9 @@ export function ReportExportMenu({
                         name={`filter[${name}]`}
                         value={value}
                     />
+                ))}
+                {Object.entries(params).map(([name, value]) => (
+                    <input key={name} type="hidden" name={name} value={value} />
                 ))}
                 <input type="hidden" name="sort" value={sort} />
                 {rowKeys.map((key) => (

@@ -213,24 +213,23 @@ class ReservationDirectory
      */
     public function groupHeadings(Property $property, ReservationListFiltersData $filters, LengthAwarePaginator $page): array
     {
-        if ($filters->groupBy === ReservationGrouping::None || $page->isEmpty()) {
-            return [];
-        }
-
-        $query = $this->base($property);
-        $this->apply($query, $property, $filters);
-        $this->joinRooms($query, $property, $filters);
-
-        return $this->groups->headings(
-            $filters->groupBy,
-            $this->groups->totals($query, $filters),
-            $page->getCollection(),
-            ($page->currentPage() - 1) * $page->perPage(),
-        );
+        return $this->headingsFor($property, $filters, $page->getCollection(), ($page->currentPage() - 1) * $page->perPage());
     }
 
     /**
-     * Every reservation of the filters, in their sort, for the Reservations report. Same query as the list page.
+     * The headings of every row of the Reservations report, or none when the list is not grouped. One query for the counts.
+     *
+     * @param  Collection<int, Reservation>  $rows  From `all()` with the same filters.
+     * @return list<ReservationGroupData>
+     */
+    public function allGroupHeadings(Property $property, ReservationListFiltersData $filters, Collection $rows): array
+    {
+        return $this->headingsFor($property, $filters, $rows, 0);
+    }
+
+    /**
+     * Every row of the filters, for the Reservations report: the same rows as the list page, in the same order, with no
+     * pages. Grouped by a room field, one row per room, like `paginate()`.
      *
      * @return EloquentCollection<int, Reservation>
      */
@@ -239,11 +238,39 @@ class ReservationDirectory
         $descending = str_starts_with($filters->sort, '-');
         $name = ltrim($filters->sort, '-');
         $column = self::SORTS[$name] ?? self::SORTS['arrival'];
+        $query = $this->query($property, $filters);
+        $listsRooms = $filters->groupBy->listsRooms();
 
-        return $this->query($property, $filters)
+        if ($listsRooms) {
+            $this->joinRooms($query, $property, $filters);
+            $this->roomRows->select($query);
+        }
+
+        $this->groups->order($query, $filters);
+
+        return $query
             ->orderByRaw($column.($descending ? ' desc' : ' asc'))
             ->orderBy('reservations.id')
+            ->when($listsRooms, fn (Builder $rows) => $rows->orderBy('room_unit.id'))
             ->get();
+    }
+
+    /**
+     * @param  Collection<int, Reservation>  $rows  Sorted by `groups->order()`.
+     * @param  int  $offset  How many rows come before `$rows`.
+     * @return list<ReservationGroupData>
+     */
+    private function headingsFor(Property $property, ReservationListFiltersData $filters, Collection $rows, int $offset): array
+    {
+        if ($filters->groupBy === ReservationGrouping::None || $rows->isEmpty()) {
+            return [];
+        }
+
+        $query = $this->base($property);
+        $this->apply($query, $property, $filters);
+        $this->joinRooms($query, $property, $filters);
+
+        return $this->groups->headings($filters->groupBy, $this->groups->totals($query, $filters), $rows, $offset);
     }
 
     /**
