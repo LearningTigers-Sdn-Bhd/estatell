@@ -158,18 +158,18 @@ Every group page with a table has one **Export** button with **Export PDF** and 
 
 ## Code
 
-| Part                                                                              | Role                                                                                   |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `GroupProperties`                                                                 | The groups a user may open, a group's properties for them, their permissions at each   |
-| `EnsureGroupAccess`                                                               | Lets in two or more Live properties; a support session only where it may view them all |
-| `GroupNavigation`                                                                 | The group rail                                                                         |
-| `GroupDashboard`, `GroupDashboardController`, `group/dashboard`                   | The dashboard                                                                          |
-| `GroupForecast`, `GroupForecastController`, `group/forecast`                      | The forecast and its CSV                                                               |
-| `GroupReservations`, `GroupReservationsController`, `group/reservations`          | Every property's bookings in one list                                                  |
-| `GroupPropertyReports`, `GroupPropertyReportController`, `group/property-reports` | A property report for every property, by category                                      |
-| `GroupTableExport`, `pdf/group-table.blade.php`, `GroupExportMenu`                | The CSV and landscape PDF of every group table                                         |
-| `components/pms/group/*`                                                          | The dashboard's headline cards and charts, and the Export menu                         |
-| `app-navbar.tsx`                                                                  | The group entries and identity                                                         |
+| Part                                                                                                  | Role                                                                                   |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `GroupProperties`                                                                                     | The groups a user may open, a group's properties for them, their permissions at each   |
+| `EnsureGroupAccess`                                                                                   | Lets in two or more Live properties; a support session only where it may view them all |
+| `GroupNavigation`                                                                                     | The group rail                                                                         |
+| `GroupDashboard`, `GroupDashboardController`, `group/dashboard`                                       | The dashboard                                                                          |
+| `GroupForecast`, `GroupForecastController`, `group/forecast`                                          | The forecast and its CSV                                                               |
+| `GroupReservationList`, `GroupReservationExport`, `GroupReservationsController`, `group/reservations` | Every property's bookings in one list, and its export                                  |
+| `GroupPropertyReports`, `GroupPropertyReportController`, `group/property-reports`                     | A property report for every property, by category                                      |
+| `GroupTableExport`, `pdf/group-table.blade.php`, `GroupExportMenu`                                    | The CSV and landscape PDF of every group table                                         |
+| `components/pms/group/*`                                                                              | The dashboard's headline cards and charts, and the Export menu                         |
+| `app-navbar.tsx`                                                                                      | The group entries and identity                                                         |
 
 ## Tests
 
