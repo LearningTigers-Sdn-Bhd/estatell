@@ -316,6 +316,42 @@ test('a package charged per guest takes a single supplement for the stay, and on
         ->and($perRoom->refresh()->single_supplement)->toBe('0.00');
 });
 
+test('a package charged per guest saves its solo percents and the lone-child rule; a nightly plan ignores them', function () {
+    [$owner, $property] = ratePlanOwner();
+    $package = RatePlan::factory()->for($property)->package(nights: 3)->create();
+    $nightly = RatePlan::factory()->for($property)->perGuest()->create();
+    $fields = ['single_supplement_percent' => '30', 'bed_single_supplement_percent' => '40.5', 'child_with_one_adult_pays_adult' => true];
+
+    $this->actingAs($owner)
+        ->put(route('settings.rate-plans.update', [$property->code, $package]), ['name' => $package->name, 'fixed_nights' => 3, ...$fields])
+        ->assertSessionHasNoErrors();
+    $this->put(route('settings.rate-plans.update', [$property->code, $nightly]), ['name' => $nightly->name, 'single_supplement' => '0', ...$fields])
+        ->assertSessionHasNoErrors();
+
+    expect($package->refresh()->single_supplement_percent)->toBe('30.00')
+        ->and($package->bed_single_supplement_percent)->toBe('40.50')
+        ->and($package->child_with_one_adult_pays_adult)->toBeTrue()
+        ->and($nightly->refresh()->single_supplement_percent)->toBeNull()
+        ->and($nightly->child_with_one_adult_pays_adult)->toBeFalse();
+
+    $this->put(route('settings.rate-plans.update', [$property->code, $package]), ['name' => $package->name, 'fixed_nights' => 3, 'single_supplement_percent' => null])
+        ->assertSessionHasNoErrors();
+
+    expect($package->refresh()->single_supplement_percent)->toBeNull();
+});
+
+test('a supplement percent above 500 or below 0 is refused', function (string $field, string $value) {
+    [$owner, $property] = ratePlanOwner();
+    $package = RatePlan::factory()->for($property)->package(nights: 3)->create();
+
+    $this->actingAs($owner)
+        ->put(route('settings.rate-plans.update', [$property->code, $package]), ['name' => $package->name, 'fixed_nights' => 3, $field => $value])
+        ->assertSessionHasErrors($field);
+})->with([
+    ['single_supplement_percent', '501'],
+    ['bed_single_supplement_percent', '-1'],
+]);
+
 test('details are validated and an archived plan cannot be edited', function () {
     [$owner, $property] = ratePlanOwner();
     RatePlan::factory()->for($property)->create(['name' => 'Taken']);

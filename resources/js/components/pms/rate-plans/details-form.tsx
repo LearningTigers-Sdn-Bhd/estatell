@@ -65,6 +65,46 @@ function AmountField({
     );
 }
 
+/** A percent input with the same layout as an amount: empty for none. */
+function PercentField({
+    id,
+    label,
+    description,
+    value,
+    error,
+    onChange,
+}: {
+    id: string;
+    label: string;
+    description: string;
+    value: string;
+    error?: string;
+    onChange: (value: string) => void;
+}) {
+    return (
+        <Field data-invalid={!!error}>
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <InputGroup className="sm:max-w-60">
+                <InputGroupInput
+                    id={id}
+                    type="number"
+                    min="0"
+                    max="500"
+                    step="0.01"
+                    inputMode="decimal"
+                    placeholder="None"
+                    value={value}
+                    onChange={(event) => onChange(event.target.value)}
+                    aria-invalid={!!error}
+                />
+                <InputGroupAddon align="inline-end">%</InputGroupAddon>
+            </InputGroup>
+            <FieldDescription>{description}</FieldDescription>
+            <FieldError>{error}</FieldError>
+        </Field>
+    );
+}
+
 /**
  * Name, description and the extra guest charges that fit the plan's pricing basis.
  * The pricing basis itself is fixed when the plan is created.
@@ -124,6 +164,12 @@ export function DetailsForm({
                           ? ''
                           : String(ratePlan.extraBedNightRatePlanId),
                   drop_out_pricing: ratePlan.dropOutPricing as string,
+                  single_supplement_percent:
+                      ratePlan.singleSupplementPercent ?? '',
+                  bed_single_supplement_percent:
+                      ratePlan.bedSingleSupplementPercent ?? '',
+                  child_with_one_adult_pays_adult:
+                      ratePlan.childWithOneAdultPaysAdult,
                   tour_facility_id:
                       ratePlan.tourFacilityId === null
                           ? ''
@@ -564,7 +610,7 @@ export function DetailsForm({
                         label="Single supplement"
                         description={
                             isPackage
-                                ? 'Per stay, added when one adult has the room. Not for beds.'
+                                ? 'Per stay, added when one adult has the room. Not for beds. A percent below replaces it.'
                                 : 'Per night, added when one adult stays alone and no price is set for one adult.'
                         }
                         currency={currency}
@@ -574,6 +620,61 @@ export function DetailsForm({
                             form.setData('single_supplement', value)
                         }
                     />
+                )}
+                {isPackage && ratePlan.packageUnit === 'per_guest' && (
+                    <>
+                        <PercentField
+                            id="single_supplement_percent"
+                            label="Single supplement percent"
+                            description="Per stay, a percent of the room type's adult price for that arrival, for example 30. Leave empty to use the amount above."
+                            value={String(
+                                form.data.single_supplement_percent ?? '',
+                            )}
+                            error={form.errors.single_supplement_percent}
+                            onChange={(value) =>
+                                form.setData('single_supplement_percent', value)
+                            }
+                        />
+                        <PercentField
+                            id="bed_single_supplement_percent"
+                            label="Single supplement for a dorm bed"
+                            description="Per stay, a percent of the bed price, when one guest books one bed alone. Leave empty for none."
+                            value={String(
+                                form.data.bed_single_supplement_percent ?? '',
+                            )}
+                            error={form.errors.bed_single_supplement_percent}
+                            onChange={(value) =>
+                                form.setData(
+                                    'bed_single_supplement_percent',
+                                    value,
+                                )
+                            }
+                        />
+                        <Field orientation="horizontal">
+                            <Switch
+                                id="rate-plan-child-as-adult"
+                                checked={Boolean(
+                                    form.data.child_with_one_adult_pays_adult,
+                                )}
+                                onCheckedChange={(checked) =>
+                                    form.setData(
+                                        'child_with_one_adult_pays_adult',
+                                        checked,
+                                    )
+                                }
+                            />
+                            <FieldContent>
+                                <FieldLabel htmlFor="rate-plan-child-as-adult">
+                                    A child with one adult pays as an adult
+                                </FieldLabel>
+                                <FieldDescription>
+                                    One adult with a child: the first paying
+                                    child pays the adult price, and there is no
+                                    single supplement.
+                                </FieldDescription>
+                            </FieldContent>
+                        </Field>
+                    </>
                 )}
                 <Field orientation="horizontal">
                     <Switch

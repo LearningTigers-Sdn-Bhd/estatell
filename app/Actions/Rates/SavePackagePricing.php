@@ -20,9 +20,9 @@ class SavePackagePricing
 
     /**
      * Replace a package plan's stay prices and arrival weekdays. Price rows with an `id` are updated, rows without one
-     * are added, and rows left out are removed. Each row has an optional pax range and its own child amounts by age
-     * group, which replace the row's stored ones. A plan that can start on all seven weekdays stores none, which means
-     * any day.
+     * are added, and rows left out are removed. Each row has an optional pax range, an optional room minimum
+     * (`min_guests`) and its own child amounts by age group, which replace the row's stored ones. A plan that can start
+     * on all seven weekdays stores none, which means any day.
      *
      * A package that follows another has no prices of its own, so only its arrival weekdays save.
      *
@@ -30,7 +30,7 @@ class SavePackagePricing
      * type the plan does not sell, periods that overlap for one room type and the same paying guests, or a child amount
      * for an age group of another property. A save that changes nothing is not logged.
      *
-     * @param  list<array{id: int|null, room_type_id: int|null, arrival_from: string, arrival_to: string, min_pax?: int|null, max_pax?: int|null, amount: string|int|float, child_amounts?: array<int, string>}>  $prices  Dates as `Y-m-d`; child amounts by age group id.
+     * @param  list<array{id: int|null, room_type_id: int|null, arrival_from: string, arrival_to: string, min_pax?: int|null, max_pax?: int|null, min_guests?: int|null, amount: string|int|float, child_amounts?: array<int, string>}>  $prices  Dates as `Y-m-d`; child amounts by age group id.
      * @param  list<string>  $weekdays
      */
     public function __invoke(User $actor, RatePlan $ratePlan, array $prices, array $weekdays): bool
@@ -68,6 +68,7 @@ class SavePackagePricing
                     'arrival_to' => $price['arrival_to'],
                     'min_pax' => $price['min_pax'] ?? null,
                     'max_pax' => $price['max_pax'] ?? null,
+                    'min_guests' => $price['min_guests'] ?? null,
                     'amount' => number_format((float) $price['amount'], 2, '.', ''),
                 ];
 
@@ -80,6 +81,7 @@ class SavePackagePricing
                     || $row->arrival_to->toDateString() !== $attributes['arrival_to']
                     || $row->min_pax !== $attributes['min_pax']
                     || $row->max_pax !== $attributes['max_pax']
+                    || $row->min_guests !== $attributes['min_guests']
                     || $row->amount !== $attributes['amount']
                 ) {
                     $row->update($attributes);
