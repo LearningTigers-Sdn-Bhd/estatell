@@ -16,10 +16,11 @@ use App\Services\Reports\ReportLayoutResolver;
 use App\Services\Reports\ReservationsReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
- * The rows and columns of a Group › Reservations export: the rows on screen for the dates given, up to
- * `ROW_LIMIT`, in the list's order and grouping. The columns are the property list's default fields with Property
+ * The rows and columns of a Group › Reservations export: the rows on screen for the dates given, in the list's order
+ * and grouping. An export of more than `ROW_LIMIT` rows is refused, never cut short. The columns are the property list's default fields with Property
  * first. When the properties use more than one currency, a Currency column follows Property and the money headings
  * carry no currency. Each property keeps its own dates while the view's dates are relative (the screen's scope moves
  * them). See docs/12-reservations/18-list-views.md#phase-5-group-mode.
@@ -29,17 +30,32 @@ class GroupReservationExport
     /** The most rows an export holds. */
     public const int ROW_LIMIT = 5000;
 
+    /**
+     * @param  int  $rowLimit  The most rows an export holds; `ROW_LIMIT` outside tests.
+     */
     public function __construct(
         private ReservationsReport $report,
         private ReportLayoutResolver $layouts,
+        private int $rowLimit = self::ROW_LIMIT,
     ) {}
 
     /**
+     * Reads one row more than the limit to tell a full export from a cut one.
+     *
      * @return list<ReservationRow>
+     *
+     * @throws ValidationException When the dates hold more rows than the limit, on `to`.
      */
     public function rows(GroupReservationScreen $screen, string $from, string $to): array
     {
         $byId = $screen->listed->keyBy('id');
+        $rows = $this->report->rowsFor($screen->scope, $screen->filters->withStay($from, $to), null, $this->rowLimit + 1);
+
+        if (count($rows) > $this->rowLimit) {
+            throw ValidationException::withMessages([
+                'to' => __('This export has more than :count rows. Pick fewer dates or a narrower tab.', ['count' => number_format($this->rowLimit)]),
+            ]);
+        }
 
         return array_map(
             fn (ReservationRow $row): ReservationRow => $row->inGroup(
@@ -47,7 +63,7 @@ class GroupReservationExport
                 $this->currencyOf($byId[$row->property_id]),
                 $screen->guests[$row->property_id] ?? false,
             ),
-            $this->report->rowsFor($screen->scope, $screen->filters->withStay($from, $to), null, self::ROW_LIMIT),
+            $rows,
         );
     }
 

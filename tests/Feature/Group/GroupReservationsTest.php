@@ -11,6 +11,9 @@ use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Group\GroupReservationExport;
+use App\Services\Reports\ReportLayoutResolver;
+use App\Services\Reports\ReservationsReport;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -230,6 +233,21 @@ test('the export needs dates, at most 366 days, and hides guest names the role d
 
     expect(array_slice($rows[1], 0, 3))->toBe(['Tanini Kinabatangan', $hidden->reference, ''])
         ->and(implode(',', array_merge(...$rows)))->not->toContain('Hidden Name');
+});
+
+test('an export with more rows than the limit is refused, not cut short', function () {
+    $setup = liveGroupSetup();
+    grantKinabatangan($setup, $setup['manager'], DefaultRoleEnum::Manager);
+    groupBooking($setup['sepilok'], $setup, 'sepilok', 'Ann Lee');
+    groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Ben Tan');
+    app()->bind(GroupReservationExport::class, fn () => new GroupReservationExport(app(ReservationsReport::class), app(ReportLayoutResolver::class), rowLimit: 1));
+    $groupId = $setup['sepilok']->property_group_id;
+    $dates = ['from' => '2026-10-14', 'to' => '2026-11-14'];
+
+    $this->actingAs($setup['manager'])
+        ->postJson(route('group.reservations.export.spreadsheet', $groupId), [...$dates, 'format' => 'csv'])
+        ->assertJsonValidationErrors(['to' => 'more than 1 rows']);
+    $this->post(route('group.reservations.export.pdf', $groupId), $dates)->assertSessionHasErrors('to');
 });
 
 test('a page of bookings costs the same queries however many bookings it shows', function () {

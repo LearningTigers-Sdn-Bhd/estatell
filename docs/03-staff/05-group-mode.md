@@ -123,7 +123,7 @@ A single property gets the same look-ahead in Reports › History & forecast: th
 - Built by `GroupReservationList` and `ReservationDirectory` with a `ReservationListScope`. Queries do not grow with the bookings on a page (tested).
 - **Export** (`group.reservations.export.pdf`, `group.reservations.export.spreadsheet`, POST): PDF, CSV or Excel of the rows on screen, with the list's tab, filters, sort and grouping (`GroupReservationExport`). The page and the export read the same screen (`GroupReservationList::screen()`).
     - Columns: the default fields with **Property** first. When the properties listed use more than one currency, a **Currency** column follows Property and the money headings name no currency.
-    - The browser sends the stay dates (`from`, `to`). All dates cannot export; at most 366 days and 5,000 rows. While the tab's dates are relative, each property keeps its own business date, and the PDF says so.
+    - The browser sends the stay dates (`from`, `to`). All dates cannot export; at most 366 days. An export of more than 5,000 rows is refused with a message (`GroupReservationExport` reads one row more to tell), never cut short. While the tab's dates are relative, each property keeps its own business date, and the PDF says so.
     - Grouped, the PDF prints a heading row per group and CSV and Excel have a Group column first. Where the role does not show guests, the booker is left empty.
 - **A row or card opens the [reservation panel](#reservation-panel)** (2026-11-26), not the property: the owner reads the booking without leaving the group, and the panel links into the property. The reference and the card menu link into the property.
 
