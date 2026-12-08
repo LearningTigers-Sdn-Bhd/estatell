@@ -1,4 +1,12 @@
-import { Columns3, Funnel, FunnelX, LayoutGrid, List } from 'lucide-react';
+import {
+    Columns3,
+    Funnel,
+    FunnelX,
+    LayoutGrid,
+    List,
+    RotateCcw,
+    Save,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
@@ -96,7 +104,7 @@ function StatusFilter({
  * counts the filters set in the row (`activeFilterCount`), and the open row is remembered in this browser.
  * `statusOptions` null hides Status (every rule but All). The dates have a quick list beside the calendar; Arrivals and
  * Departures views (`movementDate`) pick one day. The count and Reset compare with the open view's values (`defaults`);
- * Reset shows while the screen differs from them, and **Save to {view}** (`onSave`) while something a view can keep
+ * Reset shows while the screen differs from them, and **Save view** (`onSave`) while something a view can keep
  * does. Both stay in sight when the row is closed. Search, Status, source, remarks, stay and sort run on the server
  * through `onChange`. The Cards or List switch makes no request.
  */
@@ -117,7 +125,6 @@ export function ReservationFiltersBar({
     onReset,
     onSave,
     saving = false,
-    viewName,
     onEditFields,
     exportMenu,
 }: {
@@ -143,8 +150,6 @@ export function ReservationFiltersBar({
     onSave?: () => void;
     /** The save is running. */
     saving?: boolean;
-    /** The name of the open view, for the Save button. */
-    viewName: string;
     /** Opens the Fields sheet. Left out for staff without `settings.manage`. */
     onEditFields?: () => void;
     /** The Export menu, after Fields. */
@@ -177,20 +182,24 @@ export function ReservationFiltersBar({
                     Pick a quick date to save
                 </span>
             )}
-            <Button type="button" variant="ghost" onClick={onReset}>
+            <Button type="button" variant="outline" onClick={onReset}>
+                <RotateCcw data-icon="inline-start" />
                 Reset
             </Button>
             {onSave && differs && (
                 <Button
                     type="button"
-                    variant="outline"
                     disabled={!canSave || saving}
                     focusableWhenDisabled
                     aria-describedby={canSave ? undefined : 'save-view-hint'}
                     onClick={onSave}
                 >
-                    {saving && <Spinner data-icon="inline-start" />}
-                    Save to {viewName}
+                    {saving ? (
+                        <Spinner data-icon="inline-start" />
+                    ) : (
+                        <Save data-icon="inline-start" />
+                    )}
+                    Save view
                 </Button>
             )}
         </div>

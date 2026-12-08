@@ -441,7 +441,6 @@ export default function ReservationsIndex({
                         onReset={() => visit({ reset: true })}
                         onSave={canManageViews ? saveScreen : undefined}
                         saving={savingView}
-                        viewName={openView.name}
                         onEditFields={
                             canEditLayout
                                 ? () => setLayoutDraft(layout)
