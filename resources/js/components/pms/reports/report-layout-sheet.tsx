@@ -74,7 +74,7 @@ type Props = {
     draft: Layout;
     onDraftChange: (draft: Layout) => void;
     orientations: EnumOption[];
-    /** The date fields of the report page: `from` and `to`, or `date` for a report of one date. */
+    /** The fields the preview sends: `from` and `to`, or `date` for a report of one date, and any filters of the page. */
     dates: Record<string, string>;
     /** Called after Save or Reset worked, to close the sheet without the discard question. */
     onDone: () => void;
@@ -86,6 +86,10 @@ type Props = {
     printable?: boolean;
     /** Columns that always show: their switch stays on and cannot be turned off. They can still move. */
     lockedKeys?: string[];
+    /** The URLs to save, reset and preview, for a layout kept outside the report layouts (a saved reservations view). */
+    urls?: { update: string; reset: string; preview: string };
+    /** Replaces the text of the reset question. */
+    resetDescription?: string;
 };
 
 const PREVIEW_FORM_ID = 'report-layout-preview';
@@ -172,6 +176,12 @@ export function ReportLayoutSheet({
     footerActions,
     printable = true,
     lockedKeys = [],
+    urls = {
+        update: update.url({ report }),
+        reset: destroy.url({ report }),
+        preview: preview.url({ report }),
+    },
+    resetDescription = 'The saved orientation, column order and alignment are deleted for everyone. The report goes back to its default layout.',
 }: Props) {
     const { csrfToken } = usePage().props;
     const [processing, setProcessing] = useState(false);
@@ -232,7 +242,7 @@ export function ReportLayoutSheet({
 
     const save = () => {
         router.put(
-            update.url({ report }),
+            urls.update,
             {
                 orientation: draft.orientation,
                 columns: draft.columns.map((column) => ({
@@ -255,7 +265,7 @@ export function ReportLayoutSheet({
     };
 
     const reset = () => {
-        router.delete(destroy.url({ report }), {
+        router.delete(urls.reset, {
             preserveScroll: true,
             onStart: () => setResetting(true),
             onSuccess: () => {
@@ -492,7 +502,7 @@ export function ReportLayoutSheet({
                 <form
                     id={PREVIEW_FORM_ID}
                     method="post"
-                    action={preview.url({ report })}
+                    action={urls.preview}
                     target="_blank"
                     hidden
                 >
@@ -542,9 +552,7 @@ export function ReportLayoutSheet({
                             Reset the {reportLabel} layout?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            The saved orientation, column order and alignment
-                            are deleted for everyone. The report goes back to
-                            its default layout.
+                            {resetDescription}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

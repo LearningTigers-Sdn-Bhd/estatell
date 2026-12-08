@@ -7,10 +7,13 @@ use App\Actions\Reservations\DeleteReservationView;
 use App\Actions\Reservations\HideReservationView;
 use App\Actions\Reservations\MoveReservationView;
 use App\Actions\Reservations\ResetReservationView;
+use App\Actions\Reservations\ResetReservationViewFields;
 use App\Actions\Reservations\ShowReservationView;
 use App\Actions\Reservations\UpdateReservationView;
+use App\Actions\Reservations\UpdateReservationViewFields;
 use App\Enums\ReservationViewIcon;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Reports\UpdateReportLayoutRequest;
 use App\Http\Requests\Reservations\StoreReservationViewRequest;
 use App\Http\Requests\Reservations\UpdateReservationViewRequest;
 use App\Models\Property;
@@ -34,7 +37,8 @@ class ReservationViewController extends Controller
 
     public function store(StoreReservationViewRequest $request, Property $property, ReservationDirectory $directory, CreateReservationView $createView): RedirectResponse
     {
-        $view = $createView($property, $request->user(), $request->string('name')->toString(), ReservationViewIcon::from($request->string('icon')->toString()), $directory->filters($property, $request));
+        $from = $directory->openView($property, $request);
+        $view = $createView($property, $request->user(), $request->string('name')->toString(), ReservationViewIcon::from($request->string('icon')->toString()), $directory->filters($property, $request, $from), $from->load('columns'));
 
         if ($view === null) {
             return $this->refused(__('Another view already uses this name.'));
@@ -82,6 +86,24 @@ class ReservationViewController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name saved.', ['name' => $view->name])]);
 
         return $this->toView($property, $view, $filters->search);
+    }
+
+    /**
+     * Save the fields, their order and alignment, and the paper orientation of the view. On All they are the property's.
+     */
+    public function updateFields(UpdateReportLayoutRequest $request, Property $property, string $viewKey, UpdateReservationViewFields $updateFields): RedirectResponse
+    {
+        $this->findOrFail($property, $viewKey);
+        $view = $updateFields($property, $request->user(), $viewKey, $request->orientation(), $request->layoutColumns());
+
+        return $this->fieldsSaved($view, __('Fields saved.'));
+    }
+
+    public function resetFields(Request $request, Property $property, string $viewKey, ResetReservationViewFields $resetFields): RedirectResponse
+    {
+        $this->findOrFail($property, $viewKey);
+
+        return $this->fieldsSaved($resetFields($property, $request->user(), $viewKey), __('Fields reset.'));
     }
 
     public function move(Request $request, Property $property, string $viewKey, MoveReservationView $moveView): RedirectResponse
@@ -174,6 +196,17 @@ class ReservationViewController extends Controller
         $filter = [...($key === 'all' ? [] : ['tab' => $key]), ...($search === null ? [] : ['search' => $search])];
 
         return to_route('reservations.index', ['property' => $property, ...($filter === [] ? [] : ['filter' => $filter])]);
+    }
+
+    private function fieldsSaved(?ReservationView $view, string $message): RedirectResponse
+    {
+        if ($view === null) {
+            return $this->refused(__('The views changed. Reload the page and try again.'));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return back();
     }
 
     private function refused(string $message): RedirectResponse

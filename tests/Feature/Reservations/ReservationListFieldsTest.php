@@ -10,8 +10,11 @@ use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
+use App\Models\ReservationView;
+use App\Models\ReservationViewColumn;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Activitylog\Models\Activity;
 
 beforeEach(function () {
     $this->travelTo(now()->setDate(2026, 10, 10)->setTime(12, 0));
@@ -72,6 +75,86 @@ test('a saved layout is what the list shows, and front desk cannot save one', fu
 
         expect($source['visible'])->toBeFalse();
     });
+});
+
+/**
+ * @return array{orientation: string, visible: list<string>} The fields the list shows on a tab.
+ */
+function shownFields(User $user, Property $property, string $tab): array
+{
+    $layout = [];
+    test()->actingAs($user)->get(route('reservations.index', ['property' => $property->code, 'filter' => ['tab' => $tab]]))
+        ->assertInertia(function (Assert $page) use (&$layout): void {
+            $layout = $page->toArray()['props']['layout'];
+        });
+
+    return ['orientation' => $layout['orientation'], 'visible' => collect($layout['columns'])->where('visible', true)->pluck('key')->values()->all()];
+}
+
+function fieldsUrl(Property $property, string $key): string
+{
+    return route('reservations.views.fields.update', ['property' => $property->code, 'viewKey' => $key]);
+}
+
+test('a view keeps its own fields, and the others follow the property fields of All', function () {
+    [$owner, $property] = fieldsUser();
+
+    $this->actingAs($owner)->put(fieldsUrl($property, 'diet'), [...fieldsPayload(['total', 'paid']), 'orientation' => 'landscape'])->assertSessionHasNoErrors();
+    $this->actingAs($owner)->put(fieldsUrl($property, 'all'), fieldsPayload(['source']))->assertSessionHasNoErrors();
+
+    $diet = shownFields($owner, $property, 'diet');
+    $arrivals = shownFields($owner, $property, 'arrivals');
+
+    expect($diet['orientation'])->toBe('landscape')
+        ->and($diet['visible'])->toContain('source')->not->toContain('total')
+        ->and($arrivals)->toBe(shownFields($owner, $property, 'all'))
+        ->and($arrivals['visible'])->toContain('total')->not->toContain('source')
+        ->and(ReservationView::query()->pluck('builtin_key')->map->value->all())->toBe(['diet'])
+        ->and(Activity::query()->where('event', 'reservation_view.fields_updated')->count())->toBe(1);
+});
+
+test('resetting the fields of a view makes it follow the property again', function () {
+    [$owner, $property] = fieldsUser();
+    $this->actingAs($owner)->put(fieldsUrl($property, 'all'), fieldsPayload(['source']));
+    $this->actingAs($owner)->put(fieldsUrl($property, 'diet'), fieldsPayload(['total']));
+
+    $this->actingAs($owner)->delete(fieldsUrl($property, 'diet'))->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Fields reset.']);
+
+    expect(shownFields($owner, $property, 'diet'))->toBe(shownFields($owner, $property, 'all'))
+        ->and(ReservationViewColumn::query()->count())->toBe(0);
+
+    $this->actingAs($owner)->delete(fieldsUrl($property, 'all'));
+
+    expect(shownFields($owner, $property, 'diet')['visible'])->toContain('source');
+});
+
+test('a new view copies the own fields of the view it starts from', function () {
+    [$owner, $property] = fieldsUser();
+    $this->actingAs($owner)->put(fieldsUrl($property, 'diet'), [...fieldsPayload(['total']), 'orientation' => 'landscape']);
+
+    foreach (['Kitchen' => 'diet', 'Plain' => 'arrivals'] as $name => $tab) {
+        $this->actingAs($owner)->post(route('reservations.views.store', $property->code), ['name' => $name, 'icon' => 'star', 'filter' => ['tab' => $tab]])->assertSessionHasNoErrors();
+    }
+
+    $kitchen = ReservationView::query()->where('name', 'Kitchen')->sole();
+    $plain = ReservationView::query()->where('name', 'Plain')->sole();
+
+    expect(shownFields($owner, $property, (string) $kitchen->id))->toBe(shownFields($owner, $property, 'diet'))
+        ->and($plain->orientation)->toBeNull()
+        ->and($plain->columns()->count())->toBe(0);
+});
+
+test('view fields need settings.manage, a view of the property and the columns of the list', function () {
+    [$owner, $property] = fieldsUser();
+    $viewer = User::factory()->for($property)->withPermissions(['reservations.view'])->create();
+    $other = ReservationView::factory()->create();
+
+    $this->actingAs($viewer)->put(fieldsUrl($property, 'diet'), fieldsPayload([]))->assertForbidden();
+    $this->actingAs($viewer)->post(route('reservations.export.preview', $property->code), fieldsPayload([]))->assertForbidden();
+    $this->actingAs($owner)->put(fieldsUrl($property, (string) $other->id), fieldsPayload([]))->assertNotFound();
+    $this->actingAs($owner)->put(fieldsUrl($property, 'diet'), ['orientation' => 'portrait', 'columns' => [['key' => 'nonsense', 'visible' => true]]])->assertSessionHasErrors('columns');
+
+    expect(ReservationView::query()->where('property_id', $property->id)->count())->toBe(0);
 });
 
 test('each list item carries the fields the property can show', function () {

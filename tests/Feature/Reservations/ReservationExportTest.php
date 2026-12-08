@@ -3,6 +3,7 @@
 require_once __DIR__.'/../Support/ReportSetup.php';
 
 use App\Enums\DefaultRoleEnum;
+use App\Enums\ReportKey;
 use App\Models\BookingSource;
 use App\Models\Property;
 use App\Models\Reservation;
@@ -57,6 +58,21 @@ test('front desk exports the list with its filters and sort, without reports.vie
 
     expect($rows[0][0])->toBe('Reference')
         ->and(array_column(array_slice($rows, 1), 0))->toBe([$late->reference, $early->reference]);
+});
+
+test('the export has the fields of the open view', function () {
+    [$owner, $property] = reportSetup();
+    $columns = array_map(fn ($column): array => ['key' => $column->key, 'visible' => in_array($column->key, ['reference', 'meal_plan'], true)], ReportKey::Reservations->columnsFor($property));
+    $this->actingAs($owner)->put(route('reservations.views.fields.update', ['property' => $property->code, 'viewKey' => 'in_house']), ['orientation' => 'portrait', 'columns' => $columns])->assertSessionHasNoErrors();
+
+    $header = fn (array $filter): array => exportCsv($this->actingAs($owner)->post("/p/{$property->code}/reservations/export/spreadsheet", ['format' => 'csv', 'from' => '2026-10-10', 'to' => '2026-10-31', 'filter' => $filter])->assertOk()->streamedContent())[0];
+
+    expect($header(['tab' => 'in_house']))->toHaveCount(2)
+        ->and(count($header([])))->toBeGreaterThan(2);
+
+    $preview = $this->actingAs($owner)->post(route('reservations.export.preview', $property->code), ['from' => '2026-10-10', 'to' => '2026-10-31', 'filter' => ['tab' => 'in_house'], 'sort' => '-total', 'orientation' => 'landscape', 'columns' => $columns])->assertOk();
+
+    expect($preview->headers->get('Content-Type'))->toContain('application/pdf');
 });
 
 test('the pdf opens for reservations.view', function () {

@@ -35,7 +35,6 @@ use App\Enums\PaymentProofStatus;
 use App\Enums\PermissionEnum;
 use App\Enums\PosQrSessionKind;
 use App\Enums\RemarkKind;
-use App\Enums\ReportKey;
 use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewIcon;
 use App\Enums\SellUnit;
@@ -91,7 +90,6 @@ use App\Services\Pos\PosReceiptClaimQr;
 use App\Services\Property\MigrationWindow;
 use App\Services\Registration\RegistrationCardGuests;
 use App\Services\Registration\RegistrationCardPageBuilder;
-use App\Services\Reports\ReportLayoutResolver;
 use App\Services\Reservations\AgentBill;
 use App\Services\Reservations\BookingSourceOptions;
 use App\Services\Reservations\BookingSummary;
@@ -105,6 +103,7 @@ use App\Services\Reservations\ReservationGuestRows;
 use App\Services\Reservations\ReservationOverview;
 use App\Services\Reservations\ReservationRoomBox;
 use App\Services\Reservations\ReservationUnitRows;
+use App\Services\Reservations\ReservationViewFields;
 use App\Services\Reservations\ReservationViews;
 use App\Services\Reservations\SalesPeople;
 use App\Services\Reservations\UnitActionMenu;
@@ -124,7 +123,7 @@ class ReservationController extends Controller
     /**
      * List the property's reservations: the saved views as tabs, then search, filters and sorting in the URL.
      */
-    public function index(Request $request, Property $property, ReservationDirectory $directory, ReservationViews $viewList, ReservationRoomBox $roomBox, ReservationBoatSummary $boatSummary, BookingSourceOptions $sourceOptions, ReservationPackageTags $packageTags, ReportLayoutResolver $layoutResolver): Response
+    public function index(Request $request, Property $property, ReservationDirectory $directory, ReservationViews $viewList, ReservationRoomBox $roomBox, ReservationBoatSummary $boatSummary, BookingSourceOptions $sourceOptions, ReservationPackageTags $packageTags, ReservationViewFields $viewFields): Response
     {
         $views = $viewList->all($property);
         $open = $viewList->open($views, $request);
@@ -184,8 +183,8 @@ class ReservationController extends Controller
             'canManage' => $request->user()->can(PermissionEnum::ReservationsManage->value),
             'canImport' => $request->user()->can(PermissionEnum::ReservationsManage->value) && $request->user()->can(PermissionEnum::FolioManual->value),
             'hasPackageItineraries' => RatePlanPackageLeg::query()->where('property_id', $property->id)->exists(),
-            'layout' => $layoutResolver->resolve($property, ReportKey::Reservations),
-            'canEditLayout' => $request->user()->can(PermissionEnum::SettingsManage->value) && $request->user()->can(PermissionEnum::ReportsView->value),
+            'layout' => $viewFields->layout($property, $open),
+            'canEditLayout' => $request->user()->can(PermissionEnum::SettingsManage->value),
             'canViewReports' => $request->user()->can(PermissionEnum::ReportsView->value),
             'orientationOptions' => PageOrientation::options(),
         ]);

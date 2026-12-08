@@ -49,9 +49,14 @@ import { guestList } from '@/routes/reports';
 import { index } from '@/routes/reservations';
 import {
     pdf as exportPdf,
+    preview as exportPreview,
     spreadsheet as exportSpreadsheet,
 } from '@/routes/reservations/export';
 import { screen as saveView } from '@/routes/reservations/views';
+import {
+    reset as resetFields,
+    update as updateFields,
+} from '@/routes/reservations/views/fields';
 
 type Item = App.Data.Reservations.ReservationListItemData;
 
@@ -85,9 +90,9 @@ type Props = {
     canImport: boolean;
     /** Whether a package of the property has an itinerary, so the New menu offers Package booking. */
     hasPackageItineraries: boolean;
-    /** The property's fields: List view shows the visible ones in order; cards follow the card fields. */
+    /** The fields of the open view, its own or the property's: List view shows the visible ones in order; cards follow the card fields. */
     layout: App.Data.Reports.ReportLayoutData;
-    /** `settings.manage` and `reports.view`: the View menu offers Fields…. */
+    /** `settings.manage`: the View menu offers Fields…. */
     canEditLayout: boolean;
     /** `reports.view`: the Export menu links to the matching Guest list report. */
     canViewReports: boolean;
@@ -165,6 +170,8 @@ export default function ReservationsIndex({
         name: ViewOverlay | null;
         view: Props['openView'];
     }>({ name: null, view: openView });
+    /** The All view: its fields are the property's. */
+    const isAllView = openView.key === 'all';
     const [savingView, setSavingView] = useState(false);
     const shownLayout = layoutDraft ?? layout;
     const fields = useMemo(
@@ -533,19 +540,44 @@ export default function ReservationsIndex({
                         }
                     }}
                     report="reservations"
-                    reportLabel="Reservations"
+                    reportLabel={openView.name}
                     saved={layout}
                     draft={layoutDraft}
                     onDraftChange={setLayoutDraft}
                     orientations={orientationOptions}
-                    dates={exportDates ?? {}}
-                    onDone={() => setLayoutDraft(null)}
-                    lockedKeys={LOCKED_FIELDS}
-                    description={
-                        view === 'list'
-                            ? 'Choose the fields, in the order List view shows them, and how each aligns. Reference always shows. The list behind this panel shows your changes.'
-                            : 'Cards show only Source, Rooms, Balance, Company, Meal plan and the remarks. The order and the other fields are for List view. The cards behind this panel show your changes.'
+                    dates={{
+                        ...exportDates,
+                        ...Object.fromEntries(
+                            Object.entries(exportFilter).map(
+                                ([name, value]) => [`filter[${name}]`, value],
+                            ),
+                        ),
+                        sort,
+                    }}
+                    urls={{
+                        update: updateFields.url({ viewKey: openView.key }),
+                        reset: resetFields.url({ viewKey: openView.key }),
+                        preview: exportPreview.url(),
+                    }}
+                    resetDescription={
+                        isAllView
+                            ? "The property's fields go back to the default for everyone. Tabs with their own fields keep them."
+                            : `${openView.name} follows the property's fields again, for everyone.`
                     }
+                    onDone={() => {
+                        router.flushAll();
+                        setLayoutDraft(null);
+                    }}
+                    lockedKeys={LOCKED_FIELDS}
+                    description={`${
+                        isAllView
+                            ? "These are the property's fields. Tabs without their own fields follow them."
+                            : `These fields are for ${openView.name} only, on screen and in exports.`
+                    } ${
+                        view === 'list'
+                            ? 'Reference always shows.'
+                            : 'Cards show only Source, Rooms, Balance, Company, Meal plan and the remarks. The order and the other fields are for List view.'
+                    }`}
                 />
             )}
         </>

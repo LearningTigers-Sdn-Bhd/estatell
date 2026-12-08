@@ -69,12 +69,15 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
         Route::get('/', [ReservationController::class, 'index'])->name('index');
         Route::post('export/pdf', [ReservationExportController::class, 'pdf'])->name('export.pdf');
         Route::post('export/spreadsheet', [ReservationExportController::class, 'spreadsheet'])->name('export.spreadsheet');
+        Route::post('export/preview', [ReservationExportController::class, 'preview'])->middleware('can:'.PermissionEnum::SettingsManage->value)->name('export.preview');
 
         Route::prefix('views')->name('views.')->middleware('can:'.PermissionEnum::SettingsManage->value)->controller(ReservationViewController::class)->group(function () {
             Route::post('/', 'store')->name('store');
             Route::prefix('{viewKey}')->where(['viewKey' => '[a-z_]+|[0-9]+'])->group(function () {
                 Route::put('/', 'update')->name('update');
                 Route::put('screen', 'saveScreen')->name('screen');
+                Route::put('fields', 'updateFields')->name('fields.update');
+                Route::delete('fields', 'resetFields')->name('fields.reset');
                 Route::post('move', 'move')->name('move');
                 Route::post('hide', 'hide')->name('hide');
                 Route::post('show', 'show')->name('show');

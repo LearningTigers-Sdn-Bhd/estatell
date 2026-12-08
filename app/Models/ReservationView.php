@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\BuiltinReservationView;
+use App\Enums\PageOrientation;
 use App\Enums\RemarkKind;
 use App\Enums\ReservationViewIcon;
 use App\Enums\ReservationViewRule;
@@ -33,10 +34,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property RemarkKind|null $remark_kind
  * @property bool $shows_everyone Everyone instead of To do, for the Arrivals and Departures rules.
  * @property string $sort A list sort name, with a leading `-` for descending.
+ * @property PageOrientation|null $orientation The paper orientation of the view's own fields. Null means it has none and follows the property's.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['builtin_key', 'name', 'icon', 'position', 'is_hidden', 'rule', 'date_offset_days', 'date_span_days', 'booking_source_id', 'remark_kind', 'shows_everyone', 'sort'])]
+#[Fillable(['builtin_key', 'name', 'icon', 'position', 'is_hidden', 'rule', 'date_offset_days', 'date_span_days', 'booking_source_id', 'remark_kind', 'shows_everyone', 'sort', 'orientation'])]
 class ReservationView extends Model
 {
     /** @use HasFactory<ReservationViewFactory> */
@@ -57,6 +59,7 @@ class ReservationView extends Model
             'date_span_days' => 'integer',
             'remark_kind' => RemarkKind::class,
             'shows_everyone' => 'boolean',
+            'orientation' => PageOrientation::class,
         ];
     }
 
@@ -84,5 +87,15 @@ class ReservationView extends Model
     public function statuses(): HasMany
     {
         return $this->hasMany(ReservationViewStatus::class);
+    }
+
+    /**
+     * The view's own fields in order. None means it follows the property's.
+     *
+     * @return HasMany<ReservationViewColumn, $this>
+     */
+    public function columns(): HasMany
+    {
+        return $this->hasMany(ReservationViewColumn::class)->orderBy('position');
     }
 }

@@ -7,6 +7,7 @@ use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewIcon;
 use App\Models\Property;
 use App\Models\ReservationView;
+use App\Models\ReservationViewColumn;
 use App\Models\User;
 use App\Services\Reservations\ReservationViews;
 use App\Services\Reservations\ReservationViewScreen;
@@ -23,13 +24,14 @@ class CreateReservationView
 
     /**
      * Save the screen as a custom view after the others: the rule of the open view, with the filters, dates and sort
-     * on screen (`ReservationViewScreen`). The caller checks that the screen can be saved.
+     * on screen (`ReservationViewScreen`). The caller checks that the screen can be saved. `$from` is the view it starts
+     * from: its own fields are copied, and without any the new view follows the property's too.
      *
      * Returns null when the name is taken ignoring case. Nothing is written or logged then.
      */
-    public function __invoke(Property $property, User $actor, string $name, ReservationViewIcon $icon, ReservationListFiltersData $filters): ?ReservationView
+    public function __invoke(Property $property, User $actor, string $name, ReservationViewIcon $icon, ReservationListFiltersData $filters, ReservationView $from): ?ReservationView
     {
-        return DB::transaction(function () use ($property, $actor, $name, $icon, $filters): ?ReservationView {
+        return DB::transaction(function () use ($property, $actor, $name, $icon, $filters, $from): ?ReservationView {
             Property::query()->lockForUpdate()->findOrFail($property->id);
             $name = trim($name);
 
@@ -44,11 +46,13 @@ class CreateReservationView
                 'icon' => $icon,
                 'position' => max([-1, ...array_map(fn (ReservationView $view): int => $view->position, $this->views->all($property))]) + 1,
                 'is_hidden' => false,
+                'orientation' => $from->orientation,
             ]);
             $view->property_id = $property->id;
             ($this->saveView)($view);
 
             $view->statuses()->createMany(array_map(fn (ReservationStatus $status): array => ['status' => $status], $values['statuses']));
+            $view->columns()->createMany($from->columns->map(fn (ReservationViewColumn $column): array => $column->only(['column_key', 'position', 'is_visible', 'align']))->all());
 
             activity()
                 ->performedOn($view)
