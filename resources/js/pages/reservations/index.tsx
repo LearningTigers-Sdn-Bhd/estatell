@@ -1,7 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { CalendarDays, ExternalLink, LogIn, LogOut, Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { DateText } from '@/components/pms/date-text';
+import { DateText, formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
@@ -284,6 +284,10 @@ export default function ReservationsIndex({
         visit({
             filters: { stay: { mode: 'all', from: null, to: null } },
         });
+    const movementDay =
+        movementDate === null || (openView.dateOffsetDays ?? 0) === 0
+            ? 'today'
+            : `on ${formatDate(movementDate)}`;
     const empty =
         movementDate !== null ? (
             filters.movement === 'all' ? (
@@ -291,8 +295,8 @@ export default function ReservationsIndex({
                     icon={openView.rule === 'departures' ? LogOut : LogIn}
                     title={
                         openView.rule === 'departures'
-                            ? 'No departures today'
-                            : 'No arrivals today'
+                            ? `No departures ${movementDay}`
+                            : `No arrivals ${movementDay}`
                     }
                 />
             ) : (
@@ -300,8 +304,8 @@ export default function ReservationsIndex({
                     icon={openView.rule === 'departures' ? LogOut : LogIn}
                     title={
                         openView.rule === 'departures'
-                            ? 'No departures left today'
-                            : 'No arrivals left today'
+                            ? `No departures left ${movementDay}`
+                            : `No arrivals left ${movementDay}`
                     }
                     description="Guests leave To do once they are checked in or out. Everyone shows them all."
                 />
@@ -338,7 +342,8 @@ export default function ReservationsIndex({
         openView.rule === 'all' &&
         (filters.statuses.includes('completed') ||
             filters.statuses.includes('cancelled')) &&
-        filters.stay.mode === 'default';
+        filters.stay.mode === 'default' &&
+        filters.stay.from !== null;
     const cards = (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {reservations.data.map((reservation) => (

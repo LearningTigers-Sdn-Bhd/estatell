@@ -64,7 +64,8 @@ class ReservationViews
 
     /**
      * The open view of the request, from `filter[tab]`: a built-in key or a custom view id of the property. An old tab
-     * link (`filter[status]=arrivals`, `departures`, `in_house` or `dietary`) opens its built-in view. Anything else opens All.
+     * link (`filter[status]=arrivals`, `departures`, `in_house` or `dietary`) opens its built-in view. Anything else opens
+     * All, or the first tab while All is hidden.
      *
      * @param  list<ReservationView>  $views
      */
@@ -82,12 +83,12 @@ class ReservationViews
         }
 
         foreach ($views as $view) {
-            if ($view->builtin_key === BuiltinReservationView::All) {
+            if ($view->builtin_key === BuiltinReservationView::All && ! $view->is_hidden) {
                 return $view;
             }
         }
 
-        return $views[0];
+        return $this->visible($views)[0] ?? $views[0];
     }
 
     /**

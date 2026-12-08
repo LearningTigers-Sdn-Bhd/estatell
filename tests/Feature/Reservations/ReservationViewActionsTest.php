@@ -277,3 +277,33 @@ test('changing a tab that is not open keeps the page', function () {
     $this->from($page)->post(viewUrl($this->property, 'hide', ['viewKey' => 'diet']), ['open' => 'diet'])
         ->assertRedirect(route('reservations.index', ['property' => $this->property->code]));
 });
+
+test('the list opens the first visible tab while All is hidden', function () {
+    $index = route('reservations.index', ['property' => $this->property->code]);
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'hide', ['viewKey' => 'all']))->assertRedirect($index);
+
+    $this->actingAs($this->owner)->get($index)->assertInertia(fn (Assert $page) => $page->where('openView.key', 'arrivals')->where('filters.tab', 'arrivals'));
+});
+
+test('a screen with only an end date cannot be saved, except on a movement view, which has its own date', function () {
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), ['name' => 'Until', 'icon' => 'star', 'filter' => ['stay' => '_2026-10-20']])
+        ->assertSessionHasErrors('start_from');
+
+    expect(ReservationView::query()->count())->toBe(0);
+
+    $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), ['name' => 'In', 'icon' => 'star', 'filter' => ['tab' => 'arrivals', 'stay' => '_2026-10-20']])
+        ->assertSessionHasNoErrors();
+
+    expect(ReservationView::query()->sole()->date_offset_days)->toBe(0);
+});
+
+test('a new view takes only a source of the property', function () {
+    $other = BookingSource::factory()->create();
+
+    foreach ([$other->id, 999999999] as $source) {
+        $this->actingAs($this->owner)->post(viewUrl($this->property, 'store'), ['name' => 'Source', 'icon' => 'star', 'filter' => ['source' => (string) $source]])
+            ->assertSessionHasErrors('start_from');
+    }
+
+    expect(ReservationView::query()->count())->toBe(0);
+});

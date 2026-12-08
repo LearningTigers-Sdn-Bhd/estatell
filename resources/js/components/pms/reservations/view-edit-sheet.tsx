@@ -93,9 +93,10 @@ function ViewEditForm({
                     : Number(data.booking_source_id),
             remark_kind: data.remark_kind === '' ? null : data.remark_kind,
             shows_everyone: isMovement && data.shows_everyone,
-            date_offset_days: data.all_dates
-                ? null
-                : (days(data.date_offset_days) ?? 0),
+            date_offset_days:
+                data.all_dates && !isMovement
+                    ? null
+                    : (days(data.date_offset_days) ?? 0),
             date_span_days:
                 data.all_dates || isMovement ? null : days(data.date_span_days),
             sort: data.sort,

@@ -112,7 +112,7 @@ function ViewNameForm({
                 <FieldError>{form.errors.name}</FieldError>
             </Field>
             {!view && (
-                <Field>
+                <Field data-invalid={!!form.errors.start_from}>
                     <FieldLabel htmlFor="view-start-from">
                         Start from
                     </FieldLabel>
@@ -141,6 +141,7 @@ function ViewNameForm({
                             ? 'Copies the filters, dates and sort you see now. Dates count from the business date.'
                             : 'Copies the filters, dates and sort saved in that view.'}
                     </FieldDescription>
+                    <FieldError>{form.errors.start_from}</FieldError>
                 </Field>
             )}
             <ViewIconField
