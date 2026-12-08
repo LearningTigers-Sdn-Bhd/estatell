@@ -68,7 +68,7 @@ test('the page opens on the business date with the departure columns and sort', 
         ->where('to', '2026-10-10')
         ->where('maxRangeDays', 31)
         ->where('sort', 'departure')
-        ->has('layout.columns', 17)
+        ->has('layout.columns', 18)
         ->where('rows.meta.total', 1)
         ->where('rows.data.0.departure', '2026-10-10')
         ->where('rows.data.0.nights', 2));

@@ -1,6 +1,19 @@
 import type { ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
-import { Baby, BedDouble, Ellipsis, Ship, User, Utensils } from 'lucide-react';
+import {
+    Baby,
+    Building2,
+    BedDouble,
+    Ellipsis,
+    Package,
+    Ship,
+    SprayCan,
+    User,
+    Utensils,
+    UtensilsCrossed,
+    Wallet,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
 import { DateText } from '@/components/pms/date-text';
 import { MoneyText } from '@/components/pms/money-text';
@@ -20,8 +33,6 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { show as showGuest } from '@/routes/guests';
-import { show } from '@/routes/reservations';
 import {
     ReservationMarkers,
     ReservationPackageLine,
@@ -29,6 +40,7 @@ import {
     reservationSubtitle,
 } from './reservation-parts';
 import { RoomBox } from './room-box';
+import { bookerUrl, reservationUrl } from './reservation-url';
 
 type Item = App.Data.Reservations.ReservationListItemData;
 
@@ -36,9 +48,59 @@ type Item = App.Data.Reservations.ReservationListItemData;
  * One reservation as a card: room box, title with markers, the reference and booking date, stay strip, status and
  * occupancy, what was booked (room types, the package, the channel reference) as one-line rows, the dietary remark when
  * there is one, and the money strip (Room total, Paid, Balance).
- * The title is a stretched link that opens the reservation.
+ * The title is a stretched link that opens the reservation, or with `onOpen` a stretched button (group mode opens its
+ * side panel). A group-mode card names its property before the booking date. `fields` holds the visible layout fields: the room box, the
+ * source badge, the Balance cell, the company (a line under the stay strip), the meal plan and each remark follow them. The Dietary line shows on
+ * the Diet tab (`withDietary`) even when hidden. In a list with one card per room, the booking's money shows on one card and the
+ * others say where it is (`billedTo`).
  */
-export function ReservationCard({ reservation }: { reservation: Item }) {
+export function ReservationCard({
+    reservation,
+    fields,
+    withDietary = false,
+    onOpen,
+}: {
+    reservation: Item;
+    fields: ReadonlySet<string>;
+    withDietary?: boolean;
+    onOpen?: () => void;
+}) {
+    const remarks: {
+        key: string;
+        label: string;
+        icon: LucideIcon;
+        text: string | null;
+    }[] = [
+        {
+            key: 'meal_plan',
+            label: 'Meal plan',
+            icon: UtensilsCrossed,
+            text: reservation.mealPlan,
+        },
+        {
+            key: 'housekeeping_remarks',
+            label: 'Housekeeping remarks',
+            icon: SprayCan,
+            text: reservation.housekeepingRemarks,
+        },
+        {
+            key: 'package_remarks',
+            label: 'Package remarks',
+            icon: Package,
+            text: reservation.packageRemarks,
+        },
+        {
+            key: 'payment_remarks',
+            label: 'Payment remarks',
+            icon: Wallet,
+            text: reservation.paymentRemarks,
+        },
+    ];
+    const showsDietary =
+        reservation.dietary !== null &&
+        (withDietary || fields.has('dietary_remarks'));
+    const showsBalance = fields.has('balance');
+
     return (
         <Card
             size="sm"
@@ -50,19 +112,31 @@ export function ReservationCard({ reservation }: { reservation: Item }) {
             )}
         >
             <CardHeader className="flex flex-row items-start gap-3">
-                <RoomBox
-                    box={reservation.roomBox}
-                    href={show.url({ reservation: reservation.id })}
-                />
+                {fields.has('rooms') && (
+                    <RoomBox
+                        box={reservation.roomBox}
+                        href={reservationUrl(reservation)}
+                    />
+                )}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex min-w-0 items-center gap-1.5">
                         <h2 className="truncate font-heading text-base leading-snug font-medium">
-                            <Link
-                                href={show.url({ reservation: reservation.id })}
-                                className="after:absolute after:inset-0"
-                            >
-                                {reservation.title}
-                            </Link>
+                            {onOpen ? (
+                                <button
+                                    type="button"
+                                    onClick={onOpen}
+                                    className="text-left after:absolute after:inset-0"
+                                >
+                                    {reservation.title}
+                                </button>
+                            ) : (
+                                <Link
+                                    href={reservationUrl(reservation)}
+                                    className="after:absolute after:inset-0"
+                                >
+                                    {reservation.title}
+                                </Link>
+                            )}
                         </h2>
                         <ReservationMarkers reservation={reservation} />
                     </div>
@@ -70,6 +144,9 @@ export function ReservationCard({ reservation }: { reservation: Item }) {
                         {reservationSubtitle(reservation)}
                     </p>
                     <p className="text-xs text-muted-foreground">
+                        {reservation.propertyName && (
+                            <>{reservation.propertyName} · </>
+                        )}
                         Booked <DateText date={reservation.bookedOn} />
                     </p>
                 </div>
@@ -88,13 +165,7 @@ export function ReservationCard({ reservation }: { reservation: Item }) {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem
-                            render={
-                                <Link
-                                    href={show.url({
-                                        reservation: reservation.id,
-                                    })}
-                                />
-                            }
+                            render={<Link href={reservationUrl(reservation)} />}
                         >
                             Open reservation
                         </DropdownMenuItem>
@@ -102,9 +173,10 @@ export function ReservationCard({ reservation }: { reservation: Item }) {
                             <DropdownMenuItem
                                 render={
                                     <Link
-                                        href={showGuest.url({
-                                            guest: reservation.bookerId,
-                                        })}
+                                        href={bookerUrl(
+                                            reservation,
+                                            reservation.bookerId,
+                                        )}
                                     />
                                 }
                             >
@@ -153,14 +225,25 @@ export function ReservationCard({ reservation }: { reservation: Item }) {
                         )}
                     </div>
                 </dl>
+                {fields.has('company') && reservation.company !== null && (
+                    <p className="flex min-w-0 items-center gap-1.5 text-sm">
+                        <Building2
+                            aria-label="Company"
+                            className="size-4 shrink-0 text-muted-foreground"
+                        />
+                        <span className="truncate">{reservation.company}</span>
+                    </p>
+                )}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                     <StatusBadge status={reservation.status} />
-                    <BookingSourceBadge
-                        source={reservation.source}
-                        size="sm"
-                        className="relative z-10"
-                    />
-                    {reservation.isGroup && (
+                    {fields.has('source') && (
+                        <BookingSourceBadge
+                            source={reservation.source}
+                            size="sm"
+                            className="relative z-10"
+                        />
+                    )}
+                    {reservation.unitCount > 1 && (
                         <span className="tabular-nums">
                             {reservation.unitCount} units
                         </span>
@@ -198,7 +281,23 @@ export function ReservationCard({ reservation }: { reservation: Item }) {
                     <ReservationPackageLine reservation={reservation} />
                     <ExternalReference reservation={reservation} />
                 </div>
-                {reservation.dietary !== null && (
+                {remarks
+                    .filter((one) => one.text !== null && fields.has(one.key))
+                    .map((one) => (
+                        <p
+                            key={one.key}
+                            className="flex items-start gap-1.5 rounded-lg bg-muted px-2.5 py-1.5 text-sm"
+                        >
+                            <one.icon
+                                aria-label={one.label}
+                                className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                            />
+                            <span className="min-w-0 break-words">
+                                {one.text}
+                            </span>
+                        </p>
+                    ))}
+                {showsDietary && (
                     <p className="flex items-start gap-1.5 rounded-lg bg-warning/10 px-2.5 py-1.5 text-sm text-warning-text">
                         <Utensils
                             aria-label="Dietary remarks"
@@ -209,42 +308,55 @@ export function ReservationCard({ reservation }: { reservation: Item }) {
                         </span>
                     </p>
                 )}
-                <dl className="mt-auto grid grid-cols-3 divide-x rounded-lg bg-muted py-2 text-sm">
-                    <MoneyCell
-                        label={<RoomTotalLabel />}
-                        amount={reservation.total}
-                    />
-                    <MoneyCell
-                        label="Paid"
-                        amount={reservation.paid}
-                        note={
-                            Number(reservation.billedToCompany) > 0 ? (
-                                <>
-                                    +{' '}
-                                    <MoneyText
-                                        amount={reservation.billedToCompany}
-                                        currency={null}
-                                        plain
-                                    />{' '}
-                                    billed to company
-                                </>
-                            ) : undefined
-                        }
-                    />
-                    <MoneyCell
-                        label="Balance"
-                        amount={reservation.balance}
-                        owing
-                        note={
-                            reservation.depositHeld ? (
-                                <StatusBadge
-                                    status={reservation.depositHeld}
-                                    dot={false}
-                                />
-                            ) : undefined
-                        }
-                    />
-                </dl>
+                {reservation.billedTo !== null ? (
+                    <p className="mt-auto rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+                        Billed to {reservation.billedTo}
+                    </p>
+                ) : (
+                    <dl
+                        className={cn(
+                            'mt-auto grid divide-x rounded-lg bg-muted py-2 text-sm',
+                            showsBalance ? 'grid-cols-3' : 'grid-cols-2',
+                        )}
+                    >
+                        <MoneyCell
+                            label={<RoomTotalLabel />}
+                            amount={reservation.total}
+                        />
+                        <MoneyCell
+                            label="Paid"
+                            amount={reservation.paid}
+                            note={
+                                Number(reservation.billedToCompany) > 0 ? (
+                                    <>
+                                        +{' '}
+                                        <MoneyText
+                                            amount={reservation.billedToCompany}
+                                            currency={null}
+                                            plain
+                                        />{' '}
+                                        billed to company
+                                    </>
+                                ) : undefined
+                            }
+                        />
+                        {showsBalance && (
+                            <MoneyCell
+                                label="Balance"
+                                amount={reservation.balance}
+                                owing
+                                note={
+                                    reservation.depositHeld ? (
+                                        <StatusBadge
+                                            status={reservation.depositHeld}
+                                            dot={false}
+                                        />
+                                    ) : undefined
+                                }
+                            />
+                        )}
+                    </dl>
+                )}
             </CardContent>
         </Card>
     );

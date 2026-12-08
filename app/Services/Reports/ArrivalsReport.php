@@ -8,18 +8,17 @@ use App\Data\Reports\ReportTotals;
 use App\Enums\StayType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
-use App\Enums\UnitStatus;
 use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Services\Boats\BoatTimeLabel;
 use App\Services\Reservations\ReservationRoomBox;
+use App\Services\Reservations\UnitRules;
 use App\Services\Transfers\TransferLabel;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * The reservation units that arrive in the date range, by arrival date. Units that hold inventory count: Confirmed
- * (still to arrive), Checked in and Checked out. Cancelled and no-show units are left out because nobody arrives.
+ * The reservation units that arrive in the date range, by arrival date: the Arriving rule of `UnitRules`.
  */
 class ArrivalsReport implements HasTotals, Report
 {
@@ -28,6 +27,7 @@ class ArrivalsReport implements HasTotals, Report
         private ReservationRoomBox $roomBox,
         private BoatTimeLabel $boatTimes,
         private TransferLabel $transferLabel,
+        private UnitRules $unitRules,
     ) {}
 
     /**
@@ -37,10 +37,7 @@ class ArrivalsReport implements HasTotals, Report
      */
     public function query(Property $property, ReportFilters $filters): Builder
     {
-        return ReservationUnit::query()
-            ->where('property_id', $property->id)
-            ->whereBetween('arrival_date', [$filters->from, $filters->to])
-            ->whereIn('status', UnitStatus::holdingInventory())
+        return $this->unitRules->arriving($property, $filters->from, $filters->to)
             ->when($filters->boatNotSet, fn (Builder $query) => $query
                 ->where('stay_type', StayType::Overnight->value)
                 ->whereDoesntHave('boatTrips', fn (Builder $trips) => $trips->where('direction', TransportDirection::In->value)));

@@ -30,31 +30,40 @@ class ReservationRoomBox
         $boxes = [];
 
         foreach ($reservations as $reservation) {
-            $boxes[$reservation->id] = $this->box($reservation, $assigned, $autoAssignRooms);
+            $boxes[$reservation->id] = $this->box($reservation->status === ReservationStatus::Cancelled, $reservation->units, $assigned, $autoAssignRooms);
         }
 
         return $boxes;
     }
 
     /**
+     * The box of one unit, for a room row. `$assigned` is its room number or bed label. Expects `roomType` to be loaded.
+     */
+    public function forUnit(ReservationUnit $unit, ?string $assigned, bool $autoAssignRooms): ReservationRoomBoxData
+    {
+        return $this->box(false, collect([$unit]), $assigned === null ? [] : [$unit->id => $assigned], $autoAssignRooms);
+    }
+
+    /**
+     * @param  Collection<int, ReservationUnit>  $units
      * @param  array<int, string>  $assigned  Room number or bed label by unit id
      */
-    private function box(Reservation $reservation, array $assigned, bool $autoAssignRooms): ReservationRoomBoxData
+    private function box(bool $isCancelled, Collection $units, array $assigned, bool $autoAssignRooms): ReservationRoomBoxData
     {
-        $everyUnit = array_values($reservation->units
+        $everyUnit = array_values($units
             ->sortBy('id')
             ->map(fn (ReservationUnit $unit): ReservationRoomBoxUnitData => ReservationRoomBoxUnitData::fromModel($unit, $assigned[$unit->id] ?? null))
             ->values()
             ->all());
 
-        if ($reservation->status === ReservationStatus::Cancelled) {
+        if ($isCancelled) {
             return $this->iconBox(ReservationRoomBoxState::Cancelled, __('Cancelled'), $everyUnit);
         }
 
-        $live = $reservation->units->filter(fn (ReservationUnit $unit): bool => $unit->status->holdsInventory())->values();
+        $live = $units->filter(fn (ReservationUnit $unit): bool => $unit->status->holdsInventory())->values();
 
         if ($live->isEmpty()) {
-            return $reservation->units->contains(fn (ReservationUnit $unit): bool => $unit->status === UnitStatus::NoShow)
+            return $units->contains(fn (ReservationUnit $unit): bool => $unit->status === UnitStatus::NoShow)
                 ? $this->iconBox(ReservationRoomBoxState::NoShow, __('No-show'), $everyUnit)
                 : $this->iconBox(ReservationRoomBoxState::Cancelled, __('Cancelled'), $everyUnit);
         }
@@ -63,7 +72,6 @@ class ReservationRoomBox
         $assignedNumbers = $numbers->filter()->values();
         $unassigned = $live->filter(fn (ReservationUnit $unit): bool => ! isset($assigned[$unit->id]))->values();
         $isGroup = $live->count() > 1;
-        $units = $everyUnit;
 
         if ($assignedNumbers->isNotEmpty()) {
             return new ReservationRoomBoxData(
@@ -75,7 +83,7 @@ class ReservationRoomBox
                 more: max(0, $assignedNumbers->count() - 2),
                 count: $unassigned->count(),
                 isBed: false,
-                units: $units,
+                units: $everyUnit,
             );
         }
 
@@ -91,7 +99,7 @@ class ReservationRoomBox
                 more: 0,
                 count: $unassigned->count(),
                 isBed: $isBed,
-                units: $units,
+                units: $everyUnit,
             );
         }
 
@@ -108,7 +116,7 @@ class ReservationRoomBox
             more: 0,
             count: $unassigned->count(),
             isBed: $isBed,
-            units: $units,
+            units: $everyUnit,
         );
     }
 

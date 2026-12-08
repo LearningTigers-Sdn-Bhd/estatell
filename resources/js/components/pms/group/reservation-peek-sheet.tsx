@@ -344,6 +344,18 @@ export function ReservationPeekSheet({
                                     />
                                 </dd>
                             </div>
+                            {Number(peek.billed) > 0 && (
+                                <div className="flex items-center justify-between gap-3">
+                                    <dt>Billed to company</dt>
+                                    <dd>
+                                        <MoneyText
+                                            amount={peek.billed}
+                                            currency={peek.currency}
+                                            plain
+                                        />
+                                    </dd>
+                                </div>
+                            )}
                             <Separator className="my-1" />
                             <div className="flex items-center justify-between gap-3">
                                 <dt className="font-medium">Balance</dt>

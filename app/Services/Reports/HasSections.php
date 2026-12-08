@@ -13,10 +13,11 @@ use App\Data\Reports\ReportSection;
 interface HasSections
 {
     /**
-     * The sections of the rows it is given, in the order they print. Each row given sits in exactly one section.
+     * The sections of the rows it is given, in the order they print. Each row given sits in exactly one section. Null
+     * prints the rows as one plain table, for filters that make no sections.
      *
      * @param  list<ReportRow>  $rows
-     * @return list<ReportSection>
+     * @return list<ReportSection>|null
      */
-    public function sections(array $rows, ReportFilters $filters): array;
+    public function sections(array $rows, ReportFilters $filters): ?array;
 }

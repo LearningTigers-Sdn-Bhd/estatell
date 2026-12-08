@@ -2,14 +2,18 @@
 
 namespace App\Data\Reports;
 
+use App\Enums\RemarkKind;
+use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
+use App\Services\Meals\MealPlanLabel;
 use App\Services\Reservations\StayLabel;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
 
 /**
  * One row of the In-house report. The property names are the column keys of `ReportKey::InHouse`.
- * `key` is the reservation unit id.
+ * `key` is the reservation unit id. `meal_plan` is the meals the unit's rate plan includes, and `dietary_remarks` the
+ * reservation's dietary remark, for the kitchen.
  */
 class InHouseRow extends Data implements ReportRow
 {
@@ -27,8 +31,11 @@ class InHouseRow extends Data implements ReportRow
         public int $adults,
         public int $children,
         public ?string $company,
+        public ?string $meal_plan,
+        public ?string $dietary_remarks,
         public string $total,
         public string $paid,
+        public string $billed,
         public string $balance,
     ) {}
 
@@ -50,8 +57,11 @@ class InHouseRow extends Data implements ReportRow
             'adults' => (string) $this->adults,
             'children' => (string) $this->children,
             'company' => $this->company ?? '',
+            'meal_plan' => $this->meal_plan ?? '',
+            'dietary_remarks' => $this->dietary_remarks ?? '',
             'total' => number_format((float) $this->total, 2),
             'paid' => number_format((float) $this->paid, 2),
+            'billed' => number_format((float) $this->billed, 2),
             'balance' => number_format((float) $this->balance, 2),
         ];
     }
@@ -74,15 +84,20 @@ class InHouseRow extends Data implements ReportRow
             'adults' => $this->adults,
             'children' => $this->children,
             'company' => $this->company ?? '',
+            'meal_plan' => $this->meal_plan ?? '',
+            'dietary_remarks' => $this->dietary_remarks ?? '',
             'total' => round((float) $this->total, 2),
             'paid' => round((float) $this->paid, 2),
+            'billed' => round((float) $this->billed, 2),
             'balance' => round((float) $this->balance, 2),
         ];
     }
 
     /**
+     * Expects `ratePlan.inclusions.mealPeriod` and the reservation's `remarks`.
+     *
      * @param  string|null  $room  The room number or bed label of the report date, when one is assigned.
-     * @param  array{total: string, paid: string, balance: string}  $money  The total, paid and balance of the reservation.
+     * @param  array{total: string, paid: string, billed: string, balance: string}  $money  The total, paid, billed and balance of the reservation.
      */
     public static function fromModel(ReservationUnit $unit, ?string $room, array $money): self
     {
@@ -103,8 +118,12 @@ class InHouseRow extends Data implements ReportRow
             adults: $unit->adults,
             children: $unit->children,
             company: $reservation->company?->name,
+            meal_plan: app(MealPlanLabel::class)->forRatePlan($unit->ratePlan),
+            dietary_remarks: $reservation->remarks
+                ->first(fn (ReservationRemark $remark): bool => $remark->kind === RemarkKind::Dietary && $remark->body !== '')?->body,
             total: $money['total'],
             paid: $money['paid'],
+            billed: $money['billed'],
             balance: $money['balance'],
         );
     }

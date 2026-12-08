@@ -11,6 +11,8 @@ type Props = {
     search: string;
     onSearchChange: (search: string) => void;
     searchPlaceholder?: string;
+    /** Shown before the search box, for example a Cards or List switch. On a phone it sits above the box. */
+    leading?: ReactNode;
     /** Filters such as `EnumSelect`s, shown after the search box. */
     children?: ReactNode;
 };
@@ -23,6 +25,7 @@ export function FilterBar({
     search,
     onSearchChange,
     searchPlaceholder = 'Search',
+    leading,
     children,
 }: Props) {
     const [draft, setDraft] = useState(search);
@@ -56,6 +59,7 @@ export function FilterBar({
 
     return (
         <div className="flex flex-wrap items-center gap-2">
+            {leading}
             <InputGroup className="w-full sm:w-auto sm:flex-1">
                 <InputGroupAddon>
                     <Search />

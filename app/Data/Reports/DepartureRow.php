@@ -34,6 +34,7 @@ class DepartureRow extends Data implements ReportRow
         public BadgeData $status,
         public string $total,
         public string $paid,
+        public string $billed,
         public string $balance,
     ) {}
 
@@ -60,6 +61,7 @@ class DepartureRow extends Data implements ReportRow
             'status' => $this->status->label,
             'total' => number_format((float) $this->total, 2),
             'paid' => number_format((float) $this->paid, 2),
+            'billed' => number_format((float) $this->billed, 2),
             'balance' => number_format((float) $this->balance, 2),
         ];
     }
@@ -87,6 +89,7 @@ class DepartureRow extends Data implements ReportRow
             'status' => $this->status->label,
             'total' => round((float) $this->total, 2),
             'paid' => round((float) $this->paid, 2),
+            'billed' => round((float) $this->billed, 2),
             'balance' => round((float) $this->balance, 2),
         ];
     }
@@ -94,7 +97,7 @@ class DepartureRow extends Data implements ReportRow
     /**
      * @param  string|null  $boat  The boat text, or null while the Boats feature is off.
      * @param  string|null  $room  The room number or bed label of the last night, when one is assigned.
-     * @param  array{total: string, paid: string, balance: string}  $money  The total, paid and balance of the reservation.
+     * @param  array{total: string, paid: string, billed: string, balance: string}  $money  The total, paid, billed and balance of the reservation.
      */
     public static function fromModel(ReservationUnit $unit, ?string $room, array $money, ?string $boat = null): self
     {
@@ -121,6 +124,7 @@ class DepartureRow extends Data implements ReportRow
             status: BadgeData::fromUnitStatus($unit->status),
             total: $money['total'],
             paid: $money['paid'],
+            billed: $money['billed'],
             balance: $money['balance'],
         );
     }

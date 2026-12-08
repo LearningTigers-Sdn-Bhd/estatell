@@ -1,190 +1,337 @@
-import { ChevronDown, LayoutGrid, List } from 'lucide-react';
+import {
+    Columns3,
+    Funnel,
+    FunnelX,
+    LayoutGrid,
+    List,
+    RotateCcw,
+    Save,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { DatePicker } from '@/components/pms/date-picker';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FilterBar } from '@/components/pms/filter-bar';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { FilterSearchMenu, FilterTickMenu } from '@/components/pms/filter-menu';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
-    DropdownMenu,
-    DropdownMenuCheckboxItem,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { cn } from '@/lib/utils';
 import { sourceSelectOptions } from './booking-source-options';
-import { canResetFilters } from './reservation-query';
-import type { ReservationFilters, ReservationView } from './reservation-query';
+import {
+    canSaveDates,
+    dayPresets,
+    pickedDay,
+    pickedStay,
+    stayPresets,
+} from './quick-dates';
+import type { RelativeDates } from './quick-dates';
+import { activeFilterCount, differsFromView } from './reservation-query';
+import type {
+    GroupingOption,
+    ReservationFilters,
+    ReservationGrouping,
+    ReservationView,
+    ViewDefaults,
+} from './reservation-query';
+import { ReservationGroupMenu } from './reservation-group-menu';
+import { ReservationSortMenu } from './reservation-sort-menu';
+import type { SortOption } from './reservation-sort-menu';
+import { useReservationFiltersOpen } from './use-reservation-filters-open';
+
+/** The options of the filters that list only what the property uses. */
+export type ReservationFilterOptions = Record<
+    'companies' | 'salesPeople' | 'marketSegments',
+    EnumOption[]
+>;
 
 type StatusOption = App.Data.Reservations.ReservationStatusCountData;
 
-/** The Status button text: Status with nothing ticked, the one ticked status, or "Status · 2". */
-function statusLabel(ticked: string[], options: StatusOption[]): string {
-    if (ticked.length === 1) {
-        return (
-            options.find((option) => option.value === ticked[0])?.label ??
-            'Status'
-        );
-    }
-
-    return ticked.length > 1 ? `Status · ${ticked.length}` : 'Status';
-}
-
-/** Tick one or more statuses. The menu stays open while ticking, and each tick reloads the list. */
-function StatusFilter({
-    options,
-    value,
-    onChange,
-}: {
-    options: StatusOption[];
-    value: string[];
-    onChange: (statuses: string[]) => void;
-}) {
-    return (
-        <DropdownMenu>
-            <DropdownMenuTrigger
-                className={buttonVariants({ variant: 'outline' })}
-                aria-label="Status"
-            >
-                {statusLabel(value, options)}
-                <ChevronDown data-icon="inline-end" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48">
-                {options.map((option) => (
-                    <DropdownMenuCheckboxItem
-                        key={option.value}
-                        checked={value.includes(option.value)}
-                        onCheckedChange={(checked) =>
-                            onChange(
-                                options
-                                    .map((item) => item.value)
-                                    .filter((item) =>
-                                        item === option.value
-                                            ? checked
-                                            : value.includes(item),
-                                    ),
-                            )
-                        }
-                    >
-                        {option.label}
-                        <span className="ml-auto text-muted-foreground tabular-nums">
-                            {option.count}
-                        </span>
-                    </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
-}
-
 /**
- * Search, Status, source, stay dates, sort and the Cards or List switch. `statusOptions` null hides Status (every tab
- * but All). `showStay` false hides the stay dates (the Arrivals and Departures tabs use the business date). Reset shows
- * only while a filter differs from the default. Search, Status, source and stay run on the server through `onChange`.
- * The view switch makes no request.
+ * The toolbar: the Cards or List switch, search, the Filters toggle, the Sort and Group menus, **Fields** (`onEditFields`) and the
+ * Export menu. Under it the filter row slides open and closed: Status, source, company, sales person, segment, remarks, stay dates
+ * and Reset. The toggle
+ * counts the filters set in the row (`activeFilterCount`), and the open row is remembered in this browser.
+ * `statusOptions` null hides Status (every rule but All). The dates have a quick list beside the calendar; Arrivals and
+ * Departures views (`movementDate`) pick one day. The count and Reset compare with the open view's values (`defaults`);
+ * Reset shows while the screen differs from them, and **Save view** (`onSave`) while something a view can keep
+ * does. Both stay in sight when the row is closed. Search, the filters and sort run on the server
+ * through `onChange`. The Cards or List switch makes no request. `leadingFilters` starts the row (group mode's Property
+ * menu). Source and Group hide while they have no options, as in group mode with every property listed.
  */
 export function ReservationFiltersBar({
     filters,
     sort,
     sorts,
+    groupBy,
+    groupings,
     sources,
+    filterOptions,
+    remarkKinds,
     statusOptions,
     view,
-    showStay = true,
+    defaults,
+    businessDate,
+    movementDate,
     onChange,
     onSortChange,
+    onGroupByChange,
     onViewChange,
     onReset,
+    onSave,
+    saving = false,
+    onEditFields,
+    exportMenu,
+    leadingFilters,
 }: {
     filters: ReservationFilters;
     sort: string;
-    sorts: EnumOption[];
+    sorts: SortOption[];
+    groupBy: ReservationGrouping;
+    groupings: GroupingOption[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
+    /** A filter with no options and nothing ticked is hidden. */
+    filterOptions: ReservationFilterOptions;
+    /** The Remarks filter options: the remark kinds. */
+    remarkKinds: EnumOption[];
     statusOptions: StatusOption[] | null;
     view: ReservationView;
-    showStay?: boolean;
+    /** The open view's values: the filter count and Reset compare with them. */
+    defaults: ViewDefaults & RelativeDates;
+    /** The business date, which the quick dates count from. */
+    businessDate: string;
+    /** The day of an Arrivals or Departures view, which has a day picker. Null shows the stay dates. */
+    movementDate: string | null;
     onChange: (changes: Partial<ReservationFilters>) => void;
     onSortChange: (sort: string) => void;
+    onGroupByChange: (groupBy: ReservationGrouping) => void;
     onViewChange: (view: ReservationView) => void;
     onReset: () => void;
+    /** Saves the screen to the open view. Left out for staff without `settings.manage`. */
+    onSave?: () => void;
+    /** The save is running. */
+    saving?: boolean;
+    /** Opens the Fields sheet. Left out for staff without `settings.manage`. */
+    onEditFields?: () => void;
+    /** The Export menu, after Fields. */
+    exportMenu?: ReactNode;
+    /** Menus at the start of the filter row. */
+    leadingFilters?: ReactNode;
 }) {
-    return (
-        <FilterBar
-            search={filters.search}
-            onSearchChange={(search) => onChange({ search })}
-            searchPlaceholder="Search reservations by ref, guest, phone or email"
-        >
-            {statusOptions !== null && (
-                <StatusFilter
-                    options={statusOptions}
-                    value={filters.statuses}
-                    onChange={(statuses) => onChange({ statuses })}
-                />
+    const [open, setOpen] = useReservationFiltersOpen();
+    const count = activeFilterCount(
+        filters,
+        {
+            status: statusOptions !== null,
+            stay: movementDate === null,
+        },
+        defaults,
+    );
+
+    const differs = differsFromView(
+        filters,
+        sort,
+        defaults,
+        movementDate !== null,
+        groupBy,
+    );
+    const canSave = canSaveDates(filters, businessDate, movementDate);
+    const actions = (differs || filters.search !== '') && (
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {onSave && differs && !canSave && (
+                <span
+                    id="save-view-hint"
+                    className="text-sm text-muted-foreground"
+                >
+                    Pick a quick date to save
+                </span>
             )}
-            <EnumSelect
-                options={sourceSelectOptions(sources)}
-                value={filters.source}
-                onValueChange={(source) => onChange({ source })}
-                allLabel="All sources"
-                aria-label="Source"
-                className="w-40"
-            />
-            {showStay && (
-                <DateRangePicker
-                    openEnded
-                    from={filters.stay.from ?? ''}
-                    to={filters.stay.to ?? ''}
-                    onChange={(from, to) =>
-                        onChange({
-                            stay: { mode: 'custom', from, to: to || null },
-                        })
-                    }
-                    onClear={() =>
-                        onChange({
-                            stay: { mode: 'all', from: null, to: null },
-                        })
-                    }
-                    clearLabel="All dates"
-                    placeholder="All dates"
-                    unit="night"
-                    months={2}
-                    className="w-auto min-w-52"
-                />
-            )}
-            {canResetFilters(filters) && (
-                <Button type="button" variant="ghost" onClick={onReset}>
-                    Reset
+            <Button type="button" variant="outline" onClick={onReset}>
+                <RotateCcw data-icon="inline-start" />
+                Reset
+            </Button>
+            {onSave && differs && (
+                <Button
+                    type="button"
+                    disabled={!canSave || saving}
+                    focusableWhenDisabled
+                    aria-describedby={canSave ? undefined : 'save-view-hint'}
+                    onClick={onSave}
+                >
+                    {saving ? (
+                        <Spinner data-icon="inline-start" />
+                    ) : (
+                        <Save data-icon="inline-start" />
+                    )}
+                    Save view
                 </Button>
             )}
-            <EnumSelect
-                options={sorts}
-                value={sort}
-                onValueChange={onSortChange}
-                aria-label="Sort"
-                className={cn('w-52', view === 'list' && 'lg:hidden')}
-            />
-            <ToggleGroup
-                variant="outline"
-                spacing={0}
-                aria-label="View"
-                value={[view]}
-                onValueChange={(values) => {
-                    const next = values[0];
+        </div>
+    );
 
-                    if (next === 'cards' || next === 'list') {
-                        onViewChange(next);
-                    }
-                }}
+    return (
+        <Collapsible open={open} onOpenChange={setOpen}>
+            <FilterBar
+                search={filters.search}
+                onSearchChange={(search) => onChange({ search })}
+                searchPlaceholder="Search reservations by ref, guest, phone or email"
+                leading={
+                    <ToggleGroup
+                        variant="outline"
+                        spacing={0}
+                        aria-label="Layout"
+                        value={[view]}
+                        onValueChange={(values) => {
+                            const next = values[0];
+
+                            if (next === 'cards' || next === 'list') {
+                                onViewChange(next);
+                            }
+                        }}
+                    >
+                        <ToggleGroupItem value="cards" aria-label="Cards">
+                            <LayoutGrid />
+                            Cards
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="list" aria-label="List">
+                            <List />
+                            List
+                        </ToggleGroupItem>
+                    </ToggleGroup>
+                }
             >
-                <ToggleGroupItem value="cards" aria-label="Cards">
-                    <LayoutGrid />
-                    Cards
-                </ToggleGroupItem>
-                <ToggleGroupItem value="list" aria-label="List">
-                    <List />
-                    List
-                </ToggleGroupItem>
-            </ToggleGroup>
-        </FilterBar>
+                <CollapsibleTrigger
+                    render={<Button type="button" variant="outline" />}
+                >
+                    {open ? <FunnelX aria-hidden /> : <Funnel aria-hidden />}
+                    Filters
+                    {count > 0 && <Badge variant="secondary">{count}</Badge>}
+                </CollapsibleTrigger>
+                <ReservationSortMenu
+                    sort={sort}
+                    sorts={sorts}
+                    onSortChange={onSortChange}
+                />
+                {groupings.length > 0 && (
+                    <ReservationGroupMenu
+                        groupBy={groupBy}
+                        groupings={groupings}
+                        onGroupByChange={onGroupByChange}
+                    />
+                )}
+                {onEditFields && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={onEditFields}
+                    >
+                        <Columns3 data-icon="inline-start" />
+                        Fields
+                    </Button>
+                )}
+                {exportMenu}
+            </FilterBar>
+            <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                    {leadingFilters}
+                    {statusOptions !== null && (
+                        <FilterTickMenu
+                            label="Status"
+                            options={statusOptions}
+                            value={filters.statuses}
+                            onChange={(statuses) => onChange({ statuses })}
+                        />
+                    )}
+                    {(sources.length > 0 || filters.sources.length > 0) && (
+                        <FilterTickMenu
+                            label="Source"
+                            options={sourceSelectOptions(sources)}
+                            value={filters.sources}
+                            onChange={(next) => onChange({ sources: next })}
+                        />
+                    )}
+                    {(filterOptions.companies.length > 0 ||
+                        filters.companies.length > 0) && (
+                        <FilterSearchMenu
+                            label="Company"
+                            options={filterOptions.companies}
+                            value={filters.companies}
+                            onChange={(companies) => onChange({ companies })}
+                        />
+                    )}
+                    {(filterOptions.salesPeople.length > 0 ||
+                        filters.salesPeople.length > 0) && (
+                        <FilterSearchMenu
+                            label="Sales person"
+                            options={filterOptions.salesPeople}
+                            value={filters.salesPeople}
+                            onChange={(salesPeople) =>
+                                onChange({ salesPeople })
+                            }
+                        />
+                    )}
+                    {(filterOptions.marketSegments.length > 0 ||
+                        filters.marketSegments.length > 0) && (
+                        <FilterTickMenu
+                            label="Segment"
+                            countOnly
+                            options={filterOptions.marketSegments}
+                            value={filters.marketSegments}
+                            onChange={(marketSegments) =>
+                                onChange({ marketSegments })
+                            }
+                        />
+                    )}
+                    <FilterTickMenu
+                        label="Remarks"
+                        options={remarkKinds}
+                        value={filters.remarks}
+                        onChange={(remarks) => onChange({ remarks })}
+                    />
+                    {movementDate === null ? (
+                        <DateRangePicker
+                            openEnded
+                            from={filters.stay.from ?? ''}
+                            to={filters.stay.to ?? ''}
+                            presets={stayPresets(businessDate)}
+                            presetsLabel="Dates"
+                            onChange={(from, to) =>
+                                onChange({
+                                    stay: pickedStay(
+                                        from,
+                                        to,
+                                        businessDate,
+                                        defaults,
+                                    ),
+                                })
+                            }
+                            placeholder="All dates"
+                            unit="night"
+                            months={2}
+                            className="w-auto max-w-full"
+                        />
+                    ) : (
+                        <DatePicker
+                            value={movementDate}
+                            presets={dayPresets(businessDate)}
+                            presetsLabel="Day"
+                            onChange={(day) =>
+                                onChange({
+                                    day: pickedDay(day, businessDate, defaults),
+                                })
+                            }
+                            className="w-44"
+                        />
+                    )}
+                    {open && actions}
+                </div>
+            </CollapsibleContent>
+            {!open && actions && <div className="flex pt-2">{actions}</div>}
+        </Collapsible>
     );
 }

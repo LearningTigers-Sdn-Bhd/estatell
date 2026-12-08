@@ -10,6 +10,7 @@
      * @var list<string> $headings
      * @var list<list<string|int|float|null>> $rows
      * @var array<int, int> $totalRows
+     * @var array<int, int> $headingRows
      * @var array<int, bool> $numeric
      * @var string $printedAt
      */
@@ -25,6 +26,7 @@
             td, th { padding: 3pt 3pt 3pt 0; }
         @endif
         .bold td { font-weight: bold; border-top: 1pt solid #1a1a1a; }
+        .section td { font-weight: bold; padding-top: 10pt; }
     </style>
 @endpush
 
@@ -53,6 +55,10 @@
         </thead>
         <tbody>
             @forelse ($rows as $rowIndex => $row)
+                @if (isset($headingRows[$rowIndex]))
+                    <tr class="section"><td colspan="{{ count($headings) }}">{{ $row[0] ?? '' }}</td></tr>
+                    @continue
+                @endif
                 <tr class="rule {{ isset($totalRows[$rowIndex]) ? 'bold' : '' }}">
                     @foreach ($row as $index => $cell)
                         <td class="{{ ($numeric[$index] ?? false) ? 'num' : '' }}">{{ $cell === null || $cell === '' ? '-' : $cell }}</td>

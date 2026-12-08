@@ -25,6 +25,6 @@ Route::get('property-reports', [GroupPropertyReportController::class, 'show'])->
 Route::get('property-reports/export.csv', [GroupPropertyReportController::class, 'export'])->name('property-reports.export');
 Route::get('property-reports/export.pdf', [GroupPropertyReportController::class, 'pdf'])->name('property-reports.pdf');
 Route::get('reservations', [GroupReservationsController::class, 'index'])->name('reservations');
-Route::get('reservations/export.csv', [GroupReservationsController::class, 'export'])->name('reservations.export');
-Route::get('reservations/export.pdf', [GroupReservationsController::class, 'pdf'])->name('reservations.pdf');
+Route::post('reservations/export/pdf', [GroupReservationsController::class, 'pdf'])->name('reservations.export.pdf');
+Route::post('reservations/export/spreadsheet', [GroupReservationsController::class, 'spreadsheet'])->name('reservations.export.spreadsheet');
 Route::get('peek/{propertyCode}/{reservation}', GroupReservationPeekController::class)->whereNumber('reservation')->name('peek');

@@ -1,22 +1,27 @@
 <?php
 
+use App\Enums\BuiltinReservationView;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
+use App\Enums\ReservationViewRule;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionKind;
 use App\Enums\UnitStatus;
 use App\Models\Bed;
 use App\Models\BookingSource;
 use App\Models\BusinessDate;
+use App\Models\Company;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Guest;
+use App\Models\MarketSegment;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
+use App\Models\ReservationView;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\TransactionCode;
@@ -234,13 +239,19 @@ test('a malformed stay falls back to the default', function () {
         ->assertInertia(fn (Assert $page) => $page->where('filters.stay.mode', 'default'));
 });
 
-test('the in house tab lists in-house reservations and an unknown tab opens All', function () {
+test('the in house tab lists reservations with a unit staying, by the unit rule, and an unknown tab opens All', function () {
     [$user, $property] = listOwner();
     $confirmed = listReservation($property);
-    $inHouse = listReservation($property, ['status' => ReservationStatus::InHouse]);
+    $inHouse = listReservation($property, ['status' => ReservationStatus::InHouse], [['arrival_date' => '2026-10-09', 'departure_date' => '2026-10-12', 'status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
+    $group = listReservation($property, ['status' => ReservationStatus::InHouse], [
+        ['arrival_date' => '2026-10-09', 'departure_date' => '2026-10-12', 'status' => UnitStatus::CheckedIn, 'checked_in_at' => now()],
+        ['arrival_date' => '2026-10-12', 'departure_date' => '2026-10-15'],
+    ]);
+    $leavingToday = listReservation($property, ['status' => ReservationStatus::InHouse], [['arrival_date' => '2026-10-08', 'departure_date' => '2026-10-10', 'status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
 
-    expect(listedReferences($user, $property, ['filter' => ['status' => 'in_house']]))->toBe([$inHouse->reference])
-        ->and(listedReferences($user, $property, ['filter' => ['status' => 'bogus']]))->toEqualCanonicalizing([$confirmed->reference, $inHouse->reference]);
+    expect(listedReferences($user, $property, ['filter' => ['tab' => 'in_house']]))->toEqualCanonicalizing([$inHouse->reference, $group->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['tab' => 'in_house', 'stay' => '2026-10-09_2026-10-09']]))->toEqualCanonicalizing([$inHouse->reference, $group->reference, $leavingToday->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['status' => 'bogus']]))->toEqualCanonicalizing([$confirmed->reference, $inHouse->reference, $group->reference]);
 });
 
 test('the status filter keeps the ticked statuses and ignores unknown ones', function () {
@@ -254,7 +265,7 @@ test('the status filter keeps the ticked statuses and ignores unknown ones', fun
         ->and(listedReferences($user, $property, ['filter' => ['statuses' => 'bogus']]))->toHaveCount(3);
 
     $this->actingAs($user)->get(listUrl($property, ['filter' => ['statuses' => 'cancelled,bogus,confirmed']]))
-        ->assertInertia(fn (Assert $page) => $page->where('filters.statuses', ['confirmed', 'cancelled'])->where('filters.status', ''));
+        ->assertInertia(fn (Assert $page) => $page->where('filters.statuses', ['confirmed', 'cancelled'])->where('filters.tab', 'all'));
 });
 
 test('an old status tab link opens All with that status ticked', function () {
@@ -265,15 +276,15 @@ test('an old status tab link opens All with that status ticked', function () {
     expect(listedReferences($user, $property, ['filter' => ['status' => 'cancelled']]))->toBe([$cancelled->reference]);
 
     $this->actingAs($user)->get(listUrl($property, ['filter' => ['status' => 'cancelled']]))
-        ->assertInertia(fn (Assert $page) => $page->where('filters.status', '')->where('filters.statuses', ['cancelled']));
+        ->assertInertia(fn (Assert $page) => $page->where('filters.tab', 'all')->where('filters.statuses', ['cancelled']));
 });
 
 test('the in house tab ignores the status filter', function () {
     [$user, $property] = listOwner();
     listReservation($property, ['status' => ReservationStatus::Cancelled]);
-    $inHouse = listReservation($property, ['status' => ReservationStatus::InHouse]);
+    $inHouse = listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
 
-    expect(listedReferences($user, $property, ['filter' => ['status' => 'in_house', 'statuses' => 'cancelled']]))->toBe([$inHouse->reference]);
+    expect(listedReferences($user, $property, ['filter' => ['tab' => 'in_house', 'statuses' => 'cancelled']]))->toBe([$inHouse->reference]);
 });
 
 test('the diet tab lists reservations with a dietary remark, leaves out cancelled ones and follows the stay filter', function () {
@@ -287,24 +298,28 @@ test('the diet tab lists reservations with a dietary remark, leaves out cancelle
     $past = listReservation($property, ['status' => ReservationStatus::Completed], [['arrival_date' => '2026-09-01', 'departure_date' => '2026-09-02']]);
     ReservationRemark::factory()->for($past)->create(['kind' => RemarkKind::Dietary, 'body' => 'Halal']);
 
-    expect(listedReferences($user, $property, ['filter' => ['status' => 'dietary']]))->toBe([$dietary->reference])
-        ->and(listedReferences($user, $property, ['filter' => ['status' => 'dietary', 'stay' => 'all']]))->toEqualCanonicalizing([$dietary->reference, $past->reference]);
+    expect(listedReferences($user, $property, ['filter' => ['tab' => 'diet']]))->toBe([$dietary->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['tab' => 'diet', 'stay' => 'all']]))->toEqualCanonicalizing([$dietary->reference, $past->reference]);
 
-    $this->actingAs($user)->get(listUrl($property, ['filter' => ['status' => 'dietary']]))->assertInertia(fn (Assert $page) => $page
-        ->where('filters.status', 'dietary')
-        ->where('statusCounts.4.count', 1)
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => 'diet']]))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.tab', 'diet')
+        ->where('views.4.count', 1)
         ->where('reservations.data.0.dietary', 'Allergic to prawn'));
 });
 
-test('the diet tab ignores the status filter and its count follows the search', function () {
+test('the diet view takes the status filter, any brings back cancelled, and its count follows the search', function () {
     [$user, $property] = listOwner();
     $dietary = listReservation($property, ['status' => ReservationStatus::InHouse]);
     ReservationRemark::factory()->for($dietary)->create(['kind' => RemarkKind::Dietary, 'body' => 'No pork']);
+    $cancelled = listReservation($property, ['status' => ReservationStatus::Cancelled]);
+    ReservationRemark::factory()->for($cancelled)->create(['kind' => RemarkKind::Dietary, 'body' => 'Vegan']);
 
-    expect(listedReferences($user, $property, ['filter' => ['status' => 'dietary', 'statuses' => 'confirmed']]))->toBe([$dietary->reference]);
+    expect(listedReferences($user, $property, ['filter' => ['tab' => 'diet', 'statuses' => 'confirmed']]))->toBe([])
+        ->and(listedReferences($user, $property, ['filter' => ['tab' => 'diet', 'statuses' => 'in_house']]))->toBe([$dietary->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['tab' => 'diet', 'statuses' => 'any']]))->toEqualCanonicalizing([$dietary->reference, $cancelled->reference]);
 
     $this->actingAs($user)->get(listUrl($property, ['filter' => ['search' => 'no-such-guest']]))
-        ->assertInertia(fn (Assert $page) => $page->where('statusCounts.4.count', 0));
+        ->assertInertia(fn (Assert $page) => $page->where('views.4.count', 0));
 });
 
 test('every list item carries its dietary remark, or null without one', function () {
@@ -345,6 +360,7 @@ test('the source filter narrows the list', function () {
 
     expect(listedReferences($user, $property, ['filter' => ['source' => (string) $phone->id]]))->toBe([$onPhone->reference])
         ->and(listedReferences($user, $property, ['filter' => ['source' => (string) $inactive->id]]))->toBe([$onInactive->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['source' => "{$phone->id},{$inactive->id},x"]]))->toEqualCanonicalizing([$onPhone->reference, $onInactive->reference])
         ->and(listedReferences($user, $property, ['filter' => ['source' => (string) $foreign->id]]))->toBe([])
         ->and(listedReferences($user, $property, ['filter' => ['source' => 'phone']]))->toHaveCount(3);
 
@@ -354,22 +370,63 @@ test('the source filter narrows the list', function () {
         ->where('sources.2.typeLabel', 'Direct'));
 });
 
+test('the remarks filter keeps reservations with a remark of any ticked kind with text and ignores an unknown kind', function () {
+    [$user, $property] = listOwner();
+    listReservation($property);
+    $housekeeping = listReservation($property);
+    ReservationRemark::factory()->for($housekeeping)->create(['kind' => RemarkKind::Housekeeping, 'body' => 'Extra towels']);
+    $payment = listReservation($property);
+    ReservationRemark::factory()->for($payment)->create(['kind' => RemarkKind::Payment, 'body' => 'Pays by company']);
+    $blank = listReservation($property);
+    ReservationRemark::factory()->for($blank)->create(['kind' => RemarkKind::Housekeeping, 'body' => '']);
+
+    expect(listedReferences($user, $property, ['filter' => ['remark' => 'housekeeping']]))->toBe([$housekeeping->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['remark' => 'payment']]))->toBe([$payment->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['remark' => 'housekeeping,payment']]))->toEqualCanonicalizing([$housekeeping->reference, $payment->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['remark' => 'package']]))->toBe([])
+        ->and(listedReferences($user, $property, ['filter' => ['remark' => 'nonsense']]))->toHaveCount(4);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['remark' => 'nonsense']]))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.remarks', [])
+        ->has('remarkKinds', 4)
+        ->where('remarkKinds.1', ['value' => 'dietary', 'label' => 'Dietary']));
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['remark' => 'payment,nonsense,housekeeping']]))
+        ->assertInertia(fn (Assert $page) => $page->where('filters.remarks', ['housekeeping', 'payment']));
+});
+
+test('the tab counts follow the remarks filter', function () {
+    [$user, $property] = listOwner();
+    listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
+    $inHouse = listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
+    ReservationRemark::factory()->for($inHouse)->create(['kind' => RemarkKind::Dietary, 'body' => 'Vegan']);
+    ReservationRemark::factory()->for($inHouse)->create(['kind' => RemarkKind::Housekeeping, 'body' => 'Late make-up']);
+    $dietary = listReservation($property);
+    ReservationRemark::factory()->for($dietary)->create(['kind' => RemarkKind::Dietary, 'body' => 'Halal']);
+
+    $counts = fn (array $query): array => collect(test()->actingAs($user)->get(listUrl($property, $query))->original->getData()['page']['props']['views'])
+        ->mapWithKeys(fn (array $row): array => [$row['key'] => $row['count']])
+        ->all();
+
+    expect($counts([]))->toBe(['all' => 3, 'arrivals' => 0, 'departures' => 0, 'in_house' => 2, 'diet' => 2])
+        ->and($counts(['filter' => ['remark' => 'housekeeping']]))->toBe(['all' => 1, 'arrivals' => 0, 'departures' => 0, 'in_house' => 1, 'diet' => 1]);
+});
+
 test('the tab and status counts follow every filter except the status, and All follows the ticked statuses', function () {
     [$user, $property] = listOwner();
     $phone = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Phone'])->id;
     listReservation($property, ['booking_source_id' => $phone]);
-    listReservation($property, ['booking_source_id' => $phone, 'status' => ReservationStatus::InHouse]);
+    listReservation($property, ['booking_source_id' => $phone, 'status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
     listReservation($property, ['booking_source_id' => $phone, 'status' => ReservationStatus::Cancelled]);
-    listReservation($property, ['status' => ReservationStatus::InHouse]);
+    listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
     listReservation($property, ['status' => ReservationStatus::Completed], [['arrival_date' => '2026-09-01', 'departure_date' => '2026-09-02']]);
 
     $counts = fn (array $query, string $prop): array => collect(test()->actingAs($user)->get(listUrl($property, $query))->original->getData()['page']['props'][$prop])
-        ->mapWithKeys(fn (array $row): array => [$row['value'] => $row['count']])
+        ->mapWithKeys(fn (array $row): array => [$row['key'] ?? $row['value'] => $row['count']])
         ->all();
 
-    expect($counts([], 'statusCounts'))->toBe(['' => 4, 'arrivals' => 0, 'departures' => 0, 'in_house' => 2, 'dietary' => 0])
+    expect($counts([], 'views'))->toBe(['all' => 4, 'arrivals' => 0, 'departures' => 0, 'in_house' => 2, 'diet' => 0])
         ->and($counts([], 'statusOptions'))->toBe(['confirmed' => 1, 'in_house' => 2, 'completed' => 0, 'cancelled' => 1])
-        ->and($counts(['filter' => ['source' => (string) $phone, 'statuses' => 'cancelled']], 'statusCounts'))->toBe(['' => 1, 'arrivals' => 0, 'departures' => 0, 'in_house' => 1, 'dietary' => 0])
+        ->and($counts(['filter' => ['source' => (string) $phone, 'statuses' => 'cancelled']], 'views'))->toBe(['all' => 1, 'arrivals' => 0, 'departures' => 0, 'in_house' => 1, 'diet' => 0])
         ->and($counts(['filter' => ['source' => (string) $phone, 'statuses' => 'cancelled']], 'statusOptions'))->toBe(['confirmed' => 1, 'in_house' => 1, 'completed' => 0, 'cancelled' => 1])
         ->and($counts(['filter' => ['stay' => 'all']], 'statusOptions'))->toBe(['confirmed' => 1, 'in_house' => 2, 'completed' => 1, 'cancelled' => 1]);
 });
@@ -378,13 +435,17 @@ test('the tabs are All, Arrivals, Departures, In house and Diet, and the status 
     [$user, $property] = listOwner();
 
     $this->actingAs($user)->get(listUrl($property))->assertInertia(fn (Assert $page) => $page
-        ->has('statusCounts', 5)
-        ->where('statusCounts.0.label', 'All')
-        ->where('statusCounts.1.label', 'Arrivals')
-        ->where('statusCounts.2.value', 'departures')
-        ->where('statusCounts.3.label', 'In house')
-        ->where('statusCounts.4.value', 'dietary')
-        ->where('statusCounts.4.label', 'Diet')
+        ->has('views', 5)
+        ->where('views.0.name', 'All')
+        ->where('views.0.icon', 'calendar-days')
+        ->where('views.1.name', 'Arrivals')
+        ->where('views.2.key', 'departures')
+        ->where('views.3.name', 'In house')
+        ->where('views.4.key', 'diet')
+        ->where('views.4.name', 'Diet')
+        ->where('views.4.statuses', ['confirmed', 'in_house', 'completed'])
+        ->where('views.4.remarks', ['dietary'])
+        ->where('openView.key', 'all')
         ->has('statusOptions', 4)
         ->where('statusOptions.0.value', 'confirmed')
         ->where('statusOptions.3.value', 'cancelled')
@@ -403,11 +464,11 @@ test('the arrivals tab lists reservations with a unit still to check in on the b
     listReservation($property, [], [['status' => UnitStatus::NoShow]]);
     listReservation(Property::factory()->create());
 
-    expect(listedReferences($user, $property, ['filter' => ['status' => 'arrivals']]))->toEqualCanonicalizing([$arriving->reference, $group->reference]);
+    expect(listedReferences($user, $property, ['filter' => ['tab' => 'arrivals']]))->toEqualCanonicalizing([$arriving->reference, $group->reference]);
 
-    $this->actingAs($user)->get(listUrl($property, ['filter' => ['status' => 'arrivals']]))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => 'arrivals']]))->assertInertia(fn (Assert $page) => $page
         ->where('movementDate', '2026-10-12')
-        ->where('statusCounts.1.count', 2));
+        ->where('views.1.count', 2));
 });
 
 test('the departures tab lists units still to check out on the business date and skips the stay filter', function () {
@@ -418,9 +479,63 @@ test('the departures tab lists units still to check out on the business date and
     listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'departure_date' => '2026-10-16', 'checked_in_at' => now()]]);
     listReservation($property);
 
-    expect(listedReferences($user, $property, ['filter' => ['status' => 'departures']]))->toBe([$leaving->reference])
-        ->and(listedReferences($user, $property, ['filter' => ['status' => 'departures', 'stay' => '2026-11-01_']]))->toBe([$leaving->reference])
+    expect(listedReferences($user, $property, ['filter' => ['tab' => 'departures']]))->toBe([$leaving->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['tab' => 'departures', 'stay' => '2026-11-01_']]))->toBe([$leaving->reference])
         ->and(listedReferences($user, $property))->not->toContain($leaving->reference);
+});
+
+test('a picked day replaces the date of the arrivals and departures tabs and their counts', function () {
+    [$user, $property] = listOwner();
+    BusinessDate::factory()->for($property)->create(['date' => '2026-10-12']);
+    listReservation($property);
+    $tomorrow = listReservation($property, [], [['arrival_date' => '2026-10-13']]);
+
+    expect(listedReferences($user, $property, ['filter' => ['tab' => 'arrivals', 'day' => '2026-10-13']]))->toBe([$tomorrow->reference]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => 'departures', 'day' => '2026-10-13']]))->assertInertia(fn (Assert $page) => $page
+        ->where('quickDatesFrom', '2026-10-12')
+        ->where('businessDate.date', '2026-10-12')
+        ->where('movementDate', '2026-10-13')
+        ->where('filters.day', '2026-10-13')
+        ->where('views.0.count', 2)
+        ->where('views.1.count', 1));
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => 'arrivals', 'day' => '2026-13-40']]))->assertInertia(fn (Assert $page) => $page
+        ->where('movementDate', '2026-10-12')
+        ->where('filters.day', ''));
+});
+
+test('everyone on the arrivals tab also lists units already checked in, and its count follows the mode', function () {
+    [$user, $property] = listOwner();
+    BusinessDate::factory()->for($property)->create(['date' => '2026-10-12']);
+    $arriving = listReservation($property);
+    $checkedIn = listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
+    listReservation($property, [], [['arrival_date' => '2026-10-13']]);
+    listReservation($property, ['status' => ReservationStatus::Cancelled], [['status' => UnitStatus::Cancelled]]);
+    listReservation($property, [], [['status' => UnitStatus::NoShow]]);
+
+    expect(listedReferences($user, $property, ['filter' => ['tab' => 'arrivals', 'movement' => 'all']]))->toEqualCanonicalizing([$arriving->reference, $checkedIn->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['tab' => 'arrivals', 'movement' => 'nonsense']]))->toBe([$arriving->reference]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => 'arrivals', 'movement' => 'all']]))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.movement', 'all')
+        ->where('views.1.count', 2));
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => 'arrivals']]))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.movement', '')
+        ->where('views.1.count', 1));
+});
+
+test('everyone on the departures tab also lists units already checked out', function () {
+    [$user, $property] = listOwner();
+    BusinessDate::factory()->for($property)->create(['date' => '2026-10-15']);
+    $leaving = listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
+    $left = listReservation($property, ['status' => ReservationStatus::Completed], [['status' => UnitStatus::CheckedOut, 'checked_in_at' => now()->subDay(), 'checked_out_at' => now()]]);
+    listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'departure_date' => '2026-10-16', 'checked_in_at' => now()]]);
+
+    expect(listedReferences($user, $property, ['filter' => ['tab' => 'departures', 'movement' => 'all']]))->toEqualCanonicalizing([$leaving->reference, $left->reference]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => 'departures', 'movement' => 'all']]))
+        ->assertInertia(fn (Assert $page) => $page->where('views.2.count', 2));
 });
 
 test('the movement counts follow the search and ignore the stay filter', function () {
@@ -430,11 +545,11 @@ test('the movement counts follow the search and ignore the stay filter', functio
     listReservation($property, ['status' => ReservationStatus::InHouse], [['arrival_date' => '2026-10-08', 'departure_date' => '2026-10-10', 'status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
 
     $this->actingAs($user)->get(listUrl($property, ['filter' => ['stay' => '2026-12-01_']]))->assertInertia(fn (Assert $page) => $page
-        ->where('statusCounts.1.count', 2)
-        ->where('statusCounts.2.count', 1));
+        ->where('views.1.count', 2)
+        ->where('views.2.count', 1));
     $this->actingAs($user)->get(listUrl($property, ['filter' => ['search' => 'ota-1']]))->assertInertia(fn (Assert $page) => $page
-        ->where('statusCounts.1.count', 1)
-        ->where('statusCounts.2.count', 0));
+        ->where('views.1.count', 1)
+        ->where('views.2.count', 0));
 });
 
 test('search finds the reference, the short code, the external reference and the booker', function () {
@@ -476,7 +591,7 @@ test('search never finds a guest of another property and counts follow it', func
     expect(listedReferences($user, $property, ['filter' => ['search' => 'wira']]))->toBe([]);
 
     $this->actingAs($user)->get(listUrl($property, ['filter' => ['search' => 'local guest']]))
-        ->assertInertia(fn (Assert $page) => $page->where('statusCounts.0.count', 1)->where('statusOptions.0.count', 1));
+        ->assertInertia(fn (Assert $page) => $page->where('views.0.count', 1)->where('statusOptions.0.count', 1));
 });
 
 test('the list sorts by arrival, departure, reference, total and booked date, either way', function () {
@@ -495,6 +610,10 @@ test('the list sorts by arrival, departure, reference, total and booked date, ei
         ->and($refs('-booked'))->toBe([$a->reference, $c->reference, $b->reference])
         ->and($refs('reference'))->toBe(collect([$a, $b, $c])->pluck('reference')->sort()->values()->all())
         ->and($refs('-reference'))->toBe(collect([$a, $b, $c])->pluck('reference')->sort()->reverse()->values()->all());
+
+    $this->actingAs($user)->get(listUrl($property))->assertInertia(fn (Assert $page) => $page
+        ->has('sorts', 6)
+        ->where('sorts.0', ['value' => 'arrival', 'label' => 'Arrival', 'ascending' => 'Earliest first', 'descending' => 'Latest first']));
 });
 
 test('paid and balance add up the folios that are not Voided, and are 0.00 without one', function () {
@@ -560,14 +679,16 @@ test('the list sorts by balance either way, reading no folio as 0', function () 
         ->and(listedReferences($user, $property, ['sort' => '-balance']))->toBe([$owing->reference, $none->reference, $deposit->reference]);
 });
 
-test('equal sort values are ordered by id and an unknown sort is refused', function () {
+test('equal sort values are ordered by id and an unknown sort falls back to the view\'s', function () {
     [$user, $property] = listOwner();
     $first = listReservation($property);
     $second = listReservation($property);
 
-    expect(listedReferences($user, $property))->toBe([$first->reference, $second->reference]);
+    expect(listedReferences($user, $property))->toBe([$first->reference, $second->reference])
+        ->and(listedReferences($user, $property, ['sort' => 'colour']))->toBe([$first->reference, $second->reference])
+        ->and(listedReferences($user, $property, ['sort' => '-reference,arrival']))->toBe([$first->reference, $second->reference]);
 
-    $this->actingAs($user)->get(listUrl($property, ['sort' => 'colour']))->assertStatus(400);
+    $this->actingAs($user)->get(listUrl($property, ['sort' => 'colour']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('sort', 'arrival'));
 });
 
 test('the list has 24 reservations a page and keeps the filters in the page links', function () {
@@ -745,8 +866,11 @@ test('the list needs a constant number of queries with lazy loading prevented', 
     $many = $queries(8);
 
     // The property's appearance setting (theme package) adds 1. The Finance menu's Payouts check
-    // (`PropertyPayouts::isShown`, on every staff page since the rail) adds 2.
-    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(33);
+    // (`PropertyPayouts::isShown`, on every staff page since the rail) adds 2. The In house count by the unit rule
+    // adds 1. The list reads the business date once for every view. The Fields layout and the relations of the fields a property can
+    // show (company, sales person, market segment, meal plan) add 3. The saved views of the property add 1; the open
+    // view's count is the page total, so it adds none. The Company, Sales person and Segment filter options add 3.
+    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(37);
 });
 
 test('staff see the all reservations item in the front desk context only with reservations.view', function () {
@@ -791,3 +915,265 @@ test('the list tells staff who may book from staff who may only view', function 
         ->get(route('reservations.index', ['property' => $user->property->code]))
         ->assertInertia(fn ($page) => $page->where('canManage', $canManage));
 })->with([[DefaultRoleEnum::Owner, true], [DefaultRoleEnum::FrontDesk, true], [DefaultRoleEnum::Finance, false]]);
+
+test('the built-in views come from code with no row, and a stored row replaces or hides one', function () {
+    [$user, $property] = listOwner();
+    BusinessDate::factory()->for($property)->create(['date' => '2026-10-12']);
+    $arriving = listReservation($property);
+    $checkedIn = listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
+
+    expect(ReservationView::query()->count())->toBe(0);
+
+    ReservationView::factory()->for($property)->builtin(BuiltinReservationView::Arrivals)->create(['name' => 'Today in', 'shows_everyone' => true]);
+    ReservationView::factory()->for($property)->builtin(BuiltinReservationView::Diet)->hidden()->create();
+
+    $this->actingAs($user)->get(listUrl($property))->assertInertia(fn (Assert $page) => $page
+        ->has('views', 4)
+        ->where('views.1.key', 'arrivals')
+        ->where('views.1.name', 'Today in')
+        ->where('views.1.movement', 'all')
+        ->where('views.1.count', 2)
+        ->where('views.3.key', 'in_house'));
+
+    expect(listedReferences($user, $property, ['filter' => ['tab' => 'arrivals']]))->toEqualCanonicalizing([$arriving->reference, $checkedIn->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['tab' => 'arrivals', 'movement' => 'todo']]))->toBe([$arriving->reference]);
+});
+
+test('a custom view keeps its rule, statuses, source, remark, relative dates and sort, and the URL replaces them for the visit', function () {
+    [$user, $property] = listOwner();
+    BusinessDate::factory()->for($property)->create(['date' => '2026-10-12']);
+    $phone = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Phone'])->id;
+    $tomorrow = listReservation($property, ['booking_source_id' => $phone], [['arrival_date' => '2026-10-13', 'departure_date' => '2026-10-14']]);
+    $later = listReservation($property, ['booking_source_id' => $phone], [['arrival_date' => '2026-10-14', 'departure_date' => '2026-10-16']]);
+    $faraway = listReservation($property, ['booking_source_id' => $phone], [['arrival_date' => '2026-10-20', 'departure_date' => '2026-10-22']]);
+    listReservation($property, ['booking_source_id' => $phone, 'status' => ReservationStatus::Cancelled], [['arrival_date' => '2026-10-13', 'departure_date' => '2026-10-14']]);
+    $walkIn = listReservation($property, [], [['arrival_date' => '2026-10-13', 'departure_date' => '2026-10-14']]);
+    $view = ReservationView::factory()->for($property)->create([
+        'name' => 'Phone this week',
+        'date_offset_days' => 1,
+        'date_span_days' => 3,
+        'sort' => '-arrival',
+    ]);
+    $view->bookingSources()->attach($phone);
+    $view->statuses()->create(['status' => ReservationStatus::Confirmed]);
+
+    expect(listedReferences($user, $property, ['filter' => ['tab' => (string) $view->id]]))->toBe([$later->reference, $tomorrow->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['tab' => (string) $view->id, 'source' => 'any']]))->toEqualCanonicalizing([$later->reference, $tomorrow->reference, $walkIn->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['tab' => (string) $view->id, 'stay' => 'all'], 'sort' => 'arrival']))->toBe([$tomorrow->reference, $later->reference, $faraway->reference]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => (string) $view->id]]))->assertInertia(fn (Assert $page) => $page
+        ->has('views', 6)
+        ->where('views.5.key', (string) $view->id)
+        ->where('views.5.name', 'Phone this week')
+        ->where('views.5.count', 2)
+        ->where('openView.key', (string) $view->id)
+        ->where('openView.statuses', ['confirmed'])
+        ->where('openView.sources', [(string) $phone])
+        ->where('filters.tab', (string) $view->id)
+        ->where('filters.sources', [(string) $phone])
+        ->where('filters.stay', ['mode' => 'default', 'from' => '2026-10-13', 'to' => '2026-10-15'])
+        ->where('sort', '-arrival'));
+});
+
+test('the company, sales person and segment filters keep any ticked value, and combine', function () {
+    [$user, $property] = listOwner();
+    [$tan, $lim] = Company::factory()->count(2)->create(['property_id' => $property->id])->all();
+    $segment = MarketSegment::factory()->create(['property_id' => $property->id]);
+    $onTan = listReservation($property, ['company_id' => $tan->id, 'sales_person_id' => $user->id]);
+    $onLim = listReservation($property, ['company_id' => $lim->id, 'market_segment_id' => $segment->id]);
+    listReservation($property);
+
+    expect(listedReferences($user, $property, ['filter' => ['company' => "{$tan->id},{$lim->id}"]]))->toEqualCanonicalizing([$onTan->reference, $onLim->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['sales_person' => (string) $user->id]]))->toBe([$onTan->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['segment' => (string) $segment->id]]))->toBe([$onLim->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['company' => (string) $tan->id, 'segment' => (string) $segment->id]]))->toBe([]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['company' => (string) $tan->id]]))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.companies', [(string) $tan->id])
+        ->where('statusOptions', fn ($options): bool => collect($options)->sum('count') === 1));
+});
+
+test('the company, sales person and segment filters list only what a booking or view of the property uses', function () {
+    [$user, $property] = listOwner();
+    $used = Company::factory()->create(['property_id' => $property->id, 'name' => 'Tan Travel']);
+    $saved = Company::factory()->create(['property_id' => $property->id, 'name' => 'Lim Tours']);
+    Company::factory()->create(['property_id' => $property->id, 'name' => 'Never booked']);
+    $segment = MarketSegment::factory()->create(['property_id' => $property->id, 'name' => 'Leisure']);
+    listReservation($property, ['company_id' => $used->id, 'market_segment_id' => $segment->id]);
+    $segment->delete();
+    ReservationView::factory()->for($property)->create()->companies()->attach($saved);
+    $stranger = User::factory()->create();
+    listReservation($stranger->property, ['sales_person_id' => $stranger->id]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['sales_person' => (string) $stranger->id]]))->assertInertia(fn (Assert $page) => $page
+        ->where('filterOptions.companies', [['value' => (string) $saved->id, 'label' => 'Lim Tours'], ['value' => (string) $used->id, 'label' => 'Tan Travel']])
+        ->where('filterOptions.marketSegments', [['value' => (string) $segment->id, 'label' => 'Leisure']])
+        ->where('filterOptions.salesPeople', []));
+});
+
+test('a view keeps its deleted source, and the Source filter still lists it', function () {
+    [$user, $property] = listOwner();
+    listReservation($property);
+    $deleted = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Old agent']);
+    $view = ReservationView::factory()->for($property)->withSources($deleted)->create();
+    $deleted->delete();
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => (string) $view->id]]))->assertInertia(fn (Assert $page) => $page
+        ->has('reservations.data', 0)
+        ->where('filters.sources', [(string) $deleted->id])
+        ->where('sources', fn ($sources): bool => collect($sources)->contains('id', $deleted->id)));
+});
+
+test('a view with no date offset has all dates, and a movement view with one moves its date', function () {
+    [$user, $property] = listOwner();
+    BusinessDate::factory()->for($property)->create(['date' => '2026-10-12']);
+    $past = listReservation($property, ['status' => ReservationStatus::Completed], [['arrival_date' => '2026-09-01', 'departure_date' => '2026-09-02']]);
+    $tomorrow = listReservation($property, [], [['arrival_date' => '2026-10-13']]);
+    $all = ReservationView::factory()->for($property)->create(['date_offset_days' => null]);
+    $arrivalsTomorrow = ReservationView::factory()->for($property)->create(['rule' => ReservationViewRule::Arrivals, 'date_offset_days' => 1]);
+
+    expect(listedReferences($user, $property, ['filter' => ['tab' => (string) $all->id]]))->toContain($past->reference)
+        ->and(listedReferences($user, $property, ['filter' => ['tab' => (string) $arrivalsTomorrow->id]]))->toBe([$tomorrow->reference]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => (string) $arrivalsTomorrow->id]]))
+        ->assertInertia(fn (Assert $page) => $page->where('movementDate', '2026-10-13'));
+});
+
+test('an old tab link opens its built-in view, and an unknown or other property view opens All', function () {
+    [$user, $property] = listOwner();
+    $other = ReservationView::factory()->create();
+
+    foreach (['arrivals' => 'arrivals', 'departures' => 'departures', 'in_house' => 'in_house', 'dietary' => 'diet'] as $legacy => $key) {
+        $this->actingAs($user)->get(listUrl($property, ['filter' => ['status' => $legacy]]))
+            ->assertInertia(fn (Assert $page) => $page->where('filters.tab', $key)->where('filters.statuses', $key === 'diet' ? ['confirmed', 'in_house', 'completed'] : []));
+    }
+
+    foreach (['nonsense', (string) $other->id] as $tab) {
+        $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => $tab]]))
+            ->assertInertia(fn (Assert $page) => $page->where('filters.tab', 'all')->has('views', 5));
+    }
+});
+
+/**
+ * @return list<array{label: string, count: int, continued: bool, references: list<string>}>
+ */
+function listedGroups(User $user, Property $property, array $query): array
+{
+    $groups = [];
+
+    test()->actingAs($user)->get(listUrl($property, $query))
+        ->assertOk()
+        ->assertInertia(function (Assert $page) use (&$groups): void {
+            $props = $page->toArray()['props'];
+            $references = collect($props['reservations']['data'])->pluck('reference', 'rowKey');
+            $groups = array_map(fn (array $group): array => [
+                'label' => $group['label'],
+                'count' => $group['reservations'],
+                'continued' => $group['isContinued'],
+                'references' => array_map(fn (string $key): string => $references[$key], $group['rowKeys']),
+            ], $props['groups']);
+        });
+
+    return $groups;
+}
+
+test('the list groups by each named field, A to Z with no value last, and keeps the sort inside a group', function (string $groupBy, string $column, string $model, string $noValue) {
+    [$user, $property] = listOwner();
+    $zebra = $model::factory()->create([...($model === User::class ? [] : ['property_id' => $property->id]), 'name' => 'Zebra']);
+    $apple = $model::factory()->create([...($model === User::class ? [] : ['property_id' => $property->id]), 'name' => 'apple']);
+    listReservation($property, ['reference' => 'R-1', $column => null]);
+    listReservation($property, ['reference' => 'R-2', $column => $zebra->id]);
+    listReservation($property, ['reference' => 'R-3', $column => $apple->id]);
+    listReservation($property, ['reference' => 'R-4', $column => $zebra->id]);
+
+    expect(listedGroups($user, $property, ['group_by' => $groupBy, 'sort' => '-reference']))->toBe([
+        ['label' => 'apple', 'count' => 1, 'continued' => false, 'references' => ['R-3']],
+        ['label' => 'Zebra', 'count' => 2, 'continued' => false, 'references' => ['R-4', 'R-2']],
+        ['label' => $noValue, 'count' => 1, 'continued' => false, 'references' => ['R-1']],
+    ])->and(listedReferences($user, $property, ['group_by' => $groupBy, 'sort' => '-reference']))->toBe(['R-3', 'R-4', 'R-2', 'R-1']);
+})->with([
+    'company' => ['company', 'company_id', Company::class, 'No company'],
+    'market segment' => ['market_segment', 'market_segment_id', MarketSegment::class, 'No market segment'],
+    'sales person' => ['sales_person', 'sales_person_id', User::class, 'No sales person'],
+]);
+
+test('the list groups by source, also a deleted one', function () {
+    [$user, $property] = listOwner();
+    $walkIn = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Walk-in desk']);
+    $agent = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Agent']);
+    listReservation($property, ['reference' => 'R-1', 'booking_source_id' => $walkIn->id]);
+    listReservation($property, ['reference' => 'R-2', 'booking_source_id' => $agent->id]);
+    $agent->delete();
+
+    expect(array_column(listedGroups($user, $property, ['group_by' => 'source']), 'label'))->toBe(['Agent', 'Walk-in desk']);
+});
+
+test('the list groups by status in the order of the enum', function () {
+    [$user, $property] = listOwner();
+    listReservation($property, ['reference' => 'R-1', 'status' => ReservationStatus::Cancelled]);
+    listReservation($property, ['reference' => 'R-2', 'status' => ReservationStatus::InHouse]);
+    listReservation($property, ['reference' => 'R-3', 'status' => ReservationStatus::Confirmed]);
+
+    expect(array_column(listedGroups($user, $property, ['group_by' => 'status']), 'references'))->toBe([['R-3'], ['R-2'], ['R-1']]);
+});
+
+test('arrival date groups run earliest first, and latest first when the list sorts by arrival that way', function () {
+    [$user, $property] = listOwner();
+    listReservation($property, ['reference' => 'R-1'], [['arrival_date' => '2026-10-13']]);
+    listReservation($property, ['reference' => 'R-2'], [['arrival_date' => '2026-10-12']]);
+
+    expect(array_column(listedGroups($user, $property, ['group_by' => 'arrival_date', 'sort' => 'reference']), 'label'))->toBe(['12 Oct 2026', '13 Oct 2026'])
+        ->and(array_column(listedGroups($user, $property, ['group_by' => 'arrival_date', 'sort' => '-arrival']), 'label'))->toBe(['13 Oct 2026', '12 Oct 2026']);
+});
+
+test('balance groups put owing first, and a deposit held or no folio under nothing owing', function () {
+    [$user, $property] = listOwner();
+    $balance = function (Reservation $reservation, string $amount): void {
+        $folio = Folio::factory()->create(['property_id' => $reservation->property_id, 'reservation_id' => $reservation->id]);
+        FolioLine::factory()->create(['folio_id' => $folio->id, 'amount' => $amount]);
+    };
+    listReservation($property, ['reference' => 'R-1']);
+    $balance(listReservation($property, ['reference' => 'R-2']), '-50.00');
+    $balance(listReservation($property, ['reference' => 'R-3']), '80.00');
+
+    expect(listedGroups($user, $property, ['group_by' => 'balance', 'sort' => 'reference']))->toBe([
+        ['label' => 'Owing', 'count' => 1, 'continued' => false, 'references' => ['R-3']],
+        ['label' => 'Nothing owing', 'count' => 2, 'continued' => false, 'references' => ['R-1', 'R-2']],
+    ]);
+});
+
+test('a group that runs onto the next page is continued there with its whole count', function () {
+    [$user, $property] = listOwner();
+    $company = Company::factory()->create(['property_id' => $property->id, 'name' => 'Acme']);
+
+    foreach (range(1, 25) as $number) {
+        listReservation($property, ['company_id' => $company->id]);
+    }
+
+    listReservation($property, ['reference' => 'R-LAST', 'company_id' => null]);
+    $first = listedGroups($user, $property, ['group_by' => 'company']);
+    $second = listedGroups($user, $property, ['group_by' => 'company', 'page' => 2]);
+
+    expect($first)->toHaveCount(1)
+        ->and($first[0]['count'])->toBe(25)
+        ->and($first[0]['continued'])->toBeFalse()
+        ->and(array_map(fn (array $group): array => [$group['label'], $group['count'], $group['continued'], count($group['references'])], $second))->toBe([
+            ['Acme', 25, true, 1],
+            ['No company', 1, false, 1],
+        ]);
+});
+
+test('the headings count only the filtered reservations of the property, and an unknown group_by or property is none', function () {
+    [$user, $property] = listOwner();
+    listReservation($property, ['reference' => 'R-1', 'status' => ReservationStatus::Confirmed]);
+    listReservation($property, ['reference' => 'R-2', 'status' => ReservationStatus::Cancelled]);
+    listReservation(Property::factory()->create(), ['status' => ReservationStatus::Confirmed]);
+
+    expect(listedGroups($user, $property, ['group_by' => 'status', 'filter' => ['statuses' => 'confirmed']]))->toBe([
+        ['label' => ReservationStatus::Confirmed->label(), 'count' => 1, 'continued' => false, 'references' => ['R-1']],
+    ])
+        ->and(listedGroups($user, $property, ['group_by' => 'nope']))->toBe([])
+        ->and(listedGroups($user, $property, ['group_by' => 'property']))->toBe([])
+        ->and(listedGroups($user, $property, ['group_by' => ['status']]))->toBe([])
+        ->and(listedGroups($user, $property, []))->toBe([]);
+});

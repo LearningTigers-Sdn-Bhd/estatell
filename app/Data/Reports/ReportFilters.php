@@ -2,6 +2,7 @@
 
 namespace App\Data\Reports;
 
+use App\Data\Reservations\ReservationListFiltersData;
 use App\Enums\ChargeBucket;
 use App\Enums\FacilityKind;
 use App\Enums\PaymentDateBasis;
@@ -21,6 +22,8 @@ use Spatie\LaravelData\Data;
  * `facilityIds` (empty for every facility) and `facilityStatuses` (booking status values, empty for Tentative and
  * Confirmed) are set only for Facility bookings, with `facilityKind` (the open tab: activities or facilities, null for
  * All).
+ * `reservationList` (the tab, filters and sort of the reservations list) is set only for Reservations; there `from` and
+ * `to` are the stay filter.
  */
 class ReportFilters extends Data
 {
@@ -44,6 +47,7 @@ class ReportFilters extends Data
         /** @var list<string> */
         public array $facilityStatuses = [],
         public ?FacilityKind $facilityKind = null,
+        public ?ReservationListFiltersData $reservationList = null,
     ) {}
 
     /**

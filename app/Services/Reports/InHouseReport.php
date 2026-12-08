@@ -5,27 +5,26 @@ namespace App\Services\Reports;
 use App\Data\Reports\InHouseRow;
 use App\Data\Reports\ReportFilters;
 use App\Data\Reports\ReportTotals;
-use App\Enums\StayType;
-use App\Enums\UnitStatus;
+use App\Enums\RemarkKind;
 use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Services\Reservations\ReservationRoomBox;
+use App\Services\Reservations\UnitRules;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * The reservation units that stay on one date: arrival on or before the date and departure after it, so the arrival
- * day counts and the departure day does not. A day use arrives and leaves on the same
- * date, so it is in-house on that date. Only Checked in and Checked out units count, so an expected or missed
- * arrival is not in-house. An early check-out moves the departure date to the day it happens and removes the unused
- * nights, so the dates alone give the right answer for any date, past or open. `unit_nights` is read only for the
- * room or bed of that night. The total row sums adults and children and
- * counts the total, paid and balance of each reservation once.
+ * The reservation units that stay on one date: the Staying rule of `UnitRules` from and to that date, so the arrival
+ * day counts and the departure day does not, and a day use counts on its date. Only Checked in and Checked out units
+ * count. `unit_nights` is read only for the room or bed of that night. The total row sums adults and children and
+ * counts the total, paid and balance of each reservation once. Meal plan and Dietary remarks are hidden by default, for
+ * the kitchen.
  */
 class InHouseReport implements HasTotals, Report
 {
     public function __construct(
         private UnitReportRows $unitRows,
         private ReservationRoomBox $roomBox,
+        private UnitRules $unitRules,
     ) {}
 
     /**
@@ -35,17 +34,7 @@ class InHouseReport implements HasTotals, Report
      */
     public function query(Property $property, ReportFilters $filters): Builder
     {
-        $date = $filters->from;
-
-        return ReservationUnit::query()
-            ->where('property_id', $property->id)
-            ->where('arrival_date', '<=', $date)
-            ->where(fn ($stay) => $stay
-                ->where('departure_date', '>', $date)
-                ->orWhere(fn ($dayUse) => $dayUse
-                    ->where('stay_type', StayType::DayUse->value)
-                    ->where('arrival_date', $date)))
-            ->whereIn('status', [UnitStatus::CheckedIn, UnitStatus::CheckedOut]);
+        return $this->unitRules->staying($property, $filters->from, $filters->from);
     }
 
     /**
@@ -55,7 +44,12 @@ class InHouseReport implements HasTotals, Report
     public function rows(Property $property, ReportFilters $filters, ?array $rowKeys = null): array
     {
         return $this->unitRows->rows(
-            $this->query($property, $filters)->orderBy('id'),
+            $this->query($property, $filters)
+                ->with([
+                    'reservation.remarks' => fn ($remarks) => $remarks->where('kind', RemarkKind::Dietary->value),
+                    'ratePlan.inclusions' => fn ($inclusions) => $inclusions->whereNotNull('meal_period_id')->with('mealPeriod'),
+                ])
+                ->orderBy('id'),
             $rowKeys,
             fn (array $unitIds): array => $this->roomBox->assignmentsForUnitsOn($unitIds, $filters->from),
             fn (ReservationUnit $unit, ?string $room, array $money): InHouseRow => InHouseRow::fromModel($unit, $room, $money),

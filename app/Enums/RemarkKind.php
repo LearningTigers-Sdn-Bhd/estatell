@@ -24,6 +24,19 @@ enum RemarkKind: string
     }
 
     /**
+     * The label without "remarks", for the Remarks filter of the reservations list.
+     */
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::Housekeeping => __('Housekeeping'),
+            self::Dietary => __('Dietary'),
+            self::Package => __('Package'),
+            self::Payment => __('Payment'),
+        };
+    }
+
+    /**
      * @return list<array{value: string, label: string}>
      */
     public static function options(): array
