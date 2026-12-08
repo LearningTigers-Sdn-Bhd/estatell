@@ -487,13 +487,27 @@ One Dialog cancels several units, so a group is not cancelled one Dialog at a ti
 
 - `ChangeUnitDates` and `ProcessEarlyDeparture` return a `StayDatesResult` (the unit, the fee, whether it was charged, the unit total before and after, and `unassignedNights`). `ExtendDepartureTime` returns a `UnitStayResult`.
 - **Prices:** nights that stay never change: a rate change does not touch an existing booking. Added nights are quoted for the added stretch only, so a long-stay discount does not reach the old nights. A stay override keeps its share on the old nights.
-- **Rooms:** an added night takes the room or bed of the nearest kept night when it is free on those nights. If not, it stays unassigned and counts in `unassignedNights`. Staff assign with `AssignRoom` or `AssignBed`.
+- **Rooms:** an added night takes the room or bed of the nearest kept night when it is free on those nights. With no kept night, it takes that of the nearest old night. If not free, it stays unassigned and counts in `unassignedNights`. Staff assign with `AssignRoom` or `AssignBed`.
 - **Add-ons:** `AddNightlyAddOnRows` gives each nightly add-on (PerNight, PerGuestNight) rows for the new nights on or after the business date. A shorter stay deletes the unposted rows of the removed nights. Other add-ons and posted add-ons stay.
 - **Early departure fee:** `PolicyChargeCalculator` reads it with the new departure while the unit still holds its booked nights. It posts with `PostUnitPolicyFee` and the key `early_departure:{unit}:{n}`. Only a CheckedIn unit with a shorter departure and the arrival unchanged is an early departure. A Confirmed unit that has not arrived is a date change with no fee: the guest has not left early, and the cancellation policy (first night or whole stay) does not price removed nights. Staff post a manual charge if the hotel wants one. A change that also moves the arrival is a new booking of the unit and has no fee.
 - **Restrictions:** the route passes `$restrictionOverrideReason` only to a user with `rates.override-restrictions`. Without a reason, a restriction is refused.
 - **Late check-out:** the fee is the late check-out policy (`OneCharge`) with the key `late_checkout:{unit}:{n}`. A second extension on the same day posts the fee again, and staff can choose Do not charge.
 - Permissions: `ChangeUnitDates` and `ExtendStay` need `reservations.manage`. `ExtendDepartureTime` needs `front-desk.check-out`. Do not charge needs `front-desk.waive-fees`.
 - Logged on the reservation: `reservation.unit_dates_changed` (old and new dates, totals, fee, reasons) and `reservation.unit_departure_time_extended`.
+
+### Change the dates of a group
+
+`ChangeGroupDates` (`app/Actions/FrontDesk/`) gives the picked units of a reservation the same arrival and departure. Changing one unit alone still uses `ChangeUnitDates`. The action is built; the form and its routes come next.
+
+| Rule                 | Detail                                                                                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All or nothing       | One `ChangeUnitDates` call per unit, in id order, in one transaction. The first refusal rolls every unit back and names its unit                                                    |
+| Which units          | Confirmed units only. Any other status refuses `invalid_status`: an in-house unit has a locked arrival and can have a fee, so it changes alone. No unit left is `no_units_selected` |
+| Already on the dates | The unit is skipped. When every unit is, `dates_unchanged`                                                                                                                          |
+| Prices and rooms     | As for one unit. A unit whose room is taken still moves, and `unassignedUnits` counts it                                                                                            |
+| Restrictions         | One override reason for every unit                                                                                                                                                  |
+| Arrival before today | Refused (`arrival_in_past`). [Guest came before the booked arrival](#guest-came-before-the-booked-arrival) is for one unit                                                          |
+| Log                  | Each unit keeps its own `reservation.unit_dates_changed` entry                                                                                                                      |
 
 ## Taxes and deposit
 
