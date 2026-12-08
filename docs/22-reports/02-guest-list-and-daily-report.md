@@ -55,7 +55,7 @@ Tax                                          [Day | Month]  [Export ▾]
 A new report, `ReportKey::CheckedOut`, category Front desk, range, Portrait, 31 days.
 
 - Rows: the units with status Checked out whose departure date is in the range. An early check-out moves the departure date to the day the guest left, so the departure date is the check-out day.
-- Columns: Booking, Guest, Room, Checked out (`checked_out_at`, date and time), Total, Paid, Balance. The rest follow the Departures columns and are hidden by default.
+- Columns: Booking, Guest, Room, Checked out (`checked_out_at`, date and time), Total, Paid, Balance. The rest follow the Departures columns and are hidden by default, Billed to company included. The money is the [Arrivals money](01-core-reports.md#arrivals-columns).
 - Default sort: Balance, highest first, so unpaid stays come to the top.
 - Total row: the sums of `nights`, `adults` and `children`, and the total, paid and balance of each reservation once, as on [Arrivals](01-core-reports.md).
 - It shares `UnitReportRows` with Arrivals, Departures and In-house.

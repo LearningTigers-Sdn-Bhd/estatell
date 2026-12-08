@@ -72,7 +72,7 @@ test('the page opens on the business date and a date in the URL replaces it', fu
         ->where('to', '2026-10-10')
         ->where('maxRangeDays', null)
         ->where('sort', 'room')
-        ->has('layout.columns', 15)
+        ->has('layout.columns', 16)
         ->where('rows.meta.total', 1));
 
     $this->actingAs($user)->get(inHouseUrl($property, '?date=2026-10-14'))->assertInertia(fn (Assert $page) => $page
@@ -170,7 +170,7 @@ test('the report returns only the requested row keys and is in the registry', fu
     $keys = array_map(fn ($column): string => $column->key, ReportKey::InHouse->columns());
 
     expect(array_map(fn (InHouseRow $row): int => $row->key, $report->rows($property, $filters, [$first->id])))->toBe([$first->id])
-        ->and($keys)->toBe(['reservation', 'guest', 'room', 'arrival', 'arrival_time', 'departure', 'departure_time', 'stay', 'guests', 'adults', 'children', 'company', 'total', 'paid', 'balance'])
+        ->and($keys)->toBe(['reservation', 'guest', 'room', 'arrival', 'arrival_time', 'departure', 'departure_time', 'stay', 'guests', 'adults', 'children', 'company', 'total', 'paid', 'billed', 'balance'])
         ->and(ReportKey::InHouse->maxRangeDays())->toBeNull()
         ->and(ReportKey::InHouse->report())->toBeInstanceOf(InHouseReport::class);
 });

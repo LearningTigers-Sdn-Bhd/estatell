@@ -16,8 +16,8 @@ use App\Models\Reservation;
 use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
 use App\Models\User;
-use App\Services\Folio\FolioBalance;
 use App\Services\Guests\GuestParty;
+use App\Services\Reservations\ReservationMoney;
 use App\Services\Reservations\ReservationRoomBox;
 use App\Services\Staff\GroupProperties;
 use App\Services\Transfers\TransferLabel;
@@ -33,7 +33,7 @@ class GroupReservationPeek
 {
     public function __construct(
         private GroupProperties $groupProperties,
-        private FolioBalance $folioBalance,
+        private ReservationMoney $money,
         private ReservationRoomBox $roomBox,
         private GuestParty $guestParty,
         private TransferLabel $transferLabel,
@@ -75,7 +75,7 @@ class GroupReservationPeek
         $live = $reservation->units->reject(fn (ReservationUnit $unit): bool => in_array($unit->status, [UnitStatus::Cancelled, UnitStatus::NoShow], true));
         $shown = $live->isEmpty() ? $reservation->units : $live;
         $rooms = $this->roomBox->assignmentsForUnits(array_values($shown->modelKeys()));
-        $money = $this->folioBalance->figuresForReservations([$reservation->id])[$reservation->id] ?? ['total' => '0.00', 'paid' => '0.00', 'balance' => '0.00'];
+        $money = $this->money->forReservations([$reservation->id])[$reservation->id];
         $arrival = $shown->min(fn (ReservationUnit $unit): string => $unit->arrival_date->toDateString());
         $departure = $shown->max(fn (ReservationUnit $unit): string => $unit->departure_date->toDateString());
         $booker = $reservation->booker;
@@ -110,8 +110,9 @@ class GroupReservationPeek
                 transferOut: $transfers ? $this->transferLabel->forUnit($unit, TransportDirection::Out) : null,
             ))->all()),
             remarks: $reservation->remarks->mapWithKeys(fn (ReservationRemark $remark): array => [$remark->kind->label() => $remark->body])->all(),
-            total: $money['total'],
+            total: $money['room_total'],
             paid: $money['paid'],
+            billed: $money['billed'],
             balance: $money['balance'],
             currency: CurrencyData::forProperty($property),
             reservationUrl: route('reservations.show', [$property->code, $reservation->id], absolute: false),

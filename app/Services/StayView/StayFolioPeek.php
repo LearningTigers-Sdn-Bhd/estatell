@@ -9,7 +9,8 @@ use App\Services\Reservations\ReservationDirectory;
 
 /**
  * Reads the money figures of a reservation for the Stay View peek sheet: room total, paid, billed to a company and
- * balance. They come from the reservations list query, so the sheet and the list always agree. It never writes.
+ * balance. They come from `ReservationMoney`, like the reservations list, so the sheet and the list always agree. It
+ * never writes.
  */
 class StayFolioPeek
 {
@@ -17,6 +18,6 @@ class StayFolioPeek
 
     public function for(Property $property, Reservation $reservation): StayFolioData
     {
-        return StayFolioData::fromMoney($this->directory->money($property, $reservation));
+        return StayFolioData::fromMoney($this->directory->money($reservation));
     }
 }

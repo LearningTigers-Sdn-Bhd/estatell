@@ -81,7 +81,7 @@ test('the default sort is the highest balance first and the default columns hide
 
     $this->actingAs($user)->get(checkedOutUrl($property))->assertInertia(fn (Assert $page) => $page
         ->where('sort', '-balance')
-        ->has('layout.columns', 16)
+        ->has('layout.columns', 17)
         ->where('layout.columns', fn ($columns) => collect($columns)->where('visible', true)->pluck('key')->values()->all() === ['reservation', 'guest', 'room', 'checked_out_at', 'total', 'paid', 'balance']));
 
     $keys = array_map(fn ($column): string => $column->key, ReportKey::CheckedOut->columns());

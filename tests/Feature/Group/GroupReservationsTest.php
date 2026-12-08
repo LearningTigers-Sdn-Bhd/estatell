@@ -150,6 +150,9 @@ test('the side panel shows a booking of any property the role may view, with gue
         ->assertJsonPath('booker', 'Ben Tan')
         ->assertJsonPath('propertyName', 'Tanini Kinabatangan')
         ->assertJsonPath('bookedOn', '2026-10-14')
+        ->assertJsonPath('total', '200.00')
+        ->assertJsonPath('paid', '0.00')
+        ->assertJsonPath('billed', '0.00')
         ->assertJsonPath('units.0.party', fn (string $party) => str_starts_with($party, 'Ben Tan'))
         ->assertJsonPath('reservationUrl', route('reservations.show', [$setup['kinabatangan']->code, $booking->id], absolute: false));
 

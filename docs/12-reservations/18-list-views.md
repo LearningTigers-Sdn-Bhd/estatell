@@ -4,7 +4,7 @@
 
 Rebuild the toolbar and tabs of the [reservations list](06-reservation-page.md#reservations-list-index-archetype) so it shares its rules, fields and export with the reports. Tabs become saved views, and the list can group rows.
 
-**Status:** planned 2026-12-08. Phase 0 shared unit rules built; the rest not built. Branch `feat/reservations-list`, one branch and one PR. Items are in the [checklist](../checklist.md#reservations-list-redesign).
+**Status:** planned 2026-12-08. Phase 0 built (shared unit rules and one money source); the rest not built. Branch `feat/reservations-list`, one branch and one PR. Items are in the [checklist](../checklist.md#reservations-list-redesign).
 
 ## Why
 
@@ -69,7 +69,22 @@ Built. `UnitRules` (`app/Services/Reservations/`) returns a `reservation_units` 
 - The Arrivals, Departures and In-house reports list the units, one row each. Police and Non-national guests use Staying through `StayUnits`.
 - `ReservationDirectory` keeps the reservations with a matching unit, so a group counts once. The Arrivals and Departures tabs add the To do status (Confirmed, Checked in) on the business date.
 - The In house tab uses Staying over the stay filter. The default range starts at the business date, so it matches the In-house report on that date: a unit departing that day is in Departures, and a group with one room checked in shows.
-- One money source for the list and the reports. **To verify** first: whether the two sources ever differ, for example on `billed` (company billing) or Voided folios.
+
+### One money source
+
+Built. The two sources did differ: the list's total was the booked room nights and the reports' total was the posted lines, and the reports counted a city ledger settlement as paid. `ReservationMoney` (`app/Services/Reservations/`) now gives five figures per reservation, and each screen shows the ones it labels.
+
+| Figure       | What it adds up                                                              | Shown as                                                         |
+| ------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `room_total` | `unit_nights.amount` and `unit_day_uses.amount` of units that hold inventory | Room total: list, Stay View peek, group list and group panel     |
+| `charged`    | Charge, Tax and Adjustment lines of the folios that are not Voided           | Total: Arrivals, Departures, In-house, Checked out               |
+| `paid`       | Payment lines shown positive, net of refunds, except DIRECT_BILL             | Paid: everywhere                                                 |
+| `billed`     | DIRECT_BILL lines shown positive (settled to the city ledger)                | Billed to company: list, peeks, a hidden column in those reports |
+| `balance`    | Every line of those folios. `charged - paid - billed = balance`              | Balance: everywhere                                              |
+
+- A list joins the sub-queries once (`join()`, `columns()`), so it can sort, filter and later group by a figure. A report or panel looks them up by reservation id (`forReservations()`).
+- `FolioBalance::figuresForReservations()` is removed. `FolioBalance::forReservations()` (balance only, for the timeline and webhooks) adds up the same lines.
+- Folio-level reports (Outstanding balance, Deposit liability, the folio ledger, balances on a date) stay apart: they work per folio or as of a date.
 
 ## Phase 1: toolbar
 

@@ -504,6 +504,7 @@ enum ReportKey: string
                 new ReportColumn('checked_out_at', __('Checked out'), ColumnAlign::Left, true),
                 new ReportColumn('total', __('Total'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('paid', __('Paid'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('billed', __('Billed to company'), ColumnAlign::Right, false, money: true),
                 new ReportColumn('balance', __('Balance'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('phone', __('Phone'), ColumnAlign::Left, false),
                 new ReportColumn('departure', __('Departure'), ColumnAlign::Left, false),
@@ -569,6 +570,7 @@ enum ReportKey: string
                 new ReportColumn('status', __('Status'), ColumnAlign::Left, true),
                 new ReportColumn('total', __('Total'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('paid', __('Paid'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('billed', __('Billed to company'), ColumnAlign::Right, false, money: true),
                 new ReportColumn('balance', __('Balance'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('housekeeping_remarks', RemarkKind::Housekeeping->label(), ColumnAlign::Left, false),
                 new ReportColumn('dietary_remarks', RemarkKind::Dietary->label(), ColumnAlign::Left, false),
@@ -593,6 +595,7 @@ enum ReportKey: string
                 new ReportColumn('status', __('Status'), ColumnAlign::Left, true),
                 new ReportColumn('total', __('Total'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('paid', __('Paid'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('billed', __('Billed to company'), ColumnAlign::Right, false, money: true),
                 new ReportColumn('balance', __('Balance'), ColumnAlign::Right, true, money: true),
             ],
             self::InHouse => [
@@ -610,6 +613,7 @@ enum ReportKey: string
                 new ReportColumn('company', __('Company'), ColumnAlign::Left, false),
                 new ReportColumn('total', __('Total'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('paid', __('Paid'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('billed', __('Billed to company'), ColumnAlign::Right, false, money: true),
                 new ReportColumn('balance', __('Balance'), ColumnAlign::Right, true, money: true),
             ],
             self::Occupancy => [

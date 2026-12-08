@@ -3,7 +3,6 @@
 namespace App\Services\Group;
 
 use App\Data\Group\GroupReservationRowData;
-use App\Enums\FolioStatus;
 use App\Enums\PermissionEnum;
 use App\Enums\ReservationStatus;
 use App\Enums\UnitStatus;
@@ -11,6 +10,7 @@ use App\Models\Guest;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Services\Reservations\ReservationMoney;
 use App\Services\Staff\GroupProperties;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Group › Reservations: the bookings of every property whose role shows reservations, in one list, found by reference,
  * channel reference or booker (name, email, phone; only where the role shows guests), with a status, a stay window and a property filter. Each row has
- * its stay dates, rooms, pax, room total and folio balance from the same joins as the property's reservation list. Rows
+ * its stay dates, rooms, pax, room total and folio balance from `ReservationMoney`, like the property's reservation list. Rows
  * come by property (by name), then by arrival, so the list shows each property under one heading.
  * Queries do not grow with the number of bookings on a page. See docs/03-staff/05-group-mode.md#reservations.
  */
@@ -31,7 +31,10 @@ class GroupReservations
     /** The most rows a CSV holds. */
     public const int EXPORT_LIMIT = 5000;
 
-    public function __construct(private GroupProperties $groupProperties) {}
+    public function __construct(
+        private GroupProperties $groupProperties,
+        private ReservationMoney $money,
+    ) {}
 
     /**
      * The properties whose role shows reservations, and for each whether it shows guest names.
@@ -102,37 +105,16 @@ class GroupReservations
                 count(*) filter (where status in ({$holdingList})) as live_units,
                 coalesce(sum(adults) filter (where status in ({$holdingList})), 0) as adults,
                 coalesce(sum(children) filter (where status in ({$holdingList})), 0) as children");
-        $nightAmounts = DB::table('unit_nights')
-            ->join('reservation_units', 'reservation_units.id', '=', 'unit_nights.reservation_unit_id')
-            ->whereIn('reservation_units.property_id', $ids)
-            ->whereIn('reservation_units.status', $holding)
-            ->select('reservation_units.reservation_id', 'unit_nights.amount');
-        $dayUseAmounts = DB::table('unit_day_uses')
-            ->join('reservation_units', 'reservation_units.id', '=', 'unit_day_uses.reservation_unit_id')
-            ->whereIn('reservation_units.property_id', $ids)
-            ->whereIn('reservation_units.status', $holding)
-            ->select('reservation_units.reservation_id', 'unit_day_uses.amount');
-        $totals = DB::query()
-            ->fromSub($nightAmounts->unionAll($dayUseAmounts), 'amounts')
-            ->groupBy('amounts.reservation_id')
-            ->selectRaw('amounts.reservation_id, sum(amounts.amount) as total');
-        $ledger = DB::table('folios')
-            ->leftJoin('folio_lines', 'folio_lines.folio_id', '=', 'folios.id')
-            ->whereIn('folios.property_id', $ids)
-            ->where('folios.status', '!=', FolioStatus::Voided->value)
-            ->groupBy('folios.reservation_id')
-            ->selectRaw('folios.reservation_id, coalesce(sum(folio_lines.amount), 0)::numeric(14, 2) as balance');
-
-        $query = Reservation::query()
-            ->whereIn('reservations.property_id', $ids)
-            ->leftJoinSub($units, 'stay', 'stay.reservation_id', '=', 'reservations.id')
-            ->leftJoinSub($totals, 'totals', 'totals.reservation_id', '=', 'reservations.id')
-            ->leftJoinSub($ledger, 'ledger', 'ledger.reservation_id', '=', 'reservations.id')
+        $query = $this->money->join(
+            Reservation::query()
+                ->whereIn('reservations.property_id', $ids)
+                ->leftJoinSub($units, 'stay', 'stay.reservation_id', '=', 'reservations.id'),
+            array_values(array_map(intval(...), $ids)),
+        )
             ->select([
                 'reservations.*',
                 'stay.first_arrival', 'stay.last_departure', 'stay.live_units', 'stay.adults', 'stay.children',
-                DB::raw('coalesce(totals.total, 0) as stay_total'),
-                DB::raw('coalesce(ledger.balance, 0)::numeric(14, 2) as balance'),
+                ...$this->money->columns(),
             ])
             ->with(['property.settings', 'booker', 'bookingSource'])
             ->orderBy(Property::query()->select('name')->whereColumn('properties.id', 'reservations.property_id'))

@@ -2,11 +2,8 @@
 
 namespace App\Services\Reservations;
 
-use App\Enums\FolioStatus;
 use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
-use App\Enums\SystemTransactionCode;
-use App\Enums\TransactionKind;
 use App\Enums\TransportMode;
 use App\Enums\UnitMovement;
 use App\Enums\UnitStatus;
@@ -19,9 +16,7 @@ use App\Models\UnitGuest;
 use App\Services\Guests\GuestMatcher;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
-use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
-use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -35,9 +30,8 @@ use Spatie\QueryBuilder\QueryBuilder;
 /**
  * The reservation list of one property: search, filters, sorts, pagination and status counts from the URL.
  *
- * Each row carries the dates, unit counts, occupancy and total of the units that hold inventory (dates fall back to
- * all units when none does), and the paid amount (real payments, not the DIRECT_BILL line), the amount billed to the company and the balance of the folios that are not Voided, from three grouped
- * sub-queries joined once. See docs/12-reservations/06-reservation-page.md.
+ * Each row carries the dates, unit counts and occupancy of the units that hold inventory (dates fall back to all units
+ * when none does), from one grouped sub-query, and the money figures of `ReservationMoney`, joined once. See docs/12-reservations/06-reservation-page.md.
  */
 class ReservationDirectory
 {
@@ -70,6 +64,7 @@ class ReservationDirectory
         private PropertyToday $propertyToday,
         private GuestMatcher $guestMatcher,
         private UnitRules $unitRules,
+        private ReservationMoney $money,
     ) {}
 
     /**
@@ -107,24 +102,20 @@ class ReservationDirectory
     }
 
     /**
-     * The money figures of one reservation, from the same query as the list: the room total, what was paid, what is
-     * billed to a company and the balance, as decimal strings.
+     * The money figures of one reservation, from `ReservationMoney` like the list: the room total, what was paid, what
+     * is billed to a company and the balance, as decimal strings.
      *
      * @return array{total: string, paid: string, billed: string, balance: string}
      */
-    public function money(Property $property, Reservation $reservation): array
+    public function money(Reservation $reservation): array
     {
-        $row = $this->base($property)
-            ->where('reservations.id', $reservation->id)
-            ->toBase()
-            ->select($this->moneyColumns())
-            ->first();
+        $figures = $this->money->forReservations([$reservation->id])[$reservation->id];
 
         return [
-            'total' => BigDecimal::of((string) ($row->stay_total ?? '0'))->toScale(2)->__toString(),
-            'paid' => (string) ($row->paid ?? '0.00'),
-            'billed' => (string) ($row->billed ?? '0.00'),
-            'balance' => (string) ($row->balance ?? '0.00'),
+            'total' => $figures['room_total'],
+            'paid' => $figures['paid'],
+            'billed' => $figures['billed'],
+            'balance' => $figures['balance'],
         ];
     }
 
@@ -141,7 +132,7 @@ class ReservationDirectory
             'stay.all_units',
             'stay.adults',
             'stay.children',
-            ...$this->moneyColumns(),
+            ...$this->money->columns(),
         ]);
         $movement = $this->movement($request);
 
@@ -349,56 +340,12 @@ class ReservationDirectory
                 coalesce(sum(adults) filter (where status in ({$holding})), 0) as adults,
                 coalesce(sum(children) filter (where status in ({$holding})), 0) as children");
 
-        $holding = array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory());
-        $nightAmounts = DB::table('unit_nights')
-            ->join('reservation_units', 'reservation_units.id', '=', 'unit_nights.reservation_unit_id')
-            ->where('reservation_units.property_id', $property->id)
-            ->whereIn('reservation_units.status', $holding)
-            ->select('reservation_units.reservation_id', 'unit_nights.amount');
-        $dayUseAmounts = DB::table('unit_day_uses')
-            ->join('reservation_units', 'reservation_units.id', '=', 'unit_day_uses.reservation_unit_id')
-            ->where('reservation_units.property_id', $property->id)
-            ->whereIn('reservation_units.status', $holding)
-            ->select('reservation_units.reservation_id', 'unit_day_uses.amount');
-        $totals = DB::query()
-            ->fromSub($nightAmounts->unionAll($dayUseAmounts), 'amounts')
-            ->groupBy('amounts.reservation_id')
-            ->selectRaw('amounts.reservation_id, sum(amounts.amount) as total');
-
-        $ledger = DB::table('folios')
-            ->leftJoin('folio_lines', 'folio_lines.folio_id', '=', 'folios.id')
-            ->leftJoin('transaction_codes', 'transaction_codes.id', '=', 'folio_lines.transaction_code_id')
-            ->where('folios.property_id', $property->id)
-            ->where('folios.status', '!=', FolioStatus::Voided->value)
-            ->groupBy('folios.reservation_id')
-            ->selectRaw('folios.reservation_id,
-                (-coalesce(sum(folio_lines.amount) filter (where folio_lines.kind = ? and transaction_codes.system_key is distinct from ?), 0))::numeric(14, 2) as paid,
-                (-coalesce(sum(folio_lines.amount) filter (where folio_lines.kind = ? and transaction_codes.system_key = ?), 0))::numeric(14, 2) as billed,
-                coalesce(sum(folio_lines.amount), 0)::numeric(14, 2) as balance', [
-                TransactionKind::Payment->value, SystemTransactionCode::DirectBillPayment->value,
-                TransactionKind::Payment->value, SystemTransactionCode::DirectBillPayment->value,
-            ]);
-
-        return Reservation::query()
-            ->where('reservations.property_id', $property->id)
-            ->leftJoinSub($units, 'stay', 'stay.reservation_id', '=', 'reservations.id')
-            ->leftJoinSub($totals, 'totals', 'totals.reservation_id', '=', 'reservations.id')
-            ->leftJoinSub($ledger, 'ledger', 'ledger.reservation_id', '=', 'reservations.id');
-    }
-
-    /**
-     * The room total, paid, billed and balance columns that read the `totals` and `ledger` joins of base().
-     *
-     * @return list<Expression>
-     */
-    private function moneyColumns(): array
-    {
-        return [
-            DB::raw('coalesce(totals.total, 0) as stay_total'),
-            DB::raw('coalesce(ledger.paid, 0)::numeric(14, 2) as paid'),
-            DB::raw('coalesce(ledger.billed, 0)::numeric(14, 2) as billed'),
-            DB::raw('coalesce(ledger.balance, 0)::numeric(14, 2) as balance'),
-        ];
+        return $this->money->join(
+            Reservation::query()
+                ->where('reservations.property_id', $property->id)
+                ->leftJoinSub($units, 'stay', 'stay.reservation_id', '=', 'reservations.id'),
+            [$property->id],
+        );
     }
 
     private function sort(string $name): AllowedSort
