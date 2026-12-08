@@ -185,7 +185,7 @@ The columns are the property's **fields** (`ReportKey::Reservations`): the visib
 
 The **Fields** button after Sort (`settings.manage`) opens `ReportLayoutSheet`: switches, order and alignment, saved for the open [view](18-list-views.md#phase-3-saved-views), or for the property on All. The list or cards behind it show the draft. Cards follow only six fields: Rooms (the room box), Source (the badge), Balance (the money strip cell), Company, Meal plan and the remarks; the last three are each a line when they have text. The rest of the card always shows.
 
-Below `lg`, List view shows the cards, as wastays does.
+List view shows the table at every width; on a narrow screen the table scrolls sideways. Until 2026-12-08 it showed the cards below `lg`, which staff on tablets read as List not working. Cards stays the default view.
 
 ### Empty states
 
