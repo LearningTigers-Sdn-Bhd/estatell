@@ -1,5 +1,10 @@
 export type ReservationView = 'cards' | 'list';
 
+export type ReservationGrouping = App.Enums.ReservationGrouping;
+
+/** A Group by field, from the server. */
+export type GroupingOption = { value: ReservationGrouping; label: string };
+
 export type StayFilter = {
     mode: 'default' | 'all' | 'custom';
     from: string | null;
@@ -64,6 +69,8 @@ export type ReservationQueryState = {
     filters: ReservationFilters;
     sort: string;
     view: ReservationView;
+    /** The field that heads the list. Default: none. */
+    groupBy?: ReservationGrouping;
     /** The open view's values. Default: none, as on the All view. */
     defaults?: ViewDefaults;
 };
@@ -120,6 +127,7 @@ export function stayValue(stay: StayFilter): string | undefined {
 export function reservationQuery(state: ReservationQueryState): {
     filter?: Record<string, string>;
     sort?: string;
+    group_by?: ReservationGrouping;
     view?: ReservationView;
 } {
     const { filters } = state;
@@ -149,6 +157,9 @@ export function reservationQuery(state: ReservationQueryState): {
         ...(Object.keys(filter).length > 0 ? { filter } : {}),
         ...(state.sort && state.sort !== defaults.sort
             ? { sort: state.sort }
+            : {}),
+        ...(state.groupBy && state.groupBy !== 'none'
+            ? { group_by: state.groupBy }
             : {}),
         ...(state.view === 'list' ? { view: state.view } : {}),
     };

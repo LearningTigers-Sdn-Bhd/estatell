@@ -14,6 +14,7 @@ import {
     toPaginationData,
 } from '@/components/pms/pagination-footer';
 import { ReservationCard } from '@/components/pms/reservations/reservation-card';
+import { ReservationGroupHeading } from '@/components/pms/reservations/reservation-group-heading';
 import { ReservationFiltersBar } from '@/components/pms/reservations/reservation-filters';
 import type { ReservationFilterOptions } from '@/components/pms/reservations/reservation-filters';
 import {
@@ -31,7 +32,9 @@ import {
     tabQuery,
 } from '@/components/pms/reservations/reservation-query';
 import type {
+    GroupingOption,
     ReservationFilters,
+    ReservationGrouping,
     ReservationView,
     ViewDefaults,
 } from '@/components/pms/reservations/reservation-query';
@@ -82,6 +85,11 @@ type Props = {
     sort: string;
     /** The fields of the Sort menu. */
     sorts: SortOption[];
+    /** The field that heads the list, and the fields of the Group menu. */
+    groupBy: ReservationGrouping;
+    groupings: GroupingOption[];
+    /** The headings of this page with their reservations. Empty when the list is not grouped. */
+    groups: App.Data.Reservations.ReservationGroupData[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
     /** The Company, Sales person and Segment filter options: those a booking or a saved view uses. */
     filterOptions: ReservationFilterOptions;
@@ -122,6 +130,7 @@ function reservationTabs(
     sort: string,
     defaults: ViewDefaults,
     view: ReservationView = 'cards',
+    groupBy: ReservationGrouping = 'none',
 ): TabLink[] {
     return views.map((tab) => ({
         value: tab.key,
@@ -136,7 +145,10 @@ function reservationTabs(
         ),
         icon: viewIcons[tab.icon],
         href: index.url(undefined, {
-            query: tabQuery({ filters, sort, view, defaults }, tab.key),
+            query: tabQuery(
+                { filters, sort, view, groupBy, defaults },
+                tab.key,
+            ),
         }),
     }));
 }
@@ -154,6 +166,9 @@ export default function ReservationsIndex({
     filters,
     sort,
     sorts,
+    groupBy,
+    groupings,
+    groups,
     sources,
     filterOptions,
     remarkKinds,
@@ -177,6 +192,20 @@ export default function ReservationsIndex({
     /** The All view: its fields are the property's. */
     const isAllView = openView.key === 'all';
     const [savingView, setSavingView] = useState(false);
+    /** The folded groups as "field:key", so they stay folded on another page but not under another field. */
+    const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+    const isFolded = (key: string) => folded.has(`${groupBy}:${key}`);
+    const toggleGroup = (key: string) =>
+        setFolded((current) => {
+            const next = new Set(current);
+            const id = `${groupBy}:${key}`;
+
+            if (!next.delete(id)) {
+                next.add(id);
+            }
+
+            return next;
+        });
     const shownLayout = layoutDraft ?? layout;
     const fields = useMemo(
         () =>
@@ -192,6 +221,7 @@ export default function ReservationsIndex({
         (changes: {
             filters?: Partial<ReservationFilters>;
             sort?: string;
+            groupBy?: ReservationGrouping;
             reset?: boolean;
             /** The view the visit lands on, when it is not the open one: Clear filters opens All. */
             defaults?: ViewDefaults;
@@ -205,6 +235,9 @@ export default function ReservationsIndex({
                         sort:
                             changes.sort ??
                             (changes.reset ? openView.sort : sort),
+                        groupBy:
+                            changes.groupBy ??
+                            (changes.reset ? 'none' : groupBy),
                         view,
                         defaults: changes.defaults ?? openView,
                     }),
@@ -213,25 +246,28 @@ export default function ReservationsIndex({
                 { preserveState: true, preserveScroll: true, replace: true },
             );
         },
-        [filters, sort, view, openView],
+        [filters, sort, groupBy, view, openView],
     );
 
-    const tabs = reservationTabs(views, filters, sort, openView, view).map(
-        (tab, at) => ({
-            ...tab,
-            menu: canManageViews ? (
-                <ViewTabMenu
-                    view={views[at]}
-                    views={views}
-                    hiddenViews={hiddenViews}
-                    openKey={openView.key}
-                    onOverlay={(name) =>
-                        setViewOverlay({ name, view: views[at] })
-                    }
-                />
-            ) : undefined,
-        }),
-    );
+    const tabs = reservationTabs(
+        views,
+        filters,
+        sort,
+        openView,
+        view,
+        groupBy,
+    ).map((tab, at) => ({
+        ...tab,
+        menu: canManageViews ? (
+            <ViewTabMenu
+                view={views[at]}
+                views={views}
+                hiddenViews={hiddenViews}
+                openKey={openView.key}
+                onOverlay={(name) => setViewOverlay({ name, view: views[at] })}
+            />
+        ) : undefined,
+    }));
     const { view: _view, ...screen } = reservationQuery({
         filters,
         sort,
@@ -374,9 +410,9 @@ export default function ReservationsIndex({
             filters.statuses.includes('cancelled')) &&
         filters.stay.mode === 'default' &&
         filters.stay.from !== null;
-    const cards = (
+    const cardGrid = (items: Item[]) => (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {reservations.data.map((reservation) => (
+            {items.map((reservation) => (
                 <ReservationCard
                     key={reservation.id}
                     reservation={reservation}
@@ -386,6 +422,32 @@ export default function ReservationsIndex({
             ))}
         </div>
     );
+    const cards =
+        groups.length === 0 ? (
+            cardGrid(reservations.data)
+        ) : (
+            <div className="flex flex-col gap-6">
+                {groups.map((group) => (
+                    <section key={group.key} className="flex flex-col gap-3">
+                        <h2 className="flex">
+                            <ReservationGroupHeading
+                                group={group}
+                                folded={isFolded(group.key)}
+                                onToggle={() => toggleGroup(group.key)}
+                            />
+                        </h2>
+                        {!isFolded(group.key) &&
+                            cardGrid(
+                                reservations.data.filter((reservation) =>
+                                    group.reservationIds.includes(
+                                        reservation.id,
+                                    ),
+                                ),
+                            )}
+                    </section>
+                ))}
+            </div>
+        );
 
     return (
         <>
@@ -433,6 +495,8 @@ export default function ReservationsIndex({
                         filters={filters}
                         sort={sort}
                         sorts={sorts}
+                        groupBy={groupBy}
+                        groupings={groupings}
                         sources={sources}
                         filterOptions={filterOptions}
                         remarkKinds={remarkKinds}
@@ -445,6 +509,7 @@ export default function ReservationsIndex({
                         movementDate={movementDate}
                         onChange={(changes) => visit({ filters: changes })}
                         onSortChange={(next) => visit({ sort: next })}
+                        onGroupByChange={(next) => visit({ groupBy: next })}
                         onViewChange={(next: ReservationView) => setView(next)}
                         onReset={() => visit({ reset: true })}
                         onSave={canManageViews ? saveScreen : undefined}
@@ -496,6 +561,9 @@ export default function ReservationsIndex({
                                     )}
                                     currency={currency}
                                     layout={shownLayout}
+                                    groups={groups}
+                                    isFolded={isFolded}
+                                    onToggleGroup={toggleGroup}
                                     sort={sort}
                                     onSortChange={(next) =>
                                         visit({ sort: next })

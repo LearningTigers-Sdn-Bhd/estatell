@@ -20,6 +20,7 @@ import {
     reservationSubtitle,
 } from './reservation-parts';
 import { show } from '@/routes/reservations';
+import { ReservationGroupHeading } from './reservation-group-heading';
 import { RoomBox } from './room-box';
 
 type Item = App.Data.Reservations.ReservationListItemData;
@@ -89,7 +90,8 @@ function textColumn(
 /**
  * The List view: one row per reservation, sorted by column header on the server. The columns are the visible fields of
  * the property's layout (`ReportKey::Reservations`), in its order and alignment; Reference always shows. On the Diet tab
- * (`withDietary`) the Dietary remarks column shows even when hidden, after the booker.
+ * (`withDietary`) the Dietary remarks column shows even when hidden, after the booker. A grouped list (`groups`) has a
+ * heading row above each group, and leaves out the rows of a folded one.
  */
 export function ReservationList({
     reservations,
@@ -100,11 +102,18 @@ export function ReservationList({
     pagination,
     empty,
     withDietary = false,
+    groups,
+    isFolded,
+    onToggleGroup,
 }: {
     reservations: Item[];
     currency: App.Data.Property.CurrencyData | null;
     layout: Layout;
     withDietary?: boolean;
+    /** The headings of this page, or none when the list is not grouped. */
+    groups: App.Data.Reservations.ReservationGroupData[];
+    isFolded: (key: string) => boolean;
+    onToggleGroup: (key: string) => void;
     sort: string;
     onSortChange: (sort: string) => void;
     pagination: DataTablePagination;
@@ -360,6 +369,25 @@ export function ReservationList({
         ]),
     );
 
+    const rowDecorations = Object.fromEntries(
+        groups.flatMap((group) =>
+            group.reservationIds.map((id, at) => [
+                String(id),
+                {
+                    before:
+                        at === 0 ? (
+                            <ReservationGroupHeading
+                                group={group}
+                                folded={isFolded(group.key)}
+                                onToggle={() => onToggleGroup(group.key)}
+                            />
+                        ) : undefined,
+                    hidden: isFolded(group.key),
+                },
+            ]),
+        ),
+    );
+
     return (
         <DataTable
             columns={columns}
@@ -367,6 +395,7 @@ export function ReservationList({
             getRowId={(row) => String(row.id)}
             columnAlign={columnAlign}
             columnMinWidth={MIN_WIDTHS}
+            rowDecorations={rowDecorations}
             sort={sort}
             onSortChange={onSortChange}
             pagination={pagination}

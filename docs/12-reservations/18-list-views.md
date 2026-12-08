@@ -50,7 +50,7 @@ Reservations                                                              [+ New
 
 - **Filters** is a `CollapsibleTrigger`, as on the [timeline](../18-front-desk/03-stay-view.md) (`StayViewFiltersToggle`). Its badge counts the filters set in the row, one per filter, and only those the open tab shows. Search is not counted. Built.
 - **Sort ▾** (user, 2026-12-08): one of 6 fields, then a direction, in place of 12 options. The button reads "Sort: Arrival" with an arrow. It was called View; that word now means only the tabs. List view also sorts by column header, with the same `sort` value, so both always show the same sort.
-- **Fields** is a button after Sort (`settings.manage` only). Group by gets its own **Group** button beside Sort in Phase 4.
+- **Fields** is a button after Sort (`settings.manage` only). **Group ▾** sits between Sort and Fields, for everyone, and reads "Group: Source" ([Phase 4](#phase-4-group-by)).
 - **Cards | List** comes first, before search. On a phone it sits above search.
 - Each menu of the filter row reads "{label}: {picked}" (`FilterMenu`), for example **Source: All** and **Dates: From today** (**Day: Today** on Arrivals and Departures). Status, Source, Segment and Remarks are tick lists (`FilterTickMenu`), and Company and Sales person are tick lists with a search box (`FilterSearchMenu`): with two or more ticked they show a count badge. Company, Sales person and Segment show it for one too. The calendar button fits its text: "From 08 Dec 2026" with no end date, or "08 Dec 2026 – 14 Dec 2026 · 7 nights".
 - **Export ▾**: PDF, CSV, Excel, then a link to the matching Guest list report ("Arrivals by room ↗").
@@ -151,26 +151,39 @@ Decided (user, 2026-12-08):
 
 ## Phase 4: Group by
 
-`ReservationGrouping` (reuses the `room_group` and `room_type` values of `StayViewGrouping`):
+Built in four commits (user, 2026-12-08): the list by reservation fields, the grouping saved in a view, room fields with room rows, then the export. Built so far: the first.
 
-| Kind                            | Values                                                                                       | Rows                          |
-| ------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------- |
-| Reservation field               | Status, Source, Company, Market segment, Sales person, Arrival date, Balance (paid or owing) | One per reservation           |
-| Room field                      | Room type, Room group, Room status, Housekeeping status                                      | One per room                  |
-| Room field, more than one value | Meal time                                                                                    | One per room, under each meal |
+`ReservationGrouping` (room fields reuse the `room_group` and `room_type` values of `StayViewGrouping`):
 
-- The list is paginated, so the server groups: it sorts by the group first, then pages. One count query fills the headings. A heading that runs onto the next page reads "Deluxe (continued)".
+| Kind                            | Values                                                                                          | Rows                          |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------- |
+| Reservation field               | Status, Source, Company, Market segment, Sales person, Arrival date, Balance (owing or nothing) | One per reservation           |
+| Room field                      | Room type, Room group, Housekeeping status                                                      | One per room                  |
+| Room field, more than one value | Meal time                                                                                       | One per room, under each meal |
+
+- The list is paginated, so the server groups: it sorts by the group first, then by the Sort menu, then pages. One count query fills the headings. A heading that runs onto the next page reads "Deluxe (continued)".
 - Headings fold in the browser with no request. Room-field headings show rooms, adults and children.
 - Cards are grouped under the same headings.
 - Export: a bold heading row in the PDF, a Group column in CSV and Excel.
 
+Decided for room rows (user, 2026-12-08):
+
+| #   | Decision                                                                                                                                                                             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | No Room status grouping. The stored status of a room is its housekeeping status.                                                                                                     |
+| 2   | A guest who changes rooms counts in the room of the list's date while staying then, otherwise in the room of the first night.                                                        |
+| 3   | The money of a booking with more than one room shows on its first room only. Its other rooms read "Billed to {reference}", so one balance never looks like several.                  |
+| 4   | Only the rooms the tab is about are listed: those arriving on Arrivals, departing on Departures and staying on In house. The heading counts are the rooms and guests to prepare for. |
+
 ```
-[⌂ In house 21]  Group by: Meal time
+[⌂ In house 21]  Group: Meal time
 ▾ Breakfast   12 rooms · 20 adults · 4 children
    SAR-0012  Aminah Yusof  Deluxe 101  2 / 0  Vegetarian
 ▸ Lunch        5 rooms · 8 adults · 1 child
 ▾ Dinner       9 rooms · 15 adults · 2 children
 ```
+
+- Built: the **Group** menu beside Sort and `group_by` in the URL (`ReservationGrouping`; None adds nothing, an unknown value is None). The grouping stays when another tab opens, like the sort. `ReservationGroups` gives the SQL key and order of each grouping and the headings (`ReservationGroupData`) of the page. Status follows the enum order, names are A to Z, arrival dates are earliest first (latest first when the list sorts by arrival, latest first), and Owing comes before Nothing owing. A group with no value ("No company") comes last. A balance of 0 or a deposit held is Nothing owing.
 
 ## Phase 5: group mode
 

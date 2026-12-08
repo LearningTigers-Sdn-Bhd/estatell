@@ -80,8 +80,14 @@ type Props<TData extends RowData> = {
     selection?: DataTableSelection;
     /** A total row under the rows: the content of each cell by column id. A column with no entry stays empty. */
     footer?: Record<string, ReactNode>;
-    /** Full-width rows by row id: `before` is drawn above the row (a section heading), `after` below it (a subtotal). */
-    rowDecorations?: Record<string, { before?: ReactNode; after?: ReactNode }>;
+    /**
+     * Full-width rows by row id: `before` is drawn above the row (a section heading), `after` below it (a subtotal).
+     * `hidden` leaves out the row itself, for a folded section.
+     */
+    rowDecorations?: Record<
+        string,
+        { before?: ReactNode; after?: ReactNode; hidden?: boolean }
+    >;
     empty: ReactNode;
 };
 
@@ -283,55 +289,62 @@ export function DataTable<TData extends RowData>({
                                             </TableCell>
                                         </TableRow>
                                     )}
-                                    <TableRow
-                                        onClick={
-                                            onRowClick
-                                                ? () => onRowClick(row.original)
-                                                : undefined
-                                        }
-                                        className={cn(
-                                            onRowClick &&
-                                                'group/row cursor-pointer',
-                                        )}
-                                    >
-                                        {selection && (
-                                            <TableCell
-                                                className="w-8"
-                                                onClick={(event) =>
-                                                    event.stopPropagation()
-                                                }
-                                            >
-                                                <Checkbox
-                                                    aria-label="Select row"
-                                                    checked={selection.selected.has(
-                                                        row.id,
-                                                    )}
-                                                    onCheckedChange={(
-                                                        checked,
-                                                    ) =>
-                                                        toggleRow(
-                                                            row.id,
-                                                            checked,
-                                                        )
+                                    {!rowDecorations[row.id]?.hidden && (
+                                        <TableRow
+                                            onClick={
+                                                onRowClick
+                                                    ? () =>
+                                                          onRowClick(
+                                                              row.original,
+                                                          )
+                                                    : undefined
+                                            }
+                                            className={cn(
+                                                onRowClick &&
+                                                    'group/row cursor-pointer',
+                                            )}
+                                        >
+                                            {selection && (
+                                                <TableCell
+                                                    className="w-8"
+                                                    onClick={(event) =>
+                                                        event.stopPropagation()
                                                     }
-                                                />
-                                            </TableCell>
-                                        )}
-                                        {row.getAllCells().map((cell) => (
-                                            <TableCell
-                                                key={cell.id}
-                                                className={cn(
-                                                    TEXT_ALIGN[
-                                                        columnAlign[
-                                                            cell.column.id
-                                                        ] ?? 'left'
-                                                    ],
-                                                )}
-                                            >
-                                                <table.FlexRender cell={cell} />
-                                            </TableCell>
-                                        ))}
-                                    </TableRow>
+                                                >
+                                                    <Checkbox
+                                                        aria-label="Select row"
+                                                        checked={selection.selected.has(
+                                                            row.id,
+                                                        )}
+                                                        onCheckedChange={(
+                                                            checked,
+                                                        ) =>
+                                                            toggleRow(
+                                                                row.id,
+                                                                checked,
+                                                            )
+                                                        }
+                                                    />
+                                                </TableCell>
+                                            )}
+                                            {row.getAllCells().map((cell) => (
+                                                <TableCell
+                                                    key={cell.id}
+                                                    className={cn(
+                                                        TEXT_ALIGN[
+                                                            columnAlign[
+                                                                cell.column.id
+                                                            ] ?? 'left'
+                                                        ],
+                                                    )}
+                                                >
+                                                    <table.FlexRender
+                                                        cell={cell}
+                                                    />
+                                                </TableCell>
+                                            ))}
+                                        </TableRow>
+                                    )}
                                     {rowDecorations[row.id]?.after && (
                                         <TableRow className="hover:bg-transparent">
                                             <TableCell

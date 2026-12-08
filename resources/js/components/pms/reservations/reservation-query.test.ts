@@ -338,3 +338,20 @@ test('a range longer than 366 days cannot export', () => {
         ),
     ).toHaveProperty('blocked');
 });
+
+test('the grouping is kept in the query and on the other tabs, and none adds nothing', () => {
+    const state = {
+        filters: clean,
+        sort: 'arrival',
+        view: 'cards',
+    } as const;
+
+    expect(reservationQuery({ ...state, groupBy: 'none' })).toEqual({});
+    expect(reservationQuery({ ...state, groupBy: 'source' })).toEqual({
+        group_by: 'source',
+    });
+    expect(tabQuery({ ...state, groupBy: 'source' }, 'arrivals')).toEqual({
+        group_by: 'source',
+        filter: { tab: 'arrivals' },
+    });
+});

@@ -2,9 +2,11 @@
 
 namespace App\Services\Reservations;
 
+use App\Data\Reservations\ReservationGroupData;
 use App\Data\Reservations\ReservationListFiltersData;
 use App\Enums\BuiltinReservationView;
 use App\Enums\RemarkKind;
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewRule;
 use App\Enums\TransportMode;
@@ -83,6 +85,7 @@ class ReservationDirectory
         private UnitRules $unitRules,
         private ReservationMoney $money,
         private ReservationViews $views,
+        private ReservationGroups $groups,
     ) {}
 
     /**
@@ -167,15 +170,17 @@ class ReservationDirectory
     }
 
     /**
-     * One page of the list. Without `$filters`, those of the request's open view.
+     * One page of the list, sorted by its group first. Without `$filters`, those of the request's open view.
      *
      * @return LengthAwarePaginator<int, Reservation>
      */
     public function paginate(Property $property, Request $request, ?ReservationListFiltersData $filters = null): LengthAwarePaginator
     {
         $filters ??= $this->filters($property, $request);
+        $query = $this->query($property, $filters);
+        $this->groups->order($query, $filters);
 
-        return QueryBuilder::for($this->query($property, $filters), $request)
+        return QueryBuilder::for($query, $request)
             ->allowedFilters(...array_map(
                 fn (string $name): AllowedFilter => AllowedFilter::callback($name, fn () => null),
                 ['tab', 'status', 'statuses', 'source', 'company', 'sales_person', 'segment', 'search', 'remark', 'stay', 'movement', 'day'],
@@ -188,6 +193,29 @@ class ReservationDirectory
             ->orderBy('reservations.id')
             ->paginate(self::PER_PAGE)
             ->withQueryString();
+    }
+
+    /**
+     * The headings of a page of the list, or none when the list is not grouped. One query for the counts.
+     *
+     * @param  LengthAwarePaginator<int, Reservation>  $page  From `paginate()` with the same filters.
+     * @return list<ReservationGroupData>
+     */
+    public function groupHeadings(Property $property, ReservationListFiltersData $filters, LengthAwarePaginator $page): array
+    {
+        if ($filters->groupBy === ReservationGrouping::None || $page->isEmpty()) {
+            return [];
+        }
+
+        $query = $this->base($property);
+        $this->apply($query, $property, $filters);
+
+        return $this->groups->headings(
+            $filters->groupBy,
+            $this->groups->counts($query, $filters),
+            $page->getCollection(),
+            ($page->currentPage() - 1) * $page->perPage(),
+        );
     }
 
     /**
@@ -212,13 +240,14 @@ class ReservationDirectory
      * replaces one: `any` clears a filter the view sets, `filter[movement]=todo` turns its Everyone off. Without
      * `$view`, the request's open view. `$withStatuses` false skips the URL's Status filter, for the count of a tab that
      * is not open. `$businessDate` is `defaultStayFrom()` when the caller has read it, so a page with many views
-     * reads it once. An unknown sort falls back to the view's.
+     * reads it once. An unknown sort falls back to the view's, and an unknown `group_by` to None.
      */
     public function filters(Property $property, Request $request, ?ReservationView $view = null, bool $withStatuses = true, ?CarbonImmutable $businessDate = null): ReservationListFiltersData
     {
         $view ??= $this->openView($property, $request);
         $search = $request->input('filter.search');
         $sort = $request->input('sort');
+        $groupBy = $request->input('group_by');
         $movement = $view->rule->movement();
 
         if ($movement === null) {
@@ -242,6 +271,7 @@ class ReservationDirectory
             stayTo: $stay['to'],
             everyone: $this->everyone($request, $view),
             sort: is_string($sort) && isset(self::SORTS[ltrim($sort, '-')]) ? $sort : (isset(self::SORTS[ltrim($view->sort, '-')]) ? $view->sort : 'arrival'),
+            groupBy: (is_string($groupBy) ? ReservationGrouping::tryFrom($groupBy) : null) ?? ReservationGrouping::None,
         );
     }
 

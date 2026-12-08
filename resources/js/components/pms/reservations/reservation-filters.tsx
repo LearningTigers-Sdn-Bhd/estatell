@@ -33,10 +33,13 @@ import {
 import type { RelativeDates } from './quick-dates';
 import { activeFilterCount, differsFromView } from './reservation-query';
 import type {
+    GroupingOption,
     ReservationFilters,
+    ReservationGrouping,
     ReservationView,
     ViewDefaults,
 } from './reservation-query';
+import { ReservationGroupMenu } from './reservation-group-menu';
 import { ReservationSortMenu } from './reservation-sort-menu';
 import type { SortOption } from './reservation-sort-menu';
 import { useReservationFiltersOpen } from './use-reservation-filters-open';
@@ -50,7 +53,7 @@ export type ReservationFilterOptions = Record<
 type StatusOption = App.Data.Reservations.ReservationStatusCountData;
 
 /**
- * The toolbar: the Cards or List switch, search, the Filters toggle, the Sort menu, **Fields** (`onEditFields`) and the
+ * The toolbar: the Cards or List switch, search, the Filters toggle, the Sort and Group menus, **Fields** (`onEditFields`) and the
  * Export menu. Under it the filter row slides open and closed: Status, source, company, sales person, segment, remarks, stay dates
  * and Reset. The toggle
  * counts the filters set in the row (`activeFilterCount`), and the open row is remembered in this browser.
@@ -64,6 +67,8 @@ export function ReservationFiltersBar({
     filters,
     sort,
     sorts,
+    groupBy,
+    groupings,
     sources,
     filterOptions,
     remarkKinds,
@@ -74,6 +79,7 @@ export function ReservationFiltersBar({
     movementDate,
     onChange,
     onSortChange,
+    onGroupByChange,
     onViewChange,
     onReset,
     onSave,
@@ -84,6 +90,8 @@ export function ReservationFiltersBar({
     filters: ReservationFilters;
     sort: string;
     sorts: SortOption[];
+    groupBy: ReservationGrouping;
+    groupings: GroupingOption[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
     /** A filter with no options and nothing ticked is hidden. */
     filterOptions: ReservationFilterOptions;
@@ -99,6 +107,7 @@ export function ReservationFiltersBar({
     movementDate: string | null;
     onChange: (changes: Partial<ReservationFilters>) => void;
     onSortChange: (sort: string) => void;
+    onGroupByChange: (groupBy: ReservationGrouping) => void;
     onViewChange: (view: ReservationView) => void;
     onReset: () => void;
     /** Saves the screen to the open view. Left out for staff without `settings.manage`. */
@@ -202,6 +211,11 @@ export function ReservationFiltersBar({
                     sort={sort}
                     sorts={sorts}
                     onSortChange={onSortChange}
+                />
+                <ReservationGroupMenu
+                    groupBy={groupBy}
+                    groupings={groupings}
+                    onGroupByChange={onGroupByChange}
                 />
                 {onEditFields && (
                     <Button

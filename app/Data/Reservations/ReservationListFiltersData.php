@@ -3,6 +3,7 @@
 namespace App\Data\Reservations;
 
 use App\Enums\RemarkKind;
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewRule;
 use Spatie\LaravelData\Data;
@@ -16,7 +17,7 @@ use Spatie\LaravelData\Data;
  * `companies`, `salesPeople` and `marketSegments` (ids) each keep a reservation with any of them, and `remarks` one with
  * any of the kinds; empty keeps every reservation. `stayMode` is `default` (the view's dates), `all` or `custom`, and `stayFrom` and `stayTo` are `Y-m-d` or null for an open end; the Arrivals
  * and Departures rules carry their one date in both. `everyone` is their Everyone mode. `sort` is a list sort name with
- * a leading `-` for descending. See docs/12-reservations/18-list-views.md.
+ * a leading `-` for descending. `groupBy` heads the list page. See docs/12-reservations/18-list-views.md.
  */
 class ReservationListFiltersData extends Data
 {
@@ -42,6 +43,7 @@ class ReservationListFiltersData extends Data
         public ?string $stayTo = null,
         public bool $everyone = false,
         public string $sort = 'arrival',
+        public ReservationGrouping $groupBy = ReservationGrouping::None,
     ) {}
 
     /**
@@ -63,6 +65,7 @@ class ReservationListFiltersData extends Data
             stayTo: $to,
             everyone: $this->everyone,
             sort: $this->sort,
+            groupBy: $this->groupBy,
         );
     }
 }

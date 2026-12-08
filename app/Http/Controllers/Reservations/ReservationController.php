@@ -35,6 +35,7 @@ use App\Enums\PaymentProofStatus;
 use App\Enums\PermissionEnum;
 use App\Enums\PosQrSessionKind;
 use App\Enums\RemarkKind;
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewIcon;
 use App\Enums\SellUnit;
@@ -132,6 +133,7 @@ class ReservationController extends Controller
         $filters = $directory->filters($property, $request, $open, businessDate: $businessDate);
         $reservations = $directory->paginate($property, $request, $filters);
         $page = $reservations->getCollection();
+        $groups = $directory->groupHeadings($property, $filters, $reservations);
         $settings = $property->settings;
         $boxes = $roomBox->forReservations($page, (bool) $settings?->auto_assign_rooms);
         $repeats = array_flip($directory->repeatReservationIds($property, $page));
@@ -181,6 +183,9 @@ class ReservationController extends Controller
             'remarkKinds' => array_map(fn (RemarkKind $kind): array => ['value' => $kind->value, 'label' => $kind->shortLabel()], RemarkKind::cases()),
             'sort' => $filters->sort,
             'sorts' => $this->sortOptions(),
+            'groupBy' => $filters->groupBy,
+            'groupings' => ReservationGrouping::options(),
+            'groups' => $groups,
             'sources' => $sourceOptions->forFilter($property, $filters->sources),
             'filterOptions' => $filterOptions->all($property),
             'currency' => $settings === null ? null : CurrencyData::fromCurrency($settings->currency),

@@ -1051,3 +1051,126 @@ test('an old tab link opens its built-in view, and an unknown or other property 
             ->assertInertia(fn (Assert $page) => $page->where('filters.tab', 'all')->has('views', 5));
     }
 });
+
+/**
+ * @return list<array{label: string, count: int, continued: bool, references: list<string>}>
+ */
+function listedGroups(User $user, Property $property, array $query): array
+{
+    $groups = [];
+
+    test()->actingAs($user)->get(listUrl($property, $query))
+        ->assertOk()
+        ->assertInertia(function (Assert $page) use (&$groups): void {
+            $props = $page->toArray()['props'];
+            $references = collect($props['reservations']['data'])->pluck('reference', 'id');
+            $groups = array_map(fn (array $group): array => [
+                'label' => $group['label'],
+                'count' => $group['count'],
+                'continued' => $group['isContinued'],
+                'references' => array_map(fn (int $id): string => $references[$id], $group['reservationIds']),
+            ], $props['groups']);
+        });
+
+    return $groups;
+}
+
+test('the list groups by each named field, A to Z with no value last, and keeps the sort inside a group', function (string $groupBy, string $column, string $model, string $noValue) {
+    [$user, $property] = listOwner();
+    $zebra = $model::factory()->create([...($model === User::class ? [] : ['property_id' => $property->id]), 'name' => 'Zebra']);
+    $apple = $model::factory()->create([...($model === User::class ? [] : ['property_id' => $property->id]), 'name' => 'apple']);
+    listReservation($property, ['reference' => 'R-1', $column => null]);
+    listReservation($property, ['reference' => 'R-2', $column => $zebra->id]);
+    listReservation($property, ['reference' => 'R-3', $column => $apple->id]);
+    listReservation($property, ['reference' => 'R-4', $column => $zebra->id]);
+
+    expect(listedGroups($user, $property, ['group_by' => $groupBy, 'sort' => '-reference']))->toBe([
+        ['label' => 'apple', 'count' => 1, 'continued' => false, 'references' => ['R-3']],
+        ['label' => 'Zebra', 'count' => 2, 'continued' => false, 'references' => ['R-4', 'R-2']],
+        ['label' => $noValue, 'count' => 1, 'continued' => false, 'references' => ['R-1']],
+    ])->and(listedReferences($user, $property, ['group_by' => $groupBy, 'sort' => '-reference']))->toBe(['R-3', 'R-4', 'R-2', 'R-1']);
+})->with([
+    'company' => ['company', 'company_id', Company::class, 'No company'],
+    'market segment' => ['market_segment', 'market_segment_id', MarketSegment::class, 'No market segment'],
+    'sales person' => ['sales_person', 'sales_person_id', User::class, 'No sales person'],
+]);
+
+test('the list groups by source, also a deleted one', function () {
+    [$user, $property] = listOwner();
+    $walkIn = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Walk-in desk']);
+    $agent = BookingSource::factory()->create(['property_id' => $property->id, 'name' => 'Agent']);
+    listReservation($property, ['reference' => 'R-1', 'booking_source_id' => $walkIn->id]);
+    listReservation($property, ['reference' => 'R-2', 'booking_source_id' => $agent->id]);
+    $agent->delete();
+
+    expect(array_column(listedGroups($user, $property, ['group_by' => 'source']), 'label'))->toBe(['Agent', 'Walk-in desk']);
+});
+
+test('the list groups by status in the order of the enum', function () {
+    [$user, $property] = listOwner();
+    listReservation($property, ['reference' => 'R-1', 'status' => ReservationStatus::Cancelled]);
+    listReservation($property, ['reference' => 'R-2', 'status' => ReservationStatus::InHouse]);
+    listReservation($property, ['reference' => 'R-3', 'status' => ReservationStatus::Confirmed]);
+
+    expect(array_column(listedGroups($user, $property, ['group_by' => 'status']), 'references'))->toBe([['R-3'], ['R-2'], ['R-1']]);
+});
+
+test('arrival date groups run earliest first, and latest first when the list sorts by arrival that way', function () {
+    [$user, $property] = listOwner();
+    listReservation($property, ['reference' => 'R-1'], [['arrival_date' => '2026-10-13']]);
+    listReservation($property, ['reference' => 'R-2'], [['arrival_date' => '2026-10-12']]);
+
+    expect(array_column(listedGroups($user, $property, ['group_by' => 'arrival_date', 'sort' => 'reference']), 'label'))->toBe(['12 Oct 2026', '13 Oct 2026'])
+        ->and(array_column(listedGroups($user, $property, ['group_by' => 'arrival_date', 'sort' => '-arrival']), 'label'))->toBe(['13 Oct 2026', '12 Oct 2026']);
+});
+
+test('balance groups put owing first, and a deposit held or no folio under nothing owing', function () {
+    [$user, $property] = listOwner();
+    $balance = function (Reservation $reservation, string $amount): void {
+        $folio = Folio::factory()->create(['property_id' => $reservation->property_id, 'reservation_id' => $reservation->id]);
+        FolioLine::factory()->create(['folio_id' => $folio->id, 'amount' => $amount]);
+    };
+    listReservation($property, ['reference' => 'R-1']);
+    $balance(listReservation($property, ['reference' => 'R-2']), '-50.00');
+    $balance(listReservation($property, ['reference' => 'R-3']), '80.00');
+
+    expect(listedGroups($user, $property, ['group_by' => 'balance', 'sort' => 'reference']))->toBe([
+        ['label' => 'Owing', 'count' => 1, 'continued' => false, 'references' => ['R-3']],
+        ['label' => 'Nothing owing', 'count' => 2, 'continued' => false, 'references' => ['R-1', 'R-2']],
+    ]);
+});
+
+test('a group that runs onto the next page is continued there with its whole count', function () {
+    [$user, $property] = listOwner();
+    $company = Company::factory()->create(['property_id' => $property->id, 'name' => 'Acme']);
+
+    foreach (range(1, 25) as $number) {
+        listReservation($property, ['company_id' => $company->id]);
+    }
+
+    listReservation($property, ['reference' => 'R-LAST', 'company_id' => null]);
+    $first = listedGroups($user, $property, ['group_by' => 'company']);
+    $second = listedGroups($user, $property, ['group_by' => 'company', 'page' => 2]);
+
+    expect($first)->toHaveCount(1)
+        ->and($first[0]['count'])->toBe(25)
+        ->and($first[0]['continued'])->toBeFalse()
+        ->and(array_map(fn (array $group): array => [$group['label'], $group['count'], $group['continued'], count($group['references'])], $second))->toBe([
+            ['Acme', 25, true, 1],
+            ['No company', 1, false, 1],
+        ]);
+});
+
+test('the headings count only the filtered reservations of the property, and an unknown group_by is none', function () {
+    [$user, $property] = listOwner();
+    listReservation($property, ['reference' => 'R-1', 'status' => ReservationStatus::Confirmed]);
+    listReservation($property, ['reference' => 'R-2', 'status' => ReservationStatus::Cancelled]);
+    listReservation(Property::factory()->create(), ['status' => ReservationStatus::Confirmed]);
+
+    expect(listedGroups($user, $property, ['group_by' => 'status', 'filter' => ['statuses' => 'confirmed']]))->toBe([
+        ['label' => ReservationStatus::Confirmed->label(), 'count' => 1, 'continued' => false, 'references' => ['R-1']],
+    ])
+        ->and(listedGroups($user, $property, ['group_by' => 'nope']))->toBe([])
+        ->and(listedGroups($user, $property, ['group_by' => ['status']]))->toBe([])
+        ->and(listedGroups($user, $property, []))->toBe([]);
+});
