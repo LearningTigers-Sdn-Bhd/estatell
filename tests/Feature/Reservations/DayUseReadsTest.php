@@ -73,7 +73,7 @@ test('the reservation page reads Day use 4h with the block as the total, never 0
 test('hours that differ read as Day use alone and an overnight unit has no label', function () {
     $setup = dayUseHttpSetup();
     $result = createDayUseReservation($setup, [dayUseLine($setup), dayUseLine($setup, ['roomId' => $setup['rooms'][1]->id, 'hours' => 2])]);
-    $units = $result->reservation->units()->get();
+    $units = $result->reservation->units()->orderBy('id')->get();
     $labels = new StayLabel;
 
     expect($labels->forUnits($units))->toBe('Day use')
