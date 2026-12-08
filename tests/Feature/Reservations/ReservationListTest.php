@@ -469,6 +469,39 @@ test('the departures tab lists units still to check out on the business date and
         ->and(listedReferences($user, $property))->not->toContain($leaving->reference);
 });
 
+test('everyone on the arrivals tab also lists units already checked in, and its count follows the mode', function () {
+    [$user, $property] = listOwner();
+    BusinessDate::factory()->for($property)->create(['date' => '2026-10-12']);
+    $arriving = listReservation($property);
+    $checkedIn = listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
+    listReservation($property, [], [['arrival_date' => '2026-10-13']]);
+    listReservation($property, ['status' => ReservationStatus::Cancelled], [['status' => UnitStatus::Cancelled]]);
+    listReservation($property, [], [['status' => UnitStatus::NoShow]]);
+
+    expect(listedReferences($user, $property, ['filter' => ['status' => 'arrivals', 'movement' => 'all']]))->toEqualCanonicalizing([$arriving->reference, $checkedIn->reference])
+        ->and(listedReferences($user, $property, ['filter' => ['status' => 'arrivals', 'movement' => 'nonsense']]))->toBe([$arriving->reference]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['status' => 'arrivals', 'movement' => 'all']]))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.movement', 'all')
+        ->where('statusCounts.1.count', 2));
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['status' => 'arrivals']]))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.movement', '')
+        ->where('statusCounts.1.count', 1));
+});
+
+test('everyone on the departures tab also lists units already checked out', function () {
+    [$user, $property] = listOwner();
+    BusinessDate::factory()->for($property)->create(['date' => '2026-10-15']);
+    $leaving = listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]]);
+    $left = listReservation($property, ['status' => ReservationStatus::Completed], [['status' => UnitStatus::CheckedOut, 'checked_in_at' => now()->subDay(), 'checked_out_at' => now()]]);
+    listReservation($property, ['status' => ReservationStatus::InHouse], [['status' => UnitStatus::CheckedIn, 'departure_date' => '2026-10-16', 'checked_in_at' => now()]]);
+
+    expect(listedReferences($user, $property, ['filter' => ['status' => 'departures', 'movement' => 'all']]))->toEqualCanonicalizing([$leaving->reference, $left->reference]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['status' => 'departures', 'movement' => 'all']]))
+        ->assertInertia(fn (Assert $page) => $page->where('statusCounts.2.count', 2));
+});
+
 test('the movement counts follow the search and ignore the stay filter', function () {
     [$user, $property] = listOwner();
     listReservation($property, ['external_reference' => 'OTA-1'], [['arrival_date' => '2026-10-10']]);

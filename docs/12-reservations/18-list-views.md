@@ -90,7 +90,7 @@ Built. The two sources did differ: the list's total was the booked room nights a
 ## Phase 1: toolbar
 
 - The collapsible filter row, the View menu, the **Remarks** filter (`filter[remark]`, a `RemarkKind` value: the reservation has that remark with text) and To do | Everyone.
-- Built: the filter row, the View menu (Sort by and its direction, two radio groups) and the Remarks filter. Every tab count follows the Remarks filter. The Diet tab uses the same remark rule.
+- Built: the filter row, the View menu (Sort by and its direction, two radio groups), the Remarks filter and To do | Everyone. Every tab count follows the Remarks filter. The Diet tab uses the same remark rule. Everyone drops the pending status from the Arriving or Departing rule.
 - No new table. The open state and the view are kept like the timeline preferences.
 
 ## Phase 2: fields and export

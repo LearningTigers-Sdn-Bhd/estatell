@@ -5,7 +5,7 @@ namespace App\Enums;
 /**
  * A front desk movement on the business date, shown as a tab on the reservation list. A reservation is in the tab
  * while one of its units still has to make the move: Arrivals are Confirmed units arriving on the date, Departures
- * are Checked in units departing on it. See docs/12-reservations/06-reservation-page.md.
+ * are Checked in units departing on it. The Everyone mode lists every unit arriving or departing, done or not. See docs/12-reservations/06-reservation-page.md.
  */
 enum UnitMovement: string
 {

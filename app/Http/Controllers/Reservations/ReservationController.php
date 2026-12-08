@@ -151,6 +151,7 @@ class ReservationController extends Controller
                 'statuses' => array_map(fn (ReservationStatus $status): string => $status->value, $statuses),
                 'source' => $request->string('filter.source')->toString(),
                 'remark' => $directory->remark($request)->value ?? '',
+                'movement' => $directory->everyone($request) ? ReservationDirectory::MOVEMENT_EVERYONE : '',
                 'stay' => $directory->stay($property, $request),
             ],
             'remarkKinds' => RemarkKind::options(),

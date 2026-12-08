@@ -18,6 +18,7 @@ const clean: ReservationFilters = {
     statuses: [],
     source: '',
     remark: '',
+    movement: '',
     stay: { mode: 'default', from: '2026-10-10', to: null },
 };
 
@@ -62,13 +63,14 @@ test('stay values cover the default, all dates and both ends', () => {
     ).toBe('2026-10-01_2026-10-31');
 });
 
-test('reset keeps the tab and clears everything else', () => {
+test('reset keeps the tab and its mode and clears everything else', () => {
     const filters: ReservationFilters = {
         search: 'tan',
         status: 'in_house',
         statuses: ['completed'],
         source: '3',
         remark: 'payment',
+        movement: 'all',
         stay: { mode: 'all', from: null, to: null },
     };
 
@@ -78,6 +80,7 @@ test('reset keeps the tab and clears everything else', () => {
         statuses: [],
         source: '',
         remark: '',
+        movement: 'all',
         stay: { mode: 'default', from: null, to: null },
     });
 });
@@ -122,4 +125,27 @@ test('a sort value splits into its field and direction and back', () => {
     expect(isDescending('total')).toBe(false);
     expect(sortValue('balance', true)).toBe('-balance');
     expect(sortValue('balance', false)).toBe('balance');
+});
+
+test('the Everyone mode is kept in the query, and To do adds nothing', () => {
+    expect(
+        reservationQuery({
+            filters: { ...clean, status: 'arrivals', movement: 'all' },
+            sort: 'arrival',
+            view: 'cards',
+        }),
+    ).toEqual({ filter: { status: 'arrivals', movement: 'all' } });
+    expect(
+        reservationQuery({
+            filters: { ...clean, status: 'arrivals' },
+            sort: 'arrival',
+            view: 'cards',
+        }),
+    ).toEqual({ filter: { status: 'arrivals' } });
+    expect(
+        activeFilterCount(
+            { ...clean, movement: 'all' },
+            { status: true, stay: true },
+        ),
+    ).toBe(0);
 });

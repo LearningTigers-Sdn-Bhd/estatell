@@ -15,6 +15,8 @@ export type ReservationFilters = {
     source: string;
     /** The Remarks filter: a remark kind, or empty for any. */
     remark: string;
+    /** The mode of the Arrivals and Departures tabs: empty for To do, `all` for Everyone. */
+    movement: string;
     stay: StayFilter;
 };
 
@@ -70,6 +72,7 @@ export function reservationQuery(state: ReservationQueryState): {
             ['statuses', filters.statuses.join(',')],
             ['source', filters.source],
             ['remark', filters.remark],
+            ['movement', filters.movement],
             ['stay', stayValue(filters.stay) ?? ''],
         ].filter(([, value]) => value !== ''),
     );
@@ -123,7 +126,7 @@ export function activeFilterCount(
     ].filter(Boolean).length;
 }
 
-/** The state after Reset: search, Status, source, remarks and stay return to their defaults, and the tab stays. */
+/** The state after Reset: search, Status, source, remarks and stay return to their defaults. The tab and its To do or Everyone mode stay. */
 export function resetFilters(filters: ReservationFilters): ReservationFilters {
     return {
         search: '',
@@ -131,6 +134,7 @@ export function resetFilters(filters: ReservationFilters): ReservationFilters {
         statuses: [],
         source: '',
         remark: '',
+        movement: filters.movement,
         stay: { mode: 'default', from: null, to: null },
     };
 }

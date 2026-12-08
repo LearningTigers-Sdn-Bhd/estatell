@@ -12,6 +12,7 @@ import { DateText } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
+import { MovementMode } from '@/components/pms/reservations/movement-mode';
 import { NewBookingMenu } from '@/components/pms/reservations/new-booking-menu';
 import {
     PaginationFooter,
@@ -157,6 +158,7 @@ export default function ReservationsIndex({
                 statuses: [],
                 source: '',
                 remark: '',
+                movement: '',
                 stay: { mode: 'default', from: null, to: null },
             },
         });
@@ -166,15 +168,26 @@ export default function ReservationsIndex({
         });
     const empty =
         movementDate !== null ? (
-            <EmptyState
-                icon={filters.status === 'departures' ? LogOut : LogIn}
-                title={
-                    filters.status === 'departures'
-                        ? 'No departures left today'
-                        : 'No arrivals left today'
-                }
-                description="Guests leave this tab once they are checked in or out."
-            />
+            filters.movement === 'all' ? (
+                <EmptyState
+                    icon={filters.status === 'departures' ? LogOut : LogIn}
+                    title={
+                        filters.status === 'departures'
+                            ? 'No departures today'
+                            : 'No arrivals today'
+                    }
+                />
+            ) : (
+                <EmptyState
+                    icon={filters.status === 'departures' ? LogOut : LogIn}
+                    title={
+                        filters.status === 'departures'
+                            ? 'No departures left today'
+                            : 'No arrivals left today'
+                    }
+                    description="Guests leave To do once they are checked in or out. Everyone shows them all."
+                />
+            )
         ) : hasActiveFilters(filters) ? (
             <EmptyState
                 icon={CalendarDays}
@@ -261,12 +274,18 @@ export default function ReservationsIndex({
                     />
 
                     {movementDate !== null && (
-                        <p className="text-sm text-muted-foreground">
-                            {filters.status === 'departures'
-                                ? 'Still to check out on '
-                                : 'Still to check in on '}
-                            <DateText date={movementDate} />.
-                        </p>
+                        <MovementMode
+                            departures={filters.status === 'departures'}
+                            everyone={filters.movement === 'all'}
+                            date={movementDate}
+                            onChange={(everyone) =>
+                                visit({
+                                    filters: {
+                                        movement: everyone ? 'all' : '',
+                                    },
+                                })
+                            }
+                        />
                     )}
 
                     {showsDefaultHint && (

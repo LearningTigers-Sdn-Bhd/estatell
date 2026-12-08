@@ -48,6 +48,12 @@ class ReservationDirectory
     public const string TAB_DIETARY = 'dietary';
 
     /**
+     * The Everyone mode of the Arrivals and Departures tabs (`filter[movement]=all`): every unit arriving or departing on
+     * the business date, done or not. The default, To do, keeps the units still to make the move.
+     */
+    public const string MOVEMENT_EVERYONE = 'all';
+
+    /**
      * Sort names and the column each one sorts by.
      */
     private const array SORTS = [
@@ -144,7 +150,7 @@ class ReservationDirectory
             $this->applyStay($base, $this->stay($property, $request));
             $this->applyStatuses($base, $this->statuses($request));
         } else {
-            $this->applyMovement($base, $property, $movement, $this->defaultStayFrom($property));
+            $this->applyMovement($base, $property, $movement, $this->defaultStayFrom($property), $this->everyone($request));
         }
 
         return QueryBuilder::for($base, $request)
@@ -155,6 +161,7 @@ class ReservationDirectory
                 AllowedFilter::callback('search', fn (Builder $query, mixed $value) => $this->applySearch($query, $property, $value)),
                 AllowedFilter::callback('remark', fn (Builder $query) => $this->applyRemark($query, $this->remark($request))),
                 AllowedFilter::callback('stay', fn () => null),
+                AllowedFilter::callback('movement', fn () => null),
             )
             ->allowedSorts(...array_map(
                 fn (string $name): AllowedSort => $this->sort($name),
@@ -192,8 +199,8 @@ class ReservationDirectory
     }
 
     /**
-     * One count per movement tab for the business date. They follow the search, source and remarks filters, not the stay
-     * filter, because a movement tab always shows the business date.
+     * One count per movement tab for the business date, in the open mode (To do or Everyone). They follow the search,
+     * source and remarks filters, not the stay filter, because a movement tab always shows the business date.
      *
      * @return array<string, int> By movement value
      */
@@ -208,7 +215,7 @@ class ReservationDirectory
             $this->applySource($query, $request->input('filter.source'));
             $this->applySearch($query, $property, $request->input('filter.search'));
             $this->applyRemark($query, $this->remark($request));
-            $this->applyMovement($query, $property, $movement, $date);
+            $this->applyMovement($query, $property, $movement, $date, $this->everyone($request));
 
             $counts[$movement->value] = $query->count();
         }
@@ -299,6 +306,14 @@ class ReservationDirectory
     }
 
     /**
+     * True for the Everyone mode of the movement tabs (`filter[movement]=all`). Any other value is To do.
+     */
+    public function everyone(Request $request): bool
+    {
+        return $request->input('filter.movement') === self::MOVEMENT_EVERYONE;
+    }
+
+    /**
      * The movement tab of the request, or null for All and In house.
      */
     public function movement(Request $request): ?UnitMovement
@@ -371,23 +386,26 @@ class ReservationDirectory
     }
 
     /**
-     * Keep the reservations with a unit that still has to make the move on the date: the Arriving or Departing unit
-     * rule on that date, with the unit still in the movement's pending status. A group counts once.
+     * Keep the reservations with a unit arriving or departing on the date, by the Arriving or Departing unit rule. To do
+     * keeps only units still in the movement's pending status; Everyone (`$everyone`) keeps them all, like the Arrivals
+     * and Departures reports. A group counts once.
      *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
      */
-    private function applyMovement(Builder $query, Property $property, UnitMovement $movement, CarbonImmutable $date): void
+    private function applyMovement(Builder $query, Property $property, UnitMovement $movement, CarbonImmutable $date, bool $everyone = false): void
     {
         $day = $date->toDateString();
         $units = $movement === UnitMovement::Arrivals
             ? $this->unitRules->arriving($property, $day, $day)
             : $this->unitRules->departing($property, $day, $day);
 
-        $query->whereIn('reservations.id', $units
-            ->where('reservation_units.status', $movement->pendingStatus()->value)
-            ->select('reservation_units.reservation_id'));
+        if (! $everyone) {
+            $units->where('reservation_units.status', $movement->pendingStatus()->value);
+        }
+
+        $query->whereIn('reservations.id', $units->select('reservation_units.reservation_id'));
     }
 
     /**
