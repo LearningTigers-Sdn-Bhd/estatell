@@ -226,7 +226,7 @@ export function DateRangePicker({
                 {openEnded && fromDate && !toDateValue ? (
                     <span className="tabular-nums">{label(fromDate)} – …</span>
                 ) : fromDate && toDateValue ? (
-                    <span className="tabular-nums">
+                    <span className="min-w-0 truncate tabular-nums">
                         {label(fromDate)} – {label(toDateValue)}
                         <span className="text-muted-foreground">
                             {' '}

@@ -22,17 +22,20 @@ use Carbon\CarbonImmutable;
  * - The price row is the one whose arrival period holds the arrival and whose pax range holds the party's paying guests.
  * - Charged per guest: the price for each adult, plus each child by age group: the row's child amount for the group if
  *   set, else the plan's child price. A Percent child price is a percent of the adult price, a Fixed one is an amount
- *   for the stay. One adult in the room adds the plan's single supplement, once
- *   for the stay.
+ *   for the stay. One adult in the room adds the plan's single supplement, once for the stay: the percent of the adult
+ *   price when the plan sets one, else the flat amount. With "a child with one adult pays as an adult", the lone
+ *   adult's first paying child pays the adult price instead (and there is no supplement). A row with a room minimum
+ *   refuses a room with fewer paying guests.
  * - Charged per room: the room price, plus the plan's extra adult and extra child amounts for the stay.
- * - A Bed room type: the price for each bed. A bed of its own for a child (no adults, one child) is the child price.
+ * - A Bed room type: the price for each bed. A bed of its own for a child (no adults, one child) is the child price. One
+ *   guest alone (one bed, the booking's only paying guest) adds the plan's bed supplement percent of the bed price.
  *
  * The adults or room part goes to `base` and the children or extra guests part goes to `extra`, each split on its own.
  * `fitInclusions()` then moves price onto the nights that post more inclusions.
  */
 class PackagePricing implements StayPricing
 {
-    public function __construct(private InclusionAllocator $inclusionAllocator) {}
+    public function __construct(private InclusionAllocator $inclusionAllocator, private PackageSupplements $supplements) {}
 
     public function priceStay(StayContext $stay, CarbonImmutable $arrival, CarbonImmutable $departure): array
     {
@@ -161,9 +164,18 @@ class PackagePricing implements StayPricing
         $groups = $stay->childAgeGroupIds === [] ? collect() : PropertyAgeGroup::query()->whereIn('id', $stay->childAgeGroupIds)->pluck('label', 'id');
 
         if ($stay->roomType->sell_unit === SellUnit::Bed) {
-            return $stay->adults === 0 && count($stay->childAgeGroupIds) === 1
-                ? [$part(__(':group bed', ['group' => $groups[$stay->childAgeGroupIds[0]] ?? __('Child')]), 1, $this->childPrice($stay, $price, $stay->childAgeGroupIds[0], $amount, $arrival), true)]
-                : [$part(trans_choice('Bed|Beds', $stay->beds), $stay->beds, $amount), ...array_map(fn (int $groupId): PackagePricePart => $part(__(':group (shares a bed)', ['group' => $groups[$groupId] ?? __('Child')]), 1, Money::zero($stay->currency), true), $stay->childAgeGroupIds)];
+            if ($stay->adults === 0 && count($stay->childAgeGroupIds) === 1) {
+                return [$part(__(':group bed', ['group' => $groups[$stay->childAgeGroupIds[0]] ?? __('Child')]), 1, $this->childPrice($stay, $price, $stay->childAgeGroupIds[0], $amount, $arrival), true)];
+            }
+
+            $parts = [$part(trans_choice('Bed|Beds', $stay->beds), $stay->beds, $amount), ...array_map(fn (int $groupId): PackagePricePart => $part(__(':group (shares a bed)', ['group' => $groups[$groupId] ?? __('Child')]), 1, Money::zero($stay->currency), true), $stay->childAgeGroupIds)];
+            $bedSupplement = $this->supplements->bed($plan, $amount);
+
+            if ($stay->adults === 1 && $stay->beds === 1 && $stay->childAgeGroupIds === [] && $stay->partyPax === 1 && $bedSupplement->isPositive()) {
+                $parts[] = $part(__('Single supplement'), 1, $bedSupplement);
+            }
+
+            return $parts;
         }
 
         if ($plan->package_unit === PackageUnit::PerRoom) {
@@ -177,13 +189,38 @@ class PackagePricing implements StayPricing
         }
 
         $parts = [$part(trans_choice('Adult|Adults', $stay->adults), $stay->adults, $amount)];
+        $asAdult = $stay->adults === 1 && $plan->child_with_one_adult_pays_adult;
+        $paying = $stay->adults;
 
         foreach ($stay->childAgeGroupIds as $groupId) {
-            $parts[] = $part($groups[$groupId] ?? __('Child'), 1, $this->childPrice($stay, $price, $groupId, $amount, $arrival), true);
+            $childAmount = $this->childPrice($stay, $price, $groupId, $amount, $arrival);
+
+            if ($childAmount->isZero()) {
+                $parts[] = $part($groups[$groupId] ?? __('Child'), 1, $childAmount, true);
+
+                continue;
+            }
+
+            $paying++;
+
+            if ($asAdult) {
+                $parts[] = $part(__(':group (adult price)', ['group' => $groups[$groupId] ?? __('Child')]), 1, $amount, true);
+                $asAdult = false;
+
+                continue;
+            }
+
+            $parts[] = $part($groups[$groupId] ?? __('Child'), 1, $childAmount, true);
         }
 
-        if ($stay->adults === 1 && ! $stay->sharesWithChild && BigDecimal::of($plan->single_supplement)->isPositive()) {
-            $parts[] = $part(__('Single supplement'), 1, Money::of($plan->single_supplement, $stay->currency));
+        if ($price->min_guests !== null && $paying < $price->min_guests) {
+            throw new QuoteRefused(RateQuote::REFUSAL_PACKAGE_MIN_GUESTS, $arrival);
+        }
+
+        $supplement = $this->supplements->single($plan, $amount);
+
+        if ($stay->adults === 1 && ! $stay->sharesWithChild && $supplement->isPositive()) {
+            $parts[] = $part(__('Single supplement'), 1, $supplement);
         }
 
         return $parts;

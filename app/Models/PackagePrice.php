@@ -21,11 +21,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $arrival_to
  * @property int|null $min_pax Fewest paying guests of the booking this row is for; null is no lower limit
  * @property int|null $max_pax Most paying guests of the booking this row is for; null is no upper limit
+ * @property int|null $min_guests Fewest paying guests in one room for this price (a family room for 3); null is no minimum
  * @property string $amount
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['room_type_id', 'arrival_from', 'arrival_to', 'min_pax', 'max_pax', 'amount'])]
+#[Fillable(['room_type_id', 'arrival_from', 'arrival_to', 'min_pax', 'max_pax', 'min_guests', 'amount'])]
 class PackagePrice extends Model
 {
     /** @use HasFactory<PackagePriceFactory> */
@@ -41,6 +42,7 @@ class PackagePrice extends Model
             'arrival_to' => 'date',
             'min_pax' => 'integer',
             'max_pax' => 'integer',
+            'min_guests' => 'integer',
             'amount' => 'decimal:2',
         ];
     }
