@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The shared unit rules of the reservation list and the Guest list reports: Arriving, Departing, Staying and All. Each
- * returns the `reservation_units` of a property for a date range, without order or relations. The reports list the
+ * returns the `reservation_units` of a property, or of several (a list of ids, for group mode), for a date range, without order or relations. The reports list the
  * units; the list groups them by reservation. Dates are `Y-m-d` and both ends are inclusive. A null end leaves that
  * side open. See docs/12-reservations/18-list-views.md.
  */
@@ -20,21 +20,23 @@ class UnitRules
      * Units that arrive in the range. Units that hold inventory count: Confirmed (still to arrive), Checked in and
      * Checked out. Cancelled and No-show units are left out because nobody arrives.
      *
+     * @param  Property|list<int>  $properties
      * @return Builder<ReservationUnit>
      */
-    public function arriving(Property $property, ?string $from, ?string $to): Builder
+    public function arriving(Property|array $properties, ?string $from, ?string $to): Builder
     {
-        return $this->onDates($this->holding($property), 'arrival_date', $from, $to);
+        return $this->onDates($this->holding($properties), 'arrival_date', $from, $to);
     }
 
     /**
      * Units that depart in the range. The same units count as for Arriving.
      *
+     * @param  Property|list<int>  $properties
      * @return Builder<ReservationUnit>
      */
-    public function departing(Property $property, ?string $from, ?string $to): Builder
+    public function departing(Property|array $properties, ?string $from, ?string $to): Builder
     {
-        return $this->onDates($this->holding($property), 'departure_date', $from, $to);
+        return $this->onDates($this->holding($properties), 'departure_date', $from, $to);
     }
 
     /**
@@ -42,13 +44,14 @@ class UnitRules
      * so an expected or missed arrival is not staying. An early check-out moves the departure date, so the dates alone
      * give the nights that were stayed.
      *
+     * @param  Property|list<int>  $properties
      * @return Builder<ReservationUnit>
      */
-    public function staying(Property $property, ?string $from, ?string $to): Builder
+    public function staying(Property|array $properties, ?string $from, ?string $to): Builder
     {
         return $this->overlapping(
             ReservationUnit::query()
-                ->where('reservation_units.property_id', $property->id)
+                ->whereIn('reservation_units.property_id', $this->ids($properties))
                 ->whereIn('reservation_units.status', [UnitStatus::CheckedIn, UnitStatus::CheckedOut]),
             $from,
             $to,
@@ -58,21 +61,32 @@ class UnitRules
     /**
      * Units of any status whose stay overlaps the range, by the same date rule as Staying.
      *
+     * @param  Property|list<int>  $properties
      * @return Builder<ReservationUnit>
      */
-    public function all(Property $property, ?string $from, ?string $to): Builder
+    public function all(Property|array $properties, ?string $from, ?string $to): Builder
     {
-        return $this->overlapping(ReservationUnit::query()->where('reservation_units.property_id', $property->id), $from, $to);
+        return $this->overlapping(ReservationUnit::query()->whereIn('reservation_units.property_id', $this->ids($properties)), $from, $to);
     }
 
     /**
+     * @param  Property|list<int>  $properties
      * @return Builder<ReservationUnit>
      */
-    private function holding(Property $property): Builder
+    private function holding(Property|array $properties): Builder
     {
         return ReservationUnit::query()
-            ->where('reservation_units.property_id', $property->id)
+            ->whereIn('reservation_units.property_id', $this->ids($properties))
             ->whereIn('reservation_units.status', UnitStatus::holdingInventory());
+    }
+
+    /**
+     * @param  Property|list<int>  $properties
+     * @return list<int>
+     */
+    private function ids(Property|array $properties): array
+    {
+        return $properties instanceof Property ? [$properties->id] : $properties;
     }
 
     /**

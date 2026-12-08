@@ -6,6 +6,7 @@ use App\Enums\RemarkKind;
 use App\Enums\ReservationGrouping;
 use App\Enums\ReservationStatus;
 use App\Enums\ReservationViewRule;
+use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
 
 /**
@@ -45,6 +46,24 @@ class ReservationListFiltersData extends Data
         public string $sort = 'arrival',
         public ReservationGrouping $groupBy = ReservationGrouping::None,
     ) {}
+
+    /**
+     * The same filters with the stay dates moved by the days given, for a property whose business date is that many days
+     * later (`ReservationListScope`). An open end stays open.
+     */
+    public function shifted(int $days): self
+    {
+        if ($days === 0) {
+            return $this;
+        }
+
+        $move = fn (?string $date): ?string => $date === null ? null : CarbonImmutable::parse($date)->addDays($days)->toDateString();
+        $copy = clone $this;
+        $copy->stayFrom = $move($this->stayFrom);
+        $copy->stayTo = $move($this->stayTo);
+
+        return $copy;
+    }
 
     /**
      * The same filters with the stay set to the range given, both dates included. A report reads its date range this way.

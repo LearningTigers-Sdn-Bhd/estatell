@@ -4,6 +4,7 @@ namespace App\Services\Reservations;
 
 use App\Data\Reservations\ReservationGroupData;
 use App\Data\Reservations\ReservationListFiltersData;
+use App\Data\Reservations\ReservationListScope;
 use App\Enums\BuiltinReservationView;
 use App\Enums\RemarkKind;
 use App\Enums\ReservationGrouping;
@@ -25,6 +26,7 @@ use App\Services\Guests\GuestMatcher;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +40,7 @@ use Spatie\QueryBuilder\Enums\SortDirection;
 use Spatie\QueryBuilder\QueryBuilder;
 
 /**
- * The reservation list of one property: the open saved view with the search, filters and sort of the URL, pagination
+ * The reservation list of one property, or of several in group mode (`ReservationListScope`): the open saved view with the search, filters and sort of the URL, pagination
  * and counts.
  *
  * Each row carries the dates, unit counts and occupancy of the units that hold inventory (dates fall back to all units
@@ -176,14 +178,15 @@ class ReservationDirectory
      *
      * @return LengthAwarePaginator<int, Reservation>
      */
-    public function paginate(Property $property, Request $request, ?ReservationListFiltersData $filters = null): LengthAwarePaginator
+    public function paginate(Property|ReservationListScope $scope, Request $request, ?ReservationListFiltersData $filters = null): LengthAwarePaginator
     {
-        $filters ??= $this->filters($property, $request);
-        $query = $this->query($property, $filters);
+        $scope = ReservationListScope::of($scope);
+        $filters ??= $this->filters($scope->properties[0], $request);
+        $query = $this->query($scope, $filters);
         $listsRooms = $filters->groupBy->listsRooms();
 
         if ($listsRooms) {
-            $this->joinRooms($query, $property, $filters);
+            $this->joinRooms($query, $scope, $filters);
             $this->roomRows->select($query);
         }
 
@@ -211,9 +214,9 @@ class ReservationDirectory
      * @param  LengthAwarePaginator<int, Reservation>  $page  From `paginate()` with the same filters.
      * @return list<ReservationGroupData>
      */
-    public function groupHeadings(Property $property, ReservationListFiltersData $filters, LengthAwarePaginator $page): array
+    public function groupHeadings(Property|ReservationListScope $scope, ReservationListFiltersData $filters, LengthAwarePaginator $page): array
     {
-        return $this->headingsFor($property, $filters, $page->getCollection(), ($page->currentPage() - 1) * $page->perPage());
+        return $this->headingsFor(ReservationListScope::of($scope), $filters, $page->getCollection(), ($page->currentPage() - 1) * $page->perPage());
     }
 
     /**
@@ -222,9 +225,9 @@ class ReservationDirectory
      * @param  Collection<int, Reservation>  $rows  From `all()` with the same filters.
      * @return list<ReservationGroupData>
      */
-    public function allGroupHeadings(Property $property, ReservationListFiltersData $filters, Collection $rows): array
+    public function allGroupHeadings(Property|ReservationListScope $scope, ReservationListFiltersData $filters, Collection $rows): array
     {
-        return $this->headingsFor($property, $filters, $rows, 0);
+        return $this->headingsFor(ReservationListScope::of($scope), $filters, $rows, 0);
     }
 
     /**
@@ -233,16 +236,17 @@ class ReservationDirectory
      *
      * @return EloquentCollection<int, Reservation>
      */
-    public function all(Property $property, ReservationListFiltersData $filters): EloquentCollection
+    public function all(Property|ReservationListScope $scope, ReservationListFiltersData $filters): EloquentCollection
     {
+        $scope = ReservationListScope::of($scope);
         $descending = str_starts_with($filters->sort, '-');
         $name = ltrim($filters->sort, '-');
         $column = self::SORTS[$name] ?? self::SORTS['arrival'];
-        $query = $this->query($property, $filters);
+        $query = $this->query($scope, $filters);
         $listsRooms = $filters->groupBy->listsRooms();
 
         if ($listsRooms) {
-            $this->joinRooms($query, $property, $filters);
+            $this->joinRooms($query, $scope, $filters);
             $this->roomRows->select($query);
         }
 
@@ -260,15 +264,15 @@ class ReservationDirectory
      * @param  int  $offset  How many rows come before `$rows`.
      * @return list<ReservationGroupData>
      */
-    private function headingsFor(Property $property, ReservationListFiltersData $filters, Collection $rows, int $offset): array
+    private function headingsFor(ReservationListScope $scope, ReservationListFiltersData $filters, Collection $rows, int $offset): array
     {
         if ($filters->groupBy === ReservationGrouping::None || $rows->isEmpty()) {
             return [];
         }
 
-        $query = $this->base($property);
-        $this->apply($query, $property, $filters);
-        $this->joinRooms($query, $property, $filters);
+        $query = $this->base($scope);
+        $this->apply($query, $scope, $filters);
+        $this->joinRooms($query, $scope, $filters);
 
         return $this->groups->headings($filters->groupBy, $this->groups->totals($query, $filters), $rows, $offset);
     }
@@ -324,10 +328,11 @@ class ReservationDirectory
     /**
      * How many reservations the filters keep.
      */
-    public function count(Property $property, ReservationListFiltersData $filters): int
+    public function count(Property|ReservationListScope $scope, ReservationListFiltersData $filters): int
     {
-        $query = $this->base($property);
-        $this->apply($query, $property, $filters);
+        $scope = ReservationListScope::of($scope);
+        $query = $this->base($scope);
+        $this->apply($query, $scope, $filters);
 
         return $query->count();
     }
@@ -337,9 +342,9 @@ class ReservationDirectory
      *
      * @return Builder<Reservation>
      */
-    private function query(Property $property, ReservationListFiltersData $filters): Builder
+    private function query(ReservationListScope $scope, ReservationListFiltersData $filters): Builder
     {
-        $query = $this->base($property)->select([
+        $query = $this->base($scope)->select([
             'reservations.*',
             'stay.first_arrival',
             'stay.last_departure',
@@ -350,12 +355,12 @@ class ReservationDirectory
             ...$this->money->columns(),
         ]);
 
-        $this->apply($query, $property, $filters);
+        $this->apply($query, $scope, $filters);
 
         return $query
             ->with(['booker', 'bookingSource', 'remarks', 'company', 'salesPerson', 'marketSegment'])
             ->with(['units' => fn ($units) => $units->orderBy('id'), 'units.roomType', 'units.dayUse', 'units.ratePlan.inclusions.mealPeriod'])
-            ->when(Transportation::allows($property, TransportMode::Boat), fn (Builder $query) => $query->with('units.boatTrips'));
+            ->when(array_any($scope->properties, fn (Property $property): bool => Transportation::allows($property, TransportMode::Boat)), fn (Builder $query) => $query->with('units.boatTrips'));
     }
 
     /**
@@ -364,20 +369,64 @@ class ReservationDirectory
      *
      * @param  Builder<Reservation>  $query
      */
-    private function apply(Builder $query, Property $property, ReservationListFiltersData $filters): void
+    private function apply(Builder $query, ReservationListScope $scope, ReservationListFiltersData $filters): void
     {
-        $units = $this->ruleUnits($property, $filters);
+        $this->eachShift($query, $scope, $filters, function (Builder $part, array $properties, ReservationListFiltersData $dated): void {
+            $units = $this->ruleUnits($properties, $dated);
 
-        if ($units === null) {
-            $this->applyStay($query, ['mode' => $filters->stayMode, 'from' => $filters->stayFrom, 'to' => $filters->stayTo]);
+            if ($units === null) {
+                $this->applyStay($part, ['mode' => $dated->stayMode, 'from' => $dated->stayFrom, 'to' => $dated->stayTo]);
+            } else {
+                $part->whereIn('reservations.id', $units->select('reservation_units.reservation_id'));
+            }
+        });
+
+        if (! $this->usesUnits($filters)) {
             $this->applyStatuses($query, $filters->statuses);
-        } else {
-            $query->whereIn('reservations.id', $units->select('reservation_units.reservation_id'));
         }
 
         $this->applyPicks($query, $filters);
-        $this->applySearch($query, $property, $filters->search);
+        $this->applySearch($query, $scope, $filters->search);
         $this->applyRemarks($query, $filters->remarks);
+    }
+
+    /**
+     * Run `$apply` once per day shift of the scope, with the filters' dates moved by the shift and the properties that
+     * have it. One shift (always so for one property) runs on the query itself; more each run in their own `or` group,
+     * limited to their properties.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  Closure(Builder<TModel>, non-empty-list<Property>, ReservationListFiltersData): void  $apply
+     */
+    private function eachShift(Builder $query, ReservationListScope $scope, ReservationListFiltersData $filters, Closure $apply): void
+    {
+        $parts = $scope->byShift();
+
+        if (count($parts) === 1) {
+            $apply($query, reset($parts), $filters->shifted((int) array_key_first($parts)));
+
+            return;
+        }
+
+        $query->where(function (Builder $query) use ($parts, $filters, $apply): void {
+            foreach ($parts as $shift => $properties) {
+                $query->orWhere(function (Builder $part) use ($shift, $properties, $filters, $apply): void {
+                    $part->whereIn('reservations.property_id', array_map(fn (Property $property): int => $property->id, $properties));
+                    $apply($part, $properties, $filters->shifted($shift));
+                });
+            }
+        });
+    }
+
+    /**
+     * Whether the filters' rule keeps reservations by their units (Arrivals, Departures, In house), not by the stay range
+     * and the Status filter.
+     */
+    private function usesUnits(ReservationListFiltersData $filters): bool
+    {
+        return $filters->rule->movement() !== null || $filters->rule === ReservationViewRule::InHouse;
     }
 
     /**
@@ -385,14 +434,15 @@ class ReservationDirectory
      *
      * @return array<string, int> By status value
      */
-    public function statusCounts(Property $property, ReservationListFiltersData $filters): array
+    public function statusCounts(Property|ReservationListScope $scope, ReservationListFiltersData $filters): array
     {
-        $query = $this->base($property);
+        $scope = ReservationListScope::of($scope);
+        $query = $this->base($scope);
 
         $this->applyPicks($query, $filters);
-        $this->applySearch($query, $property, $filters->search);
+        $this->applySearch($query, $scope, $filters->search);
         $this->applyRemarks($query, $filters->remarks);
-        $this->applyStay($query, ['mode' => $filters->stayMode, 'from' => $filters->stayFrom, 'to' => $filters->stayTo]);
+        $this->eachShift($query, $scope, $filters, fn (Builder $part, array $properties, ReservationListFiltersData $dated) => $this->applyStay($part, ['mode' => $dated->stayMode, 'from' => $dated->stayFrom, 'to' => $dated->stayTo]));
 
         return $query->toBase()
             ->select('reservations.status', DB::raw('count(*) as total'))
@@ -508,14 +558,14 @@ class ReservationDirectory
      * @param  Collection<int, Reservation>  $reservations
      * @return list<int> Reservation ids
      */
-    public function repeatReservationIds(Property $property, Collection $reservations): array
+    public function repeatReservationIds(Property|ReservationListScope $scope, Collection $reservations): array
     {
         if ($reservations->isEmpty()) {
             return [];
         }
 
         $firstCompleted = DB::table('reservations')
-            ->where('property_id', $property->id)
+            ->whereIn('property_id', ReservationListScope::of($scope)->ids())
             ->where('status', ReservationStatus::Completed->value)
             ->whereIn('booker_guest_id', $reservations->pluck('booker_guest_id')->unique()->all())
             ->groupBy('booker_guest_id')
@@ -534,12 +584,13 @@ class ReservationDirectory
      *
      * @return Builder<Reservation>
      */
-    private function base(Property $property): Builder
+    private function base(ReservationListScope $scope): Builder
     {
         $holding = "'".implode("', '", array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory()))."'";
+        $ids = $scope->ids();
 
         $units = DB::table('reservation_units')
-            ->where('property_id', $property->id)
+            ->whereIn('property_id', $ids)
             ->groupBy('reservation_id')
             ->selectRaw("reservation_id,
                 coalesce(min(arrival_date) filter (where status in ({$holding})), min(arrival_date)) as first_arrival,
@@ -551,9 +602,9 @@ class ReservationDirectory
 
         return $this->money->join(
             Reservation::query()
-                ->where('reservations.property_id', $property->id)
+                ->whereIn('reservations.property_id', $ids)
                 ->leftJoinSub($units, 'stay', 'stay.reservation_id', '=', 'reservations.id'),
-            [$property->id],
+            $ids,
         );
     }
 
@@ -570,39 +621,61 @@ class ReservationDirectory
      * units moving on the one date; To do keeps only those still in the movement's pending status. In house: units staying
      * in the stay range, so a unit departing on its first date is in Departures. Null for All.
      *
+     * @param  non-empty-list<Property>  $properties  Properties of one day shift: `$filters` carries their dates.
      * @return Builder<ReservationUnit>|null
      */
-    private function ruleUnits(Property $property, ReservationListFiltersData $filters): ?Builder
+    private function ruleUnits(array $properties, ReservationListFiltersData $filters): ?Builder
     {
         $movement = $filters->rule->movement();
+        $ids = array_map(fn (Property $property): int => $property->id, $properties);
 
         if ($movement === null) {
-            return $filters->rule === ReservationViewRule::InHouse ? $this->unitRules->staying($property, $filters->stayFrom, $filters->stayTo) : null;
+            return $filters->rule === ReservationViewRule::InHouse ? $this->unitRules->staying($ids, $filters->stayFrom, $filters->stayTo) : null;
         }
 
-        $day = $filters->stayFrom ?? $this->defaultStayFrom($property)->toDateString();
+        $day = $filters->stayFrom ?? $this->defaultStayFrom($properties[0])->toDateString();
         $units = $movement === UnitMovement::Arrivals
-            ? $this->unitRules->arriving($property, $day, $day)
-            : $this->unitRules->departing($property, $day, $day);
+            ? $this->unitRules->arriving($ids, $day, $day)
+            : $this->unitRules->departing($ids, $day, $day);
 
         return $filters->everyone ? $units : $units->where('reservation_units.status', $movement->pendingStatus()->value);
     }
 
     /**
      * One row per room for a grouping by a room field: only the units the view is about. On All, those of the stay range.
+     * Each day shift of the scope has its own units and date.
      *
      * @param  Builder<Reservation>  $query
      */
-    private function joinRooms(Builder $query, Property $property, ReservationListFiltersData $filters): void
+    private function joinRooms(Builder $query, ReservationListScope $scope, ReservationListFiltersData $filters): void
     {
-        if ($filters->groupBy->listsRooms()) {
-            $this->roomRows->join(
-                $query,
-                $this->ruleUnits($property, $filters) ?? $this->unitRules->all($property, $filters->stayFrom, $filters->stayTo),
-                $filters->groupBy,
-                $filters->stayFrom ?? $this->defaultStayFrom($property)->toDateString(),
-            );
+        if (! $filters->groupBy->listsRooms()) {
+            return;
         }
+
+        $units = [];
+        $dates = [];
+
+        foreach ($scope->byShift() as $shift => $properties) {
+            $dated = $filters->shifted($shift);
+            $units[] = $this->ruleUnits($properties, $dated)
+                ?? $this->unitRules->all(array_map(fn (Property $property): int => $property->id, $properties), $dated->stayFrom, $dated->stayTo);
+
+            foreach ($properties as $property) {
+                $dates[$property->id] = $dated->stayFrom ?? $this->defaultStayFrom($property)->toDateString();
+            }
+        }
+
+        $this->roomRows->join(
+            $query,
+            count($units) === 1 ? $units[0] : ReservationUnit::query()->where(function (Builder $any) use ($units): void {
+                foreach ($units as $part) {
+                    $any->orWhereIn('reservation_units.id', $part->select('reservation_units.id'));
+                }
+            }),
+            $filters->groupBy,
+            $dates,
+        );
     }
 
     /**
@@ -650,7 +723,7 @@ class ReservationDirectory
      *
      * @param  Builder<TModel>  $query
      */
-    private function applySearch(Builder $query, Property $property, mixed $value): void
+    private function applySearch(Builder $query, ReservationListScope $scope, mixed $value): void
     {
         $search = is_string($value) ? trim($value) : '';
 
@@ -658,15 +731,18 @@ class ReservationDirectory
             return;
         }
 
-        $phone = $this->guestMatcher->normalizePhone($search, $property);
+        $phones = array_values(array_unique(array_filter(array_map(
+            fn (Property $property): ?string => $this->guestMatcher->normalizePhone($search, $property),
+            $scope->properties,
+        ))));
         $guests = fn (): Builder => Guest::query()
             ->select('guests.id')
-            ->where('guests.property_id', $property->id)
-            ->where(function (Builder $guests) use ($search, $phone): void {
+            ->whereIn('guests.property_id', $scope->ids())
+            ->where(function (Builder $guests) use ($search, $phones): void {
                 $guests->matchingText($search);
 
-                if ($phone !== null) {
-                    $guests->orWhere('guests.phone', $phone);
+                if ($phones !== []) {
+                    $guests->orWhereIn('guests.phone', $phones);
                 }
             });
 

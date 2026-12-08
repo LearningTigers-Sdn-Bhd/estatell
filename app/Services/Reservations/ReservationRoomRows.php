@@ -28,15 +28,23 @@ class ReservationRoomRows
      *
      * @param  Builder<Reservation>  $query
      * @param  Builder<ReservationUnit>  $units  The units the list is about.
-     * @param  string  $date  The list's date, `Y-m-d`.
+     * @param  non-empty-array<int, string>  $dates  The list's date of each property, `Y-m-d`, by property id. In group
+     *                                               mode each property has its own business date.
      */
-    public function join(Builder $query, Builder $units, ReservationGrouping $grouping, string $date): void
+    public function join(Builder $query, Builder $units, ReservationGrouping $grouping, array $dates): void
     {
         $night = DB::table('unit_nights')
             ->leftJoin('beds', 'beds.id', '=', 'unit_nights.bed_id')
             ->whereColumn('unit_nights.reservation_unit_id', 'room_unit.id')
             ->selectRaw('coalesce(unit_nights.room_id, beds.room_id) as room_id, beds.id as bed_id, beds.label as bed_label')
-            ->orderByRaw('(unit_nights.date <= ?::date) desc, abs(unit_nights.date - ?::date)', [$date, $date])
+            ->when(
+                count(array_unique($dates)) === 1,
+                fn (QueryBuilder $nights) => $nights->orderByRaw('(unit_nights.date <= ?::date) desc, abs(unit_nights.date - ?::date)', [reset($dates), reset($dates)]),
+                fn (QueryBuilder $nights) => $nights->orderByRaw(
+                    '(unit_nights.date <= (?::date[])[array_position(?::bigint[], room_unit.property_id)]) desc, abs(unit_nights.date - (?::date[])[array_position(?::bigint[], room_unit.property_id)])',
+                    [...$this->dateArrays($dates), ...$this->dateArrays($dates)],
+                ),
+            )
             ->limit(1);
 
         $query
@@ -61,6 +69,18 @@ class ReservationRoomRows
                     ->where('room_unit.stay_type', '!=', StayType::DayUse->value))
                 ->leftJoin('meal_periods as row_meal', 'row_meal.id', '=', 'row_inclusion.meal_period_id');
         }
+    }
+
+    /**
+     * The dates of several properties as two Postgres array literals, the dates then the property ids in the same order,
+     * so the SQL picks the date of the room's property.
+     *
+     * @param  non-empty-array<int, string>  $dates
+     * @return array{0: string, 1: string}
+     */
+    private function dateArrays(array $dates): array
+    {
+        return ['{'.implode(',', $dates).'}', '{'.implode(',', array_keys($dates)).'}'];
     }
 
     /**

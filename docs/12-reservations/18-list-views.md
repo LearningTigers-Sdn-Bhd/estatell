@@ -201,6 +201,32 @@ Decided for room rows (user, 2026-12-08):
 
 [Group › Reservations](../03-staff/05-group-mode.md#reservations) reuses the rules, the built-in views, the toolbar, Group by (Property by default) and the export (PDF and Excel join CSV). Fields are the defaults plus a Property column. No saved views in group mode. Relative dates use each property's own business date.
 
+Built in four commits (user, 2026-12-08): the list service across several properties, the tabs and toolbar in group mode, Group by Property, then the export.
+
+Decided (user, 2026-12-08):
+
+| #   | Decision                                                                                                                                                                                            |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Source, Company, Sales person and Segment show only when one property is picked. Their values belong to one property.                                                                               |
+| 2   | Grouped by a field whose values belong to a property (Room type, Room group, Source and the like), the heading names the property: "Harimau Ridge Lodge · Deluxe King". Two properties never merge. |
+| 3   | A group heading shows money totals only when every row in it has the same currency. Each row keeps its property's currency.                                                                         |
+| 4   | Guest names follow today's rule: where the role does not show guests (`guests.view`), the row and the export show the reference, and a name search does not look there.                             |
+| 5   | No Fields button and no saved views: no ⋮ in the tabs, no **+ New view**, no **Save view**. **Cards \| List** stays.                                                                                |
+| 6   | Export keeps both limits: refused on All dates, 366 days and 5,000 rows at most.                                                                                                                    |
+| 7   | "Today" and a view's relative dates are each property's own business date. A picked day or date range is the same calendar dates everywhere. When the business dates differ, a note names them.     |
+| 8   | A row opens the [reservation panel](../03-staff/05-group-mode.md#reservation-panel), as before.                                                                                                     |
+
+```
+Group › Reservations
+[▦ All 70] [→ Arrivals 9] [↦ Departures 5] [⌂ In house 28] [🍴 Diet 4]
+[▦ │ ☰] [🔍 Search ] [⏷ Filters 1] [Sort: Arrival ↑ ▾] [Group: Property ▾] [Export ▾]
+│ [Property: All ▾] [Status 3 ▾] [Remarks: All ▾] [Dates: From today ▾] [📅 From 08 Dec 2026] │
+▾ Harimau Ridge Lodge · 49 bookings
+▾ Harimau River · 21 bookings
+```
+
+- Built: `ReservationDirectory` lists any set of properties (`ReservationListScope`). A property is a scope of one, with the same queries as before. Each property can have its own day shift, so relative dates follow its own business date; properties with the same shift share one condition, so the queries do not grow with the properties. The Transportation feature is still read once per property, so the group page loads the features of its properties together.
+
 ## Docs to update while building
 
 | Doc                                              | Phases |
