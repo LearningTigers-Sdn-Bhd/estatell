@@ -2,6 +2,7 @@ import { CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import type { ChangeEvent } from 'react';
 import type { DropdownProps } from 'react-day-picker';
+import { FilterMenu } from '@/components/pms/filter-menu';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import {
@@ -111,6 +112,8 @@ type Props = {
      * shows Custom date when the date matches no preset (choosing it opens the calendar).
      */
     presets?: DatePreset[];
+    /** Shows the quick dates as a menu whose button reads "{presetsLabel}: {picked}", for a row of filter menus, in place of the Select. */
+    presetsLabel?: string;
     placeholder?: string;
     id?: string;
     /** Width of the trigger. Full width when left out. */
@@ -132,6 +135,7 @@ export function DatePicker({
     max,
     openOn,
     presets,
+    presetsLabel,
     placeholder = 'Pick a date',
     id,
     className,
@@ -212,20 +216,36 @@ export function DatePicker({
     const activePreset =
         presets.find((preset) => preset.date === value)?.label ?? CUSTOM;
 
+    const pickPreset = (next: string | null) => {
+        const preset = presets.find((item) => item.label === next);
+
+        if (preset) {
+            onChange(preset.date);
+        } else {
+            setOpen(true);
+        }
+    };
+
+    if (presetsLabel) {
+        return (
+            <div className="flex flex-wrap items-center gap-2">
+                <FilterMenu
+                    label={presetsLabel}
+                    options={presetItems}
+                    value={activePreset}
+                    onValueChange={pickPreset}
+                />
+                {picker}
+            </div>
+        );
+    }
+
     return (
         <div className="flex flex-wrap items-center gap-2">
             <Select
                 items={presetItems}
                 value={activePreset}
-                onValueChange={(next) => {
-                    const preset = presets.find((item) => item.label === next);
-
-                    if (preset) {
-                        onChange(preset.date);
-                    } else {
-                        setOpen(true);
-                    }
-                }}
+                onValueChange={pickPreset}
             >
                 <SelectTrigger className="w-40" aria-label="Quick dates">
                     <SelectValue />

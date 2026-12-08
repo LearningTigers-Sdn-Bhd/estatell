@@ -42,15 +42,17 @@ Agreed with the user on 2026-12-08.
 ```
 Reservations                                                              [+ New ▾]
 [▦ All 48 ⋮] [→ Arrivals 6 ⋮] [↦ Departures 4 ⋮] [⌂ In house 21 ⋮] [🍴 Diet 3 ⋮] [+ New view]
-[🔍 Search by ref, guest, phone or email     ] [⏷ Filters 2] [View ▾] [Export ▾] [▦ │ ☰]
+[▦ │ ☰] [🔍 Search by ref, guest, phone or email ] [⏷ Filters 2] [Sort: Arrival ↑ ▾] [Fields] [Export ▾]
 ┌──────────────────────────────────────────────────────────────────────────────────┐
-│ [Status: Confirmed, In house ▾] [Source: All ▾] [Remarks: Dietary ▾] [📅 08 Dec – …] Clear │
+│ [Status 3 ▾] [Source: All ▾] [Remarks: Dietary ▾] [Dates: From today ▾] [📅 08 Dec 2026 – …] │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Filters** is a `CollapsibleTrigger`, as on the [timeline](../18-front-desk/03-stay-view.md) (`StayViewFiltersToggle`). Its badge counts the filters set in the row, one per filter, and only those the open tab shows. Search is not counted. Built.
-- **View ▾**: Sort by (6 fields and a direction button, in place of 12 options), Group by, and **Fields…** (`settings.manage` only). List view also sorts by column header, with the same `sort` value, so both always show the same sort.
-- **Cards | List** stays outside the View menu.
+- **Sort ▾** (user, 2026-12-08): one of 6 fields, then a direction, in place of 12 options. The button reads "Sort: Arrival" with an arrow. It was called View; that word now means only the tabs. List view also sorts by column header, with the same `sort` value, so both always show the same sort.
+- **Fields** is a button after Sort (`settings.manage` only). Group by gets its own **Group** button beside Sort in Phase 4.
+- **Cards | List** comes first, before search. On a phone it sits above search.
+- Each menu of the filter row reads "{label}: {picked}" (`FilterMenu`), for example **Source: All** and **Dates: From today** (**Day: Today** on Arrivals and Departures). Status with two or more ticked shows a count badge. The calendar button has a fixed width, so the row does not move when the dates change.
 - **Export ▾**: PDF, CSV, Excel, then a link to the matching Guest list report ("Arrivals by room ↗").
 - Arrivals and Departures get **To do | Everyone**. To do is today's rule (Confirmed units arriving, Checked in units departing). Everyone matches the Guest list report. The mode is in the URL: `filter[movement]=all` for Everyone; To do is the default and adds nothing. The tab counts follow the open mode.
 
@@ -89,19 +91,19 @@ Built. The two sources did differ: the list's total was the booked room nights a
 
 ## Phase 1: toolbar
 
-- The collapsible filter row, the View menu, the **Remarks** filter (`filter[remark]`, a `RemarkKind` value: the reservation has that remark with text) and To do | Everyone.
-- Built: the filter row, the View menu (Sort by and its direction, two radio groups), the Remarks filter and To do | Everyone. Every tab count follows the Remarks filter. The Diet tab uses the same remark rule. Everyone drops the pending status from the Arriving or Departing rule.
+- The collapsible filter row, the Sort menu, the **Remarks** filter (`filter[remark]`, a `RemarkKind` value: the reservation has that remark with text) and To do | Everyone.
+- Built: the filter row, the Sort menu (the field and its direction, two radio groups), the Remarks filter and To do | Everyone. Every tab count follows the Remarks filter. The Diet tab uses the same remark rule. Everyone drops the pending status from the Arriving or Departing rule.
 - No new table. The open state and the view are kept like the timeline preferences.
 
 ## Phase 2: fields and export
 
 - `ReportKey::Reservations`: one row per reservation, category Front desk, 366 days, Portrait. Its columns are the fields of the list: reference, booker, stay, units, rooms, source, status, total, paid, balance, then hidden ones such as market segment, sales person, company, meal plan and the four remarks.
-- **Fields…** opens `ReportLayoutSheet`. List view shows the visible columns in order. Cards show only card fields (source, rooms, balance, company, meal plan, remarks); the others are `lockedKeys` in the sheet.
+- **Fields** opens `ReportLayoutSheet`. List view shows the visible columns in order. Cards show only card fields (source, rooms, balance, company, meal plan, remarks); the others are `lockedKeys` in the sheet.
 - `ReportExportMenu` sends the tab, filters, sort and selected rows, never row data. The report class reuses the `ReservationDirectory` query.
 - Kitchen extra: the In-house report gains Meal plan and Dietary remarks (hidden by default).
 - Built: In-house Meal plan (the meals of the unit's rate plan, `MealPlanLabel`, as on Arrivals) and Dietary remarks (the reservation's dietary remark), both hidden by default, after Company.
 - Built: `ReportKey::Reservations` and `ReservationsReport`. `ReservationDirectory::filters()` reads the tab, filters and sort of the URL once into `ReservationListFiltersData`; the list page and the report run the same query with it. The report's date range replaces the stay filter. It keeps the list's sort, so the page and exports do not sort it again (`hasFixedOrder`). It is not in the Reports menu, and its export routes are off until the Export menu is built. Billed is a hidden field too, as in the other reports.
-- Built: **Fields…** in the View menu and the fields in List view and on cards. One property layout for both views (user, 2026-12-08): List view shows the visible fields in order; cards follow only Source, Rooms, Balance, Company, Meal plan and the remarks, and keep the rest of their design. Company was added as a card field after the first build (user, 2026-12-08). Reference is locked on, like Name on the Guests list. Dietary remarks is visible by default, so cards keep their dietary line. The sheet has no orientation or Preview PDF until the Export menu.
+- Built: the **Fields** button and the fields in List view and on cards. One property layout for both views (user, 2026-12-08): List view shows the visible fields in order; cards follow only Source, Rooms, Balance, Company, Meal plan and the remarks, and keep the rest of their design. Company was added as a card field after the first build (user, 2026-12-08). Reference is locked on, like Name on the Guests list. Dietary remarks is visible by default, so cards keep their dietary line. The sheet has no orientation or Preview PDF until the Export menu.
 - Built: **Export ▾** (PDF, CSV, Excel) on `reservations.export.pdf` and `.spreadsheet` behind `reservations.view`, then the Guest list link for Arrivals, Departures and In house (`reports.view`). It sends `from` and `to`, `filter[...]` and `sort`; the server reads the filters like the list (`ReservationDirectory::filters()`). Arrivals and Departures export the business date. An open end becomes 366 days from the other end (`exportRange`). The list has no row selection yet, so it always exports every row. The Fields sheet now has orientation and Preview PDF.
 
 ## Phase 3: saved views
@@ -129,7 +131,7 @@ Decided (user, 2026-12-08):
 - Built-in views for every property: All, Arrivals, Departures, In house and Diet. They can be edited and hidden, not deleted. Diet is the All rule with every status but Cancelled and the Remarks filter set to Dietary.
 - **+ New view** (`settings.manage`) opens a Dialog: name, **Start from** and icon. **This screen** (the default) saves the open view's rule with the filters, dates and sort on screen, read by the server like the list (`ReservationDirectory::filters()`). Any other choice is a view, hidden ones included, copied as saved: the browser sends only its `filter[tab]`. Stay dates become relative to the business date: All dates is no offset, and an open end is no span. A source of another property is refused.
 - Every tab has its own **⋮** button inside its underline (`settings.manage`), and the menu changes that tab, open or not: Rename (a Dialog: name and icon), Move left, Move right, Hide, then **Reset to default** (a changed built-in view) or Delete (custom views only), both through an AlertDialog. **Hidden views** at the end lists each hidden view with **Show**. The button sits beside the tab link, over its end padding, so no control is nested in another (`TabLink.menu`) (user, 2026-12-08).
-- **Fields per view** (user, 2026-12-08): **Fields…** changes the open view only: which fields show, their order and alignment, and the paper orientation. On All it changes the property's fields (`ReportKey::Reservations`), which every view with no own fields follows. Reset to default in the sheet makes a view follow the property again; on All it returns to the code default. A new view copies the own fields of the view it starts from. Export and Preview PDF use the fields and filters of the open view. **Reset to default** in the ⋮ menu does not touch the fields. Built: `ReservationViewFields` (reads), `UpdateReservationViewFields`, `ResetReservationViewFields`, the routes `reservations.views.fields.*` and `reservations.export.preview` (`settings.manage`).
+- **Fields per view** (user, 2026-12-08): **Fields** changes the open view only: which fields show, their order and alignment, and the paper orientation. On All it changes the property's fields (`ReportKey::Reservations`), which every view with no own fields follows. Reset to default in the sheet makes a view follow the property again; on All it returns to the code default. A new view copies the own fields of the view it starts from. Export and Preview PDF use the fields and filters of the open view. **Reset to default** in the ⋮ menu does not touch the fields. Built: `ReservationViewFields` (reads), `UpdateReservationViewFields`, `ResetReservationViewFields`, the routes `reservations.views.fields.*` and `reservations.export.preview` (`settings.manage`).
 - **The toolbar is the editor of a view** (user, 2026-12-08): there is no Edit form. While Status, source, remarks, dates, sort, or To do or Everyone differs from the open view, **Save to {view}** (`settings.manage`) sits beside **Reset**, and saves the screen to the view for everyone. Both stay in sight when the filter row is closed. Reset returns to the view as saved, its sort and mode included. The name, icon and rule are not touched: Rename changes the first two, and the rule is fixed once the view is created. Search is never saved, and the page keeps it after a save.
 - **Only quick dates can be saved**, or the dates the view already has, because saved dates move with the business date. With other dates Save is off and says "Pick a quick date to save", and **+ New view** does not offer This screen. The server checks the same.
 - A change to a tab that is not open keeps the page: the browser sends the open tab as `open`. A change to the open tab opens it as saved.

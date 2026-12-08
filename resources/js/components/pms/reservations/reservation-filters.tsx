@@ -1,12 +1,12 @@
-import { ChevronDown, Funnel, FunnelX, LayoutGrid, List } from 'lucide-react';
+import { Columns3, Funnel, FunnelX, LayoutGrid, List } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FilterBar } from '@/components/pms/filter-bar';
+import { FilterMenu, FilterMenuTrigger } from '@/components/pms/filter-menu';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
     Collapsible,
     CollapsibleContent,
@@ -16,7 +16,6 @@ import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
-    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -35,23 +34,11 @@ import type {
     ReservationView,
     ViewDefaults,
 } from './reservation-query';
-import { ReservationViewMenu } from './reservation-view-menu';
-import type { SortOption } from './reservation-view-menu';
+import { ReservationSortMenu } from './reservation-sort-menu';
+import type { SortOption } from './reservation-sort-menu';
 import { useReservationFiltersOpen } from './use-reservation-filters-open';
 
 type StatusOption = App.Data.Reservations.ReservationStatusCountData;
-
-/** The Status button text: Status with nothing ticked, the one ticked status, or "Status · 2". */
-function statusLabel(ticked: string[], options: StatusOption[]): string {
-    if (ticked.length === 1) {
-        return (
-            options.find((option) => option.value === ticked[0])?.label ??
-            'Status'
-        );
-    }
-
-    return ticked.length > 1 ? `Status · ${ticked.length}` : 'Status';
-}
 
 /** Tick one or more statuses. The menu stays open while ticking, and each tick reloads the list. */
 function StatusFilter({
@@ -65,13 +52,16 @@ function StatusFilter({
 }) {
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger
-                className={buttonVariants({ variant: 'outline' })}
-                aria-label="Status"
-            >
-                {statusLabel(value, options)}
-                <ChevronDown data-icon="inline-end" />
-            </DropdownMenuTrigger>
+            <FilterMenuTrigger
+                label="Status"
+                value={
+                    value.length > 1
+                        ? undefined
+                        : (options.find((option) => option.value === value[0])
+                              ?.label ?? 'All')
+                }
+                count={value.length > 1 ? value.length : undefined}
+            />
             <DropdownMenuContent align="start" className="w-48">
                 {options.map((option) => (
                     <DropdownMenuCheckboxItem
@@ -101,14 +91,14 @@ function StatusFilter({
 }
 
 /**
- * The toolbar: search, the Filters toggle, the View menu (sort, and Fields… with `onEditFields`), the Export menu and the Cards or List switch. Under it the filter row
- * slides open and closed: Status, source, remarks, stay dates and Reset. The toggle counts the filters set in the row (`activeFilterCount`), and
- * the open row is remembered in this browser. `statusOptions` null hides Status (every rule but All). The dates
- * have a quick list beside the calendar; Arrivals and Departures views (`movementDate`) pick one day. The count and Reset compare with the open view's
- * values (`defaults`); Reset shows while the screen
- * differs from them, and **Save to {view}** (`onSave`) while something a view can keep does. Both stay in sight when the
- * row is closed. Search, Status, source, remarks, stay and sort run on the server through `onChange`. The view switch makes no
- * request.
+ * The toolbar: the Cards or List switch, search, the Filters toggle, the Sort menu, **Fields** (`onEditFields`) and the
+ * Export menu. Under it the filter row slides open and closed: Status, source, remarks, stay dates and Reset. The toggle
+ * counts the filters set in the row (`activeFilterCount`), and the open row is remembered in this browser.
+ * `statusOptions` null hides Status (every rule but All). The dates have a quick list beside the calendar; Arrivals and
+ * Departures views (`movementDate`) pick one day. The count and Reset compare with the open view's values (`defaults`);
+ * Reset shows while the screen differs from them, and **Save to {view}** (`onSave`) while something a view can keep
+ * does. Both stay in sight when the row is closed. Search, Status, source, remarks, stay and sort run on the server
+ * through `onChange`. The Cards or List switch makes no request.
  */
 export function ReservationFiltersBar({
     filters,
@@ -157,7 +147,7 @@ export function ReservationFiltersBar({
     viewName: string;
     /** Opens the Fields sheet. Left out for staff without `settings.manage`. */
     onEditFields?: () => void;
-    /** The Export menu, after the View menu. */
+    /** The Export menu, after Fields. */
     exportMenu?: ReactNode;
 }) {
     const [open, setOpen] = useReservationFiltersOpen();
@@ -212,6 +202,30 @@ export function ReservationFiltersBar({
                 search={filters.search}
                 onSearchChange={(search) => onChange({ search })}
                 searchPlaceholder="Search reservations by ref, guest, phone or email"
+                leading={
+                    <ToggleGroup
+                        variant="outline"
+                        spacing={0}
+                        aria-label="Layout"
+                        value={[view]}
+                        onValueChange={(values) => {
+                            const next = values[0];
+
+                            if (next === 'cards' || next === 'list') {
+                                onViewChange(next);
+                            }
+                        }}
+                    >
+                        <ToggleGroupItem value="cards" aria-label="Cards">
+                            <LayoutGrid />
+                            Cards
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="list" aria-label="List">
+                            <List />
+                            List
+                        </ToggleGroupItem>
+                    </ToggleGroup>
+                }
             >
                 <CollapsibleTrigger
                     render={<Button type="button" variant="outline" />}
@@ -220,35 +234,22 @@ export function ReservationFiltersBar({
                     Filters
                     {count > 0 && <Badge variant="secondary">{count}</Badge>}
                 </CollapsibleTrigger>
-                <ReservationViewMenu
+                <ReservationSortMenu
                     sort={sort}
                     sorts={sorts}
                     onSortChange={onSortChange}
-                    onEditFields={onEditFields}
                 />
+                {onEditFields && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={onEditFields}
+                    >
+                        <Columns3 data-icon="inline-start" />
+                        Fields
+                    </Button>
+                )}
                 {exportMenu}
-                <ToggleGroup
-                    variant="outline"
-                    spacing={0}
-                    aria-label="View"
-                    value={[view]}
-                    onValueChange={(values) => {
-                        const next = values[0];
-
-                        if (next === 'cards' || next === 'list') {
-                            onViewChange(next);
-                        }
-                    }}
-                >
-                    <ToggleGroupItem value="cards" aria-label="Cards">
-                        <LayoutGrid />
-                        Cards
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="list" aria-label="List">
-                        <List />
-                        List
-                    </ToggleGroupItem>
-                </ToggleGroup>
             </FilterBar>
             <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
                 <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -259,21 +260,20 @@ export function ReservationFiltersBar({
                             onChange={(statuses) => onChange({ statuses })}
                         />
                     )}
-                    <EnumSelect
-                        options={sourceSelectOptions(sources)}
+                    <FilterMenu
+                        label="Source"
+                        options={[
+                            { value: '', label: 'All' },
+                            ...sourceSelectOptions(sources),
+                        ]}
                         value={filters.source}
                         onValueChange={(source) => onChange({ source })}
-                        allLabel="All sources"
-                        aria-label="Source"
-                        className="w-40"
                     />
-                    <EnumSelect
-                        options={remarkKinds}
+                    <FilterMenu
+                        label="Remarks"
+                        options={[{ value: '', label: 'All' }, ...remarkKinds]}
                         value={filters.remark}
                         onValueChange={(remark) => onChange({ remark })}
-                        allLabel="All remarks"
-                        aria-label="Remarks"
-                        className="w-48"
                     />
                     {movementDate === null ? (
                         <DateRangePicker
@@ -281,6 +281,7 @@ export function ReservationFiltersBar({
                             from={filters.stay.from ?? ''}
                             to={filters.stay.to ?? ''}
                             presets={stayPresets(businessDate)}
+                            presetsLabel="Dates"
                             onChange={(from, to) =>
                                 onChange({
                                     stay: pickedStay(
@@ -294,18 +295,19 @@ export function ReservationFiltersBar({
                             placeholder="All dates"
                             unit="night"
                             months={2}
-                            className="w-auto min-w-52"
+                            className="w-80 max-w-full"
                         />
                     ) : (
                         <DatePicker
                             value={movementDate}
                             presets={dayPresets(businessDate)}
+                            presetsLabel="Day"
                             onChange={(day) =>
                                 onChange({
                                     day: pickedDay(day, businessDate, defaults),
                                 })
                             }
-                            className="w-auto"
+                            className="w-44"
                         />
                     )}
                     {open && actions}

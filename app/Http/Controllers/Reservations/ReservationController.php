@@ -685,7 +685,7 @@ class ReservationController extends Controller
     }
 
     /**
-     * The fields of the View menu's Sort by, each with the words of its two directions. The URL value is the field
+     * The fields of the Sort menu, each with the words of its two directions. The URL value is the field
      * (`arrival`) or, for the second direction, the field with a minus (`-arrival`).
      *
      * @return list<array{value: string, label: string, ascending: string, descending: string}>

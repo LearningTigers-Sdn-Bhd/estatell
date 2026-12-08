@@ -20,7 +20,7 @@ import {
     ReservationList,
 } from '@/components/pms/reservations/reservation-list';
 import { canSaveDates } from '@/components/pms/reservations/quick-dates';
-import type { SortOption } from '@/components/pms/reservations/reservation-view-menu';
+import type { SortOption } from '@/components/pms/reservations/reservation-sort-menu';
 import {
     exportRange,
     hasActiveFilters,
@@ -79,7 +79,7 @@ type Props = {
     movementDate: string | null;
     filters: ReservationFilters;
     sort: string;
-    /** The Sort by fields of the View menu. */
+    /** The fields of the Sort menu. */
     sorts: SortOption[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
     /** The Remarks filter options: the remark kinds. */
@@ -92,7 +92,7 @@ type Props = {
     hasPackageItineraries: boolean;
     /** The fields of the open view, its own or the property's: List view shows the visible ones in order; cards follow the card fields. */
     layout: App.Data.Reports.ReportLayoutData;
-    /** `settings.manage`: the View menu offers Fields…. */
+    /** `settings.manage`: the toolbar has the Fields button. */
     canEditLayout: boolean;
     /** `reports.view`: the Export menu links to the matching Guest list report. */
     canViewReports: boolean;

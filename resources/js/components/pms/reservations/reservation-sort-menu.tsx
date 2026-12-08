@@ -2,15 +2,12 @@ import {
     ArrowDownWideNarrow,
     ArrowUpNarrowWide,
     ChevronDown,
-    Columns3,
-    SlidersHorizontal,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuGroup,
-    DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuRadioGroup,
     DropdownMenuRadioItem,
@@ -28,20 +25,18 @@ export type SortOption = {
 };
 
 /**
- * The list's **View** menu: Sort by, one of 6 fields, then its direction, and **Fields…** when `onEditFields` is given
- * (`settings.manage`). The trigger shows the current sort. Group by joins this menu later. List view also sorts by column header, with the same `sort` value, so both always
- * show the same sort. See docs/12-reservations/18-list-views.md#screen.
+ * The list's **Sort** menu: one of 6 fields, then its direction. The button shows both. List view also sorts by column
+ * header, with the same `sort` value, so both always show the same sort. See
+ * docs/12-reservations/18-list-views.md#screen.
  */
-export function ReservationViewMenu({
+export function ReservationSortMenu({
     sort,
     sorts,
     onSortChange,
-    onEditFields,
 }: {
     sort: string;
     sorts: SortOption[];
     onSortChange: (sort: string) => void;
-    onEditFields?: () => void;
 }) {
     const field = sortField(sort);
     const descending = isDescending(sort);
@@ -53,19 +48,18 @@ export function ReservationViewMenu({
             <DropdownMenuTrigger
                 className={buttonVariants({ variant: 'outline' })}
             >
-                <SlidersHorizontal aria-hidden />
-                View
+                <span className="sm:text-muted-foreground">
+                    Sort<span className="max-sm:sr-only">:</span>
+                </span>
                 {current && (
-                    <span className="text-muted-foreground max-sm:sr-only">
-                        · {current.label}
-                    </span>
+                    <span className="max-sm:sr-only">{current.label}</span>
                 )}
                 <DirectionIcon
                     aria-label={
                         current &&
                         (descending ? current.descending : current.ascending)
                     }
-                    className="text-muted-foreground max-sm:hidden"
+                    className="text-muted-foreground"
                 />
                 <ChevronDown data-icon="inline-end" />
             </DropdownMenuTrigger>
@@ -114,15 +108,6 @@ export function ReservationViewMenu({
                                 </DropdownMenuRadioItem>
                             </DropdownMenuRadioGroup>
                         </DropdownMenuGroup>
-                    </>
-                )}
-                {onEditFields && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={onEditFields}>
-                            <Columns3 aria-hidden />
-                            Fields…
-                        </DropdownMenuItem>
                     </>
                 )}
             </DropdownMenuContent>

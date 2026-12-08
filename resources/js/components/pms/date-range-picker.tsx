@@ -1,5 +1,6 @@
 import { CalendarDays } from 'lucide-react';
 import { useState } from 'react';
+import { FilterMenu } from '@/components/pms/filter-menu';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import {
@@ -75,6 +76,8 @@ type Props = {
      * is left out.
      */
     presets?: DateRangePreset[];
+    /** Shows the quick dates as a menu whose button reads "{presetsLabel}: {picked}", for a row of filter menus, in place of the Select. */
+    presetsLabel?: string;
     /** Unit shown after the count, for example "night". */
     unit?: string;
     placeholder?: string;
@@ -102,6 +105,7 @@ export function DateRangePicker({
     maxDays,
     weekStartsOn,
     presets,
+    presetsLabel,
     months = 1,
     unit = 'day',
     placeholder = 'Pick dates',
@@ -273,22 +277,36 @@ export function DateRangePicker({
         return picker;
     }
 
+    const pickPreset = (value: string | null) => {
+        const preset = shownPresets.find((item) => item.label === value);
+
+        if (preset) {
+            onChange(preset.from, preset.to);
+        } else {
+            changeOpen(true);
+        }
+    };
+
+    if (presetsLabel) {
+        return (
+            <div className="flex flex-wrap items-center gap-2">
+                <FilterMenu
+                    label={presetsLabel}
+                    options={presetItems}
+                    value={activePreset}
+                    onValueChange={pickPreset}
+                />
+                {picker}
+            </div>
+        );
+    }
+
     return (
         <div className="flex flex-wrap items-center gap-2">
             <Select
                 items={presetItems}
                 value={activePreset}
-                onValueChange={(value) => {
-                    const preset = shownPresets.find(
-                        (item) => item.label === value,
-                    );
-
-                    if (preset) {
-                        onChange(preset.from, preset.to);
-                    } else {
-                        changeOpen(true);
-                    }
-                }}
+                onValueChange={pickPreset}
             >
                 <SelectTrigger className="w-40" aria-label="Quick dates">
                     <SelectValue />
