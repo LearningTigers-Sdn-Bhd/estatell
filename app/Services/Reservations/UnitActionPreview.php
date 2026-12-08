@@ -908,7 +908,8 @@ class UnitActionPreview
      * stored prices and added nights are quoted alone, run by run. A Confirmed unit's arrival before the business date
      * is refused here too, unless the guest came one or two days earlier (`ArrivedEarlier`): those nights copy the
      * booked first night's price, are not checked for restrictions, and `arrivedEarlier` tells the form to go on to
-     * Check in. A stay that ended before the business date is refused (`ended_before_today`).
+     * Check in. A stay that ended before the business date is refused (`ended_before_today`), and so is a new departure
+     * of a CheckedIn unit before the business date (`departure_in_past`).
      */
     public function dates(ReservationUnit $unit, CarbonInterface $arrival, CarbonInterface $departure, bool $allowArrivedEarlier = false): UnitDatesPreviewData
     {
@@ -926,6 +927,10 @@ class UnitActionPreview
 
         if ($businessDate !== null && $unit->status === UnitStatus::Confirmed && ! $newArrival->equalTo($oldArrival) && $newArrival->lt($businessDate) && ! $arrivedEarlier) {
             return UnitDatesPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_ARRIVAL_IN_PAST));
+        }
+
+        if ($businessDate !== null && $unit->status === UnitStatus::CheckedIn && ! $newDeparture->equalTo($oldDeparture) && $newDeparture->lt($businessDate)) {
+            return UnitDatesPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_DEPARTURE_IN_PAST));
         }
 
         if ($arrivedEarlier && $this->arrivedEarlier->endedBeforeToday($newDeparture, $businessDate)) {
@@ -1058,7 +1063,7 @@ class UnitActionPreview
      *
      * @return list<non-empty-list<CarbonImmutable>>
      */
-    private function addedRuns(CarbonImmutable $newArrival, CarbonImmutable $newDeparture, CarbonImmutable $oldArrival, CarbonImmutable $oldDeparture): array
+    public function addedRuns(CarbonImmutable $newArrival, CarbonImmutable $newDeparture, CarbonImmutable $oldArrival, CarbonImmutable $oldDeparture): array
     {
         $runs = [];
 

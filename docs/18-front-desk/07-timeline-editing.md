@@ -75,7 +75,7 @@ The server checks again. If the night audit moves the business date during a dra
 ## Date change
 
 - Added nights are priced by `RateQuoteService` for the added stretch only. Kept nights keep their booked prices.
-- An added night keeps the neighbouring room when it is free. If not, the dates still save and the Dialog warns "2 nights without a room" (`unassignedNights`).
+- An added night keeps the neighbouring room when it is free, also when the new dates do not overlap the old ones. If not, the dates still save and the Dialog warns "2 nights without a room" (`unassignedNights`).
 - The right edge cannot pass the arrival: a stay is at least one night (`invalid_stay`).
 - A Checked-in unit has no left edge (`arrival_locked`).
 - **Early departure fee.** Only a Checked-in unit with a shorter departure gets the early departure policy fee. A Confirmed unit that has not arrived changes dates with no fee. See [Check-in and check-out](01-check-in-and-check-out.md#how-the-forms-work).

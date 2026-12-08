@@ -9,7 +9,7 @@ Move a unit through its stay.
 - `CheckInUnit`: requires an assigned room or bed for tonight (with `auto_assign_rooms` on, it first calls `AutoAssignRooms`), enforces the registration card scope, needs a known nationality when an enabled foreign-only tax exists (`nationality_required`), posts undated add-ons, sets `checked_in_at` and `UnitStatus::CheckedIn`.
 - `CheckInWalkIn`: books a walk-in, checks in each unit and takes the payment, from the booking form. See [Walk-in check-in](#walk-in-check-in).
 - `CheckOutUnit`: requires the unit folio balance to be 0 or transferred to the master folio (`balance_not_settled`). A held security deposit is a credit on the folio, so it must be refunded or used against charges first. It sets `checked_out_at`, `UnitStatus::CheckedOut` and marks the room Dirty.
-- `ChangeUnitDates`: changes the arrival and departure of a Confirmed unit, or the departure of a CheckedIn unit. Kept nights keep their prices, plan and rooms. Removed nights are deleted. Added nights are priced for the added stretch only and try to keep the neighbouring night's room or bed.
+- `ChangeUnitDates`: changes the arrival and departure of a Confirmed unit, or the departure of a CheckedIn unit. Kept nights keep their prices, plan and rooms. Removed nights are deleted. Added nights are priced for the added stretch only and try to keep the neighbouring night's room or bed. When the new dates do not overlap the old ones, the stay keeps the room or bed of its nearest old night if that is free and still sold. Otherwise the nights have no room and count in `unassignedNights`.
 - `ProcessEarlyDeparture`: called by `ChangeUnitDates` when the departure moves earlier. For a CheckedIn unit it applies the early departure [room revenue policy](../06-catalogues/06-room-revenue.md#policies) and removes the unused nights.
 - `EarlyCheckOut`: check a CheckedIn unit out before its departure date, in one step. It runs `ProcessEarlyDeparture` with the stay day (see [Night audit pending](#night-audit-pending)) as the new departure, then `CheckOutAndRefund`, in one transaction. A refusal of either rolls both back. See [Early check-out](#early-check-out).
 - `ExtendStay`: a later departure with the arrival kept. A thin wrapper over `ChangeUnitDates` (`not_an_extension` for a date that is not later). The night audit's "Extend stay" fix calls it.
@@ -487,13 +487,68 @@ One Dialog cancels several units, so a group is not cancelled one Dialog at a ti
 
 - `ChangeUnitDates` and `ProcessEarlyDeparture` return a `StayDatesResult` (the unit, the fee, whether it was charged, the unit total before and after, and `unassignedNights`). `ExtendDepartureTime` returns a `UnitStayResult`.
 - **Prices:** nights that stay never change: a rate change does not touch an existing booking. Added nights are quoted for the added stretch only, so a long-stay discount does not reach the old nights. A stay override keeps its share on the old nights.
-- **Rooms:** an added night takes the room or bed of the nearest kept night when it is free on those nights. If not, it stays unassigned and counts in `unassignedNights`. Staff assign with `AssignRoom` or `AssignBed`.
+- **Rooms:** an added night takes the room or bed of the nearest kept night when it is free on those nights. With no kept night, it takes that of the nearest old night. If not free, it stays unassigned and counts in `unassignedNights`. Staff assign with `AssignRoom` or `AssignBed`.
 - **Add-ons:** `AddNightlyAddOnRows` gives each nightly add-on (PerNight, PerGuestNight) rows for the new nights on or after the business date. A shorter stay deletes the unposted rows of the removed nights. Other add-ons and posted add-ons stay.
 - **Early departure fee:** `PolicyChargeCalculator` reads it with the new departure while the unit still holds its booked nights. It posts with `PostUnitPolicyFee` and the key `early_departure:{unit}:{n}`. Only a CheckedIn unit with a shorter departure and the arrival unchanged is an early departure. A Confirmed unit that has not arrived is a date change with no fee: the guest has not left early, and the cancellation policy (first night or whole stay) does not price removed nights. Staff post a manual charge if the hotel wants one. A change that also moves the arrival is a new booking of the unit and has no fee.
 - **Restrictions:** the route passes `$restrictionOverrideReason` only to a user with `rates.override-restrictions`. Without a reason, a restriction is refused.
 - **Late check-out:** the fee is the late check-out policy (`OneCharge`) with the key `late_checkout:{unit}:{n}`. A second extension on the same day posts the fee again, and staff can choose Do not charge.
 - Permissions: `ChangeUnitDates` and `ExtendStay` need `reservations.manage`. `ExtendDepartureTime` needs `front-desk.check-out`. Do not charge needs `front-desk.waive-fees`.
 - Logged on the reservation: `reservation.unit_dates_changed` (old and new dates, totals, fee, reasons) and `reservation.unit_departure_time_extended`.
+
+### Change the dates of a group
+
+`ChangeGroupDates` (`app/Actions/FrontDesk/`) gives the picked units of a reservation the same arrival and departure. Changing one unit alone still uses `ChangeUnitDates`. One Dialog (`ChangeDatesDialog`) does both.
+
+```
+┌ Change dates ───────────────────────────────────┐
+│ Units      [ All units (30)                   ] │
+│ Arrival    [ 22 Dec 2026 ]                      │
+│ Departure  [ 24 Dec 2026 ]  2 nights            │
+│ 2 units need another room: Twin · B3, Twin · B7 │
+│ Was / Now / Difference                          │
+│              [Cancel] [Save dates · 30 units]   │
+└─────────────────────────────────────────────────┘
+```
+
+| Opened from                                             | Units field                                                                     |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| **Change dates** on the Units tab, All view             | The units on the dates most units share, with those dates filled in             |
+| The ⋯ menu of a Confirmed or checked-in unit in a group | That unit. Staff can pick more units or **All units**, and the typed dates stay |
+| The only unit that can change its dates                 | No field                                                                        |
+
+- **One unit picked** uses the routes of one unit, so **Save and check in** still works for the unit whose menu opened the form. **Two or more** use the group routes.
+- Confirmed and checked-in overnight units are listed (`datesUnits()` in `change-dates-units.ts`).
+- **Checked-in units** lock the arrival for every picked unit. Arrival is then a disabled field with the reason under it (`lockedArrivalNote()`), and only the departure changes:
+
+| Picked                            | Arrival shows                  | Note                                                               |
+| --------------------------------- | ------------------------------ | ------------------------------------------------------------------ |
+| One checked-in unit               | Its date                       | "Already checked in. You can only change the departure."           |
+| Several, all checked in           | The date, or "Different dates" | "These guests have checked in. You can only change the departure." |
+| Checked-in and Confirmed together | The date, or "Different dates" | "Some guests have checked in. You can only change the departure."  |
+
+When the arrivals differ, the note also says "Each unit keeps its own arrival date." Removing the checked-in units unlocks the field.
+
+- When the picked units have different dates now, a warning says that all of them get the dates in the form.
+- The Dialog names at most three units that cannot move or need another room, then "+N more". When every unit has the same problem, it shows once.
+
+| Rule                 | Detail                                                                                                                                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All or nothing       | One `ChangeUnitDates` call per unit, in id order, in one transaction. The first refusal rolls every unit back and names its unit                                                                                                         |
+| Which units          | Confirmed and CheckedIn units. Any other status refuses `invalid_status`. No unit left is `no_units_selected`                                                                                                                            |
+| Own arrivals         | With `$arrival` null each unit keeps its arrival and only the departure changes. A new arrival with a CheckedIn unit is refused (`arrival_locked`)                                                                                       |
+| Leaving earlier      | A CheckedIn unit can only stay longer here (`shorter_in_house`). Each unit can have its own early departure fee, so leaving earlier is one unit at a time. A whole group that leaves today uses [Group check-out](05-group-check-out.md) |
+| Already on the dates | The unit is skipped. When every unit is, `dates_unchanged`                                                                                                                                                                               |
+| Prices and rooms     | As for one unit. A unit whose room is taken still moves, and `unassignedUnits` counts it                                                                                                                                                 |
+| Restrictions         | One override reason for every unit                                                                                                                                                                                                       |
+| Arrival before today | Refused (`arrival_in_past`). [Guest came before the booked arrival](#guest-came-before-the-booked-arrival) is for one unit                                                                                                               |
+| Log                  | Each unit keeps its own `reservation.unit_dates_changed` entry                                                                                                                                                                           |
+
+- **Routes:** `POST …/{reservation}/dates/preview` (`reservations.dates-preview`) and `PUT …/{reservation}/dates` (`reservations.dates`), both with `reservations.manage`. They take `unit_ids`, `arrival_date`, `departure_date`, `keep_arrival` (each unit keeps its own arrival, and `arrival_date` is ignored) and `restriction_override_reason`, which is passed on only with `rates.override-restrictions`.
+- **Preview:** `GroupDatesPreview` returns one line per unit (`unchanged`, `restricted`, `needsRoom`, `error`) and the total before and after of the units that move. The totals are null while a unit is refused. The price of each unit comes from `UnitActionPreview::dates()`.
+- **Counted together:** rooms left and room numbers are counted over the picked units in the order of the save. Five units cannot move into three free rooms, and two units cannot keep the same room.
+- **`CarriedRooms`** (`app/Services/FrontDesk/`) finds the room or bed the added nights take over. `ChangeUnitDates` and the preview both ask it.
+- **Save waits for the preview:** after a change of dates or units, **Save dates** is disabled until the preview of those dates is in. This also holds for one unit.
+- **Errors:** a problem with the dates or the override reason shows on its field, any other at the top of the form. The message starts with the unit, except for an arrival before the business date and the override reason, which are the same for every unit ("Deluxe King · 106: No unit of this room type is free for these dates.").
 
 ## Taxes and deposit
 
@@ -661,7 +716,7 @@ Mark no-show has the same layout, with the no-show policy and no free-until line
 └─────────────────────────────────────────────────┘
 ```
 
-An in-house unit can change only the departure date. Extend stay opens this form with Arrival locked. A Confirmed unit with a shorter stay shows no fee block.
+An in-house unit can change only the departure date. Extend stay opens this form with Arrival disabled and the note "Already checked in. You can only change the departure." A Confirmed unit with a shorter stay shows no fee block.
 
 ### Late check-out
 

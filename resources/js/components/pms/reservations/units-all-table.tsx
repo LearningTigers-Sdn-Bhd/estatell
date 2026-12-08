@@ -1,9 +1,11 @@
-import { Ship, Tag } from 'lucide-react';
+import { CalendarClock, Ship, Tag } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { MoneyText } from '@/components/pms/money-text';
 import { PaxCount } from '@/components/pms/pax-count';
+import { ChangeDatesDialog } from '@/components/pms/reservations/change-dates-dialog';
+import { datesUnits } from '@/components/pms/reservations/change-dates-units';
 import { ChangeGroupPriceDialog } from '@/components/pms/reservations/change-group-price-dialog';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
@@ -72,8 +74,8 @@ function sumTotals(rows: Row[]): string {
 }
 
 /**
- * The All view of the Units tab: a toolbar (the All / Grouped toggle, Change price for the group and the summary
- * toggle), one table of every unit and a footer with the totals. A row click opens the unit in Grouped view. Below
+ * The All view of the Units tab: a toolbar (the All / Grouped toggle, Change dates and Change price for the group and the
+ * summary toggle), one table of every unit and a footer with the totals. A row click opens the unit in Grouped view. Below
  * `md` each row is a card.
  */
 export function UnitsAllTable({
@@ -82,6 +84,9 @@ export function UnitsAllTable({
     units,
     toggle,
     summaryToggle,
+    canChangeDates,
+    canWaiveFees,
+    canOverrideRestrictions,
     canChangePrice,
     hasBoats,
     autoAssignRooms,
@@ -90,12 +95,16 @@ export function UnitsAllTable({
 }: {
     reservationId: number;
     rows: Row[];
-    /** The unit list, for the labels in the Change price Dialog. */
+    /** The unit list, for the Change dates and Change price Dialogs. */
     units: App.Data.Reservations.ReservationUnitOptionData[];
     /** The All / Grouped toggle, on the left of the toolbar. */
     toggle: ReactNode;
     /** The hide summary button, on the right of the toolbar. */
     summaryToggle: ReactNode;
+    /** Shows Change dates (`reservations.manage`). */
+    canChangeDates: boolean;
+    canWaiveFees: boolean;
+    canOverrideRestrictions: boolean;
     /** Shows Change price (`reservations.change-price`). */
     canChangePrice: boolean;
     /** Shows the boat line under Stay (the Boats feature). */
@@ -104,7 +113,9 @@ export function UnitsAllTable({
     currency: App.Data.Property.CurrencyData | null;
     onOpenUnit: (unitId: number) => void;
 }) {
+    const [changingDates, setChangingDates] = useState(false);
     const [changingPrice, setChangingPrice] = useState(false);
+    const canMoveDates = canChangeDates && datesUnits(units).length > 0;
     const priceableIds = rows
         .filter(
             (row) => row.nightCount > 0 && PRICEABLE.includes(row.status.value),
@@ -118,9 +129,18 @@ export function UnitsAllTable({
 
     return (
         <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
                 {toggle}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    {canMoveDates && (
+                        <Button
+                            variant="outline"
+                            onClick={() => setChangingDates(true)}
+                        >
+                            <CalendarClock data-icon="inline-start" />
+                            Change dates
+                        </Button>
+                    )}
                     {canChangePrice && priceable.length > 0 && (
                         <Button
                             variant="outline"
@@ -263,6 +283,17 @@ export function UnitsAllTable({
                 </li>
             </ul>
 
+            {canMoveDates && (
+                <ChangeDatesDialog
+                    open={changingDates}
+                    onOpenChange={setChangingDates}
+                    reservationId={reservationId}
+                    units={units}
+                    canWaiveFees={canWaiveFees}
+                    canOverrideRestrictions={canOverrideRestrictions}
+                    currency={currency}
+                />
+            )}
             {canChangePrice && priceable.length > 0 && (
                 <ChangeGroupPriceDialog
                     open={changingPrice}
