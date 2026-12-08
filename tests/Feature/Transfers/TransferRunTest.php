@@ -229,3 +229,54 @@ test('a refused run adds no van or driver, and a name cannot come with an id', f
         ->and(TransportCrewMember::query()->where('name', 'Jimmy')->exists())->toBeFalse()
         ->and(Activity::query()->whereIn('event', ['transport_vehicle.created', 'transport_crew.created'])->count())->toBe(0);
 });
+
+test('a guide goes on the van run beside the driver, a new guide is added by name, and no guide removes them', function () {
+    $fixture = transferRunFixture();
+    [$first, $second] = $fixture['transfers'];
+    $guide = TransportCrewMember::factory()->for($fixture['property'])->create(['name' => 'Siti']);
+    $this->actingAs($fixture['owner']);
+
+    $this->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id, $second->id], 'transfer_vehicle_id' => $fixture['van']->id, 'transfer_driver_id' => $fixture['driver']->id, 'transfer_guide_id' => $guide->id, 'pickup_time' => '10:00'])
+        ->assertSessionHasNoErrors();
+    $run = $first->fresh()->transportRun;
+
+    expect($run->crew->map(fn ($member): array => [$member->name, (bool) $member->pivot->in_charge])->all())->toBe([['Ali', true], ['Siti', false]])
+        ->and(Activity::query()->where('event', 'van_run.guide_set')->pluck('description')->all())->toBe(['Guide set: Siti.']);
+
+    $this->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id, $second->id], 'transfer_vehicle_id' => $fixture['van']->id, 'transfer_driver_id' => $fixture['driver']->id, 'transfer_guide_name' => 'Mat', 'transfer_guide_phone' => '0123456789'])
+        ->assertSessionHasNoErrors();
+
+    expect($run->fresh()->crew->pluck('name')->all())->toBe(['Ali', 'Mat'])
+        ->and(TransportCrewMember::query()->where('name', 'Mat')->value('phone'))->toBe('+60123456789');
+
+    $this->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id, $second->id], 'transfer_vehicle_id' => $fixture['van']->id, 'transfer_driver_id' => $fixture['driver']->id])
+        ->assertSessionHasNoErrors();
+
+    expect($run->fresh()->crew->pluck('name')->all())->toBe(['Ali'])
+        ->and(Activity::query()->where('event', 'van_run.guide_set')->count())->toBe(3);
+});
+
+test('a guide who is off or of another property is refused and nothing changes', function () {
+    $fixture = transferRunFixture();
+    $first = $fixture['transfers'][0];
+    $off = TransportCrewMember::factory()->for($fixture['property'])->create(['name' => 'Off', 'active' => false]);
+    $elsewhere = TransportCrewMember::factory()->create(['name' => 'Elsewhere']);
+    $this->actingAs($fixture['owner']);
+
+    foreach ([$off, $elsewhere] as $guide) {
+        $this->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id], 'transfer_vehicle_id' => $fixture['van']->id, 'transfer_driver_id' => $fixture['driver']->id, 'transfer_guide_id' => $guide->id])
+            ->assertSessionHas('inertia.flash_data.toast.message', 'Pick an available guide.');
+    }
+
+    expect($first->fresh()->transport_run_id)->toBeNull();
+});
+
+test('the run sheet names the guide of each van run', function () {
+    $fixture = transferRunFixture();
+    $first = $fixture['transfers'][0];
+    $guide = TransportCrewMember::factory()->for($fixture['property'])->create(['name' => 'Siti']);
+    $this->actingAs($fixture['owner'])->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id], 'transfer_vehicle_id' => $fixture['van']->id, 'transfer_driver_id' => $fixture['driver']->id, 'transfer_guide_id' => $guide->id]);
+
+    $this->get(route('transfers.index', [$fixture['property']->code, 'date' => '2026-10-20']))
+        ->assertInertia(fn ($page) => $page->where('rows.0.guideId', $guide->id)->where('rows.0.driverId', $fixture['driver']->id));
+});

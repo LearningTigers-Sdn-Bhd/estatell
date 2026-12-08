@@ -10,7 +10,7 @@ use App\Models\UnitTransportLeg;
 use Spatie\LaravelData\Data;
 
 /**
- * One transfer on the run sheet. `runId` is its stored van run, null when it has no van or driver. `guest` is the lead
+ * One transfer on the run sheet. `runId` is its stored van run, null when it has no van or driver; `guideId` is the run's crew member not in charge. `guest` is the lead
  * guest (the unit's primary guest, else its first guest, else the booker: the manifest rule), or null when the user may
  * not see guests. `unit` is the room number or bed of the night the direction needs, else the room type. Load the
  * transfer with `transportRoute`, `transportRun.crew` and the unit with `reservation.booker`, `roomType` and
@@ -42,6 +42,7 @@ class TransferRunRowData extends Data
         public ?int $runId,
         public ?int $vehicleId,
         public ?int $driverId,
+        public ?int $guideId,
     ) {}
 
     public static function fromModel(UnitTransportLeg $transfer, ?string $room, bool $canViewGuest): self
@@ -74,6 +75,7 @@ class TransferRunRowData extends Data
             runId: $transfer->transport_run_id,
             vehicleId: $transfer->transportRun?->vehicle_id,
             driverId: $transfer->transportRun?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id,
+            guideId: $transfer->transportRun?->crew->first(fn (TransportCrewMember $member): bool => ! $member->pivot->in_charge)?->id,
         );
     }
 }

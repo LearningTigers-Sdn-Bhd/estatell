@@ -21,6 +21,7 @@ class TransferRefusals
             UnitTransferResult::REFUSAL_CHARGE_NOT_FOUND => ['mode' => __('This route\'s price is not available. Turn its charge item on or change the route\'s price.')],
             UnitTransferResult::REFUSAL_VEHICLE_NOT_FOUND => ['transfer_vehicle_id' => __('Pick an available vehicle.')],
             UnitTransferResult::REFUSAL_DRIVER_NOT_FOUND => ['transfer_driver_id' => __('Pick an available driver.')],
+            UnitTransferResult::REFUSAL_GUIDE_NOT_FOUND => ['transfer_guide_id' => __('Pick an available guide.')],
             'transfer_not_found' => ['form' => __('A transfer is no longer on the run sheet. Reload the page.')],
             VanJobResult::REFUSAL_DATE_CLOSED => ['form' => __('This date is closed. Past dates are read only.')],
             VanJobResult::REFUSAL_JOB_NOT_FOUND => ['form' => __('That job is no longer there. Reload the page.')],

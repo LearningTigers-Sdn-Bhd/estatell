@@ -44,6 +44,7 @@ export type TransferGroup =
           run: TransferRun<Row>;
           vehicleLabel: string;
           driverLabel: string | null;
+          guideLabel: string | null;
       }
     | { kind: 'no_van'; key: string; rows: Row[] };
 
@@ -173,6 +174,8 @@ export function TransferRunGroup({
                                 {group.driverLabel
                                     ? `Driver: ${group.driverLabel}`
                                     : 'No driver set'}
+                                {group.guideLabel &&
+                                    ` · Guide: ${group.guideLabel}`}
                             </span>
                             {group.run.clashesWith.length > 0 && (
                                 <span className="inline-flex items-center gap-1 text-warning">

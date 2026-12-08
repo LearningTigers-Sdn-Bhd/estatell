@@ -13,6 +13,7 @@ export type RunTransfer = {
     pax: number;
     vehicleId: number | null;
     driverId: number | null;
+    guideId?: number | null;
 };
 
 export type RunVehicle = { id: number; seats: number | null };
@@ -28,6 +29,8 @@ export type TransferRun<T extends RunTransfer> = {
     endsAt: string | null;
     routeName: string;
     driverIds: number[];
+    /** The run's guide, the crew member not in charge; null when none. */
+    guideId: number | null;
     transfers: T[];
     pax: number;
     seats: number | null;
@@ -123,6 +126,7 @@ export function transferRuns<T extends RunTransfer>(
                             .filter((id): id is number => id !== null),
                     ),
                 ],
+                guideId: first.guideId ?? null,
                 transfers: group,
                 pax,
                 seats,

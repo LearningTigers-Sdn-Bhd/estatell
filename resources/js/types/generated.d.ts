@@ -7510,6 +7510,7 @@ note: string | null,
 runId: number | null,
 vehicleId: number | null,
 driverId: number | null,
+guideId: number | null,
 };
 export type TransferVehicleData = {
 id: number,

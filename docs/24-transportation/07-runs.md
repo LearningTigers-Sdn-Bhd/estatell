@@ -74,7 +74,7 @@ A job is a run of kind Job: a vehicle and crew going out without guests, such as
 
 ## Van runs
 
-A van run is a road run: the date, direction, pick-up time (`leaves_at`), vehicle (`vehicle_id`) and driver (in charge in `transport_run_crew`). It has no departure and no fixed time: it exists only for the road legs on it. Vans have no extra trips: a guest ride that was not booked is added as a leg on the reservation's Transport tab, so the fare is charged, and then put on a van. A van [job](#jobs) is the only road run with no legs.
+A van run is a road run: the date, direction, pick-up time (`leaves_at`), vehicle (`vehicle_id`), driver (in charge in `transport_run_crew`) and an optional guide (the one crew row not in charge). It has no departure and no fixed time: it exists only for the road legs on it. Vans have no extra trips: a guest ride that was not booked is added as a leg on the reservation's Transport tab, so the fare is charged, and then put on a van. A van [job](#jobs) is the only road run with no legs.
 
 - **Placing.** `PlaceTransferOnRun` puts a road leg on the run of its date, direction, pick-up time, vehicle and driver, adding the run when there is none, and removes a run left with no leg (`runEndsWithLastLeg()`). With no vehicle and no driver the leg is on no run ("No van yet").
 - `AssignTransfer` and `AssignTransferRun` call it from the Transfers page ([Put on a van](09-transfers-page.md#put-on-a-van)). `SetTransportLeg` calls it when a road leg on a run changes route or time. `ClearTransportLeg` removes an emptied run. `SyncTransfersToStay` (called by `ChangeUnitDates`, `ProcessEarlyDeparture` and `CheckOutAsDayUse`) moves road legs to the run of their new date.
