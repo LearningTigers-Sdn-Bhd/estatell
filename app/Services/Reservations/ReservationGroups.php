@@ -18,8 +18,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * The groups of the reservations list: the key, order and name of each `ReservationGrouping` in SQL, and the headings of
  * a page. The list is paginated, so the query sorts by the group before the list's own sort. Expects the list query of
- * `ReservationDirectory`; a grouping by a room field also needs the joins of `ReservationRoomRows`. See
- * docs/12-reservations/18-list-views.md#phase-4-group-by.
+ * `ReservationDirectory`; a grouping by a room field also needs the joins of `ReservationRoomRows`. With several
+ * properties (`$perProperty`), a grouping whose values belong to a property gives each property its own groups, by
+ * property name, and its heading names the property. See docs/12-reservations/18-list-views.md#phase-4-group-by and
+ * #phase-5-group-mode.
  */
 class ReservationGroups
 {
@@ -32,20 +34,29 @@ class ReservationGroups
 
     private const string NOTHING_OWING = 'nothing_owing';
 
+    /** The name of a row's property, in SQL. */
+    private const string PROPERTY_NAME = '(select properties.name from properties where properties.id = reservations.property_id)';
+
     /**
      * Select the group of each row (`group_key`) and sort by it first. A group with no value comes last. Room rows also
-     * get `is_first_row`: true on the topmost row of each reservation, which shows its money.
+     * get `is_first_row`: true on the topmost row of each reservation, which shows its money. `$perProperty`: the list
+     * has several properties.
      *
      * @param  Builder<Reservation>  $query
      */
-    public function order(Builder $query, ReservationListFiltersData $filters): void
+    public function order(Builder $query, ReservationListFiltersData $filters, bool $perProperty = false): void
     {
         if ($filters->groupBy === ReservationGrouping::None) {
             return;
         }
 
-        $key = $this->key($filters->groupBy);
+        $prefixed = $this->prefixed($filters->groupBy, $perProperty);
+        $key = $prefixed ? $this->propertyKey($filters->groupBy) : $this->key($filters->groupBy);
         $position = $this->position($filters->groupBy);
+
+        if ($prefixed) {
+            $query->orderByRaw('lower('.self::PROPERTY_NAME.')')->orderBy('reservations.property_id');
+        }
 
         if ($filters->groupBy->listsRooms()) {
             $query->addSelect(DB::raw("row_number() over (partition by reservations.id order by {$position} asc nulls last, {$key}, room_unit.id) = 1 as is_first_row"));
@@ -62,15 +73,18 @@ class ReservationGroups
      * units that hold inventory. One query.
      *
      * @param  Builder<Reservation>  $query  The filtered list query, without columns or sort.
-     * @return list<array{key: string, name: ?string, rows: int, rooms: int, beds: int, adults: int, children: int}>
+     * @return list<array{key: string, value: string, property: ?string, name: ?string, rows: int, rooms: int, beds: int, adults: int, children: int}>
      */
-    public function totals(Builder $query, ReservationListFiltersData $filters): array
+    public function totals(Builder $query, ReservationListFiltersData $filters, bool $perProperty = false): array
     {
         $listsRooms = $filters->groupBy->listsRooms();
+        $prefixed = $this->prefixed($filters->groupBy, $perProperty);
         $holding = "'".implode("', '", array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory()))."'";
         $bed = "'".SellUnit::Bed->value."'";
         $rows = $query->toBase()->select([
-            DB::raw($this->key($filters->groupBy).' as group_key'),
+            DB::raw(($prefixed ? $this->propertyKey($filters->groupBy) : $this->key($filters->groupBy)).' as group_key'),
+            DB::raw($this->key($filters->groupBy).' as group_value'),
+            DB::raw(($prefixed ? self::PROPERTY_NAME : 'null::text').' as group_property'),
             DB::raw($this->position($filters->groupBy).' as group_position'),
             DB::raw($this->name($filters->groupBy).' as group_name'),
             DB::raw($listsRooms ? "room_unit.status in ({$holding}) as is_held" : 'false as is_held'),
@@ -81,17 +95,20 @@ class ReservationGroups
 
         return array_values(DB::query()
             ->fromSub($rows, 'grouped')
-            ->groupBy('group_key', 'group_position', 'group_name')
-            ->selectRaw('group_key, group_name, count(*) as total,
+            ->groupBy('group_key', 'group_value', 'group_property', 'group_position', 'group_name')
+            ->selectRaw('group_key, group_value, group_property, group_name, count(*) as total,
                 count(*) filter (where is_held and not is_bed) as rooms,
                 count(*) filter (where is_held and is_bed) as beds,
                 coalesce(sum(adults) filter (where is_held), 0) as adults,
                 coalesce(sum(children) filter (where is_held), 0) as children')
+            ->orderByRaw('lower(group_property) nulls first')
             ->orderByRaw('group_position'.$this->direction($filters).' nulls last')
             ->orderBy('group_key')
             ->get()
             ->map(fn (object $row): array => [
                 'key' => (string) $row->group_key,
+                'value' => (string) $row->group_value,
+                'property' => $row->group_property,
                 'name' => $row->group_name,
                 'rows' => (int) $row->total,
                 'rooms' => (int) $row->rooms,
@@ -105,7 +122,7 @@ class ReservationGroups
     /**
      * The headings of one page, each with its rows in the order of the page.
      *
-     * @param  list<array{key: string, name: ?string, rows: int, rooms: int, beds: int, adults: int, children: int}>  $totals  From `totals()`.
+     * @param  list<array{key: string, value: string, property: ?string, name: ?string, rows: int, rooms: int, beds: int, adults: int, children: int}>  $totals  From `totals()`.
      * @param  Collection<int, Reservation>  $page  The rows, from a query that went through `order()`.
      * @param  int  $offset  How many rows the earlier pages hold.
      * @return list<ReservationGroupData>
@@ -122,7 +139,9 @@ class ReservationGroups
             if ($rows !== null) {
                 $headings[] = ReservationGroupData::fromTotals(
                     $total,
-                    $this->label($grouping, $total['key'], $total['name']),
+                    $total['property'] === null
+                        ? $this->label($grouping, $total['value'], $total['name'])
+                        : $total['property'].' · '.$this->label($grouping, $total['value'], $total['name']),
                     $grouping->listsRooms(),
                     $start < $offset,
                     array_values($rows->map(fn (Reservation $row): string => $this->rowKey($row))->all()),
@@ -155,6 +174,7 @@ class ReservationGroups
     {
         $value = match ($grouping) {
             ReservationGrouping::None => 'null',
+            ReservationGrouping::Property => 'reservations.property_id',
             ReservationGrouping::Status => 'reservations.status',
             ReservationGrouping::Source => 'reservations.booking_source_id',
             ReservationGrouping::Company => 'reservations.company_id',
@@ -172,6 +192,24 @@ class ReservationGroups
     }
 
     /**
+     * Whether each property has its own groups: a grouping whose values belong to a property, on a list of several.
+     */
+    private function prefixed(ReservationGrouping $grouping, bool $perProperty): bool
+    {
+        return $perProperty && $grouping->belongsToProperty();
+    }
+
+    /**
+     * The group of a row with its property, in SQL, so two properties' "Deluxe" never merge.
+     *
+     * @return literal-string
+     */
+    private function propertyKey(ReservationGrouping $grouping): string
+    {
+        return "(reservations.property_id::text || ':' || ".$this->key($grouping).')';
+    }
+
+    /**
      * What the groups sort by, in SQL: statuses in the order of the enum, names A to Z, dates, owing first, room types and
      * room groups in the property's order, and meals by start time.
      *
@@ -182,7 +220,7 @@ class ReservationGroups
         return match ($grouping) {
             ReservationGrouping::None => 'null::text',
             ReservationGrouping::Status => "array_position(array['".implode("', '", array_column(ReservationStatus::cases(), 'value'))."']::text[], reservations.status::text)",
-            ReservationGrouping::Source, ReservationGrouping::Company, ReservationGrouping::MarketSegment, ReservationGrouping::SalesPerson => 'lower('.$this->name($grouping).')',
+            ReservationGrouping::Property, ReservationGrouping::Source, ReservationGrouping::Company, ReservationGrouping::MarketSegment, ReservationGrouping::SalesPerson => 'lower('.$this->name($grouping).')',
             ReservationGrouping::ArrivalDate => 'stay.first_arrival',
             ReservationGrouping::Balance => 'case when coalesce(ledger.balance, 0) > 0 then 0 else 1 end',
             ReservationGrouping::RoomType => "lpad(row_type.position::text, 10, '0') || lower(row_type.name)",
@@ -200,6 +238,7 @@ class ReservationGroups
     private function name(ReservationGrouping $grouping): string
     {
         return match ($grouping) {
+            ReservationGrouping::Property => self::PROPERTY_NAME,
             ReservationGrouping::Source => '(select booking_sources.name from booking_sources where booking_sources.id = reservations.booking_source_id)',
             ReservationGrouping::Company => '(select companies.name from companies where companies.id = reservations.company_id)',
             ReservationGrouping::MarketSegment => '(select market_segments.name from market_segments where market_segments.id = reservations.market_segment_id)',

@@ -138,7 +138,7 @@ Planned on 2026-12-08. Branch `feat/reservations-list`, one branch and one PR fo
 - [x] `feat(reservations): export the grouped list` — headings in the PDF, a Group column first in CSV and Excel. Decided: the heading has the screen's counts; folded groups are still exported; no row tick boxes (user, 2026-12-08).
 - [x] `refactor(reservations): list reservations across several properties` — `ReservationListScope`; each property's relative dates follow its own business date; no change to the property list. Decided: Phase 5 in four commits, decisions 1–8 in the spec (user, 2026-12-08). Docs: [Phase 5](12-reservations/18-list-views.md#phase-5-group-mode).
 - [x] `feat(group): reuse the list tabs, toolbar and filters in group mode` — built-in tabs, no saved views, no Fields; property-owned filters only with one property picked.
-- [ ] `feat(group): group the group list by property and other fields` — Property grouping by default; headings name the property; money totals only in one currency.
+- [x] `feat(group): group the group list by property and other fields` — Property grouping by default; headings name the property; headings have no money totals, so decision 3 needs no code.
 - [ ] `feat(group): export the group list as pdf, csv and excel` — default fields plus Property; refused on All dates, 366 days and 5,000 rows at most.
 
 ## Next

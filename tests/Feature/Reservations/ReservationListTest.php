@@ -1161,7 +1161,7 @@ test('a group that runs onto the next page is continued there with its whole cou
         ]);
 });
 
-test('the headings count only the filtered reservations of the property, and an unknown group_by is none', function () {
+test('the headings count only the filtered reservations of the property, and an unknown group_by or property is none', function () {
     [$user, $property] = listOwner();
     listReservation($property, ['reference' => 'R-1', 'status' => ReservationStatus::Confirmed]);
     listReservation($property, ['reference' => 'R-2', 'status' => ReservationStatus::Cancelled]);
@@ -1171,6 +1171,7 @@ test('the headings count only the filtered reservations of the property, and an 
         ['label' => ReservationStatus::Confirmed->label(), 'count' => 1, 'continued' => false, 'references' => ['R-1']],
     ])
         ->and(listedGroups($user, $property, ['group_by' => 'nope']))->toBe([])
+        ->and(listedGroups($user, $property, ['group_by' => 'property']))->toBe([])
         ->and(listedGroups($user, $property, ['group_by' => ['status']]))->toBe([])
         ->and(listedGroups($user, $property, []))->toBe([]);
 });

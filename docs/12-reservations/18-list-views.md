@@ -227,6 +227,8 @@ Group › Reservations
 
 - Built: `ReservationDirectory` lists any set of properties (`ReservationListScope`). A property is a scope of one, with the same queries as before. Each property can have its own day shift, so relative dates follow its own business date; properties with the same shift share one condition, so the queries do not grow with the properties. The Transportation feature is still read once per property, so the group page loads the features of its properties together.
 - Built: Group › Reservations shows the built-in tabs and the property list's toolbar (`GroupReservationList`). Decisions 1, 4, 5, 7 and 8 are in. A row is `ReservationListItemData` with its property and currency (`inGroup()`); List view has a Property column first. Group by and the export follow in the next commits. On the All tab a search still looks at every date, as Group › Reservations did before.
+- Built: Group by in group mode, **Property** by default (`ReservationGrouping::Property`, offered only there; the property list refuses it). `group_by=none` turns it off. With more than one property listed, a grouping whose values belong to a property (`belongsToProperty()`: Source, Company, Market segment, Sales person, Room type, Room group, Meal time) gives each property its own groups, by property name, under "Harimau Ridge Lodge · Deluxe King". Status, Arrival date, Balance and Housekeeping status merge across properties. Room fields list room rows as on the property list.
+- Decision 3 needs no code: group headings show counts only, no money totals.
 
 ## Docs to update while building
 

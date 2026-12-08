@@ -12,6 +12,7 @@ use App\Data\Reservations\ReservationViewData;
 use App\Enums\ColumnAlign;
 use App\Enums\RemarkKind;
 use App\Enums\ReportKey;
+use App\Enums\ReservationGrouping;
 use App\Enums\ReservationStatus;
 use App\Enums\TransportMode;
 use App\Features\Transportation;
@@ -74,19 +75,24 @@ class GroupReservationsController extends Controller
         $scope = $list->scope($listed, $businessDates, $businessDate, $filters, $request, $guests);
         $reservations = $directory->paginate($scope, $request, $filters);
         $page = $reservations->getCollection();
+        $groups = $directory->groupHeadings($scope, $filters, $reservations);
+        $listsRooms = $filters->groupBy->listsRooms();
+        $openCount = $listsRooms ? $directory->count($scope, $filters) : $reservations->total();
+        $listedRows = $page->unique();
         $byId = $visible->keyBy('id');
+        $autoAssign = fn (int $propertyId): bool => (bool) $byId[$propertyId]->settings?->auto_assign_rooms;
         $boxes = [];
 
-        foreach ($page->groupBy('property_id') as $propertyId => $rows) {
-            $boxes += $roomBox->forReservations($rows, (bool) $byId[$propertyId]->settings?->auto_assign_rooms);
+        foreach ($listsRooms ? [] : $page->groupBy('property_id') as $propertyId => $rows) {
+            $boxes += $roomBox->forReservations($rows, $autoAssign($propertyId));
         }
 
-        $repeats = array_flip($directory->repeatReservationIds($scope, $page));
-        $boats = $boatSummary->forReservations($page->filter(fn (Reservation $reservation): bool => Transportation::allows($byId[$reservation->property_id], TransportMode::Boat)));
-        $packages = $packageTags->forReservations($page);
-        $count = function (ReservationView $view) use ($open, $reservations, $list, $first, $request, $businessDate, $picked, $listed, $businessDates, $guests, $directory): int {
+        $repeats = array_flip($directory->repeatReservationIds($scope, $listedRows));
+        $boats = $boatSummary->forReservations($listedRows->filter(fn (Reservation $reservation): bool => Transportation::allows($byId[$reservation->property_id], TransportMode::Boat)));
+        $packages = $packageTags->forReservations($listedRows);
+        $count = function (ReservationView $view) use ($open, $openCount, $list, $first, $request, $businessDate, $picked, $listed, $businessDates, $guests, $directory): int {
             if ($view === $open) {
-                return $reservations->total();
+                return $openCount;
             }
 
             $viewFilters = $list->filters($first, $request, $view, $businessDate, $picked !== null, withStatuses: false);
@@ -97,20 +103,25 @@ class GroupReservationsController extends Controller
         $currencies = $listed->map(fn (Property $property): ?string => $property->settings?->currency->getCurrencyCode())->unique();
         $layout = $layouts->defaults($first, ReportKey::Reservations);
 
-        $reservations->setCollection($page->map(fn (Reservation $reservation): ReservationListItemData => ReservationListItemData::fromModel(
-            $reservation,
-            $boxes[$reservation->id],
-            isset($repeats[$reservation->id]),
-            $guests[$reservation->property_id] ?? false,
-            $boats[$reservation->id] ?? null,
-            $packages[$reservation->id] ?? null,
-        )->inGroup($byId[$reservation->property_id], $guests[$reservation->property_id] ?? false)));
+        $reservations->setCollection($page->map(function (Reservation $reservation) use ($listsRooms, $roomBox, $autoAssign, $boxes, $repeats, $guests, $boats, $packages, $byId): ReservationListItemData {
+            $unit = $listsRooms ? $reservation->units->firstOrFail('id', $reservation->getAttribute('row_unit_id')) : null;
+
+            return ReservationListItemData::fromModel(
+                $reservation,
+                $unit === null ? $boxes[$reservation->id] : $roomBox->forUnit($unit, $reservation->getAttribute('row_assigned'), $autoAssign($reservation->property_id)),
+                isset($repeats[$reservation->id]),
+                $guests[$reservation->property_id] ?? false,
+                $boats[$reservation->id] ?? null,
+                $packages[$reservation->id] ?? null,
+                $unit,
+            )->inGroup($byId[$reservation->property_id], $guests[$reservation->property_id] ?? false);
+        }));
 
         return Inertia::render('group/reservations', [
             'group' => ['id' => $propertyGroup->id, 'name' => $propertyGroup->name],
             'reservations' => ReservationListItemData::collect($reservations, PaginatedDataCollection::class),
             'views' => array_map(fn (ReservationView $view): ReservationViewData => $viewData($view, $count($view)), $views),
-            'openView' => $viewData($open, $reservations->total()),
+            'openView' => $viewData($open, $openCount),
             'statusOptions' => ReservationStatusCountData::options($directory->statusCounts($scope, $filters)),
             'quickDatesFrom' => $businessDate->toDateString(),
             'movementDate' => $open->rule->movement() === null ? null : $filters->stayFrom,
@@ -136,6 +147,9 @@ class GroupReservationsController extends Controller
             'remarkKinds' => array_map(fn (RemarkKind $kind): array => ['value' => $kind->value, 'label' => $kind->shortLabel()], RemarkKind::cases()),
             'sort' => $filters->sort,
             'sorts' => $directory->sortOptions(),
+            'groupBy' => $filters->groupBy,
+            'groupings' => ReservationGrouping::options(inGroup: true),
+            'groups' => $groups,
             'sources' => $picked === null ? [] : $sourceOptions->forFilter($picked, $filters->sources),
             'filterOptions' => $picked === null ? ['companies' => [], 'salesPeople' => [], 'marketSegments' => []] : $filterOptions->all($picked),
             'currency' => $currencies->count() === 1 && $first->settings !== null ? CurrencyData::fromCurrency($first->settings->currency) : null,

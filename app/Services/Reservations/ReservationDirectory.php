@@ -209,7 +209,7 @@ class ReservationDirectory
             $this->roomRows->select($query);
         }
 
-        $this->groups->order($query, $filters);
+        $this->groups->order($query, $filters, count($scope->properties) > 1);
 
         return QueryBuilder::for($query, $request)
             ->allowedFilters(...array_map(
@@ -269,7 +269,7 @@ class ReservationDirectory
             $this->roomRows->select($query);
         }
 
-        $this->groups->order($query, $filters);
+        $this->groups->order($query, $filters, count($scope->properties) > 1);
 
         return $query
             ->orderByRaw($column.($descending ? ' desc' : ' asc'))
@@ -293,7 +293,7 @@ class ReservationDirectory
         $this->apply($query, $scope, $filters);
         $this->joinRooms($query, $scope, $filters);
 
-        return $this->groups->headings($filters->groupBy, $this->groups->totals($query, $filters), $rows, $offset);
+        return $this->groups->headings($filters->groupBy, $this->groups->totals($query, $filters, count($scope->properties) > 1), $rows, $offset);
     }
 
     /**
@@ -301,7 +301,8 @@ class ReservationDirectory
      * replaces one: `any` clears a filter the view sets, `filter[movement]=todo` turns its Everyone off. Without
      * `$view`, the request's open view. `$withStatuses` false skips the URL's Status filter, for the count of a tab that
      * is not open. `$businessDate` is `defaultStayFrom()` when the caller has read it, so a page with many views
-     * reads it once. An unknown sort or `group_by` falls back to the view's.
+     * reads it once. An unknown sort or `group_by` falls back to the view's; so does Property, which only a group-mode
+     * view has.
      */
     public function filters(Property $property, Request $request, ?ReservationView $view = null, bool $withStatuses = true, ?CarbonImmutable $businessDate = null): ReservationListFiltersData
     {
@@ -332,8 +333,18 @@ class ReservationDirectory
             stayTo: $stay['to'],
             everyone: $this->everyone($request, $view),
             sort: is_string($sort) && isset(self::SORTS[ltrim($sort, '-')]) ? $sort : (isset(self::SORTS[ltrim($view->sort, '-')]) ? $view->sort : 'arrival'),
-            groupBy: (is_string($groupBy) ? ReservationGrouping::tryFrom($groupBy) : null) ?? $view->group_by,
+            groupBy: $this->grouping($groupBy) ?? $view->group_by,
         );
+    }
+
+    /**
+     * The grouping of `group_by`, or null for an unknown value or Property: a property's list is one property.
+     */
+    private function grouping(mixed $value): ?ReservationGrouping
+    {
+        $grouping = is_string($value) ? ReservationGrouping::tryFrom($value) : null;
+
+        return $grouping === ReservationGrouping::Property ? null : $grouping;
     }
 
     /**

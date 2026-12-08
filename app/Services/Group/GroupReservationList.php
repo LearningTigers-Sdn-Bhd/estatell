@@ -18,7 +18,8 @@ use Illuminate\Http\Request;
 /**
  * Group › Reservations: the reservations list of the property, over every property whose role shows reservations. The
  * built-in views are the tabs (no saved views); the filters, rules and sort are the property list's. `filter[property]`
- * narrows the list to one property, which brings back its Source, Company, Sales person and Segment filters. Relative
+ * narrows the list to one property, which brings back its Source, Company, Sales person and Segment filters. The list
+ * is grouped by property unless `group_by` says otherwise. Relative
  * dates follow each property's own business date; a picked day or date range is the same everywhere. Reads only. See
  * docs/12-reservations/18-list-views.md#phase-5-group-mode.
  */
@@ -30,14 +31,19 @@ class GroupReservationList
     ) {}
 
     /**
-     * The built-in views, in code order, as their code defaults.
+     * The built-in views, in code order, as their code defaults grouped by property.
      *
      * @return list<ReservationView>
      */
     public function views(): array
     {
         return array_map(
-            fn (BuiltinReservationView $builtin, int $position): ReservationView => $this->views->codeDefault($builtin, $position),
+            function (BuiltinReservationView $builtin, int $position): ReservationView {
+                $view = $this->views->codeDefault($builtin, $position);
+                $view->group_by = ReservationGrouping::Property;
+
+                return $view;
+            },
             BuiltinReservationView::cases(),
             array_keys(BuiltinReservationView::cases()),
         );
@@ -69,12 +75,11 @@ class GroupReservationList
     /**
      * The filters of a view, read with the business date of the first property. With every property listed, the
      * sources, companies, sales people and segments are cleared: their values belong to one property. A search on a
-     * view's own dates looks at every date on the All rule, so an owner finds a guest without knowing when they stay. Group by waits for the next item of Phase 5.
+     * view's own dates looks at every date on the All rule, so an owner finds a guest without knowing when they stay.
      */
     public function filters(Property $first, Request $request, ReservationView $view, CarbonImmutable $businessDate, bool $oneProperty, bool $withStatuses = true): ReservationListFiltersData
     {
         $filters = clone $this->directory->filters($first, $request, $view, $withStatuses, $businessDate);
-        $filters->groupBy = ReservationGrouping::None;
 
         if ($filters->search !== null && $filters->stayMode === 'default' && $view->rule === ReservationViewRule::All) {
             $filters->stayMode = ReservationDirectory::STAY_ALL;
