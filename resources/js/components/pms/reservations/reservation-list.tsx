@@ -3,11 +3,15 @@ import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
 import { DataTable, dataTableColumns } from '@/components/pms/data-table';
-import type { DataTablePagination } from '@/components/pms/data-table';
+import type {
+    ColumnAlignment,
+    DataTablePagination,
+} from '@/components/pms/data-table';
 import { DateText } from '@/components/pms/date-text';
 import { MoneyText } from '@/components/pms/money-text';
 import { RoomTotalLabel } from '@/components/pms/room-total-label';
 import { StatusBadge } from '@/components/pms/status-badge';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import {
     ReservationMarkers,
@@ -25,6 +29,42 @@ const column = dataTableColumns<Item>();
 
 /** The column id of a layout key, where they differ: Stay sorts by arrival. */
 const COLUMN_IDS: Record<string, string> = { stay: 'arrival' };
+
+/** The narrowest each column gets, by column id. */
+const MIN_WIDTHS: Record<string, string> = {
+    reference: 'min-w-32',
+    booker: 'min-w-50',
+    arrival: 'min-w-50',
+    units: 'min-w-20',
+    rooms: 'min-w-32',
+    source: 'min-w-40',
+    status: 'min-w-32',
+    total: 'min-w-36',
+    paid: 'min-w-36',
+    balance: 'min-w-36',
+    billed: 'min-w-36',
+    market_segment: 'min-w-40',
+    sales_person: 'min-w-40',
+    company: 'min-w-50',
+    meal_plan: 'min-w-50',
+    housekeeping_remarks: 'min-w-60',
+    dietary_remarks: 'min-w-60',
+    package_remarks: 'min-w-60',
+    payment_remarks: 'min-w-60',
+};
+
+/** Flex cells follow the alignment of their column: stacked lines, and pills that wrap. */
+const STACK_ALIGN: Record<ColumnAlignment, string> = {
+    left: 'items-start',
+    center: 'items-center',
+    right: 'items-end',
+};
+
+const WRAP_ALIGN: Record<ColumnAlignment, string> = {
+    left: 'justify-start',
+    center: 'justify-center',
+    right: 'justify-end',
+};
 
 /** The field that always shows, wherever it is placed: the reference opens the reservation. */
 export const LOCKED_FIELDS = ['reference'];
@@ -84,6 +124,10 @@ export function ReservationList({
     const showsBilled = visible.includes('billed');
 
     const columns = useMemo(() => {
+        const alignOf = (key: string): ColumnAlignment =>
+            layout.columns.find((one) => one.key === key)?.align ?? 'left';
+        const moneyHeader = (label: string) =>
+            currency ? `${label} (${currency.code})` : label;
         const byKey = {
             reference: column.accessor('reference', {
                 header: 'Ref',
@@ -176,19 +220,24 @@ export function ReservationList({
                 ),
             }),
             total: column.accessor('total', {
-                header: () => <RoomTotalLabel />,
+                header: () => <RoomTotalLabel currency={currency} />,
                 cell: (info) => (
-                    <MoneyText amount={info.getValue()} currency={currency} />
+                    <MoneyText
+                        amount={info.getValue()}
+                        currency={currency}
+                        plain
+                    />
                 ),
             }),
             paid: column.accessor('paid', {
-                header: 'Paid',
+                header: moneyHeader('Paid'),
                 enableSorting: false,
                 cell: (info) => (
                     <span className="flex flex-col">
                         <MoneyText
                             amount={info.getValue()}
                             currency={currency}
+                            plain
                         />
                         {!showsBilled &&
                             Number(info.row.original.billedToCompany) > 0 && (
@@ -199,6 +248,7 @@ export function ReservationList({
                                             info.row.original.billedToCompany
                                         }
                                         currency={currency}
+                                        plain
                                     />{' '}
                                     billed to company
                                 </span>
@@ -207,9 +257,14 @@ export function ReservationList({
                 ),
             }),
             balance: column.accessor('balance', {
-                header: 'Balance',
+                header: moneyHeader('Balance'),
                 cell: (info) => (
-                    <span className="flex flex-col items-start gap-1">
+                    <span
+                        className={cn(
+                            'flex flex-col gap-1',
+                            STACK_ALIGN[alignOf('balance')],
+                        )}
+                    >
                         <span
                             className={cn(
                                 Number(info.getValue()) > 0 &&
@@ -219,6 +274,7 @@ export function ReservationList({
                             <MoneyText
                                 amount={info.getValue()}
                                 currency={currency}
+                                plain
                             />
                         </span>
                         {info.row.original.depositHeld && (
@@ -232,10 +288,14 @@ export function ReservationList({
             }),
             billed: column.accessor('billedToCompany', {
                 id: 'billed',
-                header: 'Billed',
+                header: moneyHeader('Billed'),
                 enableSorting: false,
                 cell: (info) => (
-                    <MoneyText amount={info.getValue()} currency={currency} />
+                    <MoneyText
+                        amount={info.getValue()}
+                        currency={currency}
+                        plain
+                    />
                 ),
             }),
             market_segment: textColumn(
@@ -249,11 +309,24 @@ export function ReservationList({
                 (item) => item.salesPerson,
             ),
             company: textColumn('company', 'Company', (item) => item.company),
-            meal_plan: textColumn(
-                'meal_plan',
-                'Meal plan',
-                (item) => item.mealPlan,
-            ),
+            meal_plan: column.display({
+                id: 'meal_plan',
+                header: 'Meal plan',
+                cell: (info) => (
+                    <span
+                        className={cn(
+                            'flex flex-wrap gap-1',
+                            WRAP_ALIGN[alignOf('meal_plan')],
+                        )}
+                    >
+                        {info.row.original.meals.map((meal) => (
+                            <Badge key={meal} variant="outline">
+                                {meal}
+                            </Badge>
+                        ))}
+                    </span>
+                ),
+            }),
             housekeeping_remarks: textColumn(
                 'housekeeping_remarks',
                 'Housekeeping remarks',
@@ -279,7 +352,7 @@ export function ReservationList({
         return visible.flatMap((key) =>
             key in byKey ? [byKey[key as keyof typeof byKey]] : [],
         );
-    }, [currency, visible, showsBilled]);
+    }, [currency, layout, visible, showsBilled]);
     const columnAlign = Object.fromEntries(
         layout.columns.map((one) => [
             COLUMN_IDS[one.key] ?? one.key,
@@ -293,6 +366,7 @@ export function ReservationList({
             data={reservations}
             getRowId={(row) => String(row.id)}
             columnAlign={columnAlign}
+            columnMinWidth={MIN_WIDTHS}
             sort={sort}
             onSortChange={onSortChange}
             pagination={pagination}

@@ -177,6 +177,10 @@ Room or bed numbers when assigned (from the first night of each unit). Every oth
 
 The columns are the property's **fields** (`ReportKey::Reservations`): the visible ones, in their order and alignment. Paid, Balance and Status also show, and these fields can be turned on: Billed, Market segment, Sales person, Company, Meal plan and the four remarks. Dietary remarks is on by default. Ref always shows. While Dietary is ticked in the Remarks filter, Dietary remarks shows even when it is off. While Billed is off, Paid keeps its "+ billed to company" line.
 
+- Money columns have the currency in the header (`Balance (MYR)`) and plain amounts in the cells. A badge or note sits on a second line under the amount, and both follow the column's alignment.
+- Meal plan shows one outline pill per meal, in meal time order. A meal that several units have shows once. Cards and exports keep the text.
+- Every column has a minimum width (`MIN_WIDTHS` in `reservation-list.tsx`). The table scrolls sideways when the columns do not fit.
+
 The **Fields** button after Sort (`settings.manage`) opens `ReportLayoutSheet`: switches, order and alignment, saved for the open [view](18-list-views.md#phase-3-saved-views), or for the property on All. The list or cards behind it show the draft. Cards follow only six fields: Rooms (the room box), Source (the badge), Balance (the money strip cell), Company, Meal plan and the remarks; the last three are each a line when they have text. The rest of the card always shows.
 
 Below `lg`, List view shows the cards, as wastays does.

@@ -74,6 +74,8 @@ type Props<TData extends RowData> = {
     onRowClick?: (row: TData) => void;
     /** Alignment by column id, for numbers and money. A column with no entry aligns left. */
     columnAlign?: Record<string, ColumnAlignment>;
+    /** A `min-w-*` class by column id. The table scrolls sideways when the columns do not fit. */
+    columnMinWidth?: Record<string, string>;
     /** Adds a leading checkbox column. The header checkbox selects or clears the rows on this page. */
     selection?: DataTableSelection;
     /** A total row under the rows: the content of each cell by column id. A column with no entry stays empty. */
@@ -109,6 +111,7 @@ export function DataTable<TData extends RowData>({
     pagination,
     onRowClick,
     columnAlign = {},
+    columnMinWidth = {},
     selection,
     footer,
     rowDecorations = {},
@@ -211,6 +214,9 @@ export function DataTable<TData extends RowData>({
                                                     columnAlign[
                                                         header.column.id
                                                     ] ?? 'left'
+                                                ],
+                                                columnMinWidth[
+                                                    header.column.id
                                                 ],
                                             )}
                                             aria-sort={

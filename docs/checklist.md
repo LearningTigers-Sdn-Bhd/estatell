@@ -129,6 +129,9 @@ Planned on 2026-12-08. Branch `feat/reservations-list`, one branch and one PR fo
 - [x] `feat(reservations): keep fields per view` — `reservation_view_columns`; **Fields…** changes the open view; export uses the view's fields. Split from the item above (user, 2026-12-08).
 - [x] `feat(reservations): tidy the list toolbar` — Cards | List before search, the View menu becomes **Sort**, **Fields** is its own button, and each filter menu reads "{label}: {picked}". Decided: "View" means only the tabs; Group by gets its own button (user, 2026-12-08). Docs: [Screen](12-reservations/18-list-views.md#screen).
 - [x] `feat(reservations): filter by more than one remark kind` — Remarks becomes a tick list, matching any ticked kind; a view keeps them in `reservation_view_remark_kinds`, like statuses (user, 2026-12-08).
+- [x] `style(reservations): tidy the list columns` — currency in the header, a minimum width per column, a pill per meal, badges under the amount (user, 2026-12-08). Docs: [List view](12-reservations/06-reservation-page.md#list-view).
+- [ ] `feat(reservations): filter by more than one source` — Source becomes a tick list with its type headings; a view keeps several sources (user, 2026-12-08).
+- [ ] `feat(reservations): filter by company, sales person and market segment` — tick lists, with search on Company and Sales person; only values the property's bookings use; a view keeps them (user, 2026-12-08).
 - [ ] `feat(reservations): group the list by reservation fields` — `ReservationGrouping`, grouped on the server, folding headings. Docs: [Phase 4](12-reservations/18-list-views.md#phase-4-group-by).
 - [ ] `feat(reservations): group by room fields with room rows` — Room type, Room group, Room status, Housekeeping status, Meal time.
 - [ ] `feat(group): reuse views, filters and grouping in group mode` — Docs: [Phase 5](12-reservations/18-list-views.md#phase-5-group-mode).

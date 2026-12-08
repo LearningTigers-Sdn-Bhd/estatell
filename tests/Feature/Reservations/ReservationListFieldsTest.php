@@ -5,8 +5,10 @@ use App\Enums\RemarkKind;
 use App\Enums\ReportKey;
 use App\Models\Company;
 use App\Models\MarketSegment;
+use App\Models\MealPeriod;
 use App\Models\Property;
 use App\Models\PropertySetting;
+use App\Models\RatePlanInclusion;
 use App\Models\Reservation;
 use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
@@ -176,4 +178,20 @@ test('each list item carries the fields the property can show', function () {
         ->where('reservations.data.0.housekeepingRemarks', 'Extra towels')
         ->where('reservations.data.0.paymentRemarks', null)
         ->where('reservations.data.0.dietary', null));
+});
+
+test('a list item names each meal of its units once, in meal time order', function () {
+    [$user, $property] = fieldsUser();
+    $reservation = Reservation::factory()->create(['property_id' => $property->id]);
+    $dinner = MealPeriod::factory()->for($property)->create(['name' => 'Dinner', 'starts_at' => '19:00', 'ends_at' => '22:00']);
+    $breakfast = MealPeriod::factory()->for($property)->create(['name' => 'Breakfast', 'starts_at' => '07:00', 'ends_at' => '10:00']);
+    foreach ([[$dinner], [$dinner, $breakfast]] as $meals) {
+        $unit = ReservationUnit::factory()->for($reservation)->withNights()->create(['arrival_date' => '2026-10-12', 'departure_date' => '2026-10-15']);
+        foreach ($meals as $meal) {
+            RatePlanInclusion::factory()->for($unit->ratePlan)->create(['meal_period_id' => $meal->id]);
+        }
+    }
+
+    $this->actingAs($user)->get(route('reservations.index', $property->code))->assertInertia(fn (Assert $page) => $page
+        ->where('reservations.data.0.meals', ['Breakfast', 'Dinner']));
 });

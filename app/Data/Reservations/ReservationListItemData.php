@@ -8,6 +8,7 @@ use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
 use App\Enums\StayType;
 use App\Enums\Tone;
+use App\Models\RatePlan;
 use App\Models\Reservation;
 use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
@@ -28,6 +29,7 @@ class ReservationListItemData extends Data
 {
     /**
      * @param  list<string>  $roomTypes  Room types as "N× name".
+     * @param  list<string>  $meals  The meals of every unit's rate plan, each once, for the pills of List view. `mealPlan` is the text on cards.
      */
     public function __construct(
         public int $id,
@@ -67,6 +69,7 @@ class ReservationListItemData extends Data
         public ?string $salesPerson,
         public ?string $company,
         public ?string $mealPlan,
+        public array $meals,
         public ?string $housekeepingRemarks,
         public ?string $packageRemarks,
         public ?string $paymentRemarks,
@@ -131,6 +134,7 @@ class ReservationListItemData extends Data
             salesPerson: $reservation->salesPerson?->name,
             company: $reservation->company?->name,
             mealPlan: $counted->map(fn (ReservationUnit $unit): ?string => $mealPlans->forRatePlan($unit->ratePlan))->filter()->unique()->implode('; ') ?: null,
+            meals: $mealPlans->names($counted->toBase()->map(fn (ReservationUnit $unit): ?RatePlan => $unit->ratePlan)),
             housekeepingRemarks: $remark(RemarkKind::Housekeeping),
             packageRemarks: $remark(RemarkKind::Package),
             paymentRemarks: $remark(RemarkKind::Payment),
