@@ -110,7 +110,7 @@ test('the layout shows the list fields and hides the others until turned on', fu
         ->toBe(['reference', 'booker', 'stay', 'units', 'rooms', 'source', 'status', 'total', 'paid', 'balance', 'dietary_remarks']);
 });
 
-test('the report is not in the reports menu and has no export routes yet', function () {
+test('the report is not in the reports menu and has the shared export routes', function () {
     expect(ReportKey::Reservations->listedInReportsMenu())->toBeFalse()
-        ->and(ReportKey::exportableValues())->not->toContain('reservations');
+        ->and(ReportKey::exportableValues())->toContain('reservations');
 });

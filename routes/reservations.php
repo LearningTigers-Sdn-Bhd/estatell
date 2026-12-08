@@ -14,6 +14,7 @@ use App\Http\Controllers\Reservations\ReservationController;
 use App\Http\Controllers\Reservations\ReservationCreditMoveController;
 use App\Http\Controllers\Reservations\ReservationDoorCardController;
 use App\Http\Controllers\Reservations\ReservationDoorPinController;
+use App\Http\Controllers\Reservations\ReservationExportController;
 use App\Http\Controllers\Reservations\ReservationFolioController;
 use App\Http\Controllers\Reservations\ReservationFolioLineController;
 use App\Http\Controllers\Reservations\ReservationFolioManualController;
@@ -65,6 +66,8 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
 
     Route::middleware('can:'.PermissionEnum::ReservationsView->value)->group(function () {
         Route::get('/', [ReservationController::class, 'index'])->name('index');
+        Route::post('export/pdf', [ReservationExportController::class, 'pdf'])->name('export.pdf');
+        Route::post('export/spreadsheet', [ReservationExportController::class, 'spreadsheet'])->name('export.spreadsheet');
 
         Route::prefix('{reservation}')->group(function () {
             Route::get('/', [ReservationController::class, 'show'])->name('show');

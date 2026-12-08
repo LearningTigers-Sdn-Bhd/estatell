@@ -138,3 +138,51 @@ export function resetFilters(filters: ReservationFilters): ReservationFilters {
         stay: { mode: 'default', from: null, to: null },
     };
 }
+
+/** The longest stay range an export takes, as on the server (`ReportKey::Reservations`). */
+export const MAX_EXPORT_DAYS = 366;
+
+function shiftDate(date: string, days: number): string {
+    const shifted = new Date(`${date}T00:00:00Z`);
+    shifted.setUTCDate(shifted.getUTCDate() + days);
+
+    return shifted.toISOString().slice(0, 10);
+}
+
+function daysBetween(from: string, to: string): number {
+    return (
+        (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+        86_400_000
+    );
+}
+
+/**
+ * The dates an export of the list sends, or why it cannot export. Arrivals and Departures export the business date
+ * (`movementDate`). All dates cannot export. An open end becomes 366 days from the other end. A range longer than 366
+ * days cannot export.
+ */
+export function exportRange(
+    filters: ReservationFilters,
+    movementDate: string | null,
+): { from: string; to: string } | { blocked: string } {
+    if (movementDate !== null) {
+        return { from: movementDate, to: movementDate };
+    }
+
+    const { from, to } = filters.stay;
+
+    if (filters.stay.mode === 'all' || (from === null && to === null)) {
+        return {
+            blocked: 'Pick stay dates to export. All dates cannot be exported.',
+        };
+    }
+
+    const start = from ?? shiftDate(to as string, -(MAX_EXPORT_DAYS - 1));
+    const end = to ?? shiftDate(start, MAX_EXPORT_DAYS - 1);
+
+    if (daysBetween(start, end) + 1 > MAX_EXPORT_DAYS) {
+        return { blocked: `Pick at most ${MAX_EXPORT_DAYS} days to export.` };
+    }
+
+    return { from: start, to: end };
+}

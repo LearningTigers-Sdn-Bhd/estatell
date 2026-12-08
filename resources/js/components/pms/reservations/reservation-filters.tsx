@@ -1,4 +1,5 @@
 import { ChevronDown, Funnel, FunnelX, LayoutGrid, List } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
@@ -86,7 +87,7 @@ function StatusFilter({
 }
 
 /**
- * The toolbar: search, the Filters toggle, the View menu (sort, and Fields… with `onEditFields`) and the Cards or List switch. Under it the filter row
+ * The toolbar: search, the Filters toggle, the View menu (sort, and Fields… with `onEditFields`), the Export menu and the Cards or List switch. Under it the filter row
  * slides open and closed: Status, source, remarks, stay dates and Reset. The toggle counts the filters set in the row (`activeFilterCount`), and
  * the open row is remembered in this browser. `statusOptions` null hides Status (every tab but All). `showStay` false
  * hides the stay dates (the Arrivals and Departures tabs use the business date). Reset shows only while a filter differs
@@ -107,6 +108,7 @@ export function ReservationFiltersBar({
     onViewChange,
     onReset,
     onEditFields,
+    exportMenu,
 }: {
     filters: ReservationFilters;
     sort: string;
@@ -123,6 +125,8 @@ export function ReservationFiltersBar({
     onReset: () => void;
     /** Opens the Fields sheet. Left out for staff without `settings.manage`. */
     onEditFields?: () => void;
+    /** The Export menu, after the View menu. */
+    exportMenu?: ReactNode;
 }) {
     const [open, setOpen] = useReservationFiltersOpen();
     const count = activeFilterCount(filters, {
@@ -150,6 +154,7 @@ export function ReservationFiltersBar({
                     onSortChange={onSortChange}
                     onEditFields={onEditFields}
                 />
+                {exportMenu}
                 <ToggleGroup
                     variant="outline"
                     spacing={0}

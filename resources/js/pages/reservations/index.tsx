@@ -1,7 +1,8 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     CalendarDays,
     ConciergeBell,
+    ExternalLink,
     LogIn,
     LogOut,
     Utensils,
@@ -12,6 +13,7 @@ import { DateText } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
+import { ReportExportMenu } from '@/components/pms/reports/report-export-menu';
 import { ReportLayoutSheet } from '@/components/pms/reports/report-layout-sheet';
 import { MovementMode } from '@/components/pms/reservations/movement-mode';
 import { NewBookingMenu } from '@/components/pms/reservations/new-booking-menu';
@@ -27,6 +29,7 @@ import {
 } from '@/components/pms/reservations/reservation-list';
 import type { SortOption } from '@/components/pms/reservations/reservation-view-menu';
 import {
+    exportRange,
     hasActiveFilters,
     reservationQuery,
     resetFilters,
@@ -39,7 +42,13 @@ import { useReservationView } from '@/components/pms/reservations/use-reservatio
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { guestList } from '@/routes/reports';
 import { index } from '@/routes/reservations';
+import {
+    pdf as exportPdf,
+    spreadsheet as exportSpreadsheet,
+} from '@/routes/reservations/export';
 
 type Item = App.Data.Reservations.ReservationListItemData;
 
@@ -68,6 +77,16 @@ type Props = {
     layout: App.Data.Reports.ReportLayoutData;
     /** `settings.manage` and `reports.view`: the View menu offers Fields…. */
     canEditLayout: boolean;
+    /** `reports.view`: the Export menu links to the matching Guest list report. */
+    canViewReports: boolean;
+    orientationOptions: EnumOption[];
+};
+
+/** The Guest list report that matches a tab, by room: its tab and label. */
+const guestListTabs: Record<string, { tab: string; label: string }> = {
+    arrivals: { tab: 'arrivals', label: 'Arrivals by room' },
+    departures: { tab: 'departures', label: 'Departures by room' },
+    in_house: { tab: 'in-house', label: 'In-house by room' },
 };
 
 const statusIcons: Record<string, LucideIcon> = {
@@ -131,6 +150,8 @@ export default function ReservationsIndex({
     hasPackageItineraries,
     layout,
     canEditLayout,
+    canViewReports,
+    orientationOptions,
 }: Props) {
     const [view, setView] = useReservationView();
     const [layoutDraft, setLayoutDraft] =
@@ -170,6 +191,49 @@ export default function ReservationsIndex({
     );
 
     const tabs = reservationTabs(statusCounts, filters, sort, view);
+    const range = exportRange(filters, movementDate);
+    const exportDates = 'blocked' in range ? null : range;
+    const { stay: _stay, ...exportFilter } =
+        reservationQuery({ filters, sort, view }).filter ?? {};
+    const guestListTab = canViewReports
+        ? guestListTabs[filters.status]
+        : undefined;
+    const guestListDate = movementDate ?? filters.stay.from;
+    const exportMenu = (
+        <ReportExportMenu
+            report="reservations"
+            dates={exportDates ?? {}}
+            filter={exportFilter}
+            sort={sort}
+            rowKeys={[]}
+            pdfUrl={exportPdf.url()}
+            spreadsheetUrl={exportSpreadsheet.url()}
+            blockedReason={'blocked' in range ? range.blocked : undefined}
+        >
+            {guestListTab && guestListDate !== null && (
+                <DropdownMenuItem
+                    render={
+                        <Link
+                            href={guestList.url(undefined, {
+                                query: {
+                                    tab: guestListTab.tab,
+                                    ...(guestListTab.tab === 'in-house'
+                                        ? { date: guestListDate }
+                                        : {
+                                              from: guestListDate,
+                                              to: guestListDate,
+                                          }),
+                                },
+                            })}
+                        />
+                    }
+                >
+                    {guestListTab.label}
+                    <ExternalLink aria-hidden className="ml-auto" />
+                </DropdownMenuItem>
+            )}
+        </ReportExportMenu>
+    );
 
     const pagination = toPaginationData(reservations.meta);
     const clearFilters = () =>
@@ -300,6 +364,7 @@ export default function ReservationsIndex({
                                 ? () => setLayoutDraft(layout)
                                 : undefined
                         }
+                        exportMenu={exportMenu}
                     />
 
                     {movementDate !== null && (
@@ -374,10 +439,9 @@ export default function ReservationsIndex({
                     saved={layout}
                     draft={layoutDraft}
                     onDraftChange={setLayoutDraft}
-                    orientations={[]}
-                    dates={{}}
+                    orientations={orientationOptions}
+                    dates={exportDates ?? {}}
                     onDone={() => setLayoutDraft(null)}
-                    printable={false}
                     lockedKeys={LOCKED_FIELDS}
                     description={
                         view === 'list'

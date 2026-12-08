@@ -1,11 +1,15 @@
 import { usePage } from '@inertiajs/react';
 import { ChevronDown, Download } from 'lucide-react';
 import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
@@ -16,7 +20,9 @@ import { pdf, spreadsheet } from '@/routes/reports';
 /**
  * Exports a report as PDF, CSV or Excel. The browser sends the dates, the sort and the selected row keys, never row
  * data. With no row keys the server exports every row that matches the dates. The PDF opens in a new tab through a
- * native form POST; CSV and Excel download through `postDownload`.
+ * native form POST; CSV and Excel download through `postDownload`. `filter` sends a page's own filters as `filter[...]`
+ * (the reservations list). With `blockedReason` the three formats are disabled and the reason shows in the menu.
+ * `children` adds items after a separator, such as a link to a matching report.
  */
 export function ReportExportMenu({
     report,
@@ -27,6 +33,9 @@ export function ReportExportMenu({
     pdfUrl,
     spreadsheetUrl,
     label = 'Export',
+    filter = {},
+    blockedReason,
+    children,
 }: {
     report: App.Enums.ReportKey;
     /** The date fields of the report page: `from` and `to`, or `date` for a report of one date. */
@@ -40,6 +49,12 @@ export function ReportExportMenu({
     spreadsheetUrl?: string;
     /** The button text. Default: Export. */
     label?: string;
+    /** A page's own filters, sent as `filter[name]`. */
+    filter?: Record<string, string>;
+    /** Why the page cannot export now, for example "Pick dates to export." The formats are disabled. */
+    blockedReason?: string;
+    /** Extra items after a separator. */
+    children?: ReactNode;
 }) {
     const { csrfToken } = usePage().props;
     const formRef = useRef<HTMLFormElement>(null);
@@ -50,6 +65,7 @@ export function ReportExportMenu({
         postDownload(spreadsheetUrl ?? spreadsheet.url({ report }), {
             format,
             ...dates,
+            ...(Object.keys(filter).length > 0 ? { filter } : {}),
             sort,
             ...(rowKeys.length > 0 ? { rowKeys } : {}),
         })
@@ -81,15 +97,37 @@ export function ReportExportMenu({
                     <ChevronDown data-icon="inline-end" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" side={side}>
-                    <DropdownMenuItem onClick={() => formRef.current?.submit()}>
-                        PDF
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => download('csv')}>
-                        CSV
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => download('xlsx')}>
-                        Excel
-                    </DropdownMenuItem>
+                    <DropdownMenuGroup>
+                        {blockedReason !== undefined && (
+                            <DropdownMenuLabel className="max-w-56 font-normal whitespace-normal">
+                                {blockedReason}
+                            </DropdownMenuLabel>
+                        )}
+                        <DropdownMenuItem
+                            disabled={blockedReason !== undefined}
+                            onClick={() => formRef.current?.submit()}
+                        >
+                            PDF
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            disabled={blockedReason !== undefined}
+                            onClick={() => download('csv')}
+                        >
+                            CSV
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            disabled={blockedReason !== undefined}
+                            onClick={() => download('xlsx')}
+                        >
+                            Excel
+                        </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                    {children && (
+                        <>
+                            <DropdownMenuSeparator />
+                            {children}
+                        </>
+                    )}
                 </DropdownMenuContent>
             </DropdownMenu>
 
@@ -103,6 +141,14 @@ export function ReportExportMenu({
                 <input type="hidden" name="_token" value={csrfToken} />
                 {Object.entries(dates).map(([name, value]) => (
                     <input key={name} type="hidden" name={name} value={value} />
+                ))}
+                {Object.entries(filter).map(([name, value]) => (
+                    <input
+                        key={name}
+                        type="hidden"
+                        name={`filter[${name}]`}
+                        value={value}
+                    />
                 ))}
                 <input type="hidden" name="sort" value={sort} />
                 {rowKeys.map((key) => (

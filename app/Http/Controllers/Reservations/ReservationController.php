@@ -28,6 +28,7 @@ use App\Enums\IdentityDocumentType;
 use App\Enums\Locale;
 use App\Enums\LockProvider;
 use App\Enums\ManualFolioReason;
+use App\Enums\PageOrientation;
 use App\Enums\PaymentMode;
 use App\Enums\PaymentProofStatus;
 use App\Enums\PermissionEnum;
@@ -167,6 +168,8 @@ class ReservationController extends Controller
             'hasPackageItineraries' => RatePlanPackageLeg::query()->where('property_id', $property->id)->exists(),
             'layout' => $layoutResolver->resolve($property, ReportKey::Reservations),
             'canEditLayout' => $request->user()->can(PermissionEnum::SettingsManage->value) && $request->user()->can(PermissionEnum::ReportsView->value),
+            'canViewReports' => $request->user()->can(PermissionEnum::ReportsView->value),
+            'orientationOptions' => PageOrientation::options(),
         ]);
     }
 

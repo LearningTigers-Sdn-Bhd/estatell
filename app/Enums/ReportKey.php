@@ -949,12 +949,11 @@ enum ReportKey: string
     /**
      * Whether the key has the PDF, spreadsheet and Preview PDF routes. Guests holds only the guest list column layout:
      * a file of every guest's email and phone is not offered. See docs/11-guests/01-guest-profiles.md#guest-list-layout.
-     * AiChats holds only the Chat handovers column layout, for the same reason (WhatsApp numbers). Reservations gets its
-     * exports with the export menu of the reservations list (docs/12-reservations/18-list-views.md#phase-2-fields-and-export).
+     * AiChats holds only the Chat handovers column layout, for the same reason (WhatsApp numbers).
      */
     public function hasExports(): bool
     {
-        return ! in_array($this, [self::Guests, self::AiChats, self::Reservations], true);
+        return ! in_array($this, [self::Guests, self::AiChats], true);
     }
 
     /**

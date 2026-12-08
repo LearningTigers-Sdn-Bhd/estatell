@@ -2,6 +2,7 @@ import { expect, test } from 'vite-plus/test';
 import {
     activeFilterCount,
     canResetFilters,
+    exportRange,
     isDescending,
     sortField,
     sortValue,
@@ -148,4 +149,61 @@ test('the Everyone mode is kept in the query, and To do adds nothing', () => {
             { status: true, stay: true },
         ),
     ).toBe(0);
+});
+
+function filters(stay: ReservationFilters['stay']): ReservationFilters {
+    return {
+        search: '',
+        status: '',
+        statuses: [],
+        source: '',
+        remark: '',
+        movement: '',
+        stay,
+    };
+}
+
+test('arrivals and departures export the business date', () => {
+    expect(
+        exportRange(
+            filters({ mode: 'all', from: null, to: null }),
+            '2026-12-08',
+        ),
+    ).toEqual({ from: '2026-12-08', to: '2026-12-08' });
+});
+
+test('all dates cannot export', () => {
+    expect(
+        exportRange(filters({ mode: 'all', from: null, to: null }), null),
+    ).toHaveProperty('blocked');
+});
+
+test('an open end becomes 366 days from the other end', () => {
+    expect(
+        exportRange(
+            filters({ mode: 'default', from: '2026-12-08', to: null }),
+            null,
+        ),
+    ).toEqual({ from: '2026-12-08', to: '2027-12-08' });
+    expect(
+        exportRange(
+            filters({ mode: 'custom', from: null, to: '2026-12-31' }),
+            null,
+        ),
+    ).toEqual({ from: '2025-12-31', to: '2026-12-31' });
+});
+
+test('a range longer than 366 days cannot export', () => {
+    expect(
+        exportRange(
+            filters({ mode: 'custom', from: '2026-01-01', to: '2027-01-01' }),
+            null,
+        ),
+    ).toEqual({ from: '2026-01-01', to: '2027-01-01' });
+    expect(
+        exportRange(
+            filters({ mode: 'custom', from: '2026-01-01', to: '2027-01-02' }),
+            null,
+        ),
+    ).toHaveProperty('blocked');
 });
