@@ -12,7 +12,7 @@ An activity session (River Safari 06:00, Night Walk 20:00) needs a guide and, on
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Guides and boats are lists of the Facilities module (Settings › Facilities), not the island Boats module's boats and crew. Activities work without the Boats feature (decided 2026-11-25). From 2026-12-01 they move to Settings › Activities: see [Activities and facilities](07-activities.md). |
 | 2   | The pick belongs to a **slot**: one facility on one date at one time. All the bookings of a session share its guide and boat.                                                                                                                                                                     |
-| 3   | One guide and one boat per slot. A second boat for a big group is a second session.                                                                                                                                                                                                               |
+| 3   | One guide, one boatman and one boat per slot. A second boat for a big group is a second session. The **boatman** (added 2026-12-08, Tanini) is a person of the Guides list, so one list holds everyone who works the activities.                                                                  |
 | 4   | A boat's seats only warn. The facility's How many stays the limit of the clash check.                                                                                                                                                                                                             |
 
 ## Data model
@@ -22,14 +22,16 @@ facility_guides      id, property_id, name (unique per property among rows not d
 facility_boats       id, property_id, name (unique per property among rows not deleted, case-insensitive), seats nullable (> 0), active, deleted_at
 facility_slot_crews  id, property_id, facility_id → facilities (cascade), slot_date, starts_at, ends_at,
                      facility_guide_id → facility_guides (restrict) nullable,
+                     facility_boatman_id → facility_guides (restrict) nullable,
                      facility_boat_id → facility_boats (restrict) nullable,
                      UNIQUE (facility_id, slot_date, starts_at, ends_at),
-                     CHECK (facility_guide_id IS NOT NULL OR facility_boat_id IS NOT NULL)
+                     CHECK (facility_guide_id IS NOT NULL OR facility_boatman_id IS NOT NULL OR facility_boat_id IS NOT NULL)
 ```
 
 - The **Available** switch hides a guide or boat from the pickers. A slot keeps a guide or boat that was turned off after it was picked.
 - **Delete** ([Soft delete](../soft-delete.md)) turns the row off and soft deletes it (`DeleteFacilityGuide`, `DeleteFacilityBoat`, logging `facility_guide.deleted` and `facility_boat.deleted`). It is off while a session from the business date on has the guide or boat (`FacilityCrewUsage`). Past sessions keep the name: `FacilitySlotCrew::guide()` and `boat()` include deleted rows, and the Activities run sheet lists them as off.
-- A `facility_slot_crews` row exists only while a guide or a boat is set. Picking **Not set** for both deletes it.
+- A `facility_slot_crews` row exists only while a guide, a boatman or a boat is set. Picking **Not set** for all three deletes it.
+- **Boatman** (built 2026-12-08). Picked from the Guides list, beside the guide, and shown wherever the boat pick shows (the activity **Needs a boat**, or a boatman already picked). It has no "No boatman" warning. `AssignFacilitySlotCrew` takes `facility_boatman_id`, refuses an off or other property's person as `boatman_not_found` ("That boatman is not available. Pick another."), and logs it with the guide and boat (`facility.slot_crew_assigned`, now "… crew set."). A guide who is the boatman of an upcoming session cannot be deleted, and the Guides tab counts those sessions. The week card shows the boatman after an `Anchor` icon; the Session Sheet, its PDF and the participant list heading say "Boatman: Rosli".
 
 ## Settings
 

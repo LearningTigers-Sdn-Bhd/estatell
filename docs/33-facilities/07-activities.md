@@ -226,6 +226,7 @@ A Sheet from the right (`sm:max-w-3xl`), opened from a week card or the Day view
 ┌ River Safari, Mon 30 Nov, 06:00–08:00 ─────────────────────────────────────── ✕ ┐
 │ 11 of 12 people booked, 8 from rooms and 3 non-room.                              │
 │ Guide  [Jamil ▾]                                                                  │
+│ Boatman [Rosli ▾]                                                                 │
 │ Boat   [Kingfisher (10 seats) ▾]                                                  │
 │ ┌────────────────────────────────────────────────────────────────────── ── ─      │
 │ │ Booking         Type        Pax       Phone              Stay                 │

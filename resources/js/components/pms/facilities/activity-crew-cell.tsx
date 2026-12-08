@@ -4,6 +4,13 @@ import type { EnumOption } from '@/components/pms/enum-select';
 /** A guide or boat as the pickers show it. */
 export type CrewItem = { id: number; label: string; active: boolean };
 
+/** A change to a session's crew: only the picks given change, the rest stay. */
+export type CrewChange = Partial<{
+    guideId: number | null;
+    boatmanId: number | null;
+    boatId: number | null;
+}>;
+
 /** The Select value for "Not set". */
 const NOT_SET = '';
 

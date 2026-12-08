@@ -30,6 +30,7 @@ class AssignFacilitySlotCrewRequest extends FormRequest
             'starts_at' => ['required', 'date_format:H:i'],
             'ends_at' => ['required', 'date_format:H:i'],
             'facility_guide_id' => ['nullable', 'integer'],
+            'facility_boatman_id' => ['nullable', 'integer'],
             'facility_boat_id' => ['nullable', 'integer'],
         ];
     }
@@ -42,6 +43,11 @@ class AssignFacilitySlotCrewRequest extends FormRequest
     public function guideId(): ?int
     {
         return $this->validated('facility_guide_id') === null ? null : (int) $this->validated('facility_guide_id');
+    }
+
+    public function boatmanId(): ?int
+    {
+        return $this->validated('facility_boatman_id') === null ? null : (int) $this->validated('facility_boatman_id');
     }
 
     public function boatId(): ?int

@@ -22,17 +22,19 @@ class AssignFacilitySlotCrew
 
     public const string REFUSAL_BOAT_NOT_FOUND = 'boat_not_found';
 
+    public const string REFUSAL_BOATMAN_NOT_FOUND = 'boatman_not_found';
+
     /**
-     * Pick the guide and the boat of one activity slot (an activity on a date from `$startsAt` to `$endsAt`, `H:i`), or
+     * Pick the guide, the boatman and the boat of one activity slot (an activity on a date from `$startsAt` to `$endsAt`, `H:i`), or
      * none (null). The slot is a session of the activity, or the times of a Tentative or Confirmed booking; a facility
-     * has no slots (`no_slot`). A new pick must be an available guide or boat of the property; the current one stays
-     * allowed after it is turned off. Both null removes the row. A pick that changes nothing writes and logs nothing. Logs
+     * has no slots (`no_slot`). A new pick must be an available guide or boat of the property (a boatman is a person of the Guides list); the current one stays
+     * allowed after it is turned off. All null removes the row. A pick that changes nothing writes and logs nothing. Logs
      * `facility.slot_crew_assigned`. Returns null when done, else the refusal. See
      * docs/33-facilities/06-guides-and-boats.md#activities-run-sheet.
      */
-    public function __invoke(User $actor, Facility $facility, CarbonImmutable $date, string $startsAt, string $endsAt, ?int $guideId, ?int $boatId): ?string
+    public function __invoke(User $actor, Facility $facility, CarbonImmutable $date, string $startsAt, string $endsAt, ?int $guideId, ?int $boatId, ?int $boatmanId = null): ?string
     {
-        return DB::transaction(function () use ($actor, $facility, $date, $startsAt, $endsAt, $guideId, $boatId): ?string {
+        return DB::transaction(function () use ($actor, $facility, $date, $startsAt, $endsAt, $guideId, $boatId, $boatmanId): ?string {
             if ($facility->kind !== FacilityKind::Activity) {
                 return self::REFUSAL_NO_SLOT;
             }
@@ -65,16 +67,21 @@ class AssignFacilitySlotCrew
                 return self::REFUSAL_GUIDE_NOT_FOUND;
             }
 
+            if ($boatmanId !== null && $boatmanId !== $crew?->facility_boatman_id
+                && ! FacilityGuide::query()->where('property_id', $facility->property_id)->where('active', true)->whereKey($boatmanId)->exists()) {
+                return self::REFUSAL_BOATMAN_NOT_FOUND;
+            }
+
             if ($boatId !== null && $boatId !== $crew?->facility_boat_id
                 && ! FacilityBoat::query()->where('property_id', $facility->property_id)->where('active', true)->whereKey($boatId)->exists()) {
                 return self::REFUSAL_BOAT_NOT_FOUND;
             }
 
-            if ($crew?->facility_guide_id === $guideId && $crew?->facility_boat_id === $boatId) {
+            if ($crew?->facility_guide_id === $guideId && $crew?->facility_boatman_id === $boatmanId && $crew?->facility_boat_id === $boatId) {
                 return null;
             }
 
-            if ($guideId === null && $boatId === null) {
+            if ($guideId === null && $boatmanId === null && $boatId === null) {
                 $crew?->delete();
             } elseif ($crew === null) {
                 $crew = new FacilitySlotCrew([
@@ -83,12 +90,13 @@ class AssignFacilitySlotCrew
                     'starts_at' => $starts,
                     'ends_at' => $ends,
                     'facility_guide_id' => $guideId,
+                    'facility_boatman_id' => $boatmanId,
                     'facility_boat_id' => $boatId,
                 ]);
                 $crew->property_id = $facility->property_id;
                 $crew->save();
             } else {
-                $crew->update(['facility_guide_id' => $guideId, 'facility_boat_id' => $boatId]);
+                $crew->update(['facility_guide_id' => $guideId, 'facility_boatman_id' => $boatmanId, 'facility_boat_id' => $boatId]);
             }
 
             activity()
@@ -101,9 +109,10 @@ class AssignFacilitySlotCrew
                     'starts_at' => $startsAt,
                     'ends_at' => $endsAt,
                     'facility_guide_id' => $guideId,
+                    'facility_boatman_id' => $boatmanId,
                     'facility_boat_id' => $boatId,
                 ])
-                ->log(__(':facility :date :time guide and boat set.', ['facility' => $facility->name, 'date' => $date->format('j M'), 'time' => "{$startsAt}–{$endsAt}"]));
+                ->log(__(':facility :date :time crew set.', ['facility' => $facility->name, 'date' => $date->format('j M'), 'time' => "{$startsAt}–{$endsAt}"]));
 
             return null;
         });

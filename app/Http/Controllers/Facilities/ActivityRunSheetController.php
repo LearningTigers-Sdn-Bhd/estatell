@@ -127,11 +127,13 @@ class ActivityRunSheetController extends Controller
             (string) $request->validated('ends_at'),
             $request->guideId(),
             $request->boatId(),
+            $request->boatmanId(),
         );
 
         if ($refusal !== null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => match ($refusal) {
                 AssignFacilitySlotCrew::REFUSAL_GUIDE_NOT_FOUND => __('That guide is not available. Pick another.'),
+                AssignFacilitySlotCrew::REFUSAL_BOATMAN_NOT_FOUND => __('That boatman is not available. Pick another.'),
                 AssignFacilitySlotCrew::REFUSAL_BOAT_NOT_FOUND => __('That boat is not available. Pick another.'),
                 default => __('This session is no longer on the run sheet. Reload the page.'),
             }]);

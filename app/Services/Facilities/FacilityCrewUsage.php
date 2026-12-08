@@ -24,7 +24,14 @@ class FacilityCrewUsage
      */
     public function upcomingGuideCounts(Property $property): array
     {
-        return $this->counts($property, 'facility_guide_id');
+        $counts = $this->counts($property, 'facility_guide_id');
+
+        // A guide who is a session's boatman is in use too.
+        foreach ($this->counts($property, 'facility_boatman_id') as $guideId => $sessions) {
+            $counts[$guideId] = ($counts[$guideId] ?? 0) + $sessions;
+        }
+
+        return $counts;
     }
 
     /**
@@ -39,7 +46,8 @@ class FacilityCrewUsage
 
     public function guideHasUpcoming(FacilityGuide $guide): bool
     {
-        return $this->upcoming($guide->property_id, 'facility_guide_id', $guide->id);
+        return $this->upcoming($guide->property_id, 'facility_guide_id', $guide->id)
+            || $this->upcoming($guide->property_id, 'facility_boatman_id', $guide->id);
     }
 
     public function boatHasUpcoming(FacilityBoat $boat): bool

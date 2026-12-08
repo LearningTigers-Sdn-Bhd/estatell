@@ -1,6 +1,9 @@
 import { ListChecks } from 'lucide-react';
 import { ActivityCrewCell } from '@/components/pms/facilities/activity-crew-cell';
-import type { CrewItem } from '@/components/pms/facilities/activity-crew-cell';
+import type {
+    CrewChange,
+    CrewItem,
+} from '@/components/pms/facilities/activity-crew-cell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,7 +19,7 @@ type Slot = App.Data.Facilities.ActivitySlotData;
 
 /**
  * The Activity Calendar's Day view: the sessions of one date, by activity and start time, with the places booked and
- * the guide and boat of each. The picks follow each activity's Needs a guide and Needs a boat; a column hides when no
+ * the guide, boatman and boat of each. The boatman follows Needs a boat, like the boat. The picks follow each activity's Needs a guide and Needs a boat; a column hides when no
  * session of the day needs it or has a pick. The list button opens the Session Sheet.
  * See docs/33-facilities/07-activities.md#day-view.
  */
@@ -32,7 +35,7 @@ export function ActivityDayTable({
     guides: CrewItem[];
     boats: CrewItem[];
     canAssign: boolean;
-    onPick: (slot: Slot, guideId: number | null, boatId: number | null) => void;
+    onPick: (slot: Slot, change: CrewChange) => void;
     /** Opens the Session Sheet. Left out without `viewSessionGuests`, with the list button. */
     onOpen?: (slot: Slot) => void;
 }) {
@@ -41,6 +44,9 @@ export function ActivityDayTable({
     );
     const showBoat = slots.some(
         (slot) => slot.needsBoat || slot.boatId !== null,
+    );
+    const showBoatman = slots.some(
+        (slot) => slot.needsBoat || slot.boatmanId !== null,
     );
 
     return (
@@ -52,6 +58,7 @@ export function ActivityDayTable({
                         <TableHead>Activity</TableHead>
                         <TableHead className="text-right">Booked</TableHead>
                         {showGuide && <TableHead>Guide</TableHead>}
+                        {showBoatman && <TableHead>Boatman</TableHead>}
                         {showBoat && <TableHead>Boat</TableHead>}
                         {onOpen && (
                             <TableHead className="w-12">
@@ -108,7 +115,22 @@ export function ActivityDayTable({
                                         pickedId={slot.guideId}
                                         className="w-44"
                                         onPick={(guideId) =>
-                                            onPick(slot, guideId, slot.boatId)
+                                            onPick(slot, { guideId })
+                                        }
+                                    />
+                                </TableCell>
+                            )}
+                            {showBoatman && (
+                                <TableCell>
+                                    <ActivityCrewCell
+                                        label={`Boatman for ${slot.facility} ${slot.startsAt}`}
+                                        needed={false}
+                                        canAssign={canAssign}
+                                        items={guides}
+                                        pickedId={slot.boatmanId}
+                                        className="w-44"
+                                        onPick={(boatmanId) =>
+                                            onPick(slot, { boatmanId })
                                         }
                                     />
                                 </TableCell>
@@ -123,7 +145,7 @@ export function ActivityDayTable({
                                         pickedId={slot.boatId}
                                         className="w-48"
                                         onPick={(boatId) =>
-                                            onPick(slot, slot.guideId, boatId)
+                                            onPick(slot, { boatId })
                                         }
                                     />
                                 </TableCell>

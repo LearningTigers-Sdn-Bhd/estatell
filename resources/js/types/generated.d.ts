@@ -1826,6 +1826,7 @@ isSession: boolean,
 needsGuide: boolean,
 needsBoat: boolean,
 guideId: number | null,
+boatmanId: number | null,
 boatId: number | null,
 boatSeats: number | null,
 };
