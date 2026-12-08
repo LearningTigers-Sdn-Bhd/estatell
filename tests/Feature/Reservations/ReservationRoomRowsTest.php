@@ -73,7 +73,7 @@ function rowReservation(Property $property, string $reference, ReservationStatus
  * @param  array<string, mixed>  $query
  * @return array{props: array<string, mixed>, groups: array<string, list<string>>}
  */
-function roomRows(array $query): array
+function listedRoomRows(array $query): array
 {
     $props = [];
 
@@ -100,7 +100,7 @@ test('a booking has one row per room, with its money on the topmost row and the 
     rowUnit($booking, $this->deluxe, rowRoom($this->deluxe, '101'), ['adults' => 2, 'children' => 1]);
     rowUnit($booking, $this->deluxe, rowRoom($this->deluxe, '102'), ['adults' => 2]);
 
-    $result = roomRows(['group_by' => 'room_type']);
+    $result = listedRoomRows(['group_by' => 'room_type']);
 
     expect($result['groups'])->toBe([
         'Deluxe' => ['R-1 101', 'R-1 102 billed to R-1'],
@@ -118,7 +118,7 @@ test('a guest who changes rooms counts in the room of the date, the first room b
     $unit = rowUnit(rowReservation($this->property, 'R-1', ReservationStatus::InHouse), $this->deluxe, rowRoom($this->deluxe, '101'), ['status' => UnitStatus::CheckedIn]);
     UnitNight::query()->where('reservation_unit_id', $unit->id)->where('date', '2026-10-14')->update(['room_id' => rowRoom($this->suite, '205')->id]);
 
-    expect(array_keys(roomRows(['group_by' => 'room_type', ...$query])['groups']))->toBe([$type]);
+    expect(array_keys(listedRoomRows(['group_by' => 'room_type', ...$query])['groups']))->toBe([$type]);
 })->with([
     'before arrival' => ['2026-10-10', [], 'Deluxe'],
     'before the move' => ['2026-10-13', ['filter' => ['tab' => 'in_house']], 'Deluxe'],
@@ -132,7 +132,7 @@ test('a tab lists only the rooms it is about', function () {
     rowUnit($booking, $this->deluxe, rowRoom($this->deluxe, '102'), ['status' => UnitStatus::CheckedIn]);
     rowUnit($booking, $this->deluxe, rowRoom($this->deluxe, '103'), ['arrival_date' => '2026-10-13']);
 
-    $rows = fn (array $filter): array => roomRows(['group_by' => 'room_type', 'filter' => $filter])['groups']['Deluxe'];
+    $rows = fn (array $filter): array => listedRoomRows(['group_by' => 'room_type', 'filter' => $filter])['groups']['Deluxe'];
 
     expect($rows(['tab' => 'arrivals']))->toBe(['R-1 101'])
         ->and($rows(['tab' => 'arrivals', 'movement' => 'all']))->toBe(['R-1 101', 'R-1 102 billed to R-1'])
@@ -149,7 +149,7 @@ test('room groups follow the property order, then rooms with no group, then unit
     rowUnit(rowReservation($this->property, 'R-3'), $this->deluxe, rowRoom($this->deluxe, '102', ['room_group_id' => $garden->id]));
     rowUnit(rowReservation($this->property, 'R-4'), $this->deluxe, rowRoom($this->deluxe, '103', ['room_group_id' => $sea->id]));
 
-    expect(roomRows(['group_by' => 'room_group'])['groups'])->toBe([
+    expect(listedRoomRows(['group_by' => 'room_group'])['groups'])->toBe([
         'Sea wing' => ['R-4 103'],
         'Garden wing' => ['R-3 102'],
         'No room group' => ['R-2 101'],
@@ -164,7 +164,7 @@ test('housekeeping groups use the status of the room, or of the bed for a bed', 
     $unit = rowUnit(rowReservation($this->property, 'R-1'), $dorm);
     UnitNight::query()->where('reservation_unit_id', $unit->id)->update(['bed_id' => $bed->id]);
     rowUnit(rowReservation($this->property, 'R-2'), $this->deluxe, rowRoom($this->deluxe, '101'));
-    $result = roomRows(['group_by' => 'housekeeping_status']);
+    $result = listedRoomRows(['group_by' => 'housekeeping_status']);
 
     expect($result['groups'])->toBe(['Clean' => ['R-2 101'], 'Dirty' => ['R-1 D1-A']])
         ->and($result['props']['groups'][1]['rooms'])->toMatchArray(['rooms' => 0, 'beds' => 1]);
@@ -179,7 +179,7 @@ test('a room is listed under each meal of its rate plan by start time, with its 
     rowUnit(rowReservation($this->property, 'R-1'), $this->deluxe, rowRoom($this->deluxe, '101'), ['rate_plan_id' => $plan->id]);
     rowUnit(rowReservation($this->property, 'R-2'), $this->deluxe, rowRoom($this->deluxe, '102'));
 
-    expect(roomRows(['group_by' => 'meal_time'])['groups'])->toBe([
+    expect(listedRoomRows(['group_by' => 'meal_time'])['groups'])->toBe([
         'Breakfast' => ['R-1 101'],
         'Dinner' => ['R-1 101 billed to R-1'],
         'No meals' => ['R-2 102'],
@@ -192,7 +192,7 @@ test('a day use unit has its room and no meals', function () {
     $room = rowRoom($this->suite, '205');
     ReservationUnit::factory()->for(rowReservation($this->property, 'R-1'))->dayUse('2026-10-12', roomId: $room->id)->create(['room_type_id' => $this->suite->id, 'rate_plan_id' => $plan->id]);
 
-    expect(roomRows(['group_by' => 'meal_time', 'filter' => ['tab' => 'arrivals']])['groups'])->toBe(['No meals' => ['R-1 205']]);
+    expect(listedRoomRows(['group_by' => 'meal_time', 'filter' => ['tab' => 'arrivals']])['groups'])->toBe(['No meals' => ['R-1 205']]);
 });
 
 test('cancelled units are left out, except on a reservation with no other, and never counted', function () {
@@ -200,7 +200,7 @@ test('cancelled units are left out, except on a reservation with no other, and n
     rowUnit($booking, $this->deluxe, rowRoom($this->deluxe, '101'));
     rowUnit($booking, $this->deluxe, null, ['status' => UnitStatus::Cancelled]);
     rowUnit(rowReservation($this->property, 'R-2', ReservationStatus::Cancelled), $this->deluxe, null, ['status' => UnitStatus::Cancelled]);
-    $result = roomRows(['group_by' => 'room_type']);
+    $result = listedRoomRows(['group_by' => 'room_type']);
 
     expect($result['groups'])->toBe(['Deluxe' => ['R-1 101', 'R-2']])
         ->and($result['props']['groups'][0]['rooms'])->toMatchArray(['rooms' => 1, 'adults' => 1]);
@@ -213,8 +213,8 @@ test('room rows have pages of 24 rooms, and a group continues with its whole tot
         rowUnit($booking, $this->deluxe);
     }
 
-    $first = roomRows(['group_by' => 'room_type'])['props'];
-    $second = roomRows(['group_by' => 'room_type', 'page' => 2])['props'];
+    $first = listedRoomRows(['group_by' => 'room_type'])['props'];
+    $second = listedRoomRows(['group_by' => 'room_type', 'page' => 2])['props'];
 
     expect($first['reservations']['data'])->toHaveCount(24)
         ->and($second['reservations']['data'])->toHaveCount(1)
@@ -230,7 +230,7 @@ test('room rows list only the property, and a view can keep a room grouping', fu
 
     $this->actingAs($this->owner)->put(route('reservations.views.screen', ['property' => $this->property->code, 'viewKey' => 'in_house']), ['filter' => ['tab' => 'in_house'], 'group_by' => 'meal_time']);
 
-    expect(roomRows(['group_by' => 'room_type'])['groups'])->toBe(['Deluxe' => ['R-1']])
+    expect(listedRoomRows(['group_by' => 'room_type'])['groups'])->toBe(['Deluxe' => ['R-1']])
         ->and(ReservationView::query()->sole()->group_by->value)->toBe('meal_time');
 });
 
@@ -245,7 +245,7 @@ test('room rows need a constant number of queries with lazy loading prevented', 
         Model::preventLazyLoading();
         DB::flushQueryLog();
         DB::enableQueryLog();
-        roomRows(['group_by' => 'room_type']);
+        listedRoomRows(['group_by' => 'room_type']);
         $count = count(DB::getQueryLog());
         DB::disableQueryLog();
         Model::preventLazyLoading(false);
@@ -253,7 +253,7 @@ test('room rows need a constant number of queries with lazy loading prevented', 
         return $count;
     };
 
-    roomRows(['group_by' => 'room_type']);
+    listedRoomRows(['group_by' => 'room_type']);
 
     expect($queries(2))->toBe($queries(6));
 });
