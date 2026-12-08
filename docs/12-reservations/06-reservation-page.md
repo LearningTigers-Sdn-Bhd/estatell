@@ -46,6 +46,8 @@ The page title is the booker's name (or the group name) and links to the booker'
 
 Tabs, filters, and two views of the same page of results: **Cards** (default, like the wastays "Rooms" view) and **List**.
 
+**Planned redesign (2026-12-08):** saved views as tabs, a collapsible filter row, fields, export and Group by. See [List views](18-list-views.md).
+
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────────┐
 │ Reservations                                                      [+ New booking ▾]          │

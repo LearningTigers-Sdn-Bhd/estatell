@@ -1,0 +1,124 @@
+# Reservations list: views, fields, export and grouping
+
+## Purpose
+
+Rebuild the toolbar and tabs of the [reservations list](06-reservation-page.md#reservations-list-index-archetype) so it shares its rules, fields and export with the reports. Tabs become saved views, and the list can group rows.
+
+**Status:** planned 2026-12-08, not built. Branch `feat/reservations-list`, one branch and one PR. Items are in the [checklist](../checklist.md#reservations-list-redesign).
+
+## Why
+
+| Finding                                                                                                                                                                   | Fix                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| The Arrivals and Departures tabs show only the moves still to do. The Guest list reports show everyone. On the same day the two lists differ.                             | Shared rules, and a To do / Everyone switch |
+| The In house tab uses the reservation status over a date range. The In-house report uses the unit status on one date. A group with one room checked in shows differently. | Shared rules                                |
+| The list and the reports work out total, paid and balance in two places (`ReservationDirectory::moneyColumns`, `FolioBalance::figuresForReservations()`).                 | One money source                            |
+| The Diet tab cannot be printed, and only Arrivals has a Dietary remarks column. The kitchen sees meal counts and diets on two pages.                                      | Fields, export, the Diet view, Group by     |
+
+## Decisions
+
+Agreed with the user on 2026-12-08.
+
+| #   | Decision                                                                                                        |
+| --- | --------------------------------------------------------------------------------------------------------------- |
+| 1   | Fields and saved views belong to the property, like report layouts. Changing them needs `settings.manage`.      |
+| 2   | Export is refused while the stay filter is All dates, and is capped at 366 days.                                |
+| 3   | The Departures report keeps its columns. The Tanini columns stay on Arrivals only (docs fixed in `22e31d5`).    |
+| 4   | Diet becomes a built-in view: Staying, with the Remarks filter set to Dietary.                                  |
+| 5   | Grouping by a room field lists one row per room. Meal time lists a room under each meal its rate plan includes. |
+| 6   | No personal views.                                                                                              |
+
+## Permissions
+
+| Action                                                | Who                                                           | Kept in                     |
+| ----------------------------------------------------- | ------------------------------------------------------------- | --------------------------- |
+| Search, filter, sort, group, export                   | `reservations.view`                                           | The URL                     |
+| Filter row open or closed, Cards or List              | `reservations.view`                                           | Each staff member's browser |
+| Fields, and create, edit, move, hide or delete a view | `settings.manage`                                             | The property                |
+| Group mode                                            | Unchanged: `reservations.view` and `guests.view` per property | –                           |
+
+## Screen
+
+```
+Reservations                                                              [+ New ▾]
+[▦ All 48] [→ Arrivals 6] [↦ Departures 4] [⌂ In house 21] [🍴 Diet 3 ⋮] [+ New view]
+[🔍 Search by ref, guest, phone or email     ] [⏷ Filters 2] [View ▾] [Export ▾] [▦ │ ☰]
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ [Status: Confirmed, In house ▾] [Source: All ▾] [Remarks: Dietary ▾] [📅 08 Dec – …] Clear │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Filters** is a `CollapsibleTrigger`, as on the [timeline](../18-front-desk/03-stay-view.md) (`StayViewFiltersToggle`). Its label counts the active filters.
+- **View ▾**: Sort by (6 fields and a direction button, in place of 12 options), Group by, and **Fields…** (`settings.manage` only). List view also sorts by column header.
+- **Export ▾**: PDF, CSV, Excel, then a link to the matching Guest list report ("Arrivals by room ↗").
+- Arrivals and Departures get **To do | Everyone**. To do is today's rule (Confirmed units arriving, Checked in units departing). Everyone matches the Guest list report.
+
+## Phase 0: shared rules and money
+
+- One service in `app/Services/Reservations/` with the rules **Arriving**, **Departing**, **Staying** and **All**. Each returns a `reservation_units` query for a property and dates.
+- `ReservationDirectory` groups the units by reservation. The Arrivals, Departures and In-house reports list them per unit.
+- In house moves to the report's rule: Checked in and Checked out units staying on the date.
+- One money source for the list and the reports. **To verify** first: whether the two sources ever differ, for example on `billed` (company billing) or Voided folios.
+
+## Phase 1: toolbar
+
+- The collapsible filter row, the View menu, the **Remarks** filter (`filter[remark]`, a `RemarkKind` value: the reservation has that remark with text) and To do | Everyone.
+- No new table. The open state and the view are kept like the timeline preferences.
+
+## Phase 2: fields and export
+
+- `ReportKey::Reservations`: one row per reservation, category Front desk, 366 days, Portrait. Its columns are the fields of the list: reference, booker, stay, units, rooms, source, status, total, paid, balance, then hidden ones such as market segment, sales person, company, meal plan and the four remarks.
+- **Fields…** opens `ReportLayoutSheet`. List view shows the visible columns in order. Cards show only card fields (source, rooms, balance, meal plan, remarks); the others are `lockedKeys` in the sheet.
+- `ReportExportMenu` sends the tab, filters, sort and selected rows, never row data. The report class reuses the `ReservationDirectory` query.
+- Kitchen extra: the In-house report gains Meal plan and Dietary remarks (hidden by default).
+
+## Phase 3: saved views
+
+A view is a tab: a name, an icon, a rule, filters, relative dates, a sort, a Group by and its own fields.
+
+| Table                       | Columns                                                                                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reservation_views`         | `property_id`, `name`, `icon`, `position`, `is_builtin`, `is_hidden`, `rule`, `date_offset_days`, `date_span_days` (null: open-ended), `source_id`, `remark_kind`, `sort`, `group_by` |
+| `reservation_view_statuses` | `reservation_view_id`, `status`                                                                                                                                                       |
+| `reservation_view_columns`  | `reservation_view_id`, `column_key`, `position`, `is_visible` (the shape of `report_layout_columns`)                                                                                  |
+
+- No jsonb: every filter is a column.
+- Dates are relative to the business date, never fixed: "business date + 1 day".
+- Built-in views for every property: All, Arrivals, Departures, In house, Diet. They can be edited and hidden, not deleted.
+- **+ New view** saves the filters, dates, sort, group and fields on screen. The tab ⋮ menu: Rename, Edit, Move left, Move right, Hide, Delete (custom views only, through an AlertDialog).
+- The open view is in the URL (`?view={id}`). An old Diet link (`filter[status]=dietary`) opens the Diet view.
+
+## Phase 4: Group by
+
+`ReservationGrouping` (reuses the `room_group` and `room_type` values of `StayViewGrouping`):
+
+| Kind                            | Values                                                                                       | Rows                          |
+| ------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------- |
+| Reservation field               | Status, Source, Company, Market segment, Sales person, Arrival date, Balance (paid or owing) | One per reservation           |
+| Room field                      | Room type, Room group, Room status, Housekeeping status                                      | One per room                  |
+| Room field, more than one value | Meal time                                                                                    | One per room, under each meal |
+
+- The list is paginated, so the server groups: it sorts by the group first, then pages. One count query fills the headings. A heading that runs onto the next page reads "Deluxe (continued)".
+- Headings fold in the browser with no request. Room-field headings show rooms, adults and children.
+- Cards are grouped under the same headings.
+- Export: a bold heading row in the PDF, a Group column in CSV and Excel.
+
+```
+[⌂ In house 21]  Group by: Meal time
+▾ Breakfast   12 rooms · 20 adults · 4 children
+   SAR-0012  Aminah Yusof  Deluxe 101  2 / 0  Vegetarian
+▸ Lunch        5 rooms · 8 adults · 1 child
+▾ Dinner       9 rooms · 15 adults · 2 children
+```
+
+## Phase 5: group mode
+
+[Group › Reservations](../03-staff/05-group-mode.md#reservations) reuses the rules, the built-in views, the toolbar, Group by (Property by default) and the export (PDF and Excel join CSV). Fields are the defaults plus a Property column. No saved views in group mode. Relative dates use each property's own business date.
+
+## Docs to update while building
+
+| Doc                                              | Phases |
+| ------------------------------------------------ | ------ |
+| [Reservations list](06-reservation-page.md)      | 0–4    |
+| [Core reports](../22-reports/01-core-reports.md) | 0, 2   |
+| [Group mode](../03-staff/05-group-mode.md)       | 5      |

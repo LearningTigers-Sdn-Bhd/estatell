@@ -105,6 +105,27 @@ Plan: `docs/estatell/tanini/2026-11-18-tanini-system-requirements-plan.md` (outs
 - [x] `feat(transfers): put transfers on van runs and add the Vans board` — Tanini 5.3 and 5.5: tick transfers and **Put on a van** (`AssignTransferRun`, `transfers.run`) with one vehicle, driver and optional pick-up time; the run sheet's **Vans** view with each van's runs, pax against seats and overlapping runs. Docs: [Vans board](24-transportation/09-transfers-page.md#vans-board-tab). Tests: `tests/Feature/Transfers/TransferRunTest.php`, `resources/js/lib/transfer-runs.test.ts`.
 - [x] `feat(transfers): print bags and the lodge's emergency phones on the manifest` — `unit_transfers.bags` (0–99) on the Transfers tab, a Bags column with its total, and the duty manager and emergency phones under the PDF title (`HasNote`). Docs: [Transfer manifest](24-transportation/10-manifests.md#transfer-manifest).
 
+### Reservations list redesign
+
+Planned on 2026-12-08. Branch `feat/reservations-list`, one branch and one PR for all items, no stack. Docs: [List views](12-reservations/18-list-views.md), [Reservations list](12-reservations/06-reservation-page.md#reservations-list-index-archetype), [Core reports](22-reports/01-core-reports.md), [Group mode](03-staff/05-group-mode.md#reservations). Decided: fields and views belong to the property (`settings.manage`); export refused on All dates, 366 days at most; Diet is a built-in view; grouping by a room field lists one row per room; no personal views (user, 2026-12-08).
+
+- [x] `docs(reports): match departures columns to the code` — the Departures row and note list the real columns; the Tanini columns are Arrivals only. Done in `22e31d5`.
+- [x] `docs(reservations): plan the reservations list redesign` — the spec and these items.
+- [ ] `refactor(reservations): share the unit rules with the guest list` — Arriving, Departing, Staying and All in one service; the tabs group by reservation, the Arrivals, Departures and In-house reports list units. In house uses the unit rule. Docs: [Phase 0](12-reservations/18-list-views.md#phase-0-shared-rules-and-money).
+- [ ] `refactor(reservations): use one money source for list and reports` — first check whether `ReservationDirectory::moneyColumns` and `FolioBalance::figuresForReservations()` ever differ. Docs: [Phase 0](12-reservations/18-list-views.md#phase-0-shared-rules-and-money).
+- [ ] `feat(reservations): fold the filters into a collapsible row` — the Filters toggle with a count, as on the timeline. Docs: [Screen](12-reservations/18-list-views.md#screen).
+- [ ] `feat(reservations): add the view menu and remarks filter` — Sort by with a direction button, `filter[remark]`. Docs: [Phase 1](12-reservations/18-list-views.md#phase-1-toolbar).
+- [ ] `feat(reservations): add to do and everyone on movement tabs` — Docs: [Screen](12-reservations/18-list-views.md#screen).
+- [ ] `feat(reports): add the reservations report and its fields` — `ReportKey::Reservations`, one row per reservation. Docs: [Phase 2](12-reservations/18-list-views.md#phase-2-fields-and-export).
+- [ ] `feat(reservations): show and hide fields in list and cards` — `ReportLayoutSheet` from **Fields…**, card fields only on cards.
+- [ ] `feat(reservations): export the list as pdf, csv and excel` — `ReportExportMenu`, refused on All dates, 366 days at most.
+- [ ] `feat(reports): add meal plan and diet to the in-house report` — hidden by default. Docs: [Core reports](22-reports/01-core-reports.md).
+- [ ] `feat(reservations): add saved views with built-in tabs` — `reservation_views`, `reservation_view_statuses`, `reservation_view_columns`; All, Arrivals, Departures, In house and Diet; relative dates; `?view=`. Docs: [Phase 3](12-reservations/18-list-views.md#phase-3-saved-views).
+- [ ] `feat(reservations): create, edit, move and delete views` — **+ New view** and the tab ⋮ menu, `settings.manage`.
+- [ ] `feat(reservations): group the list by reservation fields` — `ReservationGrouping`, grouped on the server, folding headings. Docs: [Phase 4](12-reservations/18-list-views.md#phase-4-group-by).
+- [ ] `feat(reservations): group by room fields with room rows` — Room type, Room group, Room status, Housekeeping status, Meal time.
+- [ ] `feat(group): reuse views, filters and grouping in group mode` — Docs: [Phase 5](12-reservations/18-list-views.md#phase-5-group-mode).
+
 ## Next
 
 Needed for go-live.
