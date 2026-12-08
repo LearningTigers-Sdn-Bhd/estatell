@@ -6719,9 +6719,16 @@ collectedTaxes: App.Data.Reservations.CollectedTaxesData | null,
 export type ReservationGroupData = {
 key: string,
 label: string,
-count: number,
+reservations: number | null,
+rooms: App.Data.Reservations.ReservationGroupRoomsData | null,
 isContinued: boolean,
-reservationIds: number[],
+rowKeys: string[],
+};
+export type ReservationGroupRoomsData = {
+rooms: number,
+beds: number,
+adults: number,
+children: number,
 };
 export type ReservationGuestData = {
 guestId: number | null,
@@ -6754,6 +6761,7 @@ sort: string,
 groupBy: App.Enums.ReservationGrouping,
 };
 export type ReservationListItemData = {
+rowKey: string,
 id: number,
 reference: string,
 title: string,
@@ -6781,6 +6789,7 @@ total: string,
 paid: string,
 billedToCompany: string,
 balance: string,
+billedTo: string | null,
 depositHeld: App.Data.Shared.BadgeData | null,
 roomBox: App.Data.Reservations.ReservationRoomBoxData,
 boatIn: string | null,
@@ -7998,7 +8007,7 @@ export type ReportCategory = 'front-desk' | 'revenue' | 'finance' | 'kitchen' | 
 export type ReportDatePreset = 'today' | 'yesterday' | 'tomorrow' | 'next-7-days' | 'this-week' | 'last-week' | 'next-week' | 'this-month' | 'last-month' | 'this-year' | 'last-30-days' | 'next-3-months' | 'next-6-months' | 'next-12-months';
 export type ReportGroup = 'day' | 'month' | 'method' | 'staff' | 'room_type' | 'source' | 'rate_plan' | 'status' | 'sales_person' | 'market_segment' | 'company';
 export type ReportKey = 'arrivals' | 'departures' | 'in-house' | 'occupancy' | 'history-forecast' | 'on-the-books' | 'booking-changes' | 'revenue' | 'payments' | 'folio-ledger' | 'tax' | 'meal-counts' | 'night-audit-history' | 'outstanding-balance' | 'deposit-liability' | 'non-national-guests' | 'police-report' | 'housekeeping-tasks' | 'housekeeping-items' | 'housekeeping-log' | 'house-status' | 'agent-payments' | 'boat-manifest' | 'checked-out' | 'daily-revenue' | 'daily-charges' | 'guests' | 'ai-chats' | 'booking-performance' | 'facility-bookings' | 'transfer-manifest' | 'reservations';
-export type ReservationGrouping = 'none' | 'status' | 'source' | 'company' | 'market_segment' | 'sales_person' | 'arrival_date' | 'balance';
+export type ReservationGrouping = 'none' | 'status' | 'source' | 'company' | 'market_segment' | 'sales_person' | 'arrival_date' | 'balance' | 'room_type' | 'room_group' | 'housekeeping_status' | 'meal_time';
 export type ReservationRoomBoxState = 'assigned' | 'unassigned' | 'auto_assign' | 'cancelled' | 'no_show';
 export type ReservationStatus = 'confirmed' | 'in_house' | 'completed' | 'cancelled';
 export type ReservationViewIcon = 'calendar-days' | 'log-in' | 'log-out' | 'concierge-bell' | 'utensils' | 'star' | 'users' | 'briefcase' | 'clock' | 'bed-double' | 'wallet' | 'tag' | 'flag';

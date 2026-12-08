@@ -13,6 +13,7 @@ use App\Models\Reservation;
 use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
 use App\Services\Meals\MealPlanLabel;
+use App\Services\Reservations\ReservationGroups;
 use App\Services\Reservations\StayLabel;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -24,6 +25,9 @@ use Spatie\LaravelData\Data;
  * `adults`, `children`, `stay_total`, `paid`, `billed`, `balance`) and the relations it loads. The fields the property can hide
  * (`marketSegment`, `salesPerson`, `company`, `mealPlan` and the remarks) are always sent; the page shows the visible ones. Dates, counts and the total come from units that hold
  * inventory. `paid` (real payments), `billedToCompany` (the DIRECT_BILL line of a folio settled to the city ledger) and `balance` come from the folios that are not Voided, and are 0.00 while the reservation has none. `depositHeld` is set when the balance is below 0.
+ *
+ * A room row (a list grouped by a room field) is the reservation with one of its units: the dates, guests, room, type, meals and status are the unit's.
+ * Its money shows on the topmost row of the reservation; `billedTo` is the reference on the others. `rowKey` is unique in the list.
  */
 class ReservationListItemData extends Data
 {
@@ -32,6 +36,7 @@ class ReservationListItemData extends Data
      * @param  list<string>  $meals  The meals of every unit's rate plan, each once, for the pills of List view. `mealPlan` is the text on cards.
      */
     public function __construct(
+        public string $rowKey,
         public int $id,
         public string $reference,
         public string $title,
@@ -59,6 +64,7 @@ class ReservationListItemData extends Data
         public string $paid,
         public string $billedToCompany,
         public string $balance,
+        public ?string $billedTo,
         public ?BadgeData $depositHeld,
         public ReservationRoomBoxData $roomBox,
         public ?string $boatIn,
@@ -79,21 +85,25 @@ class ReservationListItemData extends Data
      * @param  bool  $canViewGuest  Whether the user may open the booker's guest page. Without it the id is left out.
      * @param  array{in: string, out: string}|null  $boat  The boat text for the card, or null to leave the boat line out.
      * @param  ReservationPackageTagData|null  $package  The package line, or null when the reservation is not part of a package.
+     * @param  ReservationUnit|null  $unit  The unit of a room row, or null for a row of the whole reservation.
      */
-    public static function fromModel(Reservation $reservation, ReservationRoomBoxData $roomBox, bool $isRepeat, bool $canViewGuest, ?array $boat = null, ?ReservationPackageTagData $package = null): self
+    public static function fromModel(Reservation $reservation, ReservationRoomBoxData $roomBox, bool $isRepeat, bool $canViewGuest, ?array $boat = null, ?ReservationPackageTagData $package = null, ?ReservationUnit $unit = null): self
     {
         $booker = $reservation->booker;
         $liveUnits = (int) $reservation->getAttribute('live_units');
         $unitCount = $liveUnits > 0 ? $liveUnits : (int) $reservation->getAttribute('all_units');
-        $counted = $reservation->units->filter(fn (ReservationUnit $unit): bool => $liveUnits === 0 || $unit->status->holdsInventory());
+        $counted = $unit !== null
+            ? $reservation->units->where('id', $unit->id)
+            : $reservation->units->filter(fn (ReservationUnit $one): bool => $liveUnits === 0 || $one->status->holdsInventory());
         $balance = (string) $reservation->getAttribute('balance');
-        $firstArrival = $reservation->getAttribute('first_arrival');
+        $firstArrival = $unit?->arrival_date->toDateString() ?? $reservation->getAttribute('first_arrival');
         $mealPlans = app(MealPlanLabel::class);
         $remark = fn (RemarkKind $kind): ?string => $reservation->remarks
             ->first(fn (ReservationRemark $remark): bool => $remark->kind === $kind && $remark->body !== '')?->body;
-        $lastDeparture = $reservation->getAttribute('last_departure');
+        $lastDeparture = $unit?->departure_date->toDateString() ?? $reservation->getAttribute('last_departure');
 
         return new self(
+            rowKey: app(ReservationGroups::class)->rowKey($reservation),
             id: $reservation->id,
             reference: $reservation->reference,
             title: $reservation->group_name ?? $booker->full_name,
@@ -104,18 +114,18 @@ class ReservationListItemData extends Data
             isBlacklisted: $booker->blacklisted_at !== null,
             isRepeat: $isRepeat,
             isCancelled: $reservation->status === ReservationStatus::Cancelled,
-            status: BadgeData::fromReservationStatus($reservation->status),
+            status: $unit === null ? BadgeData::fromReservationStatus($reservation->status) : BadgeData::fromUnitStatus($unit->status),
             source: BookingSourceBadgeData::fromModel($reservation->bookingSource),
             externalReference: $reservation->external_reference,
-            unitCount: $unitCount,
-            adults: (int) $reservation->getAttribute('adults'),
-            children: (int) $reservation->getAttribute('children'),
+            unitCount: $unit === null ? $unitCount : 1,
+            adults: $unit->adults ?? (int) $reservation->getAttribute('adults'),
+            children: $unit->children ?? (int) $reservation->getAttribute('children'),
             firstArrival: $firstArrival,
             lastDeparture: $lastDeparture,
             nights: $firstArrival === null ? 0 : (int) CarbonImmutable::parse($firstArrival)->diffInDays(CarbonImmutable::parse($lastDeparture)),
             stayType: $counted->first()->stay_type ?? StayType::Overnight,
             stayLabel: app(StayLabel::class)->forUnits($counted),
-            roomTypes: array_values($counted->countBy(fn (ReservationUnit $unit): string => $unit->roomType->name)
+            roomTypes: $unit !== null ? [(string) $reservation->getAttribute('row_room_type')] : array_values($counted->countBy(fn (ReservationUnit $unit): string => $unit->roomType->name)
                 ->map(fn (int $count, string $name): string => __(':count× :name', ['count' => $count, 'name' => $name]))
                 ->values()
                 ->all()),
@@ -124,6 +134,7 @@ class ReservationListItemData extends Data
             paid: (string) $reservation->getAttribute('paid'),
             billedToCompany: (string) $reservation->getAttribute('billed'),
             balance: $balance,
+            billedTo: $unit === null || $reservation->getAttribute('is_first_row') ? null : $reservation->reference,
             depositHeld: BigDecimal::of($balance)->isNegative() ? new BadgeData('deposit_held', __('Deposit held'), Tone::Info) : null,
             roomBox: $roomBox,
             boatIn: $boat['in'] ?? null,

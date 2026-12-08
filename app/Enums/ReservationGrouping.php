@@ -4,7 +4,7 @@ namespace App\Enums;
 
 /**
  * How the reservations list heads its cards and rows (`group_by` in the URL). It changes the order and the headings, not
- * which reservations appear. `ReservationGroups` holds the key, order and heading of each. See
+ * which reservations appear. A room field lists one row per room in place of one per reservation. `ReservationGroups` holds the key, order and heading of each. See
  * docs/12-reservations/18-list-views.md#phase-4-group-by.
  */
 enum ReservationGrouping: string
@@ -17,6 +17,10 @@ enum ReservationGrouping: string
     case SalesPerson = 'sales_person';
     case ArrivalDate = 'arrival_date';
     case Balance = 'balance';
+    case RoomType = 'room_type';
+    case RoomGroup = 'room_group';
+    case HousekeepingStatus = 'housekeeping_status';
+    case MealTime = 'meal_time';
 
     public function label(): string
     {
@@ -29,16 +33,28 @@ enum ReservationGrouping: string
             self::SalesPerson => __('Sales person'),
             self::ArrivalDate => __('Arrival date'),
             self::Balance => __('Balance'),
+            self::RoomType => __('Room type'),
+            self::RoomGroup => __('Room group'),
+            self::HousekeepingStatus => __('Housekeeping status'),
+            self::MealTime => __('Meal time'),
         };
     }
 
     /**
-     * @return list<array{value: string, label: string}>
+     * Whether the grouping is by a room field, so the list has one row per room or bed.
+     */
+    public function listsRooms(): bool
+    {
+        return in_array($this, [self::RoomType, self::RoomGroup, self::HousekeepingStatus, self::MealTime], true);
+    }
+
+    /**
+     * @return list<array{value: string, label: string, listsRooms: bool}>
      */
     public static function options(): array
     {
         return array_map(
-            fn (self $grouping): array => ['value' => $grouping->value, 'label' => $grouping->label()],
+            fn (self $grouping): array => ['value' => $grouping->value, 'label' => $grouping->label(), 'listsRooms' => $grouping->listsRooms()],
             self::cases(),
         );
     }

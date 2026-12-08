@@ -2,8 +2,12 @@ export type ReservationView = 'cards' | 'list';
 
 export type ReservationGrouping = App.Enums.ReservationGrouping;
 
-/** A Group by field, from the server. */
-export type GroupingOption = { value: ReservationGrouping; label: string };
+/** A Group by field, from the server. `listsRooms` is a room field: the list then has one row per room. */
+export type GroupingOption = {
+    value: ReservationGrouping;
+    label: string;
+    listsRooms: boolean;
+};
 
 export type StayFilter = {
     mode: 'default' | 'all' | 'custom';

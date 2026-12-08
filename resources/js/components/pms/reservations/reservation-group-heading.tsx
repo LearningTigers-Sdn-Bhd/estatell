@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { groupSummary } from './group-summary';
 
 /**
  * The heading of a group in Cards and List: its name, "(continued)" when it started on an earlier page, and the size of
@@ -33,8 +34,7 @@ export function ReservationGroupHeading({
                 {group.isContinued && ' (continued)'}
             </span>
             <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                {group.count}{' '}
-                {group.count === 1 ? 'reservation' : 'reservations'}
+                {groupSummary(group)}
             </span>
         </button>
     );

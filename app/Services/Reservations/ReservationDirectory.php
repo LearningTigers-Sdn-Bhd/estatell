@@ -86,6 +86,7 @@ class ReservationDirectory
         private ReservationMoney $money,
         private ReservationViews $views,
         private ReservationGroups $groups,
+        private ReservationRoomRows $roomRows,
     ) {}
 
     /**
@@ -170,7 +171,8 @@ class ReservationDirectory
     }
 
     /**
-     * One page of the list, sorted by its group first. Without `$filters`, those of the request's open view.
+     * One page of the list, sorted by its group first. Grouped by a room field, each row is a reservation with one of its
+     * rooms (`ReservationRoomRows`), so a reservation can have more than one. Without `$filters`, those of the request's open view.
      *
      * @return LengthAwarePaginator<int, Reservation>
      */
@@ -178,6 +180,13 @@ class ReservationDirectory
     {
         $filters ??= $this->filters($property, $request);
         $query = $this->query($property, $filters);
+        $listsRooms = $filters->groupBy->listsRooms();
+
+        if ($listsRooms) {
+            $this->joinRooms($query, $property, $filters);
+            $this->roomRows->select($query);
+        }
+
         $this->groups->order($query, $filters);
 
         return QueryBuilder::for($query, $request)
@@ -191,6 +200,7 @@ class ReservationDirectory
             ))
             ->defaultSort($this->sort(ltrim($filters->sort, '-'), str_starts_with($filters->sort, '-')))
             ->orderBy('reservations.id')
+            ->when($listsRooms, fn ($rows) => $rows->orderBy('room_unit.id'))
             ->paginate(self::PER_PAGE)
             ->withQueryString();
     }
@@ -209,10 +219,11 @@ class ReservationDirectory
 
         $query = $this->base($property);
         $this->apply($query, $property, $filters);
+        $this->joinRooms($query, $property, $filters);
 
         return $this->groups->headings(
             $filters->groupBy,
-            $this->groups->counts($query, $filters),
+            $this->groups->totals($query, $filters),
             $page->getCollection(),
             ($page->currentPage() - 1) * $page->perPage(),
         );
@@ -322,22 +333,19 @@ class ReservationDirectory
 
     /**
      * The rule of the filters, then the ticked sources, companies, sales people and segments, search and remarks. All keeps the stay range and the Status filter; In
-     * house keeps units staying in the range; Arrivals and Departures keep units moving on the one date.
+     * house keeps units staying in the range; Arrivals and Departures keep units moving on the one date. A group counts once.
      *
      * @param  Builder<Reservation>  $query
      */
     private function apply(Builder $query, Property $property, ReservationListFiltersData $filters): void
     {
-        $stay = ['mode' => $filters->stayMode, 'from' => $filters->stayFrom, 'to' => $filters->stayTo];
-        $movement = $filters->rule->movement();
+        $units = $this->ruleUnits($property, $filters);
 
-        if ($filters->rule === ReservationViewRule::InHouse) {
-            $this->applyInHouse($query, $property, $stay);
-        } elseif ($movement === null) {
-            $this->applyStay($query, $stay);
+        if ($units === null) {
+            $this->applyStay($query, ['mode' => $filters->stayMode, 'from' => $filters->stayFrom, 'to' => $filters->stayTo]);
             $this->applyStatuses($query, $filters->statuses);
         } else {
-            $this->applyMovement($query, $property, $movement, CarbonImmutable::parse($filters->stayFrom ?? $this->defaultStayFrom($property)), $filters->everyone);
+            $query->whereIn('reservations.id', $units->select('reservation_units.reservation_id'));
         }
 
         $this->applyPicks($query, $filters);
@@ -531,40 +539,43 @@ class ReservationDirectory
     }
 
     /**
-     * Keep the reservations with a unit arriving or departing on the date, by the Arriving or Departing unit rule. To do
-     * keeps only units still in the movement's pending status; Everyone (`$everyone`) keeps them all, like the Arrivals
-     * and Departures reports. A group counts once.
+     * The units a view other than All is about, by the unit rules of the Guest list reports. Arrivals and Departures:
+     * units moving on the one date; To do keeps only those still in the movement's pending status. In house: units staying
+     * in the stay range, so a unit departing on its first date is in Departures. Null for All.
      *
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
+     * @return Builder<ReservationUnit>|null
      */
-    private function applyMovement(Builder $query, Property $property, UnitMovement $movement, CarbonImmutable $date, bool $everyone = false): void
+    private function ruleUnits(Property $property, ReservationListFiltersData $filters): ?Builder
     {
-        $day = $date->toDateString();
+        $movement = $filters->rule->movement();
+
+        if ($movement === null) {
+            return $filters->rule === ReservationViewRule::InHouse ? $this->unitRules->staying($property, $filters->stayFrom, $filters->stayTo) : null;
+        }
+
+        $day = $filters->stayFrom ?? $this->defaultStayFrom($property)->toDateString();
         $units = $movement === UnitMovement::Arrivals
             ? $this->unitRules->arriving($property, $day, $day)
             : $this->unitRules->departing($property, $day, $day);
 
-        if (! $everyone) {
-            $units->where('reservation_units.status', $movement->pendingStatus()->value);
-        }
-
-        $query->whereIn('reservations.id', $units->select('reservation_units.reservation_id'));
+        return $filters->everyone ? $units : $units->where('reservation_units.status', $movement->pendingStatus()->value);
     }
 
     /**
-     * The In house tab: reservations with a unit that stays in the stay filter range, by the Staying unit rule of the
-     * In-house report. The default range starts at the business date, so a unit departing that day is in Departures,
-     * not here. A group counts once.
+     * One row per room for a grouping by a room field: only the units the view is about. On All, those of the stay range.
      *
      * @param  Builder<Reservation>  $query
-     * @param  array{mode: string, from: ?string, to: ?string}  $stay
      */
-    private function applyInHouse(Builder $query, Property $property, array $stay): void
+    private function joinRooms(Builder $query, Property $property, ReservationListFiltersData $filters): void
     {
-        $query->whereIn('reservations.id', $this->unitRules->staying($property, $stay['from'], $stay['to'])
-            ->select('reservation_units.reservation_id'));
+        if ($filters->groupBy->listsRooms()) {
+            $this->roomRows->join(
+                $query,
+                $this->ruleUnits($property, $filters) ?? $this->unitRules->all($property, $filters->stayFrom, $filters->stayTo),
+                $filters->groupBy,
+                $filters->stayFrom ?? $this->defaultStayFrom($property)->toDateString(),
+            );
+        }
     }
 
     /**

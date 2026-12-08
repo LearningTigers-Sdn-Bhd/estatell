@@ -67,6 +67,9 @@ const WRAP_ALIGN: Record<ColumnAlignment, string> = {
     right: 'justify-end',
 };
 
+/** The money fields, the one that says "Billed to {reference}" first. */
+const MONEY_FIELDS = ['balance', 'total', 'paid', 'billed'];
+
 /** The field that always shows, wherever it is placed: the reference opens the reservation. */
 export const LOCKED_FIELDS = ['reference'];
 
@@ -91,7 +94,8 @@ function textColumn(
  * The List view: one row per reservation, sorted by column header on the server. The columns are the visible fields of
  * the property's layout (`ReportKey::Reservations`), in its order and alignment; Reference always shows. On the Diet tab
  * (`withDietary`) the Dietary remarks column shows even when hidden, after the booker. A grouped list (`groups`) has a
- * heading row above each group, and leaves out the rows of a folded one.
+ * heading row above each group, and leaves out the rows of a folded one. Grouped by a room field it has one row per room,
+ * and a booking's money shows once: its other rooms read "Billed to {reference}" in one money column.
  */
 export function ReservationList({
     reservations,
@@ -131,12 +135,22 @@ export function ReservationList({
         return keys;
     }, [layout, withDietary]);
     const showsBilled = visible.includes('billed');
+    const billedToColumn = MONEY_FIELDS.find((key) => visible.includes(key));
 
     const columns = useMemo(() => {
         const alignOf = (key: string): ColumnAlignment =>
             layout.columns.find((one) => one.key === key)?.align ?? 'left';
         const moneyHeader = (label: string) =>
             currency ? `${label} (${currency.code})` : label;
+        /** A money cell, or where the money is when another room of the booking has it. */
+        const money = (key: string, item: Item, cell: ReactNode) =>
+            item.billedTo === null ? (
+                cell
+            ) : key === billedToColumn ? (
+                <span className="text-xs text-muted-foreground">
+                    Billed to {item.billedTo}
+                </span>
+            ) : null;
         const byKey = {
             reference: column.accessor('reference', {
                 header: 'Ref',
@@ -230,82 +244,96 @@ export function ReservationList({
             }),
             total: column.accessor('total', {
                 header: () => <RoomTotalLabel currency={currency} />,
-                cell: (info) => (
-                    <MoneyText
-                        amount={info.getValue()}
-                        currency={currency}
-                        plain
-                    />
-                ),
-            }),
-            paid: column.accessor('paid', {
-                header: moneyHeader('Paid'),
-                enableSorting: false,
-                cell: (info) => (
-                    <span className="flex flex-col">
+                cell: (info) =>
+                    money(
+                        'total',
+                        info.row.original,
                         <MoneyText
                             amount={info.getValue()}
                             currency={currency}
                             plain
-                        />
-                        {!showsBilled &&
-                            Number(info.row.original.billedToCompany) > 0 && (
-                                <span className="text-xs text-muted-foreground">
-                                    +{' '}
-                                    <MoneyText
-                                        amount={
-                                            info.row.original.billedToCompany
-                                        }
-                                        currency={currency}
-                                        plain
-                                    />{' '}
-                                    billed to company
-                                </span>
-                            )}
-                    </span>
-                ),
+                        />,
+                    ),
             }),
-            balance: column.accessor('balance', {
-                header: moneyHeader('Balance'),
-                cell: (info) => (
-                    <span
-                        className={cn(
-                            'flex flex-col gap-1',
-                            STACK_ALIGN[alignOf('balance')],
-                        )}
-                    >
-                        <span
-                            className={cn(
-                                Number(info.getValue()) > 0 &&
-                                    'text-destructive',
-                            )}
-                        >
+            paid: column.accessor('paid', {
+                header: moneyHeader('Paid'),
+                enableSorting: false,
+                cell: (info) =>
+                    money(
+                        'paid',
+                        info.row.original,
+                        <span className="flex flex-col">
                             <MoneyText
                                 amount={info.getValue()}
                                 currency={currency}
                                 plain
                             />
-                        </span>
-                        {info.row.original.depositHeld && (
-                            <StatusBadge
-                                status={info.row.original.depositHeld}
-                                dot={false}
-                            />
-                        )}
-                    </span>
-                ),
+                            {!showsBilled &&
+                                Number(info.row.original.billedToCompany) >
+                                    0 && (
+                                    <span className="text-xs text-muted-foreground">
+                                        +{' '}
+                                        <MoneyText
+                                            amount={
+                                                info.row.original
+                                                    .billedToCompany
+                                            }
+                                            currency={currency}
+                                            plain
+                                        />{' '}
+                                        billed to company
+                                    </span>
+                                )}
+                        </span>,
+                    ),
+            }),
+            balance: column.accessor('balance', {
+                header: moneyHeader('Balance'),
+                cell: (info) =>
+                    money(
+                        'balance',
+                        info.row.original,
+                        <span
+                            className={cn(
+                                'flex flex-col gap-1',
+                                STACK_ALIGN[alignOf('balance')],
+                            )}
+                        >
+                            <span
+                                className={cn(
+                                    Number(info.getValue()) > 0 &&
+                                        'text-destructive',
+                                )}
+                            >
+                                <MoneyText
+                                    amount={info.getValue()}
+                                    currency={currency}
+                                    plain
+                                />
+                            </span>
+                            {info.row.original.depositHeld && (
+                                <StatusBadge
+                                    status={info.row.original.depositHeld}
+                                    dot={false}
+                                />
+                            )}
+                        </span>,
+                    ),
             }),
             billed: column.accessor('billedToCompany', {
                 id: 'billed',
                 header: moneyHeader('Billed'),
                 enableSorting: false,
-                cell: (info) => (
-                    <MoneyText
-                        amount={info.getValue()}
-                        currency={currency}
-                        plain
-                    />
-                ),
+                cell: (info) =>
+                    money(
+                        'billed',
+                        info.row.original,
+                        <MoneyText
+                            amount={info.getValue()}
+                            currency={currency}
+                            plain
+                        />,
+                    ),
             }),
             market_segment: textColumn(
                 'market_segment',
@@ -361,7 +389,7 @@ export function ReservationList({
         return visible.flatMap((key) =>
             key in byKey ? [byKey[key as keyof typeof byKey]] : [],
         );
-    }, [currency, layout, visible, showsBilled]);
+    }, [currency, layout, visible, showsBilled, billedToColumn]);
     const columnAlign = Object.fromEntries(
         layout.columns.map((one) => [
             COLUMN_IDS[one.key] ?? one.key,
@@ -371,8 +399,8 @@ export function ReservationList({
 
     const rowDecorations = Object.fromEntries(
         groups.flatMap((group) =>
-            group.reservationIds.map((id, at) => [
-                String(id),
+            group.rowKeys.map((key, at) => [
+                key,
                 {
                     before:
                         at === 0 ? (
@@ -392,7 +420,7 @@ export function ReservationList({
         <DataTable
             columns={columns}
             data={reservations}
-            getRowId={(row) => String(row.id)}
+            getRowId={(row) => row.rowKey}
             columnAlign={columnAlign}
             columnMinWidth={MIN_WIDTHS}
             rowDecorations={rowDecorations}

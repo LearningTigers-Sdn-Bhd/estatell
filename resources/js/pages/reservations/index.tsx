@@ -415,7 +415,7 @@ export default function ReservationsIndex({
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {items.map((reservation) => (
                 <ReservationCard
-                    key={reservation.id}
+                    key={reservation.rowKey}
                     reservation={reservation}
                     fields={fields}
                     withDietary={filters.remarks.includes('dietary')}
@@ -440,9 +440,7 @@ export default function ReservationsIndex({
                         {!isFolded(group.key) &&
                             cardGrid(
                                 reservations.data.filter((reservation) =>
-                                    group.reservationIds.includes(
-                                        reservation.id,
-                                    ),
+                                    group.rowKeys.includes(reservation.rowKey),
                                 ),
                             )}
                     </section>

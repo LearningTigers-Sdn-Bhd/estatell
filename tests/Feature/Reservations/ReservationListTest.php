@@ -1063,12 +1063,12 @@ function listedGroups(User $user, Property $property, array $query): array
         ->assertOk()
         ->assertInertia(function (Assert $page) use (&$groups): void {
             $props = $page->toArray()['props'];
-            $references = collect($props['reservations']['data'])->pluck('reference', 'id');
+            $references = collect($props['reservations']['data'])->pluck('reference', 'rowKey');
             $groups = array_map(fn (array $group): array => [
                 'label' => $group['label'],
-                'count' => $group['count'],
+                'count' => $group['reservations'],
                 'continued' => $group['isContinued'],
-                'references' => array_map(fn (int $id): string => $references[$id], $group['reservationIds']),
+                'references' => array_map(fn (string $key): string => $references[$key], $group['rowKeys']),
             ], $props['groups']);
         });
 

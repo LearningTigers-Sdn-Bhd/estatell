@@ -151,7 +151,7 @@ Decided (user, 2026-12-08):
 
 ## Phase 4: Group by
 
-Built in four commits (user, 2026-12-08): the list by reservation fields, the grouping saved in a view, room fields with room rows, then the export. Built so far: the first two.
+Built in four commits (user, 2026-12-08): the list by reservation fields, the grouping saved in a view, room fields with room rows, then the export. Built so far: the first three.
 
 `ReservationGrouping` (room fields reuse the `room_group` and `room_type` values of `StayViewGrouping`):
 
@@ -171,7 +171,7 @@ Decided for room rows (user, 2026-12-08):
 | #   | Decision                                                                                                                                                                             |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | No Room status grouping. The stored status of a room is its housekeeping status.                                                                                                     |
-| 2   | A guest who changes rooms counts in the room of the list's date while staying then, otherwise in the room of the first night.                                                        |
+| 2   | A guest who changes rooms counts in the room of the list's date while staying then, otherwise in the room of the first night. On the departure day it is the last night's room.      |
 | 3   | The money of a booking with more than one room shows on its first room only. Its other rooms read "Billed to {reference}", so one balance never looks like several.                  |
 | 4   | Only the rooms the tab is about are listed: those arriving on Arrivals, departing on Departures and staying on In house. The heading counts are the rooms and guests to prepare for. |
 
@@ -185,6 +185,12 @@ Decided for room rows (user, 2026-12-08):
 
 - Built: the **Group** menu beside Sort and `group_by` in the URL (`ReservationGrouping`; an unknown value is the view's). The grouping stays when another tab opens, like the sort. `ReservationGroups` gives the SQL key and order of each grouping and the headings (`ReservationGroupData`) of the page. Status follows the enum order, names are A to Z, arrival dates are earliest first (latest first when the list sorts by arrival, latest first), and Owing comes before Nothing owing. A group with no value ("No company") comes last. A balance of 0 or a deposit held is Nothing owing.
 - Built: a view keeps its grouping in `reservation_views.group_by`. **Save view**, **+ New view**, Reset and Reset to default include it, like the sort. The URL has `group_by` only when it differs from the open view, and `none` turns off a grouping the view saves.
+- Built: the room fields, under **One row per room** in the Group menu. `ReservationRoomRows` joins the units to the list query, so a page has 24 rooms. The tab count stays the number of reservations.
+    - A row is the reservation with one unit: the dates, guests, room, meals and status are the unit's. Room type is the type of the assigned room, or the booked type with no room.
+    - The list's date is the day of Arrivals and Departures, and the first stay date of the other tabs (the business date on All dates). All lists the units that overlap the stay dates.
+    - The money shows on the topmost row of the booking in the list. By meal time a room has a row per meal, so its other rows also read "Billed to {reference}". List view says it in Balance, or in the first money column shown; the other money cells are empty.
+    - Room types and room groups follow the property's order, and meals their start time. "No room group" comes before "No room yet". A bed uses its own housekeeping status. Day use has no meals.
+    - The heading names beds sold one by one apart from rooms ("2 rooms · 4 beds · 8 adults"). Cancelled and no-show units are listed only for a booking with no other unit, and never counted.
 
 ## Phase 5: group mode
 

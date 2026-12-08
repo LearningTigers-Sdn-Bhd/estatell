@@ -135,29 +135,38 @@ class ReservationController extends Controller
         $page = $reservations->getCollection();
         $groups = $directory->groupHeadings($property, $filters, $reservations);
         $settings = $property->settings;
-        $boxes = $roomBox->forReservations($page, (bool) $settings?->auto_assign_rooms);
-        $repeats = array_flip($directory->repeatReservationIds($property, $page));
+        $autoAssign = (bool) $settings?->auto_assign_rooms;
+        $listsRooms = $filters->groupBy->listsRooms();
+        $openCount = $listsRooms ? $directory->count($property, $filters) : $reservations->total();
+        $listed = $page->unique();
+        $boxes = $listsRooms ? [] : $roomBox->forReservations($page, $autoAssign);
+        $repeats = array_flip($directory->repeatReservationIds($property, $listed));
         $canViewGuest = $request->user()->can(PermissionEnum::GuestsView->value);
-        $boats = Transportation::allows($property, TransportMode::Boat) ? $boatSummary->forReservations($page) : [];
-        $packages = $packageTags->forReservations($page);
+        $boats = Transportation::allows($property, TransportMode::Boat) ? $boatSummary->forReservations($listed) : [];
+        $packages = $packageTags->forReservations($listed);
         $count = fn (ReservationView $view): int => $view === $open
-            ? $reservations->total()
+            ? $openCount
             : $directory->count($property, $directory->filters($property, $request, $view, withStatuses: false, businessDate: $businessDate));
         $viewData = fn (ReservationView $view, ?int $count): ReservationViewData => ReservationViewData::fromModel($view, $viewList->key($view), $count, $viewList->isChanged($view));
 
-        $reservations->setCollection($page->map(fn (Reservation $reservation): ReservationListItemData => ReservationListItemData::fromModel(
-            $reservation,
-            $boxes[$reservation->id],
-            isset($repeats[$reservation->id]),
-            $canViewGuest,
-            $boats[$reservation->id] ?? null,
-            $packages[$reservation->id] ?? null,
-        )));
+        $reservations->setCollection($page->map(function (Reservation $reservation) use ($listsRooms, $roomBox, $autoAssign, $boxes, $repeats, $canViewGuest, $boats, $packages): ReservationListItemData {
+            $unit = $listsRooms ? $reservation->units->firstOrFail('id', $reservation->getAttribute('row_unit_id')) : null;
+
+            return ReservationListItemData::fromModel(
+                $reservation,
+                $unit === null ? $boxes[$reservation->id] : $roomBox->forUnit($unit, $reservation->getAttribute('row_assigned'), $autoAssign),
+                isset($repeats[$reservation->id]),
+                $canViewGuest,
+                $boats[$reservation->id] ?? null,
+                $packages[$reservation->id] ?? null,
+                $unit,
+            );
+        }));
 
         return Inertia::render('reservations/index', [
             'reservations' => ReservationListItemData::collect($reservations, PaginatedDataCollection::class),
             'views' => array_map(fn (ReservationView $view): ReservationViewData => $viewData($view, $count($view)), $viewList->visible($views)),
-            'openView' => $viewData($open, $reservations->total()),
+            'openView' => $viewData($open, $openCount),
             'hiddenViews' => array_values(array_map(
                 fn (ReservationView $view): ReservationViewData => $viewData($view, null),
                 array_filter($views, fn (ReservationView $view): bool => $view->is_hidden),

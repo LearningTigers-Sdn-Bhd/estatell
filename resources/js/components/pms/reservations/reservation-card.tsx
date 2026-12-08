@@ -51,7 +51,8 @@ type Item = App.Data.Reservations.ReservationListItemData;
  * there is one, and the money strip (Room total, Paid, Balance).
  * The title is a stretched link that opens the reservation. `fields` holds the visible layout fields: the room box, the
  * source badge, the Balance cell, the company (a line under the stay strip), the meal plan and each remark follow them. The Dietary line shows on
- * the Diet tab (`withDietary`) even when hidden.
+ * the Diet tab (`withDietary`) even when hidden. In a list with one card per room, the booking's money shows on one card and the
+ * others say where it is (`billedTo`).
  */
 export function ReservationCard({
     reservation,
@@ -232,7 +233,7 @@ export function ReservationCard({
                             className="relative z-10"
                         />
                     )}
-                    {reservation.isGroup && (
+                    {reservation.unitCount > 1 && (
                         <span className="tabular-nums">
                             {reservation.unitCount} units
                         </span>
@@ -297,49 +298,55 @@ export function ReservationCard({
                         </span>
                     </p>
                 )}
-                <dl
-                    className={cn(
-                        'mt-auto grid divide-x rounded-lg bg-muted py-2 text-sm',
-                        showsBalance ? 'grid-cols-3' : 'grid-cols-2',
-                    )}
-                >
-                    <MoneyCell
-                        label={<RoomTotalLabel />}
-                        amount={reservation.total}
-                    />
-                    <MoneyCell
-                        label="Paid"
-                        amount={reservation.paid}
-                        note={
-                            Number(reservation.billedToCompany) > 0 ? (
-                                <>
-                                    +{' '}
-                                    <MoneyText
-                                        amount={reservation.billedToCompany}
-                                        currency={null}
-                                        plain
-                                    />{' '}
-                                    billed to company
-                                </>
-                            ) : undefined
-                        }
-                    />
-                    {showsBalance && (
+                {reservation.billedTo !== null ? (
+                    <p className="mt-auto rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+                        Billed to {reservation.billedTo}
+                    </p>
+                ) : (
+                    <dl
+                        className={cn(
+                            'mt-auto grid divide-x rounded-lg bg-muted py-2 text-sm',
+                            showsBalance ? 'grid-cols-3' : 'grid-cols-2',
+                        )}
+                    >
                         <MoneyCell
-                            label="Balance"
-                            amount={reservation.balance}
-                            owing
+                            label={<RoomTotalLabel />}
+                            amount={reservation.total}
+                        />
+                        <MoneyCell
+                            label="Paid"
+                            amount={reservation.paid}
                             note={
-                                reservation.depositHeld ? (
-                                    <StatusBadge
-                                        status={reservation.depositHeld}
-                                        dot={false}
-                                    />
+                                Number(reservation.billedToCompany) > 0 ? (
+                                    <>
+                                        +{' '}
+                                        <MoneyText
+                                            amount={reservation.billedToCompany}
+                                            currency={null}
+                                            plain
+                                        />{' '}
+                                        billed to company
+                                    </>
                                 ) : undefined
                             }
                         />
-                    )}
-                </dl>
+                        {showsBalance && (
+                            <MoneyCell
+                                label="Balance"
+                                amount={reservation.balance}
+                                owing
+                                note={
+                                    reservation.depositHeld ? (
+                                        <StatusBadge
+                                            status={reservation.depositHeld}
+                                            dot={false}
+                                        />
+                                    ) : undefined
+                                }
+                            />
+                        )}
+                    </dl>
+                )}
             </CardContent>
         </Card>
     );
