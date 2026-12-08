@@ -6,17 +6,18 @@ Island and jetty properties (Perhentian, Redang, Tioman, Semporna) bring guests 
 
 Transportation records how each room's guests travel in and out, at what price, on which vehicle and with which crew. Boats and Land transfers are two **modes** of one module on one set of `transport_*` tables.
 
-| File                                       | Covers                                                                   |
-| ------------------------------------------ | ------------------------------------------------------------------------ |
-| [Data model](02-data-model.md)             | Tables, enums, strategy classes, the data migration                      |
-| [Routes](03-routes.md)                     | Settings › Transportation › Routes, the route page and a boat's Schedule |
-| [Fares](04-fares.md)                       | What a fare is, the Fares tab, the fare pickers                          |
-| [Vehicles and crew](05-vehicles-crew.md)   | The Vehicles and Crew tabs                                               |
-| [Legs](06-legs.md)                         | A room's legs: the Transport tab, charges, the booking form, the portal  |
-| [Runs](07-runs.md)                         | Boat sailings and van runs on one date                                   |
-| [Boat Trips board](08-boat-trips-board.md) | Front desk › Boat Trips                                                  |
-| [Transfers page](09-transfers-page.md)     | Front desk › Transfers                                                   |
-| [Manifests](10-manifests.md)               | The Boat Manifest and the Transfer Manifest exports                      |
+| File                                             | Covers                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| [Data model](02-data-model.md)                   | Tables, enums, strategy classes, the data migration                       |
+| [Routes](03-routes.md)                           | Settings › Transportation › Routes, the route page and a boat's Schedule  |
+| [Fares](04-fares.md)                             | What a fare is, the Fares tab, the fare pickers                           |
+| [Vehicles and crew](05-vehicles-crew.md)         | The Vehicles and Crew tabs                                                |
+| [Legs](06-legs.md)                               | A room's legs: the Transport tab, charges, the booking form, the portal   |
+| [Runs](07-runs.md)                               | Boat sailings and van runs on one date                                    |
+| [Boat Trips board](08-boat-trips-board.md)       | Front desk › Boat Trips                                                   |
+| [Transfers page](09-transfers-page.md)           | Front desk › Transfers                                                    |
+| [Manifests](10-manifests.md)                     | The Boat Manifest and the Transfer Manifest exports                       |
+| [Multi-leg transfers](11-multi-leg-transfers.md) | Planned: a road journey in parts, each with its own driver and a handover |
 
 ## Decisions
 
