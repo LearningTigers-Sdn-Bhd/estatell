@@ -5,14 +5,18 @@ require_once __DIR__.'/../Support/ReportSetup.php';
 use App\Data\Reports\InHouseRow;
 use App\Data\Reports\ReportFilters;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\RemarkKind;
 use App\Enums\ReportKey;
 use App\Enums\StayType;
 use App\Enums\UnitStatus;
 use App\Models\Company;
 use App\Models\Folio;
 use App\Models\FolioLine;
+use App\Models\MealPeriod;
 use App\Models\Property;
+use App\Models\RatePlanInclusion;
 use App\Models\Reservation;
+use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
 use App\Models\Room;
 use App\Models\UnitDayUse;
@@ -72,7 +76,7 @@ test('the page opens on the business date and a date in the URL replaces it', fu
         ->where('to', '2026-10-10')
         ->where('maxRangeDays', null)
         ->where('sort', 'room')
-        ->has('layout.columns', 16)
+        ->has('layout.columns', 18)
         ->where('rows.meta.total', 1));
 
     $this->actingAs($user)->get(inHouseUrl($property, '?date=2026-10-14'))->assertInertia(fn (Assert $page) => $page
@@ -170,7 +174,7 @@ test('the report returns only the requested row keys and is in the registry', fu
     $keys = array_map(fn ($column): string => $column->key, ReportKey::InHouse->columns());
 
     expect(array_map(fn (InHouseRow $row): int => $row->key, $report->rows($property, $filters, [$first->id])))->toBe([$first->id])
-        ->and($keys)->toBe(['reservation', 'guest', 'room', 'arrival', 'arrival_time', 'departure', 'departure_time', 'stay', 'guests', 'adults', 'children', 'company', 'total', 'paid', 'billed', 'balance'])
+        ->and($keys)->toBe(['reservation', 'guest', 'room', 'arrival', 'arrival_time', 'departure', 'departure_time', 'stay', 'guests', 'adults', 'children', 'company', 'meal_plan', 'dietary_remarks', 'total', 'paid', 'billed', 'balance'])
         ->and(ReportKey::InHouse->maxRangeDays())->toBeNull()
         ->and(ReportKey::InHouse->report())->toBeInstanceOf(InHouseReport::class);
 });
@@ -230,4 +234,24 @@ test('the total balance counts each reservation once', function () {
     $this->actingAs($user)->get(inHouseUrl($property, 'date=2026-10-10'))->assertInertia(fn (Assert $page) => $page
         ->has('rows.data', 2)
         ->where('totals.figures.balance', '1200.00'));
+});
+
+test('a row has the meal plan and the dietary remark for the kitchen, both hidden by default', function () {
+    [, $property] = reportSetup();
+    $unit = stayingUnit($property, '2026-10-09', '2026-10-12');
+    foreach ([['Dinner', '19:00'], ['Breakfast', '07:00']] as [$meal, $startsAt]) {
+        RatePlanInclusion::factory()->for($unit->ratePlan)->create([
+            'meal_period_id' => MealPeriod::factory()->for($property)->create(['name' => $meal, 'starts_at' => $startsAt, 'ends_at' => '23:00'])->id,
+        ]);
+    }
+    ReservationRemark::factory()->for($unit->reservation)->create(['kind' => RemarkKind::Dietary, 'body' => 'No nuts']);
+    ReservationRemark::factory()->for($unit->reservation)->create(['kind' => RemarkKind::Payment, 'body' => 'Pays later']);
+    $plain = stayingUnit($property, '2026-10-09', '2026-10-12');
+
+    $rows = collect(app(InHouseReport::class)->rows($property, new ReportFilters('2026-10-10', '2026-10-10')))->keyBy('key');
+    $hidden = collect(ReportKey::InHouse->columns())->reject(fn ($column): bool => $column->defaultVisible)->pluck('key')->all();
+
+    expect($rows[$unit->id]->cells())->toMatchArray(['meal_plan' => 'Breakfast, Dinner', 'dietary_remarks' => 'No nuts'])
+        ->and($rows[$plain->id]->cells())->toMatchArray(['dietary_remarks' => ''])
+        ->and($hidden)->toContain('meal_plan', 'dietary_remarks');
 });

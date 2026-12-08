@@ -615,6 +615,8 @@ enum ReportKey: string
                 new ReportColumn('adults', __('Adults'), ColumnAlign::Right, false),
                 new ReportColumn('children', __('Children'), ColumnAlign::Right, false),
                 new ReportColumn('company', __('Company'), ColumnAlign::Left, false),
+                new ReportColumn('meal_plan', __('Meal plan'), ColumnAlign::Left, false),
+                new ReportColumn('dietary_remarks', RemarkKind::Dietary->label(), ColumnAlign::Left, false),
                 new ReportColumn('total', __('Total'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('paid', __('Paid'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('billed', __('Billed to company'), ColumnAlign::Right, false, money: true),
