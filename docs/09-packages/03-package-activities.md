@@ -30,7 +30,22 @@ facility_bookings     + included_in_package boolean default false
 
 ## Settings
 
-Settings › Rate plans › {package} › **Activities** (icon `Compass`, after Inclusions). One row per activity: Activity, Stay day (Day 1 is the arrival day), Session (or "Pick on booking"), Ticked on booking, move up and down, remove. `SaveRatePlanActivities` replaces the list like `SaveRatePlanInclusions`: rows with an `id` change, new rows are added, rows left out are removed, and one `rate_plan.activities_updated` is logged when anything changed.
+Settings › Rate plans › {package} › **Activities** (icon `Compass`, after Inclusions).
+
+```
+┌ Afternoon River Cruise ▾ ───────────────────── ↑ ↓ 🗑 ┐
+│ Days  [Day 1 Arr✓] [Day 2] [Day 3✓] [Day 4] [Day 5 Dep] │
+│ Day 1 · Arr   [16:20–18:20 ▾]   [Included | Optional]   │
+│ Day 3         [15:30–17:30 ▾]   [Included | Optional]   │
+└──────────────────────────────────────────────────────┘
+[+ Add activity]
+```
+
+- **One card per activity** (built 2026-12-08; before, one table row per activity and day, with the day typed as a number). The card picks the activity, then its **Days** as chips (`ToggleGroup`, multiple). A package with fixed nights shows the arrival day to the departure day (4 nights: Day 1 to Day 5), marked **Arr** and **Dep**; a package without fixed nights shows 7 days. A saved day later than that still shows.
+- **Each picked day has its own settings**, one line per day under the chips: **Session** (a session of the activity, or **Any session**: staff pick the time on the booking, which pre-fills the first session) and **Included** or **Optional** (`is_default_selected`: Included starts ticked on the booking form, Optional starts unticked). Sukau's 4D3N afternoon cruise leaves at 16:20 on day 1 and 15:30 on day 3; Big 5's night cruise is Included on day 2 and Optional on day 3.
+- A newly picked day copies the session and Included/Optional of the card's nearest earlier day. Changing the activity clears the sessions. A card with no day picked saves nothing, and says so.
+- **The table does not change.** `rate_plan_activities` keeps one row per activity and day; the browser groups them (`activityCards()` in `activity-days.ts`) and sends them back flat (`activityRows()`), card by card and each card's days from the earliest, so `position` follows the cards. An activity twice on one day (two sessions) shows as two cards, so no row is lost. Server errors are keyed by row (`activities.{n}.…`) and shown on the card and day of that row.
+- `SaveRatePlanActivities` replaces the list like `SaveRatePlanInclusions`: rows with an `id` change, new rows are added, rows left out are removed, and one `rate_plan.activities_updated` is logged when anything changed. The form starts again from the saved rows after a save, so new days get their ids.
 
 Refused (error toast, nothing written): an archived plan, a plan that is not a package, an `id` of another plan, a session of another facility, and an inactive facility the plan did not already use. A facility of another property fails validation.
 

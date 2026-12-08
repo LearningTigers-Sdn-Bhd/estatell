@@ -29,6 +29,8 @@ export default function RatePlanActivities({
             >
                 {facilitiesEnabled ? (
                     <ActivitiesForm
+                        // A save gives new days their ids: start again from the saved rows.
+                        key={activities.map((activity) => activity.id).join()}
                         ratePlan={ratePlan}
                         activities={activities}
                         facilities={facilities}
