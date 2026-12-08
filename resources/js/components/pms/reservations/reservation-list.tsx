@@ -19,7 +19,7 @@ import {
     ExternalReference,
     reservationSubtitle,
 } from './reservation-parts';
-import { show } from '@/routes/reservations';
+import { reservationUrl } from './reservation-url';
 import { ReservationGroupHeading } from './reservation-group-heading';
 import { RoomBox } from './room-box';
 
@@ -33,6 +33,7 @@ const COLUMN_IDS: Record<string, string> = { stay: 'arrival' };
 
 /** The narrowest each column gets, by column id. */
 const MIN_WIDTHS: Record<string, string> = {
+    property: 'min-w-40',
     reference: 'min-w-32',
     booker: 'min-w-50',
     arrival: 'min-w-50',
@@ -109,6 +110,7 @@ export function ReservationList({
     groups,
     isFolded,
     onToggleGroup,
+    onRowClick,
 }: {
     reservations: Item[];
     currency: App.Data.Property.CurrencyData | null;
@@ -122,6 +124,8 @@ export function ReservationList({
     onSortChange: (sort: string) => void;
     pagination: DataTablePagination;
     empty: ReactNode;
+    /** What a row click does. Without it the row opens the reservation page; group mode opens its side panel. */
+    onRowClick?: (item: Item) => void;
 }) {
     const visible = useMemo(() => {
         const keys = layout.columns
@@ -152,11 +156,16 @@ export function ReservationList({
                 </span>
             ) : null;
         const byKey = {
+            property: column.accessor('propertyName', {
+                header: 'Property',
+                enableSorting: false,
+                cell: (info) => info.getValue(),
+            }),
             reference: column.accessor('reference', {
                 header: 'Ref',
                 cell: (info) => (
                     <Link
-                        href={show.url({ reservation: info.row.original.id })}
+                        href={reservationUrl(info.row.original)}
                         onClick={(event) => event.stopPropagation()}
                         className="font-medium tabular-nums underline-offset-4 hover:underline"
                     >
@@ -250,8 +259,8 @@ export function ReservationList({
                         info.row.original,
                         <MoneyText
                             amount={info.getValue()}
-                            currency={currency}
-                            plain
+                            currency={info.row.original.currency ?? currency}
+                            plain={currency !== null}
                         />,
                     ),
             }),
@@ -265,8 +274,10 @@ export function ReservationList({
                         <span className="flex flex-col">
                             <MoneyText
                                 amount={info.getValue()}
-                                currency={currency}
-                                plain
+                                currency={
+                                    info.row.original.currency ?? currency
+                                }
+                                plain={currency !== null}
                             />
                             {!showsBilled &&
                                 Number(info.row.original.billedToCompany) >
@@ -278,8 +289,11 @@ export function ReservationList({
                                                 info.row.original
                                                     .billedToCompany
                                             }
-                                            currency={currency}
-                                            plain
+                                            currency={
+                                                info.row.original.currency ??
+                                                currency
+                                            }
+                                            plain={currency !== null}
                                         />{' '}
                                         billed to company
                                     </span>
@@ -307,8 +321,10 @@ export function ReservationList({
                             >
                                 <MoneyText
                                     amount={info.getValue()}
-                                    currency={currency}
-                                    plain
+                                    currency={
+                                        info.row.original.currency ?? currency
+                                    }
+                                    plain={currency !== null}
                                 />
                             </span>
                             {info.row.original.depositHeld && (
@@ -330,8 +346,8 @@ export function ReservationList({
                         info.row.original,
                         <MoneyText
                             amount={info.getValue()}
-                            currency={currency}
-                            plain
+                            currency={info.row.original.currency ?? currency}
+                            plain={currency !== null}
                         />,
                     ),
             }),
@@ -428,7 +444,7 @@ export function ReservationList({
             onSortChange={onSortChange}
             pagination={pagination}
             onRowClick={(row) =>
-                router.visit(show.url({ reservation: row.id }))
+                onRowClick ? onRowClick(row) : router.visit(reservationUrl(row))
             }
             empty={empty}
         />

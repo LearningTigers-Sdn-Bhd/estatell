@@ -6807,6 +6807,9 @@ meals: string[],
 housekeepingRemarks: string | null,
 packageRemarks: string | null,
 paymentRemarks: string | null,
+propertyCode: string | null,
+propertyName: string | null,
+currency: App.Data.Property.CurrencyData | null,
 };
 export type ReservationMoneyData = {
 total: string,

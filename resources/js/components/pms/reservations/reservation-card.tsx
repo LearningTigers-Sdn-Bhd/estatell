@@ -33,8 +33,6 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { show as showGuest } from '@/routes/guests';
-import { show } from '@/routes/reservations';
 import {
     ReservationMarkers,
     ReservationPackageLine,
@@ -42,6 +40,7 @@ import {
     reservationSubtitle,
 } from './reservation-parts';
 import { RoomBox } from './room-box';
+import { bookerUrl, reservationUrl } from './reservation-url';
 
 type Item = App.Data.Reservations.ReservationListItemData;
 
@@ -49,7 +48,8 @@ type Item = App.Data.Reservations.ReservationListItemData;
  * One reservation as a card: room box, title with markers, the reference and booking date, stay strip, status and
  * occupancy, what was booked (room types, the package, the channel reference) as one-line rows, the dietary remark when
  * there is one, and the money strip (Room total, Paid, Balance).
- * The title is a stretched link that opens the reservation. `fields` holds the visible layout fields: the room box, the
+ * The title is a stretched link that opens the reservation, or with `onOpen` a stretched button (group mode opens its
+ * side panel). A group-mode card names its property before the booking date. `fields` holds the visible layout fields: the room box, the
  * source badge, the Balance cell, the company (a line under the stay strip), the meal plan and each remark follow them. The Dietary line shows on
  * the Diet tab (`withDietary`) even when hidden. In a list with one card per room, the booking's money shows on one card and the
  * others say where it is (`billedTo`).
@@ -58,10 +58,12 @@ export function ReservationCard({
     reservation,
     fields,
     withDietary = false,
+    onOpen,
 }: {
     reservation: Item;
     fields: ReadonlySet<string>;
     withDietary?: boolean;
+    onOpen?: () => void;
 }) {
     const remarks: {
         key: string;
@@ -113,18 +115,28 @@ export function ReservationCard({
                 {fields.has('rooms') && (
                     <RoomBox
                         box={reservation.roomBox}
-                        href={show.url({ reservation: reservation.id })}
+                        href={reservationUrl(reservation)}
                     />
                 )}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex min-w-0 items-center gap-1.5">
                         <h2 className="truncate font-heading text-base leading-snug font-medium">
-                            <Link
-                                href={show.url({ reservation: reservation.id })}
-                                className="after:absolute after:inset-0"
-                            >
-                                {reservation.title}
-                            </Link>
+                            {onOpen ? (
+                                <button
+                                    type="button"
+                                    onClick={onOpen}
+                                    className="text-left after:absolute after:inset-0"
+                                >
+                                    {reservation.title}
+                                </button>
+                            ) : (
+                                <Link
+                                    href={reservationUrl(reservation)}
+                                    className="after:absolute after:inset-0"
+                                >
+                                    {reservation.title}
+                                </Link>
+                            )}
                         </h2>
                         <ReservationMarkers reservation={reservation} />
                     </div>
@@ -132,6 +144,9 @@ export function ReservationCard({
                         {reservationSubtitle(reservation)}
                     </p>
                     <p className="text-xs text-muted-foreground">
+                        {reservation.propertyName && (
+                            <>{reservation.propertyName} · </>
+                        )}
                         Booked <DateText date={reservation.bookedOn} />
                     </p>
                 </div>
@@ -150,13 +165,7 @@ export function ReservationCard({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem
-                            render={
-                                <Link
-                                    href={show.url({
-                                        reservation: reservation.id,
-                                    })}
-                                />
-                            }
+                            render={<Link href={reservationUrl(reservation)} />}
                         >
                             Open reservation
                         </DropdownMenuItem>
@@ -164,9 +173,10 @@ export function ReservationCard({
                             <DropdownMenuItem
                                 render={
                                     <Link
-                                        href={showGuest.url({
-                                            guest: reservation.bookerId,
-                                        })}
+                                        href={bookerUrl(
+                                            reservation,
+                                            reservation.bookerId,
+                                        )}
                                     />
                                 }
                             >

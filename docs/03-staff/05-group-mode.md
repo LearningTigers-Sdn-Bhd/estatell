@@ -112,15 +112,17 @@ A single property gets the same look-ahead in Reports › History & forecast: th
 
 ## Reservations
 
-`GET /g/{group}/reservations` (`group.reservations`), Group › Reservations: every property's bookings in one list, so an owner finds a guest without knowing which lodge they booked.
+`GET /g/{group}/reservations` (`group.reservations`), Group › Reservations: every property's bookings in one list, so an owner finds a guest without knowing which lodge they booked. It is the [reservations list](../12-reservations/06-reservation-page.md#reservations-list-index-archetype) over several properties ([Phase 5](../12-reservations/18-list-views.md#phase-5-group-mode), 2026-12-08).
 
-- Covers the properties whose role shows reservations (`reservations.view`); the others are named. Guest names show only where the role shows guests (`guests.view`), and a name search looks only there; elsewhere the row shows the reference.
-- Filters in the URL: `search` (reference, short code, channel reference, or the booker's name, email or phone), `status` (one reservation status, or all), `from` and `to` (stays that touch the dates) and `property` (a property code, or all). A plain list starts today; a search looks at every date.
-- Columns: Booking (guest and reference), Stay, Rooms, Pax, Status, Source, Room total and Balance in the property's currency (a balance owed shows in the danger colour). Sorted by property (by name), then by arrival, 25 a page; each property's rows sit under one heading row that names it, instead of a Property column on every row (2026-11-26).
-- **Export CSV** (`group.reservations.export`): every matching booking, up to 5,000.
-- Built by `GroupReservations` with the same joins as the property's reservation list. Queries do not grow with the bookings on a page (tested).
-
-- **A row opens the [reservation panel](#reservation-panel)** (2026-11-26), not the property: the owner reads the booking without leaving the group, and the panel links into the property.
+- Covers the properties whose role shows reservations (`reservations.view`); the others are named. With none, the list is empty. Guest names show only where the role shows guests (`guests.view`), and a name search looks only there; elsewhere the row shows the reference.
+- The tabs are the built-in views (All, Arrivals, Departures, In house, Diet) with their counts. No saved views: no ⋮ in the tabs, no **+ New view**, no **Save view**, no **Fields**.
+- The toolbar and filters are the property list's, in the URL the same way (`filter[...]`, `sort`). **Property** starts the filter row (`filter[property]`, a property code). Source, Company, Sales person and Segment show only once one property is picked: their values belong to one property.
+- "Today" and a view's relative dates are each property's own business date; a picked day or date range is the same calendar dates everywhere. When the business dates differ, a line under the toolbar names them. On the All tab a search looks at every date.
+- Fields: the default fields with **Property** first. Money shows in each row's currency; the header names the currency when every property listed has the same one.
+- Built by `GroupReservationList` and `ReservationDirectory` with a `ReservationListScope`. Queries do not grow with the bookings on a page (tested).
+- **Export** (`group.reservations.export`, `group.reservations.pdf`): CSV or PDF of every matching booking, up to 5,000, by search, the dates and the property. The export moves to the list's filters in the last commit of Phase 5.
+    - The export is still built by `GroupReservations`.
+- **A row or card opens the [reservation panel](#reservation-panel)** (2026-11-26), not the property: the owner reads the booking without leaving the group, and the panel links into the property. The reference and the card menu link into the property.
 
 ## Reservation panel
 

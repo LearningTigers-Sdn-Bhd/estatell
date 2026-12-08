@@ -4,14 +4,13 @@ require_once __DIR__.'/../Support/GroupSetup.php';
 
 use App\Actions\Staff\GrantPropertyAccess;
 use App\Enums\DefaultRoleEnum;
+use App\Models\BusinessDate;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Role;
 use App\Models\User;
-use App\Services\Group\GroupReservations;
-use App\Services\Staff\GroupProperties;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -31,7 +30,7 @@ function groupBooking(Property $property, array $setup, string $key, string $gue
     return $reservation;
 }
 
-test('the list shows every property\'s bookings from today, property by property, by arrival', function () {
+test('the list shows every property\'s bookings from the business date, by arrival, with each property', function () {
     $setup = liveGroupSetup();
     grantKinabatangan($setup, $setup['manager'], DefaultRoleEnum::Manager);
     groupBooking($setup['sepilok'], $setup, 'sepilok', 'Ann Lee', '2026-10-15');
@@ -43,13 +42,19 @@ test('the list shows every property\'s bookings from today, property by property
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('group/reservations')
-            ->where('filters.from', '2026-10-14')
+            ->where('filters.stay.from', '2026-10-14')
+            ->where('openView.key', 'all')
+            ->has('views', 5)
+            ->where('views.0.count', 3)
             ->has('reservations.data', 3)
-            ->where('reservations.data.0.guest', 'Ben Tan')
-            ->where('reservations.data.0.propertyName', 'Tanini Kinabatangan')
-            ->where('reservations.data.0.rooms', 1)
-            ->where('reservations.data.1.guest', 'Cal Ng')
-            ->where('reservations.data.2.guest', 'Ann Lee')
+            ->where('reservations.data.0.title', 'Ann Lee')
+            ->where('reservations.data.0.propertyName', $setup['sepilok']->name)
+            ->where('reservations.data.1.title', 'Ben Tan')
+            ->where('reservations.data.1.propertyCode', $setup['kinabatangan']->code)
+            ->where('reservations.data.2.title', 'Cal Ng')
+            ->where('layout.columns.0.key', 'property')
+            ->where('businessDates', [])
+            ->where('sources', [])
             ->has('properties', 2));
 });
 
@@ -60,11 +65,51 @@ test('a search finds a guest at any property and on any date, and the property f
     groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Carla Wong', '2026-11-05');
     groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Dan Lim');
 
-    $this->actingAs($setup['manager'])->get(groupReservationsUrl($setup['sepilok'], '?search=carla'))
-        ->assertInertia(fn (Assert $page) => $page->where('filters.from', null)->has('reservations.data', 2));
+    $this->actingAs($setup['manager'])->get(groupReservationsUrl($setup['sepilok'], '?filter[search]=carla'))
+        ->assertInertia(fn (Assert $page) => $page->where('filters.stay.mode', 'all')->has('reservations.data', 2));
 
-    $this->get(groupReservationsUrl($setup['sepilok'], '?search=carla&property='.$setup['kinabatangan']->code))
-        ->assertInertia(fn (Assert $page) => $page->has('reservations.data', 1)->where('reservations.data.0.propertyCode', $setup['kinabatangan']->code));
+    $this->get(groupReservationsUrl($setup['sepilok'], '?filter[search]=carla&filter[property]='.$setup['kinabatangan']->code))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('property', $setup['kinabatangan']->code)
+            ->has('reservations.data', 1)
+            ->where('reservations.data.0.propertyCode', $setup['kinabatangan']->code)
+            ->has('sources', fn (Assert $sources) => $sources->etc()));
+});
+
+test('the property\'s own filters apply only once one property is picked', function () {
+    $setup = liveGroupSetup();
+    grantKinabatangan($setup, $setup['manager'], DefaultRoleEnum::Manager);
+    $ann = groupBooking($setup['sepilok'], $setup, 'sepilok', 'Ann Lee');
+    groupBooking($setup['sepilok'], $setup, 'sepilok', 'Bea Ong');
+    groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Cal Ng');
+    $source = (string) $ann->booking_source_id;
+
+    $this->actingAs($setup['manager'])->get(groupReservationsUrl($setup['sepilok'], '?filter[source]='.$source))
+        ->assertInertia(fn (Assert $page) => $page->where('filters.sources', [])->has('reservations.data', 3));
+
+    $this->get(groupReservationsUrl($setup['sepilok'], '?filter[source]='.$source.'&filter[property]='.$setup['sepilok']->code))
+        ->assertInertia(fn (Assert $page) => $page->where('filters.sources', [$source])->where('reservations.data.0.title', 'Ann Lee'));
+});
+
+test('today is each property\'s own business date', function () {
+    $setup = liveGroupSetup();
+    grantKinabatangan($setup, $setup['manager'], DefaultRoleEnum::Manager);
+    BusinessDate::query()->where('property_id', $setup['kinabatangan']->id)->update(['date' => '2026-10-13']);
+    groupBooking($setup['sepilok'], $setup, 'sepilok', 'Ann Lee', '2026-10-14');
+    groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Ben Tan', '2026-10-13');
+    groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Cal Ng', '2026-10-14');
+
+    $this->actingAs($setup['manager'])->get(groupReservationsUrl($setup['sepilok'], '?filter[tab]=arrivals'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('reservations.data', 2)
+            ->where('reservations.data.0.title', 'Ben Tan')
+            ->where('reservations.data.1.title', 'Ann Lee')
+            ->has('businessDates', 2));
+
+    $this->get(groupReservationsUrl($setup['sepilok'], '?filter[tab]=arrivals&filter[day]=2026-10-14'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('reservations.data', 2)
+            ->where('reservations.data.1.title', 'Cal Ng'));
 });
 
 test('a property whose role does not show reservations is left out, and guest names follow the role', function () {
@@ -72,17 +117,27 @@ test('a property whose role does not show reservations is left out, and guest na
     $noGuests = Role::query()->create(['property_id' => $setup['kinabatangan']->id, 'name' => 'Bookings only']);
     $noGuests->givePermissionTo('reservations.view');
     app(GrantPropertyAccess::class)($setup['kinabatanganOwner'], $setup['kinabatangan'], $setup['manager'], $noGuests);
-    groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Hidden Name');
+    $hidden = groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Hidden Name');
 
-    $this->actingAs($setup['manager'])->get(groupReservationsUrl($setup['sepilok'], '?search=Hidden'))
+    $this->actingAs($setup['manager'])->get(groupReservationsUrl($setup['sepilok'], '?filter[search]=Hidden'))
         ->assertInertia(fn (Assert $page) => $page->has('reservations.data', 0));
 
     $this->get(groupReservationsUrl($setup['sepilok']))
-        ->assertInertia(fn (Assert $page) => $page->has('reservations.data', 1)->where('reservations.data.0.guest', null));
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('reservations.data', 1)
+            ->where('reservations.data.0.title', $hidden->reference)
+            ->where('reservations.data.0.bookerName', '')
+            ->where('reservations.data.0.bookerId', null));
 
     grantKinabatangan($setup, $setup['frontDesk'], DefaultRoleEnum::Housekeeping);
     $this->actingAs($setup['frontDesk'])->get(groupReservationsUrl($setup['sepilok']))
         ->assertInertia(fn (Assert $page) => $page->where('leftOut', ['Tanini Kinabatangan']));
+
+    $housekeeper = User::factory()->for($setup['sepilok'])->withRole(DefaultRoleEnum::Housekeeping)->create();
+    grantKinabatangan($setup, $housekeeper, DefaultRoleEnum::Housekeeping);
+    $this->actingAs($housekeeper)->get(groupReservationsUrl($setup['sepilok']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('reservations.data', 0)->has('leftOut', 2));
 });
 
 test('the CSV has every matching booking with its property', function () {
@@ -104,13 +159,10 @@ test('the CSV has every matching booking with its property', function () {
 test('a page of bookings costs the same queries however many bookings it shows', function () {
     $setup = liveGroupSetup();
     grantKinabatangan($setup, $setup['manager'], DefaultRoleEnum::Manager);
-    $service = app(GroupReservations::class);
-    [$properties, $guests] = $service->scope($setup['manager'], app(GroupProperties::class)->propertiesFor($setup['manager'], $setup['sepilok']->group));
-    $filters = ['search' => null, 'status' => null, 'from' => '2026-10-14', 'to' => null, 'property' => null];
-    $count = function () use ($service, $properties, $guests, $filters): int {
+    $count = function () use ($setup): int {
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $service->page($properties, $guests, $filters);
+        $this->actingAs($setup['manager'])->get(groupReservationsUrl($setup['sepilok']))->assertOk();
         DB::disableQueryLog();
 
         return count(DB::getQueryLog());
@@ -121,6 +173,7 @@ test('a page of bookings costs the same queries however many bookings it shows',
     Model::preventLazyLoading();
 
     try {
+        $count();
         $few = $count();
         groupBooking($setup['sepilok'], $setup, 'sepilok', 'Three');
         groupBooking($setup['kinabatangan'], $setup, 'kinabatangan', 'Four');

@@ -1,17 +1,11 @@
 import { Head, router } from '@inertiajs/react';
-import { CalendarCheck, Search } from 'lucide-react';
-import { Fragment, useState } from 'react';
-import { DateRangePicker } from '@/components/pms/date-range-picker';
+import { CalendarDays, LogIn, LogOut } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
-import { formatMoney } from '@/components/pms/money-text';
+import { FilterMenu } from '@/components/pms/filter-menu';
 import { GroupExportMenu } from '@/components/pms/group/group-export-menu';
-import {
-    PropertySectionRow,
-    startsProperty,
-} from '@/components/pms/group/property-section-row';
 import {
     ReservationPeekSheet,
     type PeekTarget,
@@ -20,18 +14,29 @@ import {
     PaginationFooter,
     toPaginationData,
 } from '@/components/pms/pagination-footer';
-import { StatusBadge } from '@/components/pms/status-badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { MovementMode } from '@/components/pms/reservations/movement-mode';
+import { ReservationCard } from '@/components/pms/reservations/reservation-card';
+import { ReservationFiltersBar } from '@/components/pms/reservations/reservation-filters';
+import type { ReservationFilterOptions } from '@/components/pms/reservations/reservation-filters';
+import { ReservationList } from '@/components/pms/reservations/reservation-list';
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
-import { cn } from '@/lib/utils';
+    hasActiveFilters,
+    NO_VIEW_DEFAULTS,
+    reservationQuery,
+    resetFilters,
+    tabQuery,
+} from '@/components/pms/reservations/reservation-query';
+import type {
+    ReservationFilters,
+    ReservationView,
+    ViewDefaults,
+} from '@/components/pms/reservations/reservation-query';
+import type { SortOption } from '@/components/pms/reservations/reservation-sort-menu';
+import { useReservationView } from '@/components/pms/reservations/use-reservation-view';
+import { viewIcons } from '@/components/pms/reservations/view-icons';
+import { TabLinks } from '@/components/pms/tab-links';
+import type { TabLink } from '@/components/pms/tab-links';
+import { Button } from '@/components/ui/button';
 import { dashboard as groupDashboard, reservations } from '@/routes/group';
 import {
     exportMethod as exportCsv,
@@ -39,292 +44,379 @@ import {
 } from '@/routes/group/reservations';
 
 type Group = { id: number; name: string };
-type Row = App.Data.Group.GroupReservationRowData;
-type Filters = {
-    search: string | null;
-    status: string | null;
-    from: string | null;
-    to: string | null;
-    property: string | null;
-};
-type Page = {
-    data: Row[];
-    current_page: number;
-    last_page: number;
-    from: number | null;
-    to: number | null;
-    total: number;
-    prev_page_url: string | null;
-    next_page_url: string | null;
+type Item = App.Data.Reservations.ReservationListItemData;
+type Query = ReturnType<typeof reservationQuery>;
+
+type Props = {
+    group: Group;
+    reservations: Illuminate.LengthAwarePaginator<number, Item>;
+    /** The built-in views as tabs, each with its count. Group mode has no saved views. */
+    views: App.Data.Reservations.ReservationViewData[];
+    openView: App.Data.Reservations.ReservationViewData;
+    statusOptions: App.Data.Reservations.ReservationStatusCountData[];
+    /** The business date of the first property listed. The quick dates count from it. */
+    quickDatesFrom: string;
+    movementDate: string | null;
+    /** Each property's business date, only when they differ. */
+    businessDates: { name: string; date: string }[];
+    filters: ReservationFilters;
+    /** The picked property's code, or empty for every property. */
+    property: string;
+    properties: EnumOption[];
+    /** The properties whose role does not show reservations. */
+    leftOut: string[];
+    remarkKinds: EnumOption[];
+    sort: string;
+    sorts: SortOption[];
+    /** Empty until one property is picked: their values belong to one property. */
+    sources: App.Data.Reservations.BookingSourceOptionData[];
+    filterOptions: ReservationFilterOptions;
+    /** The currency of every property listed, or null when they differ. */
+    currency: App.Data.Property.CurrencyData | null;
+    hasReservations: boolean;
+    /** The default fields with Property first. */
+    layout: App.Data.Reports.ReportLayoutData;
 };
 
-/** A money amount in the row's own currency. */
-function amount(value: string, currency: string): string {
-    return formatMoney(value, { code: currency, name: currency, decimals: 2 });
+/** A query with the picked property, which every link of the page keeps. */
+function withProperty(query: Query, property: string): Query {
+    return property === ''
+        ? query
+        : { ...query, filter: { ...query.filter, property } };
+}
+
+/** The old export routes read `search`, `from`, `to` and `property` until the export moves to the list's filters. */
+function exportQuery(
+    filters: ReservationFilters,
+    movementDate: string | null,
+    property: string,
+): Record<string, string> {
+    return Object.fromEntries(
+        Object.entries({
+            search: filters.search,
+            from: movementDate ?? filters.stay.from ?? '',
+            to: movementDate ?? filters.stay.to ?? '',
+            property,
+        }).filter(([, value]) => value !== ''),
+    );
 }
 
 /**
- * Group › Reservations: every property's bookings in one list. Find a guest or a reference anywhere, filter by status,
- * stay dates and property, open a booking in its property, or export the list.
- * See docs/03-staff/05-group-mode.md#reservations.
+ * Group › Reservations: the property list's built-in tabs, toolbar and filters over every property the role shows
+ * reservations of. Property narrows the list to one property and brings back its own filters. A row or card opens the
+ * booking in a side panel. See docs/12-reservations/18-list-views.md#phase-5-group-mode.
  */
 export default function GroupReservations({
     group,
+    reservations: page,
+    views,
+    openView,
+    statusOptions,
+    quickDatesFrom: businessDate,
+    movementDate,
+    businessDates,
     filters,
-    statuses,
+    property,
     properties,
     leftOut,
-    reservations: page,
-}: {
-    group: Group;
-    filters: Filters;
-    statuses: EnumOption[];
-    properties: App.Data.Property.PropertySummaryData[];
-    leftOut: string[];
-    reservations: Page;
-}) {
-    const [search, setSearch] = useState(filters.search ?? '');
+    remarkKinds,
+    sort,
+    sorts,
+    sources,
+    filterOptions,
+    currency,
+    hasReservations,
+    layout,
+}: Props) {
+    const [view, setView] = useReservationView();
     const [peek, setPeek] = useState<PeekTarget>(null);
-    const query = (next: Partial<Filters>) => {
-        const merged = { ...filters, ...next };
-
-        return Object.fromEntries(
-            Object.entries(merged).filter(
-                ([, value]) => value !== null && value !== '',
+    const fields = useMemo(
+        () =>
+            new Set(
+                layout.columns
+                    .filter((one) => one.visible)
+                    .map((one) => one.key),
             ),
-        ) as Record<string, string>;
+        [layout],
+    );
+    const url = (query: Query, picked: string = property) =>
+        reservations.url(
+            { propertyGroup: group.id },
+            { query: withProperty(query, picked) },
+        );
+
+    const visit = (changes: {
+        filters?: Partial<ReservationFilters>;
+        sort?: string;
+        reset?: boolean;
+        property?: string;
+        defaults?: ViewDefaults;
+    }) =>
+        router.get(
+            url(
+                reservationQuery({
+                    filters: changes.reset
+                        ? resetFilters(filters, openView)
+                        : { ...filters, ...changes.filters },
+                    sort:
+                        changes.sort ?? (changes.reset ? openView.sort : sort),
+                    view,
+                    defaults: changes.defaults ?? openView,
+                }),
+                changes.property ?? property,
+            ),
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+    const tabs: TabLink[] = views.map((tab) => ({
+        value: tab.key,
+        title: tab.name,
+        label: (
+            <>
+                {tab.name}
+                <span className="text-muted-foreground tabular-nums">
+                    {tab.count}
+                </span>
+            </>
+        ),
+        icon: viewIcons[tab.icon],
+        href: url(
+            tabQuery({ filters, sort, view, defaults: openView }, tab.key),
+        ),
+    }));
+    const open = (item: Item) => {
+        if (item.propertyCode) {
+            setPeek({
+                propertyCode: item.propertyCode,
+                reservationId: item.id,
+            });
+        }
     };
-    const visit = (next: Partial<Filters>) =>
-        router.get(reservations.url({ propertyGroup: group.id }), query(next), {
-            preserveState: true,
-            replace: true,
+    const pagination = toPaginationData(page.meta);
+    const clearFilters = () =>
+        visit({
+            filters: {
+                search: '',
+                tab: 'all',
+                statuses: [],
+                sources: [],
+                companies: [],
+                salesPeople: [],
+                marketSegments: [],
+                remarks: [],
+                movement: '',
+                day: '',
+                stay: { mode: 'default', from: null, to: null },
+            },
+            defaults: NO_VIEW_DEFAULTS,
+            property: '',
         });
+    const movementDay =
+        movementDate === null || movementDate === businessDate
+            ? 'today'
+            : `on ${formatDate(movementDate)}`;
+    const departures = openView.rule === 'departures';
+    const empty =
+        movementDate !== null ? (
+            <EmptyState
+                icon={departures ? LogOut : LogIn}
+                title={
+                    filters.movement === 'all'
+                        ? `No ${departures ? 'departures' : 'arrivals'} ${movementDay}`
+                        : `No ${departures ? 'departures' : 'arrivals'} left ${movementDay}`
+                }
+            />
+        ) : hasActiveFilters(filters, openView) || property !== '' ? (
+            <EmptyState
+                icon={CalendarDays}
+                title="No reservations match these filters"
+                action={
+                    <Button variant="outline" onClick={clearFilters}>
+                        Clear filters
+                    </Button>
+                }
+            />
+        ) : (
+            <EmptyState
+                icon={CalendarDays}
+                title={
+                    hasReservations
+                        ? 'No upcoming reservations'
+                        : 'No reservations yet'
+                }
+            />
+        );
+    const cards =
+        page.data.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                {page.data.map((reservation) => (
+                    <ReservationCard
+                        key={reservation.rowKey}
+                        reservation={reservation}
+                        fields={fields}
+                        withDietary={filters.remarks.includes('dietary')}
+                        onOpen={() => open(reservation)}
+                    />
+                ))}
+            </div>
+        ) : (
+            empty
+        );
 
     return (
         <>
             <Head title={`${group.name} reservations`} />
 
-            <div className="flex flex-1 flex-col gap-3 p-4">
-                <div className="flex flex-wrap items-center gap-3">
-                    <form
-                        className="flex items-center gap-2"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            visit({
-                                search: search,
-                                from: search === '' ? filters.from : null,
-                                to: search === '' ? filters.to : null,
-                            });
-                        }}
-                    >
-                        <Input
-                            type="search"
-                            aria-label="Search reservations"
-                            placeholder="Guest, email, phone or reference"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            className="w-72"
-                        />
-                        <Button
-                            type="submit"
-                            variant="outline"
-                            size="icon"
-                            aria-label="Search"
-                        >
-                            <Search />
-                        </Button>
-                    </form>
-                    <DateRangePicker
-                        from={filters.from ?? ''}
-                        to={filters.to ?? ''}
-                        onChange={(from, to) => visit({ from, to })}
-                        placeholder="Any dates"
-                        weekStartsOn={1}
-                        className="w-auto"
+            <div className="flex flex-1 flex-col gap-4 p-4">
+                <TabLinks
+                    tabs={tabs}
+                    activeTab={filters.tab}
+                    panelWidth="full"
+                    className="flex flex-col gap-4"
+                    panelClassName="flex flex-col gap-4"
+                >
+                    <ReservationFiltersBar
+                        filters={filters}
+                        sort={sort}
+                        sorts={sorts}
+                        groupBy="none"
+                        groupings={[]}
+                        sources={sources}
+                        filterOptions={filterOptions}
+                        remarkKinds={remarkKinds}
+                        statusOptions={
+                            openView.rule === 'all' ? statusOptions : null
+                        }
+                        defaults={openView}
+                        view={view}
+                        businessDate={businessDate}
+                        movementDate={movementDate}
+                        onChange={(changes) => visit({ filters: changes })}
+                        onSortChange={(next) => visit({ sort: next })}
+                        onGroupByChange={() => undefined}
+                        onViewChange={(next: ReservationView) => setView(next)}
+                        onReset={() => visit({ reset: true })}
+                        leadingFilters={
+                            properties.length > 1 && (
+                                <FilterMenu
+                                    label="Property"
+                                    options={[
+                                        { value: '', label: 'All' },
+                                        ...properties,
+                                    ]}
+                                    value={property}
+                                    onValueChange={(next) =>
+                                        visit({
+                                            property: next,
+                                            filters: {
+                                                sources: [],
+                                                companies: [],
+                                                salesPeople: [],
+                                                marketSegments: [],
+                                            },
+                                        })
+                                    }
+                                />
+                            )
+                        }
+                        exportMenu={
+                            <GroupExportMenu
+                                pdfUrl={exportPdf.url(
+                                    { propertyGroup: group.id },
+                                    {
+                                        query: exportQuery(
+                                            filters,
+                                            movementDate,
+                                            property,
+                                        ),
+                                    },
+                                )}
+                                csvUrl={exportCsv.url(
+                                    { propertyGroup: group.id },
+                                    {
+                                        query: exportQuery(
+                                            filters,
+                                            movementDate,
+                                            property,
+                                        ),
+                                    },
+                                )}
+                            />
+                        }
                     />
-                    <EnumSelect
-                        aria-label="Status"
-                        className="w-40"
-                        allLabel="All statuses"
-                        options={statuses}
-                        value={filters.status ?? ''}
-                        onValueChange={(status) => visit({ status })}
-                    />
-                    {properties.length > 1 && (
-                        <EnumSelect
-                            aria-label="Property"
-                            className="w-52"
-                            allLabel="All properties"
-                            options={properties.map((property) => ({
-                                value: property.code,
-                                label: property.name,
-                            }))}
-                            value={filters.property ?? ''}
-                            onValueChange={(property) => visit({ property })}
+
+                    {movementDate !== null && (
+                        <MovementMode
+                            departures={departures}
+                            everyone={filters.movement === 'all'}
+                            date={movementDate}
+                            onChange={(everyone) =>
+                                visit({
+                                    filters: {
+                                        movement: everyone ? 'all' : '',
+                                    },
+                                })
+                            }
                         />
                     )}
-                    <div className="ml-auto">
-                        <GroupExportMenu
-                            pdfUrl={exportPdf.url(
-                                { propertyGroup: group.id },
-                                { query: query({}) },
-                            )}
-                            csvUrl={exportCsv.url(
-                                { propertyGroup: group.id },
-                                { query: query({}) },
-                            )}
-                        />
-                    </div>
-                </div>
 
-                {leftOut.length > 0 && (
-                    <p className="text-sm text-muted-foreground">
-                        Not included: {leftOut.join(', ')}. Your role there does
-                        not show reservations.
-                    </p>
-                )}
+                    {businessDates.length > 0 && (
+                        <p className="text-sm text-muted-foreground">
+                            Today is each property&apos;s business date:{' '}
+                            {businessDates
+                                .map(
+                                    (one) =>
+                                        `${one.name} ${formatDate(one.date)}`,
+                                )
+                                .join(', ')}
+                            .
+                        </p>
+                    )}
 
-                {page.data.length === 0 ? (
-                    <EmptyState
-                        icon={CalendarCheck}
-                        title="No bookings found"
-                        description="Try another search, status or dates."
-                    />
-                ) : (
-                    <div className="flex flex-col gap-3">
-                        <div className="overflow-x-auto rounded-lg border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Booking</TableHead>
-                                        <TableHead>Stay</TableHead>
-                                        <TableHead className="text-right">
-                                            Rooms
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Pax
-                                        </TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead>Source</TableHead>
-                                        <TableHead className="text-right">
-                                            Room total
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Balance
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {page.data.map((row, index) => (
-                                        <Fragment
-                                            key={`${row.propertyCode}-${row.id}`}
-                                        >
-                                            {startsProperty(
-                                                page.data,
-                                                index,
-                                                (item) => item.propertyCode,
-                                            ) && (
-                                                <PropertySectionRow
-                                                    name={row.propertyName}
-                                                    code={row.propertyCode}
-                                                    colSpan={8}
-                                                />
-                                            )}
-                                            <TableRow
-                                                className="cursor-pointer"
-                                                data-state={
-                                                    peek?.reservationId ===
-                                                        row.id &&
-                                                    peek.propertyCode ===
-                                                        row.propertyCode
-                                                        ? 'selected'
-                                                        : undefined
-                                                }
-                                                onClick={() =>
-                                                    setPeek({
-                                                        propertyCode:
-                                                            row.propertyCode,
-                                                        reservationId: row.id,
-                                                    })
-                                                }
-                                            >
-                                                <TableCell>
-                                                    <div className="flex flex-col">
-                                                        <button
-                                                            type="button"
-                                                            className="text-left font-medium underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
-                                                            aria-label={`Show ${row.guest ?? row.reference} at ${row.propertyName}`}
-                                                            onClick={(
-                                                                event,
-                                                            ) => {
-                                                                event.stopPropagation();
-                                                                setPeek({
-                                                                    propertyCode:
-                                                                        row.propertyCode,
-                                                                    reservationId:
-                                                                        row.id,
-                                                                });
-                                                            }}
-                                                        >
-                                                            {row.guest ??
-                                                                row.reference}
-                                                        </button>
-                                                        {row.guest !== null && (
-                                                            <span className="text-xs text-muted-foreground">
-                                                                {row.reference}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="whitespace-nowrap tabular-nums">
-                                                    {row.arrival &&
-                                                    row.departure
-                                                        ? `${formatDate(row.arrival)} → ${formatDate(row.departure)}`
-                                                        : '—'}
-                                                </TableCell>
-                                                <TableCell className="text-right tabular-nums">
-                                                    {row.rooms}
-                                                </TableCell>
-                                                <TableCell className="text-right tabular-nums">
-                                                    {row.pax}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <StatusBadge
-                                                        status={row.status}
-                                                    />
-                                                </TableCell>
-                                                <TableCell>
-                                                    {row.source ?? '—'}
-                                                </TableCell>
-                                                <TableCell className="text-right tabular-nums">
-                                                    {amount(
-                                                        row.total,
-                                                        row.currency,
-                                                    )}
-                                                </TableCell>
-                                                <TableCell
-                                                    className={cn(
-                                                        'text-right tabular-nums',
-                                                        Number(row.balance) >
-                                                            0 &&
-                                                            'text-destructive',
-                                                    )}
-                                                >
-                                                    {amount(
-                                                        row.balance,
-                                                        row.currency,
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        </Fragment>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                        <PaginationFooter pagination={toPaginationData(page)} />
-                    </div>
-                )}
+                    {leftOut.length > 0 && (
+                        <p className="text-sm text-muted-foreground">
+                            Not included: {leftOut.join(', ')}. Your role there
+                            does not show reservations.
+                        </p>
+                    )}
+
+                    {view === 'list' ? (
+                        <>
+                            <div className="hidden lg:block">
+                                <ReservationList
+                                    reservations={page.data}
+                                    withDietary={filters.remarks.includes(
+                                        'dietary',
+                                    )}
+                                    currency={currency}
+                                    layout={layout}
+                                    groups={[]}
+                                    isFolded={() => false}
+                                    onToggleGroup={() => undefined}
+                                    sort={sort}
+                                    onSortChange={(next) =>
+                                        visit({ sort: next })
+                                    }
+                                    pagination={pagination}
+                                    empty={empty}
+                                    onRowClick={open}
+                                />
+                            </div>
+                            <div className="flex flex-col gap-4 lg:hidden">
+                                {cards}
+                                <PaginationFooter pagination={pagination} />
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            {cards}
+                            <PaginationFooter pagination={pagination} />
+                        </>
+                    )}
+                </TabLinks>
             </div>
+
             <ReservationPeekSheet
                 groupId={group.id}
                 target={peek}

@@ -108,6 +108,10 @@ test('the list query count does not grow with the properties once their features
         ->toBe($queries(ReservationListScope::of($this->ridge)));
 });
 
-test('a scope needs a property', function () {
-    ReservationListScope::properties([]);
-})->throws(InvalidArgumentException::class);
+test('a scope with no property lists nothing', function () {
+    scopeBooking($this->ridge, 'RIDGE-1', '2026-10-12', '2026-10-14');
+    $filters = new ReservationListFiltersData(stayMode: 'custom', stayFrom: '2026-10-12');
+
+    expect(scopeReferences(ReservationListScope::properties([]), $filters))->toBe([])
+        ->and($this->directory->count(ReservationListScope::properties([]), $filters))->toBe(0);
+});

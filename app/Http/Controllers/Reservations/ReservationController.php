@@ -173,7 +173,7 @@ class ReservationController extends Controller
             )),
             'canManageViews' => $request->user()->can(PermissionEnum::SettingsManage->value),
             'viewIcons' => ReservationViewIcon::options(),
-            'statusOptions' => $this->statusOptions($directory->statusCounts($property, $filters)),
+            'statusOptions' => ReservationStatusCountData::options($directory->statusCounts($property, $filters)),
             'quickDatesFrom' => $businessDate->toDateString(),
             'movementDate' => $open->rule->movement() === null ? null : $filters->stayFrom,
             'filters' => [
@@ -191,7 +191,7 @@ class ReservationController extends Controller
             ],
             'remarkKinds' => array_map(fn (RemarkKind $kind): array => ['value' => $kind->value, 'label' => $kind->shortLabel()], RemarkKind::cases()),
             'sort' => $filters->sort,
-            'sorts' => $this->sortOptions(),
+            'sorts' => $directory->sortOptions(),
             'groupBy' => $filters->groupBy,
             'groupings' => ReservationGrouping::options(),
             'groups' => $groups,
@@ -687,37 +687,5 @@ class ReservationController extends Controller
             'boatSetup' => Inertia::optional(fn () => $hasBoats ? app(ReservationBoatSetup::class)->forUnits($overview['models'], $canManage) : []),
             ...$tabProps($overview['units'], $overview['models']),
         ]);
-    }
-
-    /**
-     * The Status filter: one option per status with its count.
-     *
-     * @param  array<string, int>  $counts  By status value
-     * @return list<ReservationStatusCountData>
-     */
-    private function statusOptions(array $counts): array
-    {
-        return array_map(
-            fn (ReservationStatus $status): ReservationStatusCountData => new ReservationStatusCountData($status->value, $status->label(), $counts[$status->value] ?? 0),
-            ReservationStatus::cases(),
-        );
-    }
-
-    /**
-     * The fields of the Sort menu, each with the words of its two directions. The URL value is the field
-     * (`arrival`) or, for the second direction, the field with a minus (`-arrival`).
-     *
-     * @return list<array{value: string, label: string, ascending: string, descending: string}>
-     */
-    private function sortOptions(): array
-    {
-        return [
-            ['value' => 'arrival', 'label' => __('Arrival'), 'ascending' => __('Earliest first'), 'descending' => __('Latest first')],
-            ['value' => 'departure', 'label' => __('Departure'), 'ascending' => __('Earliest first'), 'descending' => __('Latest first')],
-            ['value' => 'reference', 'label' => __('Reference'), 'ascending' => __('A to Z'), 'descending' => __('Z to A')],
-            ['value' => 'total', 'label' => __('Total'), 'ascending' => __('Lowest first'), 'descending' => __('Highest first')],
-            ['value' => 'balance', 'label' => __('Balance'), 'ascending' => __('Lowest first'), 'descending' => __('Highest first')],
-            ['value' => 'booked', 'label' => __('Booked'), 'ascending' => __('Oldest first'), 'descending' => __('Newest first')],
-        ];
     }
 }

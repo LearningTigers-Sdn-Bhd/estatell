@@ -92,6 +92,24 @@ class ReservationDirectory
     ) {}
 
     /**
+     * The fields of the Sort menu, each with the words of its two directions. The URL value is the field
+     * (`arrival`) or, for the second direction, the field with a minus (`-arrival`).
+     *
+     * @return list<array{value: string, label: string, ascending: string, descending: string}>
+     */
+    public function sortOptions(): array
+    {
+        return [
+            ['value' => 'arrival', 'label' => __('Arrival'), 'ascending' => __('Earliest first'), 'descending' => __('Latest first')],
+            ['value' => 'departure', 'label' => __('Departure'), 'ascending' => __('Earliest first'), 'descending' => __('Latest first')],
+            ['value' => 'reference', 'label' => __('Reference'), 'ascending' => __('A to Z'), 'descending' => __('Z to A')],
+            ['value' => 'total', 'label' => __('Total'), 'ascending' => __('Lowest first'), 'descending' => __('Highest first')],
+            ['value' => 'balance', 'label' => __('Balance'), 'ascending' => __('Lowest first'), 'descending' => __('Highest first')],
+            ['value' => 'booked', 'label' => __('Booked'), 'ascending' => __('Oldest first'), 'descending' => __('Newest first')],
+        ];
+    }
+
+    /**
      * The business date, or today before the property goes live. View dates count from it.
      */
     public function defaultStayFrom(Property $property): CarbonImmutable
@@ -174,7 +192,8 @@ class ReservationDirectory
 
     /**
      * One page of the list, sorted by its group first. Grouped by a room field, each row is a reservation with one of its
-     * rooms (`ReservationRoomRows`), so a reservation can have more than one. Without `$filters`, those of the request's open view.
+     * rooms (`ReservationRoomRows`), so a reservation can have more than one. Without `$filters`, those of the request's open view. `filter[property]`
+     * is group mode's (`GroupReservationList`); the scope already holds it.
      *
      * @return LengthAwarePaginator<int, Reservation>
      */
@@ -195,7 +214,7 @@ class ReservationDirectory
         return QueryBuilder::for($query, $request)
             ->allowedFilters(...array_map(
                 fn (string $name): AllowedFilter => AllowedFilter::callback($name, fn () => null),
-                ['tab', 'status', 'statuses', 'source', 'company', 'sales_person', 'segment', 'search', 'remark', 'stay', 'movement', 'day'],
+                ['tab', 'status', 'statuses', 'source', 'company', 'sales_person', 'segment', 'search', 'remark', 'stay', 'movement', 'day', 'property'],
             ))
             ->allowedSorts(...array_map(
                 fn (string $name): AllowedSort => $this->sort($name),
@@ -731,13 +750,14 @@ class ReservationDirectory
             return;
         }
 
+        $guestProperties = $scope->guestProperties();
         $phones = array_values(array_unique(array_filter(array_map(
             fn (Property $property): ?string => $this->guestMatcher->normalizePhone($search, $property),
-            $scope->properties,
+            $guestProperties,
         ))));
         $guests = fn (): Builder => Guest::query()
             ->select('guests.id')
-            ->whereIn('guests.property_id', $scope->ids())
+            ->whereIn('guests.property_id', array_map(fn (Property $property): int => $property->id, $guestProperties))
             ->where(function (Builder $guests) use ($search, $phones): void {
                 $guests->matchingText($search);
 

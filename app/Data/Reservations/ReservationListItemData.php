@@ -3,11 +3,13 @@
 namespace App\Data\Reservations;
 
 use App\Data\Packages\ReservationPackageTagData;
+use App\Data\Property\CurrencyData;
 use App\Data\Shared\BadgeData;
 use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
 use App\Enums\StayType;
 use App\Enums\Tone;
+use App\Models\Property;
 use App\Models\RatePlan;
 use App\Models\Reservation;
 use App\Models\ReservationRemark;
@@ -79,6 +81,9 @@ class ReservationListItemData extends Data
         public ?string $housekeepingRemarks,
         public ?string $packageRemarks,
         public ?string $paymentRemarks,
+        public ?string $propertyCode = null,
+        public ?string $propertyName = null,
+        public ?CurrencyData $currency = null,
     ) {}
 
     /**
@@ -150,5 +155,26 @@ class ReservationListItemData extends Data
             packageRemarks: $remark(RemarkKind::Package),
             paymentRemarks: $remark(RemarkKind::Payment),
         );
+    }
+
+    /**
+     * The row on Group › Reservations: its property and currency. Where the role there does not show guests
+     * (`$showsGuests` false), the booker's name goes and a title that was the name becomes the reference.
+     * See docs/12-reservations/18-list-views.md#phase-5-group-mode.
+     */
+    public function inGroup(Property $property, bool $showsGuests): self
+    {
+        $row = clone $this;
+        $row->propertyCode = $property->code;
+        $row->propertyName = $property->name;
+        $row->currency = $property->settings === null ? null : CurrencyData::fromCurrency($property->settings->currency);
+
+        if (! $showsGuests) {
+            $row->title = $row->title === $row->bookerName ? $row->reference : $row->title;
+            $row->bookerName = '';
+            $row->bookerId = null;
+        }
+
+        return $row;
     }
 }

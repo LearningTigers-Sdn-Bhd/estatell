@@ -226,6 +226,7 @@ Group › Reservations
 ```
 
 - Built: `ReservationDirectory` lists any set of properties (`ReservationListScope`). A property is a scope of one, with the same queries as before. Each property can have its own day shift, so relative dates follow its own business date; properties with the same shift share one condition, so the queries do not grow with the properties. The Transportation feature is still read once per property, so the group page loads the features of its properties together.
+- Built: Group › Reservations shows the built-in tabs and the property list's toolbar (`GroupReservationList`). Decisions 1, 4, 5, 7 and 8 are in. A row is `ReservationListItemData` with its property and currency (`inGroup()`); List view has a Property column first. Group by and the export follow in the next commits. On the All tab a search still looks at every date, as Group › Reservations did before.
 
 ## Docs to update while building
 

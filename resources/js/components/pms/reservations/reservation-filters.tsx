@@ -61,7 +61,8 @@ type StatusOption = App.Data.Reservations.ReservationStatusCountData;
  * Departures views (`movementDate`) pick one day. The count and Reset compare with the open view's values (`defaults`);
  * Reset shows while the screen differs from them, and **Save view** (`onSave`) while something a view can keep
  * does. Both stay in sight when the row is closed. Search, the filters and sort run on the server
- * through `onChange`. The Cards or List switch makes no request.
+ * through `onChange`. The Cards or List switch makes no request. `leadingFilters` starts the row (group mode's Property
+ * menu). Source and Group hide while they have no options, as in group mode with every property listed.
  */
 export function ReservationFiltersBar({
     filters,
@@ -86,6 +87,7 @@ export function ReservationFiltersBar({
     saving = false,
     onEditFields,
     exportMenu,
+    leadingFilters,
 }: {
     filters: ReservationFilters;
     sort: string;
@@ -118,6 +120,8 @@ export function ReservationFiltersBar({
     onEditFields?: () => void;
     /** The Export menu, after Fields. */
     exportMenu?: ReactNode;
+    /** Menus at the start of the filter row. */
+    leadingFilters?: ReactNode;
 }) {
     const [open, setOpen] = useReservationFiltersOpen();
     const count = activeFilterCount(
@@ -213,11 +217,13 @@ export function ReservationFiltersBar({
                     sorts={sorts}
                     onSortChange={onSortChange}
                 />
-                <ReservationGroupMenu
-                    groupBy={groupBy}
-                    groupings={groupings}
-                    onGroupByChange={onGroupByChange}
-                />
+                {groupings.length > 0 && (
+                    <ReservationGroupMenu
+                        groupBy={groupBy}
+                        groupings={groupings}
+                        onGroupByChange={onGroupByChange}
+                    />
+                )}
                 {onEditFields && (
                     <Button
                         type="button"
@@ -232,6 +238,7 @@ export function ReservationFiltersBar({
             </FilterBar>
             <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
                 <div className="flex flex-wrap items-center gap-2 pt-2">
+                    {leadingFilters}
                     {statusOptions !== null && (
                         <FilterTickMenu
                             label="Status"
@@ -240,12 +247,14 @@ export function ReservationFiltersBar({
                             onChange={(statuses) => onChange({ statuses })}
                         />
                     )}
-                    <FilterTickMenu
-                        label="Source"
-                        options={sourceSelectOptions(sources)}
-                        value={filters.sources}
-                        onChange={(next) => onChange({ sources: next })}
-                    />
+                    {(sources.length > 0 || filters.sources.length > 0) && (
+                        <FilterTickMenu
+                            label="Source"
+                            options={sourceSelectOptions(sources)}
+                            value={filters.sources}
+                            onChange={(next) => onChange({ sources: next })}
+                        />
+                    )}
                     {(filterOptions.companies.length > 0 ||
                         filters.companies.length > 0) && (
                         <FilterSearchMenu

@@ -28,8 +28,8 @@ class ReservationRoomRows
      *
      * @param  Builder<Reservation>  $query
      * @param  Builder<ReservationUnit>  $units  The units the list is about.
-     * @param  non-empty-array<int, string>  $dates  The list's date of each property, `Y-m-d`, by property id. In group
-     *                                               mode each property has its own business date.
+     * @param  array<int, string>  $dates  The list's date of each property, `Y-m-d`, by property id. In group mode
+     *                                     each property has its own business date. Empty for a list of no property.
      */
     public function join(Builder $query, Builder $units, ReservationGrouping $grouping, array $dates): void
     {
@@ -75,7 +75,7 @@ class ReservationRoomRows
      * The dates of several properties as two Postgres array literals, the dates then the property ids in the same order,
      * so the SQL picks the date of the room's property.
      *
-     * @param  non-empty-array<int, string>  $dates
+     * @param  array<int, string>  $dates
      * @return array{0: string, 1: string}
      */
     private function dateArrays(array $dates): array
