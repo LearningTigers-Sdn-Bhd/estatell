@@ -67,7 +67,9 @@ type Props = {
     viewRules: EnumOption[];
     /** The Status filter options of the All rule, each with its count. */
     statusOptions: App.Data.Reservations.ReservationStatusCountData[];
-    /** The date of an open Arrivals or Departures view, otherwise null. These views skip the stay filter. */
+    /** The business date, or today before go-live. The quick dates count from it. */
+    businessDate: string;
+    /** The day of an open Arrivals or Departures view, otherwise null. These views skip the stay filter. */
     movementDate: string | null;
     filters: ReservationFilters;
     sort: string;
@@ -139,6 +141,7 @@ export default function ReservationsIndex({
     viewIcons: viewIconOptions,
     viewRules,
     statusOptions,
+    businessDate,
     movementDate,
     filters,
     sort,
@@ -276,6 +279,7 @@ export default function ReservationsIndex({
                 source: '',
                 remark: '',
                 movement: '',
+                day: '',
                 stay: { mode: 'default', from: null, to: null },
             },
             defaults: NO_VIEW_DEFAULTS,
@@ -285,7 +289,7 @@ export default function ReservationsIndex({
             filters: { stay: { mode: 'all', from: null, to: null } },
         });
     const movementDay =
-        movementDate === null || (openView.dateOffsetDays ?? 0) === 0
+        movementDate === null || movementDate === businessDate
             ? 'today'
             : `on ${formatDate(movementDate)}`;
     const empty =
@@ -410,7 +414,8 @@ export default function ReservationsIndex({
                         }
                         defaults={openView}
                         view={view}
-                        showStay={movementDate === null}
+                        businessDate={businessDate}
+                        movementDate={movementDate}
                         onChange={(changes) => visit({ filters: changes })}
                         onSortChange={(next) => visit({ sort: next })}
                         onViewChange={(next: ReservationView) => setView(next)}

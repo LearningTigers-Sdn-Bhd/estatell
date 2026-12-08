@@ -21,6 +21,7 @@ const clean: ReservationFilters = {
     source: '',
     remark: '',
     movement: '',
+    day: '',
     stay: { mode: 'default', from: '2026-10-10', to: null },
 };
 
@@ -73,6 +74,7 @@ test('reset keeps the tab and its mode and clears everything else', () => {
         source: '3',
         remark: 'payment',
         movement: 'all',
+        day: '2026-10-11',
         stay: { mode: 'all', from: null, to: null },
     };
 
@@ -83,6 +85,7 @@ test('reset keeps the tab and its mode and clears everything else', () => {
         source: '',
         remark: '',
         movement: 'all',
+        day: '',
         stay: { mode: 'default', from: null, to: null },
     });
 });
@@ -243,11 +246,29 @@ function filters(stay: ReservationFilters['stay']): ReservationFilters {
         source: '',
         remark: '',
         movement: '',
+        day: '',
         stay,
     };
 }
 
-test('arrivals and departures export the business date', () => {
+test('the picked day is kept on every tab, and counts only on arrivals and departures', () => {
+    const picked = { ...clean, tab: 'arrivals', day: '2026-10-11' };
+    const state = {
+        filters: picked,
+        sort: 'arrival',
+        view: 'cards' as const,
+    };
+
+    expect(tabQuery(state, 'departures')).toEqual({
+        filter: { tab: 'departures', day: '2026-10-11' },
+    });
+    expect(activeFilterCount(picked, { status: false, stay: false })).toBe(1);
+    expect(activeFilterCount(picked, { status: true, stay: true })).toBe(0);
+    expect(canResetFilters(picked, undefined, true)).toBe(true);
+    expect(canResetFilters(picked)).toBe(false);
+});
+
+test('arrivals and departures export their day', () => {
     expect(
         exportRange(
             filters({ mode: 'all', from: null, to: null }),

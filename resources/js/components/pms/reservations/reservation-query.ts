@@ -17,6 +17,8 @@ export type ReservationFilters = {
     remark: string;
     /** The mode of the Arrivals and Departures tabs: empty for To do, `all` for Everyone. */
     movement: string;
+    /** The day picked for the Arrivals and Departures views, or empty for the view's own day. */
+    day: string;
     stay: StayFilter;
 };
 
@@ -122,6 +124,7 @@ export function reservationQuery(state: ReservationQueryState): {
             ['source', differs(filters.source, defaults.source)],
             ['remark', differs(filters.remark, defaults.remark)],
             ['movement', movement],
+            ['day', filters.day],
             ['stay', stayValue(filters.stay) ?? ''],
         ].filter(([, value]) => value !== ''),
     );
@@ -161,24 +164,28 @@ export function hasActiveFilters(
     return filters.tab !== 'all' || canResetFilters(filters, defaults);
 }
 
-/** True when Reset would change something: search, Status, source, remarks or stay differ from the open view. */
+/**
+ * True when Reset would change something: search, Status, source, remarks or dates differ from the open view. The dates
+ * are the day on Arrivals and Departures (`isMovement`) and the stay dates on the other views.
+ */
 export function canResetFilters(
     filters: ReservationFilters,
     defaults: ViewDefaults = NO_VIEW_DEFAULTS,
+    isMovement = false,
 ): boolean {
     return (
         filters.search !== '' ||
         !sameStatuses(filters.statuses, defaults.statuses) ||
         filters.source !== defaults.source ||
         filters.remark !== defaults.remark ||
-        filters.stay.mode !== 'default'
+        (isMovement ? filters.day !== '' : filters.stay.mode !== 'default')
     );
 }
 
 /**
  * The number on the Filters button: one for each filter in the filter row that differs from the open view (Status,
- * source, remarks, stay). A filter the open view hides is not counted: Status shows on the All rule only, the stay
- * dates not on Arrivals and Departures. Search is in the toolbar, so it is not counted.
+ * source, remarks, stay). A filter the open view hides is not counted: Status shows on the All rule only, and
+ * Arrivals and Departures show a day in place of the stay dates. Search is in the toolbar, so it is not counted.
  */
 export function activeFilterCount(
     filters: ReservationFilters,
@@ -189,11 +196,11 @@ export function activeFilterCount(
         shown.status && !sameStatuses(filters.statuses, defaults.statuses),
         filters.source !== defaults.source,
         filters.remark !== defaults.remark,
-        shown.stay && filters.stay.mode !== 'default',
+        shown.stay ? filters.stay.mode !== 'default' : filters.day !== '',
     ].filter(Boolean).length;
 }
 
-/** The state after Reset: search, Status, source, remarks and stay return to the open view's. The view and its To do or Everyone mode stay. */
+/** The state after Reset: search, Status, source, remarks and dates return to the open view's. The view and its To do or Everyone mode stay. */
 export function resetFilters(
     filters: ReservationFilters,
     defaults: ViewDefaults = NO_VIEW_DEFAULTS,
@@ -205,6 +212,7 @@ export function resetFilters(
         source: defaults.source,
         remark: defaults.remark,
         movement: filters.movement,
+        day: '',
         stay: { mode: 'default', from: null, to: null },
     };
 }
@@ -212,7 +220,8 @@ export function resetFilters(
 /** The longest stay range an export takes, as on the server (`ReportKey::Reservations`). */
 export const MAX_EXPORT_DAYS = 366;
 
-function shiftDate(date: string, days: number): string {
+/** The date `days` after a date, `Y-m-d`. */
+export function shiftDate(date: string, days: number): string {
     const shifted = new Date(`${date}T00:00:00Z`);
     shifted.setUTCDate(shifted.getUTCDate() + days);
 
@@ -227,7 +236,7 @@ function daysBetween(from: string, to: string): number {
 }
 
 /**
- * The dates an export of the list sends, or why it cannot export. Arrivals and Departures export the business date
+ * The dates an export of the list sends, or why it cannot export. Arrivals and Departures export their one day
  * (`movementDate`). All dates cannot export. An open end becomes 366 days from the other end. A range longer than 366
  * days cannot export.
  */

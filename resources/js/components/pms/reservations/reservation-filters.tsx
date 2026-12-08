@@ -1,5 +1,6 @@
 import { ChevronDown, Funnel, FunnelX, LayoutGrid, List } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { DatePicker } from '@/components/pms/date-picker';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
@@ -19,6 +20,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { sourceSelectOptions } from './booking-source-options';
+import { dayPresets, pickedDay, pickedStay, stayPresets } from './quick-dates';
+import type { RelativeDates } from './quick-dates';
 import { activeFilterCount, canResetFilters } from './reservation-query';
 import type {
     ReservationFilters,
@@ -93,8 +96,8 @@ function StatusFilter({
 /**
  * The toolbar: search, the Filters toggle, the View menu (sort, and Fields… with `onEditFields`), the Export menu and the Cards or List switch. Under it the filter row
  * slides open and closed: Status, source, remarks, stay dates and Reset. The toggle counts the filters set in the row (`activeFilterCount`), and
- * the open row is remembered in this browser. `statusOptions` null hides Status (every rule but All). `showStay` false
- * hides the stay dates (Arrivals and Departures views use one date). The count and Reset compare with the open view's
+ * the open row is remembered in this browser. `statusOptions` null hides Status (every rule but All). The dates
+ * have a quick list beside the calendar; Arrivals and Departures views (`movementDate`) pick one day. The count and Reset compare with the open view's
  * values (`defaults`); Reset shows only while a filter differs from them. Search, Status, source, remarks, stay and sort run on the server through `onChange`. The view switch makes no
  * request.
  */
@@ -107,7 +110,8 @@ export function ReservationFiltersBar({
     statusOptions,
     view,
     defaults,
-    showStay = true,
+    businessDate,
+    movementDate,
     onChange,
     onSortChange,
     onViewChange,
@@ -124,8 +128,11 @@ export function ReservationFiltersBar({
     statusOptions: StatusOption[] | null;
     view: ReservationView;
     /** The open view's values: the filter count and Reset compare with them. */
-    defaults: ViewDefaults;
-    showStay?: boolean;
+    defaults: ViewDefaults & RelativeDates;
+    /** The business date, which the quick dates count from. */
+    businessDate: string;
+    /** The day of an Arrivals or Departures view, which has a day picker. Null shows the stay dates. */
+    movementDate: string | null;
     onChange: (changes: Partial<ReservationFilters>) => void;
     onSortChange: (sort: string) => void;
     onViewChange: (view: ReservationView) => void;
@@ -140,7 +147,7 @@ export function ReservationFiltersBar({
         filters,
         {
             status: statusOptions !== null,
-            stay: showStay,
+            stay: movementDate === null,
         },
         defaults,
     );
@@ -214,33 +221,44 @@ export function ReservationFiltersBar({
                         aria-label="Remarks"
                         className="w-48"
                     />
-                    {showStay && (
+                    {movementDate === null ? (
                         <DateRangePicker
                             openEnded
                             from={filters.stay.from ?? ''}
                             to={filters.stay.to ?? ''}
+                            presets={stayPresets(businessDate)}
                             onChange={(from, to) =>
                                 onChange({
-                                    stay: {
-                                        mode: 'custom',
+                                    stay: pickedStay(
                                         from,
-                                        to: to || null,
-                                    },
+                                        to,
+                                        businessDate,
+                                        defaults,
+                                    ),
                                 })
                             }
-                            onClear={() =>
-                                onChange({
-                                    stay: { mode: 'all', from: null, to: null },
-                                })
-                            }
-                            clearLabel="All dates"
                             placeholder="All dates"
                             unit="night"
                             months={2}
                             className="w-auto min-w-52"
                         />
+                    ) : (
+                        <DatePicker
+                            value={movementDate}
+                            presets={dayPresets(businessDate)}
+                            onChange={(day) =>
+                                onChange({
+                                    day: pickedDay(day, businessDate, defaults),
+                                })
+                            }
+                            className="w-auto"
+                        />
                     )}
-                    {canResetFilters(filters, defaults) && (
+                    {canResetFilters(
+                        filters,
+                        defaults,
+                        movementDate !== null,
+                    ) && (
                         <Button type="button" variant="ghost" onClick={onReset}>
                             Reset
                         </Button>

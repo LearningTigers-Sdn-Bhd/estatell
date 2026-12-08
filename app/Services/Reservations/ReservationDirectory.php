@@ -135,11 +135,26 @@ class ReservationDirectory
     }
 
     /**
-     * The one date of an Arrivals or Departures view: the business date plus the view's offset.
+     * The one date of an Arrivals or Departures view: `filter[day]`, or the business date plus the view's offset.
      */
-    public function movementDate(Property $property, ReservationView $view): CarbonImmutable
+    public function movementDate(Property $property, Request $request, ReservationView $view): CarbonImmutable
     {
-        return $this->defaultStayFrom($property)->addDays($view->date_offset_days ?? 0);
+        $day = $this->day($request);
+
+        return $day === null ? $this->defaultStayFrom($property)->addDays($view->date_offset_days ?? 0) : CarbonImmutable::parse($day);
+    }
+
+    /**
+     * The day picked for the Arrivals and Departures views, from `filter[day]` (`Y-m-d`). Null without one, or for a value
+     * that is not a date.
+     */
+    public function day(Request $request): ?string
+    {
+        $value = $request->input('filter.day');
+
+        return is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $match) === 1 && checkdate((int) $match[2], (int) $match[3], (int) $match[1])
+            ? $value
+            : null;
     }
 
     /**
@@ -172,7 +187,7 @@ class ReservationDirectory
         return QueryBuilder::for($this->query($property, $filters), $request)
             ->allowedFilters(...array_map(
                 fn (string $name): AllowedFilter => AllowedFilter::callback($name, fn () => null),
-                ['tab', 'status', 'statuses', 'source', 'search', 'remark', 'stay', 'movement'],
+                ['tab', 'status', 'statuses', 'source', 'search', 'remark', 'stay', 'movement', 'day'],
             ))
             ->allowedSorts(...array_map(
                 fn (string $name): AllowedSort => $this->sort($name),
@@ -217,7 +232,7 @@ class ReservationDirectory
         if ($movement === null) {
             $stay = $this->stay($property, $request, $view);
         } else {
-            $date = $this->movementDate($property, $view)->toDateString();
+            $date = $this->movementDate($property, $request, $view)->toDateString();
             $stay = ['mode' => 'custom', 'from' => $date, 'to' => $date];
         }
 

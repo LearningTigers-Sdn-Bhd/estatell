@@ -164,6 +164,7 @@ class ReservationController extends Controller
             'viewIcons' => ReservationViewIcon::options(),
             'viewRules' => ReservationViewRule::options(),
             'statusOptions' => $this->statusOptions($directory->statusCounts($property, $filters)),
+            'businessDate' => $directory->defaultStayFrom($property)->toDateString(),
             'movementDate' => $open->rule->movement() === null ? null : $filters->stayFrom,
             'filters' => [
                 'search' => $filters->search ?? '',
@@ -172,6 +173,7 @@ class ReservationController extends Controller
                 'source' => $filters->source === null ? '' : (string) $filters->source,
                 'remark' => $filters->remark->value ?? '',
                 'movement' => $filters->everyone ? ReservationDirectory::MOVEMENT_EVERYONE : '',
+                'day' => $directory->day($request) ?? '',
                 'stay' => $directory->stay($property, $request, $open),
             ],
             'remarkKinds' => RemarkKind::options(),

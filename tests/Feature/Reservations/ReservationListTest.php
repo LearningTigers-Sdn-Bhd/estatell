@@ -480,6 +480,26 @@ test('the departures tab lists units still to check out on the business date and
         ->and(listedReferences($user, $property))->not->toContain($leaving->reference);
 });
 
+test('a picked day replaces the date of the arrivals and departures tabs and their counts', function () {
+    [$user, $property] = listOwner();
+    BusinessDate::factory()->for($property)->create(['date' => '2026-10-12']);
+    listReservation($property);
+    $tomorrow = listReservation($property, [], [['arrival_date' => '2026-10-13']]);
+
+    expect(listedReferences($user, $property, ['filter' => ['tab' => 'arrivals', 'day' => '2026-10-13']]))->toBe([$tomorrow->reference]);
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => 'departures', 'day' => '2026-10-13']]))->assertInertia(fn (Assert $page) => $page
+        ->where('businessDate', '2026-10-12')
+        ->where('movementDate', '2026-10-13')
+        ->where('filters.day', '2026-10-13')
+        ->where('views.0.count', 2)
+        ->where('views.1.count', 1));
+
+    $this->actingAs($user)->get(listUrl($property, ['filter' => ['tab' => 'arrivals', 'day' => '2026-13-40']]))->assertInertia(fn (Assert $page) => $page
+        ->where('movementDate', '2026-10-12')
+        ->where('filters.day', ''));
+});
+
 test('everyone on the arrivals tab also lists units already checked in, and its count follows the mode', function () {
     [$user, $property] = listOwner();
     BusinessDate::factory()->for($property)->create(['date' => '2026-10-12']);

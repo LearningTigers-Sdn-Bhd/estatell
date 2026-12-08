@@ -3,7 +3,7 @@ import { DateText } from '@/components/pms/date-text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 /**
- * The **To do | Everyone** switch of the Arrivals and Departures tabs, with the business date it shows. To do lists the
+ * The **To do | Everyone** switch of the Arrivals and Departures tabs, with the day it shows. To do lists the
  * units still to check in or out; Everyone lists every unit arriving or departing on the date, like the Arrivals and
  * Departures reports. The mode is a filter in the URL (`filter[movement]=all`), so it reloads the list and the counts.
  */
@@ -16,7 +16,7 @@ export function MovementMode({
     /** True on the Departures tab, false on Arrivals. */
     departures: boolean;
     everyone: boolean;
-    /** The business date. */
+    /** The day the view shows. */
     date: string;
     onChange: (everyone: boolean) => void;
 }) {
