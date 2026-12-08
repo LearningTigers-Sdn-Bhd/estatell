@@ -833,7 +833,7 @@ enum ReportKey: string
                 new ReportColumn('company', __('Company'), ColumnAlign::Left, false),
                 new ReportColumn('meal_plan', __('Meal plan'), ColumnAlign::Left, false),
                 new ReportColumn('housekeeping_remarks', RemarkKind::Housekeeping->label(), ColumnAlign::Left, false),
-                new ReportColumn('dietary_remarks', RemarkKind::Dietary->label(), ColumnAlign::Left, false),
+                new ReportColumn('dietary_remarks', RemarkKind::Dietary->label(), ColumnAlign::Left, true),
                 new ReportColumn('package_remarks', RemarkKind::Package->label(), ColumnAlign::Left, false),
                 new ReportColumn('payment_remarks', RemarkKind::Payment->label(), ColumnAlign::Left, false),
             ],

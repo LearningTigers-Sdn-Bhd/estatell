@@ -77,8 +77,7 @@ class ReservationRow extends Data implements ReportRow
     }
 
     /**
-     * Expects the list query of `ReservationDirectory` and the `remarks`, `company`, `salesPerson`, `marketSegment` and
-     * `units.ratePlan.inclusions.mealPeriod` relations.
+     * Expects the list query of `ReservationDirectory`, with its relations.
      *
      * @param  array<int, string>  $assigned  The room number or bed label of the first night, by unit id.
      */

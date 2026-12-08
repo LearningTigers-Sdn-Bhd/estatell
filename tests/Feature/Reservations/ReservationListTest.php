@@ -829,8 +829,9 @@ test('the list needs a constant number of queries with lazy loading prevented', 
 
     // The property's appearance setting (theme package) adds 1. The Finance menu's Payouts check
     // (`PropertyPayouts::isShown`, on every staff page since the rail) adds 2. The In house count by the unit rule
-    // (its own count and business date read) adds 2.
-    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(35);
+    // (its own count and business date read) adds 2. The Fields layout and the relations of the fields a property can
+    // show (company, sales person, market segment, meal plan) add 3.
+    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(38);
 });
 
 test('staff see the all reservations item in the front desk context only with reservations.view', function () {

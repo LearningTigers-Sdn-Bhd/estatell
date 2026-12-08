@@ -6774,6 +6774,13 @@ boatIn: string | null,
 boatOut: string | null,
 dietary: string | null,
 package: App.Data.Packages.ReservationPackageTagData | null,
+marketSegment: string | null,
+salesPerson: string | null,
+company: string | null,
+mealPlan: string | null,
+housekeepingRemarks: string | null,
+packageRemarks: string | null,
+paymentRemarks: string | null,
 };
 export type ReservationMoneyData = {
 total: string,

@@ -107,7 +107,7 @@ test('the layout shows the list fields and hides the others until turned on', fu
     [, $property] = reportSetup();
 
     expect(app(ReportLayoutResolver::class)->resolve($property, ReportKey::Reservations)->visibleKeys())
-        ->toBe(['reference', 'booker', 'stay', 'units', 'rooms', 'source', 'status', 'total', 'paid', 'balance']);
+        ->toBe(['reference', 'booker', 'stay', 'units', 'rooms', 'source', 'status', 'total', 'paid', 'balance', 'dietary_remarks']);
 });
 
 test('the report is not in the reports menu and has no export routes yet', function () {

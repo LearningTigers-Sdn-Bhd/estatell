@@ -2,6 +2,7 @@ import {
     ArrowDownWideNarrow,
     ArrowUpNarrowWide,
     ChevronDown,
+    Columns3,
     SlidersHorizontal,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
@@ -9,6 +10,7 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuGroup,
+    DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuRadioGroup,
     DropdownMenuRadioItem,
@@ -26,18 +28,20 @@ export type SortOption = {
 };
 
 /**
- * The list's **View** menu: Sort by, one of 6 fields, then its direction. The trigger shows the current sort. Group by
- * and Fields… join this menu later. List view also sorts by column header, with the same `sort` value, so both always
+ * The list's **View** menu: Sort by, one of 6 fields, then its direction, and **Fields…** when `onEditFields` is given
+ * (`settings.manage`). The trigger shows the current sort. Group by joins this menu later. List view also sorts by column header, with the same `sort` value, so both always
  * show the same sort. See docs/12-reservations/18-list-views.md#screen.
  */
 export function ReservationViewMenu({
     sort,
     sorts,
     onSortChange,
+    onEditFields,
 }: {
     sort: string;
     sorts: SortOption[];
     onSortChange: (sort: string) => void;
+    onEditFields?: () => void;
 }) {
     const field = sortField(sort);
     const descending = isDescending(sort);
@@ -110,6 +114,15 @@ export function ReservationViewMenu({
                                 </DropdownMenuRadioItem>
                             </DropdownMenuRadioGroup>
                         </DropdownMenuGroup>
+                    </>
+                )}
+                {onEditFields && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={onEditFields}>
+                            <Columns3 aria-hidden />
+                            Fields…
+                        </DropdownMenuItem>
                     </>
                 )}
             </DropdownMenuContent>

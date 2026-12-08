@@ -189,7 +189,7 @@ class ReservationDirectory
     }
 
     /**
-     * The list query of the filters, with its aggregate columns and relations, without sort or page.
+     * The list query of the filters, with its aggregate columns and the relations of every list field, without sort or page.
      *
      * @return Builder<Reservation>
      */
@@ -224,8 +224,8 @@ class ReservationDirectory
         $this->applyRemark($query, $filters->remark);
 
         return $query
-            ->with(['booker', 'bookingSource', 'remarks' => fn ($remarks) => $remarks->where('kind', RemarkKind::Dietary->value)])
-            ->with(['units' => fn ($units) => $units->orderBy('id'), 'units.roomType', 'units.dayUse'])
+            ->with(['booker', 'bookingSource', 'remarks', 'company', 'salesPerson', 'marketSegment'])
+            ->with(['units' => fn ($units) => $units->orderBy('id'), 'units.roomType', 'units.dayUse', 'units.ratePlan.inclusions.mealPeriod'])
             ->when(Transportation::allows($property, TransportMode::Boat), fn (Builder $query) => $query->with('units.boatTrips'));
     }
 

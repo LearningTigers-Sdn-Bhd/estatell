@@ -38,7 +38,6 @@ class ReservationsReport implements Report
             $reservations = $reservations->filter(fn (Reservation $reservation): bool => isset($wanted[$reservation->id]))->values();
         }
 
-        $reservations->load('remarks')->loadMissing(['company', 'salesPerson', 'marketSegment', 'units.ratePlan.inclusions.mealPeriod']);
         $assigned = $this->roomBox->assignmentsForUnits(array_values($reservations
             ->flatMap(fn (Reservation $reservation) => $reservation->units->map(fn (ReservationUnit $unit): int => $unit->id))
             ->all()));

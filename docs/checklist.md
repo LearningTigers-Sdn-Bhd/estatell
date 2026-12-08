@@ -117,7 +117,7 @@ Planned on 2026-12-08. Branch `feat/reservations-list`, one branch and one PR fo
 - [x] `feat(reservations): add the view menu and remarks filter` — Sort by with a direction button, `filter[remark]`. Docs: [Phase 1](12-reservations/18-list-views.md#phase-1-toolbar).
 - [x] `feat(reservations): add to do and everyone on movement tabs` — Docs: [Screen](12-reservations/18-list-views.md#screen).
 - [x] `feat(reports): add the reservations report and its fields` — `ReportKey::Reservations`, one row per reservation. Docs: [Phase 2](12-reservations/18-list-views.md#phase-2-fields-and-export).
-- [ ] `feat(reservations): show and hide fields in list and cards` — `ReportLayoutSheet` from **Fields…**, card fields only on cards.
+- [x] `feat(reservations): show and hide fields in list and cards` — `ReportLayoutSheet` from **Fields…**, card fields only on cards.
 - [ ] `feat(reservations): export the list as pdf, csv and excel` — `ReportExportMenu`, refused on All dates, 366 days at most.
 - [ ] `feat(reports): add meal plan and diet to the in-house report` — hidden by default. Docs: [Core reports](22-reports/01-core-reports.md).
 - [ ] `feat(reservations): add saved views with built-in tabs` — `reservation_views`, `reservation_view_statuses`, `reservation_view_columns`; All, Arrivals, Departures, In house and Diet; relative dates; `?view=`. Docs: [Phase 3](12-reservations/18-list-views.md#phase-3-saved-views).

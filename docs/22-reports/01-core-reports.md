@@ -137,7 +137,7 @@ Each report has a stable column list like Arrivals. Proposed in the overview and
 | Folio ledger | a folio line                  | Posting date, Folio, Reservation, Guest / payer, Code, Description, Kind, Staff, Amount                                                                                                                                                                                          |
 | Tax          | a date and a tax              | Date / month, Tax, Registration no. (hidden by default), Lines, Base, Tax amount. Base is the parent charge plus its inline discounts, "—" for a flat tax; see [Tax split](02-guest-list-and-daily-report.md#1-tax-split).                                                       |
 | Meal counts  | a date and a meal period      | Date, Meal, Adults, Children, Total                                                                                                                                                                                                                                              |
-| Reservations | a reservation                 | Reference, Booker, Stay, Units, Rooms, Source, Status, Total, Paid, Balance, then hidden: Billed, Market segment, Sales person, Company, Meal plan, Housekeeping remarks, Dietary remarks, Package remarks, Payment remarks                                                      |
+| Reservations | a reservation                 | Reference, Booker, Stay, Units, Rooms, Source, Status, Total, Paid, Balance, Dietary remarks, then hidden: Billed, Market segment, Sales person, Company, Meal plan, Housekeeping remarks, Package remarks, Payment remarks                                                      |
 
 ### Built: Departures and In-house
 

@@ -174,6 +174,10 @@ Room or bed numbers when assigned (from the first night of each unit). Every oth
 | Total  | As on the card                                                                                                                              | Yes  |
 | Status | `StatusBadge`                                                                                                                               | –    |
 
+The columns are the property's **fields** (`ReportKey::Reservations`): the visible ones, in their order and alignment. Paid, Balance and Status also show, and these fields can be turned on: Billed, Market segment, Sales person, Company, Meal plan and the four remarks. Dietary remarks is on by default. Ref always shows. On the Diet tab, Dietary remarks shows even when it is off. While Billed is off, Paid keeps its "+ billed to company" line.
+
+**Fields…** in the View menu (`settings.manage` and `reports.view`) opens `ReportLayoutSheet`: switches, order and alignment, saved for the property. The list or cards behind it show the draft. Cards follow only five fields: Rooms (the room box), Source (the badge), Balance (the money strip cell), Meal plan and the remarks, each a line when it has text. The rest of the card always shows.
+
 Below `lg`, List view shows the cards, as wastays does.
 
 ### Empty states

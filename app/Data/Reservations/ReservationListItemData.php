@@ -9,7 +9,9 @@ use App\Enums\ReservationStatus;
 use App\Enums\StayType;
 use App\Enums\Tone;
 use App\Models\Reservation;
+use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
+use App\Services\Meals\MealPlanLabel;
 use App\Services\Reservations\StayLabel;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -18,7 +20,8 @@ use Spatie\LaravelData\Data;
 /**
  * One card or row of the reservations list. Expects the list query of `ReservationDirectory`: the `booker` and
  * `units.roomType` relations and the aggregate columns (`first_arrival`, `last_departure`, `live_units`, `all_units`,
- * `adults`, `children`, `stay_total`, `paid`, `billed`, `balance`), and `remarks` limited to the dietary one (`dietary`). Dates, counts and the total come from units that hold
+ * `adults`, `children`, `stay_total`, `paid`, `billed`, `balance`) and the relations it loads. The fields the property can hide
+ * (`marketSegment`, `salesPerson`, `company`, `mealPlan` and the remarks) are always sent; the page shows the visible ones. Dates, counts and the total come from units that hold
  * inventory. `paid` (real payments), `billedToCompany` (the DIRECT_BILL line of a folio settled to the city ledger) and `balance` come from the folios that are not Voided, and are 0.00 while the reservation has none. `depositHeld` is set when the balance is below 0.
  */
 class ReservationListItemData extends Data
@@ -60,6 +63,13 @@ class ReservationListItemData extends Data
         public ?string $boatOut,
         public ?string $dietary,
         public ?ReservationPackageTagData $package,
+        public ?string $marketSegment,
+        public ?string $salesPerson,
+        public ?string $company,
+        public ?string $mealPlan,
+        public ?string $housekeepingRemarks,
+        public ?string $packageRemarks,
+        public ?string $paymentRemarks,
     ) {}
 
     /**
@@ -75,6 +85,9 @@ class ReservationListItemData extends Data
         $counted = $reservation->units->filter(fn (ReservationUnit $unit): bool => $liveUnits === 0 || $unit->status->holdsInventory());
         $balance = (string) $reservation->getAttribute('balance');
         $firstArrival = $reservation->getAttribute('first_arrival');
+        $mealPlans = app(MealPlanLabel::class);
+        $remark = fn (RemarkKind $kind): ?string => $reservation->remarks
+            ->first(fn (ReservationRemark $remark): bool => $remark->kind === $kind && $remark->body !== '')?->body;
         $lastDeparture = $reservation->getAttribute('last_departure');
 
         return new self(
@@ -112,8 +125,15 @@ class ReservationListItemData extends Data
             roomBox: $roomBox,
             boatIn: $boat['in'] ?? null,
             boatOut: $boat['out'] ?? null,
-            dietary: $reservation->relationLoaded('remarks') ? $reservation->remarks->firstWhere('kind', RemarkKind::Dietary)?->body : null,
+            dietary: $remark(RemarkKind::Dietary),
             package: $package,
+            marketSegment: $reservation->marketSegment?->name,
+            salesPerson: $reservation->salesPerson?->name,
+            company: $reservation->company?->name,
+            mealPlan: $counted->map(fn (ReservationUnit $unit): ?string => $mealPlans->forRatePlan($unit->ratePlan))->filter()->unique()->implode('; ') ?: null,
+            housekeepingRemarks: $remark(RemarkKind::Housekeeping),
+            packageRemarks: $remark(RemarkKind::Package),
+            paymentRemarks: $remark(RemarkKind::Payment),
         );
     }
 }

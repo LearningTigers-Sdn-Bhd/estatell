@@ -33,6 +33,7 @@ use App\Enums\PaymentProofStatus;
 use App\Enums\PermissionEnum;
 use App\Enums\PosQrSessionKind;
 use App\Enums\RemarkKind;
+use App\Enums\ReportKey;
 use App\Enums\ReservationStatus;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
@@ -87,6 +88,7 @@ use App\Services\Pos\PosReceiptClaimQr;
 use App\Services\Property\MigrationWindow;
 use App\Services\Registration\RegistrationCardGuests;
 use App\Services\Registration\RegistrationCardPageBuilder;
+use App\Services\Reports\ReportLayoutResolver;
 use App\Services\Reservations\AgentBill;
 use App\Services\Reservations\BookingSourceOptions;
 use App\Services\Reservations\BookingSummary;
@@ -118,7 +120,7 @@ class ReservationController extends Controller
     /**
      * List the property's reservations with status tabs, search, filters and sorting in the URL.
      */
-    public function index(Request $request, Property $property, ReservationDirectory $directory, ReservationRoomBox $roomBox, ReservationBoatSummary $boatSummary, BookingSourceOptions $sourceOptions, ReservationPackageTags $packageTags): Response
+    public function index(Request $request, Property $property, ReservationDirectory $directory, ReservationRoomBox $roomBox, ReservationBoatSummary $boatSummary, BookingSourceOptions $sourceOptions, ReservationPackageTags $packageTags, ReportLayoutResolver $layoutResolver): Response
     {
         $reservations = $directory->paginate($property, $request);
         $page = $reservations->getCollection();
@@ -163,6 +165,8 @@ class ReservationController extends Controller
             'canManage' => $request->user()->can(PermissionEnum::ReservationsManage->value),
             'canImport' => $request->user()->can(PermissionEnum::ReservationsManage->value) && $request->user()->can(PermissionEnum::FolioManual->value),
             'hasPackageItineraries' => RatePlanPackageLeg::query()->where('property_id', $property->id)->exists(),
+            'layout' => $layoutResolver->resolve($property, ReportKey::Reservations),
+            'canEditLayout' => $request->user()->can(PermissionEnum::SettingsManage->value) && $request->user()->can(PermissionEnum::ReportsView->value),
         ]);
     }
 

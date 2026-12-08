@@ -86,7 +86,7 @@ function StatusFilter({
 }
 
 /**
- * The toolbar: search, the Filters toggle, the View menu (sort) and the Cards or List switch. Under it the filter row
+ * The toolbar: search, the Filters toggle, the View menu (sort, and Fields… with `onEditFields`) and the Cards or List switch. Under it the filter row
  * slides open and closed: Status, source, remarks, stay dates and Reset. The toggle counts the filters set in the row (`activeFilterCount`), and
  * the open row is remembered in this browser. `statusOptions` null hides Status (every tab but All). `showStay` false
  * hides the stay dates (the Arrivals and Departures tabs use the business date). Reset shows only while a filter differs
@@ -106,6 +106,7 @@ export function ReservationFiltersBar({
     onSortChange,
     onViewChange,
     onReset,
+    onEditFields,
 }: {
     filters: ReservationFilters;
     sort: string;
@@ -120,6 +121,8 @@ export function ReservationFiltersBar({
     onSortChange: (sort: string) => void;
     onViewChange: (view: ReservationView) => void;
     onReset: () => void;
+    /** Opens the Fields sheet. Left out for staff without `settings.manage`. */
+    onEditFields?: () => void;
 }) {
     const [open, setOpen] = useReservationFiltersOpen();
     const count = activeFilterCount(filters, {
@@ -145,6 +148,7 @@ export function ReservationFiltersBar({
                     sort={sort}
                     sorts={sorts}
                     onSortChange={onSortChange}
+                    onEditFields={onEditFields}
                 />
                 <ToggleGroup
                     variant="outline"

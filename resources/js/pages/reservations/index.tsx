@@ -7,11 +7,12 @@ import {
     Utensils,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
+import { ReportLayoutSheet } from '@/components/pms/reports/report-layout-sheet';
 import { MovementMode } from '@/components/pms/reservations/movement-mode';
 import { NewBookingMenu } from '@/components/pms/reservations/new-booking-menu';
 import {
@@ -20,7 +21,10 @@ import {
 } from '@/components/pms/pagination-footer';
 import { ReservationCard } from '@/components/pms/reservations/reservation-card';
 import { ReservationFiltersBar } from '@/components/pms/reservations/reservation-filters';
-import { ReservationList } from '@/components/pms/reservations/reservation-list';
+import {
+    LOCKED_FIELDS,
+    ReservationList,
+} from '@/components/pms/reservations/reservation-list';
 import type { SortOption } from '@/components/pms/reservations/reservation-view-menu';
 import {
     hasActiveFilters,
@@ -60,6 +64,10 @@ type Props = {
     canImport: boolean;
     /** Whether a package of the property has an itinerary, so the New menu offers Package booking. */
     hasPackageItineraries: boolean;
+    /** The property's fields: List view shows the visible ones in order; cards follow the card fields. */
+    layout: App.Data.Reports.ReportLayoutData;
+    /** `settings.manage` and `reports.view`: the View menu offers Fields…. */
+    canEditLayout: boolean;
 };
 
 const statusIcons: Record<string, LucideIcon> = {
@@ -121,8 +129,22 @@ export default function ReservationsIndex({
     canManage,
     canImport,
     hasPackageItineraries,
+    layout,
+    canEditLayout,
 }: Props) {
     const [view, setView] = useReservationView();
+    const [layoutDraft, setLayoutDraft] =
+        useState<App.Data.Reports.ReportLayoutData | null>(null);
+    const shownLayout = layoutDraft ?? layout;
+    const fields = useMemo(
+        () =>
+            new Set(
+                shownLayout.columns
+                    .filter((one) => one.visible)
+                    .map((one) => one.key),
+            ),
+        [shownLayout],
+    );
 
     const visit = useCallback(
         (changes: {
@@ -227,6 +249,8 @@ export default function ReservationsIndex({
                 <ReservationCard
                     key={reservation.id}
                     reservation={reservation}
+                    fields={fields}
+                    withDietary={filters.status === 'dietary'}
                 />
             ))}
         </div>
@@ -271,6 +295,11 @@ export default function ReservationsIndex({
                         onSortChange={(next) => visit({ sort: next })}
                         onViewChange={(next: ReservationView) => setView(next)}
                         onReset={() => visit({ reset: true })}
+                        onEditFields={
+                            canEditLayout
+                                ? () => setLayoutDraft(layout)
+                                : undefined
+                        }
                     />
 
                     {movementDate !== null && (
@@ -309,6 +338,7 @@ export default function ReservationsIndex({
                                     reservations={reservations.data}
                                     withDietary={filters.status === 'dietary'}
                                     currency={currency}
+                                    layout={shownLayout}
                                     sort={sort}
                                     onSortChange={(next) =>
                                         visit({ sort: next })
@@ -330,6 +360,32 @@ export default function ReservationsIndex({
                     )}
                 </TabLinks>
             </div>
+
+            {canEditLayout && layoutDraft && (
+                <ReportLayoutSheet
+                    open
+                    onOpenChange={(next) => {
+                        if (!next) {
+                            setLayoutDraft(null);
+                        }
+                    }}
+                    report="reservations"
+                    reportLabel="Reservations"
+                    saved={layout}
+                    draft={layoutDraft}
+                    onDraftChange={setLayoutDraft}
+                    orientations={[]}
+                    dates={{}}
+                    onDone={() => setLayoutDraft(null)}
+                    printable={false}
+                    lockedKeys={LOCKED_FIELDS}
+                    description={
+                        view === 'list'
+                            ? 'Choose the fields, in the order List view shows them, and how each aligns. Reference always shows. The list behind this panel shows your changes.'
+                            : 'Cards show only Source, Rooms, Balance, Meal plan and the remarks. The order and the other fields are for List view. The cards behind this panel show your changes.'
+                    }
+                />
+            )}
         </>
     );
 }
