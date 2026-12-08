@@ -2,6 +2,7 @@
 
 namespace App\Services\Reservations;
 
+use App\Data\Reservations\ReservationListFiltersData;
 use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
 use App\Enums\TransportMode;
@@ -18,6 +19,7 @@ use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -130,7 +132,70 @@ class ReservationDirectory
      */
     public function paginate(Property $property, Request $request): LengthAwarePaginator
     {
-        $base = $this->base($property)->select([
+        return QueryBuilder::for($this->query($property, $this->filters($property, $request)), $request)
+            ->allowedFilters(...array_map(
+                fn (string $name): AllowedFilter => AllowedFilter::callback($name, fn () => null),
+                ['status', 'statuses', 'source', 'search', 'remark', 'stay', 'movement'],
+            ))
+            ->allowedSorts(...array_map(
+                fn (string $name): AllowedSort => $this->sort($name),
+                array_keys(self::SORTS),
+            ))
+            ->defaultSort($this->sort('arrival'))
+            ->orderBy('reservations.id')
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
+    }
+
+    /**
+     * Every reservation of the filters, in their sort, for the Reservations report. Same query as the list page.
+     *
+     * @return EloquentCollection<int, Reservation>
+     */
+    public function all(Property $property, ReservationListFiltersData $filters): EloquentCollection
+    {
+        $descending = str_starts_with($filters->sort, '-');
+        $name = ltrim($filters->sort, '-');
+        $column = self::SORTS[$name] ?? self::SORTS['arrival'];
+
+        return $this->query($property, $filters)
+            ->orderByRaw($column.($descending ? ' desc' : ' asc'))
+            ->orderBy('reservations.id')
+            ->get();
+    }
+
+    /**
+     * The filters and sort of the request, read once. An unknown sort falls back to arrival.
+     */
+    public function filters(Property $property, Request $request): ReservationListFiltersData
+    {
+        $stay = $this->stay($property, $request);
+        $source = $request->input('filter.source');
+        $search = $request->input('filter.search');
+        $sort = $request->input('sort');
+
+        return new ReservationListFiltersData(
+            tab: $this->tab($request),
+            statuses: $this->statuses($request),
+            source: is_string($source) && ctype_digit($source) && strlen($source) < 19 ? (int) $source : null,
+            search: is_string($search) && trim($search) !== '' ? trim($search) : null,
+            remark: $this->remark($request),
+            stayMode: $stay['mode'],
+            stayFrom: $stay['from'],
+            stayTo: $stay['to'],
+            everyone: $this->everyone($request),
+            sort: is_string($sort) && isset(self::SORTS[ltrim($sort, '-')]) ? $sort : 'arrival',
+        );
+    }
+
+    /**
+     * The list query of the filters, with its aggregate columns and relations, without sort or page.
+     *
+     * @return Builder<Reservation>
+     */
+    private function query(Property $property, ReservationListFiltersData $filters): Builder
+    {
+        $query = $this->base($property)->select([
             'reservations.*',
             'stay.first_arrival',
             'stay.last_departure',
@@ -140,40 +205,28 @@ class ReservationDirectory
             'stay.children',
             ...$this->money->columns(),
         ]);
-        $movement = $this->movement($request);
+        $stay = ['mode' => $filters->stayMode, 'from' => $filters->stayFrom, 'to' => $filters->stayTo];
+        $movement = UnitMovement::tryFrom($filters->tab);
 
-        if ($this->tab($request) === self::TAB_DIETARY) {
-            $this->applyDietary($base, $this->stay($property, $request));
-        } elseif ($this->tab($request) === self::TAB_IN_HOUSE) {
-            $this->applyInHouse($base, $property, $this->stay($property, $request));
+        if ($filters->tab === self::TAB_DIETARY) {
+            $this->applyDietary($query, $stay);
+        } elseif ($filters->tab === self::TAB_IN_HOUSE) {
+            $this->applyInHouse($query, $property, $stay);
         } elseif ($movement === null) {
-            $this->applyStay($base, $this->stay($property, $request));
-            $this->applyStatuses($base, $this->statuses($request));
+            $this->applyStay($query, $stay);
+            $this->applyStatuses($query, $filters->statuses);
         } else {
-            $this->applyMovement($base, $property, $movement, $this->defaultStayFrom($property), $this->everyone($request));
+            $this->applyMovement($query, $property, $movement, $this->defaultStayFrom($property), $filters->everyone);
         }
 
-        return QueryBuilder::for($base, $request)
-            ->allowedFilters(
-                AllowedFilter::callback('status', fn () => null),
-                AllowedFilter::callback('statuses', fn () => null),
-                AllowedFilter::callback('source', fn (Builder $query, mixed $value) => $this->applySource($query, $value)),
-                AllowedFilter::callback('search', fn (Builder $query, mixed $value) => $this->applySearch($query, $property, $value)),
-                AllowedFilter::callback('remark', fn (Builder $query) => $this->applyRemark($query, $this->remark($request))),
-                AllowedFilter::callback('stay', fn () => null),
-                AllowedFilter::callback('movement', fn () => null),
-            )
-            ->allowedSorts(...array_map(
-                fn (string $name): AllowedSort => $this->sort($name),
-                array_keys(self::SORTS),
-            ))
-            ->defaultSort($this->sort('arrival'))
-            ->orderBy('reservations.id')
+        $this->applySource($query, $filters->source === null ? null : (string) $filters->source);
+        $this->applySearch($query, $property, $filters->search);
+        $this->applyRemark($query, $filters->remark);
+
+        return $query
             ->with(['booker', 'bookingSource', 'remarks' => fn ($remarks) => $remarks->where('kind', RemarkKind::Dietary->value)])
             ->with(['units' => fn ($units) => $units->orderBy('id'), 'units.roomType', 'units.dayUse'])
-            ->when(Transportation::allows($property, TransportMode::Boat), fn (Builder $query) => $query->with('units.boatTrips'))
-            ->paginate(self::PER_PAGE)
-            ->withQueryString();
+            ->when(Transportation::allows($property, TransportMode::Boat), fn (Builder $query) => $query->with('units.boatTrips'));
     }
 
     /**

@@ -99,6 +99,7 @@ Built. The two sources did differ: the list's total was the booked room nights a
 - **Fields…** opens `ReportLayoutSheet`. List view shows the visible columns in order. Cards show only card fields (source, rooms, balance, meal plan, remarks); the others are `lockedKeys` in the sheet.
 - `ReportExportMenu` sends the tab, filters, sort and selected rows, never row data. The report class reuses the `ReservationDirectory` query.
 - Kitchen extra: the In-house report gains Meal plan and Dietary remarks (hidden by default).
+- Built: `ReportKey::Reservations` and `ReservationsReport`. `ReservationDirectory::filters()` reads the tab, filters and sort of the URL once into `ReservationListFiltersData`; the list page and the report run the same query with it. The report's date range replaces the stay filter. It keeps the list's sort, so the page and exports do not sort it again (`hasFixedOrder`). It is not in the Reports menu, and its export routes are off until the Export menu is built. Billed is a hidden field too, as in the other reports.
 
 ## Phase 3: saved views
 

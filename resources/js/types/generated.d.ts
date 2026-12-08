@@ -5865,6 +5865,7 @@ boatGroup: string | null,
 facilityIds: number[],
 facilityStatuses: string[],
 facilityKind: App.Enums.FacilityKind | null,
+reservationList: App.Data.Reservations.ReservationListFiltersData | null,
 };
 export type ReportLayoutColumnData = {
 key: string,
@@ -5887,6 +5888,31 @@ printedByDefault: boolean,
 };
 export type ReportTotals = {
 figures: Record<string, number | string | null>,
+};
+export type ReservationRow = {
+key: number,
+reference: string,
+booker: string,
+arrival: string | null,
+departure: string | null,
+nights: number,
+stay_label: string | null,
+units: string,
+rooms: string,
+source: string,
+status: string,
+total: string,
+paid: string,
+billed: string,
+balance: string,
+market_segment: string | null,
+sales_person: string | null,
+company: string | null,
+meal_plan: string | null,
+housekeeping_remarks: string | null,
+dietary_remarks: string | null,
+package_remarks: string | null,
+payment_remarks: string | null,
 };
 export type RevenueChartCodeData = {
 code: string,
@@ -6701,6 +6727,18 @@ billing: string | null,
 canBill: boolean,
 guest: App.Data.Guests.GuestOptionData | null,
 documents: App.Data.Guests.GuestIdentityDocumentData[],
+};
+export type ReservationListFiltersData = {
+tab: string,
+statuses: App.Enums.ReservationStatus[],
+source: number | null,
+search: string | null,
+remark: App.Enums.RemarkKind | null,
+stayMode: string,
+stayFrom: string | null,
+stayTo: string | null,
+everyone: boolean,
+sort: string,
 };
 export type ReservationListItemData = {
 id: number,
@@ -7916,7 +7954,7 @@ export type RemarkKind = 'housekeeping' | 'dietary' | 'package' | 'payment';
 export type ReportCategory = 'front-desk' | 'revenue' | 'finance' | 'kitchen' | 'audit';
 export type ReportDatePreset = 'today' | 'yesterday' | 'tomorrow' | 'next-7-days' | 'this-week' | 'last-week' | 'next-week' | 'this-month' | 'last-month' | 'this-year' | 'last-30-days' | 'next-3-months' | 'next-6-months' | 'next-12-months';
 export type ReportGroup = 'day' | 'month' | 'method' | 'staff' | 'room_type' | 'source' | 'rate_plan' | 'status' | 'sales_person' | 'market_segment' | 'company';
-export type ReportKey = 'arrivals' | 'departures' | 'in-house' | 'occupancy' | 'history-forecast' | 'on-the-books' | 'booking-changes' | 'revenue' | 'payments' | 'folio-ledger' | 'tax' | 'meal-counts' | 'night-audit-history' | 'outstanding-balance' | 'deposit-liability' | 'non-national-guests' | 'police-report' | 'housekeeping-tasks' | 'housekeeping-items' | 'housekeeping-log' | 'house-status' | 'agent-payments' | 'boat-manifest' | 'checked-out' | 'daily-revenue' | 'daily-charges' | 'guests' | 'ai-chats' | 'booking-performance' | 'facility-bookings' | 'transfer-manifest';
+export type ReportKey = 'arrivals' | 'departures' | 'in-house' | 'occupancy' | 'history-forecast' | 'on-the-books' | 'booking-changes' | 'revenue' | 'payments' | 'folio-ledger' | 'tax' | 'meal-counts' | 'night-audit-history' | 'outstanding-balance' | 'deposit-liability' | 'non-national-guests' | 'police-report' | 'housekeeping-tasks' | 'housekeeping-items' | 'housekeeping-log' | 'house-status' | 'agent-payments' | 'boat-manifest' | 'checked-out' | 'daily-revenue' | 'daily-charges' | 'guests' | 'ai-chats' | 'booking-performance' | 'facility-bookings' | 'transfer-manifest' | 'reservations';
 export type ReservationRoomBoxState = 'assigned' | 'unassigned' | 'auto_assign' | 'cancelled' | 'no_show';
 export type ReservationStatus = 'confirmed' | 'in_house' | 'completed' | 'cancelled';
 export type RevisionKind = 'new' | 'modified' | 'cancelled';
