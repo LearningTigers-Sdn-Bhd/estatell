@@ -17,17 +17,4 @@ return [
 
     'boreno_password' => env('BORENO_SEED_PASSWORD'),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Sukau Greenview Lodge
-    |--------------------------------------------------------------------------
-    |
-    | The passwords of Sukau's Owner and Manager logins, read by
-    | SukauGreenviewSeeder when it creates the lodge. Never commit them.
-    |
-    */
-
-    'sukau_owner_password' => env('SUKAU_OWNER_PASSWORD'),
-    'sukau_manager_password' => env('SUKAU_MANAGER_PASSWORD'),
-
 ];
