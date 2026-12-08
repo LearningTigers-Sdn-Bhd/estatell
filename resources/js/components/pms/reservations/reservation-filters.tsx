@@ -255,6 +255,7 @@ export function ReservationFiltersBar({
                         filters.marketSegments.length > 0) && (
                         <FilterTickMenu
                             label="Segment"
+                            countOnly
                             options={filterOptions.marketSegments}
                             value={filters.marketSegments}
                             onChange={(marketSegments) =>

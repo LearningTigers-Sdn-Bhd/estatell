@@ -72,18 +72,19 @@ function FilterMenuTrigger(props: ComponentProps<typeof FilterButtonText>) {
 
 /**
  * What the button of a tick list says: All, the one ticked label, or a count. A ticked value that is not among the
- * options counts too, so the button never reads All while a filter is on.
+ * options counts too, so the button never reads All while a filter is on. `countOnly` shows the count for one value too.
  */
 function tickedText(
     options: { value: string; label: string }[],
     value: string[],
+    countOnly: boolean,
 ): { value?: string; count?: number } {
     if (value.length === 0) {
         return { value: 'All' };
     }
 
     const only =
-        value.length === 1
+        value.length === 1 && !countOnly
             ? options.find((option) => option.value === value[0])
             : undefined;
 
@@ -179,6 +180,7 @@ export function FilterTickMenu({
     options,
     value,
     onChange,
+    countOnly = false,
 }: {
     label: string;
     options: {
@@ -189,10 +191,15 @@ export function FilterTickMenu({
     }[];
     value: string[];
     onChange: (value: string[]) => void;
+    /** Shows the count for one ticked value too, where names can be long. */
+    countOnly?: boolean;
 }) {
     return (
         <DropdownMenu>
-            <FilterMenuTrigger label={label} {...tickedText(options, value)} />
+            <FilterMenuTrigger
+                label={label}
+                {...tickedText(options, value, countOnly)}
+            />
             <DropdownMenuContent
                 align="start"
                 className="max-h-72 w-max max-w-sm min-w-48"
@@ -234,8 +241,8 @@ export function FilterTickMenu({
 }
 
 /**
- * `FilterTickMenu` with a search box on top, for a list too long to scan. The button reads the same. The menu and the
- * search text stay while ticking.
+ * `FilterTickMenu` with a search box on top, for a list too long to scan. The button shows the count for one ticked
+ * value too, because names can be long. The menu and the search text stay while ticking.
  */
 export function FilterSearchMenu({
     label,
@@ -284,7 +291,7 @@ export function FilterSearchMenu({
             >
                 <FilterButtonText
                     label={label}
-                    {...tickedText(options, value)}
+                    {...tickedText(options, value, true)}
                 />
             </ComboboxTrigger>
             <ComboboxContent className="w-64">
