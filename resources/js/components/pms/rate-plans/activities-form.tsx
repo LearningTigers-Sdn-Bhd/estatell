@@ -1,14 +1,28 @@
 import { useForm } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { FieldDescription, FieldError } from '@/components/ui/field';
+import {
+    Popover,
+    PopoverContent,
+    PopoverHeader,
+    PopoverTitle,
+    PopoverTrigger,
+} from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { cn } from '@/lib/utils';
 import { update } from '@/routes/settings/rate-plans/activities';
 import {
     activityCards,
@@ -28,8 +42,9 @@ type Option = { value: string; label: string };
 const anySession = 'Any session';
 
 /**
- * The activities a package suggests on the booking form: one card per activity, its stay days picked as chips, and for
- * each picked day a session (or any session, picked on the booking) and Included or Optional. They only pre-fill the
+ * The activities a package suggests on the booking form: one compact row per activity (as Bookinglayer lists them), its
+ * stay days as small chips, and for each picked day a session (or any session, picked on the booking) and Included or
+ * Optional, set in the day's popover. They only pre-fill the
  * form; staff tick or untick each one and nothing is booked until they save the booking.
  * See docs/09-packages/03-package-activities.md#settings.
  */
@@ -168,264 +183,178 @@ export function ActivitiesForm({
                 />
             ) : (
                 <div className="flex flex-col gap-3">
-                    {cards.map((card, index) => (
-                        <section
-                            key={card.key}
-                            aria-label={
+                    <div className="flex flex-col divide-y rounded-lg border">
+                        {cards.map((card, index) => {
+                            const name =
                                 facilityOptions.find(
                                     (option) =>
                                         option.value === card.facility_id,
-                                )?.label ?? 'Activity'
-                            }
-                            className="flex flex-col gap-4 rounded-lg border p-4"
-                        >
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div className="flex min-w-0 flex-col gap-1">
-                                    <EnumSelect
-                                        aria-label="Activity"
-                                        className="w-64 max-w-full"
-                                        options={facilityOptions}
-                                        value={card.facility_id}
-                                        onValueChange={(value) =>
-                                            setCard(index, {
-                                                ...card,
-                                                facility_id: value,
-                                                days: card.days.map((day) => ({
-                                                    ...day,
-                                                    facility_session_id: '',
-                                                })),
-                                            })
-                                        }
-                                        aria-invalid={
-                                            !!error(
-                                                card.key,
-                                                null,
-                                                'facility_id',
-                                            )
-                                        }
-                                    />
-                                    <FieldError>
-                                        {error(card.key, null, 'facility_id')}
-                                    </FieldError>
-                                </div>
-                                <div className="flex gap-1">
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label="Move up"
-                                        disabled={index === 0}
-                                        onClick={() => moveCard(index, -1)}
-                                    >
-                                        <ArrowUp />
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label="Move down"
-                                        disabled={index === cards.length - 1}
-                                        onClick={() => moveCard(index, 1)}
-                                    >
-                                        <ArrowDown />
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label="Remove activity"
-                                        onClick={() =>
-                                            setCards(
-                                                cards.filter(
-                                                    (_, position) =>
-                                                        position !== index,
-                                                ),
-                                            )
-                                        }
-                                    >
-                                        <Trash2 />
-                                    </Button>
-                                </div>
-                            </div>
-                            <div className="flex flex-col gap-2">
-                                <span className="text-sm font-medium">
-                                    Days
-                                </span>
-                                <ToggleGroup
-                                    multiple
-                                    variant="outline"
-                                    className="flex-wrap"
-                                    aria-label="Stay days"
-                                    value={card.days.map((day) =>
-                                        String(day.dayOffset),
-                                    )}
-                                    onValueChange={(values: string[]) => {
-                                        const picked = new Set(
-                                            card.days.map((day) =>
-                                                String(day.dayOffset),
-                                            ),
-                                        );
-                                        const changed =
-                                            values.find(
-                                                (value) => !picked.has(value),
-                                            ) ??
-                                            [...picked].find(
-                                                (value) =>
-                                                    !values.includes(value),
-                                            );
+                                )?.label ?? 'Activity';
+                            const sessions = sessionOptions(card.facility_id);
 
-                                        if (changed !== undefined) {
-                                            setCard(
-                                                index,
-                                                toggleDay(
-                                                    card,
-                                                    Number(changed),
-                                                ),
-                                            );
-                                        }
-                                    }}
+                            return (
+                                <section
+                                    key={card.key}
+                                    aria-label={name}
+                                    className="flex flex-col gap-1 px-3 py-2"
                                 >
-                                    {Array.from(
-                                        { length: days },
-                                        (_, dayOffset) => (
-                                            <ToggleGroupItem
-                                                key={dayOffset}
-                                                value={String(dayOffset)}
-                                                aria-label={`Day ${dayOffset + 1}`}
-                                            >
-                                                Day {dayOffset + 1}
-                                                {dayHint(
-                                                    dayOffset,
-                                                    ratePlan.fixedNights,
-                                                ) && (
-                                                    <span className="text-muted-foreground">
-                                                        {dayHint(
-                                                            dayOffset,
-                                                            ratePlan.fixedNights,
-                                                        )}
-                                                    </span>
-                                                )}
-                                            </ToggleGroupItem>
-                                        ),
-                                    )}
-                                </ToggleGroup>
-                                {card.days.length === 0 && (
-                                    <FieldDescription className="text-warning">
-                                        Pick at least one day, or the activity
-                                        is not saved.
-                                    </FieldDescription>
-                                )}
-                                <FieldError>
-                                    {error(card.key, null, 'day_offset')}
-                                </FieldError>
-                            </div>
-                            {card.days.length > 0 && (
-                                <div className="flex flex-col divide-y rounded-md border">
-                                    {card.days.map((day) => (
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <EnumSelect
+                                            aria-label="Activity"
+                                            className="w-60 max-w-full"
+                                            options={facilityOptions}
+                                            value={card.facility_id}
+                                            onValueChange={(value) =>
+                                                setCard(index, {
+                                                    ...card,
+                                                    facility_id: value,
+                                                    days: card.days.map(
+                                                        (day) => ({
+                                                            ...day,
+                                                            facility_session_id:
+                                                                '',
+                                                        }),
+                                                    ),
+                                                })
+                                            }
+                                            aria-invalid={
+                                                !!error(
+                                                    card.key,
+                                                    null,
+                                                    'facility_id',
+                                                )
+                                            }
+                                        />
                                         <div
-                                            key={day.dayOffset}
-                                            className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2"
+                                            role="group"
+                                            aria-label={`Days of ${name}`}
+                                            className="flex flex-1 flex-wrap gap-1.5"
                                         >
-                                            <span className="w-20 text-sm font-medium">
-                                                Day {day.dayOffset + 1}
-                                                {dayHint(
-                                                    day.dayOffset,
-                                                    ratePlan.fixedNights,
-                                                ) && (
-                                                    <span className="font-normal text-muted-foreground">
-                                                        {' · '}
-                                                        {dayHint(
-                                                            day.dayOffset,
-                                                            ratePlan.fixedNights,
+                                            {Array.from(
+                                                { length: days },
+                                                (_, dayOffset) => (
+                                                    <DayChip
+                                                        key={dayOffset}
+                                                        activity={name}
+                                                        label={
+                                                            dayHint(
+                                                                dayOffset,
+                                                                ratePlan.fixedNights,
+                                                            ) ||
+                                                            `Day ${dayOffset + 1}`
+                                                        }
+                                                        dayNumber={
+                                                            dayOffset + 1
+                                                        }
+                                                        day={card.days.find(
+                                                            (candidate) =>
+                                                                candidate.dayOffset ===
+                                                                dayOffset,
                                                         )}
-                                                    </span>
-                                                )}
-                                            </span>
-                                            <div className="flex flex-col gap-1">
-                                                <EnumSelect
-                                                    aria-label={`Session on day ${day.dayOffset + 1}`}
-                                                    className="w-44"
-                                                    options={sessionOptions(
-                                                        card.facility_id,
-                                                    )}
-                                                    allLabel={anySession}
-                                                    value={
-                                                        day.facility_session_id
-                                                    }
-                                                    onValueChange={(value) =>
-                                                        setDay(
-                                                            index,
-                                                            day.dayOffset,
-                                                            {
-                                                                facility_session_id:
-                                                                    value,
-                                                            },
-                                                        )
-                                                    }
-                                                    aria-invalid={
-                                                        !!error(
+                                                        sessions={sessions}
+                                                        error={error(
                                                             card.key,
-                                                            day.dayOffset,
+                                                            dayOffset,
                                                             'facility_session_id',
-                                                        )
-                                                    }
-                                                />
-                                                <FieldError>
-                                                    {error(
-                                                        card.key,
-                                                        day.dayOffset,
-                                                        'facility_session_id',
-                                                    )}
-                                                </FieldError>
-                                            </div>
-                                            <ToggleGroup
-                                                variant="outline"
-                                                size="sm"
-                                                spacing={0}
-                                                aria-label={`On the booking form, day ${day.dayOffset + 1}`}
-                                                value={[
-                                                    day.is_default_selected
-                                                        ? 'included'
-                                                        : 'optional',
-                                                ]}
-                                                onValueChange={(
-                                                    values: string[],
-                                                ) =>
-                                                    values[0] &&
-                                                    setDay(
-                                                        index,
-                                                        day.dayOffset,
-                                                        {
-                                                            is_default_selected:
-                                                                values[0] ===
-                                                                'included',
-                                                        },
-                                                    )
+                                                        )}
+                                                        onToggle={() =>
+                                                            setCard(
+                                                                index,
+                                                                toggleDay(
+                                                                    card,
+                                                                    dayOffset,
+                                                                ),
+                                                            )
+                                                        }
+                                                        onChange={(values) =>
+                                                            setDay(
+                                                                index,
+                                                                dayOffset,
+                                                                values,
+                                                            )
+                                                        }
+                                                    />
+                                                ),
+                                            )}
+                                        </div>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger
+                                                render={
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        aria-label={`Actions for ${name}`}
+                                                    />
                                                 }
                                             >
-                                                <ToggleGroupItem value="included">
-                                                    Included
-                                                </ToggleGroupItem>
-                                                <ToggleGroupItem value="optional">
-                                                    Optional
-                                                </ToggleGroupItem>
-                                            </ToggleGroup>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </section>
-                    ))}
+                                                <MoreHorizontal />
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent
+                                                align="end"
+                                                className="w-auto"
+                                            >
+                                                <DropdownMenuItem
+                                                    disabled={index === 0}
+                                                    onClick={() =>
+                                                        moveCard(index, -1)
+                                                    }
+                                                >
+                                                    <ArrowUp />
+                                                    Move up
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem
+                                                    disabled={
+                                                        index ===
+                                                        cards.length - 1
+                                                    }
+                                                    onClick={() =>
+                                                        moveCard(index, 1)
+                                                    }
+                                                >
+                                                    <ArrowDown />
+                                                    Move down
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem
+                                                    variant="destructive"
+                                                    onClick={() =>
+                                                        setCards(
+                                                            cards.filter(
+                                                                (_, position) =>
+                                                                    position !==
+                                                                    index,
+                                                            ),
+                                                        )
+                                                    }
+                                                >
+                                                    <Trash2 />
+                                                    Remove
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </div>
+                                    {card.days.length === 0 && (
+                                        <FieldDescription className="text-warning">
+                                            Pick at least one day, or the
+                                            activity is not saved.
+                                        </FieldDescription>
+                                    )}
+                                    <FieldError>
+                                        {error(card.key, null, 'facility_id') ??
+                                            error(card.key, null, 'day_offset')}
+                                    </FieldError>
+                                </section>
+                            );
+                        })}
+                    </div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <p className="text-sm text-muted-foreground">
-                            Day 1 is the arrival day. <strong>Included</strong>{' '}
-                            starts ticked on the booking form and{' '}
-                            <strong>Optional</strong> starts unticked; staff can
-                            change either. <strong>Any session</strong> lets
-                            staff pick the time on the booking. Ticked
-                            activities are booked In package, with no charge;
-                            add the activity&apos;s revenue on the Inclusions
-                            tab.
+                            Click a day to add it, and a picked day to set its
+                            session. <strong>Included</strong> (solid) starts
+                            ticked on the booking form;{' '}
+                            <strong>Optional</strong> (dashed) starts unticked.
+                            Ticked activities are booked In package, with no
+                            charge; add their revenue on the Inclusions tab.
                         </p>
                         {addButton}
                     </div>
@@ -449,5 +378,123 @@ export function ActivitiesForm({
                 onSave={() => save(guard.proceed)}
             />
         </form>
+    );
+}
+
+/**
+ * One stay day of an activity, as a small chip: its label ("Arr", "Day 2", "Dep") and, when picked, its session start
+ * ("16:20", or "Any"). A picked Included day is solid, an Optional day dashed. Clicking a day not picked adds it;
+ * clicking a picked day opens its session, Included or Optional, and Remove.
+ */
+function DayChip({
+    activity,
+    label,
+    dayNumber,
+    day,
+    sessions,
+    error,
+    onToggle,
+    onChange,
+}: {
+    activity: string;
+    label: string;
+    dayNumber: number;
+    day: ActivityDay | undefined;
+    sessions: Option[];
+    error: string | undefined;
+    onToggle: () => void;
+    onChange: (values: Partial<ActivityDay>) => void;
+}) {
+    const chip = 'h-12 w-14 flex-col gap-0 px-1 text-xs';
+
+    if (day === undefined) {
+        return (
+            <Button
+                type="button"
+                variant="outline"
+                aria-pressed={false}
+                aria-label={`Add ${activity} on day ${dayNumber}`}
+                className={cn(chip, 'text-muted-foreground')}
+                onClick={onToggle}
+            >
+                {label}
+            </Button>
+        );
+    }
+
+    const session = sessions.find(
+        (option) => option.value === day.facility_session_id,
+    );
+    const time = session ? session.label.split('–')[0] : 'Any';
+    const kind = day.is_default_selected ? 'Included' : 'Optional';
+
+    return (
+        <Popover>
+            <PopoverTrigger
+                render={
+                    <Button
+                        type="button"
+                        variant="outline"
+                        aria-pressed
+                        aria-label={`${activity}, day ${dayNumber}: ${session ? session.label : anySession}, ${kind}. Change`}
+                        aria-invalid={!!error}
+                        className={cn(
+                            chip,
+                            'border-primary font-medium',
+                            day.is_default_selected
+                                ? 'bg-primary/10'
+                                : 'border-dashed',
+                        )}
+                    />
+                }
+            >
+                <span>{label}</span>
+                <span className="font-normal tabular-nums">{time}</span>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-64">
+                <PopoverHeader>
+                    <PopoverTitle>
+                        {activity}, day {dayNumber}
+                    </PopoverTitle>
+                </PopoverHeader>
+                <EnumSelect
+                    aria-label={`Session on day ${dayNumber}`}
+                    options={sessions}
+                    allLabel={anySession}
+                    value={day.facility_session_id}
+                    onValueChange={(value) =>
+                        onChange({ facility_session_id: value })
+                    }
+                    aria-invalid={!!error}
+                />
+                <FieldError>{error}</FieldError>
+                <ToggleGroup
+                    variant="outline"
+                    size="sm"
+                    spacing={0}
+                    aria-label={`On the booking form, day ${dayNumber}`}
+                    value={[day.is_default_selected ? 'included' : 'optional']}
+                    onValueChange={(values: string[]) =>
+                        values[0] &&
+                        onChange({
+                            is_default_selected: values[0] === 'included',
+                        })
+                    }
+                >
+                    <ToggleGroupItem value="included">Included</ToggleGroupItem>
+                    <ToggleGroupItem value="optional">Optional</ToggleGroupItem>
+                </ToggleGroup>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="self-start"
+                    onClick={onToggle}
+                >
+                    <Trash2 data-icon="inline-start" />
+                    Not on day {dayNumber}
+                </Button>
+            </PopoverContent>
+        </Popover>
     );
 }
