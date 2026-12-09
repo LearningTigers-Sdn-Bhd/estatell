@@ -381,6 +381,7 @@ class DemoDailyOperationsSeeder extends Seeder
                 substr($booking->starts_at, 0, 5),
                 substr($booking->ends_at, 0, 5),
                 $guides[$index % count($guides)]->id,
+                null,
                 $byBoat ? $boats[$index % count($boats)]->id : null,
             );
             $this->count($refusal === null ? 'session crews' : "crew refused ({$refusal})");

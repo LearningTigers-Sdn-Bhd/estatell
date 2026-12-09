@@ -18,7 +18,7 @@ class FacilityCrewUsage
     public function __construct(private CurrentBusinessDate $businessDate, private PropertyToday $today) {}
 
     /**
-     * Upcoming sessions per guide, keyed by guide id.
+     * Upcoming sessions per guide, keyed by guide id. A session where the guide is the boatman counts too.
      *
      * @return array<int, int>
      */
@@ -26,7 +26,6 @@ class FacilityCrewUsage
     {
         $counts = $this->counts($property, 'facility_guide_id');
 
-        // A guide who is a session's boatman is in use too.
         foreach ($this->counts($property, 'facility_boatman_id') as $guideId => $sessions) {
             $counts[$guideId] = ($counts[$guideId] ?? 0) + $sessions;
         }

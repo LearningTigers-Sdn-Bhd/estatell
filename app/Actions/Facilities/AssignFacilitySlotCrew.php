@@ -32,9 +32,9 @@ class AssignFacilitySlotCrew
      * `facility.slot_crew_assigned`. Returns null when done, else the refusal. See
      * docs/33-facilities/06-guides-and-boats.md#activities-run-sheet.
      */
-    public function __invoke(User $actor, Facility $facility, CarbonImmutable $date, string $startsAt, string $endsAt, ?int $guideId, ?int $boatId, ?int $boatmanId = null): ?string
+    public function __invoke(User $actor, Facility $facility, CarbonImmutable $date, string $startsAt, string $endsAt, ?int $guideId, ?int $boatmanId, ?int $boatId): ?string
     {
-        return DB::transaction(function () use ($actor, $facility, $date, $startsAt, $endsAt, $guideId, $boatId, $boatmanId): ?string {
+        return DB::transaction(function () use ($actor, $facility, $date, $startsAt, $endsAt, $guideId, $boatmanId, $boatId): ?string {
             if ($facility->kind !== FacilityKind::Activity) {
                 return self::REFUSAL_NO_SLOT;
             }
@@ -62,18 +62,15 @@ class AssignFacilitySlotCrew
                 ->lockForUpdate()
                 ->first();
 
-            if ($guideId !== null && $guideId !== $crew?->facility_guide_id
-                && ! FacilityGuide::query()->where('property_id', $facility->property_id)->where('active', true)->whereKey($guideId)->exists()) {
+            if (! $this->isAvailable(FacilityGuide::class, $facility->property_id, $guideId, $crew?->facility_guide_id)) {
                 return self::REFUSAL_GUIDE_NOT_FOUND;
             }
 
-            if ($boatmanId !== null && $boatmanId !== $crew?->facility_boatman_id
-                && ! FacilityGuide::query()->where('property_id', $facility->property_id)->where('active', true)->whereKey($boatmanId)->exists()) {
+            if (! $this->isAvailable(FacilityGuide::class, $facility->property_id, $boatmanId, $crew?->facility_boatman_id)) {
                 return self::REFUSAL_BOATMAN_NOT_FOUND;
             }
 
-            if ($boatId !== null && $boatId !== $crew?->facility_boat_id
-                && ! FacilityBoat::query()->where('property_id', $facility->property_id)->where('active', true)->whereKey($boatId)->exists()) {
+            if (! $this->isAvailable(FacilityBoat::class, $facility->property_id, $boatId, $crew?->facility_boat_id)) {
                 return self::REFUSAL_BOAT_NOT_FOUND;
             }
 
@@ -116,5 +113,17 @@ class AssignFacilitySlotCrew
 
             return null;
         });
+    }
+
+    /**
+     * Whether a pick may be saved: none, the one already on the slot (even when turned off since), or an available
+     * guide or boat of the property.
+     *
+     * @param  class-string<FacilityGuide|FacilityBoat>  $model
+     */
+    private function isAvailable(string $model, int $propertyId, ?int $pickedId, ?int $currentId): bool
+    {
+        return $pickedId === null || $pickedId === $currentId
+            || $model::query()->where('property_id', $propertyId)->where('active', true)->whereKey($pickedId)->exists();
     }
 }

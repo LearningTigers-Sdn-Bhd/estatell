@@ -126,8 +126,8 @@ class ActivityRunSheetController extends Controller
             (string) $request->validated('starts_at'),
             (string) $request->validated('ends_at'),
             $request->guideId(),
-            $request->boatId(),
             $request->boatmanId(),
+            $request->boatId(),
         );
 
         if ($refusal !== null) {
