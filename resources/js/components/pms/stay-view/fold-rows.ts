@@ -1,6 +1,7 @@
 import { unitKeyOf } from './cell-values';
 import type { FacilityGroupRow, FacilityRow } from './facility-rows';
 import type { TimelineRow } from './group-rows';
+import type { RatePlanRow } from './rate-plan-rows';
 
 /** What the label of a foldable row shows: its chevron, name, (n) and type. */
 export type RowFold = {
@@ -41,7 +42,8 @@ export type GridRow =
     | Foldable<TimelineRow>
     | FacilityGroupRow
     | Foldable<FacilityRow>
-    | CountRow;
+    | CountRow
+    | RatePlanRow;
 
 /**
  * Which headings and rows are folded. `all` is the last Collapse all or Expand all, and `flipped` lists the keys

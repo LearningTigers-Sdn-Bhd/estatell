@@ -37,7 +37,7 @@ Transfers                                    [Columns]  [Export Transfer Manifes
 
 ### Put on a van
 
-Staff with `reservations.manage` tick legs and press **Put on a van** (or the button on a No van yet row). The Dialog sets one **Vehicle**, one **Driver** and, optionally, one **Pick-up time** for all of them, and warns "11 pax on 10 seats" before saving.
+Staff with `reservations.manage` tick legs and press **Put on a van** (or the button on a No van yet row). The Dialog sets one **Vehicle**, one **Driver**, optionally one **Guide** and optionally one **Pick-up time** for all of them, and warns "11 pax on 10 seats" before saving.
 
 ```
 Put on a van                                   ×
@@ -46,15 +46,18 @@ Put on a van                                   ×
  [Van rent Ali  New   ▾]     [SAB 1234 A]   [No limit]
  Driver                           Phone (optional)
  [Ahmad  New               ▾]     [012-345 6789  ]
+ Guide (optional)
+ [Siti                     ▾]
  Pick-up time (optional)  [--:--]
                           [Cancel] [Put on van]
 ```
 
-- Vehicle and Driver are type-or-create pickers ([Add by name](05-vehicles-crew.md#add-by-name)), so a part-timer or a rented van can be typed in. A new van gets **Plate** and **Seats** columns beside it, a new driver a **Phone** column. The new row is added when the Dialog saves. The Dialog is `FormOverlay`, `md`.
+- Vehicle, Driver and Guide are type-or-create pickers ([Add by name](05-vehicles-crew.md#add-by-name)), so a part-timer or a rented van can be typed in. A new van gets **Plate** and **Seats** columns beside it, a new driver or guide a **Phone** column. Driver and Guide pick from the same crew list. The new row is added when the Dialog saves. The Dialog is `FormOverlay`, `md`.
 - When the picked van has a job during the run, the Dialog warns "Van 1 is on a job at 08:00 (Diesel)." It does not refuse ([Van jobs](#van-jobs)).
 
 - `AssignTransferRun` runs `AssignTransfer` on each, so the same availability checks apply. A new time keeps the charge and logs `reservation.transfer_time_changed` ("Transfer in pick-up time 09:40 → 10:00."). One refusal rolls every change back. An id of another property is refused as `transfer_not_found`.
 - The leg then sits on the run of its date, direction, time, vehicle and driver ([Van runs](07-runs.md#van-runs)).
+- **Guide** (built 2026-12-08). The guide is a crew member of the run who is not in charge (`transport_run_crew.in_charge` false), so it needs no new table. `AssignTransferRun` takes the Dialog's picks as `VanRunData`, loads the guide once and sets it on each run through `SetTransportRunGuide`. The guide is not part of what makes a run: legs put on an existing run change that run's guide to the one in the Dialog, and an empty Guide removes it. A guide who is also the driver is not added twice. A guide who is off or of another property is refused (`guide_not_found`, "Pick an available guide."). A change logs `van_run.guide_set` on the run ("Guide set: Siti." or "Guide removed from the van run."). The request sends `transfer_guide_id`, or `transfer_guide_name` with an optional `transfer_guide_phone`. The List tab's run heading reads "Van 1 · Driver: Ali · Guide: Siti", and the Vans board card adds "· Guide: Siti".
 
 ## Van jobs
 

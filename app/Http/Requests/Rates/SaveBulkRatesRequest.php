@@ -30,7 +30,8 @@ class SaveBulkRatesRequest extends FormRequest
     }
 
     /**
-     * Several plans over one date range. A Day use plan is edited alone, through `SaveRatesRequest`.
+     * Several plans over one date range. A Day use plan is edited alone, through `SaveRatesRequest`. `back=timeline`
+     * returns to the Timeline, whose rate sheet saves through here.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -119,6 +120,7 @@ class SaveBulkRatesRequest extends FormRequest
             'restrictions.closed_to_arrival' => ['boolean'],
             'restrictions.closed_to_departure' => ['boolean'],
             'restrictions.stop_sell' => ['boolean'],
+            'back' => ['nullable', Rule::in(['timeline'])],
         ];
     }
 

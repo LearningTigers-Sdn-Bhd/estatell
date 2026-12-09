@@ -19,6 +19,8 @@ class UnitTransferResult
 
     public const REFUSAL_DRIVER_NOT_FOUND = 'driver_not_found';
 
+    public const REFUSAL_GUIDE_NOT_FOUND = 'guide_not_found';
+
     private function __construct(
         public readonly ?string $refusal,
         public readonly bool $postedChargeKept = false,

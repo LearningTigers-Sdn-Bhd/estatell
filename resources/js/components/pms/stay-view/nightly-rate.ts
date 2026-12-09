@@ -1,8 +1,13 @@
 type Row = App.Data.StayView.RatePriceRowData;
 type Day = App.Data.StayView.DateRateData;
 
+/**
+ * The rate plans the rate row shows. `ratePlanIds` lists every picked plan in the property's order; `ratePlanId` is
+ * the first, the plan a single price shows. A choice saved before several plans could be picked has only `ratePlanId`.
+ */
 export type RateChoice = {
     ratePlanId: number | null;
+    ratePlanIds?: number[];
 };
 
 /** The rate plans that have a nightly rate, once each, in the property's order. */
@@ -18,16 +23,38 @@ export function planChoices(rates: Row[]): { id: number; name: string }[] {
     return [...seen].map(([id, name]) => ({ id, name }));
 }
 
-/** Keep a saved plan while it still exists, and fall back to the first plan. */
-export function resolveChoice(rates: Row[], saved: RateChoice): RateChoice {
+/** Keep the saved plans that still exist, in the property's order, and fall back to the first plan. */
+export function resolveChoice(
+    rates: Row[],
+    saved: RateChoice,
+): Required<RateChoice> {
     const plans = planChoices(rates);
+    const wanted =
+        saved.ratePlanIds ??
+        (saved.ratePlanId === null ? [] : [saved.ratePlanId]);
+    const kept = plans
+        .filter((plan) => wanted.includes(plan.id))
+        .map((plan) => plan.id);
+    const ratePlanIds =
+        kept.length > 0 ? kept : plans.length > 0 ? [plans[0].id] : [];
 
-    return {
-        ratePlanId:
-            plans.find((plan) => plan.id === saved.ratePlanId)?.id ??
-            plans[0]?.id ??
-            null,
-    };
+    return { ratePlanId: ratePlanIds[0] ?? null, ratePlanIds };
+}
+
+/** Picks or unpicks a plan. The last picked plan stays, so the row always shows prices. */
+export function togglePlan(
+    rates: Row[],
+    choice: RateChoice,
+    ratePlanId: number,
+): Required<RateChoice> {
+    const current = resolveChoice(rates, choice).ratePlanIds;
+    const next = current.includes(ratePlanId)
+        ? current.filter((id) => id !== ratePlanId)
+        : [...current, ratePlanId];
+
+    return next.length === 0
+        ? resolveChoice(rates, choice)
+        : resolveChoice(rates, { ratePlanId: null, ratePlanIds: next });
 }
 
 /** The prices of the chosen plan by room type, then by date. A room type that does not sell the plan has none. */

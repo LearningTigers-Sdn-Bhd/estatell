@@ -4,6 +4,7 @@ import {
     plansOnDate,
     pricesByRoomType,
     resolveChoice,
+    togglePlan,
 } from './nightly-rate';
 import { followsText } from './nightly-rate-row';
 
@@ -38,16 +39,37 @@ test('lists each plan once, in order', () => {
 test('keeps a saved plan and falls back to the first one', () => {
     expect(resolveChoice(rates, { ratePlanId: 11 })).toEqual({
         ratePlanId: 11,
+        ratePlanIds: [11],
     });
     expect(resolveChoice(rates, { ratePlanId: null })).toEqual({
         ratePlanId: 10,
+        ratePlanIds: [10],
     });
     expect(resolveChoice(rates, { ratePlanId: 99 })).toEqual({
         ratePlanId: 10,
+        ratePlanIds: [10],
     });
     expect(resolveChoice([], { ratePlanId: 10 })).toEqual({
         ratePlanId: null,
+        ratePlanIds: [],
     });
+});
+
+test('keeps several saved plans in the property order and drops the missing', () => {
+    expect(
+        resolveChoice(rates, { ratePlanId: 11, ratePlanIds: [11, 99, 10] }),
+    ).toEqual({ ratePlanId: 10, ratePlanIds: [10, 11] });
+});
+
+test('picks and unpicks a plan, and keeps the last one', () => {
+    expect(togglePlan(rates, { ratePlanId: 10 }, 11).ratePlanIds).toEqual([
+        10, 11,
+    ]);
+    expect(
+        togglePlan(rates, { ratePlanId: 10, ratePlanIds: [10, 11] }, 10)
+            .ratePlanIds,
+    ).toEqual([11]);
+    expect(togglePlan(rates, { ratePlanId: 10 }, 10).ratePlanIds).toEqual([10]);
 });
 
 test('reads the prices of the chosen plan by room type and date', () => {

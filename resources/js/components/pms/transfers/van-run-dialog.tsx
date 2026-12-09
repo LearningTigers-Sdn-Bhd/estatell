@@ -18,8 +18,8 @@ import type { TransportPick, TransportPickOption } from '@/lib/transport-picks';
 import { run } from '@/routes/transfers';
 
 /**
- * Put on a van: the picked transfers get one vehicle and driver and, when a time is given, one pick-up time, so they
- * show as one run on the Vans board. A run's ⋯ menu opens it as Change van run, filled with the run's van, driver and
+ * Put on a van: the picked transfers get one vehicle, driver and optional guide and, when a time is given, one pick-up time, so they
+ * show as one run on the Vans board. A run's ⋯ menu opens it as Change van run, filled with the run's van, driver, guide and
  * time. A van or driver can be typed by name: the server adds it when the run saves.
  * See docs/24-transportation/09-transfers-page.md#put-on-a-van.
  */
@@ -57,6 +57,7 @@ export function VanRunDialog({
     initial?: {
         vehicleId: number | null;
         driverId: number | null;
+        guideId?: number | null;
         pickupTime: string;
     };
 }) {
@@ -64,17 +65,21 @@ export function VanRunDialog({
         transfer_ids: number[];
         vehicle: TransportPick | null;
         driver: TransportPick | null;
+        guide: TransportPick | null;
         vehicle_registration: string;
         vehicle_seats: string;
         driver_phone: string;
+        guide_phone: string;
         pickup_time: string;
     }>({
         transfer_ids: transferIds,
         vehicle: pickOf(initial?.vehicleId ?? null, vehicleOptions),
         driver: pickOf(initial?.driverId ?? null, driverOptions),
+        guide: pickOf(initial?.guideId ?? null, driverOptions),
         vehicle_registration: '',
         vehicle_seats: '',
         driver_phone: '',
+        guide_phone: '',
         pickup_time: initial?.pickupTime ?? '',
     });
     // The server names the fields it sends (`boat_id`, `boat_name`, …), not the picks.
@@ -101,11 +106,15 @@ export function VanRunDialog({
     const isNewDriver =
         form.data.driver !== null &&
         pickStatus(form.data.driver, driverOptions) === 'new';
+    const isNewGuide =
+        form.data.guide !== null &&
+        pickStatus(form.data.guide, driverOptions) === 'new';
 
     const submit = () => {
         form.transform((data) => {
             const picked = pickFields(data.vehicle);
             const driver = pickFields(data.driver);
+            const guide = pickFields(data.guide);
 
             return {
                 transfer_ids: data.transfer_ids,
@@ -113,6 +122,8 @@ export function VanRunDialog({
                 transfer_vehicle_name: picked.name,
                 transfer_driver_id: driver.id,
                 transfer_driver_name: driver.name,
+                transfer_guide_id: guide.id,
+                transfer_guide_name: guide.name,
                 // Only a new van or driver takes the plate or phone.
                 transfer_vehicle_registration: isNewVehicle
                     ? data.vehicle_registration
@@ -122,6 +133,7 @@ export function VanRunDialog({
                         ? data.vehicle_seats
                         : null,
                 transfer_driver_phone: isNewDriver ? data.driver_phone : null,
+                transfer_guide_phone: isNewGuide ? data.guide_phone : null,
                 pickup_time: data.pickup_time === '' ? null : data.pickup_time,
             };
         });
@@ -251,6 +263,54 @@ export function VanRunDialog({
                     <FieldError>
                         {errors.transfer_driver_id ??
                             errors.transfer_driver_name}
+                    </FieldError>
+                </Field>
+            </PickRow>
+            <PickRow
+                detail={
+                    isNewGuide && (
+                        <Field data-invalid={!!errors.transfer_guide_phone}>
+                            <FieldLabel htmlFor="run-guide-phone">
+                                Phone (optional)
+                            </FieldLabel>
+                            <PhoneInput
+                                id="run-guide-phone"
+                                value={form.data.guide_phone}
+                                onChange={(value) =>
+                                    form.setData('guide_phone', value)
+                                }
+                                invalid={!!errors.transfer_guide_phone}
+                            />
+                            <FieldError>
+                                {errors.transfer_guide_phone}
+                            </FieldError>
+                        </Field>
+                    )
+                }
+            >
+                <Field
+                    data-invalid={
+                        !!errors.transfer_guide_id ||
+                        !!errors.transfer_guide_name
+                    }
+                >
+                    <FieldLabel htmlFor="run-guide">
+                        Guide (optional)
+                    </FieldLabel>
+                    <TransportPicker
+                        id="run-guide"
+                        name="guide"
+                        options={driverOptions}
+                        placeholder="No guide. Type to add a guide."
+                        value={form.data.guide}
+                        onValueChange={(value) => form.setData('guide', value)}
+                        invalid={
+                            !!errors.transfer_guide_id ||
+                            !!errors.transfer_guide_name
+                        }
+                    />
+                    <FieldError>
+                        {errors.transfer_guide_id ?? errors.transfer_guide_name}
                     </FieldError>
                 </Field>
             </PickRow>

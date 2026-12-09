@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { EnumSelect } from '@/components/pms/enum-select';
+import { MultiCombobox } from '@/components/pms/multi-combobox';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -81,8 +82,8 @@ export function StayViewSettings({
     showRates,
     onShowRatesChange,
     planOptions,
-    ratePlanId,
-    onRatePlanChange,
+    ratePlanIds,
+    onRatePlanIdsChange,
     editRates,
     onEditRatesChange,
     showFacilities,
@@ -113,8 +114,9 @@ export function StayViewSettings({
     onShowRatesChange: (show: boolean) => void;
     /** The rate plans the prices can show, and the one chosen for this visit. */
     planOptions: Option[];
-    ratePlanId: string;
-    onRatePlanChange: (ratePlanId: number) => void;
+    /** The picked plans, as option values. */
+    ratePlanIds: string[];
+    onRatePlanIdsChange: (ratePlanIds: string[]) => void;
     editRates: boolean;
     /** Left out without `rates.manage`, so the switch does not show. */
     onEditRatesChange?: (edit: boolean) => void;
@@ -308,17 +310,24 @@ export function StayViewSettings({
                         {showRates && planOptions.length > 0 && (
                             <div className="flex flex-col gap-2 border-t border-primary/30 p-2.5">
                                 <Label htmlFor="stay-view-rate-plan">
-                                    Prices from
+                                    Rate plans
                                 </Label>
-                                <EnumSelect
+                                <MultiCombobox
                                     id="stay-view-rate-plan"
-                                    className="w-full"
-                                    options={planOptions}
-                                    value={ratePlanId}
-                                    onValueChange={(value) =>
-                                        onRatePlanChange(Number(value))
+                                    name="rate_plans"
+                                    items={planOptions}
+                                    value={ratePlanIds}
+                                    onValueChange={(next) =>
+                                        next.length > 0 &&
+                                        onRatePlanIdsChange(next)
                                     }
+                                    placeholder="Pick the rate plans"
+                                    emptyLabel="No matching rate plans."
                                 />
+                                <p className="text-xs text-muted-foreground">
+                                    With several plans, each gets its own row
+                                    under the room type.
+                                </p>
                                 {onEditRatesChange && (
                                     <Field
                                         orientation="horizontal"

@@ -49,7 +49,7 @@ function PropertyGroupForm({ open, onOpenChange, group }: Props) {
                 <Input
                     id="property-group-name"
                     name="name"
-                    placeholder="e.g. Tanini"
+                    placeholder="e.g. Borneo Lodges"
                     maxLength={100}
                     value={data.name}
                     onChange={(event) =>

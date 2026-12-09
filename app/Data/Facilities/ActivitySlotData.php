@@ -7,8 +7,8 @@ use Spatie\LaravelData\Data;
 
 /**
  * One session of the Activity Calendar: an activity on `date` (`Y-m-d`) at one time, with the places its Tentative and
- * Confirmed bookings take, and its guide and boat. `startsAt` and `endsAt` are `H:i`. `bookedBy` picks the week card's
- * people or item icon. `needsGuide` and `needsBoat` are the activity's settings, which decide the picks and warnings.
+ * Confirmed bookings take, and its guide, boatman and boat. `startsAt` and `endsAt` are `H:i`. `bookedBy` picks the week card's
+ * people or item icon. `needsGuide` and `needsBoat` are the activity's settings, which decide the picks and warnings; the boatman pick follows `needsBoat`.
  * `boatSeats` is the picked boat's seats, so the page can warn when more people are booked than the boat holds.
  */
 class ActivitySlotData extends Data
@@ -28,6 +28,7 @@ class ActivitySlotData extends Data
         public bool $needsGuide,
         public bool $needsBoat,
         public ?int $guideId,
+        public ?int $boatmanId,
         public ?int $boatId,
         public ?int $boatSeats,
     ) {}
