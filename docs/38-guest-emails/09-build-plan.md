@@ -16,9 +16,11 @@ One branch, `feat/guest-emails`, and one PR. Each step is one commit that passes
 
 Step 7 lands in the same PR as step 6, so automatic emails never run without the auto-pause.
 
-## Before step 2
+## Before deploy
 
-- The MillionSend team **Estatell Guests** exists, with `guests.estatell.com` verified and a webhook to `/webhooks/millionsend`.
-- Its key and secret are set in Coolify.
+Nothing blocks building. Tests use the `array` mailer and local development uses `/mailbox`. Only sending real guest mail needs:
 
-`SES_TENANTS` does not block any step. The build goes ahead without it; when its setting is confirmed, adjust [SES tenants](08-deliverability.md#ses-tenants) and nothing else.
+- The MillionSend team **Estatell Guests**, with `guests.estatell.com` verified and a webhook to `/webhooks/millionsend`.
+- Its key and secret set in Coolify.
+
+`SES_TENANTS` does not block any step either. The build goes ahead without it; when its setting is confirmed, adjust [SES tenants](08-deliverability.md#ses-tenants) and nothing else.
