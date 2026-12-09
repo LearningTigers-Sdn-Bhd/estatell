@@ -1,5 +1,18 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { Settings2 } from 'lucide-react';
+import {
+    BedDouble,
+    Building2,
+    CalendarDays,
+    CalendarRange,
+    CircleDot,
+    CreditCard,
+    Globe,
+    Settings2,
+    Tag,
+    Target,
+    UserRound,
+    UserRoundCheck,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -144,6 +157,21 @@ const MAX_SELECTED = 500;
  * with the floating bar, and the Layout Sheet. A report page passes its text and the cell renderers of the columns
  * that need more than text.
  */
+/** The icon beside each group label in the group toggle. */
+const groupIcons: Record<App.Enums.ReportGroup, LucideIcon> = {
+    day: CalendarDays,
+    month: CalendarRange,
+    method: CreditCard,
+    staff: UserRound,
+    room_type: BedDouble,
+    source: Globe,
+    rate_plan: Tag,
+    status: CircleDot,
+    sales_person: UserRoundCheck,
+    market_segment: Target,
+    company: Building2,
+};
+
 export function ReportScreen<TRow extends { key: number | string }>({
     report,
     title,
@@ -616,15 +644,25 @@ export function ReportScreen<TRow extends { key: number | string }>({
                                 }
                             }}
                         >
-                            {groupOptions.map((option) => (
-                                <ToggleGroupItem
-                                    key={option.value}
-                                    value={option.value}
-                                    disabled={option.disabled}
-                                >
-                                    {option.label}
-                                </ToggleGroupItem>
-                            ))}
+                            {groupOptions.map((option) => {
+                                const Icon =
+                                    groupIcons[
+                                        option.value as App.Enums.ReportGroup
+                                    ];
+
+                                return (
+                                    <ToggleGroupItem
+                                        key={option.value}
+                                        value={option.value}
+                                        disabled={option.disabled}
+                                    >
+                                        {Icon && (
+                                            <Icon data-icon="inline-start" />
+                                        )}
+                                        {option.label}
+                                    </ToggleGroupItem>
+                                );
+                            })}
                         </ToggleGroup>
                     )}
                     {codeOptions.length > 0 && (
