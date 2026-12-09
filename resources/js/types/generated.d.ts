@@ -5797,6 +5797,8 @@ private_pax: number,
 dorm_beds: number,
 breakfast_pax: number,
 no_breakfast_pax: number,
+lunch_pax: number,
+dinner_pax: number,
 };
 export type OutstandingBalanceRow = {
 key: number,

@@ -112,6 +112,8 @@ class OccupancyReport implements HasTotals, Report
             'occupancy' => $available === 0 ? '0.00' : (string) BigDecimal::of($sold)->multipliedBy(100)->dividedBy($available, 2, RoundingMode::HalfUp),
             'breakfast_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->breakfast_pax, $rows)),
             'no_breakfast_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->no_breakfast_pax, $rows)),
+            'lunch_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->lunch_pax, $rows)),
+            'dinner_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->dinner_pax, $rows)),
             'adr' => $paid === 0 ? '0.00' : (string) $revenue->dividedBy($paid, 2, RoundingMode::HalfUp),
             'revpar' => $available === 0 ? '0.00' : (string) $revenue->dividedBy($available, 2, RoundingMode::HalfUp),
             'revenue' => (string) $revenue->toScale(2, RoundingMode::HalfUp),

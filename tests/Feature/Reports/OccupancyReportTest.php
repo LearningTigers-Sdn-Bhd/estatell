@@ -49,7 +49,7 @@ test('the page needs reports.view and is scoped to the property', function () {
         ->component('reports/occupancy')
         ->where('maxRangeDays', 366)
         ->where('sort', 'date')
-        ->has('layout.columns', 22)
+        ->has('layout.columns', 24)
         ->where('rows.meta.total', 1)
         ->where('rows.data.0.key', '2026-10-09'));
 });
@@ -226,7 +226,7 @@ test('a property with one kind of room type has no private and dorm columns', fu
         ->where('layout.columns', fn ($columns) => collect($columns)->pluck('key')->intersect(['private_occupancy', 'dorm_occupancy'])->isEmpty()));
 })->with(['private rooms only' => false, 'dorms only' => true]);
 
-test('the guests of a date split into check-in and staying on, private and dorm, with and without breakfast', function () {
+test('the guests of a date split into check-in and staying on, private and dorm, and by meal', function () {
     [$user, $property] = reportSetup();
     $private = RoomType::factory()->for($property)->create();
     $dorm = RoomType::factory()->for($property)->bed()->create();
@@ -236,6 +236,7 @@ test('the guests of a date split into check-in and staying on, private and dorm,
     RatePlanInclusion::factory()->create(['rate_plan_id' => $withBreakfast->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['name' => 'Sarapan', 'starts_at' => '07:00', 'ends_at' => '10:00'])->id]);
     RatePlanInclusion::factory()->create(['rate_plan_id' => $withBreakfast->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['starts_at' => '10:30', 'ends_at' => '11:30'])->id]);
     RatePlanInclusion::factory()->create(['rate_plan_id' => $withDinner->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['starts_at' => '19:00', 'ends_at' => '22:00'])->id]);
+    RatePlanInclusion::factory()->create(['rate_plan_id' => $withDinner->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['starts_at' => '12:00', 'ends_at' => '14:00'])->id]);
     $reservation = Reservation::factory()->create(['property_id' => $property->id]);
     $units = ReservationUnit::factory()->for($reservation)->withNights();
 
@@ -250,9 +251,10 @@ test('the guests of a date split into check-in and staying on, private and dorm,
     occupancySnapshot($property, '2026-10-09', ['rooms_available' => 8, 'rooms_sold' => 1, 'beds_available' => 4, 'beds_sold' => 1]);
 
     $this->actingAs($user)->get(occupancyUrl($property, '?from=2026-10-08&to=2026-10-09'))->assertInertia(fn (Assert $page) => $page
-        ->where('rows.data.0', fn ($row) => collect($row)->only(['checkin_rooms', 'checkin_pax', 'checkout_rooms', 'checkout_pax', 'staying_rooms', 'staying_pax', 'pax', 'private_rooms', 'private_pax', 'dorm_beds', 'breakfast_pax', 'no_breakfast_pax'])->all() === [
+        ->where('rows.data.0', fn ($row) => collect($row)->only(['checkin_rooms', 'checkin_pax', 'checkout_rooms', 'checkout_pax', 'staying_rooms', 'staying_pax', 'pax', 'private_rooms', 'private_pax', 'dorm_beds', 'breakfast_pax', 'no_breakfast_pax', 'lunch_pax', 'dinner_pax'])->all() === [
             'checkin_rooms' => 2, 'checkin_pax' => 3, 'checkout_rooms' => 0, 'checkout_pax' => 0, 'staying_rooms' => 1, 'staying_pax' => 3,
             'pax' => 6, 'private_rooms' => 2, 'private_pax' => 5, 'dorm_beds' => 1, 'breakfast_pax' => 3, 'no_breakfast_pax' => 3,
+            'lunch_pax' => 2, 'dinner_pax' => 2,
         ])
         ->where('rows.data.1.checkin_rooms', 0)
         ->where('rows.data.1.checkout_rooms', 1)
@@ -263,14 +265,15 @@ test('the guests of a date split into check-in and staying on, private and dorm,
         ->where('totals.figures.staying_pax', 6)
         ->where('totals.figures.private_rooms', 3)
         ->where('totals.figures.dorm_beds', 2)
-        ->where('totals.figures.no_breakfast_pax', 6));
+        ->where('totals.figures.no_breakfast_pax', 6)
+        ->where('totals.figures.dinner_pax', 4));
 });
 
-test('the money, day use and event columns are hidden by default', function () {
+test('the lunch, dinner, money, day use and event columns are hidden by default', function () {
     [$user, $property] = reportSetup();
 
     $this->actingAs($user)->get(occupancyUrl($property))->assertInertia(fn (Assert $page) => $page
         ->where('layout.columns', fn ($columns) => collect($columns)->where('visible', false)->pluck('key')->all() === [
-            'adr', 'revpar', 'revenue', 'day_use_sold', 'day_use_revenue', 'arrivals', 'departures', 'noshows', 'guests',
+            'lunch_pax', 'dinner_pax', 'adr', 'revpar', 'revenue', 'day_use_sold', 'day_use_revenue', 'arrivals', 'departures', 'noshows', 'guests',
         ]));
 });
