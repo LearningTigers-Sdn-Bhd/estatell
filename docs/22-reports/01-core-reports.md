@@ -172,8 +172,9 @@ Client request, 2026-12-09. Occupancy shows who slept at the property on each da
 | Private room pax                | `private_pax`                    | Guests in room types sold by room                                                                     |
 | Pax with breakfast              | `breakfast_pax`                  | Guests whose rate plan for that night includes breakfast                                              |
 | Pax without breakfast           | `no_breakfast_pax`               | Total pax − Pax with breakfast                                                                        |
+| Pax with lunch, dinner          | `lunch_pax`, `dinner_pax`        | Guests whose rate plan for that night includes lunch or dinner. Hidden by default                     |
 
-- **Breakfast** is a meal period that starts before 11:00, whatever its name, so a renamed period still counts. A breakfast bought as an add-on does not count, as on Meal counts. Meal counts lists a meal on the day it is served; this report counts the guest on the night before.
+- **Meals** follow the **Type** of each meal period in Settings › Meal periods (`MealType`), whatever its name or time. A period of type Other counts in no meal column. Breakfast shows by default; lunch and dinner are options in the layout (added 2026-12-09). A meal bought as an add-on does not count, as on Meal counts. Meal counts lists a meal on the day it is served; this report counts the guest on the night before.
 - The private and dorm columns show only for a property with both kinds of room type. All of these columns stay hidden in a layout saved before them.
 - Day use is not counted. The hidden Arrivals and Departures count the front desk events of the date, day use too, so they can differ from Check-in and Check-out rooms.
 - The guest figures are read from the bookings, not from the snapshot. A later change to the guests of a past stay, or to the meals of its rate plan, changes them. A guest who arrived a day late counts from the booked arrival date, so check-in and staying on rooms can then differ from Rooms sold.

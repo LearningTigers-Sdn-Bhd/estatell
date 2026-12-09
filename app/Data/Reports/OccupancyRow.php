@@ -55,6 +55,8 @@ class OccupancyRow extends Data implements ReportRow
         public int $dorm_beds = 0,
         public int $breakfast_pax = 0,
         public int $no_breakfast_pax = 0,
+        public int $lunch_pax = 0,
+        public int $dinner_pax = 0,
     ) {}
 
     /**
@@ -83,6 +85,8 @@ class OccupancyRow extends Data implements ReportRow
             'occupancy' => number_format((float) $this->occupancy, 2),
             'breakfast_pax' => (string) $this->breakfast_pax,
             'no_breakfast_pax' => (string) $this->no_breakfast_pax,
+            'lunch_pax' => (string) $this->lunch_pax,
+            'dinner_pax' => (string) $this->dinner_pax,
             'adr' => number_format((float) $this->adr, 2),
             'revpar' => number_format((float) $this->revpar, 2),
             'revenue' => number_format((float) $this->revenue, 2),
@@ -119,6 +123,8 @@ class OccupancyRow extends Data implements ReportRow
             'occupancy' => round((float) $this->occupancy, 2),
             'breakfast_pax' => $this->breakfast_pax,
             'no_breakfast_pax' => $this->no_breakfast_pax,
+            'lunch_pax' => $this->lunch_pax,
+            'dinner_pax' => $this->dinner_pax,
             'adr' => round((float) $this->adr, 2),
             'revpar' => round((float) $this->revpar, 2),
             'revenue' => round((float) $this->revenue, 2),
@@ -134,7 +140,7 @@ class OccupancyRow extends Data implements ReportRow
     /**
      * A closed date, from its `daily_statistics` row and the guests who slept there (`GuestNightCounts`).
      *
-     * @param  array{checkin_rooms: int, checkin_pax: int, checkout_rooms: int, checkout_pax: int, staying_rooms: int, staying_pax: int, pax: int, private_pax: int, breakfast_pax: int}  $guests
+     * @param  array{checkin_rooms: int, checkin_pax: int, checkout_rooms: int, checkout_pax: int, staying_rooms: int, staying_pax: int, pax: int, private_pax: int, breakfast_pax: int, lunch_pax: int, dinner_pax: int}  $guests
      */
     public static function fromStatistic(DailyStatistic $statistic, Money $revenue, array $guests): self
     {
@@ -170,13 +176,15 @@ class OccupancyRow extends Data implements ReportRow
             private_pax: $guests['private_pax'],
             breakfast_pax: $guests['breakfast_pax'],
             no_breakfast_pax: $guests['pax'] - $guests['breakfast_pax'],
+            lunch_pax: $guests['lunch_pax'],
+            dinner_pax: $guests['dinner_pax'],
         );
     }
 
     /**
      * The open business date, from the figures `StatisticsCalculator` works out now.
      *
-     * @param  array{checkin_rooms: int, checkin_pax: int, checkout_rooms: int, checkout_pax: int, staying_rooms: int, staying_pax: int, pax: int, private_pax: int, breakfast_pax: int}  $guests
+     * @param  array{checkin_rooms: int, checkin_pax: int, checkout_rooms: int, checkout_pax: int, staying_rooms: int, staying_pax: int, pax: int, private_pax: int, breakfast_pax: int, lunch_pax: int, dinner_pax: int}  $guests
      */
     public static function fromFigures(CarbonImmutable $date, StatisticsFigures $figures, Money $revenue, array $guests): self
     {
@@ -212,6 +220,8 @@ class OccupancyRow extends Data implements ReportRow
             private_pax: $guests['private_pax'],
             breakfast_pax: $guests['breakfast_pax'],
             no_breakfast_pax: $guests['pax'] - $guests['breakfast_pax'],
+            lunch_pax: $guests['lunch_pax'],
+            dinner_pax: $guests['dinner_pax'],
         );
     }
 }

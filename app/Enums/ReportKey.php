@@ -704,6 +704,8 @@ enum ReportKey: string
                 new ReportColumn('occupancy', __('Occupancy %'), ColumnAlign::Right, true),
                 new ReportColumn('breakfast_pax', __('Pax with breakfast'), ColumnAlign::Right, true, joinsSavedLayouts: false),
                 new ReportColumn('no_breakfast_pax', __('Pax without breakfast'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('lunch_pax', __('Pax with lunch'), ColumnAlign::Right, false),
+                new ReportColumn('dinner_pax', __('Pax with dinner'), ColumnAlign::Right, false),
                 new ReportColumn('adr', __('ADR'), ColumnAlign::Right, false, money: true),
                 new ReportColumn('revpar', __('RevPAR'), ColumnAlign::Right, false, money: true),
                 new ReportColumn('revenue', __('Room revenue'), ColumnAlign::Right, false, money: true),

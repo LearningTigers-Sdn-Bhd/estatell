@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests\Meals;
 
+use App\Enums\MealType;
 use App\Models\MealPeriod;
 use App\Models\Property;
 use App\Services\Meals\MealPeriodOverlap;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use LogicException;
 
@@ -75,6 +77,7 @@ class SaveMealPeriodsRequest extends FormRequest
                     }
                 },
             ],
+            'meal_periods.*.meal_type' => ['required', Rule::enum(MealType::class)],
             'meal_periods.*.starts_at' => ['required', 'date_format:H:i'],
             'meal_periods.*.ends_at' => ['bail', 'required', 'date_format:H:i', 'after:meal_periods.*.starts_at'],
             'meal_periods.*.active' => ['required', 'boolean'],
@@ -102,7 +105,7 @@ class SaveMealPeriodsRequest extends FormRequest
     }
 
     /**
-     * @return list<array{id: int|null, name: string, starts_at: string, ends_at: string, active: bool}>
+     * @return list<array{id: int|null, name: string, meal_type: string, starts_at: string, ends_at: string, active: bool}>
      */
     public function periods(): array
     {
@@ -110,6 +113,7 @@ class SaveMealPeriodsRequest extends FormRequest
             fn (array $period): array => [
                 'id' => isset($period['id']) ? (int) $period['id'] : null,
                 'name' => $period['name'],
+                'meal_type' => $period['meal_type'],
                 'starts_at' => $period['starts_at'],
                 'ends_at' => $period['ends_at'],
                 'active' => filter_var($period['active'], FILTER_VALIDATE_BOOLEAN),

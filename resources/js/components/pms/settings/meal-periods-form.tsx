@@ -2,6 +2,8 @@ import { useForm } from '@inertiajs/react';
 import { Plus, Save, Trash2, Utensils } from 'lucide-react';
 import { PanelHeading } from '@/components/pms/panel-heading';
 import { EmptyState } from '@/components/pms/empty-state';
+import { EnumSelect } from '@/components/pms/enum-select';
+import type { EnumOption } from '@/components/pms/enum-select';
 import { SaveBar } from '@/components/pms/save-bar';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Button } from '@/components/ui/button';
@@ -26,6 +28,7 @@ type MealPeriod = App.Data.Meals.MealPeriodData;
 type Row = {
     id: number | null;
     name: string;
+    meal_type: App.Enums.MealType;
     starts_at: string;
     ends_at: string;
     active: boolean;
@@ -35,6 +38,7 @@ function toRows(mealPeriods: MealPeriod[]): Row[] {
     return mealPeriods.map((mealPeriod) => ({
         id: mealPeriod.id,
         name: mealPeriod.name,
+        meal_type: mealPeriod.mealType,
         starts_at: mealPeriod.startsAt,
         ends_at: mealPeriod.endsAt,
         active: mealPeriod.active,
@@ -44,9 +48,11 @@ function toRows(mealPeriods: MealPeriod[]): Row[] {
 export function MealPeriodsForm({
     mealPeriods,
     maxPeriods,
+    mealTypes,
 }: {
     mealPeriods: MealPeriod[];
     maxPeriods: number;
+    mealTypes: EnumOption[];
 }) {
     const form = useForm<{ meal_periods: Row[] }>({
         meal_periods: toRows(mealPeriods),
@@ -68,7 +74,14 @@ export function MealPeriodsForm({
     const addRow = () => {
         form.setData('meal_periods', [
             ...rows,
-            { id: null, name: '', starts_at: '', ends_at: '', active: true },
+            {
+                id: null,
+                name: '',
+                meal_type: 'other',
+                starts_at: '',
+                ends_at: '',
+                active: true,
+            },
         ]);
     };
 
@@ -101,7 +114,7 @@ export function MealPeriodsForm({
             <PanelHeading
                 icon={Utensils}
                 title="Meal periods"
-                description="When meals are served. Package inclusions and the kitchen meal count use these periods. They are listed by start time after you save."
+                description="When meals are served. Package inclusions and the kitchen meal count use these periods. Type sets which pax column of the Occupancy report counts the meal. They are listed by start time after you save."
             />
 
             {rows.length === 0 ? (
@@ -122,6 +135,7 @@ export function MealPeriodsForm({
                             <TableRow>
                                 <TableHead>Served</TableHead>
                                 <TableHead>Name</TableHead>
+                                <TableHead>Type</TableHead>
                                 <TableHead>Starts at</TableHead>
                                 <TableHead>Ends at</TableHead>
                                 <TableHead>
@@ -165,6 +179,31 @@ export function MealPeriodsForm({
                                             {
                                                 errors[
                                                     `meal_periods.${index}.name`
+                                                ]
+                                            }
+                                        </FieldError>
+                                    </TableCell>
+                                    <TableCell className="w-36 align-top">
+                                        <EnumSelect
+                                            aria-label={`Type of meal period ${index + 1}`}
+                                            options={mealTypes}
+                                            value={row.meal_type}
+                                            onValueChange={(value) =>
+                                                setRow(index, {
+                                                    meal_type:
+                                                        value as App.Enums.MealType,
+                                                })
+                                            }
+                                            aria-invalid={
+                                                !!errors[
+                                                    `meal_periods.${index}.meal_type`
+                                                ]
+                                            }
+                                        />
+                                        <FieldError>
+                                            {
+                                                errors[
+                                                    `meal_periods.${index}.meal_type`
                                                 ]
                                             }
                                         </FieldError>
@@ -242,7 +281,7 @@ export function MealPeriodsForm({
                         </TableBody>
                         <TableFooter>
                             <TableRow>
-                                <TableCell colSpan={5}>
+                                <TableCell colSpan={6}>
                                     <div className="flex flex-wrap items-center justify-between gap-3">
                                         <p className="text-sm font-normal text-muted-foreground">
                                             Turn a period off to stop offering
