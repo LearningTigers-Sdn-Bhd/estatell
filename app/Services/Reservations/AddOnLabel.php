@@ -2,10 +2,8 @@
 
 namespace App\Services\Reservations;
 
-use App\Enums\TransportMode;
 use App\Models\UnitAddOn;
 use App\Models\UnitTransportLegAddOn;
-use App\Services\Transportation\RoadTransport;
 
 /**
  * The name of an add-on on the folio and the Add-ons tab: the charge item name, for a child price row the age group,
@@ -26,7 +24,7 @@ class AddOnLabel
         $leg = $addOn->legLinks->first(fn (UnitTransportLegAddOn $link): bool => $link->unitTransportLeg !== null)?->unitTransportLeg;
 
         if ($leg !== null) {
-            $parts[] = $leg->mode === TransportMode::Road ? RoadTransport::partLabel($leg->direction, $leg->part) : $leg->direction->label($leg->mode);
+            $parts[] = $leg->direction->legLabel($leg->mode, $leg->part);
         }
 
         return implode(' · ', $parts);

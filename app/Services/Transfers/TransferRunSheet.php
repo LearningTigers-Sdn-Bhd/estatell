@@ -50,25 +50,26 @@ class TransferRunSheet
                 $transfer,
                 $rooms[$transfer->direction->value][$transfer->reservation_unit_id] ?? null,
                 $canViewGuest,
-                $partCounts[$transfer->reservation_unit_id.'-'.$transfer->direction->value] ?? 1,
+                $partCounts[$transfer->id] ?? 1,
             ))
             ->all());
     }
 
     /**
-     * How many parts each room's transfer has that way, keyed `{unit id}-{direction}`. Every part of a transfer is on the
-     * same date, so the date's rows hold them all.
+     * How many parts the transfer of each row has, keyed by transfer id. Every part of a transfer is on the same date,
+     * so the date's rows hold them all.
      *
      * @param  iterable<UnitTransportLeg>  $transfers
-     * @return array<string, int>
+     * @return array<int, int>
      */
     public function partCounts(iterable $transfers): array
     {
         $counts = [];
 
-        foreach ($transfers as $transfer) {
-            $key = $transfer->reservation_unit_id.'-'.$transfer->direction->value;
-            $counts[$key] = ($counts[$key] ?? 0) + 1;
+        foreach (collect($transfers)->groupBy(fn (UnitTransportLeg $transfer): string => $transfer->reservation_unit_id.'-'.$transfer->direction->value) as $parts) {
+            foreach ($parts as $transfer) {
+                $counts[$transfer->id] = $parts->count();
+            }
         }
 
         return $counts;

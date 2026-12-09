@@ -64,7 +64,7 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
                 $rooms[$transfer->direction->value][$transfer->reservation_unit_id] ?? null,
                 $canViewGuest,
                 $canViewGuest ? $this->guestParty->line([$transfer->reservationUnit], $date, $transfer->reservationUnit->reservation->booker) : null,
-                $partCounts[$transfer->reservation_unit_id.'-'.$transfer->direction->value] ?? 1,
+                $partCounts[$transfer->id] ?? 1,
             ))
             ->all());
     }

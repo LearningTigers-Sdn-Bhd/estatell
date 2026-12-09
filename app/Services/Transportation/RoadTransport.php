@@ -5,7 +5,6 @@ namespace App\Services\Transportation;
 use App\Actions\Transportation\TransportLegResult;
 use App\Data\Transportation\TransportLegData;
 use App\Enums\TransportChargeType;
-use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\Property;
 use App\Models\ReservationUnit;
@@ -78,23 +77,12 @@ class RoadTransport implements TransportStrategy
                 'flight_number' => $flightNumber,
             ],
             summary: __(':direction: :mode, :route at :time.', [
-                'direction' => self::partLabel($data->direction, $data->part),
+                'direction' => $data->direction->legLabel(TransportMode::Road, $data->part),
                 'mode' => $data->chargeType->label(TransportMode::Road),
                 'route' => $route->name,
                 'time' => substr($time, 0, 5),
             ]),
         );
-    }
-
-    /**
-     * "Transfer in", or "Transfer in, part 2" for a later part. Part 1 keeps the plain words, as a transfer had before
-     * it had parts.
-     */
-    public static function partLabel(TransportDirection $direction, int $part): string
-    {
-        $label = $direction->label(TransportMode::Road);
-
-        return $part === 1 ? $label : __(':direction, part :part', ['direction' => $label, 'part' => $part]);
     }
 
     public function chargeItemId(UnitTransportLeg $leg): ?int

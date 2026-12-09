@@ -92,7 +92,7 @@ class CopyableLegs
     private function road(UnitTransportLeg $leg, bool $earlierPartSkipped): TransportLegData|string
     {
         if ($earlierPartSkipped || $leg->transportRoute === null || ! $leg->transportRoute->active) {
-            return RoadTransport::partLabel($leg->direction, $leg->part);
+            return $leg->direction->legLabel(TransportMode::Road, $leg->part);
         }
 
         return new TransportLegData(

@@ -10,7 +10,6 @@ use App\Models\ReservationUnit;
 use App\Models\TransportRun;
 use App\Models\UnitTransportLeg;
 use App\Models\User;
-use App\Services\Transportation\RoadTransport;
 use App\Services\Transportation\TransportLegAccess;
 use Illuminate\Support\Facades\DB;
 
@@ -82,7 +81,7 @@ class ClearTransportLeg
                         'part' => $part,
                         'charge_type' => $leg->charge_type->value,
                     ])
-                    ->log(__(':direction removed.', ['direction' => $mode === TransportMode::Road ? RoadTransport::partLabel($direction, $part) : $direction->label($mode)]));
+                    ->log(__(':direction removed.', ['direction' => $direction->legLabel($mode, $part)]));
 
                 return TransportLegResult::done($charge->postedChargeKept);
             });

@@ -9,8 +9,10 @@ use App\Enums\TransportMode;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\TransportDeparture;
+use App\Models\UnitTransportLeg;
 use App\Models\User;
 use App\Services\Reservations\ReservationRoomBox;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class SetTransportLegs
@@ -61,13 +63,17 @@ class SetTransportLegs
                     ->lockForUpdate()
                     ->get();
 
+                $laterParts = $this->laterParts($units);
                 $postedChargeKept = false;
 
                 foreach ($units as $unit) {
                     foreach (self::travelOrder() as [$mode, $direction]) {
                         $parts = self::partsOf($changes[$unit->id], $mode->value.'.'.$direction->value);
 
-                        $clears = array_keys(array_filter($parts, fn (?TransportLegData $leg): bool => $leg === null));
+                        $clears = array_filter(
+                            array_keys(array_filter($parts, fn (?TransportLegData $leg): bool => $leg === null)),
+                            fn (int $part): bool => $part === 1 || in_array($part, $laterParts[$unit->id.'.'.$mode->value.'.'.$direction->value] ?? [], true),
+                        );
 
                         foreach (array_reverse($clears) as $part) {
                             $result = ($this->clearLeg)($actor, $unit, $mode, $direction, $part);
@@ -134,6 +140,29 @@ class SetTransportLegs
         }
 
         ksort($parts);
+
+        return $parts;
+    }
+
+    /**
+     * The parts after the first that each unit already has, keyed `{unit id}.{mode}.{direction}`, read once so "No
+     * transfer" does not clear parts 2 to 5 of every room one by one when most rooms have one part. Part 1 is always
+     * cleared, so a mode that is off or a closed unit still refuses.
+     *
+     * @param  Collection<int, ReservationUnit>  $units
+     * @return array<string, list<int>>
+     */
+    private function laterParts(Collection $units): array
+    {
+        $parts = [];
+        $legs = UnitTransportLeg::query()
+            ->whereIn('reservation_unit_id', $units->modelKeys())
+            ->where('part', '>', 1)
+            ->get(['reservation_unit_id', 'mode', 'direction', 'part']);
+
+        foreach ($legs as $leg) {
+            $parts[$leg->reservation_unit_id.'.'.$leg->mode->value.'.'.$leg->direction->value][] = $leg->part;
+        }
 
         return $parts;
     }

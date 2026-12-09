@@ -13,7 +13,6 @@ use App\Http\Requests\Transportation\TransportLegRequest;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
-use App\Services\Transportation\RoadTransport;
 use App\Services\Transportation\TransportLegRefusals;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +36,7 @@ class ReservationTransportController extends Controller
             return back(fallback: $this->page($property, $reservation))->withErrors($refusals->errors((string) $result->refusal, $mode, $result->detail));
         }
 
-        Inertia::flash('toast', $this->savedToast($result->postedChargeKept, __(':direction saved.', ['direction' => $this->legLabel($mode, $direction, $leg->part)])));
+        Inertia::flash('toast', $this->savedToast($result->postedChargeKept, __(':direction saved.', ['direction' => $direction->legLabel($mode, $leg->part)])));
 
         return back(fallback: $this->page($property, $reservation));
     }
@@ -74,15 +73,9 @@ class ReservationTransportController extends Controller
             return back(fallback: $this->page($property, $reservation));
         }
 
-        Inertia::flash('toast', $this->savedToast($result->postedChargeKept, __(':direction removed.', ['direction' => $this->legLabel($mode, $direction, $part)])));
+        Inertia::flash('toast', $this->savedToast($result->postedChargeKept, __(':direction removed.', ['direction' => $direction->legLabel($mode, $part)])));
 
         return back(fallback: $this->page($property, $reservation));
-    }
-
-    /** "Transfer in", "Transfer in, part 2" or "Boat in". */
-    private function legLabel(TransportMode $mode, TransportDirection $direction, int $part): string
-    {
-        return $mode === TransportMode::Road ? RoadTransport::partLabel($direction, $part) : $direction->label($mode);
     }
 
     private function page(Property $property, Reservation $reservation): string
