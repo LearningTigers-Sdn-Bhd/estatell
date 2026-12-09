@@ -99,7 +99,7 @@ export default function OccupancyReport(props: Props) {
             }
             report="occupancy"
             title="Occupancy"
-            description="Occupancy, ADR and RevPAR for each business date. Closed dates come from the night audit; the open date is live."
+            description="Rooms, guests and occupancy for each business date. Closed dates come from the night audit; the open date is live."
             emptyIcon={Percent}
             emptyTitle="No figures for these dates"
             emptyDescription="Figures start on the first closed business date. Pick another range."
