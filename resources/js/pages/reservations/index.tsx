@@ -555,33 +555,21 @@ export default function ReservationsIndex({
 
                     <div className="relative flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
                         {view === 'list' ? (
-                            <>
-                                <div className="hidden lg:block">
-                                    <ReservationList
-                                        reservations={reservations.data}
-                                        withDietary={filters.remarks.includes(
-                                            'dietary',
-                                        )}
-                                        currency={currency}
-                                        layout={shownLayout}
-                                        groups={groups}
-                                        isFolded={isFolded}
-                                        onToggleGroup={toggleGroup}
-                                        sort={sort}
-                                        onSortChange={(next) =>
-                                            visit({ sort: next })
-                                        }
-                                        pagination={pagination}
-                                        empty={empty}
-                                    />
-                                </div>
-                                <div className="flex flex-col gap-4 lg:hidden">
-                                    {reservations.data.length > 0
-                                        ? cards
-                                        : empty}
-                                    <PaginationFooter pagination={pagination} />
-                                </div>
-                            </>
+                            <ReservationList
+                                reservations={reservations.data}
+                                withDietary={filters.remarks.includes(
+                                    'dietary',
+                                )}
+                                currency={currency}
+                                layout={shownLayout}
+                                groups={groups}
+                                isFolded={isFolded}
+                                onToggleGroup={toggleGroup}
+                                sort={sort}
+                                onSortChange={(next) => visit({ sort: next })}
+                                pagination={pagination}
+                                empty={empty}
+                            />
                         ) : (
                             <>
                                 {reservations.data.length > 0 ? cards : empty}

@@ -391,3 +391,50 @@ test('deleting a guide or boat needs settings.manage and stays inside the proper
 
     expect(FacilityGuide::query()->count())->toBe(2)->and(FacilityBoat::query()->count())->toBe(2);
 });
+
+test('a session gets a boatman from the Guides list beside its guide, named on the calendar and the participant list', function () {
+    $setup = activityCrewSetup();
+    $boatman = FacilityGuide::factory()->for($setup['property'])->create(['name' => 'Rosli']);
+    activityCrewBooking($setup, $setup['safari'], ['starts_at' => '06:00', 'ends_at' => '08:00', 'quantity' => 4]);
+    $this->actingAs($setup['owner']);
+
+    $this->put(activityCrewAssign($setup, $setup['safari'], '06:00', '08:00', $setup['guide']->id, $setup['boat']->id)."&facility_boatman_id={$boatman->id}")->assertSessionHasNoErrors();
+
+    expect(FacilitySlotCrew::query()->sole()->facility_boatman_id)->toBe($boatman->id)
+        ->and(Activity::query()->where('event', 'facility.slot_crew_assigned')->sole()->properties['facility_boatman_id'])->toBe($boatman->id);
+
+    $this->get(route('activities.index', [$setup['property']->code, 'date' => '2026-10-15']))->assertInertia(fn (Assert $page) => $page
+        ->where('slots', fn ($slots) => collect($slots)->firstWhere(fn ($slot) => $slot['date'] === '2026-10-15' && $slot['startsAt'] === '06:00')['boatmanId'] === $boatman->id));
+
+    $report = ReportKey::FacilityBookings->report();
+    $filters = new ReportFilters('2026-10-15', '2026-10-15');
+    expect($report->sections($report->rows($setup['property'], $filters), $filters)[0]->title)
+        ->toBe('River Safari · 15 Oct · 06:00–08:00 · Guide: Jamil · Boatman: Rosli · Boat: Kingfisher');
+
+    // A boatman alone keeps the row; clearing all three removes it.
+    $this->put(activityCrewAssign($setup, $setup['safari'], '06:00', '08:00', null, null)."&facility_boatman_id={$boatman->id}");
+    expect(FacilitySlotCrew::query()->sole()->only(['facility_guide_id', 'facility_boatman_id', 'facility_boat_id']))
+        ->toBe(['facility_guide_id' => null, 'facility_boatman_id' => $boatman->id, 'facility_boat_id' => null]);
+
+    $this->put(activityCrewAssign($setup, $setup['safari'], '06:00', '08:00', null, null));
+    expect(FacilitySlotCrew::query()->count())->toBe(0);
+});
+
+test('a boatman who is off or of another property is refused, and a boatman of an upcoming session cannot be deleted', function () {
+    $setup = activityCrewSetup();
+    $other = activityCrewSetup();
+    $off = FacilityGuide::factory()->for($setup['property'])->create(['name' => 'Off', 'active' => false]);
+    $this->actingAs($setup['owner']);
+
+    foreach ([$off, $other['guide']] as $boatman) {
+        $this->put(activityCrewAssign($setup, $setup['safari'], '06:00', '08:00', null, null)."&facility_boatman_id={$boatman->id}")
+            ->assertSessionHas('inertia.flash_data.toast.message', 'That boatman is not available. Pick another.');
+    }
+    expect(FacilitySlotCrew::query()->count())->toBe(0);
+
+    $this->put(activityCrewAssign($setup, $setup['safari'], '06:00', '08:00', null, null, '2026-10-14')."&facility_boatman_id={$setup['guide']->id}")->assertSessionHasNoErrors();
+
+    $this->delete(route('settings.activities.guides.destroy', [$setup['property']->code, $setup['guide']]))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Jamil is picked for upcoming sessions. Pick someone else first, or turn them off.']);
+    $this->get(route('settings.activities.guides.index', $setup['property']->code))->assertInertia(fn (Assert $page) => $page->where('guides.0.upcomingSessions', 1));
+});

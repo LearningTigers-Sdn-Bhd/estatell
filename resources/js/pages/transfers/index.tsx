@@ -228,6 +228,8 @@ export default function TransfersIndex({
                 run: item,
                 vehicleLabel: vehicleLabel(item.vehicleId),
                 driverLabel: driverLabel(item.driverIds[0]),
+                guideLabel:
+                    item.guideId === null ? null : driverLabel(item.guideId),
             })),
             ...(noVan.length > 0
                 ? [
@@ -586,6 +588,7 @@ export default function TransfersIndex({
                     initial={{
                         vehicleId: changeRun.run.vehicleId,
                         driverId: changeRun.run.driverIds[0] ?? null,
+                        guideId: changeRun.run.guideId,
                         pickupTime: changeRun.run.pickupTime,
                     }}
                     onDone={clear}

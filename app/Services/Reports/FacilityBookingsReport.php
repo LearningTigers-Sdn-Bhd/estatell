@@ -93,13 +93,14 @@ class FacilityBookingsReport implements HasSections, Report
 
     /**
      * @param  array<int, string>  $rooms  The first night room of each live unit, by unit id.
-     * @param  array<string, FacilitySlotCrew>  $crews  The guide and boat of each slot (`ActivityRunSheet::crews()`).
+     * @param  array<string, FacilitySlotCrew>  $crews  The guide, boatman and boat of each slot (`ActivityRunSheet::crews()`).
      */
     private function row(FacilityBooking $booking, array $rooms, array $crews): FacilityBookingRow
     {
         $slotCrew = $crews[$booking->booking_date->toDateString().'|'.$booking->facility_id.'|'.$booking->starts_at.'|'.$booking->ends_at] ?? null;
         $crew = $slotCrew === null ? [] : array_values(array_filter([
             $slotCrew->guide === null ? null : __('Guide: :name', ['name' => $slotCrew->guide->name]),
+            $slotCrew->boatman === null ? null : __('Boatman: :name', ['name' => $slotCrew->boatman->name]),
             $slotCrew->boat === null ? null : __('Boat: :name', ['name' => $slotCrew->boat->name]),
         ]));
         $facility = $booking->facility;

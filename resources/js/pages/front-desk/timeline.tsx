@@ -7,8 +7,9 @@ import type { FacilityDayCell } from '@/components/pms/facilities/facility-day-s
 import { TimelineBookFacility } from '@/components/pms/facilities/timeline-book-facility';
 import type { TimelineBookingCell } from '@/components/pms/facilities/timeline-book-facility';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
-import { RateNightSheet } from '@/components/pms/rate-calendar/rate-night-sheet';
-import type { RateNight } from '@/components/pms/rate-calendar/rate-night-sheet';
+import { rangePlans } from '@/components/pms/rate-plans/rate-range';
+import { RateRangeSheet } from '@/components/pms/rate-plans/rate-range-sheet';
+import type { RateRange } from '@/components/pms/rate-plans/rate-range-sheet';
 import { BlockRoomDialog } from '@/components/pms/stay-view/cell-actions';
 import type { BlockCell } from '@/components/pms/stay-view/cell-actions';
 import { NO_FOLDS } from '@/components/pms/stay-view/fold-rows';
@@ -132,12 +133,13 @@ export default function Timeline({
         null,
     );
     const [dayCell, setDayCell] = useState<FacilityDayCell | null>(null);
-    const [rateNight, setRateNight] = useState<RateNight | null>(null);
+    const [rateRange, setRateRange] = useState<RateRange | null>(null);
     const [preferences, updatePreferences] = useStayViewPreferences();
-    // A plan picked in the sheet or the rate row lasts for this visit; the property's default comes back on reload.
-    const [visitPlanId, setVisitPlanId] = useState<number | null>(null);
+    // Plans picked in the sheet or the rate row last for this visit; the property's default comes back on reload.
+    const [visitPlanIds, setVisitPlanIds] = useState<number[] | null>(null);
     const rateChoice = {
-        ratePlanId: visitPlanId ?? timelineSettings.defaultRatePlanId,
+        ratePlanId: timelineSettings.defaultRatePlanId,
+        ratePlanIds: visitPlanIds ?? undefined,
     };
     // Saved for the property at once, shown before the server answers.
     const saveShared = (change: {
@@ -179,7 +181,7 @@ export default function Timeline({
                       date,
                   })
             : undefined;
-    const ratePlanId = resolveChoice(rates, rateChoice).ratePlanId;
+    const ratePlanIds = resolveChoice(rates, rateChoice).ratePlanIds;
     const range: DateWindow = { from: stayWindow.from, to: stayWindow.to };
 
     const hrefFor = (target: DateWindow) =>
@@ -288,7 +290,7 @@ export default function Timeline({
                                     onDefaultRatePlanChange={
                                         canManageTimelineSettings
                                             ? (default_rate_plan_id) => {
-                                                  setVisitPlanId(null);
+                                                  setVisitPlanIds(null);
                                                   saveShared({
                                                       default_rate_plan_id,
                                                   });
@@ -314,12 +316,10 @@ export default function Timeline({
                                             label: plan.name,
                                         }),
                                     )}
-                                    ratePlanId={
-                                        ratePlanId === null
-                                            ? ''
-                                            : String(ratePlanId)
+                                    ratePlanIds={ratePlanIds.map(String)}
+                                    onRatePlanIdsChange={(ids) =>
+                                        setVisitPlanIds(ids.map(Number))
                                     }
-                                    onRatePlanChange={setVisitPlanId}
                                     editRates={preferences.editRates}
                                     onEditRatesChange={
                                         canEditRates
@@ -406,10 +406,12 @@ export default function Timeline({
                             onBlockRoom={setBlockCell}
                             onEditRate={
                                 canEditRates && preferences.editRates
-                                    ? setRateNight
+                                    ? setRateRange
                                     : undefined
                             }
-                            onRatePlanChange={setVisitPlanId}
+                            onRateChoiceChange={(choice) =>
+                                setVisitPlanIds(choice.ratePlanIds)
+                            }
                         />
                     </div>
                     <StayPeekSheet
@@ -438,12 +440,24 @@ export default function Timeline({
                         canManageEvents={canManageEvents}
                         currency={currency}
                     />
-                    <RateNightSheet
-                        target={rateNight}
-                        currency={currency?.code ?? ''}
+                    <RateRangeSheet
+                        target={rateRange}
+                        roomTypeName={
+                            rates.find(
+                                (row) =>
+                                    row.roomTypeId === rateRange?.roomTypeId,
+                            )?.roomTypeName ?? ''
+                        }
+                        plansFor={(from) =>
+                            rateRange === null
+                                ? []
+                                : rangePlans(rates, rateRange.roomTypeId, from)
+                        }
+                        today={stayWindow.today}
+                        currency={currency}
                         reload={['rates']}
                         onChannelManager={ratesReachChannels}
-                        onClose={() => setRateNight(null)}
+                        onClose={() => setRateRange(null)}
                     />
                     <BlockRoomDialog
                         cell={blockCell}

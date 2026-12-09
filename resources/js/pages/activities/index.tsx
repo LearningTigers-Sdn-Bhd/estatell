@@ -1,3 +1,4 @@
+import type { CrewChange } from '@/components/pms/facilities/activity-crew-cell';
 import { Head, router } from '@inertiajs/react';
 import {
     CalendarDays,
@@ -187,14 +188,22 @@ export default function ActivityCalendar({
         );
     };
 
-    const save = (slot: Slot, guideId: number | null, boatId: number | null) =>
-        router
+    const save = (slot: Slot, change: CrewChange) => {
+        const guideId =
+            change.guideId === undefined ? slot.guideId : change.guideId;
+        const boatmanId =
+            change.boatmanId === undefined ? slot.boatmanId : change.boatmanId;
+        const boatId =
+            change.boatId === undefined ? slot.boatId : change.boatId;
+
+        return router
             .optimistic<{ slots: Slot[]; session: Session | null }>((props) => {
                 const picked = (item: Slot): Slot =>
                     slotKey(item) === slotKey(slot)
                         ? {
                               ...item,
                               guideId,
+                              boatmanId,
                               boatId,
                               boatSeats:
                                   boats.find((boat) => boat.id === boatId)
@@ -217,10 +226,12 @@ export default function ActivityCalendar({
                     starts_at: slot.startsAt,
                     ends_at: slot.endsAt,
                     facility_guide_id: guideId,
+                    facility_boatman_id: boatmanId,
                     facility_boat_id: boatId,
                 },
                 { preserveScroll: true },
             );
+    };
 
     const isDay = view === 'day';
 

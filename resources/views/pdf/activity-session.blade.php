@@ -9,6 +9,7 @@
      * @var string $title
      * @var string $description
      * @var string|null $guide
+     * @var string|null $boatman
      * @var string|null $boat
      * @var \App\Data\Facilities\ActivitySessionData $session
      */
@@ -47,9 +48,10 @@
                 <div class="title">{{ $title }}</div>
                 <div class="{{ $session->slot->booked > $session->slot->capacity ? '' : 'muted' }}">{{ $description }}</div>
             </td>
-            @if ($guide !== null || $boat !== null)
+            @if ($guide !== null || $boatman !== null || $boat !== null)
                 <td class="nowrap" style="width: 1pt; text-align: right;">
                     @if ($guide !== null)<div>{{ __('Guide') }}: {{ $guide }}</div>@endif
+                    @if ($boatman !== null)<div>{{ __('Boatman') }}: {{ $boatman }}</div>@endif
                     @if ($boat !== null)<div>{{ __('Boat') }}: {{ $boat }}</div>@endif
                 </td>
             @endif

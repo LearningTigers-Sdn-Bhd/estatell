@@ -1,4 +1,5 @@
 import {
+    Anchor,
     Package,
     Sailboat,
     TriangleAlert,
@@ -60,7 +61,7 @@ export function sessionTone(
 
 /**
  * One session on the Activity Calendar's Week view: the activity, its times, the places booked against How many, the
- * guide and boat, and the warnings. A button that opens the Session Sheet. A session with bookings takes the Timeline
+ * guide, boatman and boat, and the warnings. A button that opens the Session Sheet. A session with bookings takes the Timeline
  * bar colours of its `sessionTone()`: a flat 4px strip along the top (a thick border would bend round the rounded corners), a 1px border and a tint. See docs/33-facilities/07-activities.md#week-view.
  */
 export function ActivitySessionCard({
@@ -78,6 +79,7 @@ export function ActivitySessionCard({
     const over = slot.booked > slot.capacity;
     const full = slot.booked === slot.capacity;
     const guide = guides.find((one) => one.id === slot.guideId)?.label;
+    const boatman = guides.find((one) => one.id === slot.boatmanId)?.label;
     // The boat's label is "Kingfisher (10 seats)": the card shows the name only.
     const boat = boats
         .find((one) => one.id === slot.boatId)
@@ -139,7 +141,7 @@ export function ActivitySessionCard({
                     Other time
                 </Badge>
             )}
-            {(guide || boat) && (
+            {(guide || boatman || boat) && (
                 <span className="flex flex-wrap items-center gap-x-2 text-xs">
                     {guide && (
                         <span className="flex min-w-0 items-center gap-1">
@@ -148,6 +150,15 @@ export function ActivitySessionCard({
                                 className="size-3.5 shrink-0"
                             />
                             <span className="truncate">{guide}</span>
+                        </span>
+                    )}
+                    {boatman && (
+                        <span className="flex min-w-0 items-center gap-1">
+                            <Anchor
+                                aria-label="Boatman"
+                                className="size-3.5 shrink-0"
+                            />
+                            <span className="truncate">{boatman}</span>
                         </span>
                     )}
                     {boat && (

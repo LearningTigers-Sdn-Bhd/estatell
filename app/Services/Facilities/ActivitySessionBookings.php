@@ -74,9 +74,9 @@ class ActivitySessionBookings
 
     /**
      * What the Session Sheet's PDF prints besides the rows: the title, the one-sentence description (as the Sheet words
-     * it), and the guide and boat names. See docs/33-facilities/07-activities.md#session-sheet.
+     * it), and the guide, boatman and boat names. See docs/33-facilities/07-activities.md#session-sheet.
      *
-     * @return array{title: string, description: string, guide: ?string, boat: ?string}
+     * @return array{title: string, description: string, guide: ?string, boatman: ?string, boat: ?string}
      */
     public function printHeading(Property $property, ActivitySessionData $session): array
     {
@@ -87,6 +87,7 @@ class ActivitySessionBookings
             'title' => $slot->facility.', '.CarbonImmutable::parse($slot->date)->format('D j M').', '.$slot->startsAt.'–'.$slot->endsAt,
             'description' => $this->description($session),
             'guide' => $slot->guideId === null ? null : FacilityGuide::query()->withTrashed()->where('property_id', $property->id)->find($slot->guideId)?->name,
+            'boatman' => $slot->boatmanId === null ? null : FacilityGuide::query()->withTrashed()->where('property_id', $property->id)->find($slot->boatmanId)?->name,
             'boat' => $boat === null ? null : ($boat->seats === null ? $boat->name : __(':name (:seats seats)', ['name' => $boat->name, 'seats' => $boat->seats])),
         ];
     }

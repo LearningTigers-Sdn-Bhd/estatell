@@ -4,6 +4,7 @@ import type { PointerEvent, ReactNode, Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
+import { cn } from '@/lib/utils';
 import { cellActions, takenNights } from './bookable-cell';
 import type { CellAction } from './bookable-cell';
 import { BlockBar } from './block-bar';
@@ -43,12 +44,13 @@ import {
     NightlyRateHoverCard,
     NightlyRateLabel,
     RatePlanMenu,
+    RatePlanRowLabel,
 } from './nightly-rate-row';
 import {
     planChoices,
     plansOnDate,
-    pricesByRoomType,
     resolveChoice,
+    togglePlan,
 } from './nightly-rate';
 import type { RateChoice } from './nightly-rate';
 import {
@@ -69,6 +71,9 @@ import {
     RoomLabel,
 } from './room-row';
 import { PickCell } from './pick-cell';
+import { inSpan, ratePickPlans, ratePickSpan } from './rate-pick';
+import { ratePlanRows, withRatePlanRows } from './rate-plan-rows';
+import type { RatePickSpan } from './rate-pick';
 import { dayAfter, dayLabel, placeLabel } from './stay-places';
 import type { OccupancyPosition, TimelineLayout } from './row-label';
 import { StayBar } from './stay-bar';
@@ -165,7 +170,7 @@ export function StayViewTimeline({
     onOpenStay,
     onBlockRoom,
     onEditRate,
-    onRatePlanChange,
+    onRateChoiceChange,
     density = 'default',
     occupancyPosition = 'bottom',
     occupancyRows = 'split',
@@ -210,14 +215,20 @@ export function StayViewTimeline({
     canBlockRooms: boolean;
     onOpenStay: (unitId: number) => void;
     onBlockRoom: (cell: BlockCell) => void;
-    /** Opens the edit sheet of a price in the rate row. Left out when prices cannot be edited. */
-    onEditRate?: (night: {
+    /**
+     * Opens the rate sheet of a room type on the nights picked in the rate row, from `from` to `to` (both included),
+     * starting with one plan. Left out when prices cannot be edited.
+     */
+    onEditRate?: (range: {
         ratePlanId: number;
+        /** Every plan a drag down plan rows picked, top first. Left out for one plan. */
+        ratePlanIds?: number[];
         roomTypeId: number;
-        date: string;
+        from: string;
+        to: string;
     }) => void;
-    /** Picks the rate plan the prices come from, from the menu in the date header's corner. */
-    onRatePlanChange?: (ratePlanId: number) => void;
+    /** Picks the rate plans the prices come from, from the menu in the date header's corner. */
+    onRateChoiceChange?: (choice: Required<RateChoice>) => void;
     /** Compact rows and narrow nights, to see a month at once. */
     density?: keyof typeof SIZES;
     /** Where the occupancy rows stay while the rooms scroll. */
@@ -298,10 +309,30 @@ export function StayViewTimeline({
         ],
         [visible.rooms, filters.groupBy, unassigned.lanes, facilities],
     );
+    const choice = useMemo(
+        () => resolveChoice(rates, rateChoice),
+        [rates, rateChoice],
+    );
+    const hasRates = showRates && rates.length > 0;
+    // A price is only right next to the rooms it is for: in the heading of a room type group, or in one row when the
+    // rooms on screen are all of one room type.
+    const priceInGroups = hasRates && filters.groupBy === 'room_type';
+    const shownTypes = new Set(visible.rooms.map((room) => room.roomTypeId));
+    const pinnedType =
+        hasRates && !priceInGroups && shownTypes.size === 1
+            ? visible.rooms[0]
+            : null;
+    // With several plans picked, each plan has its own row: under each room type heading, or at the top when the rooms
+    // on screen are all of one room type.
+    const severalPlans = choice.ratePlanIds.length > 1;
+    const pinnedRate = severalPlans ? null : pinnedType;
     const rows = useMemo(() => {
         const folded = foldedHeadings(unfolded, activeFolds);
-
-        return foldRows(
+        const planRows =
+            severalPlans && pinnedType
+                ? ratePlanRows(rates, pinnedType.roomTypeId, choice.ratePlanIds)
+                : [];
+        const built = foldRows(
             [
                 ...buildRows(
                     visible.rooms,
@@ -313,6 +344,13 @@ export function StayViewTimeline({
             ],
             { numbers, folds: activeFolds },
         );
+
+        return [
+            ...planRows,
+            ...(severalPlans && priceInGroups
+                ? withRatePlanRows(built, rates, choice.ratePlanIds)
+                : built),
+        ];
     }, [
         unfolded,
         activeFolds,
@@ -321,6 +359,11 @@ export function StayViewTimeline({
         unassigned.lanes,
         facilities,
         numbers,
+        severalPlans,
+        pinnedType,
+        priceInGroups,
+        rates,
+        choice.ratePlanIds,
     ]);
     const rowIndexOf = useMemo(
         () => new Map(rows.map((row, index) => [row.key, index])),
@@ -631,54 +674,228 @@ export function StayViewTimeline({
         }
     };
 
-    const choice = useMemo(
-        () => resolveChoice(rates, rateChoice),
-        [rates, rateChoice],
-    );
-    const pricesByType = useMemo(
-        () => pricesByRoomType(rates, choice),
-        [rates, choice],
+    /** The prices of every plan by `{plan id}|{room type id}`, then by date. */
+    const pricesByPlan = useMemo(
+        () =>
+            new Map(
+                rates.map((row) => [
+                    `${row.ratePlanId}|${row.roomTypeId}`,
+                    new Map(row.days.map((day) => [day.date, day])),
+                ]),
+            ),
+        [rates],
     );
     const planName =
         planChoices(rates).find((plan) => plan.id === choice.ratePlanId)
             ?.name ?? null;
+    /**
+     * A drag along a room type's prices: the pressed plan, column and row, where the pressed cell starts, and the
+     * nights and plans so far. Down or up it takes more plan rows of the same room type.
+     */
+    const [ratePick, setRatePick] = useState<{
+        roomTypeId: number;
+        ratePlanId: number;
+        start: number;
+        startRow: number | null;
+        left: number;
+        top: number;
+        span: RatePickSpan;
+        planIds: number[];
+    } | null>(null);
+
+    // Esc drops a rate pick in progress.
+    useEffect(() => {
+        if (ratePick === null) {
+            return;
+        }
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setRatePick(null);
+            }
+        };
+
+        document.addEventListener('keydown', onKeyDown);
+
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [ratePick]);
+
+    /** The nights and plans from the pressed cell to the one under the pointer. */
+    const ratePickAt = (event: PointerEvent<HTMLButtonElement>) => {
+        if (ratePick === null) {
+            return null;
+        }
+
+        const span = ratePickSpan(
+            dates,
+            ratePick.start,
+            ratePick.start +
+                Math.floor((event.clientX - ratePick.left) / COLUMN_WIDTH),
+            window.today,
+        );
+        const planIds =
+            ratePick.startRow === null
+                ? [ratePick.ratePlanId]
+                : ratePickPlans(
+                      rows,
+                      ratePick.startRow,
+                      rowIndexAt(
+                          rowHeights,
+                          ratePick.startRow,
+                          event.clientY - ratePick.top,
+                      ),
+                  );
+
+        return span && planIds.length > 0 ? { span, planIds } : null;
+    };
+
     const priceCell = (
         roomTypeId: number,
         roomTypeName: string,
         date: string,
-    ) => (
-        <NightlyRateHoverCard
-            roomTypeName={roomTypeName}
-            date={date}
-            plans={plansOnDate(rates, roomTypeId, date)}
-            chosenPlanId={choice.ratePlanId}
-            currency={currency}
-            onEdit={
-                // Only a room type the plan sells has a price to set.
-                onEditRate &&
-                choice.ratePlanId !== null &&
-                pricesByType.has(roomTypeId)
-                    ? () =>
-                          onEditRate({
-                              ratePlanId: choice.ratePlanId as number,
-                              roomTypeId,
-                              date,
-                          })
-                    : undefined
-            }
-            onEditPlan={
-                onEditRate
-                    ? (ratePlanId) =>
-                          onEditRate({ ratePlanId, roomTypeId, date })
-                    : undefined
-            }
-        >
-            <NightlyRateCell
-                day={pricesByType.get(roomTypeId)?.get(date)}
-                currency={currency}
-            />
-        </NightlyRateHoverCard>
-    );
+        ratePlanId: number | null = choice.ratePlanId,
+        /** The plan row's key, so a drag can go down or up across plan rows. Left out for a heading's price. */
+        rowKey?: string,
+    ) => {
+        const prices =
+            ratePlanId === null
+                ? undefined
+                : pricesByPlan.get(`${ratePlanId}|${roomTypeId}`);
+        // Only a room type the plan sells has a price to set, and a past night sells nothing.
+        const editable =
+            onEditRate !== undefined &&
+            ratePlanId !== null &&
+            prices !== undefined &&
+            date >= window.today;
+        const inPick =
+            ratePick !== null &&
+            ratePick.roomTypeId === roomTypeId &&
+            ratePlanId !== null &&
+            ratePick.planIds.includes(ratePlanId);
+        const span = inPick ? ratePick.span : null;
+        const picked = inSpan(span, date);
+        const firstPlan = inPick && ratePick.planIds[0] === ratePlanId;
+        const lastPlan = inPick && ratePick.planIds.at(-1) === ratePlanId;
+
+        return (
+            <div className="relative h-full">
+                <NightlyRateHoverCard
+                    roomTypeName={roomTypeName}
+                    date={date}
+                    plans={plansOnDate(rates, roomTypeId, date)}
+                    chosenPlanId={ratePlanId}
+                    currency={currency}
+                    onEdit={
+                        editable
+                            ? () =>
+                                  onEditRate({
+                                      ratePlanId: ratePlanId as number,
+                                      roomTypeId,
+                                      from: date,
+                                      to: date,
+                                  })
+                            : undefined
+                    }
+                    onEditPlan={
+                        onEditRate && date >= window.today
+                            ? (ratePlanId) =>
+                                  onEditRate({
+                                      ratePlanId,
+                                      roomTypeId,
+                                      from: date,
+                                      to: date,
+                                  })
+                            : undefined
+                    }
+                    pick={
+                        editable
+                            ? {
+                                  active: ratePick !== null,
+                                  onPress: (event) => {
+                                      const start = dates.indexOf(date);
+                                      const first = ratePickSpan(
+                                          dates,
+                                          start,
+                                          start,
+                                          window.today,
+                                      );
+                                      const box =
+                                          event.currentTarget.getBoundingClientRect();
+
+                                      if (first) {
+                                          setRatePick({
+                                              roomTypeId,
+                                              ratePlanId: ratePlanId as number,
+                                              start,
+                                              startRow:
+                                                  rowKey === undefined
+                                                      ? null
+                                                      : (rowIndexOf.get(
+                                                            rowKey,
+                                                        ) ?? null),
+                                              left: box.left,
+                                              top: box.top,
+                                              span: first,
+                                              planIds: [ratePlanId as number],
+                                          });
+                                      }
+                                  },
+                                  onMove: (event) => {
+                                      const next = ratePickAt(event);
+
+                                      if (
+                                          ratePick !== null &&
+                                          next &&
+                                          (next.span.from !==
+                                              ratePick.span.from ||
+                                              next.span.to !==
+                                                  ratePick.span.to ||
+                                              next.planIds.join() !==
+                                                  ratePick.planIds.join())
+                                      ) {
+                                          setRatePick({ ...ratePick, ...next });
+                                      }
+                                  },
+                                  // The pick is read from the release itself: the last move may not have rendered yet.
+                                  onRelease: (event) => {
+                                      const next = ratePickAt(event);
+
+                                      if (ratePick !== null && next) {
+                                          onEditRate({
+                                              ratePlanId: next.planIds[0],
+                                              ratePlanIds: next.planIds,
+                                              roomTypeId: ratePick.roomTypeId,
+                                              ...next.span,
+                                          });
+                                      }
+
+                                      setRatePick(null);
+                                  },
+                                  onCancel: () => setRatePick(null),
+                              }
+                            : undefined
+                    }
+                >
+                    <NightlyRateCell
+                        day={prices?.get(date)}
+                        currency={currency}
+                    />
+                </NightlyRateHoverCard>
+                {picked && span && (
+                    <div
+                        aria-hidden
+                        className={cn(
+                            'pointer-events-none absolute inset-x-0 inset-y-0 border-dashed border-ring bg-ring/10',
+                            firstPlan && 'top-0.5 border-t-2',
+                            lastPlan && 'bottom-0.5 border-b-2',
+                            date === span.from && 'left-0.5 border-l-2',
+                            date === span.to && 'right-0.5 border-r-2',
+                        )}
+                    />
+                )}
+            </div>
+        );
+    };
     const timelineDrag = useTimelineDrag({
         enabled: canManageReservations,
         canOverrideRestrictions,
@@ -751,15 +968,6 @@ export function StayViewTimeline({
         : null;
     const openStay = (unitId: number) =>
         timelineDrag.isClickAfterDrop() ? undefined : onOpenStay(unitId);
-    const hasRates = showRates && rates.length > 0;
-    // A price is only right next to the rooms it is for: in the heading of a room type group, or in one row when the
-    // rooms on screen are all of one room type.
-    const priceInGroups = hasRates && filters.groupBy === 'room_type';
-    const shownTypes = new Set(visible.rooms.map((room) => room.roomTypeId));
-    const pinnedType =
-        hasRates && !priceInGroups && shownTypes.size === 1
-            ? visible.rooms[0]
-            : null;
     const showsPrices = priceInGroups || pinnedType !== null;
     // Rates are on, but the rooms on screen are of several room types, so no price is right for all of them.
     const ratesHint = hasRates && !priceInGroups && shownTypes.size > 1;
@@ -821,6 +1029,13 @@ export function StayViewTimeline({
                             room={row.room}
                             showStatus={showRoomStatus}
                         />
+                    ) : 'ratePlan' in row ? (
+                        <RatePlanRowLabel
+                            ratePlanName={row.ratePlan.ratePlanName}
+                            roomTypeName={row.ratePlan.roomTypeName}
+                            derived={row.ratePlan.derived}
+                            currencyCode={currency?.code ?? null}
+                        />
                     ) : row.facility ? (
                         <FacilityLabel
                             facility={row.facility}
@@ -833,7 +1048,15 @@ export function StayViewTimeline({
                     )
                 }
                 renderCell={(row, column) =>
-                    'tally' in row ? (
+                    'ratePlan' in row ? (
+                        priceCell(
+                            row.ratePlan.roomTypeId,
+                            row.ratePlan.roomTypeName,
+                            column.date,
+                            row.ratePlan.ratePlanId,
+                            row.key,
+                        )
+                    ) : 'tally' in row ? (
                         <CountCell
                             night={counts
                                 .get(row.tally.unitKey)
@@ -904,6 +1127,7 @@ export function StayViewTimeline({
                 renderRowOverlay={(row, { labelWidth, columnWidth }) =>
                     row.kind === 'row' &&
                     !row.facility &&
+                    !('ratePlan' in row) &&
                     !('tally' in row) && (
                         <>
                             {drag?.targets &&
@@ -1054,14 +1278,18 @@ export function StayViewTimeline({
                 }
                 renderCorner={
                     (showsPrices || ratesHint) &&
-                    onRatePlanChange &&
+                    onRateChoiceChange &&
                     choice.ratePlanId !== null
                         ? () => (
                               <RatePlanMenu
                                   plans={planChoices(rates)}
-                                  ratePlanId={choice.ratePlanId}
+                                  ratePlanIds={choice.ratePlanIds}
                                   currencyCode={currency?.code ?? null}
-                                  onRatePlanChange={onRatePlanChange}
+                                  onTogglePlan={(ratePlanId) =>
+                                      onRateChoiceChange(
+                                          togglePlan(rates, choice, ratePlanId),
+                                      )
+                                  }
                                   disabledReason={
                                       ratesHint
                                           ? 'Several room types are on screen, so no one price fits. Group by Room type to see and edit rates.'
@@ -1073,10 +1301,10 @@ export function StayViewTimeline({
                 }
                 pinnedHeight={
                     (occupancyOnTop ? occupancyHeight : 0) +
-                    (pinnedType ? PINNED_RATE_HEIGHT : 0)
+                    (pinnedRate ? PINNED_RATE_HEIGHT : 0)
                 }
                 renderPinnedLabel={
-                    occupancyOnTop || pinnedType
+                    occupancyOnTop || pinnedRate
                         ? () => (
                               <div className="-mx-3 flex h-full min-w-0 flex-1 flex-col divide-y divide-grid-line">
                                   {occupancyOnTop && (
@@ -1087,14 +1315,14 @@ export function StayViewTimeline({
                                           <InventoryLabels kinds={inventory} />
                                       </div>
                                   )}
-                                  {pinnedType && (
+                                  {pinnedRate && (
                                       <div className="flex min-h-0 flex-1 items-center px-3">
                                           <NightlyRateLabel
                                               currencyCode={
                                                   currency?.code ?? null
                                               }
                                               roomTypeName={
-                                                  pinnedType.roomTypeName
+                                                  pinnedRate.roomTypeName
                                               }
                                               planName={planName}
                                           />
@@ -1105,7 +1333,7 @@ export function StayViewTimeline({
                         : undefined
                 }
                 renderPinnedCell={
-                    occupancyOnTop || pinnedType
+                    occupancyOnTop || pinnedRate
                         ? (column) => (
                               <div className="flex h-full flex-col divide-y divide-grid-line">
                                   {occupancyOnTop && (
@@ -1116,11 +1344,11 @@ export function StayViewTimeline({
                                           {occupancyCell(column.date)}
                                       </div>
                                   )}
-                                  {pinnedType && (
+                                  {pinnedRate && (
                                       <div className="min-h-0 flex-1">
                                           {priceCell(
-                                              pinnedType.roomTypeId,
-                                              pinnedType.roomTypeName,
+                                              pinnedRate.roomTypeId,
+                                              pinnedRate.roomTypeName,
                                               column.date,
                                           )}
                                       </div>
@@ -1134,6 +1362,7 @@ export function StayViewTimeline({
                         ? (row, column) => {
                               const price =
                                   priceInGroups &&
+                                  !severalPlans &&
                                   row.kind === 'group' &&
                                   row.roomTypeId !== null
                                       ? priceCell(

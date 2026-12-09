@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react';
 import { ActivityCrewCell } from '@/components/pms/facilities/activity-crew-cell';
 import { SessionBookingsTable } from '@/components/pms/facilities/session-bookings-table';
 import { placesLine } from '@/components/pms/facilities/session-groups';
-import type { CrewItem } from '@/components/pms/facilities/activity-crew-cell';
+import type {
+    CrewChange,
+    CrewItem,
+} from '@/components/pms/facilities/activity-crew-cell';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Sheet,
@@ -66,7 +69,7 @@ export function ActivitySessionSheet({
     canAssign: boolean;
     canBook: boolean;
     canViewList: boolean;
-    onPick: (slot: Slot, guideId: number | null, boatId: number | null) => void;
+    onPick: (slot: Slot, change: CrewChange) => void;
     onBook: (slot: Slot) => void;
     onClose: () => void;
 }) {
@@ -144,6 +147,7 @@ export function ActivitySessionSheet({
                             {(slot.needsGuide ||
                                 slot.guideId !== null ||
                                 slot.needsBoat ||
+                                slot.boatmanId !== null ||
                                 slot.boatId !== null) && (
                                 <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
                                     {(slot.needsGuide ||
@@ -161,11 +165,32 @@ export function ActivitySessionSheet({
                                                     pickedId={slot.guideId}
                                                     className="w-full"
                                                     onPick={(guideId) =>
-                                                        onPick(
-                                                            slot,
+                                                        onPick(slot, {
                                                             guideId,
-                                                            slot.boatId,
-                                                        )
+                                                        })
+                                                    }
+                                                />
+                                            </dd>
+                                        </>
+                                    )}
+                                    {(slot.needsBoat ||
+                                        slot.boatmanId !== null) && (
+                                        <>
+                                            <dt className="text-muted-foreground">
+                                                Boatman
+                                            </dt>
+                                            <dd>
+                                                <ActivityCrewCell
+                                                    label={`Boatman for ${slot.facility} ${slot.startsAt}`}
+                                                    needed={false}
+                                                    canAssign={canAssign}
+                                                    items={guides}
+                                                    pickedId={slot.boatmanId}
+                                                    className="w-full"
+                                                    onPick={(boatmanId) =>
+                                                        onPick(slot, {
+                                                            boatmanId,
+                                                        })
                                                     }
                                                 />
                                             </dd>
@@ -186,11 +211,9 @@ export function ActivitySessionSheet({
                                                     pickedId={slot.boatId}
                                                     className="w-full"
                                                     onPick={(boatId) =>
-                                                        onPick(
-                                                            slot,
-                                                            slot.guideId,
+                                                        onPick(slot, {
                                                             boatId,
-                                                        )
+                                                        })
                                                     }
                                                 />
                                                 {slot.boatSeats !== null &&

@@ -178,7 +178,9 @@ export function VansBoard({
                                                 ? 'No driver'
                                                 : run.driverIds
                                                       .map(driverName)
-                                                      .join(', ')}{' '}
+                                                      .join(', ')}
+                                            {run.guideId !== null &&
+                                                ` · Guide: ${driverName(run.guideId)}`}{' '}
                                             ·{' '}
                                             {run.transfers
                                                 .map(

@@ -1826,6 +1826,7 @@ isSession: boolean,
 needsGuide: boolean,
 needsBoat: boolean,
 guideId: number | null,
+boatmanId: number | null,
 boatId: number | null,
 boatSeats: number | null,
 };
@@ -7510,6 +7511,7 @@ note: string | null,
 runId: number | null,
 vehicleId: number | null,
 driverId: number | null,
+guideId: number | null,
 };
 export type TransferVehicleData = {
 id: number,
@@ -7529,6 +7531,19 @@ driverId: number | null,
 driver: string | null,
 note: string | null,
 done: boolean,
+};
+export type VanRunData = {
+vehicleId: number | null,
+driverId: number | null,
+guideId: number | null,
+pickupTime: string | null,
+vehicleName: string | null,
+driverName: string | null,
+guideName: string | null,
+vehicleRegistration: string | null,
+vehicleSeats: number | null,
+driverPhone: string | null,
+guidePhone: string | null,
 };
 }
 namespace Transportation {

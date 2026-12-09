@@ -111,7 +111,8 @@ class RateCalendarController extends Controller
     }
 
     /**
-     * Save prices and restrictions of several plans over a date range, all or none, then show the range in the calendar.
+     * Save prices and restrictions of several plans over a date range, all or none, then show the range in the calendar,
+     * or go back to the Timeline when its rate sheet saved.
      */
     public function bulkSave(SaveBulkRatesRequest $request, Property $property, SaveBulkRates $saveBulkRates): RedirectResponse
     {
@@ -126,6 +127,10 @@ class RateCalendarController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Rates saved for :count date.|Rates saved for :count dates.', $written)]);
+
+        if ($request->input('back') === 'timeline') {
+            return back();
+        }
 
         $lastShown = Date::parse($from)->addDays(RateCalendarRequest::MAX_DAYS - 1)->min(Date::parse($to));
 

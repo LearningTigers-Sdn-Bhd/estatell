@@ -69,6 +69,7 @@ class ActivityRunSheet
                         needsGuide: $facility->needs_guide,
                         needsBoat: $facility->needs_boat,
                         guideId: $crew?->facility_guide_id,
+                        boatmanId: $crew?->facility_boatman_id,
                         boatId: $crew?->facility_boat_id,
                         boatSeats: $crew?->boat?->seats,
                     );
@@ -120,7 +121,7 @@ class ActivityRunSheet
         return FacilitySlotCrew::query()
             ->where('property_id', $property->id)
             ->whereBetween('slot_date', [$date->toDateString(), ($until ?? $date)->toDateString()])
-            ->with(['guide', 'boat'])
+            ->with(['guide', 'boatman', 'boat'])
             ->get()
             ->keyBy(fn (FacilitySlotCrew $crew): string => $crew->slot_date->toDateString().'|'.$crew->facility_id.'|'.$crew->starts_at.'|'.$crew->ends_at)
             ->all();

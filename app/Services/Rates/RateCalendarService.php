@@ -247,7 +247,7 @@ class RateCalendarService
      */
     private function ending(Collection $plans, Collection $roomTypes, CarbonInterface $today): array
     {
-        $ownPricePlans = $plans->filter(fn (RatePlan $plan): bool => $plan->parent_rate_plan_id === null && $plan->pricing_basis !== PricingBasis::Package);
+        $ownPricePlans = $plans->filter(fn (RatePlan $plan): bool => $plan->parent_rate_plan_id === null && $plan->pricing_basis !== PricingBasis::Package && ! $plan->is_complimentary);
         $pricedUntil = $this->ratesEndingCheck->pricedUntilByPlan(array_values(array_map(intval(...), $ownPricePlans->modelKeys())));
 
         return array_values($ownPricePlans->map(function (RatePlan $plan) use ($roomTypes, $pricedUntil, $today): ?RateCalendarEndingData {
