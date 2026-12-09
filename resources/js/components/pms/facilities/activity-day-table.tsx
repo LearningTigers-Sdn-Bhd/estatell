@@ -124,7 +124,7 @@ export function ActivityDayTable({
                                 <TableCell>
                                     <ActivityCrewCell
                                         label={`Boatman for ${slot.facility} ${slot.startsAt}`}
-                                        needed={false}
+                                        needed={slot.needsBoat}
                                         canAssign={canAssign}
                                         items={guides}
                                         pickedId={slot.boatmanId}
