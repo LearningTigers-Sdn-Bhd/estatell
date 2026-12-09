@@ -165,11 +165,11 @@ test('by day has private rooms and shared dorms for each date, each with its tot
         ->where('rows.data.0', ['key' => "2026-10-09:{$chalet->id}", 'room_type' => 'Chalet', 'available' => 2, 'sold' => 1, 'pax' => 0, 'occupancy' => '50.00'])
         ->where('rows.data.1.key', "2026-10-09:{$dorm->id}")
         ->where('rows.data.2', ['key' => "2026-10-10:{$chalet->id}", 'room_type' => 'Chalet', 'available' => 2, 'sold' => 0, 'pax' => 0, 'occupancy' => '0.00'])
-        ->where('sections.0.title', '09 Oct 2026 · Private rooms')
+        ->where('sections.0.title', '09 Oct 2026 › Private rooms')
         ->where('sections.0.totals.figures.sold', 1)
-        ->where('sections.1.title', '09 Oct 2026 · Shared dorms')
+        ->where('sections.1.title', '09 Oct 2026 › Shared dorms')
         ->where('sections.1.totals.figures.occupancy', '50.00')
-        ->where('sections.2.title', '10 Oct 2026 (live) · Private rooms')
+        ->where('sections.2.title', '10 Oct 2026 (live) › Private rooms')
         ->where('totals.label', 'Grand total')
         ->where('totals.figures.sold', 3));
 });

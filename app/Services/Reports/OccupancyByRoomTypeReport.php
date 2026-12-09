@@ -154,7 +154,7 @@ class OccupancyByRoomTypeReport implements HasNote, HasSections, HasTotals, Repo
                 $sections[] = new ReportSection(
                     title: match (true) {
                         $label === null => $title,
-                        count($blocks) > 1 => __(':period · :section', ['period' => $label, 'section' => $title]),
+                        count($blocks) > 1 => __(':period › :section', ['period' => $label, 'section' => $title]),
                         default => $label,
                     },
                     rowKeys: array_map(fn (OccupancyRoomTypeRow $row): int|string => $row->key, $blockRows),
