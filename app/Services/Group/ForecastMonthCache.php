@@ -35,10 +35,10 @@ class ForecastMonthCache
         $months = [];
 
         for ($month = $from->startOfMonth(); $month->lte($to); $month = $month->addMonthNoOverflow()) {
-            $months[$month->format('Y-m')] = "group-forecast:{$property->id}:{$version}:".$month->format('Y-m');
+            $months[$month->format('Y-m')] = "group-forecast:v2:{$property->id}:{$version}:".$month->format('Y-m');
         }
 
-        // Kept as plain arrays: the cache does not unserialize objects.
+        // Kept as plain arrays: the cache does not unserialize objects. Raise the `v2` in the key when the row changes.
         /** @var array<string, list<array<string, mixed>>|null> $cached */
         $cached = Cache::many(array_values($months));
         $missing = array_keys(array_filter($months, fn (string $key): bool => ($cached[$key] ?? null) === null));

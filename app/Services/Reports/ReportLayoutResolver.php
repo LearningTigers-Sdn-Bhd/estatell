@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Merges the stored layout of a property with the columns in code. With no stored row the code defaults apply. Stored
  * columns keep their order; a column added in code later goes right after the column before it in code order (at the
- * start when it is first) with its default visibility, except a `tax:` column, which goes before the stored column
+ * start when it is first) with its default visibility (hidden when it does not join saved layouts), except a `tax:` column, which goes before the stored column
  * `ReportKey::taxColumnAnchor()` names (Adjustments or Total); a stored key that code no longer has is ignored. It
  * reads only. See docs/22-reports/01-core-reports.md.
  */
@@ -84,7 +84,7 @@ class ReportLayoutResolver
         }
 
         foreach ($byKey as $column) {
-            $data = ReportLayoutColumnData::fromColumn($column, $column->defaultVisible);
+            $data = ReportLayoutColumnData::fromColumn($column, $column->defaultVisible && $column->joinsSavedLayouts);
 
             if (str_starts_with($column->key, 'tax:')) {
                 array_splice($columns, $this->taxColumnPosition($columns, $anchor), 0, [$data]);

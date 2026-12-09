@@ -13,11 +13,19 @@ import { historyForecast } from '@/routes/reports';
 
 type Row = App.Data.Reports.HistoryForecastRow;
 type Layout = App.Data.Reports.ReportLayoutData;
-type MoneyKey = 'adr' | 'revpar' | 'room_charges' | 'extra_charges' | 'tax';
+type MoneyKey =
+    | 'adr'
+    | 'revpar'
+    | 'room_charges'
+    | 'food_revenue'
+    | 'other_revenue'
+    | 'extra_charges'
+    | 'tax';
 
 type Props = {
     rows: Illuminate.LengthAwarePaginator<number, Row>;
     totals: App.Data.Reports.ReportTotals;
+    sections: App.Data.Reports.ReportSection[];
     chart: App.Data.Reports.RoomStatsChartData;
     sort: string;
     layout: Layout;
@@ -52,6 +60,8 @@ const cells: ReportCells<Row> = {
     adr: money('adr'),
     revpar: money('revpar'),
     room_charges: money('room_charges'),
+    food_revenue: money('food_revenue'),
+    other_revenue: money('other_revenue'),
     extra_charges: money('extra_charges'),
     tax: money('tax'),
     receipts: (row, currency) =>
@@ -67,6 +77,8 @@ const totalCells: ReportTotalCells = {
     adr: moneyTotal,
     revpar: moneyTotal,
     room_charges: moneyTotal,
+    food_revenue: moneyTotal,
+    other_revenue: moneyTotal,
     extra_charges: moneyTotal,
     tax: moneyTotal,
     receipts: moneyTotal,
@@ -80,12 +92,12 @@ export default function HistoryForecastReport(props: Props) {
                 <RoomStatsChart
                     chart={props.chart}
                     currency={props.currency}
-                    revenueLabel="Room charges"
+                    revenueLabel="Room revenue"
                 />
             }
             report="history-forecast"
             title="History & forecast"
-            description="Rooms, pax and charges for each date. Closed dates come from the night audit and the ledger; today and later dates from the bookings on hand, at today's prices and taxes."
+            description="Rooms, pax and revenue for each date. Closed dates come from the night audit and the ledger; today and later dates from the bookings on hand, at today's prices and taxes."
             emptyIcon={ChartGantt}
             emptyTitle="No figures for these dates"
             emptyDescription="Closed dates start on the first night audit. Pick another range."

@@ -325,7 +325,16 @@ enum ReportKey: string
      */
     public function hasFixedOrder(): bool
     {
-        return in_array($this, [self::BoatManifest, self::HouseStatus, self::FacilityBookings, self::TransferManifest, self::Reservations], true);
+        return in_array($this, [self::BoatManifest, self::HouseStatus, self::FacilityBookings, self::TransferManifest, self::Reservations, self::HistoryForecast], true);
+    }
+
+    /**
+     * Whether the PDF and the spreadsheet keep the sections in one table, each with its total row. The other reports
+     * with sections print each on its own page and export flat.
+     */
+    public function joinsSections(): bool
+    {
+        return $this === self::HistoryForecast;
     }
 
     /**
@@ -865,17 +874,25 @@ enum ReportKey: string
             self::HistoryForecast => [
                 new ReportColumn('date', __('Date'), ColumnAlign::Left, true),
                 new ReportColumn('basis', __('Basis'), ColumnAlign::Left, true),
-                new ReportColumn('available', __('Available rooms'), ColumnAlign::Right, true),
-                new ReportColumn('sold', __('Nights sold'), ColumnAlign::Right, true),
+                new ReportColumn('available', __('Available'), ColumnAlign::Right, true),
+                new ReportColumn('sold', __('Occupied'), ColumnAlign::Right, true),
+                new ReportColumn('arrivals', __('Arrivals'), ColumnAlign::Right, true, joinsSavedLayouts: false),
                 new ReportColumn('complimentary', __('Complimentary'), ColumnAlign::Right, true),
+                new ReportColumn('house_use', __('House use'), ColumnAlign::Right, true, joinsSavedLayouts: false),
                 new ReportColumn('occupancy', __('Occupancy %'), ColumnAlign::Right, true),
                 new ReportColumn('adr', __('ADR'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('revpar', __('RevPAR'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('pax', __('Pax'), ColumnAlign::Right, true),
-                new ReportColumn('room_charges', __('Room charges'), ColumnAlign::Right, true, money: true),
-                new ReportColumn('extra_charges', __('Extra charges'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('room_charges', __('Room revenue'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('food_revenue', __('F&B revenue'), ColumnAlign::Right, true, money: true, joinsSavedLayouts: false),
+                new ReportColumn('other_revenue', __('Other revenue'), ColumnAlign::Right, true, money: true, joinsSavedLayouts: false),
+                new ReportColumn('extra_charges', __('Extra charges'), ColumnAlign::Right, false, money: true),
                 new ReportColumn('tax', __('Tax'), ColumnAlign::Right, true, money: true),
-                new ReportColumn('receipts', __('Receipts'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('receipts', __('Receipts'), ColumnAlign::Right, false, money: true),
+                new ReportColumn('departures', __('Departures'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('day_use', __('Day use'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('no_shows', __('No-show'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('out_of_order', __('Out of order'), ColumnAlign::Right, true, joinsSavedLayouts: false),
             ],
             self::OnTheBooks => [
                 new ReportColumn('date', __('Date'), ColumnAlign::Left, true),

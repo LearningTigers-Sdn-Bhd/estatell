@@ -71,11 +71,19 @@ class StatisticsCalculator
             $available === 0 ? $zero : $roomRevenue->dividedBy($available, RoundingMode::HalfUp),
             $this->events('reservation.unit_checked_in', $property, $date),
             $this->events('reservation.unit_checked_out', $property, $date),
-            $this->events('reservation.unit_no_show', $property, $date),
+            $this->noShows($property, $date),
             $this->inHouseGuests($property),
             $this->dayUseSold($property, $date),
             $this->revenue->dayUseRevenue($property, $date),
         );
+    }
+
+    /**
+     * The units marked no-show on the business date.
+     */
+    public function noShows(Property $property, CarbonImmutable $date): int
+    {
+        return $this->events('reservation.unit_no_show', $property, $date);
     }
 
     /**

@@ -248,47 +248,6 @@ export function ReportScreen<TRow extends { key: number | string }>({
         ],
     );
 
-    const rowDecorations = useMemo(() => {
-        const decorations: Record<
-            string,
-            { before?: ReactNode; after?: ReactNode }
-        > = {};
-
-        for (const section of sections ?? []) {
-            const keys = section.rowKeys.map(String);
-            const first = keys[0];
-            const last = keys[keys.length - 1];
-
-            if (first === undefined || last === undefined) {
-                continue;
-            }
-
-            decorations[first] = {
-                ...decorations[first],
-                before: section.title,
-            };
-
-            if (section.subtotal) {
-                decorations[last] = {
-                    ...decorations[last],
-                    after: (
-                        <span
-                            className={
-                                section.tone === 'warning'
-                                    ? 'text-warning'
-                                    : undefined
-                            }
-                        >
-                            {section.subtotal}
-                        </span>
-                    ),
-                };
-            }
-        }
-
-        return decorations;
-    }, [sections]);
-
     const visible = useMemo(
         () => active.columns.filter((item) => item.visible),
         [active],
@@ -365,29 +324,94 @@ export function ReportScreen<TRow extends { key: number | string }>({
         [businessDay],
     );
 
-    const footer = useMemo((): Record<string, ReactNode> | undefined => {
-        if (!totals) {
-            return undefined;
+    /** The cells of a total row in the visible columns, with its label in the first column that has no figure. */
+    const totalRow = useCallback(
+        (total: App.Data.Reports.ReportTotals): Record<string, ReactNode> => {
+            const labelKey = visible.find(
+                (item) => (total.figures[item.key] ?? null) === null,
+            )?.key;
+
+            return Object.fromEntries(
+                visible.map((item) => {
+                    const figure = total.figures[item.key];
+
+                    if (figure === null || figure === undefined) {
+                        return [
+                            item.key,
+                            item.key === labelKey
+                                ? (total.label ?? 'Total')
+                                : null,
+                        ];
+                    }
+
+                    const render = totalCells[item.key];
+
+                    return [
+                        item.key,
+                        render ? render(figure, currency) : figure,
+                    ];
+                }),
+            );
+        },
+        [visible, totalCells, currency],
+    );
+
+    const footer = useMemo(
+        () => (totals ? totalRow(totals) : undefined),
+        [totals, totalRow],
+    );
+
+    const rowDecorations = useMemo(() => {
+        const decorations: Record<
+            string,
+            {
+                before?: ReactNode;
+                after?: ReactNode;
+                totals?: Record<string, ReactNode>;
+            }
+        > = {};
+
+        for (const section of sections ?? []) {
+            const keys = section.rowKeys.map(String);
+            const first = keys[0];
+            const last = keys[keys.length - 1];
+
+            if (first === undefined || last === undefined) {
+                continue;
+            }
+
+            decorations[first] = {
+                ...decorations[first],
+                before: section.title,
+            };
+
+            if (section.subtotal) {
+                decorations[last] = {
+                    ...decorations[last],
+                    after: (
+                        <span
+                            className={
+                                section.tone === 'warning'
+                                    ? 'text-warning'
+                                    : undefined
+                            }
+                        >
+                            {section.subtotal}
+                        </span>
+                    ),
+                };
+            }
+
+            if (section.totals) {
+                decorations[last] = {
+                    ...decorations[last],
+                    totals: totalRow(section.totals),
+                };
+            }
         }
 
-        const labelKey = visible.find(
-            (item) => (totals.figures[item.key] ?? null) === null,
-        )?.key;
-
-        return Object.fromEntries(
-            visible.map((item) => {
-                const figure = totals.figures[item.key];
-
-                if (figure === null || figure === undefined) {
-                    return [item.key, item.key === labelKey ? 'Total' : null];
-                }
-
-                const render = totalCells[item.key];
-
-                return [item.key, render ? render(figure, currency) : figure];
-            }),
-        );
-    }, [totals, visible, totalCells, currency]);
+        return decorations;
+    }, [sections, totalRow]);
 
     const visit = useCallback(
         (changes: {

@@ -5613,6 +5613,14 @@ room_charges: string,
 extra_charges: string,
 tax: string,
 receipts: string | null,
+arrivals: number,
+departures: number,
+day_use: number,
+no_shows: number | null,
+house_use: number,
+out_of_order: number,
+food_revenue: string,
+other_revenue: string,
 };
 export type HouseStatusRow = {
 key: string,
@@ -5837,6 +5845,7 @@ defaultVisible: boolean,
 feature: string | null,
 money: boolean,
 transportMode: App.Enums.TransportMode | null,
+joinsSavedLayouts: boolean,
 };
 export type ReportFilters = {
 from: string,
@@ -5876,9 +5885,11 @@ rowKeys: (number| string)[],
 subtotal: string | null,
 tone: App.Enums.Tone | null,
 printedByDefault: boolean,
+totals: App.Data.Reports.ReportTotals | null,
 };
 export type ReportTotals = {
 figures: Record<string, number | string | null>,
+label: string | null,
 };
 export type ReservationRow = {
 key: string | number,

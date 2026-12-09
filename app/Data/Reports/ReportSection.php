@@ -7,7 +7,7 @@ use Spatie\LaravelData\Data;
 
 /**
  * A group of rows with a heading, such as one boat departure. `rowKeys` are the row keys in print order. `subtotal` is
- * the text under the group (null for none) and `tone` colours it. A group with `printedByDefault` false is left out of
+ * the text under the group (null for none) and `tone` colours it. `totals` is a total row under the group, in the columns. A group with `printedByDefault` false is left out of
  * the PDF when no rows are selected; a selection prints its rows.
  */
 class ReportSection extends Data
@@ -21,5 +21,6 @@ class ReportSection extends Data
         public ?string $subtotal = null,
         public ?Tone $tone = null,
         public bool $printedByDefault = true,
+        public ?ReportTotals $totals = null,
     ) {}
 }
