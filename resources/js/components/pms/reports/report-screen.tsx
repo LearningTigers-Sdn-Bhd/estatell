@@ -152,11 +152,6 @@ type Props<TRow extends { key: number | string }> = {
 
 const MAX_SELECTED = 500;
 
-/**
- * The page of a report: the header, the dates, Layout and Export, the table with the resolved layout, row selection
- * with the floating bar, and the Layout Sheet. A report page passes its text and the cell renderers of the columns
- * that need more than text.
- */
 /** The icon beside each group label in the group toggle. */
 const groupIcons: Record<App.Enums.ReportGroup, LucideIcon> = {
     day: CalendarDays,
@@ -172,6 +167,11 @@ const groupIcons: Record<App.Enums.ReportGroup, LucideIcon> = {
     company: Building2,
 };
 
+/**
+ * The page of a report: the header, the dates, Layout and Export, the table with the resolved layout, row selection
+ * with the floating bar, and the Layout Sheet. A report page passes its text and the cell renderers of the columns
+ * that need more than text.
+ */
 export function ReportScreen<TRow extends { key: number | string }>({
     report,
     title,
