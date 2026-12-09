@@ -141,6 +141,20 @@ Planned on 2026-12-08. Branch `feat/reservations-list`, one branch and one PR fo
 - [x] `feat(group): group the group list by property and other fields` — Property grouping by default; headings name the property; headings have no money totals, so decision 3 needs no code.
 - [x] `feat(group): export the group list as pdf, csv and excel` — default fields plus Property; refused on All dates, 366 days and 5,000 rows at most.
 
+### 38 Guest emails
+
+Planned on 2026-12-09 for NLT Tanini (Bookinglayer-style templates, cut-off reminders, a record of sent emails). Branch `feat/guest-emails`, one branch and one PR for all items, no stack. Docs: [Guest emails](38-guest-emails/01-overview.md), [Build plan](38-guest-emails/09-build-plan.md).
+
+- [x] `docs(emails): plan guest emails and delivery safety` — module 38 and the linked updates.
+- [ ] `feat(mail): send guest mail through the guests team and subdomain` — `millionsend_guests`, `GUEST_MAIL_FROM_ADDRESS`, today's guest notifications on it, the second webhook secret, 403 `sending paused` as `failed`. Needs: the Estatell Guests team in MillionSend. Docs: [Guest mailer](38-guest-emails/08-deliverability.md#guest-mailer).
+- [ ] `feat(guests): check email addresses on entry` — `GuestEmailAddress` (format, MX, misspelling hint, bounced before), `ext-intl`. Docs: [Address check](38-guest-emails/08-deliverability.md#address-check).
+- [ ] `feat(emails): add custom guest emails` — `GuestEmailPlan`, `kind` and `name` on `property_guest_emails`, the Emails, Automatic and Sending tabs, New email, shared placeholders. Docs: [Emails](38-guest-emails/02-emails.md).
+- [ ] `feat(reservations): send an email from a reservation` — `SendGuestEmail`, `guest_email_sends`, the send sheet, the Emails tab, Log › Sent emails. Needs: custom guest emails. Docs: [Send](38-guest-emails/03-send-from-reservation.md), [Sent emails](38-guest-emails/04-sent-emails.md).
+- [ ] `feat(emails): send emails by rule` — `guest_email_rules`, `guest_email_rule_runs`, the Automatic tab, the rule Sheet, default rules, `guest-emails:run`. Needs: send from a reservation. Docs: [Automatic emails](38-guest-emails/05-automatic-emails.md).
+- [ ] `feat(emails): pause sending on high bounces` — `guest-emails:check-health`, the property pause and banner, `deliverability.*` webhooks, Sending health. Same PR as rules. Docs: [Auto-pause](38-guest-emails/08-deliverability.md#auto-pause-per-property).
+- [ ] `feat(emails): count usage and bill the email plan` — `mail_usage`, the usage bar, `EmailQuotaReached`, `service_fee`, `service_fee_prices`, plan periods. Docs: [Usage and billing](38-guest-emails/07-usage-and-billing.md).
+- [ ] `feat(emails): send from the hotel's own subdomain` — `CustomMailDomain`, `property_mail_domains`, the domain section, `guest-emails:check-domains`. Docs: [Sending](38-guest-emails/06-sending.md).
+
 ## Next
 
 Needed for go-live.

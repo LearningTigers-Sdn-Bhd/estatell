@@ -4,6 +4,8 @@
 
 Let a property write the emails it sends to guests in its own words, without losing the parts the guest needs.
 
+Custom emails, sending from a reservation, automatic emails and the email plan are planned in [Guest emails](../38-guest-emails/01-overview.md). This page describes what is built.
+
 ## Settings › Emails
 
 Settings › Emails is the one place for every email the property sends to guests. Each module adds its emails here, so staff always look in one place (System › Emails in the sidebar).

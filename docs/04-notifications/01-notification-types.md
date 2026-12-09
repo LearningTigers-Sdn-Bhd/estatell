@@ -122,6 +122,8 @@ Preview all nine existing email types in the mailbox before signing off the visu
 
 ## Sending mail in production
 
+Guest mail is planned to move to a second mailer, `millionsend_guests`, on its own MillionSend team and `guests.estatell.com`. See [Deliverability](../38-guest-emails/08-deliverability.md#guest-mailer).
+
 Production sends through MillionSend, a Resend-compatible email API. Set `MAIL_MAILER=millionsend`.
 
 | Variable                     | Meaning                                                                                     |

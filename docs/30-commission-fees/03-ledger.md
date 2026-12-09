@@ -13,14 +13,17 @@ Record every amount Estatell holds for a property, or owes it, or is owed by it.
 
 ## Entry types
 
-| Type              | Sign | Written when                                                  | Idempotency key                             |
-| ----------------- | ---- | ------------------------------------------------------------- | ------------------------------------------- |
-| `collected`       | +    | The booking ends                                              | `collected:{gateway_payment_id}`            |
-| `refunded`        | −    | The booking ends, or a later run finds a new processed refund | `refunded:{gateway_refund_id}`              |
-| `refund_fee`      | −    | With its `refunded` entry                                     | `refund-fee:{gateway_refund_id}`            |
-| `commission`      | −    | The booking ends                                              | `commission:{service}:{reservation_id}:{n}` |
-| `adjustment`      | ±    | A platform admin adds one, with a reason                      | none (manual)                               |
-| `carried_forward` | ±    | A voucher is carried forward into the next one                | `carried:{payout_voucher_id}`               |
+| Type              | Sign | Written when                                                  | Idempotency key                                |
+| ----------------- | ---- | ------------------------------------------------------------- | ---------------------------------------------- |
+| `collected`       | +    | The booking ends                                              | `collected:{gateway_payment_id}`               |
+| `refunded`        | −    | The booking ends, or a later run finds a new processed refund | `refunded:{gateway_refund_id}`                 |
+| `refund_fee`      | −    | With its `refunded` entry                                     | `refund-fee:{gateway_refund_id}`               |
+| `commission`      | −    | The booking ends                                              | `commission:{service}:{reservation_id}:{n}`    |
+| `adjustment`      | ±    | A platform admin adds one, with a reason                      | none (manual)                                  |
+| `carried_forward` | ±    | A voucher is carried forward into the next one                | `carried:{payout_voucher_id}`                  |
+| `service_fee`     | −    | Planned. The 1st of the month, for a paid plan's month before | `service-fee:{service}:{property_id}:{period}` |
+
+`service_fee` needs a service and no reservation, base or rate. See [Usage and billing](../38-guest-emails/07-usage-and-billing.md#billing).
 
 Money entries are written when the booking ends, together with the commission and with the same due date, so they always land in the same cycle. Entries never change, so the due date cannot be filled in later. Until the booking ends, its money is counted from `gateway_payments` and `gateway_refunds` directly (see Totals).
 

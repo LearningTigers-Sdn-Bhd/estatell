@@ -47,7 +47,7 @@ One Dialog exception: the [check-out Dialog](../18-front-desk/01-check-in-and-ch
 
 ## Preview sheet
 
-`DocumentPreviewSheet` (`components/pms/document-preview-sheet.tsx`, decided 2026-12-03): a right Sheet for editing a document before it prints. Used by the [confirmation letter](../12-reservations/17-confirmation-letter.md#preview-sheet) and the [registration card](../16-registration/04-signing-flow.md#staff-card-sheet). No other Sheet uses it.
+`DocumentPreviewSheet` (`components/pms/document-preview-sheet.tsx`, decided 2026-12-03): a right Sheet for editing a document before it prints. Used by the [confirmation letter](../12-reservations/17-confirmation-letter.md#preview-sheet) and the [registration card](../16-registration/04-signing-flow.md#staff-card-sheet). Since 2026-12-09 it also covers an email before sending: [Send email](../38-guest-emails/03-send-from-reservation.md). No other Sheet uses it.
 
 ```
 ┌ Title                                                       ✕ ┐

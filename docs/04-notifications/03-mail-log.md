@@ -103,6 +103,12 @@ So a repeated event or an event that arrives late changes nothing.
 - 200 for a valid signature, even when the event is ignored or the message id is unknown. MillionSend would retry any other answer. The endpoint may also receive events for mail that other apps on the same team sent.
 - 401 for a bad or missing signature.
 
+### Planned for guest emails
+
+- The Estatell Guests team gets its own webhook to the same endpoint, and `VerifyMillionSendSignature` accepts either secret.
+- `deliverability.warning` and `deliverability.paused` notify platform admins and stop automatic rules. See [Deliverability](../38-guest-emails/08-deliverability.md#when-millionsend-pauses).
+- `RecordMailEvent` reads `X-Estatell-Billable` (counts to [`mail_usage`](../38-guest-emails/07-usage-and-billing.md#counting)) and `X-Estatell-Guest-Email-Send` (links the [sent copy](../38-guest-emails/04-sent-emails.md#guest_email_sends)).
+
 ### Setup
 
 Your team registers the endpoint with MillionSend (`POST /webhooks` on its API) for the events in the table, and sets the secret in Coolify as `MILLIONSEND_WEBHOOK_SECRET`. The URL is `https://{app domain}/webhooks/millionsend`.
