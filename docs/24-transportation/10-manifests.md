@@ -90,8 +90,10 @@ The run sheet for the drivers, as a file. It uses the shared `pdf/report.blade.p
 | --------------- | ------------- | --------------- | ---------------------------------------------------------------------- |
 | Pick-up         | `pickup`      | Yes             | "10:30"                                                                |
 | Direction       | `direction`   | Yes             | Transfer in, Transfer out                                              |
+| Part            | `part`        | Yes             | "1 of 2" on a transfer in parts, else empty                            |
 | Route           | `route`       | Yes             | The route name                                                         |
 | Place           | `place`       | Yes             | Where the guest is picked up (In) or dropped (Out)                     |
+| Handover        | `handover`    | Yes             | Where this part meets the one before                                   |
 | Room            | `unit`        | Yes             | Room number or bed (first night for In, last night for Out), else type |
 | Lead guest      | `lead_guest`  | Yes             | See Guests above                                                       |
 | Phone           | `phone`       | Yes             | The lead guest's phone                                                 |

@@ -23,6 +23,7 @@ const TRANSPORT_MIGRATIONS = [
     '2026_11_30_045450_merge_boats_and_transfers_into_transportation_feature',
     '2026_11_30_060622_move_transfer_routes_onto_transport_routes',
     '2026_11_30_104717_make_transport_legs_one_charge_type',
+    '2026_12_09_034040_add_part_to_unit_transport_legs',
 ];
 
 /**

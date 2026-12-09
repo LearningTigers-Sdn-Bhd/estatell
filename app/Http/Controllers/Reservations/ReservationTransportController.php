@@ -13,6 +13,7 @@ use App\Http\Requests\Transportation\TransportLegRequest;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Services\Transportation\RoadTransport;
 use App\Services\Transportation\TransportLegRefusals;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,13 +30,14 @@ class ReservationTransportController extends Controller
      */
     public function set(TransportLegRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, TransportMode $mode, TransportDirection $direction, SetTransportLeg $setLeg, TransportLegRefusals $refusals): RedirectResponse
     {
-        $result = $setLeg($request->user(), $unit, $request->toLegData($mode, $direction));
+        $leg = $request->toLegData($mode, $direction);
+        $result = $setLeg($request->user(), $unit, $leg);
 
         if ($result->isRefused()) {
             return back(fallback: $this->page($property, $reservation))->withErrors($refusals->errors((string) $result->refusal, $mode, $result->detail));
         }
 
-        Inertia::flash('toast', $this->savedToast($result->postedChargeKept, __(':direction saved.', ['direction' => $direction->label($mode)])));
+        Inertia::flash('toast', $this->savedToast($result->postedChargeKept, __(':direction saved.', ['direction' => $this->legLabel($mode, $direction, $leg->part)])));
 
         return back(fallback: $this->page($property, $reservation));
     }
@@ -58,11 +60,13 @@ class ReservationTransportController extends Controller
     }
 
     /**
-     * Clear a leg to "Not set". A refusal is an error toast and nothing is written.
+     * Clear a leg to "Not set", or one part of a transfer in parts (`?part=2`). A refusal is an error toast and nothing is
+     * written.
      */
     public function clear(Request $request, Property $property, Reservation $reservation, ReservationUnit $unit, TransportMode $mode, TransportDirection $direction, ClearTransportLeg $clearLeg, TransportLegRefusals $refusals): RedirectResponse
     {
-        $result = $clearLeg($request->user(), $unit, $mode, $direction);
+        $part = $mode === TransportMode::Road ? max(1, min(SetTransportLeg::MAX_PARTS, $request->integer('part', 1))) : 1;
+        $result = $clearLeg($request->user(), $unit, $mode, $direction, $part);
 
         if ($result->isRefused()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => $refusals->message((string) $result->refusal, $mode)]);
@@ -70,9 +74,15 @@ class ReservationTransportController extends Controller
             return back(fallback: $this->page($property, $reservation));
         }
 
-        Inertia::flash('toast', $this->savedToast($result->postedChargeKept, __(':direction removed.', ['direction' => $direction->label($mode)])));
+        Inertia::flash('toast', $this->savedToast($result->postedChargeKept, __(':direction removed.', ['direction' => $this->legLabel($mode, $direction, $part)])));
 
         return back(fallback: $this->page($property, $reservation));
+    }
+
+    /** "Transfer in", "Transfer in, part 2" or "Boat in". */
+    private function legLabel(TransportMode $mode, TransportDirection $direction, int $part): string
+    {
+        return $mode === TransportMode::Road ? RoadTransport::partLabel($direction, $part) : $direction->label($mode);
     }
 
     private function page(Property $property, Reservation $reservation): string

@@ -91,18 +91,20 @@ The reservation page's **Transport** tab (`reservations.transport`, `transportat
 - Time is the boat's property-side time (the room's arrival or departure time) or the van's pick-up time. "Boat or van" is the van and driver of the van run, or the boat of the leg's sailing, else the departure's default boat. Fare is what the leg adds. A charter with no route shows ⚠ "Pick a route".
 - ✎ shows only with `reservations.manage` while `TransportLegAccess` allows the leg. It opens the boat Change Dialog (a Route select for a charter when the property has several boat routes) or the transfer Dialog (`RoadLegDialog`: Type, Route, Pick-up time, Flight, Bags, Note; each Type shows the price it adds). "Not set" or "No transfer" removes the leg.
 - Changes show on the Activity logs tab.
+- **Transfer in parts** (2026-12-09, [Multi-leg transfers](11-multi-leg-transfers.md)). A road transfer has a row per part, with "Part 1 of 2" under the leg name and "Handover: …" under the route. The last part of a set transfer, below five parts, has **+ Add next part**: it opens the transfer Dialog for the next part. The Dialog's title names the part ("Transfer in, part 2 · Double · 104") and it has **Handover (optional)** on part 2 on and on every Transfer in. "No transfer" on a part removes that part (`DELETE …?part=2`) and moves the later parts down. The toast names the part ("Transfer in, part 2 saved.").
+- On a partner lodge's stay of a [cross-property package](../09-packages/04-cross-property-packages.md), a new transfer or part starts as **In package** (`newTransferChargeType`, from `ReservationPackage::isPartnerStay()`).
 
 ### Units tab
 
 - The unit panel has a **Boat** detail row under Stay, with the `ship` icon: "Boat In 09:00 boat ✎ · Out Own 11:30 ✎" (`UnitBoatTripData`). A scheduled boat shows by the time it leaves, so Boat in does not repeat the arrival time; a charter or own boat by the unit's time; or "Not set". The full line ("Scheduled boat · 09:00 Kuala Besut → 09:45") is its tooltip. Sand Bay asked to keep this row.
 - **✎** ("Change boat in", "Change boat out") opens the same boat Change Dialog: Not set, the available departures with seats, Charter and Own boat, then Time and Note for Charter and Own.
 - A leg on a departure that is now unavailable shows "unavailable" in the warning colour. The Dialog lists only available departures.
-- A room with a road leg also shows a **Transfer** line ("In 07:30 Shared · Out Not set") with ✎ to the Transport tab.
+- A room with a road leg also shows a **Transfer** line ("In 07:30 Shared · Out Not set") with ✎ to the Transport tab. A transfer in parts shows its first part and the count: "In 06:00 Shared · 2 parts".
 - The Units tab All view shows the boat texts as a second line under Stay. It is read only.
 
 ### Set boats
 
-**⋯ More › Set boats** on the reservation header opens one Dialog with Boat in and Boat out for every open unit (Confirmed and CheckedIn). Boat in is read only on a CheckedIn unit. Day use units are left out. It sends `PUT …/reservations/{reservation}/transport` (`reservations.transport.set-many`, `TransportLegsRequest`) to `SetTransportLegs`. The request also takes `transfer_in` and `transfer_out`, but the Dialog has no transfer section yet ([Not built yet](01-overview.md#not-built-yet)).
+**⋯ More › Set boats** on the reservation header opens one Dialog with Boat in and Boat out for every open unit (Confirmed and CheckedIn). Boat in is read only on a CheckedIn unit. Day use units are left out. It sends `PUT …/reservations/{reservation}/transport` (`reservations.transport.set-many`, `TransportLegsRequest`) to `SetTransportLegs`. The request also takes `transfer_in` and `transfer_out`, but the Dialog has no transfer section yet ([Not built yet](01-overview.md#not-built-yet)). A transfer sets part 1 and keeps the other parts; `transfer_in: null` removes every part.
 
 ## Booking form
 
@@ -131,6 +133,7 @@ In · Arrival Mon 12 Oct                  Out · Departure Thu 15 Oct
 - Day use hides the block: it takes no boat legs, and road legs are refused there too.
 - The request sends `legs.{boat|road}.{in|out}` with the Transport tab's fields, checked by `TransportLegRules` (`StoreBookingRequest`, `StorePortalBookingRequest`). A road leg is ignored while Land transfers is off; a boat leg sent while Boats is off is refused. A past stay takes no legs (`StorePastStayRequest::takesLegs()`).
 - One write path: `NewUnitData::$legs` holds both modes and `AddUnit` sets them in travel order, inside its transaction, so a booking stays all or nothing. A refused leg refuses the whole booking; the error shows under its leg (`legs.boat.in`), not on a room line (`ReservationResult::$leg`, `BookingResult::$leg`).
+- **Parts** (staff form only). Under a set Transfer, **+ Add next part** adds a row "Part 2" with the same pick, Pick-up, Flight and Bags, and **Handover (optional)**, with "Remove part 2". Up to five parts. "No transfer" on part 1 drops the parts. The request sends them as `legs.road.{in|out}_parts` (parts 2 on, in order); a refused part shows under its own row (`legs.road.in_parts.0`). The portal may not send parts (`TransportLegRules::rules(allowsParts: false)`).
 - Channel bookings arrive without legs. The [dashboard](#dashboard) lists rooms with no boat in.
 
 ### Company portal
@@ -141,7 +144,7 @@ In · Arrival Mon 12 Oct                  Out · Departure Thu 15 Oct
 
 ### Add unit
 
-**Add unit** on the reservation page copies the first unit's legs in travel order (`CopyableLegs`). A road leg keeps its route, charge type, pick-up time, flight, bags and note. A scheduled boat whose departure is off, or a road leg whose route is off, is skipped and the toast names it ("Unit added. Transfer out was skipped. It is no longer available."). Add unit is not refused. A mode the property does not use, and boat legs on a day use reservation, are skipped silently.
+**Add unit** on the reservation page copies the first unit's legs in travel order (`CopyableLegs`). A road leg keeps its route, charge type, pick-up time, flight, bags and note, and a transfer in parts copies every part with its handover; once one part is skipped, the parts after it are too ("Transfer in, part 2"). A scheduled boat whose departure is off, or a road leg whose route is off, is skipped and the toast names it ("Unit added. Transfer out was skipped. It is no longer available."). Add unit is not refused. A mode the property does not use, and boat legs on a day use reservation, are skipped silently.
 
 ## Meals
 

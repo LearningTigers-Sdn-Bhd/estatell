@@ -219,6 +219,8 @@ export default function TransfersIndex({
             vehicleItems.find((item) => item.id === id)?.label ?? '—';
         const driverLabel = (id: number | undefined) =>
             driverItems.find((item) => item.id === id)?.label ?? null;
+        const outsourcedBy = (id: number | undefined) =>
+            drivers.find((driver) => driver.id === id)?.subcontractor ?? null;
 
         return [
             ...runs.map((item): TransferGroup => ({
@@ -228,6 +230,7 @@ export default function TransfersIndex({
                 run: item,
                 vehicleLabel: vehicleLabel(item.vehicleId),
                 driverLabel: driverLabel(item.driverIds[0]),
+                outsourcedBy: outsourcedBy(item.driverIds[0]),
                 guideLabel:
                     item.guideId === null ? null : driverLabel(item.guideId),
             })),

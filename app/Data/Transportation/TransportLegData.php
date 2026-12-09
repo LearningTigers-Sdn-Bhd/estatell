@@ -15,7 +15,8 @@ use Spatie\LaravelData\Data;
  * - Boat per person: `departureId`. `pickedSailing` says it also names its boat on the trip date (`sailingId`, null for
  *   the main sailing); without it the leg keeps its boat while the departure stays the same.
  * - Boat private (charter): `routeId` (a boat route) and `time`. Boat own: `time`.
- * - Road: `routeId`, `time` (the pick-up time), `flightNumber` and `bags`.
+ * - Road: `routeId`, `time` (the pick-up time), `flightNumber` and `bags`, and for a transfer in parts its `part` (1 to
+ *   5, in travel order) and `handoverNote`. A boat leg is always part 1 with no handover note.
  *
  * `time` is `H:i`. See docs/24-transportation/06-legs.md#transport-tab.
  */
@@ -33,12 +34,15 @@ class TransportLegData extends Data
         public ?string $note = null,
         public ?int $sailingId = null,
         public bool $pickedSailing = false,
+        public int $part = 1,
+        public ?string $handoverNote = null,
     ) {}
 
     /**
      * A leg as the Transport tab and the booking form send it (`charge_type`, `transport_route_id`,
-     * `transport_departure_id`, `boat_sailing_id`, `time`, `flight_number`, `bags`, `note`). A scheduled boat keeps only
-     * its departure and sailing; any other leg keeps no departure. Road fields stay on road legs only.
+     * `transport_departure_id`, `boat_sailing_id`, `time`, `flight_number`, `bags`, `note`, `part`, `handover_note`). A
+     * scheduled boat keeps only its departure and sailing; any other leg keeps no departure. Road fields, the part and the
+     * handover note stay on road legs only.
      *
      * @param  array<array-key, mixed>  $input  Validated request input.
      */
@@ -60,6 +64,8 @@ class TransportLegData extends Data
             note: self::optionalString($input, 'note'),
             sailingId: $scheduled ? self::optionalInt($input, 'boat_sailing_id') : null,
             pickedSailing: $scheduled && array_key_exists('boat_sailing_id', $input),
+            part: $road ? (self::optionalInt($input, 'part') ?? 1) : 1,
+            handoverNote: $road ? self::optionalString($input, 'handover_note') : null,
         );
     }
 

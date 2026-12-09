@@ -127,10 +127,10 @@ For a guest who is checked in (the `home` step, and under the door code on the `
 
 Added 2026-11-26 (Tanini). Under every step except Desk, Hold expired and Checked out, the page lists what is booked for the stay besides the room, by date and time (`ConciergePlans`, `ConciergeStayData.plans`, `stay-plans.tsx`):
 
-| Kind     | Shown when                                                                                                    | Line                                                                |
-| -------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Transfer | The unit's road transfers, while [Transfers](../24-transportation/01-overview.md) is on                       | "Pick-up at Sandakan Airport", 10:30, "Flight AK 6231 · Shared van" |
-| Activity | The reservation's Tentative and Confirmed facility bookings from the property's today, while Facilities is on | "River Safari", 06:00–08:00, "2 people" (or "Private")              |
+| Kind     | Shown when                                                                                                                                                            | Line                                                                |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Transfer | The unit's road transfers, while [Transfers](../24-transportation/01-overview.md) is on; each part of a transfer in parts on its own, with "Change vehicles: Mile 32" | "Pick-up at Sandakan Airport", 10:30, "Flight AK 6231 · Shared van" |
+| Activity | The reservation's Tentative and Confirmed facility bookings from the property's today, while Facilities is on                                                         | "River Safari", 06:00–08:00, "2 people" (or "Private")              |
 
 It never names a guest or another booking. A guest before arrival sees it too, because the pick-up time matters most then. "To change a plan, contact the front desk": the guest cannot change it here.
 

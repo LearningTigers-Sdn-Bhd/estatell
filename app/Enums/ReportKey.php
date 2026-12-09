@@ -484,8 +484,10 @@ enum ReportKey: string
             self::TransferManifest => [
                 new ReportColumn('pickup', __('Pick-up'), ColumnAlign::Left, true),
                 new ReportColumn('direction', __('Direction'), ColumnAlign::Left, true),
+                new ReportColumn('part', __('Part'), ColumnAlign::Left, true),
                 new ReportColumn('route', __('Route'), ColumnAlign::Left, true),
                 new ReportColumn('place', __('Place'), ColumnAlign::Left, true),
+                new ReportColumn('handover', __('Handover'), ColumnAlign::Left, true),
                 new ReportColumn('unit', __('Room'), ColumnAlign::Left, true),
                 new ReportColumn('lead_guest', __('Lead guest'), ColumnAlign::Left, true),
                 new ReportColumn('phone', __('Phone'), ColumnAlign::Left, true),

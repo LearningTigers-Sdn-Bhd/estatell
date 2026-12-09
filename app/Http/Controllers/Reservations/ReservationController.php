@@ -41,6 +41,7 @@ use App\Enums\ReservationViewIcon;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
 use App\Enums\TransactionKind;
+use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitAction;
@@ -375,16 +376,18 @@ class ReservationController extends Controller
     }
 
     /**
-     * Reservation page, Transport tab: a row per unit, mode and direction in travel order, and the routes for the leg
-     * Dialog. See docs/24-transportation/06-legs.md#transport-tab.
+     * Reservation page, Transport tab: a row per unit, mode and direction in travel order (a row per part of a transfer
+     * in parts), and the routes for the leg Dialog. On a partner lodge's stay of a package, a new transfer starts as In
+     * package (`newTransferChargeType`). See docs/24-transportation/06-legs.md#transport-tab.
      */
-    public function transport(Request $request, Property $property, Reservation $reservation, ReservationTransport $reservationTransport): Response
+    public function transport(Request $request, Property $property, Reservation $reservation, ReservationTransport $reservationTransport, ReservationPackage $reservationPackage): Response
     {
-        return $this->renderTab($request->user(), $property, $reservation, 'transport', function (array $units, EloquentCollection $models) use ($request, $property, $reservationTransport): array {
+        return $this->renderTab($request->user(), $property, $reservation, 'transport', function (array $units, EloquentCollection $models) use ($request, $property, $reservation, $reservationTransport, $reservationPackage): array {
             $labels = collect($units)->mapWithKeys(fn (ReservationUnitOptionData $unit): array => [$unit->id => $unit->label])->all();
 
             return [
                 ...$reservationTransport->tabProps($request->user(), $property, $models, $labels),
+                'newTransferChargeType' => $reservationPackage->isPartnerStay($reservation) ? TransportChargeType::Included : null,
                 'boatSetup' => Transportation::allows($property, TransportMode::Boat)
                     ? app(ReservationBoatSetup::class)->forUnits($models, $request->user()->can(PermissionEnum::ReservationsManage->value))
                     : [],

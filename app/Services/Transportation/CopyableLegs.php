@@ -16,14 +16,14 @@ use App\Models\UnitTransportLeg;
 /**
  * The legs that Add unit copies from the reservation's first unit, boat and road, in travel order. Reads only. A
  * scheduled boat whose departure is no longer available, or a road leg whose route is turned off, is skipped and named
- * for the toast. The legs of a mode the property does not use are skipped silently. Add unit is never refused for a
+ * for the toast. Every part of a transfer in parts is copied, in order. The legs of a mode the property does not use are skipped silently. Add unit is never refused for a
  * leg. Replaced `CopyableBoatTrips` in step 12b. See docs/24-transportation/06-legs.md#booking-form.
  */
 class CopyableLegs
 {
     /**
      * @return array{legs: list<TransportLegData>, skipped: list<string>} The legs to copy, and the skipped legs as
-     *                                                                    `Boat in 09:00` or `Transfer in`.
+     *                                                                    `Boat in 09:00`, `Transfer in` or `Transfer in, part 2`.
      */
     public function forNewUnit(Reservation $reservation, Property $property): array
     {
@@ -37,22 +37,26 @@ class CopyableLegs
         $legs = UnitTransportLeg::query()
             ->where('reservation_unit_id', $first->id)
             ->with(['boatDeparture', 'transportRoute'])
+            ->orderBy('part')
             ->get()
-            ->keyBy(fn (UnitTransportLeg $leg): string => $leg->mode->value.'.'.$leg->direction->value);
+            ->groupBy(fn (UnitTransportLeg $leg): string => $leg->mode->value.'.'.$leg->direction->value);
 
         foreach (SetTransportLegs::travelOrder() as [$mode, $direction]) {
-            $leg = $legs->get($mode->value.'.'.$direction->value);
-
-            if ($leg === null || ! Transportation::allows($property, $mode)) {
+            if (! Transportation::allows($property, $mode)) {
                 continue;
             }
 
-            $copy = $mode === TransportMode::Boat ? $this->boat($leg, $first) : $this->road($leg);
+            $skipping = false;
 
-            if (is_string($copy)) {
-                $result['skipped'][] = $copy;
-            } else {
-                $result['legs'][] = $copy;
+            foreach ($legs->get($mode->value.'.'.$direction->value, []) as $leg) {
+                $copy = $mode === TransportMode::Boat ? $this->boat($leg, $first) : $this->road($leg, $skipping);
+
+                if (is_string($copy)) {
+                    $result['skipped'][] = $copy;
+                    $skipping = true;
+                } else {
+                    $result['legs'][] = $copy;
+                }
             }
         }
 
@@ -82,12 +86,13 @@ class CopyableLegs
     }
 
     /**
-     * A road leg keeps its route, charge type, pick-up time, flight, bags and note, unless its route is turned off.
+     * A road leg keeps its route, charge type, pick-up time, flight, bags, note, part and handover note, unless its route
+     * is turned off. Once one part is skipped, the parts after it are skipped too, as a part needs the one before it.
      */
-    private function road(UnitTransportLeg $leg): TransportLegData|string
+    private function road(UnitTransportLeg $leg, bool $earlierPartSkipped): TransportLegData|string
     {
-        if ($leg->transportRoute === null || ! $leg->transportRoute->active) {
-            return $leg->direction->label(TransportMode::Road);
+        if ($earlierPartSkipped || $leg->transportRoute === null || ! $leg->transportRoute->active) {
+            return RoadTransport::partLabel($leg->direction, $leg->part);
         }
 
         return new TransportLegData(
@@ -99,6 +104,8 @@ class CopyableLegs
             flightNumber: $leg->flight_number,
             bags: $leg->bags,
             note: $leg->note,
+            part: $leg->part,
+            handoverNote: $leg->handover_note,
         );
     }
 }

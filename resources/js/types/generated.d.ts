@@ -6030,6 +6030,8 @@ reservation: string,
 note: string | null,
 vehicle_id: number | null,
 driver_id: number | null,
+part: string | null,
+handover: string | null,
 };
 }
 namespace Reservations {
@@ -7512,6 +7514,9 @@ runId: number | null,
 vehicleId: number | null,
 driverId: number | null,
 guideId: number | null,
+part: number,
+partCount: number,
+handoverNote: string | null,
 };
 export type TransferVehicleData = {
 id: number,
@@ -7588,6 +7593,8 @@ bags: number | null,
 note: string | null,
 sailingId: number | null,
 pickedSailing: boolean,
+part: number,
+handoverNote: string | null,
 };
 export type TransportLegRowData = {
 unitId: number,
@@ -7611,6 +7618,10 @@ run: string | null,
 price: string | null,
 needsRoute: boolean,
 canEdit: boolean,
+part: number,
+partCount: number,
+handoverNote: string | null,
+canAddPart: boolean,
 };
 export type TransportRouteData = {
 id: number,

@@ -56,7 +56,7 @@ class StorePortalBookingRequest extends PortalOffersRequest
             'group_name' => ['nullable', 'string', 'max:150'],
             'external_reference' => ['nullable', 'string', 'max:100'],
             'expected_total' => ['required', 'string', 'regex:/^\d+(\.\d{1,2})?$/'],
-            ...TransportLegRules::rules(),
+            ...TransportLegRules::rules(allowsParts: false),
         ];
     }
 

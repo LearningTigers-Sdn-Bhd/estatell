@@ -100,6 +100,31 @@ test('the booking form sets the transfer in and out on every room, with the shar
     }
 });
 
+test('the booking form adds the parts after a transfer on every room, each with its handover, and names a refused part', function () {
+    $setup = bookingTransferSetup();
+    $body = fn (int $routeId): array => bookingTransferBody($setup, ['legs' => ['road' => [
+        'in' => ['charge_type' => 'per_person', 'transport_route_id' => $setup['in']->id, 'time' => '06:00'],
+        'in_parts' => [['charge_type' => 'included', 'transport_route_id' => $routeId, 'time' => '11:30', 'handover_note' => 'Mile 32 Shell station']],
+    ]]]);
+    $setup['out']->update(['active' => false]);
+
+    $this->actingAs($setup['user'])->post(route('reservations.store', $setup['property']->code), $body($setup['out']->id))
+        ->assertSessionHasErrors(['legs.road.in_parts.0' => 'Pick an available route.']);
+
+    expect(Reservation::query()->exists())->toBeFalse();
+
+    $setup['out']->update(['active' => true]);
+
+    $this->post(route('reservations.store', $setup['property']->code), $body($setup['out']->id))->assertSessionHasNoErrors();
+
+    $parts = UnitTransportLeg::query()->ofMode(TransportMode::Road)->where('part', 2)->get();
+
+    expect($parts)->toHaveCount(2)
+        ->and($parts->pluck('handover_note')->unique()->all())->toBe(['Mile 32 Shell station'])
+        ->and($parts->pluck('transport_route_id')->unique()->all())->toBe([$setup['out']->id])
+        ->and(UnitTransportLeg::query()->where('part', 1)->count())->toBe(2);
+});
+
 test('a route turned off refuses the whole booking on the Transfer in field', function () {
     $setup = bookingTransferSetup();
     $setup['out']->update(['active' => false]);
