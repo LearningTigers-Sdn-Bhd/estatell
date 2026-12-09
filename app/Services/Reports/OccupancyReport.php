@@ -83,6 +83,8 @@ class OccupancyReport implements HasTotals, Report
     {
         $available = array_sum(array_map(fn (OccupancyRow $row): int => $row->available, $rows));
         $sold = array_sum(array_map(fn (OccupancyRow $row): int => $row->sold, $rows));
+        $dormAvailable = array_sum(array_map(fn (OccupancyRow $row): int => $row->dorm_available, $rows));
+        $dormSold = array_sum(array_map(fn (OccupancyRow $row): int => $row->dorm_sold, $rows));
         $paid = $sold - array_sum(array_map(fn (OccupancyRow $row): int => $row->complimentary, $rows));
         $revenue = array_reduce($rows, fn (BigDecimal $sum, OccupancyRow $row): BigDecimal => $sum->plus($row->revenue), BigDecimal::zero());
 
@@ -90,6 +92,8 @@ class OccupancyReport implements HasTotals, Report
             'date' => null,
             'available' => $available,
             'sold' => $sold,
+            'private_occupancy' => ReportFigures::percentOrNull($sold - $dormSold, $available - $dormAvailable),
+            'dorm_occupancy' => ReportFigures::percentOrNull($dormSold, $dormAvailable),
             'occupancy' => $available === 0 ? '0.00' : (string) BigDecimal::of($sold)->multipliedBy(100)->dividedBy($available, 2, RoundingMode::HalfUp),
             'adr' => $paid === 0 ? '0.00' : (string) $revenue->dividedBy($paid, 2, RoundingMode::HalfUp),
             'revpar' => $available === 0 ? '0.00' : (string) $revenue->dividedBy($available, 2, RoundingMode::HalfUp),

@@ -42,6 +42,14 @@ const percent = (value: string) => (
     <span className="tabular-nums">{Number(value).toFixed(2)}%</span>
 );
 
+/** Private or dorm occupancy; null when the date has none on sale. */
+const percentOrDash = (value: string | null) =>
+    value === null ? (
+        <span className="text-muted-foreground">—</span>
+    ) : (
+        percent(value)
+    );
+
 const money =
     (key: MoneyKey) =>
     (row: Row, currency: App.Data.Property.CurrencyData | null) => (
@@ -56,6 +64,8 @@ const moneyTotal = (
 const cells: ReportCells<Row> = {
     date: (row) => <DateText date={row.date} />,
     basis: (row) => <StatusBadge status={row.basis} />,
+    private_occupancy: (row) => percentOrDash(row.private_occupancy),
+    dorm_occupancy: (row) => percentOrDash(row.dorm_occupancy),
     occupancy: (row) => percent(row.occupancy),
     adr: money('adr'),
     revpar: money('revpar'),
@@ -73,6 +83,8 @@ const cells: ReportCells<Row> = {
 };
 
 const totalCells: ReportTotalCells = {
+    private_occupancy: (figure) => percent(String(figure)),
+    dorm_occupancy: (figure) => percent(String(figure)),
     occupancy: (figure) => percent(String(figure)),
     adr: moneyTotal,
     revpar: moneyTotal,

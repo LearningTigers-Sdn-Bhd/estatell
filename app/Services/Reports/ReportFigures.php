@@ -11,6 +11,14 @@ use Brick\Math\RoundingMode;
  */
 final class ReportFigures
 {
+    /**
+     * The percent, or null when nothing was on sale: private rooms or dorm beds of a date that has none.
+     */
+    public static function percentOrNull(int $sold, int $available): ?string
+    {
+        return $available === 0 ? null : self::percent($sold, $available);
+    }
+
     public static function percent(int $part, int $whole): string
     {
         return $whole === 0 ? '0.00' : (string) BigDecimal::of($part)->multipliedBy(100)->dividedBy($whole, 2, RoundingMode::HalfUp);

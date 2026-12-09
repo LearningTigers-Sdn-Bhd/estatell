@@ -5621,6 +5621,10 @@ house_use: number,
 out_of_order: number,
 food_revenue: string,
 other_revenue: string,
+private_occupancy: string | null,
+dorm_occupancy: string | null,
+dorm_available: number,
+dorm_sold: number,
 };
 export type HouseStatusRow = {
 key: string,
@@ -5771,6 +5775,8 @@ arrivals: number,
 departures: number,
 noshows: number,
 guests: number,
+private_occupancy: string | null,
+dorm_occupancy: string | null,
 };
 export type OutstandingBalanceRow = {
 key: number,
@@ -5846,6 +5852,7 @@ feature: string | null,
 money: boolean,
 transportMode: App.Enums.TransportMode | null,
 joinsSavedLayouts: boolean,
+splitsSellUnits: boolean,
 };
 export type ReportFilters = {
 from: string,

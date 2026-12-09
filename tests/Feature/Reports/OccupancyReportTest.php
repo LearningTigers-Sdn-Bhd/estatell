@@ -196,3 +196,29 @@ test('the chart has a bar per day of the whole range, and per month past 62 days
         ->where('chart.points.1.adr', $october['adr'])
         ->where('chart.points.1.revenue', $october['revenue']));
 });
+
+test('a property with private rooms and dorms sees the occupancy of each beside the combined one', function () {
+    [$user, $property] = reportSetup();
+    RoomType::factory()->for($property)->create();
+    RoomType::factory()->for($property)->bed()->create();
+    occupancySnapshot($property, '2026-10-08', ['rooms_available' => 8, 'rooms_sold' => 2, 'beds_available' => 4, 'beds_sold' => 3, 'occupancy' => '41.67']);
+    occupancySnapshot($property, '2026-10-09', ['rooms_available' => 8, 'rooms_sold' => 4, 'beds_available' => 0, 'beds_sold' => 0, 'occupancy' => '50.00']);
+
+    $this->actingAs($user)->get(occupancyUrl($property, '?from=2026-10-08&to=2026-10-09'))->assertInertia(fn (Assert $page) => $page
+        ->where('layout.columns', fn ($columns) => collect($columns)->where('visible', true)->pluck('key')->intersect(['private_occupancy', 'dorm_occupancy', 'occupancy'])->values()->all() === ['private_occupancy', 'dorm_occupancy', 'occupancy'])
+        ->where('rows.data.0.private_occupancy', '25.00')
+        ->where('rows.data.0.dorm_occupancy', '75.00')
+        ->where('rows.data.0.occupancy', '41.67')
+        ->where('rows.data.1.dorm_occupancy', null)
+        ->where('totals.figures.private_occupancy', '37.50')
+        ->where('totals.figures.dorm_occupancy', '75.00')
+        ->where('totals.figures.occupancy', '45.00'));
+});
+
+test('a property with one kind of room type has no private and dorm columns', function (bool $sellsBeds) {
+    [$user, $property] = reportSetup();
+    RoomType::factory()->for($property)->when($sellsBeds, fn ($factory) => $factory->bed())->count(2)->create();
+
+    $this->actingAs($user)->get(occupancyUrl($property))->assertInertia(fn (Assert $page) => $page
+        ->where('layout.columns', fn ($columns) => collect($columns)->pluck('key')->intersect(['private_occupancy', 'dorm_occupancy'])->isEmpty()));
+})->with(['private rooms only' => false, 'dorms only' => true]);

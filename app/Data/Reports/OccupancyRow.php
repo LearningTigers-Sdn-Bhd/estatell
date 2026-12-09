@@ -4,6 +4,7 @@ namespace App\Data\Reports;
 
 use App\Models\DailyStatistic;
 use App\Services\NightAudit\StatisticsFigures;
+use App\Services\Reports\ReportFigures;
 use Brick\Money\Money;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Attributes\Hidden;
@@ -15,6 +16,8 @@ use Spatie\TypeScriptTransformer\Attributes\Hidden as HiddenFromTypeScript;
  * `ReportKey::Occupancy`. `key` is the date. `available` and `sold` count rooms and beds as one unit each, like the
  * occupancy figure. `complimentary` is the part of `sold` on a complimentary rate plan, which ADR leaves out; it is not
  * a column and is not sent to the page. `live` is true for the open business date, which is not closed yet.
+ * The private or dorm occupancy is null when the date has none on sale; `dorm_available` and `dorm_sold` are the beds in
+ * `available` and `sold`, for the totals.
  */
 class OccupancyRow extends Data implements ReportRow
 {
@@ -36,6 +39,12 @@ class OccupancyRow extends Data implements ReportRow
         public int $guests,
         #[Hidden, HiddenFromTypeScript]
         public int $complimentary = 0,
+        public ?string $private_occupancy = null,
+        public ?string $dorm_occupancy = null,
+        #[Hidden, HiddenFromTypeScript]
+        public int $dorm_available = 0,
+        #[Hidden, HiddenFromTypeScript]
+        public int $dorm_sold = 0,
     ) {}
 
     /**
@@ -49,6 +58,8 @@ class OccupancyRow extends Data implements ReportRow
             'date' => $this->live ? "{$date} (".__('live').')' : $date,
             'available' => (string) $this->available,
             'sold' => (string) $this->sold,
+            'private_occupancy' => $this->private_occupancy === null ? '—' : number_format((float) $this->private_occupancy, 2),
+            'dorm_occupancy' => $this->dorm_occupancy === null ? '—' : number_format((float) $this->dorm_occupancy, 2),
             'occupancy' => number_format((float) $this->occupancy, 2),
             'adr' => number_format((float) $this->adr, 2),
             'revpar' => number_format((float) $this->revpar, 2),
@@ -71,6 +82,8 @@ class OccupancyRow extends Data implements ReportRow
             'date' => $this->live ? "{$this->date} (".__('live').')' : $this->date,
             'available' => $this->available,
             'sold' => $this->sold,
+            'private_occupancy' => $this->private_occupancy === null ? '' : round((float) $this->private_occupancy, 2),
+            'dorm_occupancy' => $this->dorm_occupancy === null ? '' : round((float) $this->dorm_occupancy, 2),
             'occupancy' => round((float) $this->occupancy, 2),
             'adr' => round((float) $this->adr, 2),
             'revpar' => round((float) $this->revpar, 2),
@@ -106,6 +119,10 @@ class OccupancyRow extends Data implements ReportRow
             noshows: $statistic->no_shows,
             guests: $statistic->in_house_guests,
             complimentary: $statistic->complimentary_sold,
+            private_occupancy: ReportFigures::percentOrNull($statistic->rooms_sold, $statistic->rooms_available),
+            dorm_occupancy: ReportFigures::percentOrNull($statistic->beds_sold, $statistic->beds_available),
+            dorm_available: $statistic->beds_available,
+            dorm_sold: $statistic->beds_sold,
         );
     }
 
@@ -131,6 +148,10 @@ class OccupancyRow extends Data implements ReportRow
             noshows: $figures->noShows,
             guests: $figures->inHouseGuests,
             complimentary: $figures->complimentarySold,
+            private_occupancy: ReportFigures::percentOrNull($figures->roomsSold, $figures->roomsAvailable),
+            dorm_occupancy: ReportFigures::percentOrNull($figures->bedsSold, $figures->bedsAvailable),
+            dorm_available: $figures->bedsAvailable,
+            dorm_sold: $figures->bedsSold,
         );
     }
 }

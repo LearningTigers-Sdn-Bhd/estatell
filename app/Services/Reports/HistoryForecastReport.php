@@ -83,6 +83,8 @@ class HistoryForecastReport implements HasSections, HasTotals, Report
     {
         $available = array_sum(array_map(fn (HistoryForecastRow $row): int => $row->available, $rows));
         $sold = array_sum(array_map(fn (HistoryForecastRow $row): int => $row->sold, $rows));
+        $dormAvailable = array_sum(array_map(fn (HistoryForecastRow $row): int => $row->dorm_available, $rows));
+        $dormSold = array_sum(array_map(fn (HistoryForecastRow $row): int => $row->dorm_sold, $rows));
         $complimentary = array_sum(array_map(fn (HistoryForecastRow $row): int => $row->complimentary, $rows));
         $sum = fn (string $field): BigDecimal => array_reduce($rows, fn (BigDecimal $total, HistoryForecastRow $row): BigDecimal => $total->plus($row->{$field} ?? '0'), BigDecimal::zero());
         $count = fn (string $field): int => array_sum(array_map(fn (HistoryForecastRow $row): int => $row->{$field} ?? 0, $rows));
@@ -95,6 +97,8 @@ class HistoryForecastReport implements HasSections, HasTotals, Report
             'available' => $available,
             'sold' => $sold,
             'complimentary' => $complimentary,
+            'private_occupancy' => ReportFigures::percentOrNull($sold - $dormSold, $available - $dormAvailable),
+            'dorm_occupancy' => ReportFigures::percentOrNull($dormSold, $dormAvailable),
             'occupancy' => ReportFigures::percent($sold, $available),
             'adr' => ReportFigures::perUnit($room, $sold - $complimentary),
             'revpar' => ReportFigures::perUnit($room, $available),
@@ -182,6 +186,8 @@ class HistoryForecastReport implements HasSections, HasTotals, Report
                     $statistic->day_use_sold,
                     $statistic->no_shows,
                     $blocked[$date] ?? null,
+                    $statistic->beds_available,
+                    $statistic->beds_sold,
                 );
             })
             ->all());
@@ -192,7 +198,7 @@ class HistoryForecastReport implements HasSections, HasTotals, Report
      */
     private function forwardRows(Property $property, CarbonImmutable $from, CarbonImmutable $to, ?CarbonImmutable $open): array
     {
-        $supply = $this->roomSupply->between($property, $from, $to);
+        $supply = $this->roomSupply->bySellUnit($property, $from, $to);
         $counts = $this->nightCounts->between($property, $from, $to, UnitStatus::holdingInventory());
         $movements = $this->movements->between($property, $from, $to);
         $blocked = $this->blockedUnits->between($property, $from, $to, closed: false);
@@ -209,7 +215,7 @@ class HistoryForecastReport implements HasSections, HasTotals, Report
             $rows[] = $this->row(
                 $date,
                 $isToday ? ForecastBasis::Today : ForecastBasis::Forecast,
-                $supply[$date] ?? 0,
+                ($supply[$date]['rooms'] ?? 0) + ($supply[$date]['beds'] ?? 0),
                 $counts[$date]['sold'] ?? 0,
                 $counts[$date]['complimentary'] ?? 0,
                 $counts[$date]['pax'] ?? 0,
@@ -220,6 +226,8 @@ class HistoryForecastReport implements HasSections, HasTotals, Report
                 $movements['day_use'][$date] ?? 0,
                 $isToday ? $this->statistics->noShows($property, $day) : null,
                 $blocked[$date] ?? null,
+                $supply[$date]['beds'] ?? 0,
+                $counts[$date]['beds'] ?? 0,
             );
         }
 
@@ -281,7 +289,7 @@ class HistoryForecastReport implements HasSections, HasTotals, Report
      * @param  array{room: BigDecimal, extra: BigDecimal, food: BigDecimal, tax: BigDecimal}|null  $charges
      * @param  array{house_use: int, out_of_order: int}|null  $blocked
      */
-    private function row(string $date, ForecastBasis $basis, int $available, int $sold, int $complimentary, int $pax, ?array $charges, ?string $receipts, int $arrivals, int $departures, int $dayUse, ?int $noShows, ?array $blocked): HistoryForecastRow
+    private function row(string $date, ForecastBasis $basis, int $available, int $sold, int $complimentary, int $pax, ?array $charges, ?string $receipts, int $arrivals, int $departures, int $dayUse, ?int $noShows, ?array $blocked, int $dormAvailable, int $dormSold): HistoryForecastRow
     {
         $room = $charges['room'] ?? BigDecimal::zero();
         $extra = $charges['extra'] ?? BigDecimal::zero();
@@ -310,6 +318,10 @@ class HistoryForecastReport implements HasSections, HasTotals, Report
             out_of_order: $blocked['out_of_order'] ?? 0,
             food_revenue: ReportFigures::money($food),
             other_revenue: ReportFigures::money($extra->minus($food)),
+            private_occupancy: ReportFigures::percentOrNull($sold - $dormSold, $available - $dormAvailable),
+            dorm_occupancy: ReportFigures::percentOrNull($dormSold, $dormAvailable),
+            dorm_available: $dormAvailable,
+            dorm_sold: $dormSold,
         );
     }
 }

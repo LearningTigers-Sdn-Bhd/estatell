@@ -10,7 +10,9 @@ use Spatie\LaravelData\Data;
  * One row of History & forecast: one date. The property names are the column keys of `ReportKey::HistoryForecast`.
  * `key` is the date. `available`, `sold` and `complimentary` count rooms and beds as one unit each. `receipts` is null
  * and `no_shows` are null for a forecast date, which has none yet. `extra_charges` is `food_revenue` + `other_revenue`.
- * `house_use` and `out_of_order` are the rooms and beds a block keeps off sale, so they are not in `available`. See docs/22-reports/04-history-and-forecast.md.
+ * `house_use` and `out_of_order` are the rooms and beds a block keeps off sale, so they are not in `available`.
+ * `dorm_available` and `dorm_sold` are the beds in `available` and `sold`, for the totals; they are not columns. The
+ * private or dorm occupancy is null when the date has none on sale. See docs/22-reports/04-history-and-forecast.md.
  */
 class HistoryForecastRow extends Data implements ReportRow
 {
@@ -37,6 +39,10 @@ class HistoryForecastRow extends Data implements ReportRow
         public int $out_of_order,
         public string $food_revenue,
         public string $other_revenue,
+        public ?string $private_occupancy,
+        public ?string $dorm_occupancy,
+        public int $dorm_available,
+        public int $dorm_sold,
     ) {}
 
     /**
@@ -50,6 +56,8 @@ class HistoryForecastRow extends Data implements ReportRow
             'available' => (string) $this->available,
             'sold' => (string) $this->sold,
             'complimentary' => (string) $this->complimentary,
+            'private_occupancy' => $this->private_occupancy === null ? '—' : number_format((float) $this->private_occupancy, 2),
+            'dorm_occupancy' => $this->dorm_occupancy === null ? '—' : number_format((float) $this->dorm_occupancy, 2),
             'occupancy' => number_format((float) $this->occupancy, 2),
             'adr' => number_format((float) $this->adr, 2),
             'revpar' => number_format((float) $this->revpar, 2),
@@ -80,6 +88,8 @@ class HistoryForecastRow extends Data implements ReportRow
             'available' => $this->available,
             'sold' => $this->sold,
             'complimentary' => $this->complimentary,
+            'private_occupancy' => $this->private_occupancy === null ? '' : round((float) $this->private_occupancy, 2),
+            'dorm_occupancy' => $this->dorm_occupancy === null ? '' : round((float) $this->dorm_occupancy, 2),
             'occupancy' => round((float) $this->occupancy, 2),
             'adr' => round((float) $this->adr, 2),
             'revpar' => round((float) $this->revpar, 2),

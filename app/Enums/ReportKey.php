@@ -12,6 +12,7 @@ use App\Features\AiAssistant;
 use App\Features\Facilities;
 use App\Features\Transportation;
 use App\Models\Property;
+use App\Models\RoomType;
 use App\Models\Tax;
 use App\Services\Reports\AgentPaymentsReport;
 use App\Services\Reports\ArrivalsReport;
@@ -145,8 +146,8 @@ enum ReportKey: string
     public function defaultOrientation(): PageOrientation
     {
         return match ($this) {
-            self::Arrivals, self::Departures, self::InHouse, self::Occupancy, self::Revenue, self::MealCounts, self::HousekeepingItems, self::HousekeepingLog, self::CheckedOut, self::Guests, self::AiChats, self::Reservations => PageOrientation::Portrait,
-            self::FolioLedger, self::Tax, self::NightAuditHistory, self::OutstandingBalance, self::DepositLiability, self::NonNationalGuests, self::PoliceReport, self::HousekeepingTasks, self::HouseStatus, self::BoatManifest, self::Payments, self::AgentPayments, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::FacilityBookings, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::TransferManifest => PageOrientation::Landscape,
+            self::Arrivals, self::Departures, self::InHouse, self::Revenue, self::MealCounts, self::HousekeepingItems, self::HousekeepingLog, self::CheckedOut, self::Guests, self::AiChats, self::Reservations => PageOrientation::Portrait,
+            self::Occupancy, self::FolioLedger, self::Tax, self::NightAuditHistory, self::OutstandingBalance, self::DepositLiability, self::NonNationalGuests, self::PoliceReport, self::HousekeepingTasks, self::HouseStatus, self::BoatManifest, self::Payments, self::AgentPayments, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::FacilityBookings, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::TransferManifest => PageOrientation::Landscape,
         };
     }
 
@@ -401,7 +402,8 @@ enum ReportKey: string
     }
 
     /**
-     * The columns of the report that are on for the property: `columns()` without the ones whose feature is off. Daily
+     * The columns of the report that are on for the property: `columns()` without the ones whose feature is off, and
+     * without the private and dorm columns unless it has both kinds of room type. Daily
      * revenue and Daily charges also get one `tax:{code}` column for each tax of the property, before the column
      * `taxColumnAnchor()` names.
      *
@@ -414,6 +416,10 @@ enum ReportKey: string
             fn (ReportColumn $column): bool => ($column->feature === null || Feature::for($property)->active($column->feature))
                 && ($column->transportMode === null || Transportation::allows($property, $column->transportMode)),
         ));
+
+        if (array_filter($columns, fn (ReportColumn $column): bool => $column->splitsSellUnits) !== [] && ! $this->hasBothSellUnits($property)) {
+            $columns = array_values(array_filter($columns, fn (ReportColumn $column): bool => ! $column->splitsSellUnits));
+        }
 
         $anchor = $this->taxColumnAnchor();
 
@@ -429,6 +435,14 @@ enum ReportKey: string
         array_splice($columns, $at === false ? count($columns) : $at, 0, $taxColumns);
 
         return $columns;
+    }
+
+    /**
+     * Whether the property has private room types and dorm room types. Archived ones count: past dates have their figures.
+     */
+    private function hasBothSellUnits(Property $property): bool
+    {
+        return RoomType::query()->where('property_id', $property->id)->distinct()->count('sell_unit') > 1;
     }
 
     /**
@@ -635,6 +649,8 @@ enum ReportKey: string
                 new ReportColumn('date', __('Date'), ColumnAlign::Left, true),
                 new ReportColumn('available', __('Rooms available'), ColumnAlign::Right, true),
                 new ReportColumn('sold', __('Rooms sold'), ColumnAlign::Right, true),
+                new ReportColumn('private_occupancy', __('Private %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
+                new ReportColumn('dorm_occupancy', __('Dorm %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
                 new ReportColumn('occupancy', __('Occupancy %'), ColumnAlign::Right, true),
                 new ReportColumn('adr', __('ADR'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('revpar', __('RevPAR'), ColumnAlign::Right, true, money: true),
@@ -879,6 +895,8 @@ enum ReportKey: string
                 new ReportColumn('arrivals', __('Arrivals'), ColumnAlign::Right, true, joinsSavedLayouts: false),
                 new ReportColumn('complimentary', __('Complimentary'), ColumnAlign::Right, true),
                 new ReportColumn('house_use', __('House use'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('private_occupancy', __('Private %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
+                new ReportColumn('dorm_occupancy', __('Dorm %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
                 new ReportColumn('occupancy', __('Occupancy %'), ColumnAlign::Right, true),
                 new ReportColumn('adr', __('ADR'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('revpar', __('RevPAR'), ColumnAlign::Right, true, money: true),

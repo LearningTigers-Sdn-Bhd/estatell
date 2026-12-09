@@ -415,3 +415,27 @@ test('a layout saved before the new columns keeps what it shows', function () {
     expect(app(ReportLayoutResolver::class)->resolve($property, ReportKey::HistoryForecast)->visibleKeys())
         ->toBe(['date', 'basis', 'available', 'sold', 'complimentary', 'occupancy', 'adr', 'revpar', 'room_charges', 'extra_charges', 'tax', 'receipts']);
 });
+
+test('private rooms and dorm beds have their own occupancy beside the combined one, on closed and later dates and in the totals', function () {
+    [$user, $property] = reportSetup();
+    $setup = historyForecastSetup($property);
+    $dormType = RoomType::factory()->for($property)->bed()->create();
+    Bed::factory()->count(4)->create(['room_id' => Room::factory()->for($property)->create(['room_type_id' => $dormType->id])->id]);
+    DailyStatistic::factory()->create(['property_id' => $property->id, 'business_date' => '2026-10-09', 'rooms_available' => 5, 'rooms_sold' => 4, 'beds_available' => 0, 'beds_sold' => 0]);
+    historyForecastUnit($property, $setup, '2026-10-11', '2026-10-12');
+    historyForecastUnit($property, $setup, '2026-10-11', '2026-10-12', ['room_type_id' => $dormType->id]);
+    historyForecastUnit($property, $setup, '2026-10-11', '2026-10-12', ['room_type_id' => $dormType->id]);
+
+    $rows = historyForecastRows($property, '2026-10-09', '2026-10-11');
+
+    expect($rows['2026-10-09'])->toMatchArray(['private_occupancy' => '80.00', 'dorm_occupancy' => null, 'occupancy' => '80.00'])
+        ->and($rows['2026-10-11'])->toMatchArray(['available' => 9, 'sold' => 3, 'private_occupancy' => '20.00', 'dorm_occupancy' => '50.00', 'occupancy' => '33.33']);
+
+    $this->actingAs($user)->get(historyForecastUrl($property, '?from=2026-10-09&to=2026-10-11'))->assertInertia(fn (Assert $page) => $page
+        ->has('layout.columns', 23)
+        ->where('sections.0.totals.figures.dorm_occupancy', null)
+        ->where('sections.1.totals.figures.private_occupancy', '10.00')
+        ->where('sections.1.totals.figures.dorm_occupancy', '25.00')
+        ->where('totals.figures.private_occupancy', '33.33')
+        ->where('totals.figures.dorm_occupancy', '25.00'));
+});
