@@ -1365,7 +1365,7 @@ Staff feedback: a 02:00 to 12:00 walk-in entered at 15:00 could not be booked, a
 #### Occupancy and forecast feedback (2026-12-09)
 
 - [x] `feat(reports): split History & forecast into actual and forecast` — the Actual and Today and forecast sections with totals and a grand total on screen, PDF and spreadsheet; arrivals, departures, house use, out of order, day use, no-show, F&B and other revenue (`BlockedUnitCounts`, `BookedMovementCounts`, `DailyRevenueQuery::foodRevenueBetween()`). Docs: [History & forecast](22-reports/04-history-and-forecast.md).
-- [x] `feat(reports): show private and dorm occupancy` — Private % and Dorm % beside Occupancy % on Occupancy and History & forecast, for a property with both kinds of room type (`ReportColumn::splitsSellUnits`, `RoomSupply::bySellUnit()`). Docs: [History & forecast](22-reports/04-history-and-forecast.md).
+- [x] `feat(reports): show private and dorm occupancy` — Private room % and Shared dorm % beside Occupancy % on Occupancy and History & forecast, for a property with both kinds of room type (`ReportColumn::splitsSellUnits`, `RoomSupply::bySellUnit()`). Docs: [History & forecast](22-reports/04-history-and-forecast.md).
 - [ ] `feat(reports): add the daily front desk figures to Occupancy` — check-in, check-out and staying on (rooms and pax), private rooms and pax, dorm beds, pax with and without breakfast.
 - [ ] `feat(reports): add occupancy by room type` — an Occupancy tab with one row per room type, from figures the night audit saves.
 

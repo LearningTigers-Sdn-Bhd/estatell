@@ -339,6 +339,14 @@ enum ReportKey: string
     }
 
     /**
+     * Whether the PDF wraps the headings, so many narrow figure columns fit the page. Past 14 columns the text is smaller too.
+     */
+    public function wrapsHeadings(): bool
+    {
+        return in_array($this, [self::Occupancy, self::HistoryForecast], true);
+    }
+
+    /**
      * The Pennant feature the report needs, or null when it is always on. While the feature is off the report is not in
      * the sidebar and its routes return 404.
      *
@@ -649,8 +657,8 @@ enum ReportKey: string
                 new ReportColumn('date', __('Date'), ColumnAlign::Left, true),
                 new ReportColumn('available', __('Rooms available'), ColumnAlign::Right, true),
                 new ReportColumn('sold', __('Rooms sold'), ColumnAlign::Right, true),
-                new ReportColumn('private_occupancy', __('Private %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
-                new ReportColumn('dorm_occupancy', __('Dorm %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
+                new ReportColumn('private_occupancy', __('Private room %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
+                new ReportColumn('dorm_occupancy', __('Shared dorm %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
                 new ReportColumn('occupancy', __('Occupancy %'), ColumnAlign::Right, true),
                 new ReportColumn('adr', __('ADR'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('revpar', __('RevPAR'), ColumnAlign::Right, true, money: true),
@@ -895,8 +903,8 @@ enum ReportKey: string
                 new ReportColumn('arrivals', __('Arrivals'), ColumnAlign::Right, true, joinsSavedLayouts: false),
                 new ReportColumn('complimentary', __('Complimentary'), ColumnAlign::Right, true),
                 new ReportColumn('house_use', __('House use'), ColumnAlign::Right, true, joinsSavedLayouts: false),
-                new ReportColumn('private_occupancy', __('Private %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
-                new ReportColumn('dorm_occupancy', __('Dorm %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
+                new ReportColumn('private_occupancy', __('Private room %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
+                new ReportColumn('dorm_occupancy', __('Shared dorm %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
                 new ReportColumn('occupancy', __('Occupancy %'), ColumnAlign::Right, true),
                 new ReportColumn('adr', __('ADR'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('revpar', __('RevPAR'), ColumnAlign::Right, true, money: true),

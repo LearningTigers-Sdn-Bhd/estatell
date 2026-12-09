@@ -16,6 +16,7 @@
      * @var \App\Enums\PageOrientation $orientation
      * @var list<array{title: string, subtotal: string|null, warning: bool, totals: \App\Data\Reports\ReportTotals|null, rows: list<\App\Data\Reports\ReportRow>}>|null $sections
      * @var bool $joinsSections
+     * @var bool $wrapsHeadings
      */
 @endphp
 
@@ -27,8 +28,8 @@
     // Dates, times, document numbers and phones never wrap (dompdf would break "SAR-26500064" after the hyphen).
     // A money heading puts its currency on a second line, so the column is as wide as its label, not "Label (MYR)".
     $isWide = count($columns) > $orientation->wideTableColumns();
-    // A joined table with more than 14 columns (History & forecast) is denser still: at most 7pt, and the headings wrap.
-    $isDense = ($joinsSections ?? false) && count($columns) > 14;
+    // A report that wraps its headings (ReportKey::wrapsHeadings()) is denser still past 14 columns: at most 7pt.
+    $isDense = ($wrapsHeadings ?? false) && count($columns) > 14;
     $dateTimeKeys = ['checked_in_at', 'checked_out_at', 'due_at', 'started'];
     $noWrapKeys = [
         // Document and ID numbers
@@ -87,9 +88,11 @@
                 .data td, .data th, .data td:last-child, .data th:last-child { padding-left: 2pt; padding-right: 2pt; }
             @endif
         @endif
+        @if ($wrapsHeadings ?? false)
+            .data th { white-space: normal; }
+        @endif
         @if ($isDense)
             .data { font-size: {{ min(($print?->fontSize->points() ?? 9.0) - 2, 7) }}pt; }
-            .data th { white-space: normal; }
             .data td, .data th { padding-top: 3pt; padding-bottom: 3pt; }
         @endif
         .data .section-row td { padding-top: 12pt; }

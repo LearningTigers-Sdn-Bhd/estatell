@@ -64,6 +64,7 @@ class ReportPdf
                 'rows' => array_values(array_filter($rows, fn (ReportRow $row): bool => in_array($row->key, $section->rowKeys, true))),
             ], $sections),
             'joinsSections' => $report->joinsSections(),
+            'wrapsHeadings' => $report->wrapsHeadings(),
             'totals' => $report->totals($rows),
             'breakdown' => $report->breakdown($property, $rows, $filters),
             'selectedOnly' => $rowKeys !== null,
