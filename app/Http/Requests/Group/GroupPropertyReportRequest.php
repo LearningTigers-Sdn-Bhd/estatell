@@ -57,7 +57,7 @@ class GroupPropertyReportRequest extends FormRequest
 
             $filters = $this->filters(CarbonImmutable::today());
             $days = CarbonImmutable::parse($filters->from)->diffInDays(CarbonImmutable::parse($filters->to), false);
-            $longest = $this->reportKey()->maxRangeDays();
+            $longest = $this->reportKey()->maxRangeDays($filters->group);
 
             if ($days < 0) {
                 $validator->errors()->add('to', __('The end date must be on or after the start date.'));

@@ -12,6 +12,7 @@ use App\Features\AiAssistant;
 use App\Features\Facilities;
 use App\Features\Transportation;
 use App\Models\Property;
+use App\Models\RoomType;
 use App\Models\Tax;
 use App\Services\Reports\AgentPaymentsReport;
 use App\Services\Reports\ArrivalsReport;
@@ -38,6 +39,7 @@ use App\Services\Reports\InHouseReport;
 use App\Services\Reports\MealCountsReport;
 use App\Services\Reports\NightAuditHistoryReport;
 use App\Services\Reports\NonNationalGuestsReport;
+use App\Services\Reports\OccupancyByRoomTypeReport;
 use App\Services\Reports\OccupancyReport;
 use App\Services\Reports\OutstandingBalanceReport;
 use App\Services\Reports\PaymentsReport;
@@ -62,6 +64,7 @@ enum ReportKey: string
     case InHouse = 'in-house';
     case Occupancy = 'occupancy';
     case HistoryForecast = 'history-forecast';
+    case OccupancyByRoomType = 'occupancy-by-room-type';
     case OnTheBooks = 'on-the-books';
     case BookingChanges = 'booking-changes';
     case Revenue = 'revenue';
@@ -100,6 +103,7 @@ enum ReportKey: string
             self::Departures => __('Departures'),
             self::InHouse => __('In-house'),
             self::Occupancy => __('Occupancy'),
+            self::OccupancyByRoomType => __('Occupancy by room type'),
             self::Revenue => __('Revenue'),
             self::Payments => __('Payments'),
             self::FolioLedger => __('Folio ledger'),
@@ -135,7 +139,7 @@ enum ReportKey: string
     {
         return match ($this) {
             self::Arrivals, self::Departures, self::InHouse, self::PoliceReport, self::HousekeepingTasks, self::HousekeepingItems, self::HousekeepingLog, self::HouseStatus, self::BoatManifest, self::CheckedOut, self::Guests, self::AiChats, self::FacilityBookings, self::TransferManifest, self::Reservations => ReportCategory::FrontDesk,
-            self::Occupancy, self::Revenue, self::Tax, self::NonNationalGuests, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges => ReportCategory::Revenue,
+            self::Occupancy, self::OccupancyByRoomType, self::Revenue, self::Tax, self::NonNationalGuests, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges => ReportCategory::Revenue,
             self::Payments, self::FolioLedger, self::OutstandingBalance, self::DepositLiability, self::AgentPayments => ReportCategory::Finance,
             self::MealCounts => ReportCategory::Kitchen,
             self::NightAuditHistory => ReportCategory::Audit,
@@ -145,8 +149,8 @@ enum ReportKey: string
     public function defaultOrientation(): PageOrientation
     {
         return match ($this) {
-            self::Arrivals, self::Departures, self::InHouse, self::Occupancy, self::Revenue, self::MealCounts, self::HousekeepingItems, self::HousekeepingLog, self::CheckedOut, self::Guests, self::AiChats, self::Reservations => PageOrientation::Portrait,
-            self::FolioLedger, self::Tax, self::NightAuditHistory, self::OutstandingBalance, self::DepositLiability, self::NonNationalGuests, self::PoliceReport, self::HousekeepingTasks, self::HouseStatus, self::BoatManifest, self::Payments, self::AgentPayments, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::FacilityBookings, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::TransferManifest => PageOrientation::Landscape,
+            self::Arrivals, self::Departures, self::InHouse, self::OccupancyByRoomType, self::Revenue, self::MealCounts, self::HousekeepingItems, self::HousekeepingLog, self::CheckedOut, self::Guests, self::AiChats, self::Reservations => PageOrientation::Portrait,
+            self::Occupancy, self::FolioLedger, self::Tax, self::NightAuditHistory, self::OutstandingBalance, self::DepositLiability, self::NonNationalGuests, self::PoliceReport, self::HousekeepingTasks, self::HouseStatus, self::BoatManifest, self::Payments, self::AgentPayments, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::FacilityBookings, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::TransferManifest => PageOrientation::Landscape,
         };
     }
 
@@ -180,20 +184,26 @@ enum ReportKey: string
             self::AiChats => '-last_message',
             self::BookingPerformance => $group === ReportGroup::Day ? 'group' : '-revenue',
             self::OnTheBooks => 'date',
+            self::OccupancyByRoomType => 'room_type',
             self::BookingChanges => 'changed_at',
             self::Reservations => 'stay',
         };
     }
 
     /**
-     * The longest date range, counting both ends. Null for a report of one date.
+     * The longest date range, counting both ends, for the grouping `$group` when the report takes one. Null for a report
+     * of one date. Occupancy by room type by day stops at 62 days, where the report charts switch to months.
      */
-    public function maxRangeDays(): ?int
+    public function maxRangeDays(?ReportGroup $group = null): ?int
     {
+        if ($this === self::OccupancyByRoomType && $group === ReportGroup::Day) {
+            return 62;
+        }
+
         return match ($this) {
             self::Arrivals, self::Departures, self::FolioLedger, self::MealCounts, self::NonNationalGuests, self::PoliceReport, self::CheckedOut, self::DailyCharges, self::HousekeepingLog, self::FacilityBookings => 31,
             self::InHouse, self::OutstandingBalance, self::DepositLiability, self::HousekeepingTasks, self::HousekeepingItems, self::HouseStatus, self::AgentPayments, self::BoatManifest, self::Guests, self::AiChats, self::TransferManifest => null,
-            self::Occupancy, self::Revenue, self::Payments, self::Tax, self::NightAuditHistory, self::DailyRevenue, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::Reservations => 366,
+            self::Occupancy, self::OccupancyByRoomType, self::Revenue, self::Payments, self::Tax, self::NightAuditHistory, self::DailyRevenue, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::Reservations => 366,
         };
     }
 
@@ -208,8 +218,24 @@ enum ReportKey: string
             self::Revenue, self::Tax, self::DailyRevenue => [ReportGroup::Day, ReportGroup::Month],
             self::Payments => [ReportGroup::Method, ReportGroup::Staff],
             self::BookingPerformance => [ReportGroup::RoomType, ReportGroup::Source, ReportGroup::RatePlan, ReportGroup::SalesPerson, ReportGroup::MarketSegment, ReportGroup::Company, ReportGroup::Status, ReportGroup::Day],
+            self::OccupancyByRoomType => [ReportGroup::RoomType, ReportGroup::Day, ReportGroup::Month],
             default => [],
         };
+    }
+
+    /**
+     * The options of the group picker. A group whose longest range is shorter than the range of `$filters` is shown but
+     * not pickable.
+     *
+     * @return list<array{value: string, label: string, disabled: bool}>
+     */
+    public function groupOptions(ReportFilters $filters): array
+    {
+        return array_map(fn (ReportGroup $group): array => [
+            'value' => $group->value,
+            'label' => $group->label(),
+            'disabled' => ($this->maxRangeDays($group) ?? PHP_INT_MAX) < $filters->days(),
+        ], $this->groups());
     }
 
     /**
@@ -325,7 +351,24 @@ enum ReportKey: string
      */
     public function hasFixedOrder(): bool
     {
-        return in_array($this, [self::BoatManifest, self::HouseStatus, self::FacilityBookings, self::TransferManifest, self::Reservations], true);
+        return in_array($this, [self::BoatManifest, self::HouseStatus, self::FacilityBookings, self::TransferManifest, self::Reservations, self::HistoryForecast, self::OccupancyByRoomType], true);
+    }
+
+    /**
+     * Whether the PDF and the spreadsheet keep the sections in one table, each with its total row. The other reports
+     * with sections print each on its own page and export flat.
+     */
+    public function joinsSections(): bool
+    {
+        return in_array($this, [self::HistoryForecast, self::OccupancyByRoomType], true);
+    }
+
+    /**
+     * Whether the PDF wraps the headings, so many narrow figure columns fit the page. Past 14 columns the text is smaller too.
+     */
+    public function wrapsHeadings(): bool
+    {
+        return in_array($this, [self::Occupancy, self::HistoryForecast], true);
     }
 
     /**
@@ -392,7 +435,8 @@ enum ReportKey: string
     }
 
     /**
-     * The columns of the report that are on for the property: `columns()` without the ones whose feature is off. Daily
+     * The columns of the report that are on for the property: `columns()` without the ones whose feature is off, and
+     * without the private and dorm columns unless it has both kinds of room type. Daily
      * revenue and Daily charges also get one `tax:{code}` column for each tax of the property, before the column
      * `taxColumnAnchor()` names.
      *
@@ -405,6 +449,10 @@ enum ReportKey: string
             fn (ReportColumn $column): bool => ($column->feature === null || Feature::for($property)->active($column->feature))
                 && ($column->transportMode === null || Transportation::allows($property, $column->transportMode)),
         ));
+
+        if (array_filter($columns, fn (ReportColumn $column): bool => $column->splitsSellUnits) !== [] && ! $this->hasBothSellUnits($property)) {
+            $columns = array_values(array_filter($columns, fn (ReportColumn $column): bool => ! $column->splitsSellUnits));
+        }
 
         $anchor = $this->taxColumnAnchor();
 
@@ -420,6 +468,14 @@ enum ReportKey: string
         array_splice($columns, $at === false ? count($columns) : $at, 0, $taxColumns);
 
         return $columns;
+    }
+
+    /**
+     * Whether the property has private room types and dorm room types. Archived ones count: past dates have their figures.
+     */
+    private function hasBothSellUnits(Property $property): bool
+    {
+        return RoomType::query()->where('property_id', $property->id)->distinct()->count('sell_unit') > 1;
     }
 
     /**
@@ -622,20 +678,43 @@ enum ReportKey: string
                 new ReportColumn('billed', __('Billed to company'), ColumnAlign::Right, false, money: true),
                 new ReportColumn('balance', __('Balance'), ColumnAlign::Right, true, money: true),
             ],
+            self::OccupancyByRoomType => [
+                new ReportColumn('room_type', __('Room type'), ColumnAlign::Left, true),
+                new ReportColumn('available', __('Available nights'), ColumnAlign::Right, true),
+                new ReportColumn('sold', __('Sold nights'), ColumnAlign::Right, true),
+                new ReportColumn('pax', __('Guest nights'), ColumnAlign::Right, true),
+                new ReportColumn('occupancy', __('Occupancy %'), ColumnAlign::Right, true),
+            ],
             self::Occupancy => [
                 new ReportColumn('date', __('Date'), ColumnAlign::Left, true),
                 new ReportColumn('available', __('Rooms available'), ColumnAlign::Right, true),
                 new ReportColumn('sold', __('Rooms sold'), ColumnAlign::Right, true),
+                new ReportColumn('checkin_rooms', __('Check-in rooms'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('checkin_pax', __('Check-in pax'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('checkout_rooms', __('Check-out rooms'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('checkout_pax', __('Check-out pax'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('staying_rooms', __('Staying on rooms'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('staying_pax', __('Staying on pax'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('pax', __('Total pax'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('private_rooms', __('Private rooms'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
+                new ReportColumn('private_pax', __('Private room pax'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
+                new ReportColumn('dorm_beds', __('Shared dorm beds'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
+                new ReportColumn('private_occupancy', __('Private room %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
+                new ReportColumn('dorm_occupancy', __('Shared dorm %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
                 new ReportColumn('occupancy', __('Occupancy %'), ColumnAlign::Right, true),
-                new ReportColumn('adr', __('ADR'), ColumnAlign::Right, true, money: true),
-                new ReportColumn('revpar', __('RevPAR'), ColumnAlign::Right, true, money: true),
-                new ReportColumn('revenue', __('Room revenue'), ColumnAlign::Right, true, money: true),
-                new ReportColumn('day_use_sold', __('Day use sold'), ColumnAlign::Right, true),
-                new ReportColumn('day_use_revenue', __('Day use revenue'), ColumnAlign::Right, true, money: true),
-                new ReportColumn('arrivals', __('Arrivals'), ColumnAlign::Right, true),
-                new ReportColumn('departures', __('Departures'), ColumnAlign::Right, true),
-                new ReportColumn('noshows', __('No-shows'), ColumnAlign::Right, true),
-                new ReportColumn('guests', __('In-house guests'), ColumnAlign::Right, true),
+                new ReportColumn('breakfast_pax', __('Pax with breakfast'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('no_breakfast_pax', __('Pax without breakfast'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('lunch_pax', __('Pax with lunch'), ColumnAlign::Right, false),
+                new ReportColumn('dinner_pax', __('Pax with dinner'), ColumnAlign::Right, false),
+                new ReportColumn('adr', __('ADR'), ColumnAlign::Right, false, money: true),
+                new ReportColumn('revpar', __('RevPAR'), ColumnAlign::Right, false, money: true),
+                new ReportColumn('revenue', __('Room revenue'), ColumnAlign::Right, false, money: true),
+                new ReportColumn('day_use_sold', __('Day use sold'), ColumnAlign::Right, false),
+                new ReportColumn('day_use_revenue', __('Day use revenue'), ColumnAlign::Right, false, money: true),
+                new ReportColumn('arrivals', __('Arrivals'), ColumnAlign::Right, false),
+                new ReportColumn('departures', __('Departures'), ColumnAlign::Right, false),
+                new ReportColumn('noshows', __('No-shows'), ColumnAlign::Right, false),
+                new ReportColumn('guests', __('In-house guests'), ColumnAlign::Right, false),
             ],
             self::Revenue => [
                 new ReportColumn('period', __('Date / month'), ColumnAlign::Left, true),
@@ -865,17 +944,27 @@ enum ReportKey: string
             self::HistoryForecast => [
                 new ReportColumn('date', __('Date'), ColumnAlign::Left, true),
                 new ReportColumn('basis', __('Basis'), ColumnAlign::Left, true),
-                new ReportColumn('available', __('Available rooms'), ColumnAlign::Right, true),
-                new ReportColumn('sold', __('Nights sold'), ColumnAlign::Right, true),
+                new ReportColumn('available', __('Available'), ColumnAlign::Right, true),
+                new ReportColumn('sold', __('Occupied'), ColumnAlign::Right, true),
+                new ReportColumn('arrivals', __('Arrivals'), ColumnAlign::Right, true, joinsSavedLayouts: false),
                 new ReportColumn('complimentary', __('Complimentary'), ColumnAlign::Right, true),
+                new ReportColumn('house_use', __('House use'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('private_occupancy', __('Private room %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
+                new ReportColumn('dorm_occupancy', __('Shared dorm %'), ColumnAlign::Right, true, joinsSavedLayouts: false, splitsSellUnits: true),
                 new ReportColumn('occupancy', __('Occupancy %'), ColumnAlign::Right, true),
                 new ReportColumn('adr', __('ADR'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('revpar', __('RevPAR'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('pax', __('Pax'), ColumnAlign::Right, true),
-                new ReportColumn('room_charges', __('Room charges'), ColumnAlign::Right, true, money: true),
-                new ReportColumn('extra_charges', __('Extra charges'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('room_charges', __('Room revenue'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('food_revenue', __('F&B revenue'), ColumnAlign::Right, true, money: true, joinsSavedLayouts: false),
+                new ReportColumn('other_revenue', __('Other revenue'), ColumnAlign::Right, true, money: true, joinsSavedLayouts: false),
+                new ReportColumn('extra_charges', __('Extra charges'), ColumnAlign::Right, false, money: true),
                 new ReportColumn('tax', __('Tax'), ColumnAlign::Right, true, money: true),
-                new ReportColumn('receipts', __('Receipts'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('receipts', __('Receipts'), ColumnAlign::Right, false, money: true),
+                new ReportColumn('departures', __('Departures'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('day_use', __('Day use'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('no_shows', __('No-show'), ColumnAlign::Right, true, joinsSavedLayouts: false),
+                new ReportColumn('out_of_order', __('Out of order'), ColumnAlign::Right, true, joinsSavedLayouts: false),
             ],
             self::OnTheBooks => [
                 new ReportColumn('date', __('Date'), ColumnAlign::Left, true),
@@ -924,7 +1013,7 @@ enum ReportKey: string
 
     /**
      * Whether the report is listed in the Reports sidebar. Housekeeping tasks is the board's print sheet, opened from
-     * the Housekeeping page, and has no page of its own. The tabs of a `TabbedReport` (Guest list, Daily report and
+     * the Housekeeping page, and has no page of its own. The tabs of a `TabbedReport` (Guest list, Daily report, Occupancy and
      * Housekeeping) are reached through that page,
      * except Payments, which keeps its own entry. House status sits in the Front desk sidebar. Boat manifest is the export key of the Boat Trips board and has no page.
      * Guests holds the column layout of the guest list and is not a report, and AiChats that of Chat handovers.
@@ -945,7 +1034,7 @@ enum ReportKey: string
 
     public function listedInReportsMenu(): bool
     {
-        return ! in_array($this, [self::HousekeepingTasks, self::Arrivals, self::Departures, self::InHouse, self::CheckedOut, self::DailyRevenue, self::DailyCharges, self::HousekeepingItems, self::HousekeepingLog, self::HouseStatus, self::BoatManifest, self::Guests, self::AiChats, self::OnTheBooks, self::BookingChanges, self::TransferManifest, self::Reservations], true);
+        return ! in_array($this, [self::HousekeepingTasks, self::Occupancy, self::OccupancyByRoomType, self::Arrivals, self::Departures, self::InHouse, self::CheckedOut, self::DailyRevenue, self::DailyCharges, self::HousekeepingItems, self::HousekeepingLog, self::HouseStatus, self::BoatManifest, self::Guests, self::AiChats, self::OnTheBooks, self::BookingChanges, self::TransferManifest, self::Reservations], true);
     }
 
     /**
@@ -980,7 +1069,7 @@ enum ReportKey: string
             self::Arrivals => 'calendar-check',
             self::Departures => 'door-open',
             self::InHouse => 'users',
-            self::Occupancy => 'percent',
+            self::Occupancy, self::OccupancyByRoomType => 'percent',
             self::Revenue => 'chart-column',
             self::Payments => 'credit-card',
             self::FolioLedger => 'receipt',
@@ -1019,6 +1108,7 @@ enum ReportKey: string
             self::Departures => app(DeparturesReport::class),
             self::InHouse => app(InHouseReport::class),
             self::Occupancy => app(OccupancyReport::class),
+            self::OccupancyByRoomType => app(OccupancyByRoomTypeReport::class),
             self::Revenue => app(RevenueReport::class),
             self::Payments => app(PaymentsReport::class),
             self::FolioLedger => app(FolioLedgerReport::class),

@@ -14,6 +14,7 @@ use App\Data\Property\PropertyProfileData;
 use App\Data\Property\PropertySettingsData;
 use App\Data\Property\ThemePackageData;
 use App\Enums\Locale;
+use App\Enums\MealType;
 use App\Enums\MissedArrivalPolicy;
 use App\Enums\OverdueDeparturePolicy;
 use App\Enums\ThemePackage;
@@ -156,6 +157,7 @@ class PropertySettingsController extends Controller
                 ->get()
                 ->map(fn (MealPeriod $mealPeriod): MealPeriodData => MealPeriodData::fromModel($mealPeriod)),
             'maxMealPeriods' => SaveMealPeriodsRequest::MAX_PERIODS,
+            'mealTypes' => MealType::options(),
         ]);
     }
 

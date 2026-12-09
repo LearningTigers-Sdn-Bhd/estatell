@@ -168,24 +168,49 @@ class DailyRevenueQuery
      */
     private function codeRevenueBetween(Property $property, SystemTransactionCode $system, CarbonInterface $from, CarbonInterface $to): array
     {
-        $currency = $this->currency($property);
-        $codeId = TransactionCode::query()
+        return $this->revenueOfCodesBetween($property, array_values(TransactionCode::query()
             ->where('property_id', $property->id)
             ->where('system_key', $system->value)
-            ->value('id');
+            ->pluck('id')
+            ->all()), $from, $to);
+    }
 
-        if ($codeId === null) {
+    /**
+     * The net revenue of the Food and beverage codes and the discount lines under their charges, for each date that has
+     * any. Only folio lines: a POS sale paid at the till is not on a folio.
+     *
+     * @return array<string, Money>
+     */
+    public function foodRevenueBetween(Property $property, CarbonInterface $from, CarbonInterface $to): array
+    {
+        return $this->revenueOfCodesBetween($property, array_values(TransactionCode::query()
+            ->where('property_id', $property->id)
+            ->where('category', TransactionCategory::FoodAndBeverage->value)
+            ->pluck('id')
+            ->all()), $from, $to);
+    }
+
+    /**
+     * The net revenue of some codes and the discount lines under their charges, for each date that has any.
+     *
+     * @param  list<int>  $codeIds
+     * @return array<string, Money>
+     */
+    private function revenueOfCodesBetween(Property $property, array $codeIds, CarbonInterface $from, CarbonInterface $to): array
+    {
+        if ($codeIds === []) {
             return [];
         }
 
+        $currency = $this->currency($property);
         $amounts = $this->ledgerLinesBetween($property, $from, $to)
             ->where('folio_lines.kind', '!=', TransactionKind::Payment->value)
             ->leftJoin('folio_lines as parent_lines', 'parent_lines.id', '=', 'folio_lines.parent_line_id')
             ->where(fn (Builder $lines) => $lines
-                ->where('folio_lines.transaction_code_id', $codeId)
+                ->whereIn('folio_lines.transaction_code_id', $codeIds)
                 ->orWhere(fn (Builder $discounts) => $discounts
                     ->where('folio_lines.kind', TransactionKind::Adjustment->value)
-                    ->where('parent_lines.transaction_code_id', $codeId)))
+                    ->whereIn('parent_lines.transaction_code_id', $codeIds)))
             ->groupBy('folio_lines.posting_date')
             ->selectRaw('folio_lines.posting_date as date, SUM(folio_lines.amount) as amount')
             ->get();

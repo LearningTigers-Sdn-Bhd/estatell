@@ -19,7 +19,8 @@ use Carbon\CarbonImmutable;
  * audit writes once and never changes. The open business date is worked out now by `StatisticsCalculator` and is
  * marked live. A date after the open date has no figures and is left out, and so is a closed date with no snapshot
  * (before go-live). Room revenue is read from `DailyRevenueQuery` for every date: a closed date cannot take new
- * postings, so it equals what the audit saw. Rooms and beds count as one unit each. See
+ * postings, so it equals what the audit saw. The guest figures (check-in, staying on, breakfast) come from the booked
+ * nights on every date (`GuestNightCounts`). Rooms and beds count as one unit each. See
  * docs/22-reports/01-core-reports.md.
  */
 class OccupancyReport implements HasTotals, Report
@@ -28,6 +29,7 @@ class OccupancyReport implements HasTotals, Report
         private CurrentBusinessDate $businessDate,
         private StatisticsCalculator $calculator,
         private DailyRevenueQuery $revenue,
+        private GuestNightCounts $guestNights,
     ) {}
 
     /**
@@ -43,6 +45,7 @@ class OccupancyReport implements HasTotals, Report
         $lastWithFigures = $open === null ? $to : $open->min($to);
 
         $revenue = $this->revenue->roomRevenueBetween($property, $from, $lastWithFigures);
+        $guests = $this->guestNights->between($property, $from, $lastWithFigures);
         $zero = Money::zero($property->loadMissing('settings')->settings->currency->getCurrencyCode());
 
         $rows = DailyStatistic::query()
@@ -53,6 +56,7 @@ class OccupancyReport implements HasTotals, Report
             ->map(fn (DailyStatistic $statistic): OccupancyRow => OccupancyRow::fromStatistic(
                 $statistic,
                 $revenue[$statistic->business_date->toDateString()] ?? $zero,
+                $guests[$statistic->business_date->toDateString()],
             ))
             ->all();
 
@@ -61,6 +65,7 @@ class OccupancyReport implements HasTotals, Report
                 $open,
                 $this->calculator->forDate($property, $open),
                 $revenue[$open->toDateString()] ?? $zero,
+                $guests[$open->toDateString()],
             );
         }
 
@@ -74,8 +79,8 @@ class OccupancyReport implements HasTotals, Report
 
     /**
      * Sums of the units, the revenue, the day use figures and the front desk counts. Occupancy, ADR and RevPAR come from the
-     * sums and never include day use. ADR leaves complimentary units out. In-house
-     * guests have no total: each date counts the same guests again.
+     * sums and never include day use. ADR leaves complimentary units out. The pax
+     * totals are guest nights. In-house guests have no total: each date counts the same guests again.
      *
      * @param  list<OccupancyRow>  $rows
      */
@@ -83,6 +88,8 @@ class OccupancyReport implements HasTotals, Report
     {
         $available = array_sum(array_map(fn (OccupancyRow $row): int => $row->available, $rows));
         $sold = array_sum(array_map(fn (OccupancyRow $row): int => $row->sold, $rows));
+        $dormAvailable = array_sum(array_map(fn (OccupancyRow $row): int => $row->dorm_available, $rows));
+        $dormSold = array_sum(array_map(fn (OccupancyRow $row): int => $row->dorm_beds, $rows));
         $paid = $sold - array_sum(array_map(fn (OccupancyRow $row): int => $row->complimentary, $rows));
         $revenue = array_reduce($rows, fn (BigDecimal $sum, OccupancyRow $row): BigDecimal => $sum->plus($row->revenue), BigDecimal::zero());
 
@@ -90,7 +97,23 @@ class OccupancyReport implements HasTotals, Report
             'date' => null,
             'available' => $available,
             'sold' => $sold,
+            'checkin_rooms' => array_sum(array_map(fn (OccupancyRow $row): int => $row->checkin_rooms, $rows)),
+            'checkin_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->checkin_pax, $rows)),
+            'checkout_rooms' => array_sum(array_map(fn (OccupancyRow $row): int => $row->checkout_rooms, $rows)),
+            'checkout_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->checkout_pax, $rows)),
+            'staying_rooms' => array_sum(array_map(fn (OccupancyRow $row): int => $row->staying_rooms, $rows)),
+            'staying_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->staying_pax, $rows)),
+            'pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->pax, $rows)),
+            'private_rooms' => $sold - $dormSold,
+            'private_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->private_pax, $rows)),
+            'dorm_beds' => $dormSold,
+            'private_occupancy' => ReportFigures::percentOrNull($sold - $dormSold, $available - $dormAvailable),
+            'dorm_occupancy' => ReportFigures::percentOrNull($dormSold, $dormAvailable),
             'occupancy' => $available === 0 ? '0.00' : (string) BigDecimal::of($sold)->multipliedBy(100)->dividedBy($available, 2, RoundingMode::HalfUp),
+            'breakfast_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->breakfast_pax, $rows)),
+            'no_breakfast_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->no_breakfast_pax, $rows)),
+            'lunch_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->lunch_pax, $rows)),
+            'dinner_pax' => array_sum(array_map(fn (OccupancyRow $row): int => $row->dinner_pax, $rows)),
             'adr' => $paid === 0 ? '0.00' : (string) $revenue->dividedBy($paid, 2, RoundingMode::HalfUp),
             'revpar' => $available === 0 ? '0.00' : (string) $revenue->dividedBy($available, 2, RoundingMode::HalfUp),
             'revenue' => (string) $revenue->toScale(2, RoundingMode::HalfUp),

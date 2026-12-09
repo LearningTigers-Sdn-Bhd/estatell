@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\MealType;
 use App\Models\MealPeriod;
 use App\Models\Property;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -21,6 +22,7 @@ class MealPeriodFactory extends Factory
         return [
             'property_id' => Property::factory(),
             'name' => fake()->unique()->words(2, true),
+            'meal_type' => MealType::Other,
             'starts_at' => '15:30',
             'ends_at' => '17:00',
             'active' => true,

@@ -3,6 +3,7 @@
 namespace App\Actions\Meals;
 
 use App\Enums\DefaultMealPeriod;
+use App\Enums\MealType;
 use App\Models\Property;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,7 @@ class SeedMealPeriods
             foreach (DefaultMealPeriod::cases() as $default) {
                 $property->mealPeriods()->create([
                     'name' => $default->label(),
+                    'meal_type' => MealType::from($default->value),
                     'starts_at' => $default->startsAt(),
                     'ends_at' => $default->endsAt(),
                     'active' => true,

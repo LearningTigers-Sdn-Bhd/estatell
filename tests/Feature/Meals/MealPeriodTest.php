@@ -3,6 +3,7 @@
 use App\Actions\Meals\SeedMealPeriods;
 use App\Enums\DefaultMealPeriod;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\MealType;
 use App\Models\MealPeriod;
 use App\Models\Property;
 use App\Models\User;
@@ -34,6 +35,7 @@ function mealPeriodsPayload(Property $property, array $changes = [], array $extr
         ->map(fn (MealPeriod $period): array => array_merge([
             'id' => $period->id,
             'name' => $period->name,
+            'meal_type' => $period->meal_type->value,
             'starts_at' => substr($period->starts_at, 0, 5),
             'ends_at' => substr($period->ends_at, 0, 5),
             'active' => $period->active,
@@ -46,7 +48,7 @@ function mealPeriodsPayload(Property $property, array $changes = [], array $extr
 /** @return array<string, mixed> */
 function newMealPeriod(array $overrides = []): array
 {
-    return array_merge(['id' => null, 'name' => 'Hi-tea', 'starts_at' => '15:30', 'ends_at' => '17:00', 'active' => true], $overrides);
+    return array_merge(['id' => null, 'name' => 'Hi-tea', 'meal_type' => 'other', 'starts_at' => '15:30', 'ends_at' => '17:00', 'active' => true], $overrides);
 }
 
 test('default meal periods expose their names and times', function () {
@@ -70,6 +72,7 @@ test('Malaysia properties receive three meal periods idempotently', function () 
     expect($periods->pluck('name')->all())->toBe(['Breakfast', 'Midday meal', 'Dinner'])
         ->and($periods->pluck('starts_at')->all())->toBe(['07:00:00', '12:00:00', '19:00:00'])
         ->and($periods->pluck('ends_at')->all())->toBe(['10:00:00', '14:30:00', '22:00:00'])
+        ->and($periods->pluck('meal_type')->all())->toBe([MealType::Breakfast, MealType::Lunch, MealType::Dinner])
         ->and($periods->firstWhere('name', 'Midday meal')->active)->toBeFalse();
 });
 
@@ -87,6 +90,8 @@ test('the tab lists this property\'s periods by start time and opens under the p
             ->where('mealPeriods.0.name', 'Breakfast')
             ->where('mealPeriods.0.startsAt', '07:00')
             ->where('mealPeriods.0.endsAt', '10:00')
+            ->where('mealPeriods.0.mealType', 'breakfast')
+            ->has('mealTypes', 4)
             ->where('mealPeriods.3.name', 'Supper')
             ->where('navigation.active', 'settings')
             ->tap(fn (Assert $page) => expect(navItem($page, 'settings', 'Details')['active'])->toBeTrue()
@@ -127,6 +132,8 @@ test('the list is validated', function (array $overrides, string $field) {
 })->with([
     'name is required' => [['name' => ''], 'name'],
     'name is unique ignoring case' => [['name' => 'lUnCh'], 'name'],
+    'type is required' => [['meal_type' => ''], 'meal_type'],
+    'type is a meal type' => [['meal_type' => 'supper'], 'meal_type'],
     'start is required' => [['starts_at' => ''], 'starts_at'],
     'start is a time' => [['starts_at' => '25:99'], 'starts_at'],
     'end is a time' => [['ends_at' => 'late'], 'ends_at'],
@@ -188,6 +195,17 @@ test('owners edit a period, keep its id and are not blocked by its own old times
         ->and($lunch->starts_at)->toBe('12:30:00')
         ->and($lunch->ends_at)->toBe('15:00:00')
         ->and($property->mealPeriods()->count())->toBe(3)
+        ->and(Activity::query()->where('event', 'meal_periods.updated')->count())->toBe(1);
+});
+
+test('owners change which meal a period is', function () {
+    [$owner, $property] = seededMealPeriodProperty();
+
+    $this->actingAs($owner)
+        ->put(route('settings.meal-periods.update', $property->code), mealPeriodsPayload($property, ['Lunch' => ['meal_type' => 'other']]))
+        ->assertSessionHasNoErrors();
+
+    expect($property->mealPeriods()->where('name', 'Lunch')->value('meal_type'))->toBe(MealType::Other)
         ->and(Activity::query()->where('event', 'meal_periods.updated')->count())->toBe(1);
 });
 
@@ -290,6 +308,7 @@ test('the database enforces meal period invariants', function (array $attributes
     'end differs from start' => [['starts_at' => '16:00', 'ends_at' => '16:00']],
     'trimmed name' => [['name' => ' Tea ']],
     'non-empty name' => [['name' => '']],
+    'known meal type' => [['meal_type' => 'supper']],
 ]);
 
 test('meal period names are unique per property ignoring case', function () {

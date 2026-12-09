@@ -2945,6 +2945,7 @@ endsOn: App.Enums.InclusionEnd,
 export type MealPeriodData = {
 id: number,
 name: string,
+mealType: App.Enums.MealType,
 startsAt: string,
 endsAt: string,
 active: boolean,
@@ -5613,6 +5614,18 @@ room_charges: string,
 extra_charges: string,
 tax: string,
 receipts: string | null,
+arrivals: number,
+departures: number,
+day_use: number,
+no_shows: number | null,
+house_use: number,
+out_of_order: number,
+food_revenue: string,
+other_revenue: string,
+private_occupancy: string | null,
+dorm_occupancy: string | null,
+dorm_available: number,
+dorm_sold: number,
 };
 export type HouseStatusRow = {
 key: string,
@@ -5747,6 +5760,14 @@ children: number,
 tourism_tax: string,
 paid_elsewhere: string,
 };
+export type OccupancyRoomTypeRow = {
+key: string | number,
+room_type: string,
+available: number,
+sold: number,
+pax: number,
+occupancy: string | null,
+};
 export type OccupancyRow = {
 key: string,
 date: string,
@@ -5763,6 +5784,22 @@ arrivals: number,
 departures: number,
 noshows: number,
 guests: number,
+private_occupancy: string | null,
+dorm_occupancy: string | null,
+checkin_rooms: number,
+checkin_pax: number,
+checkout_rooms: number,
+checkout_pax: number,
+staying_rooms: number,
+staying_pax: number,
+pax: number,
+private_rooms: number,
+private_pax: number,
+dorm_beds: number,
+breakfast_pax: number,
+no_breakfast_pax: number,
+lunch_pax: number,
+dinner_pax: number,
 };
 export type OutstandingBalanceRow = {
 key: number,
@@ -5837,6 +5874,8 @@ defaultVisible: boolean,
 feature: string | null,
 money: boolean,
 transportMode: App.Enums.TransportMode | null,
+joinsSavedLayouts: boolean,
+splitsSellUnits: boolean,
 };
 export type ReportFilters = {
 from: string,
@@ -5876,9 +5915,11 @@ rowKeys: (number| string)[],
 subtotal: string | null,
 tone: App.Enums.Tone | null,
 printedByDefault: boolean,
+totals: App.Data.Reports.ReportTotals | null,
 };
 export type ReportTotals = {
 figures: Record<string, number | string | null>,
+label: string | null,
 };
 export type ReservationRow = {
 key: string | number,
@@ -7935,6 +7976,7 @@ export type MailActorType = 'system' | 'property' | 'partner' | 'admin' | 'guest
 export type MailStatus = 'sent' | 'delivered' | 'bounced' | 'complained' | 'failed' | 'suppressed';
 export type ManualFolioReason = 'paper_folio' | 'missed_charge' | 'missed_payment' | 'old_system' | 'fix_mistake' | 'other';
 export type ManualRowType = 'charge' | 'payment' | 'refund';
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'other';
 export type MediaDisk = 'local' | 'r2';
 export type MissedArrivalPolicy = 'mark_no_show' | 'keep_as_late_arrival';
 export type NavigationContext = 'front-desk' | 'products' | 'pos' | 'finance' | 'reports' | 'activity-log' | 'settings' | 'group-front-desk' | 'group-reports';
@@ -8035,7 +8077,7 @@ export type RemarkKind = 'housekeeping' | 'dietary' | 'package' | 'payment';
 export type ReportCategory = 'front-desk' | 'revenue' | 'finance' | 'kitchen' | 'audit';
 export type ReportDatePreset = 'today' | 'yesterday' | 'tomorrow' | 'next-7-days' | 'this-week' | 'last-week' | 'next-week' | 'this-month' | 'last-month' | 'this-year' | 'last-30-days' | 'next-3-months' | 'next-6-months' | 'next-12-months';
 export type ReportGroup = 'day' | 'month' | 'method' | 'staff' | 'room_type' | 'source' | 'rate_plan' | 'status' | 'sales_person' | 'market_segment' | 'company';
-export type ReportKey = 'arrivals' | 'departures' | 'in-house' | 'occupancy' | 'history-forecast' | 'on-the-books' | 'booking-changes' | 'revenue' | 'payments' | 'folio-ledger' | 'tax' | 'meal-counts' | 'night-audit-history' | 'outstanding-balance' | 'deposit-liability' | 'non-national-guests' | 'police-report' | 'housekeeping-tasks' | 'housekeeping-items' | 'housekeeping-log' | 'house-status' | 'agent-payments' | 'boat-manifest' | 'checked-out' | 'daily-revenue' | 'daily-charges' | 'guests' | 'ai-chats' | 'booking-performance' | 'facility-bookings' | 'transfer-manifest' | 'reservations';
+export type ReportKey = 'arrivals' | 'departures' | 'in-house' | 'occupancy' | 'history-forecast' | 'occupancy-by-room-type' | 'on-the-books' | 'booking-changes' | 'revenue' | 'payments' | 'folio-ledger' | 'tax' | 'meal-counts' | 'night-audit-history' | 'outstanding-balance' | 'deposit-liability' | 'non-national-guests' | 'police-report' | 'housekeeping-tasks' | 'housekeeping-items' | 'housekeeping-log' | 'house-status' | 'agent-payments' | 'boat-manifest' | 'checked-out' | 'daily-revenue' | 'daily-charges' | 'guests' | 'ai-chats' | 'booking-performance' | 'facility-bookings' | 'transfer-manifest' | 'reservations';
 export type ReservationGrouping = 'none' | 'property' | 'status' | 'source' | 'company' | 'market_segment' | 'sales_person' | 'arrival_date' | 'balance' | 'room_type' | 'room_group' | 'housekeeping_status' | 'meal_time';
 export type ReservationRoomBoxState = 'assigned' | 'unassigned' | 'auto_assign' | 'cancelled' | 'no_show';
 export type ReservationStatus = 'confirmed' | 'in_house' | 'completed' | 'cancelled';
@@ -8061,7 +8103,7 @@ export type StepState = 'locked' | 'not_started' | 'in_progress' | 'done' | 'nee
 export type SurchargeType = 'none' | 'fixed' | 'percent';
 export type SwatchColor = 'gray' | 'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'indigo' | 'violet' | 'pink';
 export type SystemTransactionCode = 'room_revenue' | 'no_show_revenue' | 'cancellation_revenue' | 'late_checkout_revenue' | 'early_departure_revenue' | 'day_use_revenue' | 'food_and_beverage_revenue' | 'laundry_revenue' | 'minibar_revenue' | 'fee_revenue' | 'damage_revenue' | 'sst_tax' | 'tourism_tax' | 'cash_payment' | 'card_payment' | 'bank_transfer_payment' | 'ewallet_payment' | 'ota_collected_payment' | 'direct_bill_payment' | 'security_deposit' | 'refund' | 'adjustment' | 'discount' | 'opening_balance' | 'old_system_payment' | 'online_payment' | 'folio_transfer';
-export type TabbedReport = 'guest-list' | 'daily-report' | 'housekeeping' | 'rooms-on-books';
+export type TabbedReport = 'guest-list' | 'daily-report' | 'housekeeping' | 'rooms-on-books' | 'occupancy';
 export type TaxRateType = 'percent' | 'flat';
 export type TaxWaiverReason = 'paid_elsewhere' | 'guest_receipt';
 export type TemporaryPasswordExportFormat = 'message' | 'csv' | 'xlsx' | 'pdf';
