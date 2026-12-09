@@ -1,16 +1,31 @@
 import { expect, test } from 'vite-plus/test';
 import { departureMeals } from './departure-meals';
 
-const mealPeriods = [
+const mealPeriods: App.Data.Meals.MealPeriodData[] = [
     {
         id: 1,
         name: 'Breakfast',
+        mealType: 'breakfast',
         startsAt: '07:00',
         endsAt: '10:00',
         active: true,
     },
-    { id: 2, name: 'Lunch', startsAt: '12:00', endsAt: '14:30', active: true },
-    { id: 3, name: 'Dinner', startsAt: '19:00', endsAt: '22:00', active: true },
+    {
+        id: 2,
+        name: 'Lunch',
+        mealType: 'lunch',
+        startsAt: '12:00',
+        endsAt: '14:30',
+        active: true,
+    },
+    {
+        id: 3,
+        name: 'Dinner',
+        mealType: 'dinner',
+        startsAt: '19:00',
+        endsAt: '22:00',
+        active: true,
+    },
 ];
 
 test('boat in counts the meals that end after the boat arrives', () => {

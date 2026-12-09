@@ -21,7 +21,7 @@ class SaveMealPeriods
      * Returns false, without writing, when the list does not match the property's current periods
      * or when two active periods overlap. A save that changes nothing is not logged.
      *
-     * @param  list<array{id: int|null, name: string, starts_at: string, ends_at: string, active: bool}>  $periods  Times are `HH:MM`.
+     * @param  list<array{id: int|null, name: string, meal_type: string, starts_at: string, ends_at: string, active: bool}>  $periods  Times are `HH:MM`.
      */
     public function __invoke(Property $property, User $actor, array $periods): bool
     {
@@ -40,7 +40,7 @@ class SaveMealPeriods
 
             $before = $existing->sortBy(['starts_at', 'id'])->map(fn (MealPeriod $period): array => $this->snapshot($period))->values()->all();
             $after = array_map(fn (array $row): array => [
-                'name' => $row['name'], 'starts_at' => $row['starts_at'], 'ends_at' => $row['ends_at'], 'active' => $row['active'],
+                'name' => $row['name'], 'meal_type' => $row['meal_type'], 'starts_at' => $row['starts_at'], 'ends_at' => $row['ends_at'], 'active' => $row['active'],
             ], $periods);
             usort($after, fn (array $a, array $b): int => $a['starts_at'] <=> $b['starts_at']);
 
@@ -56,7 +56,7 @@ class SaveMealPeriods
             }
 
             foreach ($periods as $row) {
-                $attributes = ['name' => $row['name'], 'starts_at' => $row['starts_at'], 'ends_at' => $row['ends_at'], 'active' => $row['active']];
+                $attributes = ['name' => $row['name'], 'meal_type' => $row['meal_type'], 'starts_at' => $row['starts_at'], 'ends_at' => $row['ends_at'], 'active' => $row['active']];
 
                 if ($row['id'] === null) {
                     $property->mealPeriods()->create($attributes);
@@ -76,11 +76,12 @@ class SaveMealPeriods
         });
     }
 
-    /** @return array{name: string, starts_at: string, ends_at: string, active: bool} */
+    /** @return array{name: string, meal_type: string, starts_at: string, ends_at: string, active: bool} */
     private function snapshot(MealPeriod $period): array
     {
         return [
             'name' => $period->name,
+            'meal_type' => $period->meal_type->value,
             'starts_at' => substr($period->starts_at, 0, 5),
             'ends_at' => substr($period->ends_at, 0, 5),
             'active' => $period->active,

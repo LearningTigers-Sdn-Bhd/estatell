@@ -160,6 +160,7 @@ export default function PropertySettings({
     maxAge = 17,
     mealPeriods = [],
     maxMealPeriods = 12,
+    mealTypes = [],
     partnerName = null,
     selectedThemePackage = 'estatell',
     themePackages = [],
@@ -181,6 +182,7 @@ export default function PropertySettings({
     maxAge?: number;
     mealPeriods?: App.Data.Meals.MealPeriodData[];
     maxMealPeriods?: number;
+    mealTypes?: EnumOption[];
     /** The property's partner, on the Support tab. The access switch only governs the partner. */
     partnerName?: string | null;
     /** The saved package and every package, on the Appearance tab. */
@@ -617,6 +619,7 @@ export default function PropertySettings({
                                 key={JSON.stringify(mealPeriods)}
                                 mealPeriods={mealPeriods}
                                 maxPeriods={maxMealPeriods}
+                                mealTypes={mealTypes}
                             />
                         )}
                         {tab === 'support' &&

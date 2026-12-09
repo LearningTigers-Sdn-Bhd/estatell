@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MealType;
 use Carbon\CarbonImmutable;
 use Database\Factories\MealPeriodFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,13 +17,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $property_id
  * @property string $name
+ * @property MealType $meal_type
  * @property string $starts_at Time of day, HH:MM:SS.
  * @property string $ends_at Time of day, HH:MM:SS.
  * @property bool $active
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['name', 'starts_at', 'ends_at', 'active'])]
+#[Fillable(['name', 'meal_type', 'starts_at', 'ends_at', 'active'])]
 class MealPeriod extends Model
 {
     /** @use HasFactory<MealPeriodFactory> */
@@ -32,6 +34,7 @@ class MealPeriod extends Model
     protected function casts(): array
     {
         return [
+            'meal_type' => MealType::class,
             'active' => 'boolean',
         ];
     }

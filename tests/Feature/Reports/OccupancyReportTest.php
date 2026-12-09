@@ -3,6 +3,7 @@
 require_once __DIR__.'/../Support/ReportSetup.php';
 
 use App\Enums\DefaultRoleEnum;
+use App\Enums\MealType;
 use App\Enums\SystemTransactionCode;
 use App\Models\DailyStatistic;
 use App\Models\Folio;
@@ -233,10 +234,11 @@ test('the guests of a date split into check-in and staying on, private and dorm,
     $roomOnly = RatePlan::factory()->for($property)->create();
     $withBreakfast = RatePlan::factory()->for($property)->create();
     $withDinner = RatePlan::factory()->for($property)->create();
-    RatePlanInclusion::factory()->create(['rate_plan_id' => $withBreakfast->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['name' => 'Sarapan', 'starts_at' => '07:00', 'ends_at' => '10:00'])->id]);
-    RatePlanInclusion::factory()->create(['rate_plan_id' => $withBreakfast->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['starts_at' => '10:30', 'ends_at' => '11:30'])->id]);
-    RatePlanInclusion::factory()->create(['rate_plan_id' => $withDinner->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['starts_at' => '19:00', 'ends_at' => '22:00'])->id]);
-    RatePlanInclusion::factory()->create(['rate_plan_id' => $withDinner->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['starts_at' => '12:00', 'ends_at' => '14:00'])->id]);
+    RatePlanInclusion::factory()->create(['rate_plan_id' => $withBreakfast->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['name' => 'Sarapan', 'meal_type' => MealType::Breakfast, 'starts_at' => '07:00', 'ends_at' => '10:00'])->id]);
+    RatePlanInclusion::factory()->create(['rate_plan_id' => $withBreakfast->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['meal_type' => MealType::Breakfast, 'starts_at' => '10:30', 'ends_at' => '11:30'])->id]);
+    RatePlanInclusion::factory()->create(['rate_plan_id' => $withDinner->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['meal_type' => MealType::Dinner, 'starts_at' => '19:00', 'ends_at' => '22:00'])->id]);
+    RatePlanInclusion::factory()->create(['rate_plan_id' => $withDinner->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['meal_type' => MealType::Lunch, 'starts_at' => '12:00', 'ends_at' => '14:00'])->id]);
+    RatePlanInclusion::factory()->create(['rate_plan_id' => $roomOnly->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['name' => 'Hi-tea', 'meal_type' => MealType::Other, 'starts_at' => '08:00', 'ends_at' => '09:00'])->id]);
     $reservation = Reservation::factory()->create(['property_id' => $property->id]);
     $units = ReservationUnit::factory()->for($reservation)->withNights();
 

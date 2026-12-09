@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Enums\MealType;
 use App\Enums\SellUnit;
 use App\Enums\StayType;
 use App\Enums\UnitStatus;
@@ -17,18 +18,14 @@ use stdClass;
  * CheckedOut), and the units that left on it. A room or a bed is one unit; pax is its adults and children.
  *
  * - Check-in is the first night of a unit, staying on is every later night, so the two add up to all the guests.
- * - A meal is a night on a rate plan that includes a meal period, sorted by its start time whatever its name:
- *   breakfast before 11:00, lunch from 11:00 to before 16:00, dinner from 16:00.
+ * - Breakfast, lunch and dinner are nights on a rate plan that includes a meal period of that `MealType`, as the
+ *   property set it in Settings › Meal periods.
  * - Check-out is a CheckedOut unit on its departure date; its guests do not sleep that night.
  *
  * Day use is not counted. See docs/22-reports/01-core-reports.md#daily-guest-figures.
  */
 class GuestNightCounts
 {
-    private const string LUNCH_STARTS_AT = '11:00';
-
-    private const string DINNER_STARTS_AT = '16:00';
-
     private const array NONE = [
         'checkin_rooms' => 0, 'checkin_pax' => 0, 'checkout_rooms' => 0, 'checkout_pax' => 0, 'staying_rooms' => 0, 'staying_pax' => 0,
         'pax' => 0, 'private_pax' => 0, 'breakfast_pax' => 0, 'lunch_pax' => 0, 'dinner_pax' => 0,
@@ -74,9 +71,9 @@ class GuestNightCounts
      */
     private function nights(Property $property, CarbonImmutable $from, CarbonImmutable $to): Collection
     {
-        $breakfastPlans = $this->mealPlans($property, null, self::LUNCH_STARTS_AT);
-        $lunchPlans = $this->mealPlans($property, self::LUNCH_STARTS_AT, self::DINNER_STARTS_AT);
-        $dinnerPlans = $this->mealPlans($property, self::DINNER_STARTS_AT, null);
+        $breakfastPlans = $this->mealPlans($property, MealType::Breakfast);
+        $lunchPlans = $this->mealPlans($property, MealType::Lunch);
+        $dinnerPlans = $this->mealPlans($property, MealType::Dinner);
 
         $pax = 'reservation_units.adults + reservation_units.children';
 
@@ -103,15 +100,14 @@ class GuestNightCounts
     }
 
     /**
-     * The rate plans that include a meal period starting in `[$from, $before)`; a null end is open.
+     * The rate plans that include a meal period of this type.
      */
-    private function mealPlans(Property $property, ?string $from, ?string $before): Builder
+    private function mealPlans(Property $property, MealType $type): Builder
     {
         return DB::table('rate_plan_inclusions')
             ->join('meal_periods', 'meal_periods.id', '=', 'rate_plan_inclusions.meal_period_id')
             ->where('meal_periods.property_id', $property->id)
-            ->when($from !== null, fn (Builder $query) => $query->where('meal_periods.starts_at', '>=', $from))
-            ->when($before !== null, fn (Builder $query) => $query->where('meal_periods.starts_at', '<', $before))
+            ->where('meal_periods.meal_type', $type->value)
             ->distinct()
             ->select('rate_plan_inclusions.rate_plan_id');
     }

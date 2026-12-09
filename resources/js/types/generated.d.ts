@@ -2945,6 +2945,7 @@ endsOn: App.Enums.InclusionEnd,
 export type MealPeriodData = {
 id: number,
 name: string,
+mealType: App.Enums.MealType,
 startsAt: string,
 endsAt: string,
 active: boolean,
@@ -7975,6 +7976,7 @@ export type MailActorType = 'system' | 'property' | 'partner' | 'admin' | 'guest
 export type MailStatus = 'sent' | 'delivered' | 'bounced' | 'complained' | 'failed' | 'suppressed';
 export type ManualFolioReason = 'paper_folio' | 'missed_charge' | 'missed_payment' | 'old_system' | 'fix_mistake' | 'other';
 export type ManualRowType = 'charge' | 'payment' | 'refund';
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'other';
 export type MediaDisk = 'local' | 'r2';
 export type MissedArrivalPolicy = 'mark_no_show' | 'keep_as_late_arrival';
 export type NavigationContext = 'front-desk' | 'products' | 'pos' | 'finance' | 'reports' | 'activity-log' | 'settings' | 'group-front-desk' | 'group-reports';
