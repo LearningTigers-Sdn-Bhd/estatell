@@ -256,6 +256,21 @@ test('a guide goes on the van run beside the driver, a new guide is added by nam
         ->and(Activity::query()->where('event', 'van_run.guide_set')->count())->toBe(3);
 });
 
+test('transfers that end on two van runs get the same guide on each run', function () {
+    $fixture = transferRunFixture();
+    [$first, $second] = $fixture['transfers'];
+    $guide = TransportCrewMember::factory()->for($fixture['property'])->create(['name' => 'Siti']);
+
+    $this->actingAs($fixture['owner'])->put(transferRunUrl($fixture), ['transfer_ids' => [$first->id, $second->id], 'transfer_vehicle_id' => $fixture['van']->id, 'transfer_driver_id' => $fixture['driver']->id, 'transfer_guide_id' => $guide->id])
+        ->assertSessionHasNoErrors();
+
+    $runs = collect([$first, $second])->map(fn (UnitTransportLeg $transfer) => $transfer->fresh()->transportRun);
+
+    expect($runs->pluck('id')->unique()->count())->toBe(2)
+        ->and($runs->map(fn ($run): array => $run->crew->pluck('name')->all())->all())->toBe([['Ali', 'Siti'], ['Ali', 'Siti']])
+        ->and(Activity::query()->where('event', 'van_run.guide_set')->count())->toBe(2);
+});
+
 test('a guide who is off or of another property is refused and nothing changes', function () {
     $fixture = transferRunFixture();
     $first = $fixture['transfers'][0];

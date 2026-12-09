@@ -15,6 +15,7 @@ use App\Actions\Transportation\SaveTransportCrewMember;
 use App\Actions\Transportation\SaveTransportVehicle;
 use App\Actions\Transportation\SetTransportLeg;
 use App\Data\Facilities\FacilityBookingInputData;
+use App\Data\Transfers\VanRunData;
 use App\Data\Transportation\TransportLegData;
 use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityBookingStatus;
@@ -505,9 +506,11 @@ class DemoDailyOperationsSeeder extends Seeder
                 $owner,
                 $property,
                 array_values($group->map(fn (UnitTransportLeg $transfer): int => $transfer->id)->all()),
-                $vehicles[$index % 2]->id,
-                $drivers[$index % max(1, $drivers->count() - 1)]->id,
-                $time,
+                new VanRunData(
+                    vehicleId: $vehicles[$index % 2]->id,
+                    driverId: $drivers[$index % max(1, $drivers->count() - 1)]->id,
+                    pickupTime: $time,
+                ),
             );
             $this->count($result->isRefused() ? "run refused ({$result->refusal})" : 'van runs');
         }

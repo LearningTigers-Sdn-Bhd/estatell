@@ -8,6 +8,7 @@ use App\Actions\Transfers\SetTransferNote;
 use App\Actions\Transfers\SetTransferTick;
 use App\Data\Transfers\TransferDriverData;
 use App\Data\Transfers\TransferVehicleData;
+use App\Data\Transfers\VanRunData;
 use App\Enums\PageOrientation;
 use App\Enums\PermissionEnum;
 use App\Enums\ReportKey;
@@ -105,17 +106,19 @@ class TransferRunSheetController extends Controller
             $request->user(),
             $property,
             array_values(array_map(intval(...), $validated['transfer_ids'])),
-            isset($validated['transfer_vehicle_id']) ? (int) $validated['transfer_vehicle_id'] : null,
-            isset($validated['transfer_driver_id']) ? (int) $validated['transfer_driver_id'] : null,
-            $validated['pickup_time'] ?? null,
-            $vehicleName,
-            $driverName,
-            $validated['transfer_vehicle_registration'] ?? null,
-            $validated['transfer_driver_phone'] ?? null,
-            filled($validated['transfer_vehicle_seats'] ?? null) ? (int) $validated['transfer_vehicle_seats'] : null,
-            isset($validated['transfer_guide_id']) ? (int) $validated['transfer_guide_id'] : null,
-            filled($validated['transfer_guide_name'] ?? null) ? trim($validated['transfer_guide_name']) : null,
-            $validated['transfer_guide_phone'] ?? null,
+            new VanRunData(
+                vehicleId: isset($validated['transfer_vehicle_id']) ? (int) $validated['transfer_vehicle_id'] : null,
+                driverId: isset($validated['transfer_driver_id']) ? (int) $validated['transfer_driver_id'] : null,
+                guideId: isset($validated['transfer_guide_id']) ? (int) $validated['transfer_guide_id'] : null,
+                pickupTime: $validated['pickup_time'] ?? null,
+                vehicleName: $vehicleName,
+                driverName: $driverName,
+                guideName: filled($validated['transfer_guide_name'] ?? null) ? trim($validated['transfer_guide_name']) : null,
+                vehicleRegistration: $validated['transfer_vehicle_registration'] ?? null,
+                vehicleSeats: filled($validated['transfer_vehicle_seats'] ?? null) ? (int) $validated['transfer_vehicle_seats'] : null,
+                driverPhone: $validated['transfer_driver_phone'] ?? null,
+                guidePhone: $validated['transfer_guide_phone'] ?? null,
+            ),
         );
 
         $removed = ! isset($validated['transfer_vehicle_id']) && ! isset($validated['transfer_driver_id']) && $vehicleName === null && $driverName === null;

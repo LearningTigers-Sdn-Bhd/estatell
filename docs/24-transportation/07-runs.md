@@ -84,25 +84,26 @@ A van run is a road run: the date, direction, pick-up time (`leaves_at`), vehicl
 
 Boat run Actions are in `app/Actions/Boats/`, van run Actions in `app/Actions/Transfers/`. Each locks what it changes, logs activity and returns a result for an expected refusal.
 
-| Action                | Does                                                                                                    | Logs                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `SaveSailing`         | Sets the boat, crew and time of a sailing. Stores the main sailing first when needed. Moves unit times. | `boat_sailing.saved`                                                     |
-| `AddSailingBoat`      | Adds another boat to a departure on a date                                                              | `boat_sailing.boat_added`                                                |
-| `RemoveSailing`       | Deletes an added boat or an extra trip with no guests                                                   | `boat_sailing.removed`                                                   |
-| `ResetDepartureDate`  | **Reset to timetable**: deletes the departure's stored sailings for the date                            | `boat_sailing.reset`                                                     |
-| `CancelDepartureDate` | Cancels a departure on a date, or undoes it                                                             | `boat_sailing.cancelled`, `.restored`                                    |
-| `AddExtraSailing`     | Adds an extra guest trip                                                                                | `boat_sailing.extra_added`                                               |
-| `SaveBoatJob`         | Adds or changes a boat job                                                                              | `boat_job.saved`                                                         |
-| `DeleteBoatJob`       | Deletes a job that is not done                                                                          | `boat_job.deleted`                                                       |
-| `SetBoatJobDone`      | Ticks or un-ticks a job                                                                                 | `boat_job.done`, `.undone`                                               |
-| `MoveBoatTrips`       | Moves boat legs to another sailing ([Move guests](#move-guests))                                        | `reservation.boat_trip_moved`                                            |
-| `SyncBoatTripsToStay` | Clears `transport_run_id` and resets the time when a boat leg's date moves                              | none (the stay change logs)                                              |
-| `AssignTransfer`      | Puts one road leg on a van, driver and pick-up time                                                     | `reservation.transfer_assigned`                                          |
-| `AssignTransferRun`   | Runs `AssignTransfer` on several road legs, all or nothing                                              | as `AssignTransfer`; a new time logs `reservation.transfer_time_changed` |
-| `SyncTransfersToStay` | Moves road legs to the run of their new date                                                            | none (the stay change logs)                                              |
-| `SaveVanJob`          | Adds or changes a van job                                                                               | `van_job.saved`                                                          |
-| `DeleteVanJob`        | Deletes a van job that is not done                                                                      | `van_job.deleted`                                                        |
-| `SetVanJobDone`       | Ticks or un-ticks a van job                                                                             | `van_job.done`, `.undone`                                                |
+| Action                 | Does                                                                                                    | Logs                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `SaveSailing`          | Sets the boat, crew and time of a sailing. Stores the main sailing first when needed. Moves unit times. | `boat_sailing.saved`                                                     |
+| `AddSailingBoat`       | Adds another boat to a departure on a date                                                              | `boat_sailing.boat_added`                                                |
+| `RemoveSailing`        | Deletes an added boat or an extra trip with no guests                                                   | `boat_sailing.removed`                                                   |
+| `ResetDepartureDate`   | **Reset to timetable**: deletes the departure's stored sailings for the date                            | `boat_sailing.reset`                                                     |
+| `CancelDepartureDate`  | Cancels a departure on a date, or undoes it                                                             | `boat_sailing.cancelled`, `.restored`                                    |
+| `AddExtraSailing`      | Adds an extra guest trip                                                                                | `boat_sailing.extra_added`                                               |
+| `SaveBoatJob`          | Adds or changes a boat job                                                                              | `boat_job.saved`                                                         |
+| `DeleteBoatJob`        | Deletes a job that is not done                                                                          | `boat_job.deleted`                                                       |
+| `SetBoatJobDone`       | Ticks or un-ticks a job                                                                                 | `boat_job.done`, `.undone`                                               |
+| `MoveBoatTrips`        | Moves boat legs to another sailing ([Move guests](#move-guests))                                        | `reservation.boat_trip_moved`                                            |
+| `SyncBoatTripsToStay`  | Clears `transport_run_id` and resets the time when a boat leg's date moves                              | none (the stay change logs)                                              |
+| `AssignTransfer`       | Puts one road leg on a van, driver and pick-up time                                                     | `reservation.transfer_assigned`                                          |
+| `AssignTransferRun`    | Runs `AssignTransfer` on several road legs, all or nothing                                              | as `AssignTransfer`; a new time logs `reservation.transfer_time_changed` |
+| `SetTransportRunGuide` | Makes one crew member the van run's guide (not in charge), or removes the guide                         | `van_run.guide_set`                                                      |
+| `SyncTransfersToStay`  | Moves road legs to the run of their new date                                                            | none (the stay change logs)                                              |
+| `SaveVanJob`           | Adds or changes a van job                                                                               | `van_job.saved`                                                          |
+| `DeleteVanJob`         | Deletes a van job that is not done                                                                      | `van_job.deleted`                                                        |
+| `SetVanJobDone`        | Ticks or un-ticks a van job                                                                             | `van_job.done`, `.undone`                                                |
 
 | Refusal              | When                                                                                          |
 | -------------------- | --------------------------------------------------------------------------------------------- |
