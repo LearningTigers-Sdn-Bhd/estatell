@@ -191,10 +191,15 @@ enum ReportKey: string
     }
 
     /**
-     * The longest date range, counting both ends. Null for a report of one date.
+     * The longest date range, counting both ends, for the grouping `$group` when the report takes one. Null for a report
+     * of one date. Occupancy by room type by day stops at 62 days, where the report charts switch to months.
      */
-    public function maxRangeDays(): ?int
+    public function maxRangeDays(?ReportGroup $group = null): ?int
     {
+        if ($this === self::OccupancyByRoomType && $group === ReportGroup::Day) {
+            return 62;
+        }
+
         return match ($this) {
             self::Arrivals, self::Departures, self::FolioLedger, self::MealCounts, self::NonNationalGuests, self::PoliceReport, self::CheckedOut, self::DailyCharges, self::HousekeepingLog, self::FacilityBookings => 31,
             self::InHouse, self::OutstandingBalance, self::DepositLiability, self::HousekeepingTasks, self::HousekeepingItems, self::HouseStatus, self::AgentPayments, self::BoatManifest, self::Guests, self::AiChats, self::TransferManifest => null,
@@ -213,8 +218,24 @@ enum ReportKey: string
             self::Revenue, self::Tax, self::DailyRevenue => [ReportGroup::Day, ReportGroup::Month],
             self::Payments => [ReportGroup::Method, ReportGroup::Staff],
             self::BookingPerformance => [ReportGroup::RoomType, ReportGroup::Source, ReportGroup::RatePlan, ReportGroup::SalesPerson, ReportGroup::MarketSegment, ReportGroup::Company, ReportGroup::Status, ReportGroup::Day],
+            self::OccupancyByRoomType => [ReportGroup::RoomType, ReportGroup::Day, ReportGroup::Month],
             default => [],
         };
+    }
+
+    /**
+     * The options of the group picker. A group whose longest range is shorter than the range of `$filters` is shown but
+     * not pickable.
+     *
+     * @return list<array{value: string, label: string, disabled: bool}>
+     */
+    public function groupOptions(ReportFilters $filters): array
+    {
+        return array_map(fn (ReportGroup $group): array => [
+            'value' => $group->value,
+            'label' => $group->label(),
+            'disabled' => ($this->maxRangeDays($group) ?? PHP_INT_MAX) < $filters->days(),
+        ], $this->groups());
     }
 
     /**

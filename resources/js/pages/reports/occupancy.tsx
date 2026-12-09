@@ -37,6 +37,8 @@ type SharedProps = {
     currency: App.Data.Property.CurrencyData | null;
     note: string | null;
     sections: App.Data.Reports.ReportSection[] | null;
+    group: App.Enums.ReportGroup | null;
+    groupOptions: EnumOption[];
 };
 
 type DailyProps = SharedProps & {
@@ -47,7 +49,7 @@ type DailyProps = SharedProps & {
 
 type RoomTypeProps = SharedProps & {
     tab: 'by-room-type';
-    rows: Illuminate.LengthAwarePaginator<number, RoomTypeRow>;
+    rows: Illuminate.LengthAwarePaginator<number | string, RoomTypeRow>;
     chart: null;
 };
 
@@ -158,7 +160,7 @@ function RoomTypeScreen({ tab, chart: _chart, ...props }: RoomTypeProps) {
             layoutLabel="Occupancy › By room type"
             report="occupancy-by-room-type"
             title="By room type"
-            description="The nights on sale and sold of each room type over the dates. A dorm counts each bed."
+            description="The nights on sale and sold of each room type, over the dates or for each day or month. A dorm counts each bed. By day takes at most 62 days."
             emptyIcon={BedDouble}
             emptyTitle="No figures for these dates"
             emptyDescription="Figures start on the first closed business date. Pick another range."

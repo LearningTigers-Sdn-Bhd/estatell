@@ -148,3 +148,58 @@ test('the exports have the section totals and the grand total', function () {
     expect(array_column($rows, 0))->toBe(['Room type', 'Chalet', 'Total', '', 'Mixed dorm', 'Total', 'Grand total'])
         ->and(array_column($rows, 2))->toBe(['Sold nights', '1', '1', '', '1', '1', '2']);
 });
+
+test('by day has private rooms and shared dorms for each date, each with its total, and the open date is live', function () {
+    [$user, $property] = reportSetup();
+    ['chalet' => $chalet, 'dorm' => $dorm] = roomTypeOccupancySetup($property);
+    savedRoomTypeDay($property, '2026-10-09', [$chalet->id => [2, 1], $dorm->id => [4, 2]]);
+
+    $this->actingAs($user)->get(roomTypeOccupancyUrl($property, '2026-10-09', '2026-10-10').'&group=day')->assertInertia(fn (Assert $page) => $page
+        ->where('group', 'day')
+        ->where('groupOptions', [
+            ['value' => 'room_type', 'label' => 'Room type', 'disabled' => false],
+            ['value' => 'day', 'label' => 'Day', 'disabled' => false],
+            ['value' => 'month', 'label' => 'Month', 'disabled' => false],
+        ])
+        ->where('maxRangeDays', 62)
+        ->where('rows.data.0', ['key' => "2026-10-09:{$chalet->id}", 'room_type' => 'Chalet', 'available' => 2, 'sold' => 1, 'pax' => 0, 'occupancy' => '50.00'])
+        ->where('rows.data.1.key', "2026-10-09:{$dorm->id}")
+        ->where('rows.data.2', ['key' => "2026-10-10:{$chalet->id}", 'room_type' => 'Chalet', 'available' => 2, 'sold' => 0, 'pax' => 0, 'occupancy' => '0.00'])
+        ->where('sections.0.title', '09 Oct 2026 · Private rooms')
+        ->where('sections.0.totals.figures.sold', 1)
+        ->where('sections.1.title', '09 Oct 2026 · Shared dorms')
+        ->where('sections.1.totals.figures.occupancy', '50.00')
+        ->where('sections.2.title', '10 Oct 2026 (live) · Private rooms')
+        ->where('totals.label', 'Grand total')
+        ->where('totals.figures.sold', 3));
+});
+
+test('by month adds up the days of each month', function () {
+    [$user, $property] = reportSetup();
+    $chalet = RoomType::factory()->for($property)->create(['name' => 'Chalet']);
+    savedRoomTypeDay($property, '2026-09-30', [$chalet->id => [2, 2]]);
+    savedRoomTypeDay($property, '2026-10-01', [$chalet->id => [2, 1]]);
+    savedRoomTypeDay($property, '2026-10-02', [$chalet->id => [2, 0]]);
+
+    $this->actingAs($user)->get(roomTypeOccupancyUrl($property, '2026-09-30', '2026-10-02').'&group=month')->assertInertia(fn (Assert $page) => $page
+        ->where('rows.data', [
+            ['key' => "2026-09:{$chalet->id}", 'room_type' => 'Chalet', 'available' => 2, 'sold' => 2, 'pax' => 0, 'occupancy' => '100.00'],
+            ['key' => "2026-10:{$chalet->id}", 'room_type' => 'Chalet', 'available' => 4, 'sold' => 1, 'pax' => 0, 'occupancy' => '25.00'],
+        ])
+        ->where('sections.0.title', 'Sep 2026')
+        ->where('sections.1.title', 'Oct 2026')
+        ->where('sections.1.totals.figures.available', 4)
+        ->where('totals.label', 'Grand total')
+        ->where('totals.figures.occupancy', '50.00'));
+});
+
+test('by day takes at most 62 days, and a longer range shows Day but does not let it be picked', function () {
+    [$user, $property] = reportSetup();
+
+    $this->actingAs($user)->get(roomTypeOccupancyUrl($property, '2026-08-01', '2026-10-01').'&group=day')->assertOk();
+    $this->get(roomTypeOccupancyUrl($property, '2026-08-01', '2026-10-02').'&group=day')->assertSessionHasErrors(['to' => 'Pick at most 62 days.']);
+    $this->get(roomTypeOccupancyUrl($property, '2026-08-01', '2026-10-02'))->assertInertia(fn (Assert $page) => $page
+        ->where('group', 'room_type')
+        ->where('maxRangeDays', 366)
+        ->where('groupOptions.1.disabled', true));
+});

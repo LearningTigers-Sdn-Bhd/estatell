@@ -77,7 +77,7 @@ type Props<TRow extends { key: number | string }> = {
     /** The total row of the report, when it has one. It shows under the table in the visible columns. */
     totals?: App.Data.Reports.ReportTotals | null;
     totalCells?: ReportTotalCells;
-    /** The grouping of a report that takes one, with its options for the Day / Month toggle. */
+    /** The grouping of a report that takes one, with its options for the Day / Month toggle. A disabled option does not fit the range. */
     group?: App.Enums.ReportGroup | null;
     groupOptions?: EnumOption[];
     /** The transaction code of a report that filters by one (`''` or null for every code), with its options. */
@@ -620,6 +620,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
                                 <ToggleGroupItem
                                     key={option.value}
                                     value={option.value}
+                                    disabled={option.disabled}
                                 >
                                     {option.label}
                                 </ToggleGroupItem>

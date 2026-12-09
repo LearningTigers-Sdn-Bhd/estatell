@@ -8,14 +8,16 @@ use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\Hidden as HiddenFromTypeScript;
 
 /**
- * One row of Occupancy › By room type: one room type over the dates. The property names are the column keys of
- * `ReportKey::OccupancyByRoomType`. `key` is the room type id. `available` and `sold` are room nights or bed nights, `pax`
- * guest nights. `occupancy` is null when nothing was on sale. `sell_unit` picks the section and is not sent to the page.
+ * One row of Occupancy › By room type: one room type over the dates, or over one day or month of a grouped report. The
+ * property names are the column keys of `ReportKey::OccupancyByRoomType`. `key` is the room type id, or `{period}:{room
+ * type id}` when grouped. `available` and `sold` are room nights or bed nights, `pax` guest nights. `occupancy` is null
+ * when nothing was on sale. `sell_unit`, `period` (`Y-m-d` or `Y-m`, null over the whole range) and `live` (the open
+ * date) pick the section and are not sent to the page.
  */
 class OccupancyRoomTypeRow extends Data implements ReportRow
 {
     public function __construct(
-        public int $key,
+        public int|string $key,
         public string $room_type,
         public int $available,
         public int $sold,
@@ -23,6 +25,10 @@ class OccupancyRoomTypeRow extends Data implements ReportRow
         public ?string $occupancy,
         #[Hidden, HiddenFromTypeScript]
         public SellUnit $sell_unit = SellUnit::Room,
+        #[Hidden, HiddenFromTypeScript]
+        public ?string $period = null,
+        #[Hidden, HiddenFromTypeScript]
+        public bool $live = false,
     ) {}
 
     /**

@@ -106,7 +106,7 @@ class ReportFiltersRequest extends FormRequest
 
             $filters = $this->filters();
             $days = Date::parse($filters->from)->diffInDays(Date::parse($filters->to), false);
-            $longest = $this->reportKey()->maxRangeDays();
+            $longest = $this->reportKey()->maxRangeDays($filters->group);
 
             if ($days < 0) {
                 $validator->errors()->add('to', __('The end date must be on or after the start date.'));

@@ -185,6 +185,8 @@ Client request, 2026-12-09. The Occupancy page has two tabs (`TabbedReport::Occu
 - One row for each room type, added up over the dates: Available nights, Sold nights, Guest nights, Occupancy %. A dorm counts each bed. A type with no figures is left out.
 - Two sections, **Private rooms** and **Shared dorms**, each with its total, then the **Grand total**. A property with one kind has one Total. The rows keep the room type order, unpaged, and the headers do not sort. The PDF is portrait.
 - It covers the same dates as Daily: closed dates with a night audit snapshot, and the open date live.
+- **Group** (decided 2026-12-09). A toggle in the toolbar sets `group`: **Room type** (the default, the rows above), **Day** or **Month** (`ReportKey::groups()`). By day or month, each period has its own sections, titled with the period: "08 Dec 2026 · Private rooms", then "· Shared dorms" (just the period for a property with one kind). Each section has its total; there is no combined total for a date, which Daily already shows. The open date reads "(live)". The **Grand total** comes last. The row key is `{period}:{room_type_id}` (`Y-m-d` or `Y-m`).
+- **By day takes at most 62 days** (decided 2026-12-09), where the report charts switch to months. `ReportKey::maxRangeDays(group)` gives 62 for Day, so the date picker stops there and `ReportFiltersRequest` refuses a longer range. With a longer range the Day option shows but cannot be picked (`ReportKey::groupOptions()`).
 - A closed date reads `daily_room_type_statistics`. A date closed before that table is an **estimate**: the active rooms the type has today, less the room blocks of the date (`BlockedUnitCounts::byRoomType()`), and the rooms slept in. A note under the title and in the PDF names the last estimated date. The spreadsheet has no note.
 - Guest nights come from the bookings, as on Daily. A night counts for the type of the room slept in (`RoomTypeNightCounts`).
 - Not in group mode.
@@ -278,6 +280,7 @@ A report may implement an optional `totals()` that returns one row of sums for i
 Some reports take one extra filter in the URL, validated by `ReportFilters` for that report only and kept in exports:
 
 - Revenue and Tax: `group` (`day` or `month`), a toggle in the toolbar.
+- Occupancy › By room type: `group` (`room_type`, `day` or `month`, default `room_type`), a toggle in the toolbar. Day takes at most 62 days.
 - Folio ledger: `code`, the transaction code string (`?code=ROOM`), a Select in the toolbar, checked against the codes of the property. **Revenue drill-down**: the Revenue Amount cell opens the Folio ledger for that date (or month) and code.
 - Payments: `group` (`method` or `staff`, default `method`) picks the summary under the table; `staff`, a user id of the property (`?staff=12`), a Select in the toolbar; `refunds=1` shows refunds only, a checkbox in the toolbar. `staff` and `refunds` change the rows, the totals and both summaries.
 - Police report: `foreign=1` lists foreign guests only, a checkbox in the toolbar.

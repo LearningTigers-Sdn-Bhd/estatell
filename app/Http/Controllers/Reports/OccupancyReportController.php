@@ -25,7 +25,8 @@ class OccupancyReportController extends Controller
     /**
      * The Occupancy page, with the open tab (`?tab`, Daily when missing or wrong) as its own report over `?from` to `?to`.
      * Daily has one row for each business date, sorted and paged on the server, and the chart. By room type has one row
-     * for each room type, unpaged, in sections. Only the open tab's rows are sent.
+     * for each room type, unpaged, in sections, over the whole range or for each day or month (`?group`). Only the open
+     * tab's rows are sent.
      */
     public function __invoke(ReportFiltersRequest $request, Property $property, ReportPage $reportPage, ReportLayoutResolver $layoutResolver, RoomStatsChart $roomStatsChart): Response
     {
@@ -63,7 +64,9 @@ class OccupancyReportController extends Controller
             'canEditLayout' => $request->user()->can(PermissionEnum::SettingsManage->value),
             'from' => $filters->from,
             'to' => $filters->to,
-            'maxRangeDays' => $key->maxRangeDays(),
+            'maxRangeDays' => $key->maxRangeDays($filters->group),
+            'group' => $filters->group,
+            'groupOptions' => $key->groupOptions($filters),
             'currency' => CurrencyData::forProperty($property),
         ]);
     }

@@ -5760,7 +5760,7 @@ tourism_tax: string,
 paid_elsewhere: string,
 };
 export type OccupancyRoomTypeRow = {
-key: number,
+key: string | number,
 room_type: string,
 available: number,
 sold: number,

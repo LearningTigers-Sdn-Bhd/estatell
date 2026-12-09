@@ -43,7 +43,7 @@ class GroupPropertyReportController extends Controller
                 'icon' => $option->icon(),
             ], GroupPropertyReportRequest::inCategory($key->category())),
             'oneDate' => $key->maxRangeDays() === null,
-            'maxRangeDays' => $key->maxRangeDays(),
+            'maxRangeDays' => $key->maxRangeDays($filters->group),
             'groups' => array_map(fn ($group): array => ['value' => $group->value, 'label' => $group->label()], $key->groups()),
             'filters' => ['from' => $filters->from, 'to' => $filters->to, 'group' => $filters->group?->value, 'property' => $this->pickedProperty($request)?->code],
             'properties' => array_values($this->groupProperties($request)->map(fn (Property $property): PropertySummaryData => PropertySummaryData::fromModel($property))->all()),
