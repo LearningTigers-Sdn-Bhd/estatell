@@ -43,7 +43,7 @@ Guest mail is never sent through the app team, not even when the guest team is p
 
 With `SES_TENANTS=true`, MillionSend gives each team its own SES tenant. Suspending a team disables only its tenant; other teams keep sending. It is off by default when self-hosted (`SES_TENANTS` defaults to `IS_CLOUD`). Turning it on needs the tenant actions in the `millionsend-ses` IAM policy first. Shared with every team even then: the SES account's bounce suppression list (fine: a dead address is dead for everyone), the daily quota and the send rate. See [MillionSend self-hosting](https://docs.millionsend.com/self-hosting#ses-tenants-per-team-reputation).
 
-To verify: whether `SES_TENANTS=true` is set on our instance.
+To verify: whether `SES_TENANTS=true` is set on our instance. It blocks nothing: the guest team, the address check and the auto-pause are built either way, and only this section changes once it is confirmed.
 
 ## Address check
 

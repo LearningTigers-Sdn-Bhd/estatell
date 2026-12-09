@@ -20,4 +20,5 @@ Step 7 lands in the same PR as step 6, so automatic emails never run without the
 
 - The MillionSend team **Estatell Guests** exists, with `guests.estatell.com` verified and a webhook to `/webhooks/millionsend`.
 - Its key and secret are set in Coolify.
-- To verify: `SES_TENANTS=true` on our instance.
+
+`SES_TENANTS` does not block any step. The build goes ahead without it; when its setting is confirmed, adjust [SES tenants](08-deliverability.md#ses-tenants) and nothing else.

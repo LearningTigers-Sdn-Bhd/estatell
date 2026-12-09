@@ -78,4 +78,4 @@ The module reads other modules through their Actions, Services and events. It ne
 
 ## To verify
 
-- Whether `SES_TENANTS=true` is set on our MillionSend instance. See [Deliverability](08-deliverability.md#ses-tenants).
+- Whether `SES_TENANTS=true` is set on our MillionSend instance. Not a blocker. See [Deliverability](08-deliverability.md#ses-tenants).
