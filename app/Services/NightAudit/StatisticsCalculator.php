@@ -11,6 +11,7 @@ use App\Models\RoomType;
 use App\Models\UnitNight;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Reports\DailyRevenueQuery;
+use App\Services\Reports\RoomTypeNightCounts;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Brick\Money\Money;
@@ -42,6 +43,7 @@ class StatisticsCalculator
     public function __construct(
         private AvailabilityService $availability,
         private DailyRevenueQuery $revenue,
+        private RoomTypeNightCounts $roomTypeNights,
     ) {}
 
     public function forDate(Property $property, CarbonImmutable $date): StatisticsFigures
@@ -76,6 +78,24 @@ class StatisticsCalculator
             $this->dayUseSold($property, $date),
             $this->revenue->dayUseRevenue($property, $date),
         );
+    }
+
+    /**
+     * The rooms or beds on sale and sold on the night, for each room type of the property. They add up to the rooms and
+     * beds of `forDate()`.
+     *
+     * @return array<int, array{available: int, sold: int}> By room type id.
+     */
+    public function roomTypesForDate(Property $property, CarbonImmutable $date): array
+    {
+        $nights = $this->roomTypeNights->between($property, $date, $date)[$date->toDateString()] ?? [];
+        $figures = [];
+
+        foreach ($this->availability->nightsForRoomTypes(RoomType::query()->where('property_id', $property->id)->get(), $date, $date->addDay()) as $roomTypeId => [$night]) {
+            $figures[$roomTypeId] = ['available' => max(0, $night->total - $night->blocked), 'sold' => $nights[$roomTypeId]['sold'] ?? 0];
+        }
+
+        return $figures;
     }
 
     /**

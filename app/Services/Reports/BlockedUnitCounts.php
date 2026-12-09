@@ -28,6 +28,40 @@ class BlockedUnitCounts
      */
     public function between(Property $property, CarbonImmutable $from, CarbonImmutable $to, bool $closed): array
     {
+        $counts = [];
+
+        foreach ($this->blockedUnits($property, $from, $to, $closed) as [$date, $block]) {
+            $counts[$date] ??= ['house_use' => 0, 'out_of_order' => 0];
+            $counts[$date][$block->reason === RoomBlockReason::OwnerUse ? 'house_use' : 'out_of_order']++;
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Every blocked unit, whatever the reason, by room type.
+     *
+     * @param  bool  $closed  Whether the dates are closed, so blocks that have ended since count too.
+     * @return array<string, array<int, int>> By `Y-m-d`, then room type id; only those with a block.
+     */
+    public function byRoomType(Property $property, CarbonImmutable $from, CarbonImmutable $to, bool $closed): array
+    {
+        $counts = [];
+
+        foreach ($this->blockedUnits($property, $from, $to, $closed) as [$date, $block]) {
+            $counts[$date][$block->room->room_type_id] = ($counts[$date][$block->room->room_type_id] ?? 0) + 1;
+        }
+
+        return $counts;
+    }
+
+    /**
+     * One entry for each blocked unit and night, with the first block that takes it.
+     *
+     * @return list<array{string, RoomBlock}>
+     */
+    private function blockedUnits(Property $property, CarbonImmutable $from, CarbonImmutable $to, bool $closed): array
+    {
         $blocks = RoomBlock::query()
             ->where('property_id', $property->id)
             ->when(! $closed, fn ($blocks) => $blocks->open())
@@ -38,10 +72,9 @@ class BlockedUnitCounts
             ->get();
         $timeZone = $this->today->now($property)->getTimezone();
         $counted = [];
-        $counts = [];
+        $blocked = [];
 
         foreach ($blocks as $block) {
-            $bucket = $block->reason === RoomBlockReason::OwnerUse ? 'house_use' : 'out_of_order';
             $units = $this->units($block);
             $first = max($block->starts_on->toDateString(), $from->toDateString());
             $last = min($block->ends_on->toDateString(), $to->toDateString());
@@ -59,13 +92,12 @@ class BlockedUnitCounts
                     }
 
                     $counted[$date][$unit] = true;
-                    $counts[$date] ??= ['house_use' => 0, 'out_of_order' => 0];
-                    $counts[$date][$bucket]++;
+                    $blocked[] = [$date, $block];
                 }
             }
         }
 
-        return $counts;
+        return $blocked;
     }
 
     /**

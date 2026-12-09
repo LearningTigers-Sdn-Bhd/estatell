@@ -178,6 +178,17 @@ Client request, 2026-12-09. Occupancy shows who slept at the property on each da
 - Day use is not counted. The hidden Arrivals and Departures count the front desk events of the date, day use too, so they can differ from Check-in and Check-out rooms.
 - The guest figures are read from the bookings, not from the snapshot. A later change to the guests of a past stay, or to the meals of its rate plan, changes them. A guest who arrived a day late counts from the booked arrival date, so check-in and staying on rooms can then differ from Rooms sold.
 
+### Occupancy by room type
+
+Client request, 2026-12-09. The Occupancy page has two tabs (`TabbedReport::Occupancy`, `?tab`): **Daily** (`ReportKey::Occupancy`, with the chart) and **By room type** (`ReportKey::OccupancyByRoomType`, `OccupancyByRoomTypeReport`). Each has its own layout and exports.
+
+- One row for each room type, added up over the dates: Available nights, Sold nights, Guest nights, Occupancy %. A dorm counts each bed. A type with no figures is left out.
+- Two sections, **Private rooms** and **Shared dorms**, each with its total, then the **Grand total**. A property with one kind has one Total. The rows keep the room type order, unpaged, and the headers do not sort. The PDF is portrait.
+- It covers the same dates as Daily: closed dates with a night audit snapshot, and the open date live.
+- A closed date reads `daily_room_type_statistics`. A date closed before that table is an **estimate**: the active rooms the type has today, less the room blocks of the date (`BlockedUnitCounts::byRoomType()`), and the rooms slept in. A note under the title and in the PDF names the last estimated date. The spreadsheet has no note.
+- Guest nights come from the bookings, as on Daily. A night counts for the type of the room slept in (`RoomTypeNightCounts`).
+- Not in group mode.
+
 ### Built: Payments, Folio ledger and Tax
 
 - **Payments** (`date` is the default sort, 366 days, Portrait, Finance). Columns: `date`, `receipt`, `payer` ("Reservation / company"), `method`, `status`, `staff`, `amount`, `reference` (hidden by default). One row for each folio payment or refund (`payments`) and each city ledger payment (`ar_payments`). Row key: `p:{id}` or `ar:{id}`. The date is the business date: the posting date of the payment's folio line, or `received_on` for a city ledger payment (`received_at` is the clock and is not used). The payer is the reservation number, or the company name for a city ledger payment. A refund has a negative amount (`payments.amount` is always positive; `refund_of_id` marks the refund) and no receipt number.

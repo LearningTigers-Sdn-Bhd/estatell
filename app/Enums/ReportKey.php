@@ -39,6 +39,7 @@ use App\Services\Reports\InHouseReport;
 use App\Services\Reports\MealCountsReport;
 use App\Services\Reports\NightAuditHistoryReport;
 use App\Services\Reports\NonNationalGuestsReport;
+use App\Services\Reports\OccupancyByRoomTypeReport;
 use App\Services\Reports\OccupancyReport;
 use App\Services\Reports\OutstandingBalanceReport;
 use App\Services\Reports\PaymentsReport;
@@ -63,6 +64,7 @@ enum ReportKey: string
     case InHouse = 'in-house';
     case Occupancy = 'occupancy';
     case HistoryForecast = 'history-forecast';
+    case OccupancyByRoomType = 'occupancy-by-room-type';
     case OnTheBooks = 'on-the-books';
     case BookingChanges = 'booking-changes';
     case Revenue = 'revenue';
@@ -101,6 +103,7 @@ enum ReportKey: string
             self::Departures => __('Departures'),
             self::InHouse => __('In-house'),
             self::Occupancy => __('Occupancy'),
+            self::OccupancyByRoomType => __('Occupancy by room type'),
             self::Revenue => __('Revenue'),
             self::Payments => __('Payments'),
             self::FolioLedger => __('Folio ledger'),
@@ -136,7 +139,7 @@ enum ReportKey: string
     {
         return match ($this) {
             self::Arrivals, self::Departures, self::InHouse, self::PoliceReport, self::HousekeepingTasks, self::HousekeepingItems, self::HousekeepingLog, self::HouseStatus, self::BoatManifest, self::CheckedOut, self::Guests, self::AiChats, self::FacilityBookings, self::TransferManifest, self::Reservations => ReportCategory::FrontDesk,
-            self::Occupancy, self::Revenue, self::Tax, self::NonNationalGuests, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges => ReportCategory::Revenue,
+            self::Occupancy, self::OccupancyByRoomType, self::Revenue, self::Tax, self::NonNationalGuests, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges => ReportCategory::Revenue,
             self::Payments, self::FolioLedger, self::OutstandingBalance, self::DepositLiability, self::AgentPayments => ReportCategory::Finance,
             self::MealCounts => ReportCategory::Kitchen,
             self::NightAuditHistory => ReportCategory::Audit,
@@ -146,7 +149,7 @@ enum ReportKey: string
     public function defaultOrientation(): PageOrientation
     {
         return match ($this) {
-            self::Arrivals, self::Departures, self::InHouse, self::Revenue, self::MealCounts, self::HousekeepingItems, self::HousekeepingLog, self::CheckedOut, self::Guests, self::AiChats, self::Reservations => PageOrientation::Portrait,
+            self::Arrivals, self::Departures, self::InHouse, self::OccupancyByRoomType, self::Revenue, self::MealCounts, self::HousekeepingItems, self::HousekeepingLog, self::CheckedOut, self::Guests, self::AiChats, self::Reservations => PageOrientation::Portrait,
             self::Occupancy, self::FolioLedger, self::Tax, self::NightAuditHistory, self::OutstandingBalance, self::DepositLiability, self::NonNationalGuests, self::PoliceReport, self::HousekeepingTasks, self::HouseStatus, self::BoatManifest, self::Payments, self::AgentPayments, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::FacilityBookings, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::TransferManifest => PageOrientation::Landscape,
         };
     }
@@ -181,6 +184,7 @@ enum ReportKey: string
             self::AiChats => '-last_message',
             self::BookingPerformance => $group === ReportGroup::Day ? 'group' : '-revenue',
             self::OnTheBooks => 'date',
+            self::OccupancyByRoomType => 'room_type',
             self::BookingChanges => 'changed_at',
             self::Reservations => 'stay',
         };
@@ -194,7 +198,7 @@ enum ReportKey: string
         return match ($this) {
             self::Arrivals, self::Departures, self::FolioLedger, self::MealCounts, self::NonNationalGuests, self::PoliceReport, self::CheckedOut, self::DailyCharges, self::HousekeepingLog, self::FacilityBookings => 31,
             self::InHouse, self::OutstandingBalance, self::DepositLiability, self::HousekeepingTasks, self::HousekeepingItems, self::HouseStatus, self::AgentPayments, self::BoatManifest, self::Guests, self::AiChats, self::TransferManifest => null,
-            self::Occupancy, self::Revenue, self::Payments, self::Tax, self::NightAuditHistory, self::DailyRevenue, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::Reservations => 366,
+            self::Occupancy, self::OccupancyByRoomType, self::Revenue, self::Payments, self::Tax, self::NightAuditHistory, self::DailyRevenue, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::Reservations => 366,
         };
     }
 
@@ -326,7 +330,7 @@ enum ReportKey: string
      */
     public function hasFixedOrder(): bool
     {
-        return in_array($this, [self::BoatManifest, self::HouseStatus, self::FacilityBookings, self::TransferManifest, self::Reservations, self::HistoryForecast], true);
+        return in_array($this, [self::BoatManifest, self::HouseStatus, self::FacilityBookings, self::TransferManifest, self::Reservations, self::HistoryForecast, self::OccupancyByRoomType], true);
     }
 
     /**
@@ -335,7 +339,7 @@ enum ReportKey: string
      */
     public function joinsSections(): bool
     {
-        return $this === self::HistoryForecast;
+        return in_array($this, [self::HistoryForecast, self::OccupancyByRoomType], true);
     }
 
     /**
@@ -652,6 +656,13 @@ enum ReportKey: string
                 new ReportColumn('paid', __('Paid'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('billed', __('Billed to company'), ColumnAlign::Right, false, money: true),
                 new ReportColumn('balance', __('Balance'), ColumnAlign::Right, true, money: true),
+            ],
+            self::OccupancyByRoomType => [
+                new ReportColumn('room_type', __('Room type'), ColumnAlign::Left, true),
+                new ReportColumn('available', __('Available nights'), ColumnAlign::Right, true),
+                new ReportColumn('sold', __('Sold nights'), ColumnAlign::Right, true),
+                new ReportColumn('pax', __('Guest nights'), ColumnAlign::Right, true),
+                new ReportColumn('occupancy', __('Occupancy %'), ColumnAlign::Right, true),
             ],
             self::Occupancy => [
                 new ReportColumn('date', __('Date'), ColumnAlign::Left, true),
@@ -979,7 +990,7 @@ enum ReportKey: string
 
     /**
      * Whether the report is listed in the Reports sidebar. Housekeeping tasks is the board's print sheet, opened from
-     * the Housekeeping page, and has no page of its own. The tabs of a `TabbedReport` (Guest list, Daily report and
+     * the Housekeeping page, and has no page of its own. The tabs of a `TabbedReport` (Guest list, Daily report, Occupancy and
      * Housekeeping) are reached through that page,
      * except Payments, which keeps its own entry. House status sits in the Front desk sidebar. Boat manifest is the export key of the Boat Trips board and has no page.
      * Guests holds the column layout of the guest list and is not a report, and AiChats that of Chat handovers.
@@ -1000,7 +1011,7 @@ enum ReportKey: string
 
     public function listedInReportsMenu(): bool
     {
-        return ! in_array($this, [self::HousekeepingTasks, self::Arrivals, self::Departures, self::InHouse, self::CheckedOut, self::DailyRevenue, self::DailyCharges, self::HousekeepingItems, self::HousekeepingLog, self::HouseStatus, self::BoatManifest, self::Guests, self::AiChats, self::OnTheBooks, self::BookingChanges, self::TransferManifest, self::Reservations], true);
+        return ! in_array($this, [self::HousekeepingTasks, self::Occupancy, self::OccupancyByRoomType, self::Arrivals, self::Departures, self::InHouse, self::CheckedOut, self::DailyRevenue, self::DailyCharges, self::HousekeepingItems, self::HousekeepingLog, self::HouseStatus, self::BoatManifest, self::Guests, self::AiChats, self::OnTheBooks, self::BookingChanges, self::TransferManifest, self::Reservations], true);
     }
 
     /**
@@ -1035,7 +1046,7 @@ enum ReportKey: string
             self::Arrivals => 'calendar-check',
             self::Departures => 'door-open',
             self::InHouse => 'users',
-            self::Occupancy => 'percent',
+            self::Occupancy, self::OccupancyByRoomType => 'percent',
             self::Revenue => 'chart-column',
             self::Payments => 'credit-card',
             self::FolioLedger => 'receipt',
@@ -1074,6 +1085,7 @@ enum ReportKey: string
             self::Departures => app(DeparturesReport::class),
             self::InHouse => app(InHouseReport::class),
             self::Occupancy => app(OccupancyReport::class),
+            self::OccupancyByRoomType => app(OccupancyByRoomTypeReport::class),
             self::Revenue => app(RevenueReport::class),
             self::Payments => app(PaymentsReport::class),
             self::FolioLedger => app(FolioLedgerReport::class),

@@ -7,6 +7,7 @@ use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionKind;
 use App\Models\Bed;
 use App\Models\DailyRevenue;
+use App\Models\DailyRoomTypeStatistic;
 use App\Models\DailyStatistic;
 use App\Models\Folio;
 use App\Models\FolioLine;
@@ -312,4 +313,30 @@ test('a room on a complimentary plan counts for occupancy and stays out of ADR, 
         ->and($statistic->complimentary_sold)->toBe(1)
         ->and($statistic->adr)->toBe('200.00')
         ->and($totals['adr'])->toBe('200.00');
+});
+
+test('the snapshot saves the rooms or beds of each room type, which add up to the property, and a second run changes nothing', function () {
+    ['property' => $property] = statsProperty();
+    $chalet = RoomType::factory()->for($property)->create();
+    $dorm = RoomType::factory()->for($property)->bed()->create();
+    $rooms = Room::factory()->count(3)->for($property)->create(['room_type_id' => $chalet->id]);
+    $beds = Bed::factory()->count(4)->create(['room_id' => Room::factory()->for($property)->create(['room_type_id' => $dorm->id])->id]);
+    RoomBlock::factory()->create(['property_id' => $property->id, 'room_id' => $rooms[2]->id, 'starts_on' => '2026-11-02', 'ends_on' => '2026-11-03']);
+    statsUnit($property, $chalet, 'checkedIn', '2026-11-02', $rooms[0]);
+    statsUnit($property, $dorm, 'checkedIn', '2026-11-02', $beds[0]);
+    statsUnit($property, $dorm, 'checkedOut', '2026-11-02', $beds[1]);
+    statsUnit($property, $chalet, 'confirmed', '2026-11-02', $rooms[1]);
+    $date = CarbonImmutable::parse('2026-11-02');
+
+    app(SnapshotStatistics::class)($property, $date);
+    app(SnapshotStatistics::class)($property, $date);
+
+    $saved = DailyRoomTypeStatistic::query()->where('property_id', $property->id)->get()->keyBy('room_type_id');
+    $statistic = DailyStatistic::query()->where('property_id', $property->id)->sole();
+
+    expect($saved)->toHaveCount(2)
+        ->and($saved[$chalet->id]->only(['available', 'sold']))->toBe(['available' => 2, 'sold' => 1])
+        ->and($saved[$dorm->id]->only(['available', 'sold']))->toBe(['available' => 4, 'sold' => 2])
+        ->and($saved->sum('available'))->toBe($statistic->rooms_available + $statistic->beds_available)
+        ->and($saved->sum('sold'))->toBe($statistic->rooms_sold + $statistic->beds_sold);
 });

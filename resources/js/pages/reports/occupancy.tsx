@@ -1,7 +1,9 @@
-import { Percent } from 'lucide-react';
+import { Head } from '@inertiajs/react';
+import { BedDouble, CalendarDays, Percent } from 'lucide-react';
 import { DateText } from '@/components/pms/date-text';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { MoneyText } from '@/components/pms/money-text';
+import { PageHeader } from '@/components/pms/page-header';
 import { ReportScreen } from '@/components/pms/reports/report-screen';
 import { RoomStatsChart } from '@/components/pms/reports/room-stats-chart';
 import type {
@@ -9,15 +11,22 @@ import type {
     ReportTotalCells,
 } from '@/components/pms/reports/report-screen';
 import { StatusBadge } from '@/components/pms/status-badge';
+import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
+import type { TabLink } from '@/components/pms/tab-links';
 import { occupancy } from '@/routes/reports';
 
 type Row = App.Data.Reports.OccupancyRow;
+type RoomTypeRow = App.Data.Reports.OccupancyRoomTypeRow;
 type Layout = App.Data.Reports.ReportLayoutData;
 
-type Props = {
-    rows: Illuminate.LengthAwarePaginator<number, Row>;
+type Tab = {
+    value: string;
+    label: string;
+    href: string;
+};
+
+type SharedProps = {
     totals: App.Data.Reports.ReportTotals;
-    chart: App.Data.Reports.RoomStatsChartData;
     sort: string;
     layout: Layout;
     canEditLayout: boolean;
@@ -26,7 +35,23 @@ type Props = {
     to: string;
     maxRangeDays: number | null;
     currency: App.Data.Property.CurrencyData | null;
+    note: string | null;
+    sections: App.Data.Reports.ReportSection[] | null;
 };
+
+type DailyProps = SharedProps & {
+    tab: 'daily';
+    rows: Illuminate.LengthAwarePaginator<number, Row>;
+    chart: App.Data.Reports.RoomStatsChartData;
+};
+
+type RoomTypeProps = SharedProps & {
+    tab: 'by-room-type';
+    rows: Illuminate.LengthAwarePaginator<number, RoomTypeRow>;
+    chart: null;
+};
+
+type Props = (DailyProps | RoomTypeProps) & { tabs: Tab[] };
 
 const percent = (value: string) => (
     <span className="tabular-nums">{Number(value).toFixed(2)}%</span>
@@ -86,19 +111,34 @@ const totalCells: ReportTotalCells = {
     ),
 };
 
-export default function OccupancyReport(props: Props) {
+const roomTypeCells: ReportCells<RoomTypeRow> = {
+    occupancy: (row) => percentOrDash(row.occupancy),
+};
+
+/** The report tabs, for the tab bar and the breadcrumbs. */
+function occupancyTabs(tabs: Tab[]): TabLink[] {
+    return tabs.map((item) => ({
+        ...item,
+        icon: item.value === 'by-room-type' ? BedDouble : CalendarDays,
+    }));
+}
+
+function DailyScreen({ tab, chart, ...props }: DailyProps) {
     return (
         <ReportScreen
             {...props}
+            embedded
+            query={{ tab }}
+            layoutLabel="Occupancy › Daily"
             chart={
                 <RoomStatsChart
-                    chart={props.chart}
+                    chart={chart}
                     currency={props.currency}
                     revenueLabel="Room revenue"
                 />
             }
             report="occupancy"
-            title="Occupancy"
+            title="Daily"
             description="Rooms, guests and occupancy for each business date. Closed dates come from the night audit; the open date is live."
             emptyIcon={Percent}
             emptyTitle="No figures for these dates"
@@ -109,6 +149,58 @@ export default function OccupancyReport(props: Props) {
     );
 }
 
-OccupancyReport.layout = {
-    breadcrumbs: [{ title: 'Occupancy', href: occupancy() }],
-};
+function RoomTypeScreen({ tab, chart: _chart, ...props }: RoomTypeProps) {
+    return (
+        <ReportScreen
+            {...props}
+            embedded
+            query={{ tab }}
+            layoutLabel="Occupancy › By room type"
+            report="occupancy-by-room-type"
+            title="By room type"
+            description="The nights on sale and sold of each room type over the dates. A dorm counts each bed."
+            emptyIcon={BedDouble}
+            emptyTitle="No figures for these dates"
+            emptyDescription="Figures start on the first closed business date. Pick another range."
+            cells={roomTypeCells}
+            totalCells={totalCells}
+        />
+    );
+}
+
+export default function OccupancyReport({ tabs, ...props }: Props) {
+    return (
+        <>
+            <Head title="Occupancy" />
+
+            <div className="flex flex-1 flex-col gap-4 p-4">
+                <PageHeader
+                    title="Occupancy"
+                    description="Rooms, guests and occupancy, by date or by room type."
+                />
+
+                <TabLinks
+                    activeTab={props.tab}
+                    panelWidth="full"
+                    className="flex-1 gap-4"
+                    panelClassName="flex flex-1 flex-col"
+                    tabs={occupancyTabs(tabs)}
+                >
+                    {props.tab === 'by-room-type' ? (
+                        <RoomTypeScreen key={props.tab} {...props} />
+                    ) : (
+                        <DailyScreen key={props.tab} {...props} />
+                    )}
+                </TabLinks>
+            </div>
+        </>
+    );
+}
+
+OccupancyReport.layout = (props: Pick<Props, 'tab' | 'tabs'>) => ({
+    breadcrumbs: withTabCrumb(
+        [{ title: 'Occupancy', href: occupancy() }],
+        occupancyTabs(props.tabs),
+        props.tab,
+    ),
+});
