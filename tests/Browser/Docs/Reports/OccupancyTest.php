@@ -9,6 +9,6 @@ test('occupancy report', function () {
         ->wait(1);
 
     $this->shoot($page, 'occupancy',
-        badges: ['Custom dates', 'Occupancy %', 'ADR', 'RevPAR', 'Day use sold'],
+        badges: ['Custom dates', 'Check-in rooms', 'Total pax', 'Occupancy %', 'Pax with breakfast'],
     );
 });

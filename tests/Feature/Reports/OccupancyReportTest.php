@@ -7,7 +7,10 @@ use App\Enums\SystemTransactionCode;
 use App\Models\DailyStatistic;
 use App\Models\Folio;
 use App\Models\FolioLine;
+use App\Models\MealPeriod;
 use App\Models\Property;
+use App\Models\RatePlan;
+use App\Models\RatePlanInclusion;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Room;
@@ -46,7 +49,7 @@ test('the page needs reports.view and is scoped to the property', function () {
         ->component('reports/occupancy')
         ->where('maxRangeDays', 366)
         ->where('sort', 'date')
-        ->has('layout.columns', 13)
+        ->has('layout.columns', 22)
         ->where('rows.meta.total', 1)
         ->where('rows.data.0.key', '2026-10-09'));
 });
@@ -163,8 +166,8 @@ test('the PDF and CSV end with the total row, and the selection totals only the 
     expect($rows)->toHaveCount(3)
         ->and($rows[1][0])->toBe('2026-10-08')
         ->and($rows[2][0])->toBe('Total')
-        ->and($rows[2][2])->toBe('10')
-        ->and($rows[2][3])->toBe('100');
+        ->and($rows[2][array_search('Rooms sold', $rows[0], true)])->toBe('10')
+        ->and($rows[2][array_search('Occupancy %', $rows[0], true)])->toBe('100');
 });
 
 test('the chart has a bar per day of the whole range, and per month past 62 days with the month\'s totals', function () {
@@ -195,4 +198,79 @@ test('the chart has a bar per day of the whole range, and per month past 62 days
         ->where('chart.points.1.occupancy', $october['occupancy'])
         ->where('chart.points.1.adr', $october['adr'])
         ->where('chart.points.1.revenue', $october['revenue']));
+});
+
+test('a property with private rooms and dorms sees the occupancy of each beside the combined one', function () {
+    [$user, $property] = reportSetup();
+    RoomType::factory()->for($property)->create();
+    RoomType::factory()->for($property)->bed()->create();
+    occupancySnapshot($property, '2026-10-08', ['rooms_available' => 8, 'rooms_sold' => 2, 'beds_available' => 4, 'beds_sold' => 3, 'occupancy' => '41.67']);
+    occupancySnapshot($property, '2026-10-09', ['rooms_available' => 8, 'rooms_sold' => 4, 'beds_available' => 0, 'beds_sold' => 0, 'occupancy' => '50.00']);
+
+    $this->actingAs($user)->get(occupancyUrl($property, '?from=2026-10-08&to=2026-10-09'))->assertInertia(fn (Assert $page) => $page
+        ->where('layout.columns', fn ($columns) => collect($columns)->where('visible', true)->pluck('key')->intersect(['private_occupancy', 'dorm_occupancy', 'occupancy'])->values()->all() === ['private_occupancy', 'dorm_occupancy', 'occupancy'])
+        ->where('rows.data.0.private_occupancy', '25.00')
+        ->where('rows.data.0.dorm_occupancy', '75.00')
+        ->where('rows.data.0.occupancy', '41.67')
+        ->where('rows.data.1.dorm_occupancy', null)
+        ->where('totals.figures.private_occupancy', '37.50')
+        ->where('totals.figures.dorm_occupancy', '75.00')
+        ->where('totals.figures.occupancy', '45.00'));
+});
+
+test('a property with one kind of room type has no private and dorm columns', function (bool $sellsBeds) {
+    [$user, $property] = reportSetup();
+    RoomType::factory()->for($property)->when($sellsBeds, fn ($factory) => $factory->bed())->count(2)->create();
+
+    $this->actingAs($user)->get(occupancyUrl($property))->assertInertia(fn (Assert $page) => $page
+        ->where('layout.columns', fn ($columns) => collect($columns)->pluck('key')->intersect(['private_occupancy', 'dorm_occupancy'])->isEmpty()));
+})->with(['private rooms only' => false, 'dorms only' => true]);
+
+test('the guests of a date split into check-in and staying on, private and dorm, with and without breakfast', function () {
+    [$user, $property] = reportSetup();
+    $private = RoomType::factory()->for($property)->create();
+    $dorm = RoomType::factory()->for($property)->bed()->create();
+    $roomOnly = RatePlan::factory()->for($property)->create();
+    $withBreakfast = RatePlan::factory()->for($property)->create();
+    $withDinner = RatePlan::factory()->for($property)->create();
+    RatePlanInclusion::factory()->create(['rate_plan_id' => $withBreakfast->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['name' => 'Sarapan', 'starts_at' => '07:00', 'ends_at' => '10:00'])->id]);
+    RatePlanInclusion::factory()->create(['rate_plan_id' => $withBreakfast->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['starts_at' => '10:30', 'ends_at' => '11:30'])->id]);
+    RatePlanInclusion::factory()->create(['rate_plan_id' => $withDinner->id, 'meal_period_id' => MealPeriod::factory()->for($property)->create(['starts_at' => '19:00', 'ends_at' => '22:00'])->id]);
+    $reservation = Reservation::factory()->create(['property_id' => $property->id]);
+    $units = ReservationUnit::factory()->for($reservation)->withNights();
+
+    $units->checkedOut()->create(['room_type_id' => $private->id, 'rate_plan_id' => $withBreakfast->id, 'arrival_date' => '2026-10-07', 'departure_date' => '2026-10-09', 'adults' => 2, 'children' => 1]);
+    $units->checkedIn()->create(['room_type_id' => $private->id, 'rate_plan_id' => $withDinner->id, 'arrival_date' => '2026-10-08', 'departure_date' => '2026-10-11', 'adults' => 2]);
+    $units->checkedIn()->create(['room_type_id' => $dorm->id, 'rate_plan_id' => $roomOnly->id, 'arrival_date' => '2026-10-08', 'departure_date' => '2026-10-11']);
+    $units->create(['room_type_id' => $private->id, 'rate_plan_id' => $roomOnly->id, 'arrival_date' => '2026-10-08', 'departure_date' => '2026-10-11']);
+    $units->noShow()->create(['room_type_id' => $private->id, 'rate_plan_id' => $roomOnly->id, 'arrival_date' => '2026-10-08', 'departure_date' => '2026-10-09']);
+    ReservationUnit::factory()->for($reservation)->dayUse('2026-10-08')->checkedOut()->create(['room_type_id' => $private->id, 'rate_plan_id' => $roomOnly->id]);
+    ReservationUnit::factory()->withNights()->checkedIn()->create(['arrival_date' => '2026-10-08', 'departure_date' => '2026-10-11']);
+    occupancySnapshot($property, '2026-10-08', ['rooms_available' => 8, 'rooms_sold' => 2, 'beds_available' => 4, 'beds_sold' => 1]);
+    occupancySnapshot($property, '2026-10-09', ['rooms_available' => 8, 'rooms_sold' => 1, 'beds_available' => 4, 'beds_sold' => 1]);
+
+    $this->actingAs($user)->get(occupancyUrl($property, '?from=2026-10-08&to=2026-10-09'))->assertInertia(fn (Assert $page) => $page
+        ->where('rows.data.0', fn ($row) => collect($row)->only(['checkin_rooms', 'checkin_pax', 'checkout_rooms', 'checkout_pax', 'staying_rooms', 'staying_pax', 'pax', 'private_rooms', 'private_pax', 'dorm_beds', 'breakfast_pax', 'no_breakfast_pax'])->all() === [
+            'checkin_rooms' => 2, 'checkin_pax' => 3, 'checkout_rooms' => 0, 'checkout_pax' => 0, 'staying_rooms' => 1, 'staying_pax' => 3,
+            'pax' => 6, 'private_rooms' => 2, 'private_pax' => 5, 'dorm_beds' => 1, 'breakfast_pax' => 3, 'no_breakfast_pax' => 3,
+        ])
+        ->where('rows.data.1.checkin_rooms', 0)
+        ->where('rows.data.1.checkout_rooms', 1)
+        ->where('rows.data.1.checkout_pax', 3)
+        ->where('rows.data.1.staying_pax', 3)
+        ->where('rows.data.1.breakfast_pax', 0)
+        ->where('totals.figures.pax', 9)
+        ->where('totals.figures.staying_pax', 6)
+        ->where('totals.figures.private_rooms', 3)
+        ->where('totals.figures.dorm_beds', 2)
+        ->where('totals.figures.no_breakfast_pax', 6));
+});
+
+test('the money, day use and event columns are hidden by default', function () {
+    [$user, $property] = reportSetup();
+
+    $this->actingAs($user)->get(occupancyUrl($property))->assertInertia(fn (Assert $page) => $page
+        ->where('layout.columns', fn ($columns) => collect($columns)->where('visible', false)->pluck('key')->all() === [
+            'adr', 'revpar', 'revenue', 'day_use_sold', 'day_use_revenue', 'arrivals', 'departures', 'noshows', 'guests',
+        ]));
 });

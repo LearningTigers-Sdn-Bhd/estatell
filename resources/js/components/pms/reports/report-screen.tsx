@@ -1,5 +1,18 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { Settings2 } from 'lucide-react';
+import {
+    BedDouble,
+    Building2,
+    CalendarDays,
+    CalendarRange,
+    CircleDot,
+    CreditCard,
+    Globe,
+    Settings2,
+    Tag,
+    Target,
+    UserRound,
+    UserRoundCheck,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -77,7 +90,7 @@ type Props<TRow extends { key: number | string }> = {
     /** The total row of the report, when it has one. It shows under the table in the visible columns. */
     totals?: App.Data.Reports.ReportTotals | null;
     totalCells?: ReportTotalCells;
-    /** The grouping of a report that takes one, with its options for the Day / Month toggle. */
+    /** The grouping of a report that takes one, with its options for the Day / Month toggle. A disabled option does not fit the range. */
     group?: App.Enums.ReportGroup | null;
     groupOptions?: EnumOption[];
     /** The transaction code of a report that filters by one (`''` or null for every code), with its options. */
@@ -138,6 +151,21 @@ type Props<TRow extends { key: number | string }> = {
 };
 
 const MAX_SELECTED = 500;
+
+/** The icon beside each group label in the group toggle. */
+const groupIcons: Record<App.Enums.ReportGroup, LucideIcon> = {
+    day: CalendarDays,
+    month: CalendarRange,
+    method: CreditCard,
+    staff: UserRound,
+    room_type: BedDouble,
+    source: Globe,
+    rate_plan: Tag,
+    status: CircleDot,
+    sales_person: UserRoundCheck,
+    market_segment: Target,
+    company: Building2,
+};
 
 /**
  * The page of a report: the header, the dates, Layout and Export, the table with the resolved layout, row selection
@@ -248,47 +276,6 @@ export function ReportScreen<TRow extends { key: number | string }>({
         ],
     );
 
-    const rowDecorations = useMemo(() => {
-        const decorations: Record<
-            string,
-            { before?: ReactNode; after?: ReactNode }
-        > = {};
-
-        for (const section of sections ?? []) {
-            const keys = section.rowKeys.map(String);
-            const first = keys[0];
-            const last = keys[keys.length - 1];
-
-            if (first === undefined || last === undefined) {
-                continue;
-            }
-
-            decorations[first] = {
-                ...decorations[first],
-                before: section.title,
-            };
-
-            if (section.subtotal) {
-                decorations[last] = {
-                    ...decorations[last],
-                    after: (
-                        <span
-                            className={
-                                section.tone === 'warning'
-                                    ? 'text-warning'
-                                    : undefined
-                            }
-                        >
-                            {section.subtotal}
-                        </span>
-                    ),
-                };
-            }
-        }
-
-        return decorations;
-    }, [sections]);
-
     const visible = useMemo(
         () => active.columns.filter((item) => item.visible),
         [active],
@@ -365,29 +352,94 @@ export function ReportScreen<TRow extends { key: number | string }>({
         [businessDay],
     );
 
-    const footer = useMemo((): Record<string, ReactNode> | undefined => {
-        if (!totals) {
-            return undefined;
+    /** The cells of a total row in the visible columns, with its label in the first column that has no figure. */
+    const totalRow = useCallback(
+        (total: App.Data.Reports.ReportTotals): Record<string, ReactNode> => {
+            const labelKey = visible.find(
+                (item) => (total.figures[item.key] ?? null) === null,
+            )?.key;
+
+            return Object.fromEntries(
+                visible.map((item) => {
+                    const figure = total.figures[item.key];
+
+                    if (figure === null || figure === undefined) {
+                        return [
+                            item.key,
+                            item.key === labelKey
+                                ? (total.label ?? 'Total')
+                                : null,
+                        ];
+                    }
+
+                    const render = totalCells[item.key];
+
+                    return [
+                        item.key,
+                        render ? render(figure, currency) : figure,
+                    ];
+                }),
+            );
+        },
+        [visible, totalCells, currency],
+    );
+
+    const footer = useMemo(
+        () => (totals ? totalRow(totals) : undefined),
+        [totals, totalRow],
+    );
+
+    const rowDecorations = useMemo(() => {
+        const decorations: Record<
+            string,
+            {
+                before?: ReactNode;
+                after?: ReactNode;
+                totals?: Record<string, ReactNode>;
+            }
+        > = {};
+
+        for (const section of sections ?? []) {
+            const keys = section.rowKeys.map(String);
+            const first = keys[0];
+            const last = keys[keys.length - 1];
+
+            if (first === undefined || last === undefined) {
+                continue;
+            }
+
+            decorations[first] = {
+                ...decorations[first],
+                before: section.title,
+            };
+
+            if (section.subtotal) {
+                decorations[last] = {
+                    ...decorations[last],
+                    after: (
+                        <span
+                            className={
+                                section.tone === 'warning'
+                                    ? 'text-warning'
+                                    : undefined
+                            }
+                        >
+                            {section.subtotal}
+                        </span>
+                    ),
+                };
+            }
+
+            if (section.totals) {
+                decorations[last] = {
+                    ...decorations[last],
+                    totals: totalRow(section.totals),
+                };
+            }
         }
 
-        const labelKey = visible.find(
-            (item) => (totals.figures[item.key] ?? null) === null,
-        )?.key;
-
-        return Object.fromEntries(
-            visible.map((item) => {
-                const figure = totals.figures[item.key];
-
-                if (figure === null || figure === undefined) {
-                    return [item.key, item.key === labelKey ? 'Total' : null];
-                }
-
-                const render = totalCells[item.key];
-
-                return [item.key, render ? render(figure, currency) : figure];
-            }),
-        );
-    }, [totals, visible, totalCells, currency]);
+        return decorations;
+    }, [sections, totalRow]);
 
     const visit = useCallback(
         (changes: {
@@ -592,14 +644,25 @@ export function ReportScreen<TRow extends { key: number | string }>({
                                 }
                             }}
                         >
-                            {groupOptions.map((option) => (
-                                <ToggleGroupItem
-                                    key={option.value}
-                                    value={option.value}
-                                >
-                                    {option.label}
-                                </ToggleGroupItem>
-                            ))}
+                            {groupOptions.map((option) => {
+                                const Icon =
+                                    groupIcons[
+                                        option.value as App.Enums.ReportGroup
+                                    ];
+
+                                return (
+                                    <ToggleGroupItem
+                                        key={option.value}
+                                        value={option.value}
+                                        disabled={option.disabled}
+                                    >
+                                        {Icon && (
+                                            <Icon data-icon="inline-start" />
+                                        )}
+                                        {option.label}
+                                    </ToggleGroupItem>
+                                );
+                            })}
                         </ToggleGroup>
                     )}
                     {codeOptions.length > 0 && (

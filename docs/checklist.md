@@ -1362,6 +1362,14 @@ Staff feedback: a 02:00 to 12:00 walk-in entered at 15:00 could not be booked, a
     - The Reports and Housekeeping tests pass, with TypeScript, lint/format checks and the production build. Browser review is still open.
 - [x] `feat(reports): chart occupancy, history & forecast and revenue` — a `chart` prop from every row of the range (`RoomStatsChart`, `RevenueChart`), one point per day or per month past 62 days with the month from the report's `totals()`, codes ranked with "Other codes", the `chart` slot on `ReportScreen`, forecast bars lighter, below-zero bars in `warning`. Screen only. Docs: [Report charts](22-reports/06-report-charts.md).
 
+#### Occupancy and forecast feedback (2026-12-09)
+
+- [x] `feat(reports): split History & forecast into actual and forecast` — the Actual and Today and forecast sections with totals and a grand total on screen, PDF and spreadsheet; arrivals, departures, house use, out of order, day use, no-show, F&B and other revenue (`BlockedUnitCounts`, `BookedMovementCounts`, `DailyRevenueQuery::foodRevenueBetween()`). Docs: [History & forecast](22-reports/04-history-and-forecast.md).
+- [x] `feat(reports): show private and dorm occupancy` — Private room % and Shared dorm % beside Occupancy % on Occupancy and History & forecast, for a property with both kinds of room type (`ReportColumn::splitsSellUnits`, `RoomSupply::bySellUnit()`). Docs: [History & forecast](22-reports/04-history-and-forecast.md).
+- [x] `feat(reports): add the daily front desk figures to Occupancy` — check-in, check-out and staying on (rooms and pax), private rooms and pax, dorm beds, pax with and without breakfast. ADR, RevPAR, revenue, day use and the event counts are hidden by default (`GuestNightCounts`). Docs: [Daily guest figures](22-reports/01-core-reports.md#daily-guest-figures).
+- [x] `feat(reports): add occupancy by room type` — an Occupancy tab with one row per room type, from figures the night audit saves (`daily_room_type_statistics`, `OccupancyByRoomTypeReport`, `TabbedReport::Occupancy`). Older dates are an estimate. Docs: [Occupancy by room type](22-reports/01-core-reports.md#occupancy-by-room-type).
+- [x] `feat(reports): break occupancy by room type down by day or month` — a Room type / Day / Month toggle (`ReportKey::groups()`), Private rooms and Shared dorms sections for each period with their totals, the open date "(live)", by day at most 62 days (`ReportKey::maxRangeDays(group)`, `groupOptions()`). Docs: [Occupancy by room type](22-reports/01-core-reports.md#occupancy-by-room-type).
+
 ### 23 Company portal
 
 - [x] `refactor(reservations): rename the Agent source to Portal` — `ReservationSource::Agent` → `Portal`, generated TS, icon map. Docs: [Reservation shape](12-reservations/01-reservation-shape.md).

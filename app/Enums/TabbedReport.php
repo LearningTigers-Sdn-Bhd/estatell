@@ -13,6 +13,7 @@ enum TabbedReport: string
     case DailyReport = 'daily-report';
     case Housekeeping = 'housekeeping';
     case RoomsOnBooks = 'rooms-on-books';
+    case Occupancy = 'occupancy';
 
     public function label(): string
     {
@@ -21,6 +22,7 @@ enum TabbedReport: string
             self::DailyReport => __('Daily report'),
             self::Housekeeping => __('Housekeeping'),
             self::RoomsOnBooks => __('Rooms on books'),
+            self::Occupancy => __('Occupancy'),
         };
     }
 
@@ -28,7 +30,7 @@ enum TabbedReport: string
     {
         return match ($this) {
             self::GuestList, self::Housekeeping => ReportCategory::FrontDesk,
-            self::DailyReport, self::RoomsOnBooks => ReportCategory::Revenue,
+            self::DailyReport, self::RoomsOnBooks, self::Occupancy => ReportCategory::Revenue,
         };
     }
 
@@ -42,6 +44,7 @@ enum TabbedReport: string
             self::DailyReport => 'calculator',
             self::Housekeeping => 'spray-can',
             self::RoomsOnBooks => 'calendar-range',
+            self::Occupancy => 'percent',
         };
     }
 
@@ -75,6 +78,10 @@ enum TabbedReport: string
                 'overview' => ReportKey::BookingChanges,
                 'on-the-books' => ReportKey::OnTheBooks,
                 'changes' => ReportKey::BookingChanges,
+            ],
+            self::Occupancy => [
+                'daily' => ReportKey::Occupancy,
+                'by-room-type' => ReportKey::OccupancyByRoomType,
             ],
         };
     }

@@ -14,7 +14,9 @@
      * @var \App\Data\Reports\ReportBreakdown|null $breakdown
      * @var bool $selectedOnly
      * @var \App\Enums\PageOrientation $orientation
-     * @var list<array{title: string, subtotal: string|null, warning: bool, rows: list<\App\Data\Reports\ReportRow>}>|null $sections
+     * @var list<array{title: string, subtotal: string|null, warning: bool, totals: \App\Data\Reports\ReportTotals|null, rows: list<\App\Data\Reports\ReportRow>}>|null $sections
+     * @var bool $joinsSections
+     * @var bool $wrapsHeadings
      */
 @endphp
 
@@ -26,6 +28,8 @@
     // Dates, times, document numbers and phones never wrap (dompdf would break "SAR-26500064" after the hyphen).
     // A money heading puts its currency on a second line, so the column is as wide as its label, not "Label (MYR)".
     $isWide = count($columns) > $orientation->wideTableColumns();
+    // A report that wraps its headings (ReportKey::wrapsHeadings()) is denser still past 14 columns: at most 7pt.
+    $isDense = ($wrapsHeadings ?? false) && count($columns) > 14;
     $dateTimeKeys = ['checked_in_at', 'checked_out_at', 'due_at', 'started'];
     $noWrapKeys = [
         // Document and ID numbers
@@ -76,12 +80,22 @@
     <style>
         .center { text-align: center; }
         .keep-together { page-break-inside: avoid; }
+        .section-row { page-break-after: avoid; }
+        .strong-rule td { border-top: 1pt solid #1a1a1a; }
         @if ($isWide)
             .data { font-size: {{ ($print?->fontSize->points() ?? 9.0) - 1 }}pt; }
             @if (($print?->tableStyle ?? \App\Enums\PdfTableStyle::Minimal) !== \App\Enums\PdfTableStyle::Minimal)
                 .data td, .data th, .data td:last-child, .data th:last-child { padding-left: 2pt; padding-right: 2pt; }
             @endif
         @endif
+        @if ($wrapsHeadings ?? false)
+            .data th { white-space: normal; }
+        @endif
+        @if ($isDense)
+            .data { font-size: {{ min(($print?->fontSize->points() ?? 9.0) - 2, 7) }}pt; }
+            .data td, .data th { padding-top: 3pt; padding-bottom: 3pt; }
+        @endif
+        .data .section-row td { padding-top: 12pt; }
     </style>
 @endpush
 
@@ -133,6 +147,48 @@
                 </tr>
             </tfoot>
         @endif
+    </table>
+    @elseif (($joinsSections ?? false) && count($rows) > 0)
+    {{-- One table: each section has its title, its rows and its total, then the report total. --}}
+    <table class="gap-24 data">
+        <thead>
+            <tr class="rule">
+                @foreach ($columns as $column)
+                    <th @class($cellClass($column))>@if ($splitsCurrency($column)){{ $column->label }}<br>({{ $currency }})@else{{ $column->heading($currency) }}@endif</th>
+                @endforeach
+            </tr>
+        </thead>
+        <tbody>
+            @foreach ($sections as $section)
+                <tr class="rule section-row">
+                    <td colspan="{{ count($columns) }}"><strong>{{ $section['title'] }}</strong></td>
+                </tr>
+                @foreach ($section['rows'] as $row)
+                    @php $cells = $row->cells(); @endphp
+                    <tr class="rule">
+                        @foreach ($columns as $column)
+                            <td @class($cellClass($column))>{{ $cellText($column, $cells) }}</td>
+                        @endforeach
+                    </tr>
+                @endforeach
+                @if ($section['totals'] !== null)
+                    @php $sectionCells = $section['totals']->cellsFor($columns); @endphp
+                    <tr class="rule strong-rule">
+                        @foreach ($columns as $column)
+                            <td @class([...$alignClass($column), 'nowrap'])><strong>{{ $sectionCells[$column->key] }}</strong></td>
+                        @endforeach
+                    </tr>
+                @endif
+            @endforeach
+            @if ($totals !== null)
+                @php $totalCells = $totals->cellsFor($columns); @endphp
+                <tr class="rule strong-rule">
+                    @foreach ($columns as $column)
+                        <td @class([...$alignClass($column), 'nowrap'])><strong>{{ $totalCells[$column->key] }}</strong></td>
+                    @endforeach
+                </tr>
+            @endif
+        </tbody>
     </table>
     @else
         @forelse ($sections as $index => $section)

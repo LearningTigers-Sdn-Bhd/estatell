@@ -82,11 +82,17 @@ type Props<TData extends RowData> = {
     footer?: Record<string, ReactNode>;
     /**
      * Full-width rows by row id: `before` is drawn above the row (a section heading), `after` below it (a subtotal).
+     * `totals` is a total row below it: the content of each cell by column id, like `footer`.
      * `hidden` leaves out the row itself, for a folded section.
      */
     rowDecorations?: Record<
         string,
-        { before?: ReactNode; after?: ReactNode; hidden?: boolean }
+        {
+            before?: ReactNode;
+            after?: ReactNode;
+            totals?: Record<string, ReactNode>;
+            hidden?: boolean;
+        }
     >;
     empty: ReactNode;
 };
@@ -177,6 +183,23 @@ export function DataTable<TData extends RowData>({
 
         selection.onChange(next);
     };
+
+    const totalCells = (content: Record<string, ReactNode>) => (
+        <>
+            {selection && <TableCell className="w-8" />}
+            {table.getAllColumns().map((column) => (
+                <TableCell
+                    key={column.id}
+                    className={cn(
+                        'font-medium',
+                        TEXT_ALIGN[columnAlign[column.id] ?? 'left'],
+                    )}
+                >
+                    {content[column.id]}
+                </TableCell>
+            ))}
+        </>
+    );
 
     return (
         <div className="flex flex-col gap-3">
@@ -358,28 +381,21 @@ export function DataTable<TData extends RowData>({
                                             </TableCell>
                                         </TableRow>
                                     )}
+                                    {rowDecorations[row.id]?.totals && (
+                                        <TableRow className="bg-muted/50">
+                                            {totalCells(
+                                                rowDecorations[row.id]
+                                                    ?.totals ?? {},
+                                            )}
+                                        </TableRow>
+                                    )}
                                 </Fragment>
                             ))
                         )}
                     </TableBody>
                     {footer && rows.length > 0 && (
                         <TableFooter>
-                            <TableRow>
-                                {selection && <TableCell className="w-8" />}
-                                {table.getAllColumns().map((column) => (
-                                    <TableCell
-                                        key={column.id}
-                                        className={cn(
-                                            'font-medium',
-                                            TEXT_ALIGN[
-                                                columnAlign[column.id] ?? 'left'
-                                            ],
-                                        )}
-                                    >
-                                        {footer[column.id]}
-                                    </TableCell>
-                                ))}
-                            </TableRow>
+                            <TableRow>{totalCells(footer)}</TableRow>
                         </TableFooter>
                     )}
                 </Table>

@@ -10,7 +10,9 @@ use Spatie\LaravelData\Data;
  * One column of a report. The `key` is stable: stored layouts refer to it, so renaming a key is a migration. A column
  * with a `feature` (a Pennant feature class) is left out of the layout while the feature is off for the property, and one
  * with a `transportMode` while Transportation does not include that mode. A
- * `money` column shows plain amounts; its heading carries the property currency (`ADR (MYR)`).
+ * `money` column shows plain amounts; its heading carries the property currency (`ADR (MYR)`). A column with
+ * `joinsSavedLayouts` false stays hidden in a layout saved before the column existed, whatever its default. One with
+ * `splitsSellUnits` is left out unless the property has both private room types and dorm room types.
  */
 class ReportColumn extends Data
 {
@@ -22,5 +24,7 @@ class ReportColumn extends Data
         public ?string $feature = null,
         public bool $money = false,
         public ?TransportMode $transportMode = null,
+        public bool $joinsSavedLayouts = true,
+        public bool $splitsSellUnits = false,
     ) {}
 }

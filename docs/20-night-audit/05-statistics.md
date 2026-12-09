@@ -8,9 +8,11 @@ daily_statistics    property_id, business_date, rooms_available, rooms_sold,
                     arrivals, departures, no_shows, in_house_guests,
                     day_use_sold, day_use_revenue
 daily_revenue       property_id, business_date, transaction_code_id, amount, line_count
+daily_room_type_statistics
+                    property_id, business_date, room_type_id, available, sold
 ```
 
-Both tables are unique on `(property_id, business_date)` (and the code for `daily_revenue`).
+The tables are unique on `(property_id, business_date)`, with the code for `daily_revenue` and the room type for `daily_room_type_statistics`.
 
 ## Rules
 
@@ -38,6 +40,8 @@ Both tables are unique on `(property_id, business_date)` (and the code for `dail
 | `in_house_guests`             | The adults and children of the CheckedIn units at the close.                                                                                                                                                                                                                                                                                                          |
 | `day_use_sold`                | [Day use](../12-reservations/10-day-use.md#reports) units with `arrival_date` on the date, CheckedIn or CheckedOut, `released_at` null. Units, not room-hours. Default 0. Not in occupancy, ADR or RevPAR.                                                                                                                                                            |
 | `day_use_revenue`             | The DAY_USE code plus the discount lines under its charges on the date, net of tax. Default 0.                                                                                                                                                                                                                                                                        |
+
+`daily_room_type_statistics` (2026-12-09) has one row for each room type: the rooms or beds on sale and sold, by the rules of `rooms_available` and `rooms_sold`. They add up to the property's figures. A night counts for the type of the room slept in, not the booked type. `StatisticsCalculator::roomTypesForDate()` works them out. Dates closed before the table have no rows; [Occupancy by room type](../22-reports/01-core-reports.md#occupancy-by-room-type) estimates them.
 
 `daily_revenue` has one row for each transaction code with lines on the date: the amount and the line count. Charges, taxes and adjustments count, payment lines do not. A line counts on its posting date, so a reversal reduces the date it was posted on. Money math uses `brick/money`.
 
