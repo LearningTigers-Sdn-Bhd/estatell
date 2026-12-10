@@ -38,7 +38,7 @@ The record names above show the shape only. The real ones come from MillionSend.
 | Field       | Rule                                                                           |
 | ----------- | ------------------------------------------------------------------------------ |
 | Sender name | Defaults to the property's name. Up to 70. No `<`, `>` or `@`                  |
-| Reply-to    | Defaults to the property's contact email. Must pass the address check          |
+| Reply-to    | Defaults to the property's contact email. Gets the misspelling hint            |
 | Sends from  | Read-only: `bookings@guests.estatell.com`, or the verified white label address |
 
 Saved in `property_email_settings` (`sender_name`, `reply_to`), one row per property. The Save bar and unsaved-changes guard, as on other settings tabs.

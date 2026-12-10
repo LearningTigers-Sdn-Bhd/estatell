@@ -1,3 +1,4 @@
+import { EmailSuggestionHint } from '@/components/pms/email-suggestion-hint';
 import { Link, useForm } from '@inertiajs/react';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
@@ -61,6 +62,10 @@ export function EmailGuestForm({
                         one.
                     </FieldDescription>
                 )}
+                <EmailSuggestionHint
+                    email={form.data.to}
+                    onUse={(to) => form.setData('to', to)}
+                />
                 <FieldError>{form.errors.to}</FieldError>
             </Field>
             <div className="max-h-96 overflow-y-auto rounded-xl">

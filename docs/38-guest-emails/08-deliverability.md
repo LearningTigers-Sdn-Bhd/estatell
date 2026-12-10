@@ -51,18 +51,19 @@ To verify: whether `SES_TENANTS=true` is set on our instance. It blocks nothing:
 
 ## Address check
 
-Most bounces are typos, so stop them before the first send. `GuestEmailAddress` (a validation rule) runs where an address is entered: the guest profile, the booking form, registration, the Send email sheet and the reply-to.
+Most bounces are typos and dead domains. Staff are never stopped while typing: an address is always saved, and the check runs when Estatell sends. Decided on 2026-12-10: no error messages on entry.
 
-| Step | Check                                                      | Result                                                 |
-| ---- | ---------------------------------------------------------- | ------------------------------------------------------ |
-| 1    | Format: `email:rfc`                                        | Refused                                                |
-| 2    | The domain takes mail: `email:dns` (MX record)             | Refused: "This domain can't receive email."            |
-| 3    | Common misspelling (`gmial.com`, `hotmal.com`, `yaho.com`) | Warning: "Did you mean ali@gmail.com?" with **Use it** |
-| 4    | Bounced or complained before (`mail_events`, blind index)  | Warning on save; refused on send                       |
+| Step | Check                                                      | When         | Result                                                             |
+| ---- | ---------------------------------------------------------- | ------------ | ------------------------------------------------------------------ |
+| 1    | Format (`email:rfc`, as today)                             | On save      | Refused, as before this module                                     |
+| 2    | Common misspelling (`gmial.com`, `hotmal.com`, `yaho.com`) | While typing | A quiet hint under the field: "Did you mean ali@gmail.com? Use it" |
+| 3    | The domain takes mail (MX record, or an A record)          | On send      | Skipped with `address_refused`                                     |
+| 4    | Bounced or complained before (`mail_events`, blind index)  | On send      | Skipped with `address_refused`                                     |
 
-- The common domains are a short list in code with an edit-distance match. No package.
-- `email:dns` needs the `intl` PHP extension, so `composer.json` requires `ext-intl`. Tests fake DNS with `Validator::fakeDnsLookups()`.
-- Channel and booking engine imports never refuse an address. A bad one is flagged on the guest and skipped at send time with `address_refused`.
+- **The hint** is `suggestEmail()` in `resources/js/lib/email-suggestion.ts`, shown by the `EmailSuggestionHint` component. It checks a short list of common domains by edit distance, with a swap of two letters counted as one edit. No package, no request. It never blocks saving. It shows on the guest sheet, the booking guest field, the registration card, the package booker, the e-invoice email dialog and the POS receipt email.
+- **The send-time checks** are `App\Services\Guests\GuestEmailAddress`: `canReceiveMail()`, `bouncedBefore()` and `isSendable()`. Sending uses them from [Send from a reservation](03-send-from-reservation.md) on.
+- **The domain lookup** is `MailDomainLookup`: an MX record, or with none an A or AAAA record (RFC 5321). A null MX (RFC 7505) takes no mail. Each answer is cached for a day. When DNS itself fails, the domain counts as taking mail, so a slow DNS server never stops an email. It uses PHP's `dns_get_record`, so `ext-intl` is not needed. Tests swap it for a fake.
+- Channel and booking engine imports never refuse an address either. A bad one is skipped at send time like any other.
 - No mailbox probing over SMTP. It is unreliable and hurts reputation.
 
 ## Auto-pause per property

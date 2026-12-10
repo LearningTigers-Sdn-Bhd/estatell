@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { EmailSuggestionHint } from '@/components/pms/email-suggestion-hint';
 import { useState } from 'react';
 import { CountrySelect } from '@/components/pms/country-select';
 import type { EnumOption } from '@/components/pms/enum-select';
@@ -171,6 +172,12 @@ export function AddGuestSheet({
                                     placeholder="guest@example.com"
                                     autoComplete="off"
                                     aria-invalid={!!errors.email}
+                                />
+                                <EmailSuggestionHint
+                                    email={data.email}
+                                    onUse={(email) =>
+                                        form.setData('email', email)
+                                    }
                                 />
                                 <FieldError>{errors.email}</FieldError>
                             </Field>
