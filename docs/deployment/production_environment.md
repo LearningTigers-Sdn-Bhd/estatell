@@ -182,7 +182,7 @@ php artisan booking-engine:create-microsite-client --replace
 
 ## Traffic
 
-Cloudflare → Coolify proxy (Traefik) → `web`. `TRUSTED_PROXIES` (see `config/trustedproxy.php`) sets which hops Laravel trusts for the client IP. Production uses `*` because only Traefik can reach the app. `PRIVATE_SUBNETS,CLOUDFLARE` is the tighter option.
+Cloudflare → Coolify proxy (Traefik) → `web`. `TRUSTED_PROXIES` (see `config/trustedproxy.php`) sets which hops Laravel trusts for the client IP. Production uses `PRIVATE_SUBNETS,CLOUDFLARE`, the default in `compose.yaml`: Traefik and Cloudflare are trusted, so the app sees the guest IP and a guest cannot fake it. Do not set `*`. Since Laravel 13.45 it trusts only the calling server (Traefik), so every guest gets a Cloudflare IP.
 
 Coolify's Traefik does not trust forwarded headers by default, so it replaces `X-Forwarded-For` with the Cloudflare edge IP. In Coolify → Servers → Proxy → Configuration, add to the Traefik `command` list (comma-separated Cloudflare ranges from `config/trustedproxy.php`):
 

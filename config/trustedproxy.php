@@ -8,11 +8,11 @@ return [
     |--------------------------------------------------------------------------
     |
     | Comma-separated list of proxies whose X-Forwarded-* headers are trusted.
-    | Accepts IPs, CIDR ranges, "*" (trust all), "PRIVATE_SUBNETS" (the
-    | Docker network, where Traefik runs) and "CLOUDFLARE" (expanded to the
-    | ranges below). Production uses "*": the app port is not published and
-    | only Traefik can reach it. "PRIVATE_SUBNETS,CLOUDFLARE" is the tighter
-    | option if the app is ever reachable another way.
+    | Accepts IPs, CIDR ranges, "*" (trust only the calling server),
+    | "PRIVATE_SUBNETS" (the Docker network, where Traefik runs) and
+    | "CLOUDFLARE" (expanded to the ranges below). Production uses
+    | "PRIVATE_SUBNETS,CLOUDFLARE". Do not use "*" there: it stops at
+    | Traefik, so every guest gets a Cloudflare IP.
     |
     */
 
