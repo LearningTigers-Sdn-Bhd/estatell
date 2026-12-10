@@ -81,7 +81,3 @@ The module reads other modules through their Actions, Services and events. It ne
 | Balance due                 | Folio balance, as on the [reservation page](../12-reservations/06-reservation-page.md)          |
 | Booking source              | `booking_sources` ([Booking sources](../12-reservations/11-booking-sources.md))                 |
 | Property slug               | `properties.slug` ([Booking website](../29-booking-engine/01-overview.md))                      |
-
-## To verify
-
-- Whether `SES_TENANTS=true` is set on our MillionSend instance. Not a blocker. See [Deliverability](08-deliverability.md#ses-tenants).

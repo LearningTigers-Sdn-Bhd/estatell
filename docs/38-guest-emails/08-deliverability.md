@@ -14,18 +14,17 @@ Hotels type guest addresses Estatell does not control. Typos bounce, and spam re
 
 |             | Judge 1: MillionSend and SES                                                                                                                                  | Judge 2: Gmail and Outlook              |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| Judges      | The MillionSend team (the AWS account, when tenants are off)                                                                                                  | Each domain or subdomain                |
+| Judges      | The MillionSend team                                                                                                                                          | Each domain or subdomain                |
 | Limits      | The team score (see [The score](#the-score)). MillionSend risk lines 4% hard bounces, 0.05% complaints. SES reviews at 5% and 0.1%, may pause at 10% and 0.5% | Gmail: spam rate below 0.1%, never 0.3% |
 | If exceeded | Sending stops                                                                                                                                                 | Mail goes to spam                       |
-| Protection  | A separate team and SES tenants                                                                                                                               | A separate subdomain                    |
+| Protection  | A separate team                                                                                                                                               | A separate subdomain                    |
 
 ## Setup
 
-| Layer         | What                                                                                  | Protects against                            |
-| ------------- | ------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Subdomain     | Guest mail from `guests.estatell.com`; app mail stays on `notifications.estatell.com` | Guest mail dragging app mail into spam      |
-| Separate team | MillionSend team **Estatell Guests**, with its own API key and webhook                | A guest-mail pause stopping app mail        |
-| SES tenants   | `SES_TENANTS=true` on our MillionSend                                                 | AWS pausing the whole account, not one team |
+| Layer         | What                                                                                  | Protects against                       |
+| ------------- | ------------------------------------------------------------------------------------- | -------------------------------------- |
+| Subdomain     | Guest mail from `guests.estatell.com`; app mail stays on `notifications.estatell.com` | Guest mail dragging app mail into spam |
+| Separate team | MillionSend team **Estatell Guests**, with its own API key and webhook                | A guest-mail pause stopping app mail   |
 
 ### Guest mailer
 
@@ -42,12 +41,6 @@ A second mailer, `millionsend_guests`, with the same `MillionSendTransport` and 
 - The `millionsend_guests` mailer reads only `MILLIONSEND_GUESTS_API_KEY`. With no key it refuses to build; it never uses the app team's key.
 
 Guest mail is never sent through the app team, not even when the guest team is paused.
-
-### SES tenants
-
-With `SES_TENANTS=true`, MillionSend gives each team its own SES tenant. Suspending a team disables only its tenant; other teams keep sending. It is off by default when self-hosted (`SES_TENANTS` defaults to `IS_CLOUD`). Turning it on needs the tenant actions in the `millionsend-ses` IAM policy first. Shared with every team even then: the SES account's bounce suppression list (fine: a dead address is dead for everyone), the daily quota and the send rate. See [MillionSend self-hosting](https://docs.millionsend.com/self-hosting#ses-tenants-per-team-reputation).
-
-To verify: whether `SES_TENANTS=true` is set on our instance. It blocks nothing: the guest team, the address check and the owner warning are built either way, and only this section changes once it is confirmed.
 
 ## Address check
 
