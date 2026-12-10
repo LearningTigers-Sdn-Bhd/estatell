@@ -19,6 +19,8 @@ enum GuestEmail: string
     case ConciergeStayLink = 'concierge_stay_link';
     case ThankYou = 'thank_you';
     case EInvoice = 'e_invoice';
+    case PaymentReminder = 'payment_reminder';
+    case PreArrival = 'pre_arrival';
 
     public function label(): string
     {
@@ -30,7 +32,18 @@ enum GuestEmail: string
             self::ConciergeStayLink => __('Concierge stay link'),
             self::ThankYou => __('Thank you'),
             self::EInvoice => __('E-invoice for the guest'),
+            self::PaymentReminder => __('Payment reminder'),
+            self::PreArrival => __('Pre-arrival information'),
         };
+    }
+
+    /**
+     * A reminder the scheduler sends before arrival. The property can turn it off, but not change its timing.
+     * See docs/38-guest-emails/05-automatic-emails.md#reminders.
+     */
+    public function isReminder(): bool
+    {
+        return $this === self::PaymentReminder || $this === self::PreArrival;
     }
 
     /**
@@ -38,7 +51,7 @@ enum GuestEmail: string
      */
     public function isEditable(): bool
     {
-        return in_array($this, [self::BookingConfirmation, self::ConciergeStayLink, self::ThankYou, self::EInvoice], true);
+        return in_array($this, [self::BookingConfirmation, self::ConciergeStayLink, self::ThankYou, self::EInvoice, self::PaymentReminder, self::PreArrival], true);
     }
 
     /**
@@ -61,6 +74,7 @@ enum GuestEmail: string
             self::BookingConfirmation, self::BookingCancelled, self::LatePaymentRefunded => __('Booking engine'),
             self::WalkInConfirmed, self::ConciergeStayLink, self::ThankYou => __('Front desk'),
             self::EInvoice => __('E-invoicing'),
+            self::PaymentReminder, self::PreArrival => __('Reminders'),
         };
     }
 
@@ -77,6 +91,8 @@ enum GuestEmail: string
             self::ConciergeStayLink => __('After check-in, once the door PIN is ready.'),
             self::ThankYou => __('After check-out.'),
             self::EInvoice => __('Staff press Email to guest on an e-invoice LHDN accepted.'),
+            self::PaymentReminder => __('14 days before arrival at 9:00, when a balance is due.'),
+            self::PreArrival => __('2 days before arrival at 10:00.'),
         };
     }
 
@@ -87,6 +103,8 @@ enum GuestEmail: string
             self::ConciergeStayLink => __('Sent after check-in, once the door PIN is ready. The stay details, the door PIN and an Open my stay button are added below your message.'),
             self::ThankYou => __('Sent after check-out. The stay details, and the link to the invoice and receipts when Concierge is on, are added below your message.'),
             self::EInvoice => __('Sent when staff press Email to guest on an e-invoice LHDN accepted. A View e-invoice button and the e-invoice details are added below your message.'),
+            self::PaymentReminder => __('Sent 14 days before arrival at 9:00 when a balance is due, unless a company pays or the booking came from an OTA. The booking details and the balance are added below your message.'),
+            self::PreArrival => __('Sent 2 days before arrival at 10:00. The booking details, and a Manage booking button for booking website bookings, are added below your message.'),
             default => throw new LogicException("{$this->value} has fixed text."),
         };
     }
@@ -98,6 +116,8 @@ enum GuestEmail: string
             self::ConciergeStayLink => __('Your stay at {hotel_name}: your link'),
             self::ThankYou => __('Thank you for staying at {hotel_name}'),
             self::EInvoice => __('Your e-invoice from {hotel_name}'),
+            self::PaymentReminder => __('Balance due for your booking {short_code}'),
+            self::PreArrival => __('See you soon at {hotel_name}'),
             default => throw new LogicException("{$this->value} has fixed text."),
         };
     }
@@ -109,6 +129,8 @@ enum GuestEmail: string
             self::ConciergeStayLink => __("Hello {guest_name},\n\nWelcome to {hotel_name}. Use the link below during your stay to ask the front desk for something, see your bill and documents, and check out."),
             self::ThankYou => __("Hello {guest_name},\n\nYou are checked out. Thank you for staying with {hotel_name}. We hope to see you again."),
             self::EInvoice => __("Dear {guest_name},\n\nThank you for staying with us. Your e-invoice {invoice_number} for {amount} has been accepted by LHDN, the Malaysian tax authority.\n\nPress the button below to view it on MyInvois. You can download it or keep the link for your records.\n\nIf any details are wrong, reply to this email and we will correct it."),
+            self::PaymentReminder => __("Hello {guest_name},\n\nYou arrive at {hotel_name} on {arrival}. The balance of your booking is {balance}.\n\nTo pay, reply to this email or call us on {hotel_phone}."),
+            self::PreArrival => __("Hello {guest_name},\n\nWe look forward to welcoming you to {hotel_name} on {arrival}.\n\nIf you have any questions before you arrive, reply to this email or call us on {hotel_phone}."),
             default => throw new LogicException("{$this->value} has fixed text."),
         };
     }
@@ -121,7 +143,11 @@ enum GuestEmail: string
     public function placeholders(): array
     {
         return match ($this) {
-            self::BookingConfirmation, self::ConciergeStayLink, self::ThankYou => self::bookingPlaceholders(),
+            self::BookingConfirmation, self::ConciergeStayLink, self::ThankYou, self::PreArrival => self::bookingPlaceholders(),
+            self::PaymentReminder => [
+                ...self::bookingPlaceholders(),
+                ['key' => 'balance', 'label' => __('Balance due, with currency'), 'example' => 'MYR 320.00'],
+            ],
             self::EInvoice => [
                 ['key' => 'guest_name', 'label' => __('Name on the e-invoice'), 'example' => 'Ahmad Razak'],
                 ['key' => 'hotel_name', 'label' => __('Your property name'), 'example' => 'Boreno Hotel'],

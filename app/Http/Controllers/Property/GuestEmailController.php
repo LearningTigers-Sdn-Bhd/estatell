@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Property;
 
 use App\Actions\Notifications\ResetGuestEmail;
 use App\Actions\Notifications\SaveGuestEmail;
+use App\Actions\Notifications\ToggleGuestEmailReminder;
 use App\Actions\Notifications\UpdateGuestEmailSender;
 use App\Data\Notifications\GuestEmailSenderSettingsData;
 use App\Enums\GuestEmail;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Notifications\GuestEmailPreviewRequest;
+use App\Http\Requests\Notifications\GuestEmailReminderRequest;
 use App\Http\Requests\Notifications\GuestEmailRequest;
 use App\Http\Requests\Notifications\GuestEmailSenderRequest;
 use App\Models\Property;
@@ -29,8 +31,8 @@ use Inertia\Response;
 class GuestEmailController extends Controller
 {
     /**
-     * The emails the property sends, grouped by the module that sends them. Each row opens its editor. With no email
-     * to edit, the General tab opens instead.
+     * The emails the property sends, grouped by the module that sends them. Each row opens its editor; a reminder row
+     * also has its on/off switch. With no email to edit, the General tab opens instead.
      */
     public function index(Property $property, GuestEmailText $text): Response|RedirectResponse
     {
@@ -39,6 +41,8 @@ class GuestEmailController extends Controller
             return to_route('settings.emails.general', $property->code);
         }
 
+        $property->load('emailSetting');
+
         return Inertia::render('settings/emails/index', [
             'emails' => array_map(fn (GuestEmail $email): array => [
                 'value' => $email->value,
@@ -46,6 +50,11 @@ class GuestEmailController extends Controller
                 'module' => $email->module(),
                 'sent_when' => $email->sentWhen(),
                 'customised' => $text->for($property, $email)['customised'],
+                'reminder_enabled' => match ($email) {
+                    GuestEmail::PaymentReminder => $property->emailSetting->payment_reminder_enabled ?? true,
+                    GuestEmail::PreArrival => $property->emailSetting->pre_arrival_enabled ?? true,
+                    default => null,
+                },
             ], $emails),
         ]);
     }
@@ -67,6 +76,19 @@ class GuestEmailController extends Controller
     {
         $update($request->user(), $property, $request->validated('sender_name'), $request->validated('reply_to'));
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Sender saved.')]);
+
+        return back();
+    }
+
+    public function updateReminder(GuestEmailReminderRequest $request, Property $property, GuestEmail $email, ToggleGuestEmailReminder $toggle): RedirectResponse
+    {
+        abort_unless($email->isReminder(), 404);
+
+        $enabled = $request->boolean('enabled');
+        $toggle($request->user(), $property, $email, $enabled);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $enabled
+            ? __(':email turned on.', ['email' => $email->label()])
+            : __(':email turned off.', ['email' => $email->label()])]);
 
         return back();
     }

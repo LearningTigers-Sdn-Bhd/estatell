@@ -15,7 +15,10 @@ Every property gets them, on by default.
 | Payment reminder        | 14 days before arrival, at 09:00 | A balance is due, no company pays the folio, the source is not an OTA |
 | Pre-arrival information | 2 days before arrival, at 10:00  | Always                                                                |
 
-- Times are hotel time. Both go to the booker's email.
+- Times are hotel time. Both go to the booker's email. Only live properties send them.
+- The Payment reminder has no pay online button: Estatell has no page where a guest pays a balance. The default text asks the guest to reply or call. The booking details and the balance due are fixed.
+- Pre-arrival information has the Manage booking button only for a booking made on the booking website (it has a hold, whose token makes the link). Other bookings get the booking details only.
+- The arrival is the first arrival among the reservation's stays that are still Confirmed.
 - The reservation must not be cancelled or a no-show, and must have a booker email.
 - The property turns each one off with its switch on the [Emails tab](02-emails.md#settings--emails). It cannot change the timing or the conditions.
 
@@ -23,9 +26,9 @@ Every property gets them, on by default.
 
 `guest-emails:send-reminders` every 15 minutes, `onOneServer`, `withoutOverlapping`.
 
-1. For each property with the reminder on, find reservations whose target time (arrival minus the days, at the send time, in the property's time zone) is in the past and inside the window below.
-2. For each, write a `guest_email_reminder_runs` row first. The unique key (`reservation_id`, `email`, `target_date`) stops a second send.
-3. Check again just before sending: not cancelled, the condition still holds, the reminder is still on.
+1. For each live property, find reservations whose target time (arrival minus the days, at the send time, in the property's time zone) is in the past, looking back 2 days. A reservation made after its target time is left out. The Payment reminder also leaves out OTA bookings and bookings a company pays. A switched-off reminder is still visited, so its targets get a `turned_off` row and turning it back on never sends for a target already past.
+2. For each, write a `guest_email_reminder_runs` row first, with no outcome yet. The unique key (`reservation_id`, `email`, `target_date`) stops a second send. A run that stops after this row is not tried again: a missed reminder is better than a double one.
+3. Check again just before sending: the reminder is on, the target is at most 24 hours old, the reservation is still Confirmed, the booker has an email and, for the Payment reminder, the booking summary's balance due is above 0.
 4. Send through `SendGuestEmail`, or record the skip reason.
 
 | Case                          | Behaviour                                                                       |
@@ -41,7 +44,7 @@ Skip reasons (`GuestEmailSkipReason`): `cancelled`, `paid`, `no_email`, `turned_
 ### Storage
 
 - `property_email_settings` gets `payment_reminder_enabled` and `pre_arrival_enabled`, both boolean, default true. See [Sending](06-sending.md#sender).
-- `guest_email_reminder_runs`: `property_id`, `reservation_id`, `email` (`GuestEmail`), `target_date`, `outcome` (`sent` or `skipped`), `skip_reason`, `guest_email_send_id`, `ran_at`. Unique (`reservation_id`, `email`, `target_date`).
+- `guest_email_reminder_runs`: `property_id`, `reservation_id`, `email` (`GuestEmail`), `target_date` (the hotel date of the target time), `outcome` (`sent` or `skipped`, empty while the run is going), `skip_reason` (`GuestEmailSkipReason`, only when skipped), `guest_email_send_id`, `ran_at`. Unique (`reservation_id`, `email`, `target_date`).
 
 ### Audit
 

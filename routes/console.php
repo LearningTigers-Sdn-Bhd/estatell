@@ -96,6 +96,8 @@ Schedule::command('onboarding:send-reminders')->hourly()->withoutOverlapping()->
 
 Schedule::command('agent-payments:send-reminders')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
 
+Schedule::command('guest-emails:send-reminders')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
+
 Schedule::command('channels:full-sync')->dailyAt('03:00')->timezone('Asia/Kuala_Lumpur')->onOneServer();
 Schedule::command('channels:pull-revisions')->everyFiveMinutes()->onOneServer();
 Schedule::job(new MonthlyConsolidationJob)->monthlyOn(1, '04:00')->timezone('Asia/Kuala_Lumpur')->onOneServer();

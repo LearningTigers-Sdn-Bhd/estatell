@@ -65,6 +65,7 @@ class BookingEmailValues
             'departure' => $arrival->addDays(2)->format(self::DATE_FORMAT),
             'nights' => '2',
             'total' => $this->money($property, '480.00'),
+            'balance' => $this->money($property, '320.00'),
             'manage_link' => 'https://booking.estatell.com/manage/example',
             ...$this->hotel($property),
         ];
@@ -78,7 +79,10 @@ class BookingEmailValues
         return ['hotel_name' => $property->name, 'hotel_phone' => (string) $property->contact_phone];
     }
 
-    private function money(Property $property, string $amount): string
+    /**
+     * An amount with the property's currency, as the emails show it: `MYR 480.00`.
+     */
+    public function money(Property $property, string $amount): string
     {
         return trim($property->settings?->currency->getCurrencyCode().' '.number_format((float) $amount, 2));
     }

@@ -29,7 +29,7 @@ it('lists the emails the property sends, grouped by module', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/emails/index')
-            ->has('emails', 2)
+            ->has('emails', 4)
             ->where('emails.0.value', 'thank_you')
             ->where('emails.0.customised', false)
             ->where('emails.1.value', 'e_invoice')

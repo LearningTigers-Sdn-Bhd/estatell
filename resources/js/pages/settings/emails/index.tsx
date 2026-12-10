@@ -5,6 +5,7 @@ import {
     GuestEmailsShell,
     guestEmailsBreadcrumbs,
 } from '@/components/pms/settings/guest-emails-tabs';
+import { GuestEmailReminderSwitch } from '@/components/pms/settings/guest-email-reminder-switch';
 import { Badge } from '@/components/ui/badge';
 import {
     Table,
@@ -22,6 +23,8 @@ type GuestEmail = {
     module: string;
     sent_when: string;
     customised: boolean;
+    /** On or off for a reminder; null for an email that is not a reminder. */
+    reminder_enabled: boolean | null;
 };
 
 /** The emails in the order the server sends them, one group per module. */
@@ -36,7 +39,7 @@ function byModule(emails: GuestEmail[]): [string, GuestEmail[]][] {
 
 /**
  * Settings › Emails › Emails: every email the property sends to guests, grouped by the module that sends it. Only emails of
- * features the property uses are listed. A row opens the email's editor.
+ * features the property uses are listed. A row opens the email's editor. A reminder row also has its on/off switch.
  */
 export default function GuestEmailsIndex({ emails }: { emails: GuestEmail[] }) {
     return (
@@ -49,7 +52,7 @@ export default function GuestEmailsIndex({ emails }: { emails: GuestEmail[] }) {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Email</TableHead>
-                                <TableHead className="w-40">Wording</TableHead>
+                                <TableHead className="w-48">Wording</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -94,6 +97,12 @@ export default function GuestEmailsIndex({ emails }: { emails: GuestEmail[] }) {
                                             </TableCell>
                                             <TableCell>
                                                 <span className="flex items-center justify-between gap-2">
+                                                    {email.reminder_enabled !==
+                                                        null && (
+                                                        <GuestEmailReminderSwitch
+                                                            email={email}
+                                                        />
+                                                    )}
                                                     {email.customised ? (
                                                         <Badge variant="secondary">
                                                             Edited

@@ -51,7 +51,7 @@ The existing editor (a fixed-height `Workspace`, the preview in the right rail).
 │                                                    │  ┌──────────────────┐  │
 │ Subject  [Balance due for {short_code}          ]  │  │ SAND BAY RESORT  │  │
 │ Message                                            │  │ Hi Ali, …        │  │
-│ ┌────────────────────────────────────────────────┐ │  │ [ Pay now ]      │  │
+│ ┌────────────────────────────────────────────────┐ │  │ Balance due …    │  │
 │ │Hi {guest_name}, …                              │ │  └──────────────────┘  │
 │ └────────────────────────────────────────────────┘ │                        │
 │ Placeholders  {guest_name} {short_code} …          │                        │
@@ -62,16 +62,16 @@ The existing editor (a fixed-height `Workspace`, the preview in the right rail).
 
 ## Built-in emails
 
-| Email                   | Sent when                             | Listed when              | Fixed parts under the message                                  |
-| ----------------------- | ------------------------------------- | ------------------------ | -------------------------------------------------------------- |
-| Booking confirmation    | A booking engine booking is confirmed | The booking engine is on | Booking details, Manage booking button                         |
-| Payment reminder        | 14 days before arrival, balance due   | Step 8                   | Booking details, balance, Pay now button                       |
-| Pre-arrival information | 2 days before arrival                 | Step 8                   | Booking details, Manage booking button                         |
-| Thank you               | After check-out                       | Always                   | Stay details, the invoice and receipts link (with Concierge)   |
-| Concierge stay link     | After check-in, door PIN ready        | Concierge is on          | Stay details, door PIN, Open my stay button, "Keep this email" |
-| E-invoice for the guest | Staff press Email to guest            | E-invoicing is on        | E-invoice details, View e-invoice button                       |
+| Email                   | Sent when                             | Listed when              | Fixed parts under the message                                                 |
+| ----------------------- | ------------------------------------- | ------------------------ | ----------------------------------------------------------------------------- |
+| Booking confirmation    | A booking engine booking is confirmed | The booking engine is on | Booking details, Manage booking button                                        |
+| Payment reminder        | 14 days before arrival, balance due   | Always                   | Booking details, balance due (no pay online button: the guest pays the hotel) |
+| Pre-arrival information | 2 days before arrival                 | Always                   | Booking details; Manage booking button for booking website bookings only      |
+| Thank you               | After check-out                       | Always                   | Stay details, the invoice and receipts link (with Concierge)                  |
+| Concierge stay link     | After check-in, door PIN ready        | Concierge is on          | Stay details, door PIN, Open my stay button, "Keep this email"                |
+| E-invoice for the guest | Staff press Email to guest            | E-invoicing is on        | E-invoice details, View e-invoice button                                      |
 
-The default text of each email is the wording it had before it became editable, with two changes: the greeting ("Hello {guest_name},") is now the first line of the message, and the Concierge stay link subject is always "Your stay at {hotel_name}: your link" (it used to say "your door PIN and link" when the PIN was ready). The two reminders get their cases and default text in step 8, with the code that sends them.
+The default text of each email is the wording it had before it became editable, with two changes: the greeting ("Hello {guest_name},") is now the first line of the message, and the Concierge stay link subject is always "Your stay at {hotel_name}: your link" (it used to say "your door PIN and link" when the PIN was ready). The two reminders got their cases and default text in step 8, with the code that sends them. Settings › Emails lists them in a Reminders group, each with its switch.
 
 Other guest mail keeps its fixed text: `OnlineBookingCancelled`, `LateOnlinePaymentRefunded`, `ConciergeWalkInConfirmed` and `PosDigitalReceipt`. Every guest email about a booking has a `GuestEmail` case, so [Sent emails](04-sent-emails.md) can name it; `isEditable()` says which ones Settings › Emails lists. Making a built-in email editable gives its case default text and placeholders. No row in `property_guest_emails` means the default text, as today.
 
@@ -135,7 +135,7 @@ A read-only right Sheet, with only **Close**. It opens from the Wording header i
 │ • More than 2 links.                                             │
 │                                                                  │
 │ What we always add                                               │
-│ The booking details, amounts and buttons (Pay now, View          │
+│ The booking details, amounts and buttons (Manage booking, View          │
 │ e-invoice, door PIN) are added below your message, so you        │
 │ cannot remove them by mistake.                                   │
 │                                                                  │

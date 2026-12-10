@@ -22,15 +22,15 @@ function editableEmailsOwner(): User
     return $owner;
 }
 
-it('lists Booking confirmation and Concierge stay link only with their features, and Thank you always', function () {
+it('lists Booking confirmation and Concierge stay link only with their features, and Thank you and the reminders always', function () {
     $owner = editableEmailsOwner();
     $text = app(GuestEmailText::class);
 
-    expect($text->available($owner->property))->toBe([GuestEmail::ThankYou]);
+    expect($text->available($owner->property))->toBe([GuestEmail::ThankYou, GuestEmail::PaymentReminder, GuestEmail::PreArrival]);
 
     Feature::for($owner->property)->activate([BookingEngine::class, Concierge::class]);
 
-    expect($text->available($owner->property))->toBe([GuestEmail::BookingConfirmation, GuestEmail::ConciergeStayLink, GuestEmail::ThankYou]);
+    expect($text->available($owner->property))->toBe([GuestEmail::BookingConfirmation, GuestEmail::ConciergeStayLink, GuestEmail::ThankYou, GuestEmail::PaymentReminder, GuestEmail::PreArrival]);
 });
 
 it('fills the booking placeholders from the reservation', function () {

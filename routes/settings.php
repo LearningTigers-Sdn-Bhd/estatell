@@ -437,6 +437,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::get('{email}', [GuestEmailController::class, 'edit'])->name('edit');
         Route::post('{email}/preview', [GuestEmailController::class, 'preview'])->name('preview');
         Route::put('{email}', [GuestEmailController::class, 'update'])->name('update');
+        Route::put('{email}/reminder', [GuestEmailController::class, 'updateReminder'])->name('reminder');
         Route::delete('{email}', [GuestEmailController::class, 'reset'])->name('reset');
     });
 

@@ -5,7 +5,9 @@ namespace App\Services\Notifications;
 use App\Enums\GuestEmail;
 use App\Models\Property;
 use App\Notifications\ConciergeStayLink;
+use App\Notifications\GuestPaymentReminder;
 use App\Notifications\OnlineBookingConfirmed;
+use App\Notifications\PreArrivalInformation;
 use App\Notifications\StayCheckedOutThanks;
 use App\Services\EInvoice\EInvoiceGuestEmail;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -61,6 +63,8 @@ class GuestEmailPreview
             GuestEmail::BookingConfirmation => new OnlineBookingConfirmed($subject, $paragraphs, $values['reference'], $values['short_code'], $property->name, $values['arrival'], $values['departure'], ['Deluxe King'], $values['total'], $values['manage_link']),
             GuestEmail::ThankYou => new StayCheckedOutThanks($subject, $paragraphs, $property->name, $values['reference'], $values['arrival'], $values['departure'], 'https://stay.estatell.com/example'),
             GuestEmail::ConciergeStayLink => new ConciergeStayLink($subject, $paragraphs, $property->name, $values['arrival'], $values['departure'], 'https://stay.estatell.com/example', '101', '••••', $values['departure'].', 12:00 PM'),
+            GuestEmail::PaymentReminder => new GuestPaymentReminder($subject, $paragraphs, $property->name, $values['reference'], $values['short_code'], $values['arrival'], $values['departure'], $values['balance']),
+            GuestEmail::PreArrival => new PreArrivalInformation($subject, $paragraphs, $property->name, $values['reference'], $values['short_code'], $values['arrival'], $values['departure'], $values['manage_link']),
             default => throw new \LogicException("{$email->value} has fixed text."),
         };
 

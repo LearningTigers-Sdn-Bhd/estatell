@@ -4,7 +4,7 @@
 
 Let a property write the emails it sends to guests in its own words, without losing the parts the guest needs.
 
-More built-in emails, the link guard, Writing tips and reminders are planned in [Guest emails](../38-guest-emails/02-emails.md). Custom emails are on hold. This page describes what is built.
+The editable built-in emails, the link guard, Writing tips and the two reminders are in [Guest emails](../38-guest-emails/02-emails.md). Custom emails are on hold. This page describes what is built.
 
 ## Settings › Emails
 
