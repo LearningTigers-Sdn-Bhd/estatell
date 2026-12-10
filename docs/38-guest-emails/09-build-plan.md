@@ -36,4 +36,4 @@ Nothing blocks building. Tests use the `array` mailer and local development uses
 1. The MillionSend team **Estatell Guests**.
 2. `guests.estatell.com` on that team: region ap-southeast-1, "Yes, through another provider" (it is today's guest mail moving, so no warm-up that could hold confirmations). Add its DNS records and wait for Verified. Merge SPF or DMARC into a record that already exists on the same name; never add a second one.
 3. A webhook on that team to `/webhooks/millionsend`.
-4. In Coolify: `MILLIONSEND_GUESTS_API_KEY`, `MILLIONSEND_GUESTS_WEBHOOK_SECRET` and `GUEST_MAIL_MAILER=millionsend_guests`.
+4. In Coolify: `MILLIONSEND_GUESTS_API_KEY` (full access) and `MILLIONSEND_GUESTS_WEBHOOK_SECRET`. `compose.yaml` already defaults `GUEST_MAIL_MAILER` to `millionsend_guests`.
