@@ -7,7 +7,9 @@ import {
     hasDetails,
     linkGuest,
     firstUnitWithSpace,
+    fullNote,
     fullUnits,
+    totalCapacity,
     unitsWithoutGuest,
     unlinkGuest,
 } from './booking-guests';
@@ -173,6 +175,25 @@ test('a full unit is disabled for another tab, and a new tab starts in the first
     expect([...fullUnits(tabs, options, 1)]).toEqual([]);
     expect(firstUnitWithSpace(tabs, options)).toBe('1');
     expect(firstUnitWithSpace([...tabs, emptyGuest('1')], options)).toBe('');
+});
+
+test('two rooms of 2 adults take 4 staying guests, and a booker who does not stay takes no place', () => {
+    const options = unitOptions(
+        [
+            { ...emptyLine(), room_type_id: '1', adults: '2' },
+            { ...emptyLine(), room_type_id: '1', adults: '2' },
+        ],
+        [room],
+    );
+    const staying = ['0', '0', '1', '1'].map((unit) => emptyGuest(unit));
+    const notStaying = [emptyGuest(''), ...staying.slice(1)];
+
+    expect(totalCapacity(options)).toBe(4);
+    expect(firstUnitWithSpace(staying, options)).toBe('');
+    expect(firstUnitWithSpace(notStaying, options)).toBe('0');
+    expect(fullNote(4)).toBe(
+        'Every unit is full. This booking holds 4 guests.',
+    );
 });
 
 test('a linked guest posts only its id, and a new or updated guest posts what was typed', () => {

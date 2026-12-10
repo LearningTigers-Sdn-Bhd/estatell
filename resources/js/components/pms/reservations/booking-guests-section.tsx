@@ -23,7 +23,9 @@ import {
     guestLabel,
     linkGuest,
     firstUnitWithSpace,
+    fullNote,
     fullUnits,
+    totalCapacity,
     unlinkGuest,
     unitsWithoutGuest,
 } from '@/components/pms/reservations/booking-guests';
@@ -386,7 +388,8 @@ function GuestRow({
  * The Guests section: a table with one collapsible row for each guest. The booker is the first row. Name, Phone and
  * the unit the guest stays in are in the row; Email, the guest card, the profile update, the duplicate warning and the
  * guest details are in the expanded part. The footer counts the units without a guest and adds a guest. Units
- * without a guest are allowed. `single` shows one guest with no unit, no footer and errors under `guest.`, for the
+ * without a guest are allowed. Once every unit is full, **Add guest** is off and the footer says how many guests the
+ * booking holds. `single` shows one guest with no unit, no footer and errors under `guest.`, for the
  * payer of the New event page.
  */
 export function BookingGuestsSection({
@@ -419,6 +422,8 @@ export function BookingGuestsSection({
     onChange: (guests: BookingGuest[]) => void;
 }) {
     const empty = unitsWithoutGuest(guests, units.length);
+    const nextUnit = firstUnitWithSpace(guests, units);
+    const allFull = units.length > 0 && nextUnit === '';
     const mykadTarget = useMykadTarget(
         canManageGuests
             ? guests.map((guest) => ({
@@ -474,19 +479,21 @@ export function BookingGuestsSection({
                         <FieldDescription>
                             {units.length === 0
                                 ? 'Add a room or bed line first.'
-                                : empty === 0
-                                  ? 'Every unit has a guest.'
-                                  : `${empty} ${empty === 1 ? 'unit' : 'units'} without a guest`}
+                                : allFull
+                                  ? fullNote(totalCapacity(units))
+                                  : empty === 0
+                                    ? 'Every unit has a guest.'
+                                    : `${empty} ${empty === 1 ? 'unit' : 'units'} without a guest`}
                         </FieldDescription>
                         <Button
                             type="button"
                             variant="outline"
-                            disabled={guests.length >= 20}
+                            disabled={guests.length >= 20 || allFull}
                             onClick={() =>
                                 onChange([
                                     ...guests,
                                     emptyGuest(
-                                        firstUnitWithSpace(guests, units),
+                                        nextUnit,
                                         defaultNationalityCode,
                                     ),
                                 ])

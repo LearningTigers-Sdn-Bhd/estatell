@@ -158,6 +158,16 @@ export function firstUnitWithSpace(
     return options.find((option) => !full.has(option.value))?.value ?? '';
 }
 
+/** How many guests the units hold in all, for the footer note when every unit is full. */
+export function totalCapacity(options: UnitOption[]): number {
+    return options.reduce((sum, option) => sum + option.capacity, 0);
+}
+
+/** The footer note once every unit is full, so staff know why **Add guest** is off. */
+export function fullNote(capacity: number): string {
+    return `Every unit is full. This booking holds ${capacity} ${capacity === 1 ? 'guest' : 'guests'}.`;
+}
+
 /**
  * The guest tabs as the server takes them. A linked guest sends only its id unless the profile update is on, and a new
  * guest sends what was typed.
