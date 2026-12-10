@@ -2,22 +2,22 @@
 
 ## Purpose
 
-Hotels type guest addresses Estatell does not control. Typos bounce, and spam reports hurt. This page keeps guest mail from pausing Estatell's own mail (password resets, night audit), and keeps one careless hotel from stopping every hotel's guest mail.
+Hotels type guest addresses Estatell does not control. Typos bounce, and spam reports hurt. This page keeps guest mail from pausing Estatell's own mail (password resets, night audit), and warns early when one hotel's bounces or wording put every hotel's guest mail at risk.
 
 ## Two judges
 
 ```
  Estatell ──► MillionSend (our AWS SES) ──► Gmail / Outlook ──► Guest
-              JUDGE 1: judges the TEAM      JUDGE 2: judges the DOMAIN
-              too many bounces → paused     bad score → spam folder
+              JUDGE 1: scores the TEAM      JUDGE 2: judges the DOMAIN
+              score too low → paused        bad score → spam folder
 ```
 
-|             | Judge 1: MillionSend and SES                                                                                    | Judge 2: Gmail and Outlook              |
-| ----------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| Judges      | The MillionSend team (the AWS account, when tenants are off)                                                    | Each domain or subdomain                |
-| Limits      | MillionSend risk lines 4% hard bounces, 0.05% complaints. SES reviews at 5% and 0.1%, may pause at 10% and 0.5% | Gmail: spam rate below 0.1%, never 0.3% |
-| If exceeded | Sending stops                                                                                                   | Mail goes to spam                       |
-| Protection  | A separate team and SES tenants                                                                                 | A separate subdomain                    |
+|             | Judge 1: MillionSend and SES                                                                                                                                  | Judge 2: Gmail and Outlook              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Judges      | The MillionSend team (the AWS account, when tenants are off)                                                                                                  | Each domain or subdomain                |
+| Limits      | The team score (see [The score](#the-score)). MillionSend risk lines 4% hard bounces, 0.05% complaints. SES reviews at 5% and 0.1%, may pause at 10% and 0.5% | Gmail: spam rate below 0.1%, never 0.3% |
+| If exceeded | Sending stops                                                                                                                                                 | Mail goes to spam                       |
+| Protection  | A separate team and SES tenants                                                                                                                               | A separate subdomain                    |
 
 ## Setup
 
@@ -31,12 +31,12 @@ Hotels type guest addresses Estatell does not control. Typos bounce, and spam re
 
 A second mailer, `millionsend_guests`, with the same `MillionSendTransport` and its own key. Every guest email uses it: the ones in this module and today's guest notifications (`OnlineBookingConfirmed`, `OnlineBookingCancelled`, `LateOnlinePaymentRefunded`, `ConciergeStayLink`, `ConciergeWalkInConfirmed`, `StayCheckedOutThanks`, `EInvoiceForGuest`, `PosDigitalReceipt`). Each starts its message with `guestMailMessage()` from the `App\Concerns\SendsGuestMail` trait, which sets the mailer and the From address. Staff and system mail stay on the default mailer.
 
-| Variable                            | Meaning                               |
-| ----------------------------------- | ------------------------------------- |
-| `MILLIONSEND_GUESTS_API_KEY`        | API key of the Estatell Guests team   |
-| `MILLIONSEND_GUESTS_WEBHOOK_SECRET` | Signing secret of that team's webhook |
-| `GUEST_MAIL_FROM_ADDRESS`           | `bookings@guests.estatell.com`        |
-| `GUEST_MAIL_MAILER`                 | `millionsend_guests` in production    |
+| Variable                            | Meaning                                                                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `MILLIONSEND_GUESTS_API_KEY`        | API key of the Estatell Guests team                                                                         |
+| `MILLIONSEND_GUESTS_WEBHOOK_SECRET` | Signing secret of that team's webhook                                                                       |
+| `GUEST_MAIL_FROM_ADDRESS`           | `bookings@guests.estatell.com`, for a property with no slug. See [From address](06-sending.md#from-address) |
+| `GUEST_MAIL_MAILER`                 | `millionsend_guests` in production                                                                          |
 
 - `GUEST_MAIL_MAILER` defaults to `MAIL_MAILER`, so development (`mailbox`) and tests (`array`) need no change.
 - The `millionsend_guests` mailer reads only `MILLIONSEND_GUESTS_API_KEY`. With no key it refuses to build; it never uses the app team's key.
@@ -47,7 +47,7 @@ Guest mail is never sent through the app team, not even when the guest team is p
 
 With `SES_TENANTS=true`, MillionSend gives each team its own SES tenant. Suspending a team disables only its tenant; other teams keep sending. It is off by default when self-hosted (`SES_TENANTS` defaults to `IS_CLOUD`). Turning it on needs the tenant actions in the `millionsend-ses` IAM policy first. Shared with every team even then: the SES account's bounce suppression list (fine: a dead address is dead for everyone), the daily quota and the send rate. See [MillionSend self-hosting](https://docs.millionsend.com/self-hosting#ses-tenants-per-team-reputation).
 
-To verify: whether `SES_TENANTS=true` is set on our instance. It blocks nothing: the guest team, the address check and the auto-pause are built either way, and only this section changes once it is confirmed.
+To verify: whether `SES_TENANTS=true` is set on our instance. It blocks nothing: the guest team, the address check and the owner warning are built either way, and only this section changes once it is confirmed.
 
 ## Address check
 
@@ -61,42 +61,72 @@ Most bounces are typos and dead domains. Staff are never stopped while typing: a
 | 4    | Bounced or complained before (`mail_events`, blind index)  | On send      | Skipped with `address_refused`                                     |
 
 - **The hint** is `suggestEmail()` in `resources/js/lib/email-suggestion.ts`, shown by the `EmailSuggestionHint` component. It checks a short list of common domains by edit distance, with a swap of two letters counted as one edit. No package, no request. It never blocks saving. It shows on the guest sheet, the booking guest field, the registration card, the package booker, the e-invoice email dialog and the POS receipt email.
-- **The send-time checks** are `App\Services\Guests\GuestEmailAddress`: `canReceiveMail()`, `bouncedBefore()` and `isSendable()`. Sending uses them from [Send from a reservation](03-send-from-reservation.md) on.
+- **The send-time checks** are `App\Services\Guests\GuestEmailAddress`: `canReceiveMail()`, `bouncedBefore()` and `isSendable()`. `SendGuestEmail` uses them. See [Sent emails](04-sent-emails.md#sending).
 - **The domain lookup** is `MailDomainLookup`: an MX record, or with none an A or AAAA record (RFC 5321). A null MX (RFC 7505) takes no mail. Each answer is cached for a day. When DNS itself fails, the domain counts as taking mail, so a slow DNS server never stops an email. It uses PHP's `dns_get_record`, so `ext-intl` is not needed. Tests swap it for a fake.
 - Channel and booking engine imports never refuse an address either. A bad one is skipped at send time like any other.
 - No mailbox probing over SMTP. It is unreliable and hurts reputation.
 
-## Auto-pause per property
+## The score
 
-MillionSend pauses the whole guest team, so every hotel at once. Estatell pauses one hotel first, below MillionSend's lines.
+MillionSend gives each team a score out of 10 over the last 30 days. When it drops too low, the team stops sending. Each team is scored on its own, so a low guest score never stops app mail. All properties share the guest team, so one property can lower the score for all.
+
+| Part    | What it measures                                             |
+| ------- | ------------------------------------------------------------ |
+| Content | MillionSend checks every email it sends and scores it (0–10) |
+| Outcome | Complaints and hard bounces against sends                    |
+
+Bands: `excellent`, `good`, `needs_attention`, `at_risk`. Estatell reads both levels through the API (verified in MillionSend's `openapi.json` on 2026-12-10):
+
+| Call                        | Gives                                                                                                                                              | Used for                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `GET /emails/{id}/insights` | One email's `score`, `band`, `marketing` (looks like a promotion) and the `checks` it failed                                                       | `content_score` and `marketing` on each send |
+| `GET /deliverability`       | The team's `score`, `band`, `content_score`, `outcome_score`, `complaint_rate`, `hard_bounce_rate`, `guardrail_status` (`ok`, `warning`, `paused`) | The admin team card                          |
+
+- `FetchEmailInsights` (queued) runs a minute after `RecordMailEvent` links a send to its `mail_events` row. It saves `content_score` and `marketing` on the `guest_email_sends` row. A failed call retries 3 times, then leaves both empty.
+- There is no check before sending. The score is known only after an email goes out, so the [link guard](02-emails.md#link-guard) and [Writing tips](02-emails.md#writing-tips) work on the wording before it is saved.
+
+## Owner warning
+
+No auto-pause: every guest email is an event email the guest needs, so pausing would stop booking confirmations. Instead the owner is told early, before the team score drops.
+
+`guest-emails:check-health` runs every hour (`onOneServer`). For each property, over its last 7 days:
+
+| Measure                               | Warn when                 |
+| ------------------------------------- | ------------------------- |
+| Hard bounces                          | 2% or more, with 50 sends |
+| Complaints                            | 1 or more                 |
+| Content score                         | Below 7, with 20 sends    |
+| Emails MillionSend marks as marketing | 1 or more                 |
+
+- `EmailHealthWarning` (`NotificationType`) goes in-app and by mail to the property owner, at most once a week (`property_email_settings.warned_at`).
+- The mail names the measure, the figure and the email it came from, and links to Sending health and Writing tips.
 
 ```
- Hotel A bounces ──► 3%: Estatell pauses Hotel A only
-                     4%: MillionSend pauses the Guests team (all hotels)
-                     AWS: pauses the account (only when tenants are off)
+┌──────────────────────────────────────────────────────┐
+│ ⚠ Guest emails need a look                           │
+│ 2.4% of guest emails bounced this week (12 of 498).  │
+│ 3 Payment reminder emails looked like promotions.    │
+│                                   [See sending health]│
+└──────────────────────────────────────────────────────┘
 ```
 
-| Measure (last 7 days, from `mail_events`) | Warn the owner | Pause                      |
-| ----------------------------------------- | -------------- | -------------------------- |
-| Hard bounces                              | 2%             | 3%, with at least 50 sends |
-| Complaints                                | 1              | 2                          |
+### For platform admins
 
-- `guest-emails:check-health` runs every hour (`onOneServer`).
-- A paused property cannot use Send email, and its rules skip with `property_paused`. The default Booking confirmation rule still sends.
-- The banner shows on Settings › Emails, the Send email sheet and the Emails tab: "Custom emails and automatic rules are paused. Too many emails bounced (6.2% this week). Booking confirmations still send. Check guest emails, then contact support."
-- A platform admin lifts the pause on the admin property page. It does not lift itself.
-- `property_email_settings` holds `paused_at`, `paused_reason` and `paused_until_cleared_by`.
+- Admin › Properties gets **Bounce %** and **Content** columns (last 7 days), with ⚠ past the lines above.
+- Admin › Settings gets a **Guest emails** card from `GET /deliverability`: the team score, band, content and outcome scores, and the guardrail status. Cached for 15 minutes.
+- `guardrail_status` `warning` notifies platform admins, the same as the `deliverability.warning` webhook.
 
 ## When MillionSend pauses
 
-| Signal                                                 | Estatell does                                                                         |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Webhook `deliverability.warning`                       | Notify platform admins                                                                |
-| Webhook `deliverability.paused`                        | Notify platform admins, stop automatic rules for every property, show an admin banner |
-| Send answers 403 (paused, suspended or restricted key) | Mark the send `failed` with the provider message. No retry                            |
+| Signal                                                 | Estatell does                                              |
+| ------------------------------------------------------ | ---------------------------------------------------------- |
+| Webhook `deliverability.warning`                       | Notify platform admins                                     |
+| Webhook `deliverability.paused`                        | Notify platform admins, show an admin banner               |
+| Send answers 403 (paused, suspended or restricted key) | Mark the send `failed` with the provider message. No retry |
 
-- Failed sends show on the Emails tab with **Resend**.
-- Rules start again when an admin clears the admin banner after MillionSend reinstates the team.
+- Failed sends show on the reservation's Emails tab and in Log › Sent emails with the provider message.
+- Reminders keep running. A send while the team is paused fails the same way and is not retried.
+- The admin clears the banner after MillionSend reinstates the team.
 
 ## Webhook
 

@@ -2,40 +2,27 @@
 
 ## Purpose
 
-Answer "what did we send this guest, and did it arrive?" for staff, on the booking and for the whole property.
+Answer "what did we send this guest, and did it arrive?" for staff, on the booking and for the whole property. Every property has it; no flag.
 
 ## Emails tab
 
-A new tab on the reservation page, after Requests: **Emails** (icon `mail`). Two panels: the table and the summary card, like Add-ons and Requests. Shown while `GuestEmailPlan` is on, or while the reservation has a sent email.
-
-One table, with group header rows like the [Add-ons tab](../12-reservations/06-reservation-page.md). Empty groups are hidden.
+A new tab on the reservation page, after Requests: **Emails** (icon `mail`). Two panels: the table and the summary card, like Add-ons and Requests. Shown while the reservation has a sent email.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ When           Email                 To              Status       By     │
+│ Sent        Email                 To              Status                 │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ Upcoming · 2                                                             │
-│ 05 Dec 09:00   Cut-off reminder      ali@gmail.com   Scheduled    ⚡ Rule │
-│ 15 Dec 10:00   Thank you             ali@gmail.com   Scheduled    ⚡ Rule │
-│ Sent · 3                                                                 │
-│ 03 Dec 09:02   Payment reminder      ali@gmail.com   ● Delivered  Nurul  │
-│ 28 Nov 14:31   Booking confirmation  ali@gmail.com   ● Delivered  ⚡ Rule │
-│ 27 Nov 17:01   Boat transfer         ali@gmial.com   ● Bounced    Nurul  │
-│ Skipped · 1                                                              │
-│ 01 Dec 09:00   Payment reminder      –               Paid in full ⚡ Rule │
+│ 03 Dec 09:00   Payment reminder      ali@gmail.com   ● Delivered         │
+│ 28 Nov 14:31   Booking confirmation  ali@gmail.com   ● Delivered         │
+│ 27 Nov 17:01   Booking confirmation  ali@gmial.com   ● Bounced           │
+│ 27 Nov 17:00   Payment reminder      –               Skipped · Refused   │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-| Group    | Rows                                                                                            |
-| -------- | ----------------------------------------------------------------------------------------------- |
-| Upcoming | Rules that will send for this booking, worked out on page load (not stored). Oldest first       |
-| Sent     | `guest_email_sends` rows, newest first. Status from the linked `mail_events` row (`MailStatus`) |
-| Skipped  | `guest_email_rule_runs` rows with a skip reason, newest first                                   |
-
+- `guest_email_sends` rows, newest first. Status comes from the linked `mail_events` row (`MailStatus`). A send skipped by the [address check](08-deliverability.md#address-check) shows **Skipped** and its reason.
 - **To** shows the first recipient, then "+2" when there are more.
-- **By** is the staff member, or **⚡ Rule** with the rule name in a tooltip.
-- A Sent row opens a Sheet with the copy as the guest got it: subject, recipients, status, when, by whom, and the rendered body. **Resend** in its footer opens the [send sheet](03-send-from-reservation.md).
-- An Upcoming row's **⋯** menu: **Send now** (runs the rule for this booking now) and **Skip** (writes a skip with reason "Skipped by {name}").
+- A row opens a Sheet with the copy as the guest got it: subject, From, recipients, status, when, and the rendered body.
+- No Resend and no Upcoming rows. Both need [custom emails](#on-hold-upcoming-and-resend).
 
 ## Log › Sent emails
 
@@ -44,12 +31,12 @@ All guest emails of the property. In the Log area, group **Property**, after Cha
 ```
 Log / Sent emails
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ [Search…]  Status [All ▾]  Email [All ▾]  Sent by [All ▾]  [1–9 Dec ▾]   │
+│ [Search…]  Status [All ▾]  Email [All ▾]  [1–9 Dec ▾]                    │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ Sent            Booking  To              Email             Status   By   │
-│ 9 Dec 09:02     ABC123   ali@gmail.com   Payment reminder  ●Deliv.  Nurul│
-│ 9 Dec 09:00     XYZ789   tan@yahoo.com   Cut-off reminder  ●Sent    ⚡Rule│
-│ 8 Dec 16:27     QWE456   bob@hotmal.com  Boat transfer     ●Bounced Nurul│
+│ Sent            Booking  To              Email             Status        │
+│ 9 Dec 09:00     ABC123   ali@gmail.com   Payment reminder  ● Delivered   │
+│ 9 Dec 08:12     XYZ789   tan@yahoo.com   Thank you         ● Sent        │
+│ 8 Dec 16:27     QWE456   bob@hotmal.com  E-invoice         ● Bounced     │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -57,34 +44,52 @@ Log / Sent emails
 - Search by an exact address (blind index) or by part of the subject.
 - A row opens the same copy Sheet. **Booking** links to the reservation.
 
+## Sending
+
+`SendGuestEmail` (Action) sends every guest email in the [built-in list](02-emails.md#built-in-emails). The events and the reminder scheduler call it; nothing else sends guest mail about a booking. In order, it:
+
+1. Runs the address check on every recipient. A refused address is written as `skipped` with `address_refused`.
+2. Renders the subject and body with the booking's real values and the property's own wording.
+3. Writes the `guest_email_sends` row with the copy, then queues the mail on the guest mailer.
+4. Logs `guest_email.sent` on the reservation (shows on the History tab).
+
+A `X-Estatell-Guest-Email-Send` header carries the row's id, so `RecordMailEvent` can link the `mail_events` row. After the row is linked, `FetchEmailInsights` (queued, a minute later) saves the content score. See [Deliverability](08-deliverability.md#the-score).
+
+Guest mail that is not about a booking (`PosDigitalReceipt`) keeps its own path and is not in this log.
+
 ## Storage
 
 ### `guest_email_sends`
 
-| Column                    | Type                          | Note                                                                                              |
-| ------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
-| `id`                      | bigint                        |                                                                                                   |
-| `property_id`             | foreign key                   |                                                                                                   |
-| `reservation_id`          | foreign key, nullable         | Empty for an email not about a booking (none yet)                                                 |
-| `property_guest_email_id` | foreign key, nullable         | The email it started from; empty for "No email"                                                   |
-| `guest_email_rule_id`     | foreign key, nullable         | Set when a rule sent it                                                                           |
-| `sent_by`                 | foreign key `users`, nullable | Empty when a rule sent it                                                                         |
-| `recipients`              | text, encrypted               | JSON of `to`, `cc`, `bcc`                                                                         |
-| `recipient`               | text, encrypted, blind index  | The first `to` address, for search                                                                |
-| `recipient_count`         | smallint                      | To + Cc + Bcc                                                                                     |
-| `subject`                 | string(200)                   |                                                                                                   |
-| `body_html`               | text                          | The rendered email, as sent                                                                       |
-| `mail_event_id`           | foreign key, nullable         | Linked when `RecordMailEvent` writes the row                                                      |
-| `status`                  | string(20)                    | `queued`, `failed` (before MillionSend took it), `sent`. Delivery status comes from `mail_events` |
-| `error`                   | string, nullable              | For example `sending_paused`                                                                      |
-| `sent_at`                 | timestamp                     |                                                                                                   |
+| Column            | Type                         | Note                                                                                                  |
+| ----------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `id`              | bigint                       |                                                                                                       |
+| `property_id`     | foreign key                  |                                                                                                       |
+| `reservation_id`  | foreign key, nullable        | Empty for an email not about a booking (the e-invoice of a walk-in folio)                             |
+| `email`           | string(40)                   | The `GuestEmail` case, for example `payment_reminder`                                                 |
+| `recipients`      | text, encrypted              | JSON of `to`, `cc`, `bcc`                                                                             |
+| `recipient`       | text, encrypted, blind index | The first `to` address, for search                                                                    |
+| `recipient_count` | smallint                     | To + Cc + Bcc. Used by [email counts](07-email-counts.md)                                             |
+| `from_address`    | string(254)                  | The From address used, for example `sandbay@guests.estatell.com`                                      |
+| `subject`         | string(200)                  |                                                                                                       |
+| `body_html`       | text                         | The rendered email, as sent                                                                           |
+| `mail_event_id`   | foreign key, nullable        | Linked when `RecordMailEvent` writes the row                                                          |
+| `status`          | string(20)                   | `queued`, `skipped`, `failed` (before MillionSend took it), `sent`. Delivery comes from `mail_events` |
+| `error`           | string, nullable             | For example `address_refused` or `sending_paused`                                                     |
+| `content_score`   | decimal(3,1), nullable       | MillionSend's score for this email, 0–10                                                              |
+| `marketing`       | boolean, nullable            | MillionSend thinks the email is a promotion                                                           |
+| `sent_at`         | timestamp                    |                                                                                                       |
 
-A `X-Estatell-Guest-Email-Send` header carries the id, so `RecordMailEvent` can link the `mail_events` row.
+Indexes: (`property_id`, `sent_at`), (`reservation_id`), (`property_id`, `email`, `sent_at`).
 
 ### Retention
 
-The copy stays as long as the reservation. It goes with the reservation's [guest data erasure](../11-guests/04-privacy.md). `mail_events` keeps its own 90 days; after that the Sent row shows the last known status.
+The copy stays as long as the reservation. It goes with the reservation's [guest data erasure](../11-guests/04-privacy.md). `mail_events` keeps its own 90 days; after that the row shows the last known status.
 
 ## Privacy
 
-Addresses are encrypted at rest, as in the mail log. Only staff with `reservations.view` see copies. Subjects and bodies can hold the guest's name and amounts, never card or ID numbers (no placeholder gives them).
+Addresses are encrypted at rest, as in the mail log. Only staff with `reservations.view` see copies. Subjects and bodies can hold the guest's name and amounts, never card or ID numbers (no placeholder gives them). The door PIN is in the Concierge stay link copy, so that copy's body shows the PIN as `••••`.
+
+## On hold: Upcoming and Resend
+
+Kept for later behind `CustomGuestEmails`. With rules and Send email, the Emails tab gets an **Upcoming** group (rules that will send, worked out on page load), a **Skipped** group from `guest_email_rule_runs`, **Resend** on a Sent row, and a **By** column (staff member or ⚡ Rule). `guest_email_sends` then gets `property_guest_email_id`, `guest_email_rule_id` and `sent_by`. See [Send from a reservation](03-send-from-reservation.md) and [Automatic emails](05-automatic-emails.md).

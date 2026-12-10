@@ -2,120 +2,161 @@
 
 ## Purpose
 
-One place for every email a property sends to guests: the built-in ones, in the property's own words, and the custom ones it writes itself.
+One place for every email a property sends to guests, in the property's own words.
 
-The editor, preview, placeholders and storage of built-in emails are already built. See [Guest emails](../04-notifications/04-guest-emails.md). This page adds custom emails and the new built-in emails.
+The editor, preview, placeholders and storage are already built for the e-invoice email. See [Guest emails](../04-notifications/04-guest-emails.md). This page adds the other built-in emails, the tabs, the link guard and the Writing tips sheet.
 
 ## Settings › Emails
 
-Settings › Guest experience › Emails gets three link tabs: **Emails**, **Automatic** ([Automatic emails](05-automatic-emails.md)) and **Sending** ([Sending](06-sending.md)). With `GuestEmailPlan` off, only the Emails tab shows, with today's built-in emails.
+Settings › Guest experience › Emails gets two link tabs, like Settings › Transportation (`withTabCrumb`):
+
+| Tab         | Shows                                                                          |
+| ----------- | ------------------------------------------------------------------------------ |
+| **Emails**  | Today's list of built-in emails, grouped by module, with the reminder switches |
+| **General** | Sender and Sending health. See [Sending](06-sending.md)                        |
 
 ```
 Settings / Guest experience / Emails
-┌──────────────────────────────────────────────────────────────────────────┐
-│ Emails                                                   [+ New email]   │
-│ [✉ Emails] [⚡ Automatic] [@ Sending]                                     │
-├──────────────────────────────────────────────────────────────────────────┤
-│ This month  ████████░░░░░░░░░░░  1,240 of 5,000 emails                   │
-├──────────────────────────────────────────────────────────────────────────┤
-│ Email                     Sent when                      Used by    Text  │
-│ BOOKINGS ─────────────────────────────────────────────────────────────── │
-│ Booking confirmation      Booking is confirmed           1 rule   Default│
-│ Payment reminder          By rule                        1 rule   Edited │
-│ Pre-arrival information   By rule                        –        Default│
-│ Thank you                 After check-out                1 rule   Default│
-│ BILLING ──────────────────────────────────────────────────────────────── │
-│ E-invoice for the guest   Staff press Email to guest     –        Default│
-│ CUSTOM ───────────────────────────────────────────────────────────────── │
-│ Cut-off reminder          By rule                        1 rule   Custom │
-│ Boat transfer details     Staff send it                  –        Custom │
-└──────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│ Emails                                                       │
+│ The wording of the emails your property sends to guests.     │
+│ [✉ Emails] [⚙ General]                                        │
+├──────────────────────────────────────────────────────────────┤
+│ Email                                     Wording            │
+│ BOOKINGS ─────────────────────────────────────────────────── │
+│ ✉ Booking confirmation                    Default        ›   │
+│ ✉ Payment reminder                [● On]  Default        ›   │
+│ ✉ Pre-arrival information         [● On]  Default        ›   │
+│ ✉ Thank you                               Edited         ›   │
+│ BILLING ──────────────────────────────────────────────────── │
+│ ✉ E-invoice for the guest                 Default        ›   │
+│ CONCIERGE ────────────────────────────────────────────────── │
+│ ✉ Concierge stay link                     Default        ›   │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-- The usage bar shows only with `GuestEmailPlan` on. See [Usage and billing](07-usage-and-billing.md).
-- **Used by** counts the rules that send the email. It links to the Automatic tab.
-- **+ New email** opens the editor for a new custom email. It needs `GuestEmailPlan`.
+- A row opens the editor, as today.
+- The reminder switches save at once (an optimistic update with a toast). See [Reminders](05-automatic-emails.md#reminders).
+- Only emails of features the property uses are listed (`GuestEmailText::available()`), as today.
 
 ## Editor
 
-The existing editor (a fixed-height `Workspace`, the preview in the right rail). A custom email adds a **Name** field above Subject.
+The existing editor (a fixed-height `Workspace`, the preview in the right rail). The Wording `PanelHeading` gets a **Writing tips** ghost button in its `actions` slot.
 
 ```
-Settings / Emails / Cut-off reminder                          [⋯ More ▾]
-┌───────────────────────────────────────────┬──────────────────────────────┐
-│ ✉ Email                                   │ Preview          [Fit|Fill]  │
-│ Name      [Cut-off reminder            ]  │ Subject: Payment due for …   │
-│ Subject   [Payment due for {short_code}]  │ Replies go to: resv@sandbay… │
-│ Message                                   │ ┌──────────────────────────┐ │
-│ ┌───────────────────────────────────────┐ │ │  SAND BAY RESORT         │ │
-│ │Hi {guest_name},                       │ │ │  Hi Ali,                 │ │
-│ │                                       │ │ │  Your balance of RM 1,2… │ │
-│ │Your balance of {balance} is due by    │ │ │  is due by 11 Dec 2026.  │ │
-│ │{due_date}. Pay here: {payment_link}   │ │ │  [ Pay now ]             │ │
-│ └───────────────────────────────────────┘ │ │  ─ booking details ─     │ │
-│ Placeholders (press to add)               │ │  Ref ABC123 · 12–14 Dec  │ │
-│ {guest_name} {booker_name} {short_code}   │ └──────────────────────────┘ │
-│ {arrival} {departure} {balance} {total}   │                              │
-│ {due_date} {manage_link} {hotel_name}     │                              │
-└───────────────────────────────────────────┴──────────────────────────────┘
+┌─ Payment reminder ─────────────────────────────────┬─ Preview ──────────────┐
+│ ┌──┐ Wording                     [ⓘ Writing tips]  │ ┌──┐ Preview           │
+│ │✉ │ Sent 14 days before arrival when a balance    │ │👁│ What the guest gets│
+│ └──┘ is due.                                       │ └──┘                   │
+│                                                    │  ┌──────────────────┐  │
+│ Subject  [Balance due for {short_code}          ]  │  │ SAND BAY RESORT  │  │
+│ Message                                            │  │ Hi Ali, …        │  │
+│ ┌────────────────────────────────────────────────┐ │  │ [ Pay now ]      │  │
+│ │Hi {guest_name}, …                              │ │  └──────────────────┘  │
+│ └────────────────────────────────────────────────┘ │                        │
+│ Placeholders  {guest_name} {short_code} …          │                        │
+└────────────────────────────────────────────────────┴────────────────────────┘
 ```
 
-**⋯ More**: **Send a test to me** (to the signed-in user, counts nothing), **Reset to default** (built-in emails only), **Delete** (custom emails only, an AlertDialog; refused while a rule uses it: "Turn off or change the rules that send this email first.").
-
-## Kinds of email
-
-| Kind     | Text                                          | Deleted                 | Fixed parts under the message                      |
-| -------- | --------------------------------------------- | ----------------------- | -------------------------------------------------- |
-| Built-in | Default, the property can change and reset it | Never                   | Set by each email (for example the e-invoice link) |
-| Custom   | Written by the property                       | Yes, if no rule uses it | The booking details table                          |
-
-Every email to a guest about a booking ends with the booking details table (reference, code, dates, room types) and, when the booking engine is on, the **Manage booking** button. The property cannot remove them, so the guest always knows which booking the email is about.
-
-## Placeholders
-
-Booking emails share one set. Each built-in email may add its own (the e-invoice email keeps `{invoice_number}`).
-
-| Placeholder     | Value                                                                              |
-| --------------- | ---------------------------------------------------------------------------------- |
-| `{guest_name}`  | The recipient's name: the booker, or the guest the email goes to                   |
-| `{booker_name}` | The booker's name                                                                  |
-| `{short_code}`  | The reservation short code                                                         |
-| `{reference}`   | The reservation reference                                                          |
-| `{arrival}`     | First arrival date, in the property's date format                                  |
-| `{departure}`   | Last departure date                                                                |
-| `{nights}`      | Number of nights                                                                   |
-| `{total}`       | The booking total, with currency                                                   |
-| `{balance}`     | The balance due, with currency                                                     |
-| `{due_date}`    | The rule's target date (for example arrival minus 7 days). Empty when sent by hand |
-| `{manage_link}` | The Manage booking link (booking engine only; empty otherwise)                     |
-| `{hotel_name}`  | The property's name                                                                |
-| `{hotel_phone}` | The property's phone                                                               |
-
-An unknown placeholder is refused on save, as today.
+**⋯ More**: **Reset to default** (only while the property has its own text), as today.
 
 ## Built-in emails
 
-| Email                   | Sent when                              | Replaces                                                 |
-| ----------------------- | -------------------------------------- | -------------------------------------------------------- |
-| Booking confirmation    | Rule: booking confirmed                | `OnlineBookingConfirmed` text (booking engine bookings)  |
-| Payment reminder        | Rule: days before arrival, balance due | New                                                      |
-| Pre-arrival information | Rule: days before arrival              | New                                                      |
-| Thank you               | Rule: after check-out                  | `StayCheckedOutThanks` text                              |
-| Concierge stay link     | After check-in, door PIN ready         | Stays as today (needs the PIN), listed for its text only |
-| E-invoice for the guest | Staff press Email to guest             | Already built                                            |
+| Email                   | Sent when                             | Today                                | Fixed parts under the message            |
+| ----------------------- | ------------------------------------- | ------------------------------------ | ---------------------------------------- |
+| Booking confirmation    | A booking engine booking is confirmed | `OnlineBookingConfirmed`, fixed text | Booking details, Manage booking button   |
+| Payment reminder        | 14 days before arrival, balance due   | New                                  | Booking details, balance, Pay now button |
+| Pre-arrival information | 2 days before arrival                 | New                                  | Booking details, Manage booking button   |
+| Thank you               | After check-out                       | `StayCheckedOutThanks`, fixed text   | Booking details                          |
+| Concierge stay link     | After check-in, door PIN ready        | `ConciergeStayLink`, fixed text      | The stay link and the door PIN           |
+| E-invoice for the guest | Staff press Email to guest            | Built, editable                      | E-invoice details, View e-invoice button |
 
-## Storage
+Other guest mail keeps its fixed text: `OnlineBookingCancelled`, `LateOnlinePaymentRefunded`, `ConciergeWalkInConfirmed` and `PosDigitalReceipt`. Each new built-in email is a new `GuestEmail` case with its own default text and placeholders. No row in `property_guest_emails` means the default text, as today.
 
-`property_guest_emails` gets:
+The property changes the subject and the message only. The fixed parts are added by the mail template, so the guest always knows which booking the email is about, and a PIN, an amount or a button can never be removed by mistake.
 
-| Column  | Type                  | Note                                                        |
-| ------- | --------------------- | ----------------------------------------------------------- |
-| `kind`  | string(20)            | `built_in` or `custom` (`GuestEmailKind`, CHECK constraint) |
-| `email` | string, nullable      | The `GuestEmail` case for built-in rows; empty for custom   |
-| `name`  | string(100), nullable | Custom rows only                                            |
+## Placeholders
 
-CHECK: a built-in row has `email` and no `name`; a custom row has `name` and no `email`. Unique (`property_id`, `email`) for built-in rows and (`property_id`, `name`) for custom rows (partial indexes).
+Booking emails share one set. Each email may add its own (the e-invoice email keeps `{invoice_number}`).
+
+| Placeholder     | Value                                                            |
+| --------------- | ---------------------------------------------------------------- |
+| `{guest_name}`  | The recipient's name: the booker, or the guest the email goes to |
+| `{booker_name}` | The booker's name                                                |
+| `{short_code}`  | The reservation short code                                       |
+| `{reference}`   | The reservation reference                                        |
+| `{arrival}`     | First arrival date, in the property's date format                |
+| `{departure}`   | Last departure date                                              |
+| `{nights}`      | Number of nights                                                 |
+| `{total}`       | The booking total, with currency                                 |
+| `{balance}`     | The balance due, with currency (Payment reminder)                |
+| `{manage_link}` | The Manage booking link (booking engine only; empty otherwise)   |
+| `{hotel_name}`  | The property's name                                              |
+| `{hotel_phone}` | The property's phone                                             |
+
+An unknown placeholder is refused on save, as today.
+
+## Link guard
+
+MillionSend scores the content of every email, and the score counts toward the guest team's score. See [Deliverability](08-deliverability.md#the-score). Saving refuses:
+
+| Text                                                  | Message                                                     |
+| ----------------------------------------------------- | ----------------------------------------------------------- |
+| A URL shortener (`bit.ly`, `tinyurl.com`, `t.co`, …)  | "Use the full link. Short links often send emails to spam." |
+| More than 2 links in the subject and message together | "Use at most 2 links. Booking links are added for you."     |
+
+The list of shorteners lives in `GuestEmailText`. The rules run in `GuestEmailRequest`, so the preview still shows the text while it is refused.
+
+## Writing tips
+
+A read-only right Sheet, with only **Close**. It opens from the Wording header in the editor and from the Sending health header on the General tab. The text is the same for every property and lives in the page.
+
+```
+┌─ Writing tips ──────────────────────────────────────────────── ✕ ┐
+│ Keep your emails out of spam                                     │
+│ Guest emails from every property share one sending address.      │
+│ Your wording is scored. If guests mark emails as spam, delivery  │
+│ gets worse for everyone, including your booking confirmations.   │
+│                                                                  │
+│ ✓ Do                                                             │
+│ • Write like you would to one guest: short and friendly.         │
+│ • Keep to what this email is for (the booking, the payment,      │
+│   the stay).                                                     │
+│ • Use placeholders like {guest_name} so each email is personal.  │
+│ • Check the preview before you save.                             │
+│                                                                  │
+│ ✕ Avoid                                                          │
+│ • Promotions and offers ("20% OFF spa!"). Guests report          │
+│   these as spam.                                                 │
+│ • ALL CAPS, lots of "!!!", words like FREE or WIN.               │
+│ • Short links (bit.ly, tinyurl). They are refused on save.       │
+│ • More than 2 links.                                             │
+│                                                                  │
+│ What we always add                                               │
+│ The booking details, amounts and buttons (Pay now, View          │
+│ e-invoice, door PIN) are added below your message, so you        │
+│ cannot remove them by mistake.                                   │
+│                                                                  │
+│ Bounces                                                          │
+│ An email bounces when the address is wrong. Check guest emails   │
+│ when you add a booking; Estatell suggests fixes for typos like   │
+│ gmial.com. See Emails › General › Sending health.                │
+│                                                                  │
+│                                                         [Close]  │
+└──────────────────────────────────────────────────────────────────┘
+```
 
 ## Audit
 
-`guest_email.created`, `guest_email.updated` (old and new text), `guest_email.reset` and `guest_email.deleted`.
+`guest_email.updated` (old and new text) and `guest_email.reset`, as today. `guest_email.reminder_toggled` for a reminder switch.
+
+## On hold: custom emails
+
+Kept for later behind the `CustomGuestEmails` flag (Pennant, off for everyone). Not built in this PR.
+
+- **+ New email** on the Emails tab opens the editor with a **Name** field above Subject.
+- **⋯ More** adds **Send a test to me** and **Delete** (refused while a rule uses the email).
+- A custom email always ends with the booking details table.
+- Storage: `property_guest_emails` gets `kind` (`built_in` or `custom`, `GuestEmailKind`) and `name` (custom rows only). CHECK: a built-in row has `email` and no `name`; a custom row has `name` and no `email`. Partial unique indexes on (`property_id`, `email`) and (`property_id`, `name`).
+- A `{due_date}` placeholder for rule emails: the rule's target date.
+- Audit adds `guest_email.created` and `guest_email.deleted`.

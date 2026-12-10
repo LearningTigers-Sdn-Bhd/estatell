@@ -4,7 +4,7 @@
 
 Let a property write the emails it sends to guests in its own words, without losing the parts the guest needs.
 
-Custom emails, sending from a reservation, automatic emails and the email plan are planned in [Guest emails](../38-guest-emails/01-overview.md). This page describes what is built.
+More built-in emails, the link guard, Writing tips and reminders are planned in [Guest emails](../38-guest-emails/02-emails.md). Custom emails are on hold. This page describes what is built.
 
 ## Settings › Emails
 

@@ -2,55 +2,107 @@
 
 ## Purpose
 
-Set who guest emails come from and where replies go, and, with white label, send from the hotel's own subdomain.
+Set who guest emails come from and where replies go, and show the property how its guest emails are doing.
 
-## Settings › Emails › Sending
+## Settings › Emails › General
+
+The second link tab on [Settings › Emails](02-emails.md#settings--emails).
 
 ```
-┌──────────────────────────────────────────────────────────────────────────┐
-│ [✉ Emails] [⚡ Automatic] [@ Sending]                                     │
-├──────────────────────────────────────────────────────────────────────────┤
-│ @ Sender                                                                 │
-│ Sender name  [Sand Bay Resort          ]                                 │
-│ Reply-to     [reservations@sandbay.com ]                                 │
-│ Sends from   bookings@guests.estatell.com                                │
-├──────────────────────────────────────────────────────────────────────────┤
-│ 🌐 Your own domain                                    Add-on · Not set   │
-│ Subdomain    [mail.sandbayresort.com   ]   [Add domain]                  │
-│ Use a subdomain such as mail.yourhotel.com. Your main domain and its     │
-│ email stay as they are.                                                  │
-│ ┌ after Add ────────────────────────────────────────────────────────┐    │
-│ │ Status: ◐ Waiting for DNS          Last check 2 min ago [Verify]  │    │
-│ │ Type   Name                         Value                 Status  │    │
-│ │ TXT    send.mail.sandbayresort.com  v=spf1 include:…  [⧉] ✓       │    │
-│ │ TXT    resend._domainkey.mail…      p=MIGfMA0…        [⧉] …       │    │
-│ │ MX     send.mail.sandbayresort.com  feedback-smtp…    [⧉] …       │    │
-│ └───────────────────────────────────────────────────────────────────┘    │
-├──────────────────────────────────────────────────────────────────────────┤
-│ ⏸ Sending health      Bounces 0.8% · Complaints 0 (last 7 days)    OK    │
-└──────────────────────────────────────────────────────────────────────────┘
+Settings / Guest experience / Emails / General
+┌──────────────────────────────────────────────────────────────┐
+│ Emails                                                       │
+│ [✉ Emails] [⚙ General]                                        │
+├──────────────────────────────────────────────────────────────┤
+│ ┌──┐ Sender                                                  │
+│ │@ │ Who guest emails come from and where replies go.        │
+│ └──┘                                                         │
+│ Sender name  [Sand Bay Resort                           ]    │
+│ Reply-to     [frontdesk@sandbay.com                     ]    │
+│              Guests' replies go here.                        │
+│ Sends from   sandbay@guests.estatell.com                     │
+├──────────────────────────────────────────────────────────────┤
+│ ┌──┐ Sending health · last 7 days       [ⓘ Writing tips]     │
+│ │♥ │ Bounces, spam reports and content score of your emails. │
+│ └──┘                                                         │
+│ Content score 9.6/10 Excellent   Sent 498                    │
+│ Bounced 12 (2.4%) ⚠              Complaints 0                │
+│ ⚠ 3 Payment reminder emails looked like promotions.          │
+│   Check its wording.                                         │
+│ Most bounces: gmial.com (4), hotmal.com (3)                  │
+├──────────────────────────────────────────────────────────────┤
+│                                    [Discard]  [Save changes] │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-The record names above show the shape only. The real ones come from MillionSend.
+The Save bar and unsaved-changes guard cover Sender only. Sending health is read-only.
 
 ## Sender
 
-| Field       | Rule                                                                           |
-| ----------- | ------------------------------------------------------------------------------ |
-| Sender name | Defaults to the property's name. Up to 70. No `<`, `>` or `@`                  |
-| Reply-to    | Defaults to the property's contact email. Gets the misspelling hint            |
-| Sends from  | Read-only: `bookings@guests.estatell.com`, or the verified white label address |
+| Field       | Rule                                                                |
+| ----------- | ------------------------------------------------------------------- |
+| Sender name | Defaults to the property's name. Up to 70. No `<`, `>` or `@`       |
+| Reply-to    | Defaults to the property's contact email. Gets the misspelling hint |
+| Sends from  | Read-only. See [From address](#from-address)                        |
 
-Saved in `property_email_settings` (`sender_name`, `reply_to`), one row per property. The Save bar and unsaved-changes guard, as on other settings tabs.
+Saved in `property_email_settings`, one row per property:
 
-## Your own domain (white label)
+| Column                     | Type                      | Note                                                            |
+| -------------------------- | ------------------------- | --------------------------------------------------------------- |
+| `property_id`              | foreign key               | Unique                                                          |
+| `sender_name`              | string(70), nullable      | Empty means the property's name                                 |
+| `reply_to`                 | text, encrypted, nullable | Empty means the property's contact email                        |
+| `payment_reminder_enabled` | boolean                   | Default true. See [Reminders](05-automatic-emails.md#reminders) |
+| `pre_arrival_enabled`      | boolean                   | Default true                                                    |
+| `warned_at`                | timestamp, nullable       | The last [owner warning](08-deliverability.md#owner-warning)    |
 
-Shown only with the `CustomMailDomain` feature flag (Pennant, off until a platform admin turns it on).
+No row means every default.
+
+## From address
+
+```
+From:     Sand Bay Resort <sandbay@guests.estatell.com>
+Reply-To: frontdesk@sandbay.com
+```
+
+| Property   | From address                   |
+| ---------- | ------------------------------ |
+| Has a slug | `{slug}@guests.estatell.com`   |
+| No slug    | `bookings@guests.estatell.com` |
+
+- The slug is `properties.slug`, set when the [booking website](../29-booking-engine/01-overview.md) is set up. It cannot change once the site is published, except by an admin.
+- One verified domain (`guests.estatell.com`) covers every address before the @. No DNS work per hotel.
+- `GUEST_MAIL_FROM_ADDRESS` stays as the address with no slug. `SendsGuestMail::guestMailMessage()` picks the address for the property.
+- The sent copy keeps the From address used, so a later slug change never rewrites history.
+- A subdomain per hotel is not planned. The content score per property already shows which hotel pulls the team score down.
+
+## Sending health
+
+The property's last 7 days, worked out on page load:
+
+| Figure        | From                                                                  |
+| ------------- | --------------------------------------------------------------------- |
+| Content score | The average `content_score` of its `guest_email_sends`, with its band |
+| Sent          | Its `guest_email_sends` with status `sent`                            |
+| Bounced       | Hard bounces in `mail_events`, as a count and a share of Sent         |
+| Complaints    | Complaints in `mail_events`                                           |
+| Promotions    | Sends with `marketing` true, grouped by email                         |
+| Most bounces  | The 3 recipient domains with the most bounces                         |
+
+A figure past the [warning lines](08-deliverability.md#owner-warning) shows ⚠. With fewer than 20 sends, the content score shows "Not enough emails yet". See [Deliverability](08-deliverability.md).
+
+## Audit
+
+`email_settings.updated` (old and new values).
+
+## On hold: your own domain (white label)
+
+Kept for later behind the `CustomMailDomain` flag, a child of `CustomGuestEmails`: it can be on only while `CustomGuestEmails` is on. Not built in this PR. On the General tab it adds a **Your own domain** section under Sender.
 
 ### Rules
 
 - Only a subdomain is taken (`mail.hotel.com`, at least three labels). MillionSend does not register a main domain. A main domain is refused with "Use a subdomain such as mail.yourhotel.com."
-- The From address is `bookings@{subdomain}`. Replies still go to the reply-to.
+- The From address is `{slug}@{subdomain}`. Replies still go to the reply-to.
 - One domain per property.
 
 ### Flow
@@ -85,10 +137,4 @@ Turning the flag off hides the section and sends from `guests.estatell.com` agai
 
 `records` is a raw provider payload, one of the allowed uses of jsonb.
 
-## Sending health
-
-Bounce and complaint figures for the property's last 7 days, from `mail_events`. See [Deliverability](08-deliverability.md#auto-pause-per-property).
-
-## Audit
-
-`email_settings.updated`, `mail_domain.added`, `mail_domain.verified`, `mail_domain.failed`, `mail_domain.removed`.
+Audit adds `mail_domain.added`, `mail_domain.verified`, `mail_domain.failed` and `mail_domain.removed`.

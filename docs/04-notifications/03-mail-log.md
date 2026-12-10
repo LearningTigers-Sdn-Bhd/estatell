@@ -110,8 +110,8 @@ The Estatell Guests team has its own webhook to the same endpoint, signed with `
 
 ### Planned for guest emails
 
-- `deliverability.warning` and `deliverability.paused` notify platform admins and stop automatic rules. See [Deliverability](../38-guest-emails/08-deliverability.md#when-millionsend-pauses).
-- `RecordMailEvent` reads `X-Estatell-Billable` (counts to [`mail_usage`](../38-guest-emails/07-usage-and-billing.md#counting)) and `X-Estatell-Guest-Email-Send` (links the [sent copy](../38-guest-emails/04-sent-emails.md#guest_email_sends)).
+- `deliverability.warning` and `deliverability.paused` notify platform admins. See [Deliverability](../38-guest-emails/08-deliverability.md#when-millionsend-pauses).
+- `RecordMailEvent` reads `X-Estatell-Guest-Email-Send` (links the [sent copy](../38-guest-emails/04-sent-emails.md#guest_email_sends)), then queues `FetchEmailInsights` ([content score](../38-guest-emails/08-deliverability.md#the-score)).
 
 ### Setup
 

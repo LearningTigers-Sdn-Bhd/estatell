@@ -143,17 +143,20 @@ Planned on 2026-12-08. Branch `feat/reservations-list`, one branch and one PR fo
 
 ### 38 Guest emails
 
-Planned on 2026-12-09 for NLT Tanini (Bookinglayer-style templates, cut-off reminders, a record of sent emails). Branch `feat/guest-emails`, one branch and one PR for all items, no stack. Docs: [Guest emails](38-guest-emails/01-overview.md), [Build plan](38-guest-emails/09-build-plan.md).
+Planned on 2026-12-09 for NLT Tanini (Bookinglayer-style templates, cut-off reminders, a record of sent emails); trimmed on 2026-12-10. Branch `feat/guest-emails`, one branch and one PR for all items, no stack. Docs: [Guest emails](38-guest-emails/01-overview.md), [Build plan](38-guest-emails/09-build-plan.md).
 
 - [x] `docs(emails): plan guest emails and delivery safety` — module 38 and the linked updates.
 - [x] `feat(mail): send guest mail through the guests team and subdomain` — `millionsend_guests`, `GUEST_MAIL_FROM_ADDRESS`, today's guest notifications on it, the second webhook secret, 403 `sending paused` as `failed`. Before deploy: the Estatell Guests team in MillionSend. Docs: [Guest mailer](38-guest-emails/08-deliverability.md#guest-mailer).
 - [x] `feat(guests): check email addresses on entry` — the quiet misspelling hint on 6 staff email fields; `GuestEmailAddress` and `MailDomainLookup` (MX, bounced before) for send time. Nothing refused on entry, no `ext-intl`. Docs: [Address check](38-guest-emails/08-deliverability.md#address-check).
-- [ ] `feat(emails): add custom guest emails` — `GuestEmailPlan`, `kind` and `name` on `property_guest_emails`, the Emails, Automatic and Sending tabs, New email, shared placeholders. Docs: [Emails](38-guest-emails/02-emails.md).
-- [ ] `feat(reservations): send an email from a reservation` — `SendGuestEmail`, `guest_email_sends`, the send sheet, the Emails tab, Log › Sent emails. Needs: custom guest emails. Docs: [Send](38-guest-emails/03-send-from-reservation.md), [Sent emails](38-guest-emails/04-sent-emails.md).
-- [ ] `feat(emails): send emails by rule` — `guest_email_rules`, `guest_email_rule_runs`, the Automatic tab, the rule Sheet, default rules, `guest-emails:run`. Needs: send from a reservation. Docs: [Automatic emails](38-guest-emails/05-automatic-emails.md).
-- [ ] `feat(emails): pause sending on high bounces` — `guest-emails:check-health`, the property pause and banner, `deliverability.*` webhooks, Sending health. Same PR as rules. Docs: [Auto-pause](38-guest-emails/08-deliverability.md#auto-pause-per-property).
-- [ ] `feat(emails): count usage and bill the email plan` — `mail_usage`, the usage bar, `EmailQuotaReached`, `service_fee`, `service_fee_prices`, plan periods. Docs: [Usage and billing](38-guest-emails/07-usage-and-billing.md).
-- [ ] `feat(emails): send from the hotel's own subdomain` — `CustomMailDomain`, `property_mail_domains`, the domain section, `guest-emails:check-domains`. Docs: [Sending](38-guest-emails/06-sending.md).
+- [ ] `docs(emails): trim guest emails to event emails` — management cut custom emails, quota and billing on 2026-12-10. Sent log, editable built-in emails, reminders and health stay; custom emails and white label on hold behind flags. Docs: [Scope change](38-guest-emails/01-overview.md#scope-change-2026-12-10).
+- [ ] `feat(emails): log every guest email sent` — `SendGuestEmail`, `guest_email_sends`, the reservation Emails tab, Log › Sent emails. Docs: [Sent emails](38-guest-emails/04-sent-emails.md).
+- [ ] `feat(emails): tabs, sender settings and per-property sender address` — Emails and General tabs, `property_email_settings`, `{slug}@guests.estatell.com`. Docs: [Sending](38-guest-emails/06-sending.md).
+- [ ] `feat(emails): let properties edit built-in guest emails` — 5 new `GuestEmail` cases, shared placeholders, the link guard, Writing tips. Docs: [Emails](38-guest-emails/02-emails.md).
+- [ ] `feat(emails): send payment and pre-arrival reminders` — fixed timing, on by default, `guest-emails:send-reminders`. Docs: [Reminders](38-guest-emails/05-automatic-emails.md#reminders).
+- [ ] `feat(emails): content score, sending health and owner warning` — `FetchEmailInsights`, `guest-emails:check-health`, `EmailHealthWarning`. No auto-pause. Docs: [The score](38-guest-emails/08-deliverability.md#the-score).
+- [ ] `feat(admin): guest email health and counts per property` — Bounce % and Content columns, the team card, admin property Emails tab. Docs: [Email counts](38-guest-emails/07-email-counts.md).
+
+On hold, not in this PR: custom emails, Send email and rules (`CustomGuestEmails`), white label (`CustomMailDomain`). See [On hold](38-guest-emails/09-build-plan.md#on-hold).
 
 ## Next
 

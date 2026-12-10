@@ -2,9 +2,54 @@
 
 ## Purpose
 
-Send the right email at the right time without staff remembering: a cut-off reminder 7 days before arrival while a balance is due, a thank you after check-out. The property chooses which event sends which email. Useful rules come filled in.
+Send the right email at the right time without staff remembering. Two reminders are built now, with fixed timing. The rule builder, where the property chooses which event sends which email, is on hold.
 
-## Settings › Emails › Automatic
+## Reminders
+
+Every property gets them, on by default.
+
+| Reminder                | When                             | Sent only when                                                        |
+| ----------------------- | -------------------------------- | --------------------------------------------------------------------- |
+| Payment reminder        | 14 days before arrival, at 09:00 | A balance is due, no company pays the folio, the source is not an OTA |
+| Pre-arrival information | 2 days before arrival, at 10:00  | Always                                                                |
+
+- Times are hotel time. Both go to the booker's email.
+- The reservation must not be cancelled or a no-show, and must have a booker email.
+- The property turns each one off with its switch on the [Emails tab](02-emails.md#settings--emails). It cannot change the timing or the conditions.
+
+### Scheduler
+
+`guest-emails:send-reminders` every 15 minutes, `onOneServer`, `withoutOverlapping`.
+
+1. For each property with the reminder on, find reservations whose target time (arrival minus the days, at the send time, in the property's time zone) is in the past and inside the window below.
+2. For each, write a `guest_email_reminder_runs` row first. The unique key (`reservation_id`, `email`, `target_date`) stops a second send.
+3. Check again just before sending: not cancelled, the condition still holds, the reminder is still on.
+4. Send through `SendGuestEmail`, or record the skip reason.
+
+| Case                          | Behaviour                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| Send window                   | 09:00 to 20:00 hotel time. A target outside it waits for 09:00                  |
+| Missed runs                   | A target up to 24 hours old still sends; older ones are skipped with `too_late` |
+| Reminder turned on today      | Does not send for targets already past                                          |
+| Dates change                  | A new target date is a new key, so the reminder moves with the booking          |
+| Booking made after the target | Nothing sends (a booking made 3 days before arrival gets no payment reminder)   |
+
+Skip reasons (`GuestEmailSkipReason`): `cancelled`, `paid`, `no_email`, `turned_off`, `too_late`, `address_refused`.
+
+### Storage
+
+- `property_email_settings` gets `payment_reminder_enabled` and `pre_arrival_enabled`, both boolean, default true. See [Sending](06-sending.md#sender).
+- `guest_email_reminder_runs`: `property_id`, `reservation_id`, `email` (`GuestEmail`), `target_date`, `outcome` (`sent` or `skipped`), `skip_reason`, `guest_email_send_id`, `ran_at`. Unique (`reservation_id`, `email`, `target_date`).
+
+### Audit
+
+`guest_email.reminder_toggled` when a switch changes.
+
+## On hold: rules
+
+Kept for later behind the `CustomGuestEmails` flag. Not built in this PR. When it is built, the two reminders become default rules and `guest_email_reminder_runs` moves into `guest_email_rule_runs`.
+
+### Settings › Emails › Automatic
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -27,9 +72,9 @@ Send the right email at the right time without staff remembering: a cut-off remi
 
 - The switch saves at once (`AutoSaveStatus`), with a toast.
 - **⋯**: Edit, Duplicate, Delete (custom rules; an AlertDialog). Default rules cannot be deleted, only turned off.
-- Needs `settings.manage` and `GuestEmailPlan`.
+- Needs `settings.manage` and `CustomGuestEmails`.
 
-## Rule form (Sheet)
+### Rule form (Sheet)
 
 ```
 ┌──────────────────────────────────────┐
@@ -52,7 +97,7 @@ Send the right email at the right time without staff remembering: a cut-off remi
 └──────────────────────────────────────┘
 ```
 
-## Triggers
+### Triggers
 
 `GuestEmailTrigger`:
 
@@ -67,7 +112,7 @@ Send the right email at the right time without staff remembering: a cut-off remi
 
 "At once" rules run from the event, after commit. Time rules run from the scheduler.
 
-## Conditions
+### Conditions
 
 | Condition           | Values                                          | Checked                   |
 | ------------------- | ----------------------------------------------- | ------------------------- |
@@ -77,32 +122,32 @@ Send the right email at the right time without staff remembering: a cut-off remi
 
 Payment reminders must leave out OTA bookings (the OTA collects) and company bookings (the agent pays through [agent payment reminders](../15-city-ledger/06-agent-payment-schedule.md#reminders)). The default rules set these conditions.
 
-## Recipients
+### Recipients
 
 - **Booker** (default) and/or **All guests in booking** (each guest with an email, once).
 - Optional Cc, up to 5 (for example the hotel's own reservations inbox).
 - A recipient with no email is a skip with reason "No email".
 
-## Default rules
+### Default rules
 
-Created for a property when `GuestEmailPlan` is turned on. Each points to a built-in email.
+Created for a property when `CustomGuestEmails` is turned on. Each points to a built-in email.
 
 | Rule                 | Trigger                          | Conditions                       | On  |
 | -------------------- | -------------------------------- | -------------------------------- | --- |
 | Booking confirmation | `confirmed`                      | Sources: Booking engine          | Yes |
-| Payment reminder     | `before_arrival`, 14 days, 09:00 | Balance due, no company, not OTA | No  |
-| Pre-arrival info     | `before_arrival`, 2 days, 10:00  | None                             | No  |
+| Payment reminder     | `before_arrival`, 14 days, 09:00 | Balance due, no company, not OTA | Yes |
+| Pre-arrival info     | `before_arrival`, 2 days, 10:00  | None                             | Yes |
 | Thank you            | `after_checkout`, 1 day, 10:00   | None                             | Yes |
 
-Booking confirmation and Thank you replace `OnlineBookingConfirmed` and `StayCheckedOutThanks` for the property: while the rule exists, the old notification is not sent, so the guest never gets two. With `GuestEmailPlan` off, the old notifications send as today.
+Booking confirmation and Thank you replace `OnlineBookingConfirmed` and `StayCheckedOutThanks` for the property: while the rule exists, the old notification is not sent, so the guest never gets two. With `CustomGuestEmails` off, the old notifications send as today.
 
-## Scheduler
+### Scheduler
 
 `guest-emails:run` every 15 minutes, `onOneServer`, `withoutOverlapping`.
 
 1. For each active time rule, find reservations whose target time (date plus offset, at the send time in the property's time zone) is in the past and inside the window below.
 2. For each, write a `guest_email_rule_runs` row first. The unique key (`rule_id`, `reservation_id`, `target_date`) stops a second send.
-3. Check again just before sending: the reservation is not cancelled (except for `cancelled` rules), the conditions still hold, the rule is still on, the property is not paused.
+3. Check again just before sending: the reservation is not cancelled (except for `cancelled` rules), the conditions still hold, the rule is still on.
 4. Send through `SendGuestEmail`, or record the skip reason.
 
 | Rule                          | Behaviour                                                                                     |
@@ -113,13 +158,13 @@ Booking confirmation and Thank you replace `OnlineBookingConfirmed` and `StayChe
 | Dates change                  | A new target date is a new key, so the reminder moves with the booking. The old one never ran |
 | Booking made after the target | Nothing sends (for example a booking made 3 days before arrival misses a 7-day reminder)      |
 
-## Skip reasons
+### Skip reasons
 
-`GuestEmailSkipReason`: `no_email`, `cancelled`, `paid`, `condition_changed`, `rule_off`, `property_paused`, `too_late`, `skipped_by_staff`, `address_refused`.
+`GuestEmailSkipReason`: `no_email`, `cancelled`, `paid`, `condition_changed`, `rule_off`, `too_late`, `skipped_by_staff`, `address_refused`.
 
-## Storage
+### Storage
 
-### `guest_email_rules`
+#### `guest_email_rules`
 
 | Column                    | Type                               | Note                                  |
 | ------------------------- | ---------------------------------- | ------------------------------------- |
@@ -138,10 +183,10 @@ Booking confirmation and Thank you replace `OnlineBookingConfirmed` and `StayChe
 | `is_default`              | boolean                            | Default rules cannot be deleted       |
 | `is_active`               | boolean                            |                                       |
 
-### `guest_email_rule_runs`
+#### `guest_email_rule_runs`
 
 `rule_id`, `reservation_id`, `target_date`, `outcome` (`sent` or `skipped`), `skip_reason`, `guest_email_send_id`, `ran_at`. Unique (`rule_id`, `reservation_id`, `target_date`).
 
-## Audit
+### Audit
 
 `guest_email_rule.created`, `.updated`, `.turned_on`, `.turned_off`, `.deleted`.

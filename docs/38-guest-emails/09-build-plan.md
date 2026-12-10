@@ -1,26 +1,38 @@
 # Build plan
 
-One branch, `feat/guest-emails`, and one PR. Each step is one commit that passes its tests on its own. The checklist item is in [checklist.md](../checklist.md#38-guest-emails).
+One branch, `feat/guest-emails`, and one PR. Each step is one commit that passes its tests on its own. The checklist item is in [checklist.md](../checklist.md#38-guest-emails). Trimmed on 2026-12-10: see [Scope change](01-overview.md#scope-change-2026-12-10).
 
-| #   | Commit                                                              | Part | Builds                                                                                                                                       | Docs                                                                  |
-| --- | ------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| 1   | `docs(emails): plan guest emails and delivery safety`               | –    | This module and the linked updates                                                                                                           | All                                                                   |
-| 2   | `feat(mail): send guest mail through the guests team and subdomain` | B    | The `millionsend_guests` mailer, `GUEST_MAIL_FROM_ADDRESS`, today's guest notifications moved to it, the second webhook secret, 403 handling | [Deliverability](08-deliverability.md#guest-mailer)                   |
-| 3   | `feat(guests): check email addresses on entry`                      | B    | `GuestEmailAddress` and `MailDomainLookup` for send time, the quiet misspelling hint. Nothing refused on entry                               | [Address check](08-deliverability.md#address-check)                   |
-| 4   | `feat(emails): add custom guest emails`                             | A    | `GuestEmailPlan`, `kind` and `name` on `property_guest_emails`, the tabs, New email, the shared placeholders                                 | [Emails](02-emails.md)                                                |
-| 5   | `feat(reservations): send an email from a reservation`              | A    | `SendGuestEmail`, `guest_email_sends`, the send sheet, the Emails tab, Log › Sent emails                                                     | [Send](03-send-from-reservation.md), [Sent emails](04-sent-emails.md) |
-| 6   | `feat(emails): send emails by rule`                                 | A    | `guest_email_rules`, `guest_email_rule_runs`, the Automatic tab, the rule Sheet, default rules, the scheduler                                | [Automatic emails](05-automatic-emails.md)                            |
-| 7   | `feat(emails): pause sending on high bounces`                       | B    | `guest-emails:check-health`, the property pause and banner, the `deliverability.*` webhooks, Sending health                                  | [Auto-pause](08-deliverability.md#auto-pause-per-property)            |
-| 8   | `feat(emails): count usage and bill the email plan`                 | A    | `mail_usage`, the usage bar, quota notifications, `service_fee`, `service_fee_prices`, plan periods                                          | [Usage and billing](07-usage-and-billing.md)                          |
-| 9   | `feat(emails): send from the hotel's own subdomain`                 | A    | `CustomMailDomain`, `property_mail_domains`, the domain section, `guest-emails:check-domains`                                                | [Sending](06-sending.md)                                              |
+| #   | Commit                                                                | Builds                                                                                                                                             | Docs                                                                                                |
+| --- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 1   | `docs(emails): plan guest emails and delivery safety`                 | This module and the linked updates. Done                                                                                                           | All                                                                                                 |
+| 2   | `feat(mail): send guest mail through the guests team and subdomain`   | The `millionsend_guests` mailer, `GUEST_MAIL_FROM_ADDRESS`, today's guest notifications moved to it, the second webhook secret, 403 handling. Done | [Deliverability](08-deliverability.md#guest-mailer)                                                 |
+| 3   | `feat(guests): check email addresses on entry`                        | `GuestEmailAddress` and `MailDomainLookup` for send time, the quiet misspelling hint. Nothing refused on entry. Done                               | [Address check](08-deliverability.md#address-check)                                                 |
+| 4   | `docs(emails): trim guest emails to event emails`                     | This trim                                                                                                                                          | All                                                                                                 |
+| 5   | `feat(emails): log every guest email sent`                            | `SendGuestEmail`, `guest_email_sends`, today's booking guest mail through it, the reservation Emails tab, Log › Sent emails                        | [Sent emails](04-sent-emails.md)                                                                    |
+| 6   | `feat(emails): tabs, sender settings and per-property sender address` | The Emails and General tabs, `property_email_settings`, the slug From address                                                                      | [Emails](02-emails.md#settings--emails), [Sending](06-sending.md)                                   |
+| 7   | `feat(emails): let properties edit built-in guest emails`             | The new `GuestEmail` cases and default text, shared placeholders, the link guard, Writing tips                                                     | [Emails](02-emails.md)                                                                              |
+| 8   | `feat(emails): send payment and pre-arrival reminders`                | The two reminders, their switches, `guest_email_reminder_runs`, `guest-emails:send-reminders`                                                      | [Reminders](05-automatic-emails.md#reminders)                                                       |
+| 9   | `feat(emails): content score, sending health and owner warning`       | `FetchEmailInsights`, `content_score` and `marketing`, Sending health, `guest-emails:check-health`, `EmailHealthWarning`                           | [The score](08-deliverability.md#the-score), [Owner warning](08-deliverability.md#owner-warning)    |
+| 10  | `feat(admin): guest email health and counts per property`             | Bounce % and Content columns, the team card, the Emails tab on the admin property page                                                             | [Email counts](07-email-counts.md), [For platform admins](08-deliverability.md#for-platform-admins) |
 
-Step 7 lands in the same PR as step 6, so automatic emails never run without the auto-pause.
+## On hold
+
+Not in this PR. Each lands behind its flag when management asks for it.
+
+| Feature                       | Flag                                             | Docs                                                         |
+| ----------------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
+| Custom emails                 | `CustomGuestEmails`                              | [Emails](02-emails.md#on-hold-custom-emails)                 |
+| Send email from a reservation | `CustomGuestEmails`                              | [Send from a reservation](03-send-from-reservation.md)       |
+| Rules (Automatic tab)         | `CustomGuestEmails`                              | [Automatic emails](05-automatic-emails.md#on-hold-rules)     |
+| White label                   | `CustomMailDomain`, child of `CustomGuestEmails` | [Sending](06-sending.md#on-hold-your-own-domain-white-label) |
 
 ## Before deploy
 
 Nothing blocks building. Tests use the `array` mailer and local development uses `/mailbox`. Only sending real guest mail needs:
 
-- The MillionSend team **Estatell Guests**, with `guests.estatell.com` verified and a webhook to `/webhooks/millionsend`.
-- Its key and secret set in Coolify.
+1. The MillionSend team **Estatell Guests**.
+2. `guests.estatell.com` on that team: region ap-southeast-1, "Yes, through another provider" (it is today's guest mail moving, so no warm-up that could hold confirmations). Add its DNS records and wait for Verified. Merge SPF or DMARC into a record that already exists on the same name; never add a second one.
+3. A webhook on that team to `/webhooks/millionsend`.
+4. In Coolify: `MILLIONSEND_GUESTS_API_KEY`, `MILLIONSEND_GUESTS_WEBHOOK_SECRET` and `GUEST_MAIL_MAILER=millionsend_guests`.
 
-`SES_TENANTS` does not block any step either. The build goes ahead without it; when its setting is confirmed, adjust [SES tenants](08-deliverability.md#ses-tenants) and nothing else.
+`SES_TENANTS` does not block any step. When its setting is confirmed, adjust [SES tenants](08-deliverability.md#ses-tenants) and nothing else.

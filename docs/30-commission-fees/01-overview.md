@@ -8,23 +8,22 @@ Track what Estatell earns from each property's bookings, hold the money Estatell
 
 ## Decisions
 
-| Area                     | Decision                                                                                                                                                                   |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Services in this release | Booking engine (10%) and channel manager (3%)                                                                                                                              |
-| Flat fees (planned)      | A monthly `service_fee` entry for a paid plan, first the [guest email plan](../38-guest-emails/07-usage-and-billing.md#billing). Not a commission: no rate, no reservation |
-| Commission base          | The amount before tax                                                                                                                                                      |
-| Turning a service on     | A charging period per property and service, started and stopped by admins. No period, no commission                                                                        |
-| Rates                    | One platform rate per service, with history. No rate per property in this release                                                                                          |
-| Rate change              | Applies to bookings made on or after the change date                                                                                                                       |
-| Curlec's normal fee      | Estatell pays it from its commission                                                                                                                                       |
-| Curlec's refund cost     | The property pays the fee Curlec keeps and the RM 0.50 refund fee, from its next payout                                                                                    |
-| Cut-off and payout       | Cut-off on the 15th, payout on the 1st (the Monday if it is a weekend), by due date                                                                                        |
-| Paid voucher             | Never changes. Later corrections go into the next voucher as reversals                                                                                                     |
-| Negative balance         | Carried forward until it reaches RM 50 or 3 months; then the property pays by bank transfer                                                                                |
-| Payout method            | Manual bank transfer by a platform admin. Curlec Route waits for Curlec's answers                                                                                          |
-| Who approves and pays    | Platform admins only                                                                                                                                                       |
-| Property access          | `payouts.view`, given to Owner by default. Shown while a service is on or a non-Draft voucher exists                                                                       |
-| Reuse                    | Each service is one enum case and one rule class. The ledger, vouchers and pages work for any service                                                                      |
+| Area                     | Decision                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Services in this release | Booking engine (10%) and channel manager (3%)                                                         |
+| Commission base          | The amount before tax                                                                                 |
+| Turning a service on     | A charging period per property and service, started and stopped by admins. No period, no commission   |
+| Rates                    | One platform rate per service, with history. No rate per property in this release                     |
+| Rate change              | Applies to bookings made on or after the change date                                                  |
+| Curlec's normal fee      | Estatell pays it from its commission                                                                  |
+| Curlec's refund cost     | The property pays the fee Curlec keeps and the RM 0.50 refund fee, from its next payout               |
+| Cut-off and payout       | Cut-off on the 15th, payout on the 1st (the Monday if it is a weekend), by due date                   |
+| Paid voucher             | Never changes. Later corrections go into the next voucher as reversals                                |
+| Negative balance         | Carried forward until it reaches RM 50 or 3 months; then the property pays by bank transfer           |
+| Payout method            | Manual bank transfer by a platform admin. Curlec Route waits for Curlec's answers                     |
+| Who approves and pays    | Platform admins only                                                                                  |
+| Property access          | `payouts.view`, given to Owner by default. Shown while a service is on or a non-Draft voucher exists  |
+| Reuse                    | Each service is one enum case and one rule class. The ledger, vouchers and pages work for any service |
 
 ## Money flow
 
