@@ -125,6 +125,8 @@ type Props = {
     facilityDefaultDate?: string;
     hasTransport?: boolean;
     legRows?: App.Data.Transportation.TransportLegRowData[];
+    /** "included" on a partner lodge's stay of a package: a new transfer starts as In package. */
+    newTransferChargeType?: App.Enums.TransportChargeType | null;
     transportRoutes?: App.Data.Transfers.TransferRouteData[];
     chargeTypes?: Partial<Record<App.Enums.TransportMode, EnumOption[]>>;
     tours?: App.Data.Facilities.TourOptionData[];
@@ -279,6 +281,7 @@ export default function ReservationShow({
     facilityDefaultDate = '',
     hasTransport = false,
     legRows = [],
+    newTransferChargeType = null,
     transportRoutes = [],
     chargeTypes = {},
     tours = [],
@@ -642,6 +645,7 @@ export default function ReservationShow({
                             <TransportTab
                                 reservationId={reservation.id}
                                 rows={legRows}
+                                newTransferChargeType={newTransferChargeType}
                                 routes={transportRoutes}
                                 chargeTypes={chargeTypes}
                                 boatSetup={boatSetup ?? []}

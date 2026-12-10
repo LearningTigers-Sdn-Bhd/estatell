@@ -33,6 +33,8 @@ class TransportLegRefusals
             TransportLegResult::REFUSAL_CHARGE_NOT_FOUND => $mode === TransportMode::Boat
                 ? ['transport_departure_id', __("This boat's fare is not available. Turn it on or change the departure's fare.")]
                 : ['charge_type', __("This route's price is not available. Turn its charge item on or change the route's price.")],
+            TransportLegResult::REFUSAL_PART_NOT_ALLOWED => [self::FORM, __('Only a transfer can have parts, up to 5.')],
+            TransportLegResult::REFUSAL_PREVIOUS_PART_MISSING => [self::FORM, __('Add the part before this one first.')],
             default => [self::FORM, __('This change was refused.')],
         };
 

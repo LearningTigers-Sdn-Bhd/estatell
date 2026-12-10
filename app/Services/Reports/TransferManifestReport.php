@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Auth;
 /**
  * The road transfers of one date for the drivers: the run sheet's transfers (`TransferRunSheet::query()`), in pick-up
  * order, with one section per vehicle and driver and a last section for the transfers with neither set. Guest names
- * and phones need `guests.view`, as on the run sheet.
+ * and phones need `guests.view`, as on the run sheet. Each part of a transfer in parts is its own row, with its part
+ * and handover note.
  * See docs/24-transportation/10-manifests.md#transfer-manifest.
  */
 class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
@@ -52,6 +53,9 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
         ];
         $canViewGuest = Auth::user()?->can(PermissionEnum::GuestsView->value) ?? false;
         $date = CarbonImmutable::parse($filters->from);
+        $partCounts = $this->runSheet->partCounts($rowKeys === null
+            ? $transfers
+            : $this->runSheet->query($property, $date)->get(['id', 'reservation_unit_id', 'direction']));
 
         return array_values($transfers
             ->map(fn (UnitTransportLeg $transfer): TransferManifestRow => TransferManifestRow::fromModel(
@@ -60,6 +64,7 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
                 $rooms[$transfer->direction->value][$transfer->reservation_unit_id] ?? null,
                 $canViewGuest,
                 $canViewGuest ? $this->guestParty->line([$transfer->reservationUnit], $date, $transfer->reservationUnit->reservation->booker) : null,
+                $partCounts[$transfer->id] ?? 1,
             ))
             ->all());
     }
@@ -126,8 +131,10 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
         return new ReportTotals([
             'pickup' => null,
             'direction' => null,
+            'part' => null,
             'route' => null,
             'place' => null,
+            'handover' => null,
             'unit' => null,
             'lead_guest' => null,
             'phone' => null,

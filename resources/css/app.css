@@ -13,6 +13,9 @@
 @theme {
     --container-8xl: 90rem;
 
+    /* The overlay behind a Dialog, Sheet or Drawer: a slight blur, so staff can still read the page behind. */
+    --blur-2xs: 1.5px;
+
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);

@@ -15,6 +15,9 @@ use Spatie\LaravelData\Data;
  * not see guests. `unit` is the room number or bed of the night the direction needs, else the room type. Load the
  * transfer with `transportRoute`, `transportRun.crew` and the unit with `reservation.booker`, `roomType` and
  * `guests.guest`.
+ *
+ * A transfer in parts shows each part as its own row: `part` of `partCount` ("Part 1 of 2") and its `handoverNote`.
+ * See docs/24-transportation/11-multi-leg-transfers.md.
  */
 class TransferRunRowData extends Data
 {
@@ -43,9 +46,12 @@ class TransferRunRowData extends Data
         public ?int $vehicleId,
         public ?int $driverId,
         public ?int $guideId,
+        public int $part,
+        public int $partCount,
+        public ?string $handoverNote,
     ) {}
 
-    public static function fromModel(UnitTransportLeg $transfer, ?string $room, bool $canViewGuest): self
+    public static function fromModel(UnitTransportLeg $transfer, ?string $room, bool $canViewGuest, int $partCount = 1): self
     {
         $unit = $transfer->reservationUnit;
         $occupant = ($unit->guests->firstWhere('is_primary', true) ?? $unit->guests->first())->guest ?? $unit->reservation->booker;
@@ -76,6 +82,9 @@ class TransferRunRowData extends Data
             vehicleId: $transfer->transportRun?->vehicle_id,
             driverId: $transfer->transportRun?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id,
             guideId: $transfer->transportRun?->crew->first(fn (TransportCrewMember $member): bool => ! $member->pivot->in_charge)?->id,
+            part: $transfer->part,
+            partCount: max($partCount, $transfer->part),
+            handoverNote: $transfer->handover_note,
         );
     }
 }

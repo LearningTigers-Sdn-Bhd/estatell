@@ -5,6 +5,51 @@ import { legError, legsPayload, NO_LEGS } from './transport-legs';
 const stayTimes = { in: '09:45', out: '10:15' };
 
 describe('the legs of a new booking', () => {
+    test('a transfer sends its later parts with their handover, and none without a first part', () => {
+        const part = (value: string, time: string, handover: string) => ({
+            value,
+            pickup_time: time,
+            flight_number: '',
+            bags: '',
+            handover_note: handover,
+        });
+        const legs = {
+            ...NO_LEGS,
+            road: {
+                ...NO_LEGS.road,
+                in: {
+                    value: '4:per_person',
+                    pickup_time: '06:00',
+                    flight_number: '',
+                    bags: '',
+                },
+            },
+            roadParts: {
+                in: [
+                    part('5:included', '11:30', ' Mile 32 '),
+                    part('', '', ''),
+                ],
+                out: [part('5:included', '09:00', '')],
+            },
+        };
+
+        const payload = legsPayload(legs, stayTimes);
+
+        expect(payload.road.in_parts).toEqual([
+            {
+                charge_type: 'included',
+                transport_route_id: 5,
+                transport_departure_id: null,
+                time: '11:30',
+                flight_number: null,
+                bags: null,
+                note: null,
+                handover_note: 'Mile 32',
+            },
+        ]);
+        expect(payload.road.out_parts).toBeUndefined();
+    });
+
     test('a scheduled boat sends its departure and no time', () => {
         const payload = legsPayload(
             {

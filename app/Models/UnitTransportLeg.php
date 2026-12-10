@@ -15,8 +15,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * One room travelling one way in one mode (Decision 6). At most one per unit, mode and direction. The date is the unit's
- * arrival (In) or departure (Out) date. Replaced `UnitBoatTrip` and `UnitTransfer` in step 11.
+ * One room travelling one way in one mode (Decision 6), or one part of that journey. At most one per unit, mode,
+ * direction and part. A road transfer has parts 1 to 5, each driven by someone else, with a handover note; a boat leg is
+ * always part 1. The date is the unit's arrival (In) or departure (Out) date. Replaced `UnitBoatTrip` and `UnitTransfer`
+ * in step 11. See docs/24-transportation/11-multi-leg-transfers.md.
  *
  * By mode:
  * - Boat: a per person leg names its departure (the departure names the route); a private (charter) leg names its
@@ -30,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $reservation_unit_id
  * @property TransportMode $mode
  * @property TransportDirection $direction
+ * @property int $part 1 to 5, in travel order. Always 1 on a boat leg.
  * @property TransportChargeType $charge_type
  * @property int|null $transport_route_id
  * @property int|null $transport_departure_id
@@ -38,12 +41,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $flight_number
  * @property int|null $bags
  * @property string|null $note
+ * @property string|null $handover_note Where and when this part meets the one before it. Road only.
  * @property CarbonImmutable|null $ticked_at When someone ticked that the guests arrived or left.
  * @property int|null $ticked_by
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'reservation_unit_id', 'mode', 'direction', 'charge_type', 'transport_route_id', 'transport_departure_id', 'transport_run_id', 'pickup_time', 'flight_number', 'bags', 'note', 'ticked_at', 'ticked_by'])]
+#[Fillable(['property_id', 'reservation_unit_id', 'mode', 'direction', 'part', 'charge_type', 'transport_route_id', 'transport_departure_id', 'transport_run_id', 'pickup_time', 'flight_number', 'bags', 'note', 'handover_note', 'ticked_at', 'ticked_by'])]
 class UnitTransportLeg extends Model
 {
     /** @use HasFactory<UnitTransportLegFactory> */
@@ -56,6 +60,7 @@ class UnitTransportLeg extends Model
             'mode' => TransportMode::class,
             'direction' => TransportDirection::class,
             'charge_type' => TransportChargeType::class,
+            'part' => 'integer',
             'bags' => 'integer',
             'ticked_at' => 'datetime',
         ];

@@ -12,7 +12,9 @@ use Spatie\LaravelData\Data;
  * One transfer of the Transfer manifest: a room's road transfer in or out on the date. The property names are the column
  * keys of `ReportKey::TransferManifest`. `key` is the transfer id. `vehicle_id` and `driver_id` group the row into its
  * section (one per vehicle and driver); they are not columns. `lead_guest` and `phone` are null when the user may not
- * see guests, as on the run sheet, and so is `party`, everyone in the room (`GuestParty`).
+ * see guests, as on the run sheet, and so is `party`, everyone in the room (`GuestParty`). `part` is "1 of 2" on a
+ * transfer in parts (empty otherwise), and `handover` where that part meets the one before.
+ * See docs/24-transportation/11-multi-leg-transfers.md.
  */
 class TransferManifestRow extends Data implements ReportRow
 {
@@ -38,6 +40,8 @@ class TransferManifestRow extends Data implements ReportRow
         public ?string $note,
         public ?int $vehicle_id = null,
         public ?int $driver_id = null,
+        public ?string $part = null,
+        public ?string $handover = null,
     ) {}
 
     /**
@@ -47,8 +51,10 @@ class TransferManifestRow extends Data implements ReportRow
      *
      * @param  string|null  $room  The room number or bed label of the night the direction needs, when one is assigned.
      */
-    public static function fromModel(UnitTransportLeg $transfer, ReservationUnit $unit, ?string $room, bool $canViewGuest, ?string $party = null): self
+    public static function fromModel(UnitTransportLeg $transfer, ReservationUnit $unit, ?string $room, bool $canViewGuest, ?string $party = null, int $partCount = 1): self
     {
+        $partCount = max($partCount, $transfer->part);
+
         $occupant = ($unit->guests->firstWhere('is_primary', true) ?? $unit->guests->first())->guest ?? $unit->reservation->booker;
         $route = $transfer->transportRoute;
         $vehicle = $transfer->transportRun?->vehicle;
@@ -76,6 +82,8 @@ class TransferManifestRow extends Data implements ReportRow
             note: $transfer->note,
             vehicle_id: $vehicle?->id,
             driver_id: $driver?->id,
+            part: $partCount > 1 ? __(':part of :count', ['part' => $transfer->part, 'count' => $partCount]) : null,
+            handover: $transfer->handover_note,
         );
     }
 
@@ -95,8 +103,10 @@ class TransferManifestRow extends Data implements ReportRow
         return [
             'pickup' => $this->pickup,
             'direction' => $this->direction,
+            'part' => $this->part ?? '',
             'route' => $this->route,
             'place' => $this->place,
+            'handover' => $this->handover ?? '',
             'unit' => $this->unit,
             'lead_guest' => $this->lead_guest ?? '',
             'phone' => $this->phone ?? '',

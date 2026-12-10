@@ -127,8 +127,9 @@ class ReservationUnitData extends Data
     }
 
     /**
-     * The inline text of a road leg on the Units tab, "10:30 Shared", or null when the unit has none or its transfers
-     * were not loaded (Land transfers off).
+     * The inline text of a road leg on the Units tab, "10:30 Shared", or "10:30 Shared · 2 parts" for a transfer in parts
+     * (the first part's time and type), or null when the unit has none or its transfers were not loaded (Land transfers
+     * off).
      */
     private static function transferShort(ReservationUnit $unit, TransportDirection $direction): ?string
     {
@@ -136,8 +137,15 @@ class ReservationUnitData extends Data
             return null;
         }
 
-        $leg = $unit->transfers->first(fn (UnitTransportLeg $leg): bool => $leg->direction === $direction);
+        $parts = $unit->transfers->filter(fn (UnitTransportLeg $leg): bool => $leg->direction === $direction)->sortBy('part');
+        $leg = $parts->first();
 
-        return $leg === null ? null : substr((string) $leg->pickup_time, 0, 5).' '.$leg->charge_type->label(TransportMode::Road);
+        if ($leg === null) {
+            return null;
+        }
+
+        $text = substr((string) $leg->pickup_time, 0, 5).' '.$leg->charge_type->label(TransportMode::Road);
+
+        return $parts->count() > 1 ? $text.' · '.__(':count parts', ['count' => $parts->count()]) : $text;
     }
 }

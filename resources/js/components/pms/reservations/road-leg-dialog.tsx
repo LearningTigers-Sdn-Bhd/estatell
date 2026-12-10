@@ -25,6 +25,8 @@ type Props = {
     onOpenChange: (open: boolean) => void;
     reservationId: number;
     row: Row;
+    /** The type a new transfer or part starts with (In package on a partner lodge's stay), or none picked. */
+    newChargeType: App.Enums.TransportChargeType | null;
     /** The property's available road routes. Every route runs both ways. */
     routes: Route[];
     chargeTypes: EnumOption[];
@@ -32,9 +34,11 @@ type Props = {
 };
 
 /**
- * Set or remove one road leg (Transfer in or Transfer out) of a room from the Transport tab: the type, the route, the
- * pick-up time, and the optional flight, bags and note. "No transfer" removes it.
- * See docs/24-transportation/06-legs.md#transport-tab.
+ * Set or remove one road leg (Transfer in or Transfer out) of a room from the Transport tab, or one part of a transfer
+ * in parts: the type, the route, the pick-up time, and the optional flight, bags, note and handover. "No transfer"
+ * removes it; removing a part moves the parts after it down. The handover shows on part 2 on, and on a Transfer in,
+ * where guests may come off another lodge's van. See docs/24-transportation/06-legs.md#transport-tab and
+ * docs/24-transportation/11-multi-leg-transfers.md.
  */
 export function RoadLegDialog(props: Props) {
     return <RoadLegForm key={useFreshOnOpen(props.open)} {...props} />;
@@ -45,12 +49,13 @@ function RoadLegForm({
     onOpenChange,
     reservationId,
     row,
+    newChargeType,
     routes,
     chargeTypes,
     currency,
 }: Props) {
     const form = useForm({
-        charge_type: (row.chargeType ?? NONE) as string,
+        charge_type: (row.chargeType ?? newChargeType ?? NONE) as string,
         transport_route_id:
             row.routeId === null
                 ? routes.length === 1
@@ -61,7 +66,11 @@ function RoadLegForm({
         flight_number: row.flightNumber ?? '',
         bags: row.bags === null ? '' : String(row.bags),
         note: row.note ?? '',
+        part: row.part,
+        handover_note: row.handoverNote ?? '',
     });
+    const showsHandover = row.part > 1 || row.direction === 'in';
+    const partTitle = row.partCount > 1 ? `, part ${row.part}` : '';
     const route = routes.find(
         (candidate) => String(candidate.id) === form.data.transport_route_id,
     );
@@ -85,7 +94,10 @@ function RoadLegForm({
                 return;
             }
 
-            router.delete(clear.url(params), options);
+            router.delete(
+                clear.url(params, { query: { part: row.part } }),
+                options,
+            );
 
             return;
         }
@@ -98,7 +110,7 @@ function RoadLegForm({
             variant="dialog"
             open={open}
             onOpenChange={onOpenChange}
-            title={`${row.directionLabel} · ${row.unitLabel}`}
+            title={`${row.directionLabel}${partTitle} · ${row.unitLabel}`}
             description={formatDate(row.date)}
             errors={form.errors}
             dirty={form.isDirty}
@@ -231,6 +243,31 @@ function RoadLegForm({
                         />
                         <FieldError>{form.errors.note}</FieldError>
                     </Field>
+                    {showsHandover && (
+                        <Field data-invalid={!!form.errors.handover_note}>
+                            <FieldLabel htmlFor="road-leg-handover">
+                                Handover (optional)
+                            </FieldLabel>
+                            <Input
+                                id="road-leg-handover"
+                                maxLength={200}
+                                placeholder="e.g. Meet at Mile 32 Shell station, 11:30"
+                                value={form.data.handover_note}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'handover_note',
+                                        event.target.value,
+                                    )
+                                }
+                                aria-invalid={!!form.errors.handover_note}
+                            />
+                            <FieldDescription>
+                                Where this driver collects the guests from the
+                                one before.
+                            </FieldDescription>
+                            <FieldError>{form.errors.handover_note}</FieldError>
+                        </Field>
+                    )}
                 </>
             )}
         </FormOverlay>

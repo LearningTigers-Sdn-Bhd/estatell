@@ -23,6 +23,18 @@ enum TransportDirection: string
         };
     }
 
+    /**
+     * The label of one leg, or of a later part of a transfer in parts: "Boat in", "Transfer in" or "Transfer in, part 2".
+     * Part 1 keeps the plain words, as a transfer had before it had parts. Only a road transfer has parts.
+     * See docs/24-transportation/11-multi-leg-transfers.md.
+     */
+    public function legLabel(TransportMode $mode, int $part = 1): string
+    {
+        $label = $this->label($mode);
+
+        return $part === 1 ? $label : __(':direction, part :part', ['direction' => $label, 'part' => $part]);
+    }
+
     /** @return list<array{value: string, label: string}> */
     public static function options(TransportMode $mode): array
     {
