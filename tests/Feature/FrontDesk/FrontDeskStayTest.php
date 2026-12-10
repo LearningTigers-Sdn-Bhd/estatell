@@ -9,6 +9,7 @@ use App\Actions\FrontDesk\UnitStayResult;
 use App\Actions\Webhooks\TriggerWebhook;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\FolioStatus;
+use App\Enums\GuestEmail;
 use App\Enums\HousekeepingStatus;
 use App\Enums\PermissionEnum;
 use App\Enums\RegistrationCardStatus;
@@ -23,6 +24,7 @@ use App\Models\Company;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Property;
+use App\Models\PropertyGuestEmail;
 use App\Models\PropertySetting;
 use App\Models\RegistrationCard;
 use App\Models\RegistrationCardTerms;
@@ -578,11 +580,30 @@ test('the thank-you email goes to the guest with the dates, and with the stay pa
 
     Notification::assertSentOnDemandTimes(StayCheckedOutThanks::class, 1);
     Notification::assertSentOnDemand(StayCheckedOutThanks::class, fn (StayCheckedOutThanks $mail, array $channels, object $notifiable): bool => $notifiable->routes['mail'] === 'aisha@example.test'
-        && $mail->guestName === 'Aisha'
+        && $mail->paragraphs[0] === 'Hello Aisha,'
         && $mail->reference === $setup['reservation']->reference
         && $mail->checkedOutDate === today()->toDateString()
         && ($mail->stayUrl !== null) === $concierge);
 })->with([true, false]);
+
+test('the thank-you email uses the property\'s own wording with the placeholders filled in', function () {
+    Queue::fake();
+    Notification::fake();
+    $setup = stayDeskInHouse();
+    $setup['reservation']->booker->forceFill(['full_name' => 'Aisha Binti Rahman', 'email' => 'aisha@example.test'])->save();
+    PropertyGuestEmail::factory()->for($setup['property'])->create([
+        'email' => GuestEmail::ThankYou,
+        'subject' => 'Thanks for {nights} nights, {guest_name}',
+        'body' => "Hi {guest_name},\n\nYour booking {reference} is closed. Call {hotel_phone} any time.",
+    ]);
+    $setup['property']->forceFill(['contact_phone' => '+60 88 123 456'])->save();
+    stayDeskCheckOut($setup);
+
+    app(SendStayCheckOutEmail::class)($setup['property']->id, $setup['unit']->id);
+
+    Notification::assertSentOnDemand(StayCheckedOutThanks::class, fn (StayCheckedOutThanks $mail): bool => $mail->subject === 'Thanks for 2 nights, Aisha'
+        && $mail->paragraphs === ['Hi Aisha,', 'Your booking '.$setup['reservation']->reference.' is closed. Call +60 88 123 456 any time.']);
+});
 
 test('the thank-you email is not sent for a stay that is not checked out, or a guest with no email', function (string $case) {
     Queue::fake();

@@ -29,10 +29,12 @@ it('lists the emails the property sends, grouped by module', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/emails/index')
-            ->has('emails', 1)
-            ->where('emails.0.value', 'e_invoice')
-            ->where('emails.0.module', 'E-invoicing')
-            ->where('emails.0.customised', true));
+            ->has('emails', 2)
+            ->where('emails.0.value', 'thank_you')
+            ->where('emails.0.customised', false)
+            ->where('emails.1.value', 'e_invoice')
+            ->where('emails.1.module', 'E-invoicing')
+            ->where('emails.1.customised', true));
 });
 
 it('shows the default e-invoice email with a preview rendered from the mail template', function () {
@@ -118,7 +120,8 @@ it('hides the e-invoice email without e-invoicing, and the pages from staff with
     $this->actingAs($owner)->get(route('settings.emails.index', $other->code))->assertNotFound();
 
     Feature::for($owner->property)->deactivate(EInvoicing::class);
-    $this->actingAs($owner)->get(route('settings.emails.index', $owner->property->code))->assertRedirect(route('settings.emails.general', $owner->property->code));
+    $this->actingAs($owner)->get(route('settings.emails.index', $owner->property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('emails', fn ($emails): bool => ! collect($emails)->contains('value', 'e_invoice')));
     $this->actingAs($owner)->get(route('settings.emails.edit', [$owner->property->code, 'e_invoice']))->assertNotFound();
     $this->actingAs($owner)->postJson(route('settings.emails.preview', [$owner->property->code, 'e_invoice']), [])->assertNotFound();
 });

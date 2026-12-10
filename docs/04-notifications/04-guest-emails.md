@@ -26,6 +26,7 @@ Settings › Emails is the one place for every email the property sends to guest
 - **The preview** is in the right rail (`asideWidth="email"`: 28rem, 38rem from `xl`, so the 570px email fits). It is the real email: `GuestEmailPreview` builds the email's notification with example details and the property's real name, and renders it with the same mail template it is sent with. Above it are the subject, where replies go, and a **Fit / Fill** toggle (remembered in the browser): Fit lays the email out at 680px (the 570px card with a margin each side, above the template's 600px mobile breakpoint) and scales it down to the rail; Fill shows it at real size across the rail, so a narrow rail gets the mobile layout. It refreshes 400 ms after typing stops; an older answer never replaces a newer one. Unknown placeholders show as empty in the preview; saving refuses them.
 - The e-invoice **Email to guest** dialog shows the same rendered email, with the real details (`SubmissionView` adds `guest_email.html`). The E-invoicing General tab links to the e-invoice email.
 - A placeholder the email does not know (`{guestname}`) is refused: "Unknown placeholder: {guestname}. Use only the placeholders listed below."
+- The [link guard](../38-guest-emails/02-emails.md#link-guard) refuses a short link (bit.ly) and more than 2 links. **Writing tips** in the Wording heading opens a read-only Sheet of advice.
 - Saving logs `guest_email.updated` (old and new text); resetting logs `guest_email.reset`.
 
 ## Emails

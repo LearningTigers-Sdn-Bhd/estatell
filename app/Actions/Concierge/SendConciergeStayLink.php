@@ -14,6 +14,8 @@ use App\Notifications\ConciergeStayLink;
 use App\Services\Kiosk\KioskPin;
 use App\Services\Kiosk\KioskPinStatus;
 use App\Services\Kiosk\KioskStays;
+use App\Services\Notifications\BookingEmailValues;
+use App\Services\Notifications\GuestEmailText;
 use App\Services\Webhooks\Payloads\GuestWebhookPayload;
 use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
@@ -28,6 +30,8 @@ class SendConciergeStayLink
         private KioskStays $stays,
         private KioskPin $pins,
         private GuestWebhookPayload $guests,
+        private GuestEmailText $text,
+        private BookingEmailValues $values,
     ) {}
 
     /**
@@ -59,9 +63,14 @@ class SendConciergeStayLink
         $timeZone = $stay->property->settings->time_zone;
 
         if ($email !== null) {
+            $text = $this->text->for($stay->property, GuestEmail::ConciergeStayLink);
+            $guestName = Str::of($guest->full_name)->trim()->before(' ')->toString() ?: __('guest');
+            $content = $this->text->compose($text, $this->values->for($stay->property, $stay->reservation, $guestName, null, $text['subject'].$text['body']));
+
             app(SendGuestEmail::class)($stay->property_id, $stay->reservation, GuestEmail::ConciergeStayLink, $email, new ConciergeStayLink(
+                $content['subject'],
+                $content['paragraphs'],
                 $stay->property->name,
-                Str::of($guest->full_name)->trim()->before(' ')->toString() ?: __('guest'),
                 $stay->arrival_date->toDateString(),
                 $stay->departure_date->toDateString(),
                 $url,

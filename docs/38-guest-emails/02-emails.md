@@ -62,22 +62,24 @@ The existing editor (a fixed-height `Workspace`, the preview in the right rail).
 
 ## Built-in emails
 
-| Email                   | Sent when                             | Today                                | Fixed parts under the message            |
-| ----------------------- | ------------------------------------- | ------------------------------------ | ---------------------------------------- |
-| Booking confirmation    | A booking engine booking is confirmed | `OnlineBookingConfirmed`, fixed text | Booking details, Manage booking button   |
-| Payment reminder        | 14 days before arrival, balance due   | New                                  | Booking details, balance, Pay now button |
-| Pre-arrival information | 2 days before arrival                 | New                                  | Booking details, Manage booking button   |
-| Thank you               | After check-out                       | `StayCheckedOutThanks`, fixed text   | Booking details                          |
-| Concierge stay link     | After check-in, door PIN ready        | `ConciergeStayLink`, fixed text      | The stay link and the door PIN           |
-| E-invoice for the guest | Staff press Email to guest            | Built, editable                      | E-invoice details, View e-invoice button |
+| Email                   | Sent when                             | Listed when              | Fixed parts under the message                                  |
+| ----------------------- | ------------------------------------- | ------------------------ | -------------------------------------------------------------- |
+| Booking confirmation    | A booking engine booking is confirmed | The booking engine is on | Booking details, Manage booking button                         |
+| Payment reminder        | 14 days before arrival, balance due   | Step 8                   | Booking details, balance, Pay now button                       |
+| Pre-arrival information | 2 days before arrival                 | Step 8                   | Booking details, Manage booking button                         |
+| Thank you               | After check-out                       | Always                   | Stay details, the invoice and receipts link (with Concierge)   |
+| Concierge stay link     | After check-in, door PIN ready        | Concierge is on          | Stay details, door PIN, Open my stay button, "Keep this email" |
+| E-invoice for the guest | Staff press Email to guest            | E-invoicing is on        | E-invoice details, View e-invoice button                       |
 
-Other guest mail keeps its fixed text: `OnlineBookingCancelled`, `LateOnlinePaymentRefunded`, `ConciergeWalkInConfirmed` and `PosDigitalReceipt`. Every guest email about a booking has a `GuestEmail` case, so [Sent emails](04-sent-emails.md) can name it; `isEditable()` says which ones Settings › Emails lists (today only the e-invoice). Making a built-in email editable gives its case default text and placeholders. No row in `property_guest_emails` means the default text, as today.
+The default text of each email is the wording it had before it became editable, with two changes: the greeting ("Hello {guest_name},") is now the first line of the message, and the Concierge stay link subject is always "Your stay at {hotel_name}: your link" (it used to say "your door PIN and link" when the PIN was ready). The two reminders get their cases and default text in step 8, with the code that sends them.
+
+Other guest mail keeps its fixed text: `OnlineBookingCancelled`, `LateOnlinePaymentRefunded`, `ConciergeWalkInConfirmed` and `PosDigitalReceipt`. Every guest email about a booking has a `GuestEmail` case, so [Sent emails](04-sent-emails.md) can name it; `isEditable()` says which ones Settings › Emails lists. Making a built-in email editable gives its case default text and placeholders. No row in `property_guest_emails` means the default text, as today.
 
 The property changes the subject and the message only. The fixed parts are added by the mail template, so the guest always knows which booking the email is about, and a PIN, an amount or a button can never be removed by mistake.
 
 ## Placeholders
 
-Booking emails share one set. Each email may add its own (the e-invoice email keeps `{invoice_number}`).
+Booking emails share one set (`BookingEmailValues`). Each email may add its own (the e-invoice email keeps `{invoice_number}`). `{total}` reads the booking summary only when the text uses it, and is empty when a company pays.
 
 | Placeholder     | Value                                                            |
 | --------------- | ---------------------------------------------------------------- |
@@ -89,7 +91,7 @@ Booking emails share one set. Each email may add its own (the e-invoice email ke
 | `{departure}`   | Last departure date                                              |
 | `{nights}`      | Number of nights                                                 |
 | `{total}`       | The booking total, with currency                                 |
-| `{balance}`     | The balance due, with currency (Payment reminder)                |
+| `{balance}`     | The balance due, with currency (Payment reminder, from step 8)   |
 | `{manage_link}` | The Manage booking link (booking engine only; empty otherwise)   |
 | `{hotel_name}`  | The property's name                                              |
 | `{hotel_phone}` | The property's phone                                             |
@@ -109,7 +111,7 @@ The list of shorteners lives in `GuestEmailText`. The rules run in `GuestEmailRe
 
 ## Writing tips
 
-A read-only right Sheet, with only **Close**. It opens from the Wording header in the editor and from the Sending health header on the General tab. The text is the same for every property and lives in the page.
+A read-only right Sheet, with only **Close**. It opens from the Wording header in the editor and, from step 9, from the Sending health header on the General tab. The text is the same for every property and lives in the page.
 
 ```
 ┌─ Writing tips ──────────────────────────────────────────────── ✕ ┐

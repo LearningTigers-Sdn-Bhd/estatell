@@ -38,7 +38,7 @@ enum GuestEmail: string
      */
     public function isEditable(): bool
     {
-        return $this === self::EInvoice;
+        return in_array($this, [self::BookingConfirmation, self::ConciergeStayLink, self::ThankYou, self::EInvoice], true);
     }
 
     /**
@@ -83,6 +83,9 @@ enum GuestEmail: string
     public function description(): string
     {
         return match ($this) {
+            self::BookingConfirmation => __('Sent when a booking engine booking is confirmed. The booking details and a Manage booking button are added below your message.'),
+            self::ConciergeStayLink => __('Sent after check-in, once the door PIN is ready. The stay details, the door PIN and an Open my stay button are added below your message.'),
+            self::ThankYou => __('Sent after check-out. The stay details, and the link to the invoice and receipts when Concierge is on, are added below your message.'),
             self::EInvoice => __('Sent when staff press Email to guest on an e-invoice LHDN accepted. A View e-invoice button and the e-invoice details are added below your message.'),
             default => throw new LogicException("{$this->value} has fixed text."),
         };
@@ -91,6 +94,9 @@ enum GuestEmail: string
     public function defaultSubject(): string
     {
         return match ($this) {
+            self::BookingConfirmation => __('Your booking at {hotel_name} is confirmed'),
+            self::ConciergeStayLink => __('Your stay at {hotel_name}: your link'),
+            self::ThankYou => __('Thank you for staying at {hotel_name}'),
             self::EInvoice => __('Your e-invoice from {hotel_name}'),
             default => throw new LogicException("{$this->value} has fixed text."),
         };
@@ -99,6 +105,9 @@ enum GuestEmail: string
     public function defaultBody(): string
     {
         return match ($this) {
+            self::BookingConfirmation => __("Hello {guest_name},\n\nThank you for booking with {hotel_name}. Your payment is received and your rooms are held for you.\n\nUse the link below to view your booking or to cancel it."),
+            self::ConciergeStayLink => __("Hello {guest_name},\n\nWelcome to {hotel_name}. Use the link below during your stay to ask the front desk for something, see your bill and documents, and check out."),
+            self::ThankYou => __("Hello {guest_name},\n\nYou are checked out. Thank you for staying with {hotel_name}. We hope to see you again."),
             self::EInvoice => __("Dear {guest_name},\n\nThank you for staying with us. Your e-invoice {invoice_number} for {amount} has been accepted by LHDN, the Malaysian tax authority.\n\nPress the button below to view it on MyInvois. You can download it or keep the link for your records.\n\nIf any details are wrong, reply to this email and we will correct it."),
             default => throw new LogicException("{$this->value} has fixed text."),
         };
@@ -112,6 +121,7 @@ enum GuestEmail: string
     public function placeholders(): array
     {
         return match ($this) {
+            self::BookingConfirmation, self::ConciergeStayLink, self::ThankYou => self::bookingPlaceholders(),
             self::EInvoice => [
                 ['key' => 'guest_name', 'label' => __('Name on the e-invoice'), 'example' => 'Ahmad Razak'],
                 ['key' => 'hotel_name', 'label' => __('Your property name'), 'example' => 'Boreno Hotel'],
@@ -121,5 +131,27 @@ enum GuestEmail: string
             ],
             default => throw new LogicException("{$this->value} has fixed text."),
         };
+    }
+
+    /**
+     * The placeholders every booking email shares. See docs/38-guest-emails/02-emails.md#placeholders.
+     *
+     * @return list<array{key: string, label: string, example: string}>
+     */
+    private static function bookingPlaceholders(): array
+    {
+        return [
+            ['key' => 'guest_name', 'label' => __('Name of the guest the email goes to'), 'example' => 'Ali'],
+            ['key' => 'booker_name', 'label' => __('Name of the booker'), 'example' => 'Ali Hassan'],
+            ['key' => 'short_code', 'label' => __('Booking code'), 'example' => 'K7P2Q'],
+            ['key' => 'reference', 'label' => __('Reservation reference'), 'example' => 'R-1042'],
+            ['key' => 'arrival', 'label' => __('Arrival date'), 'example' => '20 Oct 2026'],
+            ['key' => 'departure', 'label' => __('Departure date'), 'example' => '22 Oct 2026'],
+            ['key' => 'nights', 'label' => __('Number of nights'), 'example' => '2'],
+            ['key' => 'total', 'label' => __('Booking total, empty when a company pays'), 'example' => 'MYR 480.00'],
+            ['key' => 'manage_link', 'label' => __('Manage booking link, booking engine bookings only'), 'example' => 'https://booking.estatell.com/manage/…'],
+            ['key' => 'hotel_name', 'label' => __('Your property name'), 'example' => 'Boreno Hotel'],
+            ['key' => 'hotel_phone', 'label' => __('Your property phone'), 'example' => '+60 88 123 456'],
+        ];
     }
 }

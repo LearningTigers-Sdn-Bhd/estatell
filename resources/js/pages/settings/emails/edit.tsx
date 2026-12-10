@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { EmailPreview } from '@/components/pms/email-preview';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
+import { GuestEmailWritingTips } from '@/components/pms/settings/guest-email-writing-tips';
 import { SaveBar } from '@/components/pms/save-bar';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Workspace } from '@/components/pms/workspace';
@@ -234,6 +235,7 @@ function GuestEmailEditor({
                     icon={Mail}
                     title="Wording"
                     description={email.description}
+                    actions={<GuestEmailWritingTips />}
                 />
                 <div className="flex flex-col gap-5 px-2 pb-2">
                     <Field data-invalid={!!form.errors.subject}>

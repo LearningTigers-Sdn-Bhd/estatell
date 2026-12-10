@@ -6,6 +6,8 @@ Send the right email at the right time without staff remembering. Two reminders 
 
 ## Reminders
 
+Each reminder is a `GuestEmail` case with default text, added in the same step that sends it (build plan step 8), so Settings › Emails lists it only once it goes out.
+
 Every property gets them, on by default.
 
 | Reminder                | When                             | Sent only when                                                        |

@@ -27,7 +27,7 @@ use Spatie\Activitylog\Models\Activity;
 
 function thankYou(): StayCheckedOutThanks
 {
-    return new StayCheckedOutThanks('Sand Bay', 'Ali', 'R-1001', '2026-10-12', '2026-10-14', null);
+    return new StayCheckedOutThanks('Thank you for staying at Sand Bay', ['Hello Ali,'], 'Sand Bay', 'R-1001', '2026-10-12', '2026-10-14', null);
 }
 
 it('keeps a copy of a guest email, links its mail log row and logs it on the reservation', function () {
@@ -67,7 +67,7 @@ it('masks the door PIN in the copy but sends it to the guest', function () {
         $sentBody = $event->message->getHtmlBody();
     });
 
-    $send = app(SendGuestEmail::class)($property->id, null, GuestEmail::ConciergeStayLink, 'ali@gmail.com', new ConciergeStayLink('Sand Bay', 'Ali', '2026-10-12', '2026-10-14', 'https://stay.test/x', '101', '482913', '14 Oct 2026, 2:00 PM'));
+    $send = app(SendGuestEmail::class)($property->id, null, GuestEmail::ConciergeStayLink, 'ali@gmail.com', new ConciergeStayLink('Your stay at Sand Bay: your link', ['Hello Ali,'], 'Sand Bay', '2026-10-12', '2026-10-14', 'https://stay.test/x', '101', '482913', '14 Oct 2026, 2:00 PM'));
 
     expect($send->body_html)->not->toContain('482913')->toContain('••••')
         ->and($sentBody)->toContain('482913');
@@ -166,6 +166,6 @@ it('refuses to edit a guest email that keeps its fixed text', function () {
     [$owner, $property] = reportSetup(DefaultRoleEnum::Owner);
 
     $this->actingAs($owner)
-        ->put(route('settings.emails.update', ['property' => $property->code, 'email' => GuestEmail::ThankYou->value]), ['subject' => 'Hi {guest_name}', 'body' => 'Thanks'])
+        ->put(route('settings.emails.update', ['property' => $property->code, 'email' => GuestEmail::BookingCancelled->value]), ['subject' => 'Hi', 'body' => 'Sorry'])
         ->assertNotFound();
 });

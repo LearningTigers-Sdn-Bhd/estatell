@@ -9,9 +9,11 @@ use App\Models\PropertyEmailSetting;
 use App\Models\User;
 use App\Notifications\StayCheckedOutThanks;
 use App\Services\Notifications\GuestEmailSender;
+use App\Services\Notifications\GuestEmailText;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
+use Mockery\MockInterface;
 use Spatie\Activitylog\Models\Activity;
 use Symfony\Component\Mime\Email;
 
@@ -58,7 +60,7 @@ it('sends a guest email from the property sender and keeps the From address on t
         $sent = $event->message;
     });
 
-    $send = app(SendGuestEmail::class)($property->id, null, GuestEmail::ThankYou, 'ali@gmail.com', new StayCheckedOutThanks('Sand Bay Resort', 'Ali', 'R-1001', '2026-10-12', '2026-10-14'));
+    $send = app(SendGuestEmail::class)($property->id, null, GuestEmail::ThankYou, 'ali@gmail.com', new StayCheckedOutThanks('Thank you for staying at Sand Bay Resort', ['Hello Ali,'], 'Sand Bay Resort', 'R-1001', '2026-10-12', '2026-10-14'));
 
     expect($sent)->toBeInstanceOf(Email::class)
         ->and($sent->getFrom()[0]->toString())->toBe('"Sand Bay Front Desk" <sandbay@guests.estatell.test>')
@@ -79,10 +81,12 @@ it('shows the sender on the General tab', function () {
             ->where('sender.defaultSenderName', 'Sand Bay Resort')
             ->where('sender.defaultReplyTo', 'hello@sandbay.test')
             ->where('sender.sendsFrom', 'sandbay@guests.estatell.test')
-            ->where('hasEmailsTab', false));
+            ->where('hasEmailsTab', true));
 });
 
 it('opens the General tab from Settings › Emails while there is no email to edit', function () {
+    // Every property sends Thank you today, so the list is never empty; this keeps the fallback covered.
+    $this->mock(GuestEmailText::class, fn (MockInterface $mock) => $mock->shouldReceive('available')->andReturn([]));
     $owner = User::factory()->owner()->create();
 
     $this->actingAs($owner)

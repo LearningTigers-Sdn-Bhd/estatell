@@ -7,7 +7,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
- * Gives a guest who has checked in the link to their stay page: requests, the bill, documents and check-out. A guest is not
+ * Gives a guest who has checked in the link to their stay page: requests, the bill, documents and check-out. The subject
+ * and message are the property's own (Settings › Emails); the stay details, the door PIN, the button and the warning
+ * to keep the email are fixed. A guest is not
  * a user, so it goes by mail to the address on the booking and skips the preference matrix. The data is copied in, so the
  * message does not depend on the stay when it is built. See docs/04-notifications/01-notification-types.md.
  */
@@ -15,9 +17,13 @@ class ConciergeStayLink extends GuestEmailNotification implements ShouldQueue
 {
     use Queueable;
 
+    /**
+     * @param  list<string>  $paragraphs  The message, already filled in, one paragraph each.
+     */
     public function __construct(
+        public string $subject,
+        public array $paragraphs,
         public string $propertyName,
-        public string $guestName,
         public string $arrivalDate,
         public string $departureDate,
         public string $stayUrl,
@@ -53,9 +59,9 @@ class ConciergeStayLink extends GuestEmailNotification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return $this->guestMailMessage()
+        $message = $this->guestMailMessage()
             ->markdown('notifications::email', [
-                'mailTitle' => __('Your stay at :property', ['property' => $this->propertyName]),
+                'mailTitle' => $this->subject,
                 'propertyName' => $this->propertyName,
                 'mailDetails' => array_filter([
                     __('Check-in') => $this->arrivalDate,
@@ -65,11 +71,13 @@ class ConciergeStayLink extends GuestEmailNotification implements ShouldQueue
                     __('PIN valid until') => $this->pinCode === null ? null : $this->pinValidUntil,
                 ]),
             ])
-            ->subject($this->pinCode === null
-                ? __('Your stay at :property: your link', ['property' => $this->propertyName])
-                : __('Your stay at :property: your door PIN and link', ['property' => $this->propertyName]))
-            ->greeting(__('Hello :name,', ['name' => $this->guestName]))
-            ->line(__('Welcome to :property. Use the link below during your stay to ask the front desk for something, see your bill and documents, and check out.', ['property' => $this->propertyName]))
+            ->subject($this->subject);
+
+        foreach ($this->paragraphs as $paragraph) {
+            $message->line($paragraph);
+        }
+
+        return $message
             ->when($this->pinOnStayPage, fn (MailMessage $mail) => $mail->line(__('Your door PIN is not ready yet. It will show on your stay page as soon as it is.')))
             ->action(__('Open my stay'), $this->stayUrl)
             ->line(__('Keep this email. Anyone who has the link can open your stay page.'));
