@@ -63,7 +63,7 @@ it('puts an email in the month of the property time zone', function () {
     expect(app(GuestEmailCounts::class)->forProperty($property->refresh())->months[0]->month)->toBe('2026-10');
 });
 
-it('splits each month by email, most first', function () {
+it('splits each month into every email, most sent first and the rest with 0', function () {
     $property = Property::factory()->create();
     healthSends($property, 2, ['email' => GuestEmail::PaymentReminder]);
     healthSends($property, 1, ['email' => GuestEmail::ThankYou, 'recipient_count' => 3, 'content_score' => '8.0']);
@@ -71,10 +71,11 @@ it('splits each month by email, most first', function () {
 
     $months = app(GuestEmailCounts::class)->forProperty($property)->months;
 
-    expect($months[0]->emails)->toHaveCount(2)
+    expect($months[0]->emails)->toHaveCount(count(GuestEmail::cases()))
         ->and($months[0]->emails[0])->email->toBe('thank_you')->label->toBe('Thank you')->sent->toBe(3)->contentScore->toBe('8.0')
         ->and($months[0]->emails[1])->label->toBe('Payment reminder')->sent->toBe(2)
-        ->and($months[1]->emails)->toHaveCount(1)
+        ->and($months[0]->emails[2])->email->toBe(GuestEmail::BookingConfirmation->value)->sent->toBe(0)->contentScore->toBeNull()
+        ->and($months[1]->emails)->toHaveCount(count(GuestEmail::cases()))
         ->and($months[1]->emails[0])->sent->toBe(5);
 });
 

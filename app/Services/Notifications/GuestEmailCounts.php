@@ -37,14 +37,7 @@ class GuestEmailCounts
             ->orderBy('guest_email_sends.email')
             ->get()
             ->groupBy('month')
-            ->map(fn (Collection $rows): array => $rows->map(fn (object $row): AdminGuestEmailTypeData => new AdminGuestEmailTypeData(
-                email: (string) $row->email,
-                label: GuestEmail::from((string) $row->email)->label(),
-                sent: (int) $row->sent,
-                delivered: (int) $row->delivered,
-                bounced: (int) $row->bounced,
-                contentScore: $this->score($row->average_score),
-            ))->values()->all());
+            ->map(fn (Collection $rows): array => $this->everyEmail($rows));
 
         $months = $this->totals($property, $from, $timeZone, byEmail: false)
             ->orderByDesc('month')
@@ -82,6 +75,37 @@ class GuestEmailCounts
             ->selectRaw('avg(guest_email_sends.content_score) as average_score')
             ->groupBy('month')
             ->toBase();
+    }
+
+    /**
+     * Every `GuestEmail` of a month: the ones sent, most first, then the rest with 0.
+     *
+     * @param  Collection<int, object>  $rows
+     * @return list<AdminGuestEmailTypeData>
+     */
+    private function everyEmail(Collection $rows): array
+    {
+        $sent = $rows->map(fn (object $row): AdminGuestEmailTypeData => new AdminGuestEmailTypeData(
+            email: (string) $row->email,
+            label: GuestEmail::from((string) $row->email)->label(),
+            sent: (int) $row->sent,
+            delivered: (int) $row->delivered,
+            bounced: (int) $row->bounced,
+            contentScore: $this->score($row->average_score),
+        ));
+
+        $notSent = collect(GuestEmail::cases())
+            ->reject(fn (GuestEmail $email): bool => $sent->contains('email', $email->value))
+            ->map(fn (GuestEmail $email): AdminGuestEmailTypeData => new AdminGuestEmailTypeData(
+                email: $email->value,
+                label: $email->label(),
+                sent: 0,
+                delivered: 0,
+                bounced: 0,
+                contentScore: null,
+            ));
+
+        return $sent->concat($notSent)->values()->all();
     }
 
     private function score(mixed $average): ?string

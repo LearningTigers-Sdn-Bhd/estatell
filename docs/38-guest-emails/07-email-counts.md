@@ -6,7 +6,7 @@ Show platform admins how many guest emails each property sends. There is no quot
 
 ## Admin › Property › Emails
 
-A tab on the admin property page. Platform admins only; properties do not see it. Each month row opens to its emails, most sent first, with the same columns. All rows start closed.
+A tab on the admin property page. Platform admins only; properties do not see it. Each month row opens to every guest email, with the same columns: the ones sent first (most first), then the rest with 0. All rows start closed.
 
 ```
 Admin / Properties / Sand Bay Resort / Emails

@@ -13,7 +13,7 @@ class AdminGuestEmailMonthData extends Data
     /**
      * @param  string  $month  `Y-m`, in the property's time zone.
      * @param  string|null  $contentScore  The month's average content score, one decimal. Null when none was scored.
-     * @param  list<AdminGuestEmailTypeData>  $emails  The month per email, most sent first.
+     * @param  list<AdminGuestEmailTypeData>  $emails  The month per email: every `GuestEmail`, the ones sent first (most first), the rest with 0.
      */
     public function __construct(
         public string $month,

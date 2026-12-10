@@ -41,8 +41,8 @@ function CountCells({
 }
 
 /**
- * Admin › Property › Emails: the guest emails the property sent each month. Each month row opens to its emails, with
- * the same columns; all rows start closed. Read-only; the server counts. See docs/38-guest-emails/07-email-counts.md.
+ * Admin › Property › Emails: the guest emails the property sent each month. Each month row (the whole row, or its chevron)
+ * opens to every guest email, with the same columns; all rows start closed. Read-only; the server counts. See docs/38-guest-emails/07-email-counts.md.
  */
 export function PropertyEmails({ counts }: { counts: Counts }) {
     const [openMonths, setOpenMonths] = useState<string[]>([]);
@@ -67,7 +67,7 @@ export function PropertyEmails({ counts }: { counts: Counts }) {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Month</TableHead>
+                            <TableHead className="w-72">Month</TableHead>
                             <TableHead className="text-right">Sent</TableHead>
                             <TableHead className="text-right">
                                 Delivered
@@ -96,7 +96,10 @@ export function PropertyEmails({ counts }: { counts: Counts }) {
 
                             return (
                                 <Fragment key={month.month}>
-                                    <TableRow>
+                                    <TableRow
+                                        className="cursor-pointer"
+                                        onClick={() => toggle(month.month)}
+                                    >
                                         <TableCell className="font-medium">
                                             <span className="flex items-center gap-1">
                                                 <Button
@@ -105,9 +108,10 @@ export function PropertyEmails({ counts }: { counts: Counts }) {
                                                     size="icon-sm"
                                                     aria-expanded={isOpen}
                                                     aria-label={`${isOpen ? 'Hide' : 'Show'} the emails of ${month.label}`}
-                                                    onClick={() =>
-                                                        toggle(month.month)
-                                                    }
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        toggle(month.month);
+                                                    }}
                                                 >
                                                     <ChevronRight
                                                         className={
