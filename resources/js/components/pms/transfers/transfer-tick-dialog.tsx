@@ -11,14 +11,10 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { transferTickWord } from '@/lib/transfer-runs';
 import { setTick } from '@/routes/transfers';
 
 type Row = App.Data.Transfers.TransferRunRowData;
-
-/** "arrived" for Transfer in, "left" for Transfer out: the word of the tick. */
-export function transferTickWord(direction: string): string {
-    return direction === 'out' ? 'left' : 'arrived';
-}
 
 /**
  * Asks before the tick of one Transfers row changes: "Mark 102 · Tan Wei Ling as arrived?", or "as not arrived?" for
@@ -34,7 +30,7 @@ export function TransferTickDialog({
     onClose: () => void;
 }) {
     const [saving, setSaving] = useState(false);
-    const word = transferTickWord(ask?.row.direction ?? 'in');
+    const word = ask === null ? 'arrived' : transferTickWord(ask.row);
     const name =
         ask === null
             ? ''

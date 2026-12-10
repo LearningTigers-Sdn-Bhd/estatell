@@ -37,7 +37,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { jobDuring, transferRuns } from '@/lib/transfer-runs';
+import {
+    guestCount,
+    jobDuring,
+    nextRun,
+    outsideRuns,
+    transferRuns,
+    transferTickWord,
+} from '@/lib/transfer-runs';
 import { index as routesIndex } from '@/routes/settings/transportation/routes';
 import { index as vehiclesIndex } from '@/routes/settings/transportation/vehicles';
 import { index, pdf, run, spreadsheet, tick } from '@/routes/transfers';
@@ -110,6 +117,22 @@ function dayLabel(date: string): string {
         month: 'short',
         timeZone: 'UTC',
     });
+}
+
+/** "Lodge van (Ali) collects at 12:30", or "Ah Seng (Kina Tours) collects at 12:30" in their own vehicle. */
+function nextText(next: {
+    vehicleLabel: string | null;
+    driverLabel: string | null;
+    run: { pickupTime: string };
+}): string {
+    const who =
+        next.vehicleLabel === null
+            ? next.driverLabel
+            : next.driverLabel === null
+              ? next.vehicleLabel
+              : `${next.vehicleLabel} (${next.driverLabel})`;
+
+    return `${who} collects at ${next.run.pickupTime}`;
 }
 
 /**
@@ -204,13 +227,19 @@ export default function TransfersIndex({
         }));
 
     const groups = ((): TransferGroup[] => {
-        const runs = [...transferRuns(rows, vehicles, jobs).values()]
-            .flat()
-            .sort(
-                (a, b) =>
-                    a.pickupTime.localeCompare(b.pickupTime) ||
-                    Number(a.key) - Number(b.key),
-            );
+        const outsideDrivers = new Set(
+            drivers
+                .filter((driver) => driver.subcontractor !== null)
+                .map((driver) => driver.id),
+        );
+        const runs = [
+            ...[...transferRuns(rows, vehicles, jobs).values()].flat(),
+            ...outsideRuns(rows, outsideDrivers),
+        ].sort(
+            (a, b) =>
+                a.pickupTime.localeCompare(b.pickupTime) ||
+                Number(a.key) - Number(b.key),
+        );
         const onRun = new Set(
             runs.flatMap((item) => item.transfers.map((row) => row.id)),
         );
@@ -222,18 +251,31 @@ export default function TransfersIndex({
         const outsourcedBy = (id: number | undefined) =>
             drivers.find((driver) => driver.id === id)?.subcontractor ?? null;
 
+        const runGroups = runs.map((item) => ({
+            kind: 'run' as const,
+            key: item.key,
+            rows: item.transfers,
+            run: item,
+            vehicleLabel:
+                item.vehicleId === null ? null : vehicleLabel(item.vehicleId),
+            driverLabel: driverLabel(item.driverIds[0]),
+            driverName:
+                drivers.find((driver) => driver.id === item.driverIds[0])
+                    ?.name ?? null,
+            outsourcedBy: outsourcedBy(item.driverIds[0]),
+            guideLabel:
+                item.guideId === null ? null : driverLabel(item.guideId),
+        }));
+
         return [
-            ...runs.map((item): TransferGroup => ({
-                kind: 'run',
-                key: item.key,
-                rows: item.transfers,
-                run: item,
-                vehicleLabel: vehicleLabel(item.vehicleId),
-                driverLabel: driverLabel(item.driverIds[0]),
-                outsourcedBy: outsourcedBy(item.driverIds[0]),
-                guideLabel:
-                    item.guideId === null ? null : driverLabel(item.guideId),
-            })),
+            ...runGroups.map((group): TransferGroup => {
+                const next = nextRun(group.rows, runGroups);
+
+                return {
+                    ...group,
+                    next: next === null ? null : nextText(next),
+                };
+            }),
             ...(noVan.length > 0
                 ? [
                       {
@@ -247,10 +289,22 @@ export default function TransfersIndex({
     })();
 
     const picked = rows.filter((row) => selected.has(row.id));
-    const pickedPax = picked.reduce((sum, row) => sum + row.pax, 0);
-    const allLeaving =
-        picked.length > 0 && picked.every((row) => row.direction === 'out');
-    const pax = rows.reduce((sum, row) => sum + row.pax, 0);
+    const pickedPax = guestCount(picked);
+    const pickedWords = [...new Set(picked.map(transferTickWord))];
+    const pickedWord = pickedWords.length === 1 ? pickedWords[0] : 'arrived';
+    const guests = guestCount(rows);
+    const trips = groups.filter((group) => group.kind === 'run').length;
+    const noVanCount =
+        groups.find((group) => group.kind === 'no_van')?.rows.length ?? 0;
+    const summary = [
+        `${guests} ${guests === 1 ? 'guest' : 'guests'}`,
+        trips > 0 ? `${trips} ${trips === 1 ? 'trip' : 'trips'}` : null,
+        noVanCount > 0
+            ? `${noVanCount} ${noVanCount === 1 ? 'transfer' : 'transfers'} with no van yet`
+            : null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
     const tabs = transferTabs(date);
     const seatsOf = (id: number) =>
         vehicles.find((vehicle) => vehicle.id === id)?.seats ?? null;
@@ -358,7 +412,7 @@ export default function TransfersIndex({
                     description={
                         rows.length === 0
                             ? 'Road pick-ups and drop-offs of the day.'
-                            : `${rows.length} ${rows.length === 1 ? 'transfer' : 'transfers'} · ${pax} ${pax === 1 ? 'guest' : 'guests'}`
+                            : summary
                     }
                     actions={
                         showListActions ? (
@@ -486,7 +540,7 @@ export default function TransfersIndex({
                                     description="Set a room's transfers on the Transport tab of its booking."
                                 />
                             ) : (
-                                <div className="flex flex-col gap-6">
+                                <div className="flex flex-col gap-3">
                                     {groups.map((group) => [
                                         group.kind === 'no_van' && jobsSection,
                                         <TransferRunGroup
@@ -547,7 +601,7 @@ export default function TransfersIndex({
                             onClick={markPicked}
                         >
                             <Check data-icon="inline-start" />
-                            {allLeaving ? 'Mark left' : 'Mark arrived'}
+                            Mark {pickedWord}
                         </Button>
                         <ReportExportMenu
                             report="transfer-manifest"
@@ -677,7 +731,8 @@ export default function TransfersIndex({
                             {removeRun?.rows.length === 1
                                 ? 'transfer'
                                 : 'transfers'}{' '}
-                            from {removeRun?.vehicleLabel}?
+                            from{' '}
+                            {removeRun?.vehicleLabel ?? removeRun?.driverLabel}?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             They move to No van yet. Their times and charges
@@ -685,7 +740,7 @@ export default function TransfersIndex({
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Keep on van</AlertDialogCancel>
+                        <AlertDialogCancel>Keep</AlertDialogCancel>
                         <Button
                             type="button"
                             variant="destructive"
@@ -694,7 +749,7 @@ export default function TransfersIndex({
                             onClick={emptyRun}
                         >
                             {removing && <Spinner data-icon="inline-start" />}
-                            Remove from van
+                            Remove
                         </Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
