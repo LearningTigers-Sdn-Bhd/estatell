@@ -264,6 +264,7 @@ Typing in Name opens the match list under the Name cell. The list floats over th
 - The booker starts in the first unit. A new row starts in the first unit with space left, or empty when every unit is full.
 - The select lists **Not staying** (booker only) and every unit. A full unit is disabled, except the unit the row already has.
 - When a line loses adults or children, or a unit goes away, the last rows over capacity go back to empty (`clampStaysIn`).
+- When every unit is full, **Add guest** is off and the footer says "Every unit is full. This booking holds N guests." N is the sum of the unit capacities. A booker who is **Not staying** takes no place, so the form then shows one row more than N.
 - `AttachGuest` checks the same rule (`unit_full`), so the server decides.
 
 Units without a guest are allowed. The footer counts them, and they show "No guest yet" with an **Add** button on the [Guests tab](06-reservation-page.md#guests-tab) of the reservation page.

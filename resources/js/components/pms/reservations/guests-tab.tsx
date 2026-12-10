@@ -2,12 +2,16 @@ import { router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import type { EnumOption } from '@/components/pms/enum-select';
-import { emptyGuest } from '@/components/pms/reservations/booking-guests';
+import {
+    emptyGuest,
+    fullNote,
+} from '@/components/pms/reservations/booking-guests';
 import type { BookingGuest } from '@/components/pms/reservations/booking-guests';
 import {
     ATTACHABLE_STATUSES,
     draftHasContent,
     groupKey,
+    hasSpace,
     MAX_DRAFTS,
     NOT_STAYING_KEY,
     fullUnitIds,
@@ -163,6 +167,14 @@ export function GuestsTab({
     );
     const empty = unitsWithoutGuest(guests, drafts);
     const inUnit = shownRows.filter((row) => row.name !== null).length;
+    /** The units a new draft can go to here: the open unit in the rail, or every open unit. */
+    const spaceUnits =
+        activeUnit !== undefined && !inNotStaying ? [activeUnit] : openUnits;
+    const allFull = !hasSpace(guests, adding, spaceUnits);
+    const fullText =
+        activeUnit !== undefined && !inNotStaying
+            ? `This unit is full. It holds ${activeUnit.capacity} ${activeUnit.capacity === 1 ? 'guest' : 'guests'}.`
+            : fullNote(openUnits.reduce((sum, unit) => sum + unit.capacity, 0));
 
     const addDraft = (unitId: number | null = null) => {
         if (drafts.length >= MAX_DRAFTS) {
@@ -420,19 +432,21 @@ export function GuestsTab({
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-b-lg border-t bg-muted/50 px-3 py-2">
                     <FieldDescription>
-                        {inNotStaying
-                            ? 'The booker does not stay.'
-                            : grouped
-                              ? `${inUnit} ${inUnit === 1 ? 'guest' : 'guests'} in this unit`
-                              : empty === 0
-                                ? 'Every unit has a guest.'
-                                : `${empty} ${empty === 1 ? 'unit' : 'units'} without a guest`}
+                        {canAdd && allFull
+                            ? fullText
+                            : inNotStaying
+                              ? 'The booker does not stay.'
+                              : grouped
+                                ? `${inUnit} ${inUnit === 1 ? 'guest' : 'guests'} in this unit`
+                                : empty === 0
+                                  ? 'Every unit has a guest.'
+                                  : `${empty} ${empty === 1 ? 'unit' : 'units'} without a guest`}
                     </FieldDescription>
                     {canAdd && (
                         <Button
                             type="button"
                             variant="outline"
-                            disabled={drafts.length >= MAX_DRAFTS}
+                            disabled={drafts.length >= MAX_DRAFTS || allFull}
                             onClick={() => addDraft()}
                         >
                             <Plus data-icon="inline-start" />

@@ -7,6 +7,7 @@ import {
     guestGroups,
     profileChanged,
     fullUnitIds,
+    hasSpace,
     unitsWithoutGuest,
 } from './guest-rows';
 
@@ -104,6 +105,21 @@ test('a unit is full once its saved guests and the other drafts reach its capaci
         ...fullUnitIds(rows, [mine, other, roommate], units, mine.key),
     ]).toEqual([1, 2, 3]);
     expect([...fullUnitIds(rows, [mine], units, mine.key)]).toEqual([1]);
+});
+
+test('a guest fits while a unit has a place, and the booker who does not stay takes none', () => {
+    const units = [unit(1), unit(2)];
+    const rows = [
+        row(null, 'Booker'),
+        row(1, 'Ahmad'),
+        row(1, 'Siti'),
+        row(2, 'Ali'),
+    ];
+
+    expect(hasSpace(rows, [], units)).toBe(true);
+    expect(hasSpace(rows, [emptyGuest('2')], units)).toBe(false);
+    expect(hasSpace(rows, [emptyGuest('2')], [unit(1)])).toBe(false);
+    expect(hasSpace(rows, [], [unit(2)])).toBe(true);
 });
 
 test('the footer counts open units with no guest and no draft picking them', () => {
