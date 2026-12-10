@@ -3938,15 +3938,19 @@ review: App.Data.Onboarding.GoLiveReviewData,
 };
 export type AdminGuestEmailCountsData = {
 months: App.Data.Platform.AdminGuestEmailMonthData[],
-thisMonthLabel: string,
-byEmail: {
-label: string,
-count: number,
-}[],
 deliveryDays: number,
 };
 export type AdminGuestEmailMonthData = {
 month: string,
+label: string,
+sent: number,
+delivered: number,
+bounced: number,
+contentScore: string | null,
+emails: App.Data.Platform.AdminGuestEmailTypeData[],
+};
+export type AdminGuestEmailTypeData = {
+email: string,
 label: string,
 sent: number,
 delivered: number,

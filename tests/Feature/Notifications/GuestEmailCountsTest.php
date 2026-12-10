@@ -63,18 +63,19 @@ it('puts an email in the month of the property time zone', function () {
     expect(app(GuestEmailCounts::class)->forProperty($property->refresh())->months[0]->month)->toBe('2026-10');
 });
 
-it('counts this month by email, most first', function () {
+it('splits each month by email, most first', function () {
     $property = Property::factory()->create();
     healthSends($property, 2, ['email' => GuestEmail::PaymentReminder]);
-    healthSends($property, 1, ['email' => GuestEmail::ThankYou, 'recipient_count' => 3]);
+    healthSends($property, 1, ['email' => GuestEmail::ThankYou, 'recipient_count' => 3, 'content_score' => '8.0']);
     healthSends($property, 5, ['email' => GuestEmail::ThankYou, 'sent_at' => now()->subMonth()]);
 
-    expect(app(GuestEmailCounts::class)->forProperty($property))
-        ->thisMonthLabel->toBe('Oct 2026')
-        ->byEmail->toBe([
-            ['label' => 'Thank you', 'count' => 3],
-            ['label' => 'Payment reminder', 'count' => 2],
-        ]);
+    $months = app(GuestEmailCounts::class)->forProperty($property)->months;
+
+    expect($months[0]->emails)->toHaveCount(2)
+        ->and($months[0]->emails[0])->email->toBe('thank_you')->label->toBe('Thank you')->sent->toBe(3)->contentScore->toBe('8.0')
+        ->and($months[0]->emails[1])->label->toBe('Payment reminder')->sent->toBe(2)
+        ->and($months[1]->emails)->toHaveCount(1)
+        ->and($months[1]->emails[0])->sent->toBe(5);
 });
 
 it('shows the Emails tab to admins only', function () {

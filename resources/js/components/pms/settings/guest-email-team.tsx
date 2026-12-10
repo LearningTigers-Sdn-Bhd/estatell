@@ -1,4 +1,5 @@
-import { Gauge, Mail, ShieldCheck, Sparkles, Undo2 } from 'lucide-react';
+import { Gauge, Mail, MailX, ShieldCheck, Sparkles, Undo2 } from 'lucide-react';
+import { EmptyState } from '@/components/pms/empty-state';
 import { PanelHeading } from '@/components/pms/panel-heading';
 import { StatCard } from '@/components/pms/stat-card';
 import { StatusBadge } from '@/components/pms/status-badge';
@@ -24,10 +25,11 @@ export function GuestEmailTeam({ team }: { team: Team | null }) {
             />
 
             {team === null ? (
-                <p className="ps-2 text-sm text-muted-foreground">
-                    Guest emails do not go through MillionSend here, so there is
-                    no score.
-                </p>
+                <EmptyState
+                    icon={MailX}
+                    title="No score here"
+                    description="Guest emails do not go through MillionSend here, so there is no score."
+                />
             ) : !team.reachable ? (
                 <Alert>
                     <AlertTitle>MillionSend did not answer</AlertTitle>
