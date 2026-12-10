@@ -16,16 +16,22 @@ use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Send one email to a guest and keep its copy in Sent emails. Every guest email about a booking goes through here.
  * In order: set the property's sender, check the address, render the copy, write the `guest_email_sends` row, queue the mail on the guest mailer
- * and log `guest_email.sent` on the reservation. A refused address writes a `skipped` row and sends nothing.
+ * and log `guest_email.sent` on the reservation. A refused address writes a `skipped` row and sends nothing. A send
+ * that throws marks the row failed and throws on.
  * See docs/38-guest-emails/04-sent-emails.md#sending.
  */
 class SendGuestEmail
 {
-    public function __construct(private GuestEmailAddress $addresses, private GuestEmailSender $senders) {}
+    public function __construct(
+        private GuestEmailAddress $addresses,
+        private GuestEmailSender $senders,
+        private MarkGuestEmailSendFailed $markFailed,
+    ) {}
 
     public function __invoke(int $propertyId, ?Reservation $reservation, GuestEmail $email, string $to, GuestEmailNotification $notification): GuestEmailSend
     {
@@ -57,10 +63,17 @@ class SendGuestEmail
 
         $notification->guestEmailSendId = $send->id;
 
-        Context::scope(
-            fn () => Notification::route('mail', $to)->notify($notification),
-            hidden: [MailActorResolver::PROPERTY_CONTEXT_KEY => $propertyId],
-        );
+        try {
+            Context::scope(
+                fn () => Notification::route('mail', $to)->notify($notification),
+                hidden: [MailActorResolver::PROPERTY_CONTEXT_KEY => $propertyId],
+            );
+        } catch (Throwable $exception) {
+            // A mail sent at once threw. A queued one is marked by GuestEmailNotification::failed() instead.
+            ($this->markFailed)($send->id);
+
+            throw $exception;
+        }
 
         if ($reservation !== null) {
             activity()

@@ -14,6 +14,8 @@ use App\Enums\EInvoiceStatus;
 use App\Enums\FolioStatus;
 use App\Enums\FolioType;
 use App\Enums\IdentityDocumentType;
+use App\Enums\MailBounceType;
+use App\Enums\MailStatus;
 use App\Enums\TransactionKind;
 use App\Features\EInvoicing;
 use App\Jobs\RefreshEInvoiceStatusJob;
@@ -24,6 +26,7 @@ use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
+use App\Models\MailEvent;
 use App\Models\PropertyGuestEmail;
 use App\Models\Reservation;
 use App\Models\TransactionCode;
@@ -673,6 +676,20 @@ it('emails the guest their e-invoice in the property wording, with the MyInvois 
             && $mail->viewUrl === app(SubmissionRules::class)->validationUrl($submission->fresh());
     });
     expect(Activity::query()->where('event', 'einvoice.emailed')->count())->toBe(1);
+});
+
+it('refuses to email an e-invoice to an address that bounced before', function () {
+    Notification::fake();
+    $setup = submissionSetup();
+    $submission = submitSetupFolio($setup);
+    MailEvent::factory()->create(['recipient' => 'ahmad@example.my', 'status' => MailStatus::Bounced, 'bounce_type' => MailBounceType::Permanent]);
+
+    $this->actingAs($setup['owner'])
+        ->post("/p/{$setup['property']->code}/finance/e-invoices/{$submission->id}/email", ['to' => 'ahmad@example.my'])
+        ->assertInertiaFlash('toast.type', 'error');
+
+    Notification::assertNothingSent();
+    expect(Activity::query()->where('event', 'einvoice.emailed')->count())->toBe(0);
 });
 
 it('does not email an e-invoice LHDN has not accepted', function () {

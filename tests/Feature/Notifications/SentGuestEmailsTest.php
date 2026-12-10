@@ -19,8 +19,10 @@ use App\Models\Reservation;
 use App\Models\User;
 use App\Navigation\ActivityLogNavigation;
 use App\Notifications\ConciergeStayLink;
+use App\Notifications\GuestEmailNotification;
 use App\Notifications\StayCheckedOutThanks;
 use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
@@ -81,6 +83,45 @@ it('marks the copy failed when MillionSend refuses the send', function () {
     app(LinkGuestEmailSend::class)($send->id, $event);
 
     expect($send->fresh())->status->toBe(GuestEmailSendStatus::Failed)->error->toBe(GuestEmailSendError::SendingPaused);
+});
+
+it('marks the copy failed when the queue gives up on the send', function () {
+    [, $property] = reportSetup();
+    $send = GuestEmailSend::factory()->create(['property_id' => $property->id, 'status' => GuestEmailSendStatus::Queued]);
+    $sent = GuestEmailSend::factory()->create(['property_id' => $property->id, 'status' => GuestEmailSendStatus::Sent]);
+    $notification = thankYou();
+
+    $notification->guestEmailSendId = $send->id;
+    $notification->failed(new RuntimeException('MillionSend 500'));
+    $notification->guestEmailSendId = $sent->id;
+    $notification->failed(new RuntimeException('MillionSend 500'));
+
+    expect($send->fresh())->status->toBe(GuestEmailSendStatus::Failed)->error->toBe(GuestEmailSendError::SendFailed)
+        ->and($sent->fresh()->status)->toBe(GuestEmailSendStatus::Sent);
+});
+
+it('marks the copy failed and throws on when a mail sent at once fails', function () {
+    [, $property] = reportSetup();
+    // Sent at once (not queued), and throws only when it really sends: the copy is rendered first.
+    $notification = new class extends GuestEmailNotification
+    {
+        public function via(object $notifiable): array
+        {
+            return ['mail'];
+        }
+
+        public function toMail(object $notifiable): MailMessage
+        {
+            throw_if($this->guestEmailSendId !== null, new RuntimeException('MillionSend 500'));
+
+            return $this->guestMailMessage()->subject('Thank you')->line('Hello Ali,');
+        }
+    };
+
+    expect(fn () => app(SendGuestEmail::class)($property->id, null, GuestEmail::ThankYou, 'ali@gmail.com', $notification))
+        ->toThrow(RuntimeException::class);
+
+    expect(GuestEmailSend::query()->sole())->status->toBe(GuestEmailSendStatus::Failed)->error->toBe(GuestEmailSendError::SendFailed);
 });
 
 it('shows the reservation emails on its Emails tab with the delivery status and the copy', function () {
@@ -151,10 +192,12 @@ it('opens Log › Sent emails only with reports and reservations access, and nev
         ->where('copy', null)));
 });
 
-it('deletes the guest\'s copies when the guest is archived', function () {
+it('deletes the guest\'s copies, by address and by their bookings, when the guest is archived', function () {
     [$owner, $property] = reportSetup(DefaultRoleEnum::Owner);
     $guest = Guest::factory()->for($property)->create(['email' => 'ali@gmail.com']);
     GuestEmailSend::factory()->to('Ali@gmail.com')->create(['property_id' => $property->id]);
+    $booking = Reservation::factory()->create(['property_id' => $property->id, 'booker_guest_id' => $guest->id]);
+    GuestEmailSend::factory()->forReservation($booking)->to('ali.old@yahoo.com')->create();
     $kept = GuestEmailSend::factory()->to('tan@yahoo.com')->create(['property_id' => $property->id]);
     $otherProperty = GuestEmailSend::factory()->to('ali@gmail.com')->create(['property_id' => Property::factory()->create()->id]);
 

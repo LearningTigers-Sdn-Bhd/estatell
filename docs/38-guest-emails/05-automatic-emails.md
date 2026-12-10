@@ -27,7 +27,7 @@ Every property gets them, on by default.
 `guest-emails:send-reminders` every 15 minutes, `onOneServer`, `withoutOverlapping`.
 
 1. For each live property, find reservations whose target time (arrival minus the days, at the send time, in the property's time zone) is in the past, looking back 2 days. A reservation made after its target time is left out. The Payment reminder also leaves out OTA bookings and bookings a company pays. A switched-off reminder is still visited, so its targets get a `turned_off` row and turning it back on never sends for a target already past.
-2. For each, write a `guest_email_reminder_runs` row first, with no outcome yet. The unique key (`reservation_id`, `email`, `target_date`) stops a second send. A run that stops after this row is not tried again: a missed reminder is better than a double one.
+2. For each, write a `guest_email_reminder_runs` row first, with no outcome yet. The unique key (`reservation_id`, `email`, `target_date`) stops a second send. An error before the send is reported and removes the row, so the next run tries again. A run that stops once the send has started is not tried again: a missed reminder is better than a double one. An error on one reservation never stops the others.
 3. Check again just before sending: the reminder is on, the target is at most 24 hours old, the reservation is still Confirmed, the booker has an email and, for the Payment reminder, the booking summary's balance due is above 0.
 4. Send through `SendGuestEmail`, or record the skip reason.
 

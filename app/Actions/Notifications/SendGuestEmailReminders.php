@@ -25,6 +25,7 @@ use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Sends the Payment reminder and Pre-arrival information. `guest-emails:send-reminders` runs it every 15 minutes.
@@ -32,6 +33,7 @@ use Illuminate\Support\Str;
  * minus the days, at the send time, in hotel time) has passed. It writes a `guest_email_reminder_runs` row first; the
  * unique key stops a second send. Then it checks again and sends through `SendGuestEmail`, or records why it skipped.
  * A switched-off reminder still writes `turned_off` rows, so turning it back on never sends for targets already past.
+ * An error on one reservation is reported and the rest carry on; an error before the send is tried again next run.
  * Returns how many emails were sent. See docs/38-guest-emails/05-automatic-emails.md#reminders.
  */
 class SendGuestEmailReminders
@@ -141,6 +143,11 @@ class SendGuestEmailReminders
             ->lazyById(100);
     }
 
+    /**
+     * One reservation's error never stops the run. An error before the send removes its run row, so the next run tries
+     * again while the target is under a day old. Once the send has started the row stays: a missed reminder is better
+     * than a double one.
+     */
     private function remind(Property $property, Reservation $reservation, GuestEmail $email, CarbonImmutable $target, bool $enabled, CarbonImmutable $now): bool
     {
         $run = GuestEmailReminderRun::query()->createOrFirst(
@@ -152,6 +159,43 @@ class SendGuestEmailReminders
             return false;
         }
 
+        try {
+            $notification = $this->prepare($property, $reservation, $email, $target, $enabled, $now, $run);
+        } catch (Throwable $exception) {
+            $run->delete();
+            report($exception);
+
+            return false;
+        }
+
+        if ($notification === null) {
+            return false;
+        }
+
+        try {
+            $send = ($this->sendGuestEmail)($property->id, $reservation, $email, (string) $reservation->booker->email, $notification);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return false;
+        }
+
+        $refused = $send->status === GuestEmailSendStatus::Skipped;
+
+        $run->update([
+            'outcome' => $refused ? GuestEmailReminderOutcome::Skipped : GuestEmailReminderOutcome::Sent,
+            'skip_reason' => $refused ? GuestEmailSkipReason::AddressRefused : null,
+            'guest_email_send_id' => $send->id,
+        ]);
+
+        return ! $refused;
+    }
+
+    /**
+     * Check again just before sending and build the email, or record why it is skipped and return null.
+     */
+    private function prepare(Property $property, Reservation $reservation, GuestEmail $email, CarbonImmutable $target, bool $enabled, CarbonImmutable $now, GuestEmailReminderRun $run): ?GuestEmailNotification
+    {
         $reservation->refresh()->load('booker');
         $balance = null;
         $skip = match (true) {
@@ -170,19 +214,10 @@ class SendGuestEmailReminders
         if ($skip !== null) {
             $run->update(['outcome' => GuestEmailReminderOutcome::Skipped, 'skip_reason' => $skip]);
 
-            return false;
+            return null;
         }
 
-        $send = ($this->sendGuestEmail)($property->id, $reservation, $email, (string) $reservation->booker->email, $this->notification($property, $reservation, $email, $balance));
-        $refused = $send->status === GuestEmailSendStatus::Skipped;
-
-        $run->update([
-            'outcome' => $refused ? GuestEmailReminderOutcome::Skipped : GuestEmailReminderOutcome::Sent,
-            'skip_reason' => $refused ? GuestEmailSkipReason::AddressRefused : null,
-            'guest_email_send_id' => $send->id,
-        ]);
-
-        return ! $refused;
+        return $this->notification($property, $reservation, $email, $balance);
     }
 
     private function notification(Property $property, Reservation $reservation, GuestEmail $email, ?string $balance): GuestEmailNotification

@@ -53,7 +53,7 @@ Log / Sent emails
 3. Writes the `guest_email_sends` row with the copy, then queues the mail on the guest mailer.
 4. Logs `guest_email.sent` on the reservation (shows on the History tab).
 
-A `X-Estatell-Guest-Email-Send` header carries the row's id. When the mail leaves, `LinkGuestEmailSend` links the `mail_events` row and moves the row to `sent`, or to `failed` with `sending_paused` when MillionSend refused it (403). After the row is linked, `FetchEmailInsights` (queued, a minute later) saves the content score. See [Deliverability](08-deliverability.md#the-score).
+A `X-Estatell-Guest-Email-Send` header carries the row's id. When the mail leaves, `LinkGuestEmailSend` links the `mail_events` row and moves the row to `sent`, or to `failed` with `sending_paused` when MillionSend refused it (403). Any other failure that will not be retried (the queue gave up, or a mail sent at once threw) moves a row still `queued` to `failed` with `send_failed` (`MarkGuestEmailSendFailed`). After the row is linked, `FetchEmailInsights` (queued, a minute later) saves the content score. See [Deliverability](08-deliverability.md#the-score).
 
 Guest mail that is not about a booking (`PosDigitalReceipt`) keeps its own path and is not in this log.
 
@@ -75,7 +75,7 @@ Guest mail that is not about a booking (`PosDigitalReceipt`) keeps its own path 
 | `body_html`       | text                         | The rendered email, as sent                                                                           |
 | `mail_event_id`   | foreign key, nullable        | Linked when `RecordMailEvent` writes the row                                                          |
 | `status`          | string(20)                   | `queued`, `skipped`, `failed` (before MillionSend took it), `sent`. Delivery comes from `mail_events` |
-| `error`           | string, nullable             | For example `address_refused` or `sending_paused`                                                     |
+| `error`           | string, nullable             | `address_refused`, `sending_paused` or `send_failed`                                                  |
 | `content_score`   | decimal(3,1), nullable       | MillionSend's score for this email, 0–10                                                              |
 | `marketing`       | boolean, nullable            | MillionSend thinks the email is a promotion                                                           |
 | `sent_at`         | timestamp                    |                                                                                                       |
@@ -84,7 +84,7 @@ Indexes: (`property_id`, `sent_at`), (`reservation_id`), (`property_id`, `email`
 
 ### Retention
 
-The copy stays as long as the reservation. Archiving a guest ([guest data erasure](../11-guests/04-privacy.md)) deletes the property's copies sent to the guest's address (`ForgetGuestEmailSends`). `mail_events` keeps its own 90 days; after that the send has no delivery status, only `sent`.
+The copy stays as long as the reservation. Archiving a guest ([guest data erasure](../11-guests/04-privacy.md)) deletes the property's copies sent to the guest's address, and every copy about a booking the guest made, whatever address it went to (`ForgetGuestEmailSends`). `mail_events` keeps its own 90 days; after that the send has no delivery status, only `sent`.
 
 ## Privacy
 

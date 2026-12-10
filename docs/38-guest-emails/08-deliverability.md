@@ -46,12 +46,12 @@ Guest mail is never sent through the app team, not even when the guest team is p
 
 Most bounces are typos and dead domains. Staff are never stopped while typing: an address is always saved, and the check runs when Estatell sends. Decided on 2026-12-10: no error messages on entry.
 
-| Step | Check                                                      | When         | Result                                                             |
-| ---- | ---------------------------------------------------------- | ------------ | ------------------------------------------------------------------ |
-| 1    | Format (`email:rfc`, as today)                             | On save      | Refused, as before this module                                     |
-| 2    | Common misspelling (`gmial.com`, `hotmal.com`, `yaho.com`) | While typing | A quiet hint under the field: "Did you mean ali@gmail.com? Use it" |
-| 3    | The domain takes mail (MX record, or an A record)          | On send      | Skipped with `address_refused`                                     |
-| 4    | Bounced or complained before (`mail_events`, blind index)  | On send      | Skipped with `address_refused`                                     |
+| Step | Check                                                                                                         | When         | Result                                                             |
+| ---- | ------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------ |
+| 1    | Format (`email:rfc`, as today)                                                                                | On save      | Refused, as before this module                                     |
+| 2    | Common misspelling (`gmial.com`, `hotmal.com`, `yaho.com`)                                                    | While typing | A quiet hint under the field: "Did you mean ali@gmail.com? Use it" |
+| 3    | The domain takes mail (MX record, or an A record)                                                             | On send      | Skipped with `address_refused`                                     |
+| 4    | Bounced or complained before (`mail_events`, blind index). A transient bounce (a full mailbox) does not count | On send      | Skipped with `address_refused`                                     |
 
 - **The hint** is `suggestEmail()` in `resources/js/lib/email-suggestion.ts`, shown by the `EmailSuggestionHint` component. It checks a short list of common domains by edit distance, with a swap of two letters counted as one edit. No package, no request. It never blocks saving. It shows on the guest sheet, the booking guest field, the registration card, the package booker, the e-invoice email dialog and the POS receipt email.
 - **The send-time checks** are `App\Services\Guests\GuestEmailAddress`: `canReceiveMail()`, `bouncedBefore()` and `isSendable()`. `SendGuestEmail` uses them. See [Sent emails](04-sent-emails.md#sending).

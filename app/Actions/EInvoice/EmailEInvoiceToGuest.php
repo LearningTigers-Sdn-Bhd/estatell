@@ -5,6 +5,7 @@ namespace App\Actions\EInvoice;
 use App\Actions\Notifications\SendGuestEmail;
 use App\Enums\EInvoiceStatus;
 use App\Enums\GuestEmail;
+use App\Enums\GuestEmailSendStatus;
 use App\Models\EInvoiceSubmission;
 use App\Models\User;
 use App\Services\EInvoice\EInvoiceGuestEmail;
@@ -15,7 +16,8 @@ class EmailEInvoiceToGuest
 
     /**
      * Email the guest their e-invoice, with the property's own wording. Only an e-invoice LHDN accepted has a link the
-     * guest can open, so anything else is refused. Logs `einvoice.emailed` with the address.
+     * guest can open, so anything else is refused. An address the address check refuses is refused too, and nothing is
+     * logged. Logs `einvoice.emailed` with the address.
      */
     public function __invoke(EInvoiceSubmission $submission, string $to, User $actor): EInvoiceResult
     {
@@ -28,7 +30,11 @@ class EmailEInvoiceToGuest
             return EInvoiceResult::refused(EInvoiceResult::REFUSAL_NOT_EMAILABLE, __('This e-invoice has no LHDN link yet. Press Check status, then try again.'));
         }
 
-        app(SendGuestEmail::class)($submission->property_id, $submission->reservation, GuestEmail::EInvoice, $to, $this->guestEmail->notification($email));
+        $send = app(SendGuestEmail::class)($submission->property_id, $submission->reservation, GuestEmail::EInvoice, $to, $this->guestEmail->notification($email));
+
+        if ($send->status === GuestEmailSendStatus::Skipped) {
+            return EInvoiceResult::refused(EInvoiceResult::REFUSAL_ADDRESS_REFUSED, __('This address cannot receive email, or mail to it bounced before. Check it with the guest.'));
+        }
 
         activity()
             ->performedOn($submission)

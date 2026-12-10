@@ -2,11 +2,13 @@
 
 namespace App\Notifications;
 
+use App\Actions\Notifications\MarkGuestEmailSendFailed;
 use App\Concerns\SendsGuestMail;
 use App\Models\GuestEmailSend;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Symfony\Component\Mime\Email;
+use Throwable;
 
 /**
  * An email to a guest about a booking. `SendGuestEmail` sends it and keeps a copy in Sent emails, then sets
@@ -29,6 +31,16 @@ abstract class GuestEmailNotification extends Notification
     public function forCopy(): static
     {
         return $this;
+    }
+
+    /**
+     * The queue gave up on the email, so its copy in Sent emails shows Failed instead of Queued.
+     */
+    public function failed(Throwable $exception): void
+    {
+        if ($this->guestEmailSendId !== null) {
+            app(MarkGuestEmailSendFailed::class)($this->guestEmailSendId);
+        }
     }
 
     protected function guestMailMessage(): MailMessage

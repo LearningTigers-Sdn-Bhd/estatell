@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\MailBounceType;
 use App\Enums\MailStatus;
 use App\Models\MailEvent;
 use App\Services\Guests\GuestEmailAddress;
@@ -70,6 +71,15 @@ it('does not count delivered or suppressed mail as a bounce', function () {
     MailEvent::factory()->suppressed()->create(['recipient' => 'ali@example.com']);
 
     expect(app(GuestEmailAddress::class)->bouncedBefore('ali@example.com'))->toBeFalse();
+});
+
+it('does not count a transient bounce, but counts a bounce of unknown type', function () {
+    MailEvent::factory()->create(['recipient' => 'full@example.com', 'status' => MailStatus::Bounced, 'bounce_type' => MailBounceType::Transient]);
+    MailEvent::factory()->create(['recipient' => 'gone@example.com', 'status' => MailStatus::Bounced, 'bounce_type' => MailBounceType::Undetermined]);
+    $check = app(GuestEmailAddress::class);
+
+    expect($check->bouncedBefore('full@example.com'))->toBeFalse()
+        ->and($check->bouncedBefore('gone@example.com'))->toBeTrue();
 });
 
 it('sends only to an address that takes mail and never bounced', function () {

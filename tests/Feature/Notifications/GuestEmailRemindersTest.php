@@ -2,6 +2,7 @@
 
 require_once __DIR__.'/../Support/ReportSetup.php';
 
+use App\Actions\Notifications\SendGuestEmail;
 use App\Actions\Notifications\SendGuestEmailReminders;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\GuestEmail;
@@ -20,8 +21,10 @@ use App\Models\UnitNight;
 use App\Models\User;
 use App\Notifications\GuestPaymentReminder;
 use App\Notifications\PreArrivalInformation;
+use App\Services\BookingEngine\BookingManageLink;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
@@ -132,6 +135,37 @@ it('sends no Payment reminder for an OTA booking or one a company pays', functio
 
     expect(sendReminders())->toBe(0)
         ->and(GuestEmailReminderRun::query()->count())->toBe(0);
+});
+
+it('reports an error before the send, carries on with the next booking and tries it again on the next run', function () {
+    [, $property] = reminderSetup();
+    $broken = reminderBooking($property, '2026-10-16');
+    $other = reminderBooking($property, '2026-10-16');
+    Exceptions::fake();
+    // Only the broken booking has a website hold, so only it reads the Manage booking link.
+    BookingHold::factory()->create(['property_id' => $property->id, 'reservation_id' => $broken->id]);
+    $this->mock(BookingManageLink::class)->shouldReceive('url')->andThrow(new RuntimeException('Link failed'));
+
+    expect(sendReminders())->toBe(1)
+        ->and(GuestEmailReminderRun::query()->sole()->reservation_id)->toBe($other->id);
+    Exceptions::assertReported(RuntimeException::class);
+
+    $this->mock(BookingManageLink::class)->shouldReceive('url')->andReturn('https://book.test/manage');
+
+    expect(sendReminders('2026-10-14 02:45:00'))->toBe(1)
+        ->and(GuestEmailReminderRun::query()->where('reservation_id', $broken->id)->sole()->outcome)->toBe(GuestEmailReminderOutcome::Sent);
+});
+
+it('does not try a reminder again once its send has started', function () {
+    [, $property] = reminderSetup();
+    reminderBooking($property, '2026-10-16');
+    Exceptions::fake();
+    $this->mock(SendGuestEmail::class)->shouldReceive('__invoke')->andThrow(new RuntimeException('Queue down'));
+
+    expect(sendReminders())->toBe(0)
+        ->and(sendReminders('2026-10-14 02:45:00'))->toBe(0)
+        ->and(GuestEmailReminderRun::query()->sole()->outcome)->toBeNull();
+    Exceptions::assertReported(RuntimeException::class);
 });
 
 it('records a turned-off reminder, so turning it back on does not send for a target already past', function () {
