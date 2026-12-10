@@ -24,6 +24,7 @@ class TransferRunRowData extends Data
     public function __construct(
         public int $id,
         public int $reservationId,
+        public int $unitId,
         public string $reference,
         public ?string $guest,
         public TransportDirection $direction,
@@ -60,6 +61,7 @@ class TransferRunRowData extends Data
         return new self(
             id: $transfer->id,
             reservationId: $unit->reservation_id,
+            unitId: $unit->id,
             reference: $unit->reservation->reference,
             guest: $canViewGuest ? $occupant->full_name : null,
             direction: $transfer->direction,

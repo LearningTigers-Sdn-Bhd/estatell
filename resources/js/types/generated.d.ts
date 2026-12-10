@@ -7533,6 +7533,7 @@ active: boolean,
 export type TransferRunRowData = {
 id: number,
 reservationId: number,
+unitId: number,
 reference: string,
 guest: string | null,
 direction: App.Enums.TransportDirection,

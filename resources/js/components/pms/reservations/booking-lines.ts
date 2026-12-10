@@ -1,3 +1,4 @@
+import { formatBusinessDay } from '@/lib/business-date';
 import type { BookingGuest } from '@/components/pms/reservations/booking-guests';
 import { guestsPayload } from '@/components/pms/reservations/booking-guests';
 import {
@@ -346,6 +347,10 @@ export function beforeGoLiveRange(arrival: string, goLive: string): string {
     }
 
     const last = addDays(goLive, -1);
+
+    if (arrival === last) {
+        return formatBusinessDay(arrival, 'compact');
+    }
     const label = (date: string, withMonth: boolean) => {
         const [, month, day] = date.split('-').map(Number);
         const name = MONTHS[month - 1];

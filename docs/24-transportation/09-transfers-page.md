@@ -15,8 +15,8 @@ Transfers                                    [Columns]  [Export Transfer Manifes
 ## List tab
 
 ```
-[ ] Transfer in · 09:40 → 11:10   KK Airport → Resort                  7 / 10 seats  ⋯
-    Van 1 · SA 1234 B · Driver: Razak
+[ ] 09:40 → 11:10   KK Airport → Resort   Transfer in                 7 / 10 seats  ⋯
+    Van Van 1 · SA 1234 B   Driver Razak
      Room  Lead guest     Booking   Pax     Flight   Bags  Type     Note         Arrived
  [ ] 102   Tan Wei Ling   TAN-0042  2A 1C   AK 6231  3     Shared   [        ]   [Mark arrived]
  [ ] 104   Ahmad Faiz     TAN-0040  2A 0C   AK 6231  2     Shared   [        ]   ✓ Arrived [Undo]
@@ -29,8 +29,9 @@ Transfers                                    [Columns]  [Export Transfer Manifes
             ┌ 2 selected  5 pax   [Put on a van]  [Mark arrived]  [Export ▾]  ✕ ┐
 ```
 
-- **Groups.** One group per stored [van run](07-runs.md#van-runs) (`runId`), in pick-up order, then **Van jobs** ([Van jobs](#van-jobs)), then **No van yet** (legs on no run, or on a run with a driver but no vehicle). The run header: the direction, the pick-up and end time, the route; then the van, "Driver: …" or "No driver set", and "Overlaps another run of this van" in the warning tone. The seats badge reads "7 / 10 seats" (only pax when the van has no seats), in the warning tone over the seats. No van yet has a **Trip** column on two lines (the direction, then the pick-up time) and shows only when it has rows.
-- **Transfers in parts** ([Multi-leg transfers](11-multi-leg-transfers.md)): each part is its own row and can go on its own van. Its Note cell starts with "Part 2 of 2 · Handover: Mile 32 Shell station". A run whose driver works for a subcontractor says **Outsourced: Kina Tours** in its header.
+- **Groups.** One group per stored [van run](07-runs.md#van-runs) (`runId`), in pick-up order, then **Van jobs** ([Van jobs](#van-jobs)), then **No van yet** (legs on no run, or on a run with the hotel's own driver but no vehicle). The run header: the pick-up and end time and the route in focus, then the direction and part in muted text. The second line has the facts, each a muted label and its value (Outsourced, Van, Driver, Guide, Meet, Next), and "Overlaps another run of this van" in the warning tone. The seats badge reads "7 / 10 seats" (only pax when the van has no seats), in the warning tone over the seats. No van yet has a **Trip** column on two lines (the direction, then the pick-up time) and shows only when it has rows.
+- **Transfers in parts** ([Multi-leg transfers](11-multi-leg-transfers.md)): each part is its own row and can go on its own van. The run header says "Part 2 of 2", "Meet Mile 32 Shell station" and, when everyone goes on together, "Next Lodge van (Ali) collects at 12:30". A row says its own part and Meet note above its Note when the run's rows differ. A run whose driver works for a subcontractor says **Outsourced Kina Tours** in its header. With no van set it is still a run ("Outsourced Kina Tours, Driver Ah Seng"), not No van yet: the outside driver brings one.
+- **Page header:** "4 guests · 2 trips", plus "1 transfer with no van yet". A room on two parts counts its guests once.
 - **Columns:** Room (number or bed of the night the direction needs, else the room type), Lead guest (primary guest, else first guest, else booker; empty without `guests.view`), Booking (opens the reservation's Transport tab), Pax as adult and child icons, Flight, Bags, Type, Note, and the tick.
 - **Run ⋯ menu** (`reservations.manage`): **Change van and driver** and **Change time** open the van run Dialog filled with the run. **Remove from van** asks first ("Remove 2 transfers from Van 1?") and sends the run's legs to `transfers.run` with no vehicle and driver ("2 transfers removed from the van.").
 - **Bulk bar** (`reservations.manage`): the count and pax, **Put on a van**, **Mark arrived** (Mark left when every picked row is Out; `transfers.tick`), and **Export** of the picked rows.
@@ -82,13 +83,14 @@ A van and driver going out without guests, such as for fuel, supplies or staff (
 
 ## Tick and note
 
-- **Arrived / Left** (run groups): **Mark arrived** (In) or **Mark left** (Out) opens an AlertDialog, then saves through `SetTransferTick` (`transfers.set-tick`). It records who and when on the leg (`ticked_at`, `ticked_by`), logs `reservation.transfer_ticked` once, and does not check anyone in or out. A ticked row shows "✓ Arrived" with **Undo**.
+- **Arrived / Handed over / Left** (run groups): **Mark arrived** (In), **Mark handed over** (an In part that another part follows) or **Mark left** (Out) opens an AlertDialog, then saves through `SetTransferTick` (`transfers.set-tick`). It records who and when on the leg (`ticked_at`, `ticked_by`), logs `reservation.transfer_ticked` once, and does not check anyone in or out. A ticked row shows "✓ Arrived" with **Undo**.
 - **Note:** a text field in every row (at most 200 characters), the same note as on the Transport tab. It saves on blur or Enter; Escape puts the old text back. `SetTransferNote` (`transfers.note`) logs `reservation.transfer_note_set`; an unchanged note logs nothing.
 - A user without `reservations.manage` sees both as text only.
 
 ## Vans board tab
 
 - One card per available vehicle (and any turned-off vehicle with a run): its runs by time with the end time, the route, pax against seats, the driver and the guests. A run over the seats shows its pax in the warning tone. Two runs of one van that overlap each show "Overlaps another run of this van".
+- An **Outside vehicles** card lists the runs of outside drivers with no van set.
 - A **No van yet** card lists the legs without a vehicle, with "Part 2 of 2" on a later part. A van with no run reads "Free all day". A run whose driver works for a subcontractor reads "Outsourced: Kina Tours".
 - The browser groups the rows by their stored run (`runId` on each `TransferRunRowData`; `resources/js/lib/transfer-runs.ts`, with unit tests) and adds the end time, pax against seats and overlaps.
 

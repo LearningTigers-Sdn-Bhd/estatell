@@ -1,5 +1,13 @@
 import { expect, test } from 'vite-plus/test';
-import { jobDuring, transferRuns } from './transfer-runs';
+import {
+    guestCount,
+    jobDuring,
+    nextRun,
+    outsideRuns,
+    runParts,
+    transferRuns,
+    transferTickWord,
+} from './transfer-runs';
 
 const transfer = (
     id: number,
@@ -103,4 +111,72 @@ test('a job clashes with a run of its van that is on the road when it leaves', (
     ).get(1)!;
 
     expect(runs[0].jobClashes).toEqual([5]);
+});
+
+test('an outside driver with no van makes a run; our own driver with no van does not', () => {
+    const runs = outsideRuns(
+        [
+            transfer(1, '12:00', { vehicleId: null, driverId: 9, runId: 2 }),
+            transfer(2, '10:00', { vehicleId: null, driverId: 9, runId: 1 }),
+            transfer(3, '10:00', { vehicleId: null, driverId: 9, runId: 1 }),
+            transfer(4, '10:00', { vehicleId: null, driverId: 7, runId: 3 }),
+            transfer(5, '10:00', { vehicleId: 1, driverId: 9, runId: 4 }),
+            transfer(6, '10:00', { vehicleId: null, driverId: 9, runId: null }),
+        ],
+        new Set([9]),
+    );
+
+    expect(runs.map((run) => run.transfers.map((row) => row.id))).toEqual([
+        [2, 3],
+        [1],
+    ]);
+    expect(runs[0].vehicleId).toBeNull();
+    expect(runs[0].pax).toBe(4);
+});
+
+const part = (unitId: number, number: number, partCount = 2) => ({
+    unitId,
+    pax: 2,
+    direction: 'in',
+    part: number,
+    partCount,
+    handoverNote: number === 2 ? 'Mile 32' : null,
+});
+
+test('a room on two parts of one journey counts its guests once', () => {
+    expect(guestCount([part(1, 1), part(2, 1), part(1, 2), part(2, 2)])).toBe(
+        4,
+    );
+});
+
+test('a run says its part and handover once, unless its transfers differ', () => {
+    expect(runParts([part(1, 2), part(2, 2)])).toEqual({
+        part: 'Part 2 of 2',
+        handover: 'Mile 32',
+    });
+    expect(runParts([part(1, 2), part(2, 1, 1)])).toEqual({
+        part: null,
+        handover: null,
+    });
+});
+
+test('the next run is named only when every guest goes on to the same one', () => {
+    const first = { rows: [part(1, 1), part(2, 1)] };
+    const together = { rows: [part(1, 2), part(2, 2)] };
+
+    expect(nextRun(first.rows, [first, together])).toBe(together);
+    expect(nextRun(together.rows, [first, together])).toBeNull();
+    expect(
+        nextRun(first.rows, [
+            first,
+            { rows: [part(1, 2)] },
+            { rows: [part(2, 2)] },
+        ]),
+    ).toBeNull();
+});
+
+test('a part coming in is handed over until the last one arrives', () => {
+    expect(transferTickWord(part(1, 1))).toBe('handed over');
+    expect(transferTickWord(part(1, 2))).toBe('arrived');
+    expect(transferTickWord({ ...part(1, 1), direction: 'out' })).toBe('left');
 });

@@ -2,8 +2,10 @@
 
 namespace App\Actions\Reservations;
 
+use App\Actions\Folio\PrepareOldFolios;
 use App\Actions\FrontDesk\CheckInUnit;
 use App\Actions\FrontDesk\CheckOutUnit;
+use App\Actions\Webhooks\TriggerWebhook;
 use App\Data\Reservations\NewBookingData;
 use App\Enums\StayType;
 use App\Models\Property;
@@ -21,13 +23,18 @@ class CreatePastStay
         private CheckOutUnit $checkOutUnit,
         private CurrentBusinessDate $currentBusinessDate,
         private FirstBusinessDate $firstBusinessDate,
+        private CreateOldStay $createOldStay,
+        private PrepareOldFolios $prepareOldFolios,
     ) {}
 
     /**
      * Enter a stay that began before the business date, in one transaction: `CreateBooking`
      * with `allowPastArrival`, then `CheckInUnit` for each unit with `asOf` set to the arrival date and time of the
      * form. The check-in posts every night before the business date through `PostMissedNights`, each with its own
-     * service date. The stay must begin before the business date and on or after the go-live date. Still in house ends
+     * service date. The stay must begin before the business date. A night before go-live is never charged: a
+     * stay that also ended before go-live is saved by `CreateOldStay` (history only), and any other stay that began before
+     * go-live gets a folio when no night was charged (`PrepareOldFolios`) and sends no webhooks. A day use must be on or after go-live
+     * (`arrival_before_go_live`), because its block is charged. Still in house ends
      * after the business date. With `$checkedOut` it ends on or before it, and `CheckOutUnit` then checks each unit out
      * with `asOf` set to the departure date and time and `skipBalanceCheck`: the folios stay Open with their balance,
      * for the manual folio page. A day use (`$line->stayType`) is Already checked out only
@@ -68,7 +75,9 @@ class CreatePastStay
             return BookingResult::refused(BookingResult::REFUSAL_ARRIVAL_NOT_PAST, lineIndex: 0);
         }
 
-        if ($arrival->lt($goLive)) {
+        $beforeGoLive = $arrival->lt($goLive);
+
+        if ($beforeGoLive && $isDayUse) {
             return BookingResult::refused(BookingResult::REFUSAL_ARRIVAL_BEFORE_GO_LIVE, lineIndex: 0);
         }
 
@@ -82,8 +91,24 @@ class CreatePastStay
             return BookingResult::refused(BookingResult::REFUSAL_DEPARTURE_AFTER_TODAY, lineIndex: 0);
         }
 
+        if ($beforeGoLive && $checkedOut && $departure->lt($goLive)) {
+            return ($this->createOldStay)($actor, $property, $data, $reason, $withoutCard, anyTime: true);
+        }
+
+        $enter = fn (): BookingResult => $this->enter($actor, $property, $data, $reason, $withoutCard, $checkedOut, $endTime, $businessDate, $beforeGoLive);
+
+        return $beforeGoLive ? TriggerWebhook::muted($enter) : $enter();
+    }
+
+    private function enter(User $actor, Property $property, NewBookingData $data, string $reason, bool $withoutCard, bool $checkedOut, ?string $endTime, CarbonImmutable $businessDate, bool $beforeGoLive): BookingResult
+    {
+        $line = $data->units[0];
+        $isDayUse = $line->stayType === StayType::DayUse;
+        $arrival = $line->arrivalDate->startOfDay();
+        $departure = $line->departureDate->startOfDay();
+
         try {
-            return DB::transaction(function () use ($actor, $property, $data, $reason, $withoutCard, $arrival, $line, $businessDate, $checkedOut, $departure, $isDayUse, $endTime): BookingResult {
+            return DB::transaction(function () use ($actor, $property, $data, $reason, $withoutCard, $arrival, $line, $businessDate, $checkedOut, $departure, $isDayUse, $endTime, $beforeGoLive): BookingResult {
                 $result = ($this->createBooking)($actor, $property, $data, allowPastArrival: true);
 
                 if ($result->isRefused()) {
@@ -112,6 +137,10 @@ class CreatePastStay
                             throw new BookingRefused(BookingResult::refused((string) $stay->refusal, unitIndex: $index));
                         }
                     }
+                }
+
+                if ($beforeGoLive && ! $reservation->folios()->exists()) {
+                    ($this->prepareOldFolios)($reservation);
                 }
 
                 activity()
