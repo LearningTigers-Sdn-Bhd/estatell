@@ -16,11 +16,18 @@ function fakeMailDomains(array $dead = []): MailDomainLookup
         /** @var list<string> */
         public array $dead = [];
 
+        /** @var list<string> Domains whose DNS does not answer. */
+        public array $silent = [];
+
         public int $lookups = 0;
 
-        protected function lookup(string $domain): bool
+        protected function lookup(string $domain): ?bool
         {
             $this->lookups++;
+
+            if (in_array($domain, $this->silent, true)) {
+                return null;
+            }
 
             return ! in_array($domain, $this->dead, true);
         }
@@ -55,6 +62,31 @@ it('looks a domain up once and reads it from the cache after that', function () 
     $check->canReceiveMail('siti@SANDBAY.MY');
 
     expect($lookup->lookups)->toBe(1);
+});
+
+it('keeps a domain that takes no mail for an hour only', function () {
+    $lookup = fakeMailDomains(dead: ['sandbay.my']);
+    $check = app(GuestEmailAddress::class);
+
+    expect($check->canReceiveMail('ali@sandbay.my'))->toBeFalse();
+
+    $lookup->dead = [];
+    $this->travel(59)->minutes();
+    expect($check->canReceiveMail('ali@sandbay.my'))->toBeFalse();
+
+    $this->travel(2)->minutes();
+    expect($check->canReceiveMail('ali@sandbay.my'))->toBeTrue()
+        ->and($lookup->lookups)->toBe(2);
+});
+
+it('accepts a domain whose DNS does not answer and asks again next time', function () {
+    $lookup = fakeMailDomains();
+    $lookup->silent = ['sandbay.my'];
+    $check = app(GuestEmailAddress::class);
+
+    expect($check->canReceiveMail('ali@sandbay.my'))->toBeTrue()
+        ->and($check->canReceiveMail('ali@sandbay.my'))->toBeTrue()
+        ->and($lookup->lookups)->toBe(2);
 });
 
 it('knows an address that bounced or drew a complaint before, in any case', function (MailStatus $status) {

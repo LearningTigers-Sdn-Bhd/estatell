@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Notifications\ClearMailTeamPause;
 use App\Enums\MailBounceType;
 use App\Enums\MailDeliverabilityEvent;
 use App\Enums\MailStatus;
@@ -152,6 +153,19 @@ it('records a guest team pause and tells admins once', function () {
         && $alert->event === MailDeliverabilityEvent::Paused
         && $alert->metric === 'hard_bounce_rate'
         && $alert->rate === '0.052');
+});
+
+it('does not pause again when a pause an admin cleared is delivered again', function () {
+    Notification::fake();
+    $admin = User::factory()->admin()->create();
+    $payload = deliverabilityEvent('deliverability.paused');
+
+    postMillionSendWebhook($payload, id: 'msg_p1')->assertOk();
+    app(ClearMailTeamPause::class)($admin, MailTeam::App);
+    postMillionSendWebhook($payload, id: 'msg_p1')->assertOk();
+
+    expect(app(PlatformSettings::class)->current())->app_mail_paused_at->toBeNull();
+    Notification::assertSentToTimes($admin, MailTeamDeliverabilityAlert::class, 1);
 });
 
 it('tells admins about an app team warning once per webhook id, with no pause', function () {

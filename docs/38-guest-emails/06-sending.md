@@ -102,7 +102,7 @@ The property's last 7 days, worked out on page load:
 
 A figure past the [warning lines](08-deliverability.md#owner-warning) shows ⚠. With fewer than 20 sends, the content score shows – and the rail says how many emails it needs. The band uses MillionSend's cut-offs: 9.0 and up Excellent, 7.0–8.9 Good, 5.0–6.9 Needs attention, below 5.0 At risk. See [Deliverability](08-deliverability.md).
 
-- Everything is counted through `guest_email_sends`, so staff and app mail never count. Only sends with status `sent` count.
+- Everything is counted through `guest_email_sends`, so staff and app mail never count. Only sends with status `sent` count. One send is one, whatever its cc; [Email counts](07-email-counts.md#counting) counts recipients instead.
 - `SendingHealth` works the figures out and holds the warning lines; the owner warning uses it too. Both tabs of Settings › Emails show it in the right rail: a list of four figures (Content score, Sent, Bounced, Complaints), a notice for emails that looked like promotions, the bounce domains and Writing tips.
 - `recipient` is encrypted, so the bounce domains are grouped in PHP, not SQL.
 

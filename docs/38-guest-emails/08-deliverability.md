@@ -55,7 +55,7 @@ Most bounces are typos and dead domains. Staff are never stopped while typing: a
 
 - **The hint** is `suggestEmail()` in `resources/js/lib/email-suggestion.ts`, shown by the `EmailSuggestionHint` component. It checks a short list of common domains by edit distance, with a swap of two letters counted as one edit. No package, no request. It never blocks saving. It shows on the guest sheet, the booking guest field, the registration card, the package booker, the e-invoice email dialog and the POS receipt email.
 - **The send-time checks** are `App\Services\Guests\GuestEmailAddress`: `canReceiveMail()`, `bouncedBefore()` and `isSendable()`. `SendGuestEmail` uses them. See [Sent emails](04-sent-emails.md#sending).
-- **The domain lookup** is `MailDomainLookup`: an MX record, or with none an A or AAAA record (RFC 5321). A null MX (RFC 7505) takes no mail. Each answer is cached for a day. When DNS itself fails, the domain counts as taking mail, so a slow DNS server never stops an email. It uses PHP's `dns_get_record`, so `ext-intl` is not needed. Tests swap it for a fake.
+- **The domain lookup** is `MailDomainLookup`: an MX record, or with none an A or AAAA record (RFC 5321). A null MX (RFC 7505) takes no mail. "Takes mail" is cached for a day and "takes no mail" for an hour, so a domain that was briefly broken is not refused all day. When DNS itself fails, the domain counts as taking mail and nothing is cached, so a slow DNS server never stops an email. It uses PHP's `dns_get_record`, so `ext-intl` is not needed. Tests swap it for a fake.
 - Channel and booking engine imports never refuse an address either. A bad one is skipped at send time like any other.
 - No mailbox probing over SMTP. It is unreliable and hurts reputation.
 
@@ -123,7 +123,7 @@ No auto-pause: every guest email is an event email the guest needs, so pausing w
 - Reminders keep running. A send while the team is paused fails the same way and is not retried.
 - Both teams post to the same endpoint. `VerifyMillionSendSignature` keeps the team whose secret matched (`MailTeam`: `app` or `guests`), so a pause of the app team (staff and system mail) is caught too.
 - `RecordMailTeamDeliverability` sends `MailTeamDeliverabilityAlert` (mail and bell) to every active platform admin, with the team, measure, rate, limit, window and a link to MillionSend. The rate and limit show as MillionSend sends them (to verify: fraction or percent).
-- A pause sets `platform_settings.app_mail_paused_at` or `guest_mail_paused_at`, claimed in one update, so a repeated pause tells no one. A warning delivered twice (same `webhook-id`) tells admins once.
+- A pause sets `platform_settings.app_mail_paused_at` or `guest_mail_paused_at`, claimed in one update, so a repeated pause tells no one. A webhook delivered twice (same `webhook-id`) is acted on once, so a late redelivery of a pause does not bring back a banner an admin cleared.
 - While a team is paused, every admin page shows a red banner: the team, since when, and what fails. MillionSend sends no event when it reinstates a team, so an admin clicks **Clear** (`DELETE /admin/mail-teams/{team}/pause`, `support.2fa`) after checking MillionSend. `ClearMailTeamPause` logs it.
 
 ## Webhook

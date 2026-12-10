@@ -24,7 +24,7 @@ Admin / Properties / Sand Bay Resort / Emails
 ## Counting
 
 - `GuestEmailCounts` reads `guest_email_sends` on page load. No `mail_usage` table and no counting job.
-- **Sent** is the sum of `recipient_count` for rows with status `sent`: each recipient is one email.
+- **Sent** is the sum of `recipient_count` for rows with status `sent`: each recipient is one email. [Sending health](06-sending.md#sending-health) counts sends (messages) instead, so an email with a cc counts 2 here and 1 there.
 - **Delivered** and **Bounced** come from the linked `mail_events` rows, counted by recipient too. Delivered includes complaints (the email arrived). Bounced is hard bounces only, as in [Sending health](06-sending.md#sending-health).
 - `mail_events` keeps its rows 90 days. An older send has no linked row, so it counts in Sent but not in Delivered or Bounced. The tab says so. (Corrected 2026-12-10: the send does not keep a last known status.)
 - **Content** is the average `content_score` of the month, or of the email in that month.

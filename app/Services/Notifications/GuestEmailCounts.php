@@ -18,6 +18,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
+use stdClass;
 
 /**
  * How many guest emails a property sent each month, for Admin › Property › Emails. Each month also has its
@@ -80,12 +81,12 @@ class GuestEmailCounts
     /**
      * Every `GuestEmail` of a month: the ones sent, most first, then the rest with 0.
      *
-     * @param  Collection<int, object>  $rows
+     * @param  Collection<int, stdClass>  $rows
      * @return list<AdminGuestEmailTypeData>
      */
     private function everyEmail(Collection $rows): array
     {
-        $sent = $rows->map(fn (object $row): AdminGuestEmailTypeData => new AdminGuestEmailTypeData(
+        $sent = $rows->map(fn (stdClass $row): AdminGuestEmailTypeData => new AdminGuestEmailTypeData(
             email: (string) $row->email,
             label: GuestEmail::from((string) $row->email)->label(),
             sent: (int) $row->sent,
@@ -105,7 +106,7 @@ class GuestEmailCounts
                 contentScore: null,
             ));
 
-        return $sent->concat($notSent)->values()->all();
+        return array_values($sent->concat($notSent)->all());
     }
 
     private function score(mixed $average): ?string

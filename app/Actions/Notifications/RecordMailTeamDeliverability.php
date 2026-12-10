@@ -14,12 +14,13 @@ use Illuminate\Support\Facades\Notification;
 /**
  * Take MillionSend's `deliverability.warning` or `deliverability.paused` for a team and tell every active platform
  * admin. A pause is recorded on `platform_settings` for the admin banner; a repeat pause while one is recorded tells
- * no one. A warning delivered twice (same webhook id) tells admins once. Returns whether admins were told.
+ * no one. A webhook delivered twice (same webhook id) is acted on once, so a late redelivery of a pause does not bring
+ * back a banner an admin cleared. Returns whether admins were told.
  * See docs/38-guest-emails/08-deliverability.md#when-millionsend-pauses.
  */
 class RecordMailTeamDeliverability
 {
-    /** How long a webhook id is remembered, so a redelivered warning is not sent twice. */
+    /** How long a webhook id is remembered, so a redelivered webhook is not acted on twice. */
     private const int SEEN_HOURS = 24;
 
     /**
@@ -27,6 +28,10 @@ class RecordMailTeamDeliverability
      */
     public function __invoke(MailTeam $team, MailDeliverabilityEvent $event, array $data, string $webhookId): bool
     {
+        if (! Cache::add('millionsend:deliverability:'.$webhookId, true, now()->addHours(self::SEEN_HOURS))) {
+            return false;
+        }
+
         if ($event === MailDeliverabilityEvent::Paused) {
             $recorded = PlatformSetting::query()
                 ->whereKey(1)
@@ -38,8 +43,6 @@ class RecordMailTeamDeliverability
             }
 
             Cache::forget(PlatformSettings::CACHE_KEY);
-        } elseif (! Cache::add('millionsend:deliverability:'.$webhookId, true, now()->addHours(self::SEEN_HOURS))) {
-            return false;
         }
 
         $admins = User::query()->where('is_admin', true)->whereNull('deactivated_at')->get();
