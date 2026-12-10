@@ -4,7 +4,7 @@ import { EmptyState } from '@/components/pms/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { transferRuns } from '@/lib/transfer-runs';
+import { outsideRuns, partLabel, transferRuns } from '@/lib/transfer-runs';
 
 type Row = App.Data.Transfers.TransferRunRowData;
 type Vehicle = App.Data.Transfers.TransferVehicleData;
@@ -33,7 +33,20 @@ export function VansBoard({
     settingsUrl: string | null;
 }) {
     const runs = transferRuns(rows, vehicles, jobs);
-    const unassigned = rows.filter((row) => row.vehicleId === null);
+    const outside = outsideRuns(
+        rows,
+        new Set(
+            drivers
+                .filter((driver) => driver.subcontractor !== null)
+                .map((driver) => driver.id),
+        ),
+    );
+    const outsideIds = new Set(
+        outside.flatMap((run) => run.transfers.map((row) => row.id)),
+    );
+    const unassigned = rows.filter(
+        (row) => row.vehicleId === null && !outsideIds.has(row.id),
+    );
     const jobsOf = (vehicleId: number) =>
         jobs.filter((job) => job.vehicleId === vehicleId);
     const shown = vehicles.filter(
@@ -48,7 +61,7 @@ export function VansBoard({
         drivers.find((driver) => driver.id === driverIds[0])?.subcontractor ??
         null;
 
-    if (shown.length === 0) {
+    if (shown.length === 0 && outside.length === 0) {
         return (
             <EmptyState
                 icon={Bus}
@@ -220,6 +233,46 @@ export function VansBoard({
                     </Card>
                 );
             })}
+            {outside.length > 0 && (
+                <Card size="sm">
+                    <CardHeader>
+                        <CardTitle>Outside vehicles</CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-3">
+                        {outside.map((run) => (
+                            <div
+                                key={run.key}
+                                className="flex flex-col gap-1 rounded-md border p-2"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-medium tabular-nums">
+                                        {run.pickupTime}
+                                        {run.endsAt && `–${run.endsAt}`}
+                                    </span>
+                                    <span className="text-sm tabular-nums">
+                                        {run.pax} pax
+                                    </span>
+                                </div>
+                                <span className="text-sm">{run.routeName}</span>
+                                <span className="text-xs font-medium">
+                                    Outsourced: {outsourcedBy(run.driverIds)}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                    {[
+                                        ...run.driverIds.map(driverName),
+                                        run.transfers
+                                            .map(
+                                                (row) =>
+                                                    row.guest ?? row.reference,
+                                            )
+                                            .join(', '),
+                                    ].join(' · ')}
+                                </span>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+            )}
             {unassigned.length > 0 && (
                 <Card size="sm">
                     <CardHeader>
@@ -230,8 +283,7 @@ export function VansBoard({
                             <span key={row.id} className="tabular-nums">
                                 {row.pickupTime} · {row.routeName} ·{' '}
                                 {row.guest ?? row.reference} · {row.pax} pax
-                                {row.partCount > 1 &&
-                                    ` · Part ${row.part} of ${row.partCount}`}
+                                {partLabel(row) && ` · ${partLabel(row)}`}
                             </span>
                         ))}
                     </CardContent>

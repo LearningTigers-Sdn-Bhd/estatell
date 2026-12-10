@@ -23,7 +23,8 @@ export type RunJob = { id: number; vehicleId: number | null; leavesAt: string };
 
 export type TransferRun<T extends RunTransfer> = {
     key: string;
-    vehicleId: number;
+    /** Null on a run an outside driver makes in their own vehicle (`outsideRuns`). */
+    vehicleId: number | null;
     pickupTime: string;
     /** `HH:MM` when the route has a travel time, else null. */
     endsAt: string | null;
@@ -70,9 +71,166 @@ const toTime = (minutes: number) => {
     return `${String(Math.floor(day / 60)).padStart(2, '0')}:${String(day % 60).padStart(2, '0')}`;
 };
 
+/** The transfers on a stored run, grouped by it. */
+function byRun<T extends RunTransfer>(
+    transfers: T[],
+    matches: (transfer: T) => boolean,
+): Map<string, T[]> {
+    const groups = new Map<string, T[]>();
+
+    for (const transfer of transfers) {
+        if (transfer.runId === null || !matches(transfer)) {
+            continue;
+        }
+
+        const key = String(transfer.runId);
+        groups.set(key, [...(groups.get(key) ?? []), transfer]);
+    }
+
+    return groups;
+}
+
+/** The longest route time of the transfers, in minutes; null when none has one. */
+function travelOf(transfers: RunTransfer[]): number | null {
+    return transfers.reduce<number | null>(
+        (longest, transfer) =>
+            transfer.minutes === null
+                ? longest
+                : Math.max(longest ?? 0, transfer.minutes),
+        null,
+    );
+}
+
+/** One run without its van's seats and clashes. */
+function runOf<T extends RunTransfer>(key: string, group: T[]): TransferRun<T> {
+    const first = group[0];
+    const travel = travelOf(group);
+
+    return {
+        key,
+        vehicleId: first.vehicleId,
+        pickupTime: first.pickupTime,
+        endsAt:
+            travel === null
+                ? null
+                : toTime(toMinutes(first.pickupTime) + travel),
+        routeName: first.routeName,
+        driverIds: first.driverId === null ? [] : [first.driverId],
+        guideId: first.guideId ?? null,
+        transfers: group,
+        pax: group.reduce((sum, transfer) => sum + transfer.pax, 0),
+        seats: null,
+        overSeats: false,
+        clashesWith: [],
+        jobClashes: [],
+    };
+}
+
 /**
- * The stored runs of each vehicle by pick-up time. A run with a driver but no vehicle is left out, as a transfer with
- * no van. A run's travel time is the longest route time of its transfers. Two runs of
+ * The runs an outside driver makes with no van of the hotel set, by pick-up time: the driver brings their own vehicle, so
+ * the run is arranged. `outsideDriverIds` are the drivers who work for a subcontractor.
+ */
+export function outsideRuns<T extends RunTransfer>(
+    transfers: T[],
+    outsideDriverIds: Set<number>,
+): TransferRun<T>[] {
+    const groups = byRun(
+        transfers,
+        (transfer) =>
+            transfer.vehicleId === null &&
+            transfer.driverId !== null &&
+            outsideDriverIds.has(transfer.driverId),
+    );
+
+    return [...groups]
+        .map(([key, group]) => runOf(key, group))
+        .sort((a, b) => a.pickupTime.localeCompare(b.pickupTime));
+}
+
+/** The guests of the transfers, each room once: a room on two parts of one journey is the same guests. */
+export function guestCount(
+    transfers: { unitId: number; pax: number }[],
+): number {
+    const rooms = new Map(transfers.map((row) => [row.unitId, row.pax]));
+
+    return [...rooms.values()].reduce((sum, pax) => sum + pax, 0);
+}
+
+type PartTransfer = {
+    unitId: number;
+    direction: string;
+    part: number;
+    partCount: number;
+    handoverNote: string | null;
+};
+
+/** The value every item gives, or null when they differ. */
+function shared<T, V>(items: T[], read: (item: T) => V): V | null {
+    const value = items.length === 0 ? null : read(items[0]);
+
+    return items.every((item) => read(item) === value) ? value : null;
+}
+
+/** "Part 1 of 2", or null on a transfer in one part. */
+export function partLabel(transfer: PartTransfer): string | null {
+    return transfer.partCount > 1
+        ? `Part ${transfer.part} of ${transfer.partCount}`
+        : null;
+}
+
+/**
+ * The part and the handover of a run, when every transfer on it has the same: the header says them once. A value the
+ * transfers do not share is null, and each row says its own.
+ */
+export function runParts(transfers: PartTransfer[]): {
+    part: string | null;
+    handover: string | null;
+} {
+    return {
+        part: shared(transfers, partLabel),
+        handover: shared(transfers, (transfer) => transfer.handoverNote),
+    };
+}
+
+/**
+ * The run that takes every guest of this run on their next part, or null when they split up, when the next part has no
+ * run in `groups`, or when this is the last part.
+ */
+export function nextRun<T extends PartTransfer, G extends { rows: T[] }>(
+    transfers: T[],
+    groups: G[],
+): G | null {
+    return shared(
+        transfers,
+        (transfer) =>
+            groups.find((group) =>
+                group.rows.some(
+                    (row) =>
+                        row.unitId === transfer.unitId &&
+                        row.direction === transfer.direction &&
+                        row.part === transfer.part + 1,
+                ),
+            ) ?? null,
+    );
+}
+
+/**
+ * The word of a transfer's tick: "left" going out, "handed over" for a part coming in that another part follows, else
+ * "arrived".
+ */
+export function transferTickWord(
+    transfer: Pick<PartTransfer, 'direction' | 'part' | 'partCount'>,
+): 'left' | 'handed over' | 'arrived' {
+    if (transfer.direction === 'out') {
+        return 'left';
+    }
+
+    return transfer.part < transfer.partCount ? 'handed over' : 'arrived';
+}
+
+/**
+ * The stored runs of each vehicle by pick-up time. A run with a driver but no vehicle is left out: it has no van yet, or
+ * it is an outside driver's (`outsideRuns`). A run's travel time is the longest route time of its transfers. Two runs of
  * one vehicle clash when one starts before the other ends; a run without a travel time only clashes with a run at the
  * same minute. A job of the vehicle clashes with a run that is on the road when it leaves (`jobDuring`).
  */
@@ -81,17 +239,7 @@ export function transferRuns<T extends RunTransfer>(
     vehicles: RunVehicle[],
     jobs: RunJob[] = [],
 ): Map<number, TransferRun<T>[]> {
-    const groups = new Map<string, T[]>();
-
-    for (const transfer of transfers) {
-        if (transfer.runId === null || transfer.vehicleId === null) {
-            continue;
-        }
-
-        const key = String(transfer.runId);
-        groups.set(key, [...(groups.get(key) ?? []), transfer]);
-    }
-
+    const groups = byRun(transfers, (transfer) => transfer.vehicleId !== null);
     const byVehicle = new Map<number, TransferRun<T>[]>();
 
     for (const [key, group] of groups) {
@@ -99,39 +247,15 @@ export function transferRuns<T extends RunTransfer>(
         const vehicleId = first.vehicleId as number;
         const seats =
             vehicles.find((vehicle) => vehicle.id === vehicleId)?.seats ?? null;
-        const pax = group.reduce((sum, transfer) => sum + transfer.pax, 0);
-        const travel = group.reduce<number | null>(
-            (longest, transfer) =>
-                transfer.minutes === null
-                    ? longest
-                    : Math.max(longest ?? 0, transfer.minutes),
-            null,
-        );
+        const run = runOf(key, group);
+        const travel = travelOf(group);
 
         byVehicle.set(vehicleId, [
             ...(byVehicle.get(vehicleId) ?? []),
             {
-                key,
-                vehicleId,
-                pickupTime: first.pickupTime,
-                endsAt:
-                    travel === null
-                        ? null
-                        : toTime(toMinutes(first.pickupTime) + travel),
-                routeName: first.routeName,
-                driverIds: [
-                    ...new Set(
-                        group
-                            .map((transfer) => transfer.driverId)
-                            .filter((id): id is number => id !== null),
-                    ),
-                ],
-                guideId: first.guideId ?? null,
-                transfers: group,
-                pax,
+                ...run,
                 seats,
-                overSeats: seats !== null && pax > seats,
-                clashesWith: [],
+                overSeats: seats !== null && run.pax > seats,
                 jobClashes: jobs
                     .filter(
                         (job) =>

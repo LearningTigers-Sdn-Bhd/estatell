@@ -354,7 +354,7 @@ class ReservationRefusals
             BookingResult::REFUSAL_PAST_STAY_NIGHTS_ONLY => [self::FORM, __('A migrated or old stay is for nights. Day use cannot be entered here.')],
             BookingResult::REFUSAL_PAST_DAY_USE_CHECKED_OUT_ONLY => [self::FORM, __('A past day use has ended. Save it as already checked out.')],
             BookingResult::REFUSAL_ARRIVAL_NOT_PAST => ['arrival_date', __('The stay starts today or later. Use New booking or Walk-in.')],
-            BookingResult::REFUSAL_ARRIVAL_BEFORE_GO_LIVE => ['arrival_date', __('This stay began before go-live. Use Migrated stay.')],
+            BookingResult::REFUSAL_ARRIVAL_BEFORE_GO_LIVE => ['arrival_date', __('A day use cannot be before your go-live date.')],
             BookingResult::REFUSAL_ARRIVAL_NOT_BEFORE_GO_LIVE => ['arrival_date', __('Use Past stay for a stay that began after go-live.')],
             BookingResult::REFUSAL_MIGRATION_WINDOW_CLOSED => [self::FORM, __('The migration window is closed, so a stay cannot be brought in from the old system.')],
             PostingResult::REFUSAL_OPENING_AMOUNT_INVALID => ['opening_amount', __('Enter an amount such as 1,080.00. A minus amount is a credit.')],

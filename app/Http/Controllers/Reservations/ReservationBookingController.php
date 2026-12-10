@@ -12,6 +12,7 @@ use App\Data\Property\CurrencyData;
 use App\Data\Reservations\WalkInPaymentData;
 use App\Enums\BillingMode;
 use App\Enums\CollectedTaxesPayer;
+use App\Enums\FolioStatus;
 use App\Enums\Gender;
 use App\Enums\IdentityDocumentType;
 use App\Enums\Locale;
@@ -148,6 +149,11 @@ class ReservationBookingController extends Controller
 
         if ($request->checkedOut()) {
             $folio = $result->reservation->folios()->orderBy('id')->firstOrFail();
+
+            // A stay that ended before go-live is history: its folio is closed with no lines, so there is nothing to settle.
+            if ($folio->status === FolioStatus::Closed) {
+                return to_route('reservations.show', ['property' => $property, 'reservation' => $result->reservation]);
+            }
 
             $request->session()->flash(ReservationFolioManualController::REASON_KEY, $request->reason());
             $request->session()->flash(ReservationFolioManualController::SETTLE_PROMPT_KEY, $folio->id);

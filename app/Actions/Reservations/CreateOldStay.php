@@ -35,7 +35,8 @@ class CreateOldStay
      * stay history. It holds no money, in one transaction: `CreateBooking` with `allowPastArrival`, `CheckInUnit` with
      * `asOf` set to the arrival, `CheckOutUnit` with `asOf` set to the departure and `skipBalanceCheck`, then
      * `PrepareOldFolios` (nothing creates a folio before the first posting) and `CloseFolio` on every folio of the reservation without an invoice number. Nothing posts: a night before go-live is
-     * never charged. The room is not marked Dirty. Only inside the migration window (`migration_window_closed`). The
+     * never charged. The room is not marked Dirty. Only inside the migration window (`migration_window_closed`),
+     * unless `$anyTime` (only `CreatePastStay` passes it: it posts no money, so a hotel may add one at any time). The
      * arrival and the departure must be before the go-live date (`arrival_not_before_go_live`,
      * `departure_not_before_go_live`). Every unit needs a room or bed pick, a night that is not free is refused, and a
      * reason is required. A refusal rolls everything back and names the unit or line. Logs
@@ -43,21 +44,21 @@ class CreateOldStay
      * Permissions (`folio.manual`) are checked by the route.
      * See docs/12-reservations/12-past-and-migrated-stays.md#old-stay.
      */
-    public function __invoke(User $actor, Property $property, NewBookingData $data, string $reason, bool $withoutCard = false): BookingResult
+    public function __invoke(User $actor, Property $property, NewBookingData $data, string $reason, bool $withoutCard = false, bool $anyTime = false): BookingResult
     {
-        return TriggerWebhook::muted(fn (): BookingResult => $this->enter($actor, $property, $data, $reason, $withoutCard));
+        return TriggerWebhook::muted(fn (): BookingResult => $this->enter($actor, $property, $data, $reason, $withoutCard, $anyTime));
     }
 
     /**
      * Imported history sends no webhooks, so a receiver never messages a guest about an old stay.
      */
-    private function enter(User $actor, Property $property, NewBookingData $data, string $reason, bool $withoutCard = false): BookingResult
+    private function enter(User $actor, Property $property, NewBookingData $data, string $reason, bool $withoutCard, bool $anyTime): BookingResult
     {
         if (trim($reason) === '') {
             return BookingResult::refused(BookingResult::REFUSAL_REASON_REQUIRED);
         }
 
-        if (! $this->migrationWindow->isOpen($property)) {
+        if (! $anyTime && ! $this->migrationWindow->isOpen($property)) {
             return BookingResult::refused(BookingResult::REFUSAL_MIGRATION_WINDOW_CLOSED);
         }
 
