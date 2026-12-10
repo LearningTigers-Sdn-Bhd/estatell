@@ -301,7 +301,9 @@ class AddUnit
             $legResult = ($this->setLeg)($actor, $unit, $leg);
 
             if ($legResult->isRefused()) {
-                throw new ReservationRefused(ReservationResult::refused((string) $legResult->refusal, $lineIndex, null, $legResult->detail, $leg->mode->value.'.'.$leg->direction->value));
+                throw new ReservationRefused(ReservationResult::refused((string) $legResult->refusal, $lineIndex, null, $legResult->detail, $leg->part === 1
+                    ? $leg->mode->value.'.'.$leg->direction->value
+                    : $leg->mode->value.'.'.$leg->direction->value.'_parts.'.($leg->part - 2)));
             }
         }
 
@@ -423,7 +425,8 @@ class AddUnit
     }
 
     /**
-     * The legs in the order a guest travels (`SetTransportLegs::travelOrder()`), the order Set transport uses too.
+     * The legs in the order a guest travels (`SetTransportLegs::travelOrder()`), the order Set transport uses too, and
+     * the parts of a transfer from the first.
      *
      * @param  list<TransportLegData>  $legs
      * @return list<TransportLegData>
@@ -432,7 +435,7 @@ class AddUnit
     {
         $order = array_map(fn (array $leg): string => $leg[0]->value.'.'.$leg[1]->value, SetTransportLegs::travelOrder());
 
-        usort($legs, fn (TransportLegData $a, TransportLegData $b): int => array_search($a->mode->value.'.'.$a->direction->value, $order, true) <=> array_search($b->mode->value.'.'.$b->direction->value, $order, true));
+        usort($legs, fn (TransportLegData $a, TransportLegData $b): int => [array_search($a->mode->value.'.'.$a->direction->value, $order, true), $a->part] <=> [array_search($b->mode->value.'.'.$b->direction->value, $order, true), $b->part]);
 
         return $legs;
     }

@@ -30,6 +30,7 @@ Transfers                                    [Columns]  [Export Transfer Manifes
 ```
 
 - **Groups.** One group per stored [van run](07-runs.md#van-runs) (`runId`), in pick-up order, then **Van jobs** ([Van jobs](#van-jobs)), then **No van yet** (legs on no run, or on a run with a driver but no vehicle). The run header: the direction, the pick-up and end time, the route; then the van, "Driver: …" or "No driver set", and "Overlaps another run of this van" in the warning tone. The seats badge reads "7 / 10 seats" (only pax when the van has no seats), in the warning tone over the seats. No van yet has a **Trip** column on two lines (the direction, then the pick-up time) and shows only when it has rows.
+- **Transfers in parts** ([Multi-leg transfers](11-multi-leg-transfers.md)): each part is its own row and can go on its own van. Its Note cell starts with "Part 2 of 2 · Handover: Mile 32 Shell station". A run whose driver works for a subcontractor says **Outsourced: Kina Tours** in its header.
 - **Columns:** Room (number or bed of the night the direction needs, else the room type), Lead guest (primary guest, else first guest, else booker; empty without `guests.view`), Booking (opens the reservation's Transport tab), Pax as adult and child icons, Flight, Bags, Type, Note, and the tick.
 - **Run ⋯ menu** (`reservations.manage`): **Change van and driver** and **Change time** open the van run Dialog filled with the run. **Remove from van** asks first ("Remove 2 transfers from Van 1?") and sends the run's legs to `transfers.run` with no vehicle and driver ("2 transfers removed from the van.").
 - **Bulk bar** (`reservations.manage`): the count and pax, **Put on a van**, **Mark arrived** (Mark left when every picked row is Out; `transfers.tick`), and **Export** of the picked rows.
@@ -88,7 +89,7 @@ A van and driver going out without guests, such as for fuel, supplies or staff (
 ## Vans board tab
 
 - One card per available vehicle (and any turned-off vehicle with a run): its runs by time with the end time, the route, pax against seats, the driver and the guests. A run over the seats shows its pax in the warning tone. Two runs of one van that overlap each show "Overlaps another run of this van".
-- A **No van yet** card lists the legs without a vehicle. A van with no run reads "Free all day".
+- A **No van yet** card lists the legs without a vehicle, with "Part 2 of 2" on a later part. A van with no run reads "Free all day". A run whose driver works for a subcontractor reads "Outsourced: Kina Tours".
 - The browser groups the rows by their stored run (`runId` on each `TransferRunRowData`; `resources/js/lib/transfer-runs.ts`, with unit tests) and adds the end time, pax against seats and overlaps.
 
 ## Empty states

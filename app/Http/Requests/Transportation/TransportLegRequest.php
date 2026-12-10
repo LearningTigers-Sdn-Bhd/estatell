@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Transportation;
 
+use App\Actions\Transportation\SetTransportLeg;
 use App\Data\Transportation\TransportLegData;
 use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
@@ -11,7 +12,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Set one leg from the reservation's Transport tab or the Units tab. The mode and direction come from the URL. Only the
+ * Set one leg from the reservation's Transport tab or the Units tab. The mode and direction come from the URL; `part`
+ * (default 1) names a part of a transfer in parts. Only the
  * shape is checked here; `SetTransportLeg` checks the unit, the route, the departure and the time, and refuses with a
  * code. See docs/24-transportation/06-legs.md#transport-tab.
  */
@@ -39,6 +41,8 @@ class TransportLegRequest extends FormRequest
             'flight_number' => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9 ]+$/'],
             'bags' => ['nullable', 'integer', 'min:0', 'max:99'],
             'note' => ['nullable', 'string', 'max:200'],
+            'part' => ['nullable', 'integer', 'min:1', 'max:'.SetTransportLeg::MAX_PARTS],
+            'handover_note' => ['nullable', 'string', 'max:200'],
         ];
     }
 

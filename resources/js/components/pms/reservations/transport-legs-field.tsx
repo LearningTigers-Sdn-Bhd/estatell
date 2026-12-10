@@ -1,4 +1,4 @@
-import { Bus, Ship } from 'lucide-react';
+import { Bus, Plus, Ship, X } from 'lucide-react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import {
     boatOptions,
@@ -10,9 +10,12 @@ import {
 import {
     legError,
     FORM_ORDER,
+    MAX_TRANSFER_PARTS,
+    NO_TRANSFER_PART,
     type BoatLegChoice,
     type LegChoices,
     type LegDirection,
+    type TransferPartChoice,
 } from '@/components/pms/reservations/transport-legs';
 import {
     defaultPickupTime,
@@ -22,6 +25,7 @@ import {
     type TransferChoice,
 } from '@/components/pms/transfer-picks';
 import { transferPrice } from '@/components/pms/transfer-price';
+import { Button } from '@/components/ui/button';
 import {
     Field,
     FieldDescription,
@@ -67,6 +71,8 @@ type Props = {
      * nothing (the portal says it under the block).
      */
     rooms?: number;
+    /** Staff may add parts to a transfer ("Add next part"). The portal leaves it out: agents do not add parts. */
+    allowsParts?: boolean;
     errors: Record<string, string | undefined>;
 };
 
@@ -100,6 +106,7 @@ export function TransportLegsField({
     seats = NO_SEATS,
     bookingSeats = 0,
     rooms = 0,
+    allowsParts = false,
     errors,
 }: Props) {
     const roadRoutes = routes.filter((route) => route.mode === 'road');
@@ -178,24 +185,17 @@ export function TransportLegsField({
                                         }
                                     />
                                 ) : (
-                                    <RoadLeg
+                                    <RoadLegWithParts
                                         key={mode}
                                         id={`${id}-road-${direction}`}
                                         direction={direction}
-                                        value={legs.road[direction]}
-                                        onChange={(choice) =>
-                                            onChange({
-                                                ...legs,
-                                                road: {
-                                                    ...legs.road,
-                                                    [direction]: choice,
-                                                },
-                                            })
-                                        }
+                                        legs={legs}
+                                        onChange={onChange}
                                         routes={roadRoutes}
                                         currency={currency}
                                         stayTime={stayTimes?.[direction] ?? ''}
                                         rooms={rooms}
+                                        allowsParts={allowsParts}
                                         errors={errors}
                                     />
                                 ),
@@ -213,10 +213,13 @@ export function TransportLegsField({
 function LegRow({
     htmlFor,
     mode,
+    label,
     children,
 }: {
     htmlFor: string;
     mode: 'boat' | 'road';
+    /** Replaces "Boat" or "Transfer", such as "Part 2". */
+    label?: string;
     children: React.ReactNode;
 }) {
     const Icon = mode === 'boat' ? Ship : Bus;
@@ -225,7 +228,7 @@ function LegRow({
         <div className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:gap-3">
             <FieldLabel htmlFor={htmlFor} className="w-24 shrink-0 sm:h-8">
                 <Icon aria-hidden className="size-3.5 text-muted-foreground" />
-                {mode === 'boat' ? 'Boat' : 'Transfer'}
+                {label ?? (mode === 'boat' ? 'Boat' : 'Transfer')}
             </FieldLabel>
             <div className="flex min-w-0 flex-1 flex-col gap-3">{children}</div>
         </div>
@@ -385,6 +388,9 @@ function RoadLeg({
     stayTime,
     rooms,
     errors,
+    errorKey,
+    label,
+    extra,
 }: {
     id: string;
     direction: LegDirection;
@@ -395,9 +401,20 @@ function RoadLeg({
     stayTime: string;
     rooms: number;
     errors: Record<string, string | undefined>;
+    /** The request key of a part (`legs.road.in_parts.0`); part 1 is `legs.road.{direction}`. */
+    errorKey?: string;
+    /** "Part 2" for a part. */
+    label?: string;
+    /** More fields under the pick, such as a part's handover. */
+    extra?: React.ReactNode;
 }) {
-    const key = `legs.road.${direction}`;
-    const error = legError(errors, 'road', direction);
+    const key = errorKey ?? `legs.road.${direction}`;
+    const error =
+        errorKey === undefined
+            ? legError(errors, 'road', direction)
+            : (errors[key] ??
+              errors[`${key}.charge_type`] ??
+              errors[`${key}.transport_route_id`]);
     const isPrivate = value.value.endsWith(':private');
 
     function pick(next: string) {
@@ -423,11 +440,11 @@ function RoadLeg({
     }
 
     return (
-        <LegRow htmlFor={id} mode="road">
+        <LegRow htmlFor={id} mode="road" label={label}>
             <Field data-invalid={!!error}>
                 <EnumSelect
                     id={id}
-                    aria-label="Transfer"
+                    aria-label={label ?? 'Transfer'}
                     options={transferOptions(routes, currency)}
                     value={value.value}
                     onValueChange={pick}
@@ -498,6 +515,197 @@ function RoadLeg({
                     </Field>
                 </div>
             )}
+            {extra}
         </LegRow>
+    );
+}
+
+/**
+ * A Transfer pick and, on the staff form, its parts 2 on: each part a Transfer pick with a Handover field and a remove
+ * button, and "Add next part" while part 1 is set and there are fewer than five. Removing part 1 ("No transfer") drops
+ * the parts too. See docs/24-transportation/11-multi-leg-transfers.md.
+ */
+function RoadLegWithParts({
+    id,
+    direction,
+    legs,
+    onChange,
+    routes,
+    currency,
+    stayTime,
+    rooms,
+    allowsParts,
+    errors,
+}: {
+    id: string;
+    direction: LegDirection;
+    legs: LegChoices;
+    onChange: (legs: LegChoices) => void;
+    routes: Route[];
+    currency: App.Data.Property.CurrencyData | null;
+    stayTime: string;
+    rooms: number;
+    allowsParts: boolean;
+    errors: Record<string, string | undefined>;
+}) {
+    const parts = legs.roadParts?.[direction] ?? [];
+    const first = legs.road[direction];
+    const setParts = (next: TransferPartChoice[]) =>
+        onChange({
+            ...legs,
+            roadParts: {
+                in: legs.roadParts?.in ?? [],
+                out: legs.roadParts?.out ?? [],
+                [direction]: next,
+            },
+        });
+
+    return (
+        <>
+            <RoadLeg
+                id={id}
+                direction={direction}
+                value={first}
+                onChange={(choice) =>
+                    onChange({
+                        ...legs,
+                        road: { ...legs.road, [direction]: choice },
+                        roadParts: {
+                            in: legs.roadParts?.in ?? [],
+                            out: legs.roadParts?.out ?? [],
+                            [direction]: choice.value === '' ? [] : parts,
+                        },
+                    })
+                }
+                routes={routes}
+                currency={currency}
+                stayTime={stayTime}
+                rooms={rooms}
+                errors={errors}
+                label={parts.length > 0 ? 'Part 1' : undefined}
+                extra={
+                    allowsParts &&
+                    first.value !== '' &&
+                    parts.length === 0 && (
+                        <AddPartButton
+                            onClick={() => setParts([NO_TRANSFER_PART])}
+                        />
+                    )
+                }
+            />
+            {allowsParts &&
+                first.value !== '' &&
+                parts.map((part, index) => {
+                    const key = `legs.road.${direction}_parts.${index}`;
+                    const replace = (next: TransferPartChoice) =>
+                        setParts(
+                            parts.map((candidate, at) =>
+                                at === index ? next : candidate,
+                            ),
+                        );
+                    const last = index === parts.length - 1;
+
+                    return (
+                        <RoadLeg
+                            key={index}
+                            id={`${id}-part-${index + 2}`}
+                            direction={direction}
+                            value={part}
+                            onChange={(choice) =>
+                                choice.value === ''
+                                    ? setParts(
+                                          parts.filter((_, at) => at !== index),
+                                      )
+                                    : replace({ ...part, ...choice })
+                            }
+                            routes={routes}
+                            currency={currency}
+                            stayTime=""
+                            rooms={0}
+                            errors={errors}
+                            errorKey={key}
+                            label={`Part ${index + 2}`}
+                            extra={
+                                <>
+                                    <Field
+                                        data-invalid={
+                                            !!errors[`${key}.handover_note`]
+                                        }
+                                    >
+                                        <FieldLabel
+                                            htmlFor={`${id}-part-${index + 2}-handover`}
+                                        >
+                                            Handover (optional)
+                                        </FieldLabel>
+                                        <Input
+                                            id={`${id}-part-${index + 2}-handover`}
+                                            maxLength={200}
+                                            placeholder="e.g. Meet at Mile 32 Shell station, 11:30"
+                                            value={part.handover_note}
+                                            onChange={(event) =>
+                                                replace({
+                                                    ...part,
+                                                    handover_note:
+                                                        event.target.value,
+                                                })
+                                            }
+                                            aria-invalid={
+                                                !!errors[`${key}.handover_note`]
+                                            }
+                                        />
+                                        <FieldError>
+                                            {errors[`${key}.handover_note`]}
+                                        </FieldError>
+                                    </Field>
+                                    <div className="flex gap-2">
+                                        {last &&
+                                            parts.length + 1 <
+                                                MAX_TRANSFER_PARTS && (
+                                                <AddPartButton
+                                                    onClick={() =>
+                                                        setParts([
+                                                            ...parts,
+                                                            NO_TRANSFER_PART,
+                                                        ])
+                                                    }
+                                                />
+                                            )}
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() =>
+                                                setParts(
+                                                    parts.filter(
+                                                        (_, at) => at !== index,
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            <X />
+                                            Remove part {index + 2}
+                                        </Button>
+                                    </div>
+                                </>
+                            }
+                        />
+                    );
+                })}
+        </>
+    );
+}
+
+function AddPartButton({ onClick }: { onClick: () => void }) {
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="self-start"
+            onClick={onClick}
+        >
+            <Plus />
+            Add next part
+        </Button>
     );
 }

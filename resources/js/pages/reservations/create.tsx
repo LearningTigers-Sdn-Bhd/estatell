@@ -1579,6 +1579,7 @@ export default function ReservationCreate({
                                                 id="booking-legs"
                                                 legs={data.legs}
                                                 onChange={setLegs}
+                                                allowsParts
                                                 hasBoats={hasBoats}
                                                 departures={boatDepartures}
                                                 routes={transportRoutes}

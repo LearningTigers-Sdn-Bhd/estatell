@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Reservations;
 
+use App\Actions\Transportation\SetTransportLeg;
 use App\Data\Transportation\TransportLegData;
 use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
@@ -95,7 +96,8 @@ class TransportLegsRequest extends FormRequest
 
     /**
      * The changes keyed by unit id, then by mode and direction (`boat.in`). A leg is in the array only when the request
-     * sent it: a leg sets it, null clears it, and an absent key is left alone.
+     * sent it: a leg sets it, null clears it, and an absent key is left alone. A road leg sets part 1 and keeps the other
+     * parts; "No transfer" clears every part, so the transfer is gone, not shortened.
      *
      * @return array<int, array<string, TransportLegData|null>>
      */
@@ -119,6 +121,12 @@ class TransportLegsRequest extends FormRequest
                     $mode === TransportMode::Boat => TransportLegData::fromBoatInput($leg, $direction),
                     default => TransportLegData::fromRoadInput($leg, $direction),
                 };
+
+                if ($mode === TransportMode::Road && $change[$legKey] === null) {
+                    foreach (range(2, SetTransportLeg::MAX_PARTS) as $part) {
+                        $change["{$legKey}.{$part}"] = null;
+                    }
+                }
             }
 
             $changes[(int) $row['unit_id']] = $change;

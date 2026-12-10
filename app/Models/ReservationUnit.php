@@ -179,10 +179,10 @@ class ReservationUnit extends Model
         return $this->hasMany(UnitTransportLeg::class)->where('unit_transport_legs.mode', TransportMode::Boat->value);
     }
 
-    /** @return HasMany<UnitTransportLeg, $this> The road legs, at most one per direction. */
+    /** @return HasMany<UnitTransportLeg, $this> The road legs: per direction one transfer, or its parts from the first. */
     public function transfers(): HasMany
     {
-        return $this->hasMany(UnitTransportLeg::class)->where('unit_transport_legs.mode', TransportMode::Road->value);
+        return $this->hasMany(UnitTransportLeg::class)->where('unit_transport_legs.mode', TransportMode::Road->value)->orderBy('unit_transport_legs.part');
     }
 
     /**

@@ -1,4 +1,4 @@
-import { Bus, Pencil, Ship, TriangleAlert } from 'lucide-react';
+import { Bus, Pencil, Plus, Ship, TriangleAlert } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
@@ -43,6 +43,27 @@ function byRoom(rows: Row[]): { unitId: number; label: string; rows: Row[] }[] {
     return rooms;
 }
 
+/** A blank row for the part after `row`, for the transfer Dialog to add. */
+function nextPart(row: Row): Row {
+    return {
+        ...row,
+        part: row.part + 1,
+        partCount: row.partCount + 1,
+        chargeType: null,
+        chargeTypeLabel: null,
+        routeId: null,
+        routeName: null,
+        time: null,
+        flightNumber: null,
+        bags: null,
+        note: null,
+        handoverNote: null,
+        run: null,
+        price: null,
+        canAddPart: false,
+    };
+}
+
 /** "Sandakan Airport to Resort" for a van, "Terminal Feri Menumbok · 09:00 → 09:45" for a scheduled boat. */
 function routeText(row: Row): string {
     return (
@@ -53,11 +74,14 @@ function routeText(row: Row): string {
 /**
  * The reservation page Transport tab: every leg of every room in travel order, in by road then boat and out by boat
  * then road, for the modes the property uses. A leg's edit button opens the boat Dialog or the transfer Dialog; a leg
- * not set shows "Not set". See docs/24-transportation/06-legs.md#transport-tab.
+ * not set shows "Not set". A transfer in parts has a row per part ("Part 1 of 2", with its handover note), and its last
+ * part has "Add next part". See docs/24-transportation/06-legs.md#transport-tab and
+ * docs/24-transportation/11-multi-leg-transfers.md.
  */
 export function TransportTab({
     reservationId,
     rows,
+    newTransferChargeType,
     routes,
     chargeTypes,
     boatSetup,
@@ -66,6 +90,8 @@ export function TransportTab({
 }: {
     reservationId: number;
     rows: Row[];
+    /** The type a new transfer starts with: In package on a partner lodge's stay of a package. */
+    newTransferChargeType: App.Enums.TransportChargeType | null;
     routes: Route[];
     chargeTypes: Partial<Record<App.Enums.TransportMode, EnumOption[]>>;
     boatSetup: SetupUnit[];
@@ -129,7 +155,7 @@ export function TransportTab({
 
                                     return (
                                         <TableRow
-                                            key={`${leg.mode}-${leg.direction}`}
+                                            key={`${leg.mode}-${leg.direction}-${leg.part}`}
                                         >
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
@@ -138,6 +164,13 @@ export function TransportTab({
                                                         <span>
                                                             {leg.directionLabel}
                                                         </span>
+                                                        {leg.partCount > 1 && (
+                                                            <span className="text-xs text-muted-foreground">
+                                                                Part {leg.part}{' '}
+                                                                of{' '}
+                                                                {leg.partCount}
+                                                            </span>
+                                                        )}
                                                         <span className="text-xs text-muted-foreground tabular-nums">
                                                             {formatDate(
                                                                 leg.date,
@@ -175,10 +208,34 @@ export function TransportTab({
                                                             unavailable
                                                         </span>
                                                     )}
+                                                    {leg.handoverNote && (
+                                                        <span className="text-xs text-muted-foreground">
+                                                            Handover:{' '}
+                                                            {leg.handoverNote}
+                                                        </span>
+                                                    )}
                                                     {leg.note && (
                                                         <span className="text-xs text-muted-foreground">
                                                             {leg.note}
                                                         </span>
+                                                    )}
+                                                    {leg.canAddPart && (
+                                                        <Button
+                                                            variant="link"
+                                                            size="sm"
+                                                            className="h-auto self-start p-0"
+                                                            onClick={() =>
+                                                                setEditing({
+                                                                    open: true,
+                                                                    row: nextPart(
+                                                                        leg,
+                                                                    ),
+                                                                })
+                                                            }
+                                                        >
+                                                            <Plus />
+                                                            Add next part
+                                                        </Button>
                                                     )}
                                                 </div>
                                             </TableCell>
@@ -206,7 +263,7 @@ export function TransportTab({
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        aria-label={`Change ${leg.directionLabel.toLowerCase()} of ${leg.unitLabel}`}
+                                                        aria-label={`Change ${leg.directionLabel.toLowerCase()}${leg.partCount > 1 ? ` part ${leg.part}` : ''} of ${leg.unitLabel}`}
                                                         onClick={() =>
                                                             setEditing({
                                                                 open: true,
@@ -234,6 +291,7 @@ export function TransportTab({
                     }
                     reservationId={reservationId}
                     row={row}
+                    newChargeType={newTransferChargeType}
                     routes={roadRoutes}
                     chargeTypes={chargeTypes.road ?? []}
                     currency={currency}

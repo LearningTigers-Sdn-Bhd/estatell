@@ -56,6 +56,19 @@ test('the agent sets the road transfers when booking, for every room, and the pr
         ->and(UnitAddOn::query()->where('charge_item_id', $setup['van']->id)->count())->toBe(2);
 });
 
+test('an agent cannot add parts to a transfer', function () {
+    $setup = portalTransferSetup();
+
+    portalBook($setup, portalBookingBody($setup, [portalRoomLine($setup)], [
+        'legs' => ['road' => [
+            'in' => ['charge_type' => 'private', 'transport_route_id' => $setup['in']->id, 'time' => '09:30'],
+            'in_parts' => [['charge_type' => 'included', 'transport_route_id' => $setup['out']->id, 'time' => '11:30']],
+        ]],
+    ]))->assertSessionHasErrors('legs.road.in_parts');
+
+    expect(Reservation::query()->exists())->toBeFalse();
+});
+
 test('a route that is turned off refuses the booking with a message for the agent, and Transfers off ignores the picks', function () {
     $setup = portalTransferSetup();
     $setup['in']->update(['active' => false]);

@@ -64,6 +64,7 @@ class RoadTransport implements TransportStrategy
                 'pickup_time' => $time,
                 'flight_number' => $flightNumber,
                 'note' => filled($data->note) ? trim((string) $data->note) : null,
+                'handover_note' => filled($data->handoverNote) ? trim((string) $data->handoverNote) : null,
                 'bags' => $data->bags,
             ],
             unitTime: null,
@@ -76,7 +77,7 @@ class RoadTransport implements TransportStrategy
                 'flight_number' => $flightNumber,
             ],
             summary: __(':direction: :mode, :route at :time.', [
-                'direction' => $data->direction->label(TransportMode::Road),
+                'direction' => $data->direction->legLabel(TransportMode::Road, $data->part),
                 'mode' => $data->chargeType->label(TransportMode::Road),
                 'route' => $route->name,
                 'time' => substr($time, 0, 5),

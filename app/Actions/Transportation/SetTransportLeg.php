@@ -4,6 +4,7 @@ namespace App\Actions\Transportation;
 
 use App\Actions\Transfers\PlaceTransferOnRun;
 use App\Data\Transportation\TransportLegData;
+use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Models\Property;
 use App\Models\ReservationUnit;
@@ -17,6 +18,9 @@ use Illuminate\Support\Facades\DB;
 
 class SetTransportLeg
 {
+    /** The most parts a road transfer can have (`unit_transport_legs_part_check`). */
+    public const MAX_PARTS = 5;
+
     public function __construct(
         private TransportLegAccess $access,
         private SyncLegCharge $syncLegCharge,
@@ -32,7 +36,10 @@ class SetTransportLeg
      * The charge is synced only when the charge type, route or departure changes (`SyncLegCharge`); a charge refusal
      * rolls everything back. Logs `reservation.transport_leg_set`. The routes check `reservations.manage`; this checks
      * the mode is on for other callers (bookings, Add unit). Replaced `SetBoatTrip` and `SetUnitTransfer` in step 11.
-     * See docs/24-transportation/06-legs.md#transport-tab.
+     *
+     * A road transfer has parts 1 to 5 (`$data->part`); a boat leg only part 1. Part 2 or later needs the part before
+     * it, so parts have no gaps. See docs/24-transportation/06-legs.md#transport-tab and
+     * docs/24-transportation/11-multi-leg-transfers.md.
      */
     public function __invoke(?User $actor, ReservationUnit $unit, TransportLegData $data): TransportLegResult
     {
@@ -40,6 +47,10 @@ class SetTransportLeg
 
         if (! Transportation::allows($property, $data->mode)) {
             return TransportLegResult::refused(TransportLegResult::REFUSAL_MODE_OFF);
+        }
+
+        if ($data->part < 1 || $data->part > self::MAX_PARTS || ($data->mode === TransportMode::Boat && $data->part !== 1)) {
+            return TransportLegResult::refused(TransportLegResult::REFUSAL_PART_NOT_ALLOWED);
         }
 
         try {
@@ -67,7 +78,12 @@ class SetTransportLeg
             ->where('reservation_unit_id', $locked->id)
             ->ofMode($data->mode)
             ->where('direction', $data->direction->value)
+            ->where('part', $data->part)
             ->first();
+
+        if ($existing === null && $data->part > 1 && ! $this->hasPart($locked, $data, $data->part - 1)) {
+            return TransportLegResult::refused(TransportLegResult::REFUSAL_PREVIOUS_PART_MISSING);
+        }
 
         $plan = $data->mode->strategy()->plan($property, $locked, $data, $existing);
 
@@ -86,7 +102,7 @@ class SetTransportLeg
         $chargeChanges = $existing === null || $changed->keys()->intersect(['charge_type', 'transport_route_id', 'transport_departure_id'])->isNotEmpty();
 
         $leg = UnitTransportLeg::query()->updateOrCreate(
-            ['reservation_unit_id' => $locked->id, 'mode' => $data->mode->value, 'direction' => $data->direction->value],
+            ['reservation_unit_id' => $locked->id, 'mode' => $data->mode->value, 'direction' => $data->direction->value, 'part' => $data->part],
             [
                 'property_id' => $locked->property_id,
                 ...($plan->resetsRun ? ['ticked_at' => null, 'ticked_by' => null, 'transport_run_id' => null] : []),
@@ -121,11 +137,22 @@ class SetTransportLeg
                 'reservation_unit_id' => $locked->id,
                 'mode' => $data->mode->value,
                 'direction' => $data->direction->value,
+                'part' => $data->part,
                 'charge_type' => $data->chargeType->value,
                 ...$plan->log,
             ])
             ->log($plan->summary);
 
         return TransportLegResult::done($charge->postedChargeKept);
+    }
+
+    private function hasPart(ReservationUnit $unit, TransportLegData $data, int $part): bool
+    {
+        return UnitTransportLeg::query()
+            ->where('reservation_unit_id', $unit->id)
+            ->ofMode($data->mode)
+            ->where('direction', $data->direction->value)
+            ->where('part', $part)
+            ->exists();
     }
 }

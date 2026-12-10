@@ -2,6 +2,7 @@
 
 namespace App\Data\Transportation;
 
+use App\Actions\Transportation\SetTransportLeg;
 use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
@@ -16,6 +17,9 @@ use Spatie\LaravelData\Data;
  * time (the unit's time), or the van's pick-up time. `run` is the van and driver, or the boat. `price` is the fare the
  * leg adds, "Speedboat · 50.00". `needsRoute` is a charter with no route yet: staff pick one. Load the leg with
  * `transportRoute`, `boatDeparture.route`, `transportRun.vehicle` and `transportRun.crew`.
+ *
+ * A transfer in parts has a row per part: `part` and `partCount` ("Part 1 of 2"), and the `handoverNote`. `canAddPart`
+ * is on the last part of a set road transfer, below five parts. See docs/24-transportation/11-multi-leg-transfers.md.
  */
 class TransportLegRowData extends Data
 {
@@ -41,10 +45,15 @@ class TransportLegRowData extends Data
         public ?string $price,
         public bool $needsRoute,
         public bool $canEdit,
+        public int $part,
+        public int $partCount,
+        public ?string $handoverNote,
+        public bool $canAddPart,
     ) {}
 
-    public static function fromLeg(ReservationUnit $unit, string $unitLabel, TransportMode $mode, TransportDirection $direction, ?UnitTransportLeg $leg, ?string $price, bool $canEdit, ?string $defaultBoat): self
+    public static function fromLeg(ReservationUnit $unit, string $unitLabel, TransportMode $mode, TransportDirection $direction, ?UnitTransportLeg $leg, ?string $price, bool $canEdit, ?string $defaultBoat, int $partCount = 1): self
     {
+        $part = $leg === null ? 1 : $leg->part;
         $departure = $leg?->boatDeparture;
         $route = $leg->transportRoute ?? $departure?->route;
         $driver = $leg?->transportRun?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge);
@@ -83,6 +92,10 @@ class TransportLegRowData extends Data
             price: $price,
             needsRoute: $leg !== null && $mode === TransportMode::Boat && $leg->charge_type === TransportChargeType::Private && $leg->transport_route_id === null,
             canEdit: $canEdit,
+            part: $part,
+            partCount: $partCount,
+            handoverNote: $leg?->handover_note,
+            canAddPart: $canEdit && $leg !== null && $mode === TransportMode::Road && $part === $partCount && $part < SetTransportLeg::MAX_PARTS,
         );
     }
 }

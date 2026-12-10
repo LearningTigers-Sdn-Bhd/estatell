@@ -17,10 +17,28 @@ export type LegDirection = App.Enums.TransportDirection;
  */
 export type BoatLegChoice = BoatChoice & { route: string; time: string };
 
-/** The four legs of a new booking, set on every room. A mode the property does not use stays at its empty choice. */
+/** Part 2 on of a transfer in parts: a transfer pick and where it meets the part before. */
+export type TransferPartChoice = TransferChoice & { handover_note: string };
+
+/**
+ * The four legs of a new booking, set on every room. A mode the property does not use stays at its empty choice.
+ * `roadParts` holds parts 2 on of each transfer (staff form only). See docs/24-transportation/11-multi-leg-transfers.md.
+ */
 export type LegChoices = {
     boat: Record<LegDirection, BoatLegChoice>;
     road: Record<LegDirection, TransferChoice>;
+    roadParts?: Record<LegDirection, TransferPartChoice[]>;
+};
+
+/** The most parts a transfer has (`SetTransportLeg::MAX_PARTS`). */
+export const MAX_TRANSFER_PARTS = 5;
+
+export const NO_TRANSFER_PART: TransferPartChoice = {
+    value: '',
+    pickup_time: '',
+    flight_number: '',
+    bags: '',
+    handover_note: '',
 };
 
 export const NO_LEGS: LegChoices = {
@@ -29,6 +47,7 @@ export const NO_LEGS: LegChoices = {
         out: { ...NOT_SET, route: '', time: '' },
     },
     road: { in: NO_TRANSFER, out: NO_TRANSFER },
+    roadParts: { in: [], out: [] },
 };
 
 /**
@@ -46,11 +65,15 @@ export type LegPayload = {
     flight_number?: string | null;
     bags?: number | null;
     note: string | null;
+    handover_note?: string | null;
 };
 
 export type LegsPayload = {
     boat: Record<LegDirection, LegPayload | null>;
-    road: Record<LegDirection, LegPayload | null>;
+    road: Record<LegDirection, LegPayload | null> & {
+        in_parts?: LegPayload[];
+        out_parts?: LegPayload[];
+    };
 };
 
 /**
@@ -109,6 +132,30 @@ export function roadLegPayload(choice: TransferChoice): LegPayload | null {
     };
 }
 
+/** Parts 2 on of a transfer: only when part 1 is set, and only the parts with a pick. */
+function partsPayload(
+    first: TransferChoice,
+    parts: TransferPartChoice[] | undefined,
+): LegPayload[] | undefined {
+    if (first.value === '' || parts === undefined || parts.length === 0) {
+        return undefined;
+    }
+
+    return parts.flatMap((part) => {
+        const payload = roadLegPayload(part);
+        const handover = part.handover_note.trim();
+
+        return payload === null
+            ? []
+            : [
+                  {
+                      ...payload,
+                      handover_note: handover === '' ? null : handover,
+                  },
+              ];
+    });
+}
+
 /**
  * The `legs` of the booking request. The Stay row times are the arrival (In) and departure (Out) times; the portal has
  * none and passes null.
@@ -125,6 +172,8 @@ export function legsPayload(
         road: {
             in: roadLegPayload(legs.road.in),
             out: roadLegPayload(legs.road.out),
+            in_parts: partsPayload(legs.road.in, legs.roadParts?.in),
+            out_parts: partsPayload(legs.road.out, legs.roadParts?.out),
         },
     };
 }

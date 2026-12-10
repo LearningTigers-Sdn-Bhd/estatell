@@ -27,7 +27,7 @@ function boatLeg(TransportDirection $direction, TransportChargeType $mode, ?int 
 /**
  * A road leg as the tests wrote transfers before step 11 (`UnitTransferInputData`).
  */
-function roadLeg(TransportDirection $direction, TransportChargeType $mode, int $routeId, string $pickupTime, ?string $flightNumber = null, ?string $note = null, ?int $bags = null): TransportLegData
+function roadLeg(TransportDirection $direction, TransportChargeType $mode, int $routeId, string $pickupTime, ?string $flightNumber = null, ?string $note = null, ?int $bags = null, int $part = 1, ?string $handoverNote = null): TransportLegData
 {
     return new TransportLegData(
         mode: TransportMode::Road,
@@ -38,5 +38,7 @@ function roadLeg(TransportDirection $direction, TransportChargeType $mode, int $
         flightNumber: $flightNumber,
         bags: $bags,
         note: $note,
+        part: $part,
+        handoverNote: $handoverNote,
     );
 }

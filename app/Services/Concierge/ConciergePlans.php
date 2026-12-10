@@ -17,7 +17,8 @@ use Laravel\Pennant\Feature;
 
 /**
  * What is booked for a guest's stay besides the room, for the Concierge page: the room's road transfers (while the
- * Transfers feature is on) and the booking's Tentative and Confirmed activities from `$from` on (while Facilities is
+ * Transfers feature is on; each part of a transfer in parts on its own, with where the guest changes vehicles) and the
+ * booking's Tentative and Confirmed activities from `$from` on (while Facilities is
  * on), by date and time. The guest sees when and where to be, never who else is booked.
  * See docs/30-concierge/01-overview.md#your-plans.
  */
@@ -35,6 +36,7 @@ class ConciergePlans
             $transfers = UnitTransportLeg::query()->ofMode(TransportMode::Road)
                 ->where('reservation_unit_id', $stay->id)
                 ->with('transportRoute')
+                ->orderBy('part')
                 ->get();
 
             foreach ($transfers as $transfer) {
@@ -78,6 +80,7 @@ class ConciergePlans
             time: substr($transfer->pickup_time, 0, 5),
             title: $isIn ? __('Pick-up at :place', ['place' => $place]) : __('Transfer to :place', ['place' => $place]),
             detail: implode(' · ', array_filter([
+                $transfer->handover_note === null ? null : __('Change vehicles: :place', ['place' => $transfer->handover_note]),
                 $transfer->flight_number === null ? null : __('Flight :number', ['number' => $transfer->flight_number]),
                 match ($transfer->charge_type) {
                     TransportChargeType::PerPerson => __('Shared van'),

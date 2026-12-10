@@ -28,6 +28,12 @@ class TransportLegResult
 
     public const REFUSAL_CHARGE_NOT_FOUND = 'charge_not_found';
 
+    /** A part outside 1 to 5, or a boat leg past part 1. */
+    public const REFUSAL_PART_NOT_ALLOWED = 'part_not_allowed';
+
+    /** Part 2 or later with no part before it: parts have no gaps. */
+    public const REFUSAL_PREVIOUS_PART_MISSING = 'previous_part_missing';
+
     private function __construct(
         public readonly ?string $refusal,
         public readonly bool $postedChargeKept = false,

@@ -121,6 +121,16 @@ class ReservationPackage
         return $own !== null && $this->pricedBy($own);
     }
 
+    /**
+     * Whether the reservation is a partner lodge's stay of a cross-property package: booked at 0.00, so the guest pays
+     * the selling lodge for everything. Its new transfer parts start as In package.
+     * See docs/24-transportation/11-multi-leg-transfers.md#decisions.
+     */
+    public function isPartnerStay(Reservation $reservation): bool
+    {
+        return $reservation->packageStay?->role === PackageStayRole::Partner;
+    }
+
     private function pricedBy(PackageStay $own): bool
     {
         return $own->role === PackageStayRole::Partner || ! Activity::query()

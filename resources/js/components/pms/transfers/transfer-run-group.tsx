@@ -45,8 +45,33 @@ export type TransferGroup =
           vehicleLabel: string;
           driverLabel: string | null;
           guideLabel: string | null;
+          /** The subcontractor the driver works for: "Outsourced: Kina Tours". */
+          outsourcedBy: string | null;
       }
     | { kind: 'no_van'; key: string; rows: Row[] };
+
+/**
+ * "Part 2 of 2 · Handover: Mile 32 Shell station" on a transfer in parts, so each driver knows where the guests come
+ * from. See docs/24-transportation/11-multi-leg-transfers.md.
+ */
+function PartLine({ row }: { row: Row }) {
+    if (row.partCount < 2 && row.handoverNote === null) {
+        return null;
+    }
+
+    return (
+        <span className="block text-xs text-muted-foreground">
+            {[
+                row.partCount > 1
+                    ? `Part ${row.part} of ${row.partCount}`
+                    : null,
+                row.handoverNote ? `Handover: ${row.handoverNote}` : null,
+            ]
+                .filter(Boolean)
+                .join(' · ')}
+        </span>
+    );
+}
 
 /** Adults and children as icons with counts, as on Boat Trips. */
 function PaxIcons({ row }: { row: Row }) {
@@ -177,6 +202,11 @@ export function TransferRunGroup({
                                 {group.guideLabel &&
                                     ` · Guide: ${group.guideLabel}`}
                             </span>
+                            {group.outsourcedBy && (
+                                <span className="font-medium text-foreground">
+                                    Outsourced: {group.outsourcedBy}
+                                </span>
+                            )}
                             {group.run.clashesWith.length > 0 && (
                                 <span className="inline-flex items-center gap-1 text-warning">
                                     <TriangleAlert
@@ -292,6 +322,7 @@ export function TransferRunGroup({
                                 </TableCell>
                                 <TableCell>{row.modeLabel}</TableCell>
                                 <TableCell className="min-w-48">
+                                    <PartLine row={row} />
                                     <TransferNoteField
                                         row={row}
                                         canEdit={canManage}
@@ -335,6 +366,7 @@ export function TransferRunGroup({
                                     .filter(Boolean)
                                     .join(' · ')}
                             </span>
+                            <PartLine row={row} />
                             <TransferNoteField
                                 row={row}
                                 canEdit={canManage}

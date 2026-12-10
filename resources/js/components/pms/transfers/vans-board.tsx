@@ -14,7 +14,8 @@ type Job = App.Data.Transfers.VanJobData;
 /**
  * The Vans view of the run sheet: one card per vehicle with its runs of the day (time, route, pax against seats,
  * driver), a warning when a run is over the seats or overlaps another run of the same van, and the transfers with no
- * van yet. Each van's jobs show among its runs by time, with Done. Built from the run sheet rows and jobs; nothing is
+ * van yet. A run whose driver works for a subcontractor says "Outsourced: Kina Tours". Each van's jobs show among its
+ * runs by time, with Done. Built from the run sheet rows and jobs; nothing is
  * loaded. See docs/24-transportation/09-transfers-page.md#vans-board-tab.
  */
 export function VansBoard({
@@ -43,6 +44,9 @@ export function VansBoard({
     );
     const driverName = (id: number) =>
         drivers.find((driver) => driver.id === id)?.label ?? '—';
+    const outsourcedBy = (driverIds: number[]) =>
+        drivers.find((driver) => driver.id === driverIds[0])?.subcontractor ??
+        null;
 
     if (shown.length === 0) {
         return (
@@ -173,6 +177,12 @@ export function VansBoard({
                                         <span className="text-sm">
                                             {run.routeName}
                                         </span>
+                                        {outsourcedBy(run.driverIds) && (
+                                            <span className="text-xs font-medium">
+                                                Outsourced:{' '}
+                                                {outsourcedBy(run.driverIds)}
+                                            </span>
+                                        )}
                                         <span className="text-xs text-muted-foreground">
                                             {run.driverIds.length === 0
                                                 ? 'No driver'
@@ -220,6 +230,8 @@ export function VansBoard({
                             <span key={row.id} className="tabular-nums">
                                 {row.pickupTime} · {row.routeName} ·{' '}
                                 {row.guest ?? row.reference} · {row.pax} pax
+                                {row.partCount > 1 &&
+                                    ` · Part ${row.part} of ${row.partCount}`}
                             </span>
                         ))}
                     </CardContent>

@@ -67,6 +67,7 @@ Part of the [design system](../design-system.md). Short contract: [DESIGN.md](..
     - `truncate` for single-line overflow.
     - `className` on components is for layout only, never to recolor or restyle them.
 - **Overlays** (Dialog, Sheet, Popover) manage their own stacking. No manual `z-index`.
+- **Overlay backdrop**: Dialog, AlertDialog, Sheet and Drawer dim the page by 10% with a slight 1.5px blur (`backdrop-blur-2xs`, the `--blur-2xs` theme value), so staff can still read what is behind (asked by a client on 2026-12-09; it was 4px, then 2px).
 
 ## App wordmark
 

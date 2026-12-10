@@ -47,12 +47,13 @@ transport_runs            id, property_id, mode, date, kind (RunKind), direction
 transport_run_crew        id, transport_run_id (cascade), transport_crew_id (restrict), in_charge, timestamps
                           UNIQUE (transport_run_id, transport_crew_id); UNIQUE (transport_run_id) WHERE in_charge
 
-unit_transport_legs       id, property_id, reservation_unit_id (cascade), mode, direction,
+unit_transport_legs       id, property_id, reservation_unit_id (cascade), mode, direction, part (1–5, default 1),
                           charge_type (TransportChargeType), transport_route_id null, transport_departure_id null,
                           transport_run_id null (null on delete), pickup_time time null,
-                          flight_number ≤ 10 null, bags 0–99 null, note null,
+                          flight_number ≤ 10 null, bags 0–99 null, note null, handover_note ≤ 200 null,
                           ticked_at null, ticked_by null (→ users, null on delete), timestamps
-                          UNIQUE (reservation_unit_id, mode, direction)
+                          UNIQUE (reservation_unit_id, mode, direction, part)
+                          CHECK (mode = 'road' OR (part = 1 AND handover_note IS NULL))
 
 unit_transport_leg_add_ons  id, unit_transport_leg_id (cascade), unit_add_on_id (cascade), timestamps
                             UNIQUE (unit_add_on_id)
@@ -85,7 +86,7 @@ Models: `TransportVehicle`, `TransportCrewMember`, `TransportRoute`, `TransportD
 
 ### Legs
 
-- **One leg per room, mode and direction.** A guest who travels apart from the rest of the room is booked as a separate room. No leg row means "not set" (boat) or "no transfer" (road).
+- **One leg per room, mode, direction and part** (parts since 2026-12-09, [Multi-leg transfers](11-multi-leg-transfers.md)). A boat leg is always part 1. A road transfer has parts 1 to 5 in travel order, with no gaps: `SetTransportLeg` refuses part 2 without part 1 (`previous_part_missing`) and a boat or sixth part (`part_not_allowed`), and `ClearTransportLeg` moves the later parts down. Each part has its own route, pick-up time, charge and van, and a `handover_note`. A guest who travels apart from the rest of the room is booked as a separate room. No leg row means "not set" (boat) or "no transfer" (road).
 - **No date column.** In is on the unit's arrival date, Out on its departure date. A date change moves the leg with the unit.
 - **No boat time column.** A boat leg's time is the unit's `arrival_time` (In) or `departure_time` (Out) ([Expected times](../12-reservations/01-reservation-shape.md#expected-times)). A road leg's `pickup_time` is when the driver collects the guest; it does not change the unit's time, because a boat may follow.
 - `transport_departure_id` is what was booked; `transport_run_id` is the run the leg is really on. On a boat leg, null is the date's [main sailing](07-runs.md#main-sailing) of its departure. On a road leg, null is "no van yet". The fare, the activity text and the pickers read the departure; the board, the manifest, seats and the unit time read the run.

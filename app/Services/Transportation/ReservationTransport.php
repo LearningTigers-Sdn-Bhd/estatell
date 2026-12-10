@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The reservation page Transport tab: a row per unit, mode and direction in travel order (in by road then boat, out by
- * boat then road), only for the modes the property uses, and the routes for the leg Dialog. A cancelled or no-show unit
+ * boat then road), and one row per part of a transfer in parts, only for the modes the property uses, and the routes for the leg Dialog. A cancelled or no-show unit
  * shows only the legs it kept; a day use unit shows no boat rows. See docs/24-transportation/06-legs.md#transport-tab.
  */
 class ReservationTransport
@@ -42,10 +42,11 @@ class ReservationTransport
             ->where('property_id', $property->id)
             ->whereIn('reservation_unit_id', $units->modelKeys())
             ->with(['transportRoute', 'boatDeparture.route', 'boatDeparture.defaultBoat', 'boatDeparture.route.defaultVehicle', 'transportRun.vehicle', 'transportRun.crew'])
-            ->get()
-            ->keyBy(fn (UnitTransportLeg $leg): string => $leg->reservation_unit_id.'-'.$leg->mode->value.'-'.$leg->direction->value);
+            ->orderBy('part')
+            ->get();
 
         $prices = $this->prices($legs);
+        $legs = $legs->groupBy(fn (UnitTransportLeg $leg): string => $leg->reservation_unit_id.'-'.$leg->mode->value.'-'.$leg->direction->value);
         $rows = [];
 
         foreach ($units as $unit) {
@@ -54,24 +55,29 @@ class ReservationTransport
             }
 
             foreach (SetTransportLegs::travelOrder() as [$mode, $direction]) {
-                $leg = $legs->get($unit->id.'-'.$mode->value.'-'.$direction->value);
+                $parts = $legs->get($unit->id.'-'.$mode->value.'-'.$direction->value, collect())->values();
                 $refusal = $this->access->refusalFor($unit, $mode, $direction);
                 $closed = in_array($unit->status, [UnitStatus::Cancelled, UnitStatus::NoShow], true);
 
-                if ($leg === null && (! in_array($mode, $modes, true) || $closed || $refusal === TransportLegResult::REFUSAL_DAY_USE)) {
+                if ($parts->isEmpty() && (! in_array($mode, $modes, true) || $closed || $refusal === TransportLegResult::REFUSAL_DAY_USE)) {
                     continue;
                 }
 
-                $rows[] = TransportLegRowData::fromLeg(
-                    $unit,
-                    $labels[$unit->id],
-                    $mode,
-                    $direction,
-                    $leg,
-                    $leg === null ? null : ($prices[$leg->id] ?? null),
-                    $canManage && in_array($mode, $modes, true) && $refusal === null,
-                    $leg?->boatDeparture === null ? null : $this->departureValues->defaultVehicle($leg->boatDeparture)?->name,
-                );
+                $canEdit = $canManage && in_array($mode, $modes, true) && $refusal === null;
+
+                foreach ($parts->isEmpty() ? [null] : $parts->all() as $leg) {
+                    $rows[] = TransportLegRowData::fromLeg(
+                        $unit,
+                        $labels[$unit->id],
+                        $mode,
+                        $direction,
+                        $leg,
+                        $leg === null ? null : ($prices[$leg->id] ?? null),
+                        $canEdit,
+                        $leg?->boatDeparture === null ? null : $this->departureValues->defaultVehicle($leg->boatDeparture)?->name,
+                        max(1, $parts->count()),
+                    );
+                }
             }
         }
 
@@ -109,10 +115,10 @@ class ReservationTransport
     /**
      * The fare each leg adds, as "Speedboat · 50.00", by leg id. A leg with no fare is left out.
      *
-     * @param  \Illuminate\Support\Collection<string, UnitTransportLeg>  $legs
+     * @param  Collection<int, UnitTransportLeg>  $legs
      * @return array<int, string>
      */
-    private function prices(\Illuminate\Support\Collection $legs): array
+    private function prices(Collection $legs): array
     {
         $itemIds = $legs->mapWithKeys(fn (UnitTransportLeg $leg): array => [$leg->id => $leg->mode->strategy()->chargeItemId($leg)])->filter();
         $items = ChargeItem::query()->whereKey($itemIds->unique()->values()->all())->get()->keyBy('id');
