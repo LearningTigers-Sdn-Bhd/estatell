@@ -3,7 +3,9 @@
 namespace App\Actions\Concierge;
 
 use App\Actions\Kiosk\IssueBookingPreCheckInToken;
+use App\Actions\Notifications\SendGuestEmail;
 use App\Actions\Webhooks\TriggerWebhook;
+use App\Enums\GuestEmail;
 use App\Enums\WebhookEvent;
 use App\Features\Concierge;
 use App\Models\ReservationUnit;
@@ -12,10 +14,7 @@ use App\Notifications\ConciergeStayLink;
 use App\Services\Kiosk\KioskPin;
 use App\Services\Kiosk\KioskPinStatus;
 use App\Services\Kiosk\KioskStays;
-use App\Services\Notifications\MailActorResolver;
 use App\Services\Webhooks\Payloads\GuestWebhookPayload;
-use Illuminate\Support\Facades\Context;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
 
@@ -40,7 +39,7 @@ class SendConciergeStayLink
      */
     public function __invoke(int $propertyId, int $reservationUnitId, ?KioskPinStatus $pin): void
     {
-        $stay = ReservationUnit::query()->where('property_id', $propertyId)->with(['property.settings'])->find($reservationUnitId);
+        $stay = ReservationUnit::query()->where('property_id', $propertyId)->with(['property.settings', 'reservation'])->find($reservationUnitId);
 
         if ($stay === null || ! Feature::for($stay->property)->active(Concierge::class)) {
             return;
@@ -60,7 +59,7 @@ class SendConciergeStayLink
         $timeZone = $stay->property->settings->time_zone;
 
         if ($email !== null) {
-            Context::scope(fn () => Notification::route('mail', $email)->notify(new ConciergeStayLink(
+            app(SendGuestEmail::class)($stay->property_id, $stay->reservation, GuestEmail::ConciergeStayLink, $email, new ConciergeStayLink(
                 $stay->property->name,
                 Str::of($guest->full_name)->trim()->before(' ')->toString() ?: __('guest'),
                 $stay->arrival_date->toDateString(),
@@ -70,7 +69,7 @@ class SendConciergeStayLink
                 $pin?->code,
                 $pin?->validUntil?->setTimezone($timeZone)->isoFormat(self::PIN_TIME_FORMAT),
                 $pin === null && $this->pins->canRetry($stay),
-            )), hidden: [MailActorResolver::PROPERTY_CONTEXT_KEY => $stay->property_id]);
+            ));
         }
 
         if ($hooked) {

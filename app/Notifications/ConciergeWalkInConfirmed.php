@@ -2,11 +2,9 @@
 
 namespace App\Notifications;
 
-use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Confirms a walk-in booking made on the Concierge page, once its first payment is in: the booking number, the room and the
@@ -14,9 +12,9 @@ use Illuminate\Notifications\Notification;
  * ID step and skips the preference matrix. The data is copied in, so the message does not depend on the stay when it is built.
  * See docs/04-notifications/01-notification-types.md.
  */
-class ConciergeWalkInConfirmed extends Notification implements ShouldQueue
+class ConciergeWalkInConfirmed extends GuestEmailNotification implements ShouldQueue
 {
-    use Queueable, SendsGuestMail;
+    use Queueable;
 
     public function __construct(
         public string $propertyName,

@@ -2,13 +2,12 @@
 
 namespace App\Actions\EInvoice;
 
+use App\Actions\Notifications\SendGuestEmail;
 use App\Enums\EInvoiceStatus;
+use App\Enums\GuestEmail;
 use App\Models\EInvoiceSubmission;
 use App\Models\User;
 use App\Services\EInvoice\EInvoiceGuestEmail;
-use App\Services\Notifications\MailActorResolver;
-use Illuminate\Support\Facades\Context;
-use Illuminate\Support\Facades\Notification;
 
 class EmailEInvoiceToGuest
 {
@@ -29,7 +28,7 @@ class EmailEInvoiceToGuest
             return EInvoiceResult::refused(EInvoiceResult::REFUSAL_NOT_EMAILABLE, __('This e-invoice has no LHDN link yet. Press Check status, then try again.'));
         }
 
-        Context::scope(fn () => Notification::route('mail', $to)->notify($this->guestEmail->notification($email)), hidden: [MailActorResolver::PROPERTY_CONTEXT_KEY => $submission->property_id]);
+        app(SendGuestEmail::class)($submission->property_id, $submission->reservation, GuestEmail::EInvoice, $to, $this->guestEmail->notification($email));
 
         activity()
             ->performedOn($submission)

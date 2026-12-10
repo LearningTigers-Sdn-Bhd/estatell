@@ -13,6 +13,7 @@ use App\Actions\DoorLocks\QueueStayPasscodeSync;
 use App\Actions\EInvoice\NotifyEInvoiceRejected;
 use App\Actions\EInvoice\QueueFolioEInvoiceOnClose;
 use App\Actions\EInvoice\ReleasePosOrdersFromEInvoice;
+use App\Actions\Notifications\LinkGuestEmailSend;
 use App\Actions\Notifications\RecordMailEvent;
 use App\Actions\Platform\NotifySupportMoneyCorrection;
 use App\Actions\Platform\RecordImpersonationEnd;
@@ -37,6 +38,7 @@ use App\Events\StayRoomChanged;
 use App\Models\AiConnection;
 use App\Models\BookingClient;
 use App\Models\EInvoiceSubmission;
+use App\Models\GuestEmailSend;
 use App\Models\Kiosk;
 use App\Models\Property;
 use App\Models\PropertyGroup;
@@ -302,13 +304,17 @@ class AppServiceProvider extends ServiceProvider
 
             $header = fn (string $name): ?string => $original->getHeaders()->get($name)?->getBodyAsString();
 
-            app(RecordMailEvent::class)(
+            $mailEvent = app(RecordMailEvent::class)(
                 $original,
                 MailStatus::tryFrom((string) $header(MillionSendTransport::STATUS_HEADER)) ?? MailStatus::Sent,
                 $header(MillionSendTransport::NOTIFICATION_HEADER),
                 $header(MillionSendTransport::PROVIDER_ID_HEADER),
                 error: $header(MillionSendTransport::ERROR_HEADER),
             );
+
+            if (ctype_digit((string) ($guestEmailSendId = $header(GuestEmailSend::HEADER)))) {
+                app(LinkGuestEmailSend::class)((int) $guestEmailSendId, $mailEvent);
+            }
         });
     }
 

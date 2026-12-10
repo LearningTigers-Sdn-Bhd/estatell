@@ -29,12 +29,14 @@ use App\Http\Controllers\Reports\ReportExportController;
 use App\Http\Controllers\Reports\ReportLayoutController;
 use App\Http\Controllers\Reports\RevenueReportController;
 use App\Http\Controllers\Reports\RoomsOnBooksController;
+use App\Http\Controllers\Reports\SentEmailController;
 use App\Http\Controllers\Reports\TaxReportController;
 use App\Http\Middleware\EnsureReportIsAvailable;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('reports')->name('reports.')->middleware(['can:'.PermissionEnum::ReportsView->value, EnsureReportIsAvailable::class])->group(function () {
     Route::get('activity-log', ActivityLogController::class)->name('activity-log');
+    Route::get('sent-emails', SentEmailController::class)->middleware('can:'.PermissionEnum::ReservationsView->value)->name('sent-emails');
     Route::get('guest-list', GuestListController::class)->name('guest-list');
     Route::get('daily-report', DailyReportController::class)->name('daily-report');
     Route::get('rooms-on-books', RoomsOnBooksController::class)->name('rooms-on-books');

@@ -2,11 +2,9 @@
 
 namespace App\Notifications;
 
-use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Thanks a guest for staying, once they are checked out, from the front desk or from the Concierge page: the dates and, when the
@@ -14,9 +12,9 @@ use Illuminate\Notifications\Notification;
  * so it goes by mail to the address on the stay and skips the preference matrix. The data is copied in, so the message does not
  * depend on the stay when it is built. See docs/04-notifications/01-notification-types.md.
  */
-class StayCheckedOutThanks extends Notification implements ShouldQueue
+class StayCheckedOutThanks extends GuestEmailNotification implements ShouldQueue
 {
-    use Queueable, SendsGuestMail;
+    use Queueable;
 
     public function __construct(
         public string $propertyName,

@@ -71,7 +71,7 @@ The existing editor (a fixed-height `Workspace`, the preview in the right rail).
 | Concierge stay link     | After check-in, door PIN ready        | `ConciergeStayLink`, fixed text      | The stay link and the door PIN           |
 | E-invoice for the guest | Staff press Email to guest            | Built, editable                      | E-invoice details, View e-invoice button |
 
-Other guest mail keeps its fixed text: `OnlineBookingCancelled`, `LateOnlinePaymentRefunded`, `ConciergeWalkInConfirmed` and `PosDigitalReceipt`. Each new built-in email is a new `GuestEmail` case with its own default text and placeholders. No row in `property_guest_emails` means the default text, as today.
+Other guest mail keeps its fixed text: `OnlineBookingCancelled`, `LateOnlinePaymentRefunded`, `ConciergeWalkInConfirmed` and `PosDigitalReceipt`. Every guest email about a booking has a `GuestEmail` case, so [Sent emails](04-sent-emails.md) can name it; `isEditable()` says which ones Settings › Emails lists (today only the e-invoice). Making a built-in email editable gives its case default text and placeholders. No row in `property_guest_emails` means the default text, as today.
 
 The property changes the subject and the message only. The fixed parts are added by the mail template, so the guest always knows which booking the email is about, and a PIN, an amount or a button can never be removed by mistake.
 

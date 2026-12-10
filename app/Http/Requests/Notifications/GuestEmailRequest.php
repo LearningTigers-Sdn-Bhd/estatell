@@ -37,7 +37,7 @@ class GuestEmailRequest extends FormRequest
     {
         return [function (Validator $validator): void {
             $email = $this->route('email');
-            if (! $email instanceof GuestEmail) {
+            if (! $email instanceof GuestEmail || ! $email->isEditable()) {
                 return;
             }
 

@@ -6,7 +6,7 @@ Answer "what did we send this guest, and did it arrive?" for staff, on the booki
 
 ## Emails tab
 
-A new tab on the reservation page, after Requests: **Emails** (icon `mail`). Two panels: the table and the summary card, like Add-ons and Requests. Shown while the reservation has a sent email.
+A new tab on the reservation page, after Folio and before Activity logs: **Emails** (icon `mail`). The table, with the booking summary beside it like the other tabs. Shown while the reservation has a sent email (`hasGuestEmails`).
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -19,14 +19,14 @@ A new tab on the reservation page, after Requests: **Emails** (icon `mail`). Two
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- `guest_email_sends` rows, newest first. Status comes from the linked `mail_events` row (`MailStatus`). A send skipped by the [address check](08-deliverability.md#address-check) shows **Skipped** and its reason.
+- `guest_email_sends` rows, newest first. Status comes from the linked `mail_events` row (`MailStatus`); before it is linked, from the row's own status (Queued, Skipped). A send skipped by the [address check](08-deliverability.md#address-check) shows **Skipped** and its reason.
 - **To** shows the first recipient, then "+2" when there are more.
-- A row opens a Sheet with the copy as the guest got it: subject, From, recipients, status, when, and the rendered body.
+- A row opens a Sheet with the copy as the guest got it: subject, From, recipients, status, when, and the rendered body. The page reads it through an optional prop (`guestEmailCopy`, `?copy=` the id).
 - No Resend and no Upcoming rows. Both need [custom emails](#on-hold-upcoming-and-resend).
 
 ## Log › Sent emails
 
-All guest emails of the property. In the Log area, group **Property**, after Changelogs (`ActivityLogNavigation`). Shown with `reports.view` and `reservations.view`.
+All guest emails of the property, at `reports.sent-emails` (`/p/{code}/reports/sent-emails`, Log context). In the Log area, group **Property**, after Changelogs (`ActivityLogNavigation`). Shown with `reports.view` and `reservations.view`.
 
 ```
 Log / Sent emails
@@ -40,20 +40,20 @@ Log / Sent emails
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Index archetype, server-paginated, filters in the URL.
+- Index archetype, server-paginated (25 a page), filters in the URL: `filter[search]`, `filter[status]` (a `MailStatus`, `queued` or `skipped`), `filter[email]` (a `GuestEmail`), `filter[from]` and `filter[to]` (the property's days). Sort by Sent.
 - Search by an exact address (blind index) or by part of the subject.
 - A row opens the same copy Sheet. **Booking** links to the reservation.
 
 ## Sending
 
-`SendGuestEmail` (Action) sends every guest email in the [built-in list](02-emails.md#built-in-emails). The events and the reminder scheduler call it; nothing else sends guest mail about a booking. In order, it:
+`SendGuestEmail` (Action) sends every guest email about a booking: the [built-in list](02-emails.md#built-in-emails) and the fixed-text ones. Each has a `GuestEmail` case, and its notification extends `GuestEmailNotification`. The events and the reminder scheduler call it; nothing else sends guest mail about a booking. In order, it:
 
 1. Runs the address check on every recipient. A refused address is written as `skipped` with `address_refused`.
 2. Renders the subject and body with the booking's real values and the property's own wording.
 3. Writes the `guest_email_sends` row with the copy, then queues the mail on the guest mailer.
 4. Logs `guest_email.sent` on the reservation (shows on the History tab).
 
-A `X-Estatell-Guest-Email-Send` header carries the row's id, so `RecordMailEvent` can link the `mail_events` row. After the row is linked, `FetchEmailInsights` (queued, a minute later) saves the content score. See [Deliverability](08-deliverability.md#the-score).
+A `X-Estatell-Guest-Email-Send` header carries the row's id. When the mail leaves, `LinkGuestEmailSend` links the `mail_events` row and moves the row to `sent`, or to `failed` with `sending_paused` when MillionSend refused it (403). After the row is linked, `FetchEmailInsights` (queued, a minute later) saves the content score. See [Deliverability](08-deliverability.md#the-score).
 
 Guest mail that is not about a booking (`PosDigitalReceipt`) keeps its own path and is not in this log.
 
@@ -84,7 +84,7 @@ Indexes: (`property_id`, `sent_at`), (`reservation_id`), (`property_id`, `email`
 
 ### Retention
 
-The copy stays as long as the reservation. It goes with the reservation's [guest data erasure](../11-guests/04-privacy.md). `mail_events` keeps its own 90 days; after that the row shows the last known status.
+The copy stays as long as the reservation. Archiving a guest ([guest data erasure](../11-guests/04-privacy.md)) deletes the property's copies sent to the guest's address (`ForgetGuestEmailSends`). `mail_events` keeps its own 90 days; after that the row shows the last known status.
 
 ## Privacy
 

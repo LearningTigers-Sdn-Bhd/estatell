@@ -9,7 +9,7 @@ use App\Models\Property;
 use App\Models\User;
 
 /**
- * The Log context: Property › Changelogs for now, with more logs to come. It opens as a menu like every area.
+ * The Log context: Property › Changelogs and Sent emails (with `reservations.view`). It opens as a menu like every area.
  * See docs/design-system/09-app-shell.md.
  */
 class ActivityLogNavigation
@@ -23,13 +23,22 @@ class ActivityLogNavigation
             return [];
         }
 
-        return [
-            new NavGroupData(label: __('Property'), items: [new NavItemData(
-                title: __('Changelogs'),
-                href: route('reports.activity-log', ['property' => $property->code], absolute: false),
-                icon: 'activity',
-                active: request()->routeIs('reports.activity-log'),
-            )]),
-        ];
+        $items = [new NavItemData(
+            title: __('Changelogs'),
+            href: route('reports.activity-log', ['property' => $property->code], absolute: false),
+            icon: 'activity',
+            active: request()->routeIs('reports.activity-log'),
+        )];
+
+        if ($user->can(PermissionEnum::ReservationsView->value)) {
+            $items[] = new NavItemData(
+                title: __('Sent emails'),
+                href: route('reports.sent-emails', ['property' => $property->code], absolute: false),
+                icon: 'mail',
+                active: request()->routeIs('reports.sent-emails'),
+            );
+        }
+
+        return [new NavGroupData(label: __('Property'), items: $items)];
     }
 }

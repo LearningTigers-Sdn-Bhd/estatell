@@ -7,6 +7,7 @@ use App\Models\Property;
 use App\Services\EInvoice\EInvoiceGuestEmail;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Notification;
+use LogicException;
 
 /**
  * A guest email as the guest gets it: the real mail template, rendered to HTML. Settings › Emails shows it with example
@@ -24,12 +25,12 @@ class GuestEmailPreview
      */
     public function example(Property $property, GuestEmail $email, string $subject, string $body): array
     {
-        $filled = match ($email) {
-            GuestEmail::EInvoice => $this->eInvoiceGuestEmail->example($property, $subject, $body),
-        };
-        $notification = match ($email) {
-            GuestEmail::EInvoice => $this->eInvoiceGuestEmail->notification($filled),
-        };
+        if ($email !== GuestEmail::EInvoice) {
+            throw new LogicException("{$email->value} has fixed text.");
+        }
+
+        $filled = $this->eInvoiceGuestEmail->example($property, $subject, $body);
+        $notification = $this->eInvoiceGuestEmail->notification($filled);
 
         return [
             'subject' => $filled['subject'],

@@ -29,7 +29,7 @@ beforeEach(function () {
 });
 
 it('sends every guest notification through the guest mailer', function (string $notification) {
-    expect(class_uses($notification))->toContain(SendsGuestMail::class);
+    expect(class_uses_recursive($notification))->toContain(SendsGuestMail::class);
 })->with([
     OnlineBookingConfirmed::class,
     OnlineBookingCancelled::class,

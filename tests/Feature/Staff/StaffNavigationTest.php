@@ -176,7 +176,7 @@ test('the menu split puts products, finance setup and settings items in their ow
                 ->and($titles('settings', 'Integrations'))->toBe(['AI assistant'])
                 ->and($titles('settings', 'Distribution'))->toBe(['Booking sources', 'Market segments'])
                 ->and($titles('reports', 'Audit'))->toBe(['Night audit history'])
-                ->and($titles('activity-log', 'Property'))->toBe(['Changelogs']);
+                ->and($titles('activity-log', 'Property'))->toBe(['Changelogs', 'Sent emails']);
         });
 });
 
@@ -193,6 +193,7 @@ test('pages keep their settings routes but open in their new context', function 
             ->tap(fn (Assert $page) => expect(navItem($page, $context, $title)['active'])->toBeTrue()));
 })->with([
     'property changelogs' => ['reports.activity-log', 'activity-log', 'Changelogs'],
+    'sent emails' => ['reports.sent-emails', 'activity-log', 'Sent emails'],
     'room types' => ['settings.room-types.index', 'products', 'Room types'],
     'agent payments' => ['settings.agent-payments.edit', 'finance', 'Agent payments'],
     'booking sources' => ['settings.booking-sources.index', 'settings', 'Booking sources'],

@@ -14,7 +14,7 @@ use Laravel\Pennant\Feature;
 class GuestEmailText
 {
     /**
-     * The guest emails this property sends, given its features.
+     * The editable guest emails this property sends, given its features.
      *
      * @return list<GuestEmail>
      */
@@ -22,8 +22,9 @@ class GuestEmailText
     {
         $available = [];
         foreach (GuestEmail::cases() as $email) {
-            $sends = match ($email) {
+            $sends = $email->isEditable() && match ($email) {
                 GuestEmail::EInvoice => Feature::for($property)->active(EInvoicing::class),
+                default => true,
             };
 
             if ($sends) {

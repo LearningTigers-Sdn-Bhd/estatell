@@ -2,6 +2,8 @@
 
 namespace App\Actions\BookingEngine;
 
+use App\Actions\Notifications\SendGuestEmail;
+use App\Enums\GuestEmail;
 use App\Models\BookingHold;
 use App\Models\BookingHoldLine;
 use App\Models\Reservation;
@@ -9,10 +11,8 @@ use App\Models\User;
 use App\Notifications\OnlineBookingConfirmed;
 use App\Notifications\OnlineBookingReceived;
 use App\Services\BookingEngine\BookingManageLink;
-use App\Services\Notifications\MailActorResolver;
 use App\Services\Staff\PropertyStaff;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -32,7 +32,7 @@ class NotifyOnlineBooking
         $guestName = (string) $hold->guest_name;
 
         if ($hold->guest_email !== null && $hold->guest_email !== '') {
-            Context::scope(fn () => Notification::route('mail', $hold->guest_email)->notify(new OnlineBookingConfirmed(
+            app(SendGuestEmail::class)($property->id, $reservation, GuestEmail::BookingConfirmation, $hold->guest_email, new OnlineBookingConfirmed(
                 $reservation->reference,
                 $reservation->short_code,
                 $property->name,
@@ -42,7 +42,7 @@ class NotifyOnlineBooking
                 array_values($hold->lines->map(fn (BookingHoldLine $line): string => $line->roomType->name)->unique()->all()),
                 $property->settings->currency->getCurrencyCode().' '.number_format((float) $hold->lines->sum('amount'), 2),
                 $this->manageLink->url($hold),
-            )), hidden: [MailActorResolver::PROPERTY_CONTEXT_KEY => $property->id]);
+            ));
         }
 
         $message = new OnlineBookingReceived($reservation->id, $reservation->reference, $property->code, $property->name, $guestName, $hold->arrival_date->toDateString());

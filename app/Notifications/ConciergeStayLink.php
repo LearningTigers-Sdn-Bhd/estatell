@@ -2,20 +2,18 @@
 
 namespace App\Notifications;
 
-use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Gives a guest who has checked in the link to their stay page: requests, the bill, documents and check-out. A guest is not
  * a user, so it goes by mail to the address on the booking and skips the preference matrix. The data is copied in, so the
  * message does not depend on the stay when it is built. See docs/04-notifications/01-notification-types.md.
  */
-class ConciergeStayLink extends Notification implements ShouldQueue
+class ConciergeStayLink extends GuestEmailNotification implements ShouldQueue
 {
-    use Queueable, SendsGuestMail;
+    use Queueable;
 
     public function __construct(
         public string $propertyName,
@@ -37,6 +35,20 @@ class ConciergeStayLink extends Notification implements ShouldQueue
     public function via(object $notifiable): array
     {
         return ['mail'];
+    }
+
+    /**
+     * The copy in Sent emails shows the door PIN as dots, so staff reading it cannot learn the code.
+     */
+    public function forCopy(): static
+    {
+        $copy = clone $this;
+
+        if ($copy->pinCode !== null) {
+            $copy->pinCode = '••••';
+        }
+
+        return $copy;
     }
 
     public function toMail(object $notifiable): MailMessage

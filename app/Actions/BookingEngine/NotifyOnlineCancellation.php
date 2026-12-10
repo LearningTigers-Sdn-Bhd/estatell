@@ -2,15 +2,15 @@
 
 namespace App\Actions\BookingEngine;
 
+use App\Actions\Notifications\SendGuestEmail;
+use App\Enums\GuestEmail;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Notifications\OnlineBookingCancelled;
 use App\Notifications\OnlineBookingCancelledByGuest;
 use App\Services\BookingEngine\OnlineCancellationQuote;
-use App\Services\Notifications\MailActorResolver;
 use App\Services\Staff\PropertyStaff;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Notification;
 
 class NotifyOnlineCancellation
@@ -33,7 +33,7 @@ class NotifyOnlineCancellation
         $arrival = (string) $reservation->units()->min('arrival_date');
 
         if ($email !== null && $email !== '') {
-            Context::scope(fn () => Notification::route('mail', $email)->notify(new OnlineBookingCancelled(
+            app(SendGuestEmail::class)($property->id, $reservation, GuestEmail::BookingCancelled, $email, new OnlineBookingCancelled(
                 $reservation->reference,
                 $property->name,
                 $guestName,
@@ -41,7 +41,7 @@ class NotifyOnlineCancellation
                 $currency.' '.number_format((float) $quote->fee + (float) $quote->tax, 2),
                 $currency.' '.number_format((float) $quote->refund, 2),
                 (float) $quote->refund > 0,
-            )), hidden: [MailActorResolver::PROPERTY_CONTEXT_KEY => $property->id]);
+            ));
         }
 
         $message = new OnlineBookingCancelledByGuest($reservation->id, $reservation->reference, $property->code, $property->name, $guestName, $arrival);

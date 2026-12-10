@@ -2,20 +2,18 @@
 
 namespace App\Notifications;
 
-use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Sends a guest their e-invoice: the property's own subject and message (Settings › Emails), then the e-invoice details
  * and a View e-invoice button to MyInvois. A guest is not a user, so it goes by mail to the address staff entered and
  * skips the preference matrix. Replies go to the property. See docs/04-notifications/04-guest-emails.md.
  */
-class EInvoiceForGuest extends Notification implements ShouldQueue
+class EInvoiceForGuest extends GuestEmailNotification implements ShouldQueue
 {
-    use Queueable, SendsGuestMail;
+    use Queueable;
 
     /**
      * @param  list<string>  $paragraphs  The message, already filled in, one paragraph each.

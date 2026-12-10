@@ -3,14 +3,13 @@
 namespace App\Actions\FrontDesk;
 
 use App\Actions\Kiosk\IssueBookingPreCheckInToken;
+use App\Actions\Notifications\SendGuestEmail;
+use App\Enums\GuestEmail;
 use App\Enums\UnitStatus;
 use App\Features\Concierge;
 use App\Models\ReservationUnit;
 use App\Notifications\StayCheckedOutThanks;
 use App\Services\Kiosk\KioskStays;
-use App\Services\Notifications\MailActorResolver;
-use Illuminate\Support\Facades\Context;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
 
@@ -41,13 +40,13 @@ class SendStayCheckOutEmail
         $timeZone = $stay->property->settings->time_zone ?? config('app.timezone');
         $url = Feature::for($stay->property)->active(Concierge::class) ? ($this->issueToken)($stay) : null;
 
-        Context::scope(fn () => Notification::route('mail', $guest->email)->notify(new StayCheckedOutThanks(
+        app(SendGuestEmail::class)($stay->property_id, $stay->reservation, GuestEmail::ThankYou, $guest->email, new StayCheckedOutThanks(
             $stay->property->name,
             Str::of($guest->full_name)->trim()->before(' ')->toString() ?: __('guest'),
             $stay->reservation->reference,
             $stay->arrival_date->toDateString(),
             ($stay->checked_out_at ?? now())->setTimezone($timeZone)->toDateString(),
             $url,
-        )), hidden: [MailActorResolver::PROPERTY_CONTEXT_KEY => $stay->property_id]);
+        ));
     }
 }

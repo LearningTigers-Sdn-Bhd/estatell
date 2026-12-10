@@ -27,6 +27,7 @@ use App\Enums\FolioRowTag;
 use App\Enums\FolioStatus;
 use App\Enums\ForecastBasis;
 use App\Enums\GatewayRefundStatus;
+use App\Enums\GuestEmailSendStatus;
 use App\Enums\HousekeepingStatus;
 use App\Enums\MailStatus;
 use App\Enums\OtaCredentialStatus;
@@ -229,6 +230,11 @@ class BadgeData extends Data
     }
 
     public static function fromMailStatus(MailStatus $status): self
+    {
+        return new self($status->value, $status->label(), $status->tone());
+    }
+
+    public static function fromGuestEmailSendStatus(GuestEmailSendStatus $status): self
     {
         return new self($status->value, $status->label(), $status->tone());
     }

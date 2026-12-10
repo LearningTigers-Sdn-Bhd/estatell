@@ -3109,6 +3109,32 @@ date: string | null,
 };
 }
 namespace Notifications {
+export type GuestEmailCopyData = {
+id: number,
+email: string,
+subject: string,
+from: string,
+to: string[],
+cc: string[],
+bcc: string[],
+status: App.Data.Shared.BadgeData,
+reason: string | null,
+sentAt: string,
+html: string,
+reservationId: number | null,
+reservationReference: string | null,
+};
+export type GuestEmailSendRowData = {
+id: number,
+sentAt: string,
+email: string,
+recipient: string,
+moreRecipients: number,
+status: App.Data.Shared.BadgeData,
+reason: string | null,
+reservationId: number | null,
+reservationReference: string | null,
+};
 export type NotificationChannelPreferenceData = {
 channel: App.Enums.NotificationChannel,
 label: string,
@@ -7961,7 +7987,9 @@ export type Gender = 'male' | 'female';
 export type GoLiveDecision = 'approved' | 'rejected' | 'withdrawn';
 export type GroupReportTab = 'by-property' | 'by-date' | 'bookings';
 export type GuestBulkAction = 'mark-vip' | 'unmark-vip' | 'blacklist' | 'unblacklist' | 'anonymize';
-export type GuestEmail = 'e_invoice';
+export type GuestEmail = 'booking_confirmation' | 'booking_cancelled' | 'late_payment_refunded' | 'walk_in_confirmed' | 'concierge_stay_link' | 'thank_you' | 'e_invoice';
+export type GuestEmailSendError = 'address_refused' | 'sending_paused';
+export type GuestEmailSendStatus = 'queued' | 'skipped' | 'failed' | 'sent';
 export type GuestMatchReason = 'phone' | 'email' | 'id_number' | 'name_and_birth_date' | 'name';
 export type GuestRequestRefusal = 'invalid_transition' | 'stay_not_in_house' | 'room_mismatch' | 'resolved_on_closed_date' | 'note_required' | 'no_target' | 'too_many_open' | 'assignee_not_allowed';
 export type GuestRequestSource = 'in_person' | 'phone' | 'message' | 'concierge';

@@ -2,19 +2,17 @@
 
 namespace App\Notifications;
 
-use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Tells a guest that their payment arrived after the hold expired, the rooms are taken, and the money is on its way back. A
  * guest is not a user, so it goes by mail to the address on the hold. See docs/29-booking-engine/04-payment.md#paid-after-the-hold-expired.
  */
-class LateOnlinePaymentRefunded extends Notification implements ShouldQueue
+class LateOnlinePaymentRefunded extends GuestEmailNotification implements ShouldQueue
 {
-    use Queueable, SendsGuestMail;
+    use Queueable;
 
     public function __construct(
         public string $propertyName,

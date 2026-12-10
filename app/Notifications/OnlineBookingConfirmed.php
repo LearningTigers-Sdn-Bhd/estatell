@@ -2,20 +2,18 @@
 
 namespace App\Notifications;
 
-use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Tells a guest that their online booking is confirmed, with the Manage booking link. A guest is not a user, so it goes by
  * mail to the address on the hold and skips the preference matrix. The data is copied in, so the message does not depend
  * on the reservation when it is built. See docs/04-notifications/01-notification-types.md.
  */
-class OnlineBookingConfirmed extends Notification implements ShouldQueue
+class OnlineBookingConfirmed extends GuestEmailNotification implements ShouldQueue
 {
-    use Queueable, SendsGuestMail;
+    use Queueable;
 
     /**
      * @param  list<string>  $rooms

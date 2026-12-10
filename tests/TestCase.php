@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Services\Guests\MailDomainLookup;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Laravel\Fortify\Features;
@@ -26,6 +27,15 @@ abstract class TestCase extends BaseTestCase
         }
 
         $this->travelTo(CarbonImmutable::parse('2026-10-14 12:00', 'UTC'));
+
+        // Guest emails check the address's domain before sending. Every domain takes mail here, so no test asks DNS.
+        $this->app->instance(MailDomainLookup::class, new class extends MailDomainLookup
+        {
+            protected function lookup(string $domain): bool
+            {
+                return true;
+            }
+        });
     }
 
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void

@@ -5,17 +5,16 @@ namespace App\Actions\Payments;
 use App\Actions\BookingEngine\ConfirmBookingHold;
 use App\Actions\BookingEngine\MarkBookingHoldPaid;
 use App\Actions\Concierge\RecordStayPayment;
+use App\Actions\Notifications\SendGuestEmail;
 use App\Actions\Pos\CompleteQrOnlinePayment;
 use App\Actions\Pos\ConfirmPosDynamicQr;
 use App\Enums\GatewayPaymentStatus;
+use App\Enums\GuestEmail;
 use App\Models\GatewayEvent;
 use App\Models\GatewayPayment;
 use App\Models\GatewayRefund;
 use App\Models\PosOnlinePayment;
 use App\Notifications\LateOnlinePaymentRefunded;
-use App\Services\Notifications\MailActorResolver;
-use Illuminate\Support\Facades\Context;
-use Illuminate\Support\Facades\Notification;
 
 /**
  * Act on one saved Curlec event. An order estatell did not create, and any event it does not use, is marked processed and
@@ -170,11 +169,11 @@ class ProcessCurlecEvent
         $property = $payment->property()->with('settings')->firstOrFail();
 
         if (filled($hold->guest_email)) {
-            Context::scope(fn () => Notification::route('mail', (string) $hold->guest_email)->notify(new LateOnlinePaymentRefunded(
+            app(SendGuestEmail::class)($property->id, null, GuestEmail::LatePaymentRefunded, (string) $hold->guest_email, new LateOnlinePaymentRefunded(
                 $property->name,
                 (string) $hold->guest_name,
                 $property->settings->currency->getCurrencyCode().' '.$payment->amount,
-            )), hidden: [MailActorResolver::PROPERTY_CONTEXT_KEY => $property->id]);
+            ));
         }
     }
 
