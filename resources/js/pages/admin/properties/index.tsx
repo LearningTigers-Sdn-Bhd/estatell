@@ -1,6 +1,13 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Building2, Hourglass, List, Rocket } from 'lucide-react';
+import {
+    Building2,
+    Hourglass,
+    List,
+    Rocket,
+    TriangleAlert,
+} from 'lucide-react';
 import { useCallback, useMemo } from 'react';
+import type { ReactNode } from 'react';
 import { DataTable, dataTableColumns } from '@/components/pms/data-table';
 import { DateText } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
@@ -22,6 +29,7 @@ import { show as viewAs } from '@/routes/view-as';
 type Row = App.Data.Platform.AdminPropertyRowData;
 type Waiting = App.Data.Platform.AdminWaitingPropertyData;
 type Board = App.Data.Platform.OnboardingBoardRowData;
+type EmailHealth = App.Data.Platform.AdminEmailHealthData;
 type Filters = {
     search: string;
     status: string;
@@ -33,6 +41,7 @@ type Props = {
     properties: Illuminate.LengthAwarePaginator<number, Row>;
     waiting: Record<string, Waiting>;
     onboarding: Record<string, Board>;
+    emailHealth: Record<string, EmailHealth>;
     filters: Filters;
     sort: string;
     statuses: EnumOption[];
@@ -99,6 +108,68 @@ const columns = [
     }),
 ];
 
+/** A guest email figure from the last 7 days, with a warning sign past its line. */
+function EmailFigure({
+    warning,
+    children,
+}: {
+    warning: boolean;
+    children: ReactNode;
+}) {
+    if (!warning) {
+        return <span className="tabular-nums">{children}</span>;
+    }
+
+    return (
+        <span className="inline-flex items-center gap-1 font-medium text-warning-text tabular-nums">
+            <TriangleAlert aria-hidden className="size-3.5" />
+            {children}
+            <span className="sr-only"> (needs a look)</span>
+        </span>
+    );
+}
+
+/** Bounce % (hard bounces) and Content (average content score) of the guest emails over the last 7 days, on the All tab. */
+function emailHealthColumns(emailHealth: Record<string, EmailHealth>) {
+    return [
+        column.display({
+            id: 'bounce_percent',
+            header: 'Bounce %',
+            cell: (info) => {
+                const health = emailHealth[info.row.original.code];
+
+                return health ? (
+                    <EmailFigure warning={health.bouncedWarning}>
+                        {health.bouncedPercent}%
+                    </EmailFigure>
+                ) : (
+                    <span className="text-muted-foreground">—</span>
+                );
+            },
+        }),
+        column.display({
+            id: 'content_score',
+            header: 'Content',
+            cell: (info) => {
+                const score =
+                    emailHealth[info.row.original.code]?.contentScore ?? null;
+
+                return score === null ? (
+                    <span className="text-muted-foreground">—</span>
+                ) : (
+                    <EmailFigure
+                        warning={
+                            emailHealth[info.row.original.code].contentWarning
+                        }
+                    >
+                        {score}
+                    </EmailFigure>
+                );
+            },
+        }),
+    ];
+}
+
 /** The All, Onboarding and Waiting for approval tabs, for the tab bar and the breadcrumbs. */
 function adminPropertyTabs(): TabLink[] {
     return [
@@ -133,6 +204,7 @@ export default function PropertiesIndex({
     properties,
     waiting,
     onboarding,
+    emailHealth,
     filters,
     sort,
     statuses,
@@ -265,8 +337,8 @@ export default function PropertiesIndex({
                             ),
                         }),
                     ]
-                  : columns,
-        [onboardingTab, onboarding, waitingTab, waiting],
+                  : [...columns, ...emailHealthColumns(emailHealth)],
+        [onboardingTab, onboarding, waitingTab, waiting, emailHealth],
     );
 
     const hasFilters = Boolean(

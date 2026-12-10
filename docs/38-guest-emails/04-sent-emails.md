@@ -84,7 +84,7 @@ Indexes: (`property_id`, `sent_at`), (`reservation_id`), (`property_id`, `email`
 
 ### Retention
 
-The copy stays as long as the reservation. Archiving a guest ([guest data erasure](../11-guests/04-privacy.md)) deletes the property's copies sent to the guest's address (`ForgetGuestEmailSends`). `mail_events` keeps its own 90 days; after that the row shows the last known status.
+The copy stays as long as the reservation. Archiving a guest ([guest data erasure](../11-guests/04-privacy.md)) deletes the property's copies sent to the guest's address (`ForgetGuestEmailSends`). `mail_events` keeps its own 90 days; after that the send has no delivery status, only `sent`.
 
 ## Privacy
 

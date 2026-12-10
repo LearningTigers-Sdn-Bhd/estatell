@@ -3,6 +3,7 @@ import {
     Cable,
     Hourglass,
     Info,
+    Mail,
     MessagesSquare,
     Percent,
     Store,
@@ -14,6 +15,7 @@ import { PropertyCommissions } from '@/components/pms/commissions/property-commi
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import { PropertyChatApi } from '@/components/pms/properties/property-chat-api';
+import { PropertyEmails } from '@/components/pms/properties/property-emails';
 import { MovePropertyPartner } from '@/components/pms/properties/move-property-partner';
 import {
     ChannelSectionList,
@@ -49,6 +51,7 @@ import {
     channels as channelsTab,
     chatApi as chatApiTab,
     commissions as commissionsTab,
+    emails as emailsTab,
     features as featuresTab,
     index,
     otaLists as otaListsTab,
@@ -71,7 +74,8 @@ type Tab =
     | 'ota-lists'
     | 'channels'
     | 'commissions'
-    | 'chat-api';
+    | 'chat-api'
+    | 'emails';
 
 /**
  * The tabs of the property page. Channels shows only when the channel manager is on, and Chat API only while the AI
@@ -124,6 +128,12 @@ function propertyTabs(
             icon: Percent,
             href: commissionsTab(property.code),
         },
+        {
+            value: 'emails',
+            label: 'Emails',
+            icon: Mail,
+            href: emailsTab(property.code),
+        },
         ...(chatApiOn
             ? [
                   {
@@ -154,6 +164,7 @@ export default function PropertyShow({
     commissionServices = [],
     commissionHistory = [],
     overview,
+    emailCounts,
 }: {
     property: Property;
     tab: Tab;
@@ -171,6 +182,7 @@ export default function PropertyShow({
     commissionServices?: App.Data.Commissions.PropertyCommissionServiceData[];
     commissionHistory?: App.Data.Commissions.PropertyCommissionPeriodData[];
     overview?: App.Data.Platform.AdminPropertyOverviewData;
+    emailCounts?: App.Data.Platform.AdminGuestEmailCountsData;
 }) {
     const [suspendOpen, setSuspendOpen] = useState(false);
     const [channelSection, setChannelSection] = useChannelSection();
@@ -349,6 +361,9 @@ export default function PropertyShow({
                                 services={commissionServices}
                                 history={commissionHistory}
                             />
+                        )}
+                        {tab === 'emails' && emailCounts && (
+                            <PropertyEmails counts={emailCounts} />
                         )}
                         {tab === 'chat-api' && chatApi && (
                             <PropertyChatApi

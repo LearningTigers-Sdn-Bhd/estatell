@@ -156,7 +156,8 @@ Planned on 2026-12-09 for NLT Tanini (Bookinglayer-style templates, cut-off remi
 - [x] `feat(emails): fetch the content score of each guest email` — `FetchEmailInsights`, `content_score` and `marketing` on each send. Docs: [The score](38-guest-emails/08-deliverability.md#the-score).
 - [x] `feat(emails): show sending health on the General tab` — `SendingHealth`, the Sending health panel, `mail_events.bounce_type` so only hard bounces count. Docs: [Sending health](38-guest-emails/06-sending.md#sending-health).
 - [x] `feat(emails): warn the owner when guest emails need a look` — `guest-emails:check-health`, `EmailHealthWarning` to staff with `settings.manage`, at most once a week. No auto-pause. Docs: [Owner warning](38-guest-emails/08-deliverability.md#owner-warning).
-- [ ] `feat(admin): guest email health and counts per property` — Bounce % and Content columns, the team card, admin property Emails tab. Docs: [Email counts](38-guest-emails/07-email-counts.md).
+- [x] `feat(admin): guest email health and counts per property` — Bounce % and Content columns (`SendingHealthSummaries`), the Settings › Guest emails team card (`MillionSendDeliverability`), admin property Emails tab (`GuestEmailCounts`). Delivered and Bounced cover the mail log's 90 days. Docs: [Email counts](38-guest-emails/07-email-counts.md).
+- [ ] `feat(admin): act on MillionSend deliverability webhooks` — `deliverability.warning` and `deliverability.paused` notify platform admins; `paused` also shows an admin banner that an admin clears. Added 2026-12-10; needed before deploy. The admin team card only shows the status. Docs: [When MillionSend pauses](38-guest-emails/08-deliverability.md#when-millionsend-pauses).
 
 On hold, not in this PR: custom emails, Send email and rules (`CustomGuestEmails`), white label (`CustomMailDomain`). See [On hold](38-guest-emails/09-build-plan.md#on-hold).
 

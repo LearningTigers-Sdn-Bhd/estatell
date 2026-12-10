@@ -24,11 +24,12 @@ Admin / Properties / Sand Bay Resort / Emails
 
 ## Counting
 
-- Read from `guest_email_sends` on page load. No `mail_usage` table and no counting job.
+- `GuestEmailCounts` reads `guest_email_sends` on page load. No `mail_usage` table and no counting job.
 - **Sent** is the sum of `recipient_count` for rows with status `sent`: each recipient is one email.
-- **Delivered** and **Bounced** come from the linked `mail_events` rows. After `mail_events` drops a row (90 days), the send keeps its last known status.
+- **Delivered** and **Bounced** come from the linked `mail_events` rows, counted by recipient too. Delivered includes complaints (the email arrived). Bounced is hard bounces only, as in [Sending health](06-sending.md#sending-health).
+- `mail_events` keeps its rows 90 days. An older send has no linked row, so it counts in Sent but not in Delivered or Bounced. The tab says so. (Corrected 2026-12-10: the send does not keep a last known status.)
 - **Content** is the average `content_score` of the month.
-- The month is the calendar month in the property's time zone. The last 12 months show.
+- The month is the calendar month in the property's time zone. The last 12 months show; a month with no email sent is left out.
 - Skipped and failed sends are not counted.
 
 Uses the index (`property_id`, `email`, `sent_at`) on `guest_email_sends`. See [Sent emails](04-sent-emails.md#guest_email_sends).

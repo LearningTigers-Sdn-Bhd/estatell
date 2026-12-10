@@ -3920,6 +3920,13 @@ detail: string | null,
 href: string,
 tone: App.Enums.Tone,
 };
+export type AdminEmailHealthData = {
+sent: number,
+bouncedPercent: string,
+bouncedWarning: boolean,
+contentScore: string | null,
+contentWarning: boolean,
+};
 export type AdminGoLiveReviewData = {
 code: string,
 name: string,
@@ -3928,6 +3935,23 @@ submittedBy: string,
 sentOn: string,
 today: string,
 review: App.Data.Onboarding.GoLiveReviewData,
+};
+export type AdminGuestEmailCountsData = {
+months: App.Data.Platform.AdminGuestEmailMonthData[],
+thisMonthLabel: string,
+byEmail: {
+label: string,
+count: number,
+}[],
+deliveryDays: number,
+};
+export type AdminGuestEmailMonthData = {
+month: string,
+label: string,
+sent: number,
+delivered: number,
+bounced: number,
+contentScore: string | null,
 };
 export type AdminMailEventRowData = {
 id: number,
@@ -4083,6 +4107,17 @@ password: string,
 export type DemoLoginData = {
 property: string,
 email: string,
+};
+export type GuestEmailTeamData = {
+reachable: boolean,
+score: string | null,
+band: App.Data.Shared.BadgeData | null,
+contentScore: string | null,
+outcomeScore: string | null,
+guardrail: App.Data.Shared.BadgeData | null,
+emailsSent: number,
+windowDays: number,
+checkedAt: string | null,
 };
 export type ImpersonationData = {
 supportUserName: string,
@@ -8051,6 +8086,7 @@ export type Locale = 'en' | 'ms';
 export type LockProvider = 'ttlock' | 'elock';
 export type MailActorType = 'system' | 'property' | 'partner' | 'admin' | 'guest' | 'company';
 export type MailBounceType = 'permanent' | 'transient' | 'undetermined';
+export type MailGuardrailStatus = 'ok' | 'warning' | 'paused';
 export type MailStatus = 'sent' | 'delivered' | 'bounced' | 'complained' | 'failed' | 'suppressed';
 export type ManualFolioReason = 'paper_folio' | 'missed_charge' | 'missed_payment' | 'old_system' | 'fix_mistake' | 'other';
 export type ManualRowType = 'charge' | 'payment' | 'refund';

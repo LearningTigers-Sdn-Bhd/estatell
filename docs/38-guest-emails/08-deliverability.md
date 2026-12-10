@@ -107,9 +107,9 @@ No auto-pause: every guest email is an event email the guest needs, so pausing w
 
 ### For platform admins
 
-- Admin › Properties gets **Bounce %** and **Content** columns (last 7 days), with ⚠ past the lines above.
-- Admin › Settings gets a **Guest emails** card from `GET /deliverability`: the team score, band, content and outcome scores, and the guardrail status. Cached for 15 minutes.
-- `guardrail_status` `warning` notifies platform admins, the same as the `deliverability.warning` webhook.
+- Admin › Properties, All tab, gets **Bounce %** and **Content** columns (last 7 days), with ⚠ past the lines above. `SendingHealthSummaries` works them out for the page of properties in two grouped queries, with the `SendingHealth` lines. A property with no guest email that week shows —.
+- Admin › Settings › **Guest emails** shows the team card from `GET /deliverability` (`MillionSendDeliverability`): the team score and band, content and outcome scores, the guardrail status (`MailGuardrailStatus`) and emails sent. Cached for 15 minutes; a failed call is not cached and the tab says MillionSend did not answer. While guest mail does not go through MillionSend (local, tests), nothing is called. The card only shows the status; it never notifies.
+- Platform admins are notified by the `deliverability.warning` and `deliverability.paused` webhooks only (decided 2026-12-10), so one problem gives one notice. See [When MillionSend pauses](#when-millionsend-pauses).
 
 ## When MillionSend pauses
 

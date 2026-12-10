@@ -44,7 +44,7 @@ class MillionSendInsights
     /**
      * The key of the guest mailer, with the same fallback to the app team key as the mail transport.
      */
-    private function apiKey(): ?string
+    public function apiKey(): ?string
     {
         $mailer = config('mail.mailers.'.config('mail.guest_mailer'));
 
