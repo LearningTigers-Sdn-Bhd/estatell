@@ -10,6 +10,7 @@ use App\Enums\FolioStatus;
 use App\Enums\HousekeepingStatus;
 use App\Enums\UnitStatus;
 use App\Features\Transportation;
+use App\Models\BusinessDate;
 use App\Models\FolioLine;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
@@ -82,7 +83,6 @@ test('a past stay is refused for a bad date or reason and nothing is saved', fun
         ->and(FolioLine::query()->count())->toBe(0);
 })->with([
     'arrives today' => [['arrivalDate' => '2026-10-14', 'departureDate' => '2026-10-16'], 'Late', BookingResult::REFUSAL_ARRIVAL_NOT_PAST],
-    'began before go-live' => [['arrivalDate' => '2026-10-09'], 'Late', BookingResult::REFUSAL_ARRIVAL_BEFORE_GO_LIVE],
     'already left' => [['departureDate' => '2026-10-14'], 'Late', BookingResult::REFUSAL_DEPARTURE_NOT_AFTER_TODAY],
     'no reason' => [[], '  ', BookingResult::REFUSAL_REASON_REQUIRED],
 ]);
@@ -221,4 +221,42 @@ test('a past stay takes no legs, even when the request sends them', function () 
 
     expect(Reservation::query()->exists())->toBeTrue()
         ->and(UnitTransportLeg::query()->exists())->toBeFalse();
+});
+
+test('a past stay that began before go-live is charged only from go-live, even after the migration window', function () {
+    $setup = pastStaySetup();
+    $setup['property']->settings->forceFill(['migration_window_days' => 0])->save();
+
+    $result = createPastStay($setup, ['arrivalDate' => '2026-10-08']);
+
+    expect($result->refusal)->toBeNull()
+        ->and($result->reservation->units()->sole()->status)->toBe(UnitStatus::CheckedIn)
+        ->and(FolioLine::query()->where('idempotency_key', 'like', 'night:%')->whereNull('parent_line_id')->orderBy('service_date')->get()->map(fn ($line): string => $line->service_date->toDateString())->all())
+        ->toBe(['2026-10-10', '2026-10-11', '2026-10-12', '2026-10-13']);
+});
+
+test('a past stay that ended before go-live is saved as history: nothing posts and its folio is closed', function () {
+    $setup = pastStaySetup();
+    $setup['property']->settings->forceFill(['migration_window_days' => 0])->save();
+
+    $response = $this->actingAs($setup['user'])->post(route('reservations.store-past', ['property' => $setup['property']->code]), pastStayBody($setup, ['status' => 'checked_out', 'arrival_date' => '2026-10-08', 'departure_date' => '2026-10-09']));
+
+    $reservation = Reservation::query()->sole();
+    $response->assertRedirect(route('reservations.show', ['property' => $setup['property']->code, 'reservation' => $reservation]));
+    expect($reservation->units()->sole()->status)->toBe(UnitStatus::CheckedOut)
+        ->and($reservation->folios()->sole()->status)->toBe(FolioStatus::Closed)
+        ->and(FolioLine::query()->count())->toBe(0);
+});
+
+test('a property on its first business date can enter a stay from before it that ends today', function () {
+    $setup = pastStaySetup();
+    BusinessDate::query()->where('property_id', $setup['property']->id)->whereDate('date', '2026-10-10')->delete();
+
+    $response = $this->actingAs($setup['user'])->post(route('reservations.store-past', ['property' => $setup['property']->code]), pastStayBody($setup, ['status' => 'checked_out', 'arrival_date' => '2026-10-12', 'departure_date' => '2026-10-14']));
+
+    $reservation = Reservation::query()->sole();
+    $folio = $reservation->folios()->sole();
+    $response->assertRedirect(route('reservations.folio', ['property' => $setup['property']->code, 'reservation' => $reservation, 'folio' => $folio->id]));
+    expect($folio->status)->toBe(FolioStatus::Open)
+        ->and(FolioLine::query()->count())->toBe(0);
 });

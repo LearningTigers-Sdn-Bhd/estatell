@@ -122,6 +122,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { formatBusinessDay } from '@/lib/business-date';
 import { cn } from '@/lib/utils';
 import { CreditOverrideField } from '@/components/pms/city-ledger/credit-override-field';
 import { CompanySelect } from '@/components/pms/company-select';
@@ -192,7 +193,7 @@ type Props = {
     canEnterOldStay: boolean;
     /** The ways to carry the old folio over, from `OldFolioMode::options()`. */
     oldFolioModes: EnumOption[];
-    /** The go-live date, `Y-m-d`: the earliest arrival of a past stay. */
+    /** The go-live date, `Y-m-d`. A past stay may begin before it; those nights are not charged. */
     goLiveDate: string;
     sources: App.Data.Reservations.BookingSourceOptionData[];
     /** The business date, `Y-m-d`. Not named `businessDate`: that is the shared prop the header indicator reads. */
@@ -423,7 +424,7 @@ export default function ReservationCreate({
                       label: 'Past stay',
                       icon: <History />,
                       description:
-                          'Began before today and was entered late. Every night is charged.',
+                          'Began before today and was entered late. Nights from go-live are charged.',
                   },
               ]
             : []),
@@ -576,6 +577,7 @@ export default function ReservationCreate({
     const canPastDayUse =
         hasDayUse && isPastStay && !isMigratedStay && !isOldStay;
     const isPastDayUse = canPastDayUse && isDayUse;
+    const beforeGoLive = beforeGoLiveRange(data.arrival_date, goLiveDate);
     const isCheckedOut = isPastStay && data.status === 'checked_out';
     const isWalkInCheckedOut =
         isWalkIn && isDayUse && data.status === 'checked_out';
@@ -891,7 +893,7 @@ export default function ReservationCreate({
                                 : isMigratedStay
                                   ? 'A guest who arrived before go-live. Every unit needs a room or bed.'
                                   : isPastStay
-                                    ? 'A stay that began before today and is still in the house. Every unit needs a room or bed.'
+                                    ? 'A stay that began before today. Every unit needs a room or bed.'
                                     : isWalkIn
                                       ? 'A guest at the desk now. Every unit needs a room or bed.'
                                       : 'Reserve rooms or beds for a guest who arrives on a later date.'
@@ -1033,15 +1035,12 @@ export default function ReservationCreate({
                                                     )}
                                                     dateLocked={isWalkIn}
                                                     min={
-                                                        isMigratedStay ||
-                                                        isOldStay
+                                                        isPastStay
                                                             ? addDays(
                                                                   goLiveDate,
                                                                   -LONGEST_STAY_DAYS,
                                                               )
-                                                            : isPastStay
-                                                              ? goLiveDate
-                                                              : today
+                                                            : today
                                                     }
                                                     max={
                                                         isOldStay
@@ -1080,6 +1079,18 @@ export default function ReservationCreate({
                                                         !!errors.arrival_time
                                                     }
                                                 />
+                                                {isPastStay &&
+                                                    !isMigratedStay &&
+                                                    !isOldStay && (
+                                                        <FieldDescription>
+                                                            Before the business
+                                                            date,{' '}
+                                                            {formatBusinessDay(
+                                                                today,
+                                                            )}
+                                                            .
+                                                        </FieldDescription>
+                                                    )}
                                                 <FieldError>
                                                     {errors.arrival_date ??
                                                         errors.arrival_time}
@@ -1380,6 +1391,19 @@ export default function ReservationCreate({
                                             </FieldDescription>
                                         </Field>
                                     )}
+                                    {isPastStay &&
+                                        !isMigratedStay &&
+                                        !isOldStay &&
+                                        !isDayUse &&
+                                        beforeGoLive !== '' && (
+                                            <p className="text-sm text-muted-foreground">
+                                                {isCheckedOut &&
+                                                data.departure_date !== '' &&
+                                                data.departure_date < goLiveDate
+                                                    ? 'This stay ended before go-live. It is kept for history only: nothing is charged.'
+                                                    : `Nights before go-live (${beforeGoLive}) are not charged.`}
+                                            </p>
+                                        )}
                                     {isOldStay && (
                                         <p className="text-sm text-muted-foreground">
                                             History only. Nothing is charged and
@@ -2021,8 +2045,7 @@ export default function ReservationCreate({
                                                                             errors
                                                                         }
                                                                         goLiveDate={
-                                                                            isMigratedStay ||
-                                                                            isOldStay
+                                                                            isPastStay
                                                                                 ? goLiveDate
                                                                                 : null
                                                                         }

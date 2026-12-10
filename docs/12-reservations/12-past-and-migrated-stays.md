@@ -4,7 +4,7 @@
 
 Enter a stay that began before today. Three cases:
 
-- **Past stay**: the stay started on or after the property's first business date and was entered late (a walk-in typed in the next morning, a paper booking). estatell charges every night, with its real date.
+- **Past stay**: the stay started before today and was entered late (a walk-in typed in the next morning, a paper booking). estatell charges every night from go-live on, with its real date. It may begin before go-live, at any time: see [Before go-live](#before-go-live).
 - **Migrated stay**: the stay started before the property's first business date, in the old PMS, and the guest is still in the house or checked out on or after go-live. estatell does not charge the old nights. It carries the old folio over (see [Old folio](#old-folio)).
 - **Old stay**: the stay started and ended before the property's first business date. History only: rooms and guest history, no money (see [Old stay](#old-stay)).
 
@@ -28,13 +28,13 @@ All three new modes post to `POST /p/{code}/reservations/past` (`reservations.st
 
 The select opens a wide menu. Each mode has an icon and a one-line description:
 
-| Mode          | Icon             | Description                                                      |
-| ------------- | ---------------- | ---------------------------------------------------------------- |
-| New booking   | `CalendarPlus`   | Reserve for a guest who arrives on a later date.                 |
-| Walk-in       | `Footprints`     | A guest at the desk now. Checked in today.                       |
-| Past stay     | `History`        | Began before today and was entered late. Every night is charged. |
-| Migrated stay | `ArrowRightLeft` | Began in your old PMS, before go-live. Brings the old folio.     |
-| Old stay      | `Archive`        | Ended before go-live. History only, nothing charged.             |
+| Mode          | Icon             | Description                                                               |
+| ------------- | ---------------- | ------------------------------------------------------------------------- |
+| New booking   | `CalendarPlus`   | Reserve for a guest who arrives on a later date.                          |
+| Walk-in       | `Footprints`     | A guest at the desk now. Checked in today.                                |
+| Past stay     | `History`        | Began before today and was entered late. Nights from go-live are charged. |
+| Migrated stay | `ArrowRightLeft` | Began in your old PMS, before go-live. Brings the old folio.              |
+| Old stay      | `Archive`        | Ended before go-live. History only, nothing charged.                      |
 
 The toggles on this form show an icon and a label: Guest status (`BedDouble` Still in house, `LogOut` Already checked out) and Bring in the old folio (`Banknote` One amount, `ListPlus` Copy line by line), each with a line of help under it that follows the pick.
 
@@ -56,18 +56,18 @@ The toggles on this form show an icon and a label: Guest status (`BedDouble` Sti
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-| Field        | Rule                                                                                                                                                                                                              |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Guest status | **Still in house**: the departure is after the business date. **Already checked out**: the departure is on or before the business date.                                                                           |
-| Checked in   | Before the business date and on or after the go-live date (`arrival_before_go_live`, "This stay began before go-live. Use Migrated stay."). Not the business date: that is a normal walk-in (`arrival_not_past`). |
-| Rooms        | Every line has a room or bed for the whole stay, as on a Walk-in (the form has one pick for each line, not one for each night). A night that is not free in that room is refused (`room_not_free` on the night).  |
-| Prices       | Quoted by `RateQuoteService` as today. The ✎ override works as on a normal booking. The booking summary on the right shows the nights as on any booking.                                                          |
-| Reason       | Required.                                                                                                                                                                                                         |
-| Source       | Any active source. Walk-in is the default.                                                                                                                                                                        |
+| Field        | Rule                                                                                                                                                                                                             |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Guest status | **Still in house**: the departure is after the business date. **Already checked out**: the departure is on or before the business date.                                                                          |
+| Checked in   | Before the business date, up to 365 days before go-live on the form. Not the business date: that is a normal walk-in (`arrival_not_past`).                                                                       |
+| Rooms        | Every line has a room or bed for the whole stay, as on a Walk-in (the form has one pick for each line, not one for each night). A night that is not free in that room is refused (`room_not_free` on the night). |
+| Prices       | Quoted by `RateQuoteService` as today. The ✎ override works as on a normal booking. The booking summary on the right shows the nights as on any booking.                                                         |
+| Reason       | Required.                                                                                                                                                                                                        |
+| Source       | Any active source. Walk-in is the default.                                                                                                                                                                       |
 
 Restrictions (min stay, closed to arrival) are not checked for the past nights. Availability is.
 
-**Day use** (built). Past stay gains a **Stay type** switch (Overnight, Day use). With Day use, the form asks Date, Start and End instead of Checked in and Departure, Guest status is **Already checked out** only, and a line can use **No plan · enter price**. The date follows the Checked in rule above: a day use on the business date is entered under Walk-in. See [Day use: Past stay, a past date](10-day-use.md#past-stay-a-past-date).
+**Day use** (built). Past stay gains a **Stay type** switch (Overnight, Day use). With Day use, the form asks Date, Start and End instead of Checked in and Departure, Guest status is **Already checked out** only, and a line can use **No plan · enter price**. The date is before the business date and on or after go-live (`arrival_before_go_live`), because its block is charged: a day use on the business date is entered under Walk-in. See [Day use: Past stay, a past date](10-day-use.md#past-stay-a-past-date).
 
 ### Saving
 
@@ -85,6 +85,19 @@ Any refusal rolls everything back and names the line. On success:
 - **Already checked out** opens the Folio tab on the first folio of the stay, with an alert dialog: "Settle the folio now?". **Settle now** opens the [Manual Folio Editor](../13-folio/08-manual-folio.md) on that folio, with the past stay reason as the page reason, so staff enter the payments and close the folio. **Later** (or Esc) closes the dialog and leaves the folio Open with its balance. The dialog shows once, for users with `folio.manual`. A departure after the business date is refused (`departure_after_today`, "Choose Still in house."). The form shows Guest status as a switch with an icon on each button; changing it clears the departure date.
 
 No policy runs: no no-show, cancellation, early departure or late check-out fee.
+
+### Before go-live
+
+Asked for by the owner on 2026-12-10: a hotel can enter a stay of any past date, also after the migration window.
+
+- A night before go-live is never charged. The form says "Nights before go-live (1–9 Oct) are not charged."
+- A stay that also **ended** before go-live is saved by `CreateOldStay` with `$anyTime`: history only, every folio Closed with no lines. The reservation page opens, with no Settle dialog.
+- Any other stay gets an Open folio even when no night was charged, so staff can add a line, and sends no webhooks.
+- To bring in an old balance, use [Migrated stay](#migrated-stay) inside the window.
+
+### Night audit
+
+Entering a past stay changes no closed night audit. Its occupancy stays out of the closed days' statistics. A charged night posts on the **current business date** (`service_date` is the night), so its revenue and tax are in the next night audit and that day's reports. A stay that ended before go-live posts nothing.
 
 ### `PostMissedNights`
 
@@ -186,7 +199,7 @@ A night before go-live is never charged, so it needs no rate. A property that we
 - `RateQuoteService` prices the stay as always. If a night **before go-live** has no rate (`rate_missing`), every night before go-live prices at 0.00 and only the nights from go-live are priced and fitted to the plan's inclusions. The quote and the saved `unit_nights` rows both show 0.00.
 - A night **from go-live on** with no rate is still refused (`rate_missing`).
 - When every night has a rate, nothing changes: the nights keep their quoted amounts.
-- The rule is in the quote service, so the booking form's live quote and the save agree. A Past stay is not affected, because all its nights are on or after go-live.
+- The rule is in the quote service, so the booking form's live quote and the save agree. It covers a Past stay that began before go-live too.
 
 ## Old folio
 

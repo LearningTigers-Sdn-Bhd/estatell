@@ -413,6 +413,7 @@ test('the posted add-ons carry the declined ids and not the client-only tag', ()
 test('the nights before go-live read as a range that ends the day before go-live', () => {
     expect(beforeGoLiveRange('2026-10-01', '2026-10-10')).toBe('1–9 Oct');
     expect(beforeGoLiveRange('2026-09-30', '2026-10-10')).toBe('30 Sep–9 Oct');
+    expect(beforeGoLiveRange('2026-10-09', '2026-10-10')).toBe('9 Oct');
     expect(beforeGoLiveRange('2026-10-10', '2026-10-10')).toBe('');
     expect(beforeGoLiveRange('', '2026-10-10')).toBe('');
 });
