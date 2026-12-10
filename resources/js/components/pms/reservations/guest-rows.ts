@@ -86,6 +86,20 @@ export function fullUnitIds(
     );
 }
 
+/**
+ * Whether one more guest fits in any of these units, with the saved guests and the drafts counted. A booker who does not
+ * stay has no unit, so takes no place.
+ */
+export function hasSpace(
+    rows: Row[],
+    drafts: BookingGuest[],
+    units: Unit[],
+): boolean {
+    const full = fullUnitIds(rows, drafts, units, '');
+
+    return units.some((unit) => !full.has(unit.id));
+}
+
 /** Open units with no saved guest and no draft that picks them, for the footer count. */
 export function unitsWithoutGuest(rows: Row[], drafts: BookingGuest[]): number {
     const picked = new Set(
