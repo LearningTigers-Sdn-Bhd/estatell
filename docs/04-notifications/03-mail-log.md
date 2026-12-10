@@ -73,14 +73,15 @@ A mail log keeps recipient addresses for 90 days. Addresses are encrypted at res
 
 MillionSend tells estatell what happened to a message after it accepted it. The endpoint is `POST /webhooks/millionsend`. It uses Standard Webhooks signatures, the Resend and Svix format. To verify: the exact payload fields, until a real delivery is seen. The code reads `type` and `data.email_id`, the bounce reason from `data.bounce.message` and the bounce type from `data.bounce.type` (MillionSend's docs: `Permanent`, `Transient`, `Undetermined`).
 
-| Event              | Row status   | Note                                                   |
-| ------------------ | ------------ | ------------------------------------------------------ |
-| `email.delivered`  | `delivered`  | The recipient's server accepted the message.           |
-| `email.bounced`    | `bounced`    | The reason goes in `error`, the type in `bounce_type`. |
-| `email.complained` | `complained` | The recipient marked it as spam.                       |
-| `email.failed`     | `failed`     | The provider could not send it.                        |
-| `email.suppressed` | `suppressed` | The address is on the suppression list.                |
-| Any other event    | none         | Answered 200 and ignored.                              |
+| Event                                             | Row status   | Note                                                                                                                                            |
+| ------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `email.delivered`                                 | `delivered`  | The recipient's server accepted the message.                                                                                                    |
+| `email.bounced`                                   | `bounced`    | The reason goes in `error`, the type in `bounce_type`.                                                                                          |
+| `email.complained`                                | `complained` | The recipient marked it as spam.                                                                                                                |
+| `email.failed`                                    | `failed`     | The provider could not send it.                                                                                                                 |
+| `email.suppressed`                                | `suppressed` | The address is on the suppression list.                                                                                                         |
+| `deliverability.warning`, `deliverability.paused` | none         | Team-level, no email. Platform admins are told; see [When MillionSend pauses](../38-guest-emails/08-deliverability.md#when-millionsend-pauses). |
+| Any other event                                   | none         | Answered 200 and ignored.                                                                                                                       |
 
 The row is found by `provider_message_id`. `MailStatus::canTransitionTo()` decides the move:
 
@@ -107,9 +108,9 @@ So a repeated event or an event that arrives late changes nothing.
 
 ### Two teams
 
-The Estatell Guests team has its own webhook to the same endpoint, signed with `MILLIONSEND_GUESTS_WEBHOOK_SECRET`. `VerifyMillionSendSignature` accepts a signature from either secret. A secret that is not set is skipped.
+The Estatell Guests team has its own webhook to the same endpoint, signed with `MILLIONSEND_GUESTS_WEBHOOK_SECRET`. `VerifyMillionSendSignature` accepts a signature from either secret. A secret that is not set is skipped. The team whose secret matched is kept on the request (`MailTeam`), so a team-level event knows which team it is about.
 
-### Planned for guest emails
+### Guest emails
 
 - `deliverability.warning` and `deliverability.paused` notify platform admins. See [Deliverability](../38-guest-emails/08-deliverability.md#when-millionsend-pauses).
 - `RecordMailEvent` reads `X-Estatell-Guest-Email-Send` (links the [sent copy](../38-guest-emails/04-sent-emails.md#guest_email_sends)), then queues `FetchEmailInsights` ([content score](../38-guest-emails/08-deliverability.md#the-score)).

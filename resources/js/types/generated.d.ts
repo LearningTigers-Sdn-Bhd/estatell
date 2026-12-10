@@ -4130,6 +4130,12 @@ minutes: number,
 stopUrl: string,
 canCorrectMoney: boolean,
 };
+export type MailTeamPauseData = {
+team: App.Enums.MailTeam,
+label: string,
+effect: string,
+pausedAt: string,
+};
 export type NewPartnerData = {
 partnerName: string,
 codePrefix: string,
@@ -8086,8 +8092,10 @@ export type Locale = 'en' | 'ms';
 export type LockProvider = 'ttlock' | 'elock';
 export type MailActorType = 'system' | 'property' | 'partner' | 'admin' | 'guest' | 'company';
 export type MailBounceType = 'permanent' | 'transient' | 'undetermined';
+export type MailDeliverabilityEvent = 'deliverability.warning' | 'deliverability.paused';
 export type MailGuardrailStatus = 'ok' | 'warning' | 'paused';
 export type MailStatus = 'sent' | 'delivered' | 'bounced' | 'complained' | 'failed' | 'suppressed';
+export type MailTeam = 'app' | 'guests';
 export type ManualFolioReason = 'paper_folio' | 'missed_charge' | 'missed_payment' | 'old_system' | 'fix_mistake' | 'other';
 export type ManualRowType = 'charge' | 'payment' | 'refund';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'other';

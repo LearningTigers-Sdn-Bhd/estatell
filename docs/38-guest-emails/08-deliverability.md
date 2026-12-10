@@ -121,8 +121,11 @@ No auto-pause: every guest email is an event email the guest needs, so pausing w
 
 - Failed sends show on the reservation's Emails tab and in Log › Sent emails with the provider message.
 - Reminders keep running. A send while the team is paused fails the same way and is not retried.
-- The admin clears the banner after MillionSend reinstates the team.
+- Both teams post to the same endpoint. `VerifyMillionSendSignature` keeps the team whose secret matched (`MailTeam`: `app` or `guests`), so a pause of the app team (staff and system mail) is caught too.
+- `RecordMailTeamDeliverability` sends `MailTeamDeliverabilityAlert` (mail and bell) to every active platform admin, with the team, measure, rate, limit, window and a link to MillionSend. The rate and limit show as MillionSend sends them (to verify: fraction or percent).
+- A pause sets `platform_settings.app_mail_paused_at` or `guest_mail_paused_at`, claimed in one update, so a repeated pause tells no one. A warning delivered twice (same `webhook-id`) tells admins once.
+- While a team is paused, every admin page shows a red banner: the team, since when, and what fails. MillionSend sends no event when it reinstates a team, so an admin clicks **Clear** (`DELETE /admin/mail-teams/{team}/pause`, `support.2fa`) after checking MillionSend. `ClearMailTeamPause` logs it.
 
 ## Webhook
 
-The guest team registers its own webhook to the same endpoint, `POST /webhooks/millionsend`. `VerifyMillionSendSignature` accepts either secret. Add `deliverability.warning` and `deliverability.paused` to the events in the [mail log](../04-notifications/03-mail-log.md#delivery-webhooks).
+The guest team registers its own webhook to the same endpoint, `POST /webhooks/millionsend`. `VerifyMillionSendSignature` accepts either secret. Both teams' webhooks include `deliverability.warning` and `deliverability.paused`; see the [mail log](../04-notifications/03-mail-log.md#delivery-webhooks).

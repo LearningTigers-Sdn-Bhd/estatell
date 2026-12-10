@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\ContactEnquiryController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EInvoiceGuideController;
 use App\Http\Controllers\Admin\MailEventController;
+use App\Http\Controllers\Admin\MailTeamPauseController;
 use App\Http\Controllers\Admin\NearbyPlaceController;
 use App\Http\Controllers\Admin\OtaChannelController;
 use App\Http\Controllers\Admin\OwnerSetupLinkController;
@@ -172,5 +173,6 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::post('commissions/vouchers/{voucher}/adjustments', [PayoutVoucherController::class, 'storeAdjustment'])->whereNumber('voucher')->middleware('support.2fa')->name('commissions.vouchers.adjustments.store');
     Route::get('settings/commissions', [PlatformSettingsController::class, 'commissions'])->name('settings.commissions');
     Route::get('settings/emails', [PlatformSettingsController::class, 'emails'])->name('settings.emails');
+    Route::delete('mail-teams/{team}/pause', MailTeamPauseController::class)->middleware('support.2fa')->name('mail-teams.pause.destroy');
     Route::post('settings/commissions/rates', [CommissionRateController::class, 'store'])->middleware('support.2fa')->name('settings.commissions.rates.store');
 });

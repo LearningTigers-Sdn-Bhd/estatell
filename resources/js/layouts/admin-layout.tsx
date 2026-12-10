@@ -1,3 +1,4 @@
+import { AdminMailPauseBanner } from '@/components/admin-mail-pause-banner';
 import { AdminSidebar } from '@/components/admin-sidebar';
 import { AdminTwoFactorBanner } from '@/components/admin-two-factor-banner';
 import { AppContent } from '@/components/app-content';
@@ -32,6 +33,7 @@ export default function AdminLayout({
                     showAppearanceToggle
                 />
                 <AdminTwoFactorBanner />
+                <AdminMailPauseBanner />
                 {children}
             </AppContent>
         </AppShell>

@@ -31,6 +31,7 @@ use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Onboarding\GoLiveRequests;
 use App\Services\Onboarding\OnboardingProgress;
 use App\Services\Platform\Impersonation;
+use App\Services\Platform\MailTeamPauses;
 use App\Services\Staff\StaffProperties;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -93,6 +94,7 @@ class HandleInertiaRequests extends Middleware
                 'property' => null,
                 'impersonation' => null,
                 'supportTwoFactor' => null,
+                'mailPauses' => null,
                 'ownerNavigation' => fn () => app(OwnerNavigation::class)->items($request),
                 'ownerProperty' => fn () => app(OwnerNavigation::class)->property($request),
                 'ownerSwitcher' => fn () => app(OwnerNavigation::class)->switcher($request, $user),
@@ -108,6 +110,7 @@ class HandleInertiaRequests extends Middleware
             'themePackage' => fn () => $this->themePackage($request),
             'businessDate' => fn () => $this->businessDate($request),
             'adminNavigation' => fn () => $request->user()?->is_admin ? app(AdminNavigation::class)->groups() : null,
+            'mailPauses' => fn () => $request->user()?->is_admin ? app(MailTeamPauses::class)->current() : null,
             'portalNavigation' => fn () => $request->user()?->is_company_user ? app(PortalNavigation::class)->items($request) : null,
             'portalCompany' => fn () => $this->portalCompany($request),
             'portalSwitcher' => fn () => $request->user()?->is_company_user ? app(PortalNavigation::class)->switcher($request, $request->user()) : null,

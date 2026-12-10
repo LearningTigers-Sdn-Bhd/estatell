@@ -141,6 +141,7 @@ Guest bulk actions use `POST /p/{code}/guests/bulk/{operation}`: `mark-vip`, `un
 | `GET /admin`                                                        | `admin.dashboard`                                         | `pages/admin/dashboard.tsx`                        |
 | `GET /admin/settings`                                               | `admin.settings.edit`                                     | `pages/admin/settings/edit.tsx`                    |
 | `GET /admin/settings/emails`                                        | `admin.settings.emails`                                   | `pages/admin/settings/edit.tsx` (Guest emails tab) |
+| `DELETE /admin/mail-teams/guests/pause`                             | `admin.mail-teams.pause.destroy`                          | –                                                  |
 | `GET /admin/properties`                                             | `admin.properties.index`                                  | `pages/admin/properties/index.tsx`                 |
 | `POST /admin/properties`                                            | `admin.properties.store`                                  | –                                                  |
 | `GET /admin/properties/ES1142`                                      | `admin.properties.show`                                   | `pages/admin/properties/show.tsx`                  |

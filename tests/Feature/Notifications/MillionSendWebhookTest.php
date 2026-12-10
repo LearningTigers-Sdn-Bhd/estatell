@@ -1,8 +1,14 @@
 <?php
 
 use App\Enums\MailBounceType;
+use App\Enums\MailDeliverabilityEvent;
 use App\Enums\MailStatus;
+use App\Enums\MailTeam;
 use App\Models\MailEvent;
+use App\Models\User;
+use App\Notifications\MailTeamDeliverabilityAlert;
+use App\Services\Platform\PlatformSettings;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 
 const MILLIONSEND_WEBHOOK_KEY = 'a-test-signing-key-of-some-length';
@@ -112,4 +118,50 @@ it('accepts a webhook signed by the guest team', function () {
     postMillionSendWebhook($payload, signature: $signature, timestamp: $timestamp)->assertOk();
 
     expect($event->refresh()->status)->toBe(MailStatus::Delivered);
+});
+
+/**
+ * A team-level deliverability webhook, as MillionSend sends it.
+ *
+ * @return array<string, mixed>
+ */
+function deliverabilityEvent(string $type): array
+{
+    return ['type' => $type, 'created_at' => now()->toIso8601String(), 'data' => [
+        'metric' => 'hard_bounce_rate', 'rate' => 0.052, 'limit' => 0.05, 'window_days' => 7, 'dashboard_url' => 'https://mail.example.test/deliverability',
+    ]];
+}
+
+it('records a guest team pause and tells admins once', function () {
+    Notification::fake();
+    $admin = User::factory()->admin()->create();
+    $guestKey = 'the-guest-team-signing-key';
+    config(['services.millionsend.guests_webhook_secret' => 'whsec_'.base64_encode($guestKey)]);
+    $payload = deliverabilityEvent('deliverability.paused');
+    $timestamp = now()->getTimestamp();
+    $signature = 'v1,'.base64_encode(hash_hmac('sha256', "msg_1.{$timestamp}.".json_encode($payload), $guestKey, true));
+
+    postMillionSendWebhook($payload, signature: $signature, timestamp: $timestamp)->assertOk();
+    postMillionSendWebhook($payload, signature: $signature, timestamp: $timestamp)->assertOk();
+
+    expect(app(PlatformSettings::class)->current())
+        ->guest_mail_paused_at->not->toBeNull()
+        ->app_mail_paused_at->toBeNull();
+    Notification::assertSentToTimes($admin, MailTeamDeliverabilityAlert::class, 1);
+    Notification::assertSentTo($admin, fn (MailTeamDeliverabilityAlert $alert): bool => $alert->team === MailTeam::Guests
+        && $alert->event === MailDeliverabilityEvent::Paused
+        && $alert->metric === 'hard_bounce_rate'
+        && $alert->rate === '0.052');
+});
+
+it('tells admins about an app team warning once per webhook id, with no pause', function () {
+    Notification::fake();
+    $admin = User::factory()->admin()->create();
+
+    postMillionSendWebhook(deliverabilityEvent('deliverability.warning'), id: 'msg_w1')->assertOk();
+    postMillionSendWebhook(deliverabilityEvent('deliverability.warning'), id: 'msg_w1')->assertOk();
+
+    Notification::assertSentToTimes($admin, MailTeamDeliverabilityAlert::class, 1);
+    Notification::assertSentTo($admin, fn (MailTeamDeliverabilityAlert $alert): bool => $alert->team === MailTeam::App && $alert->event === MailDeliverabilityEvent::Warning);
+    expect(app(PlatformSettings::class)->current())->app_mail_paused_at->toBeNull();
 });

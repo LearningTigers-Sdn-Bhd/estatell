@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\MailTeam;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -11,10 +12,14 @@ use Symfony\Component\HttpFoundation\Response;
  * `<id>.<timestamp>.<raw body>`, keyed with the base64 part of the `whsec_` secret. The header holds one or more
  * space-separated `v1,<signature>` values (more than one while the key rotates), and any match passes. A timestamp
  * more than five minutes off is a replay. Two teams post here, the app team and the Estatell Guests team, each with its own
- * secret, and a signature from either passes. With no secret set, every webhook is refused.
+ * secret, and a signature from either passes; the team whose secret matched is kept on the request. With no secret set,
+ * every webhook is refused.
  */
 class VerifyMillionSendSignature
 {
+    /** The request attribute that holds the `MailTeam` whose secret signed the webhook. */
+    public const string TEAM_ATTRIBUTE = 'millionsend_team';
+
     private const int TOLERANCE_SECONDS = 300;
 
     public function handle(Request $request, Closure $next): Response
@@ -29,29 +34,33 @@ class VerifyMillionSendSignature
         $signatures = array_map(fn (string $signature): string => str_starts_with($signature, 'v1,') ? substr($signature, 3) : '', explode(' ', trim((string) $request->header('webhook-signature'))));
         $signed = $id.'.'.$timestamp.'.'.$request->getContent();
 
-        abort_unless(array_any($this->keys(), function (string $key) use ($signed, $signatures): bool {
+        $team = array_find(MailTeam::cases(), function (MailTeam $team) use ($signed, $signatures): bool {
+            $key = $this->key($team);
+
+            if ($key === '') {
+                return false;
+            }
+
             $expected = base64_encode(hash_hmac('sha256', $signed, $key, true));
 
             return array_any($signatures, fn (string $signature): bool => $signature !== '' && hash_equals($expected, $signature));
-        }), 401);
+        });
+
+        abort_if($team === null, 401);
+
+        $request->attributes->set(self::TEAM_ATTRIBUTE, $team);
 
         return $next($request);
     }
 
     /**
-     * The signing keys of both teams, skipping a secret that is not set or not valid base64.
-     *
-     * @return array<int, string>
+     * The team's signing key, or empty when its secret is not set or not valid base64.
      */
-    private function keys(): array
+    private function key(MailTeam $team): string
     {
-        $secrets = [config('services.millionsend.webhook_secret'), config('services.millionsend.guests_webhook_secret')];
+        $secret = (string) config($team->webhookSecretConfig());
+        $key = base64_decode(str_starts_with($secret, 'whsec_') ? substr($secret, 6) : $secret, true);
 
-        return array_values(array_filter(array_map(function (mixed $secret): string {
-            $secret = (string) $secret;
-            $key = base64_decode(str_starts_with($secret, 'whsec_') ? substr($secret, 6) : $secret, true);
-
-            return $key === false ? '' : $key;
-        }, $secrets), fn (string $key): bool => $key !== ''));
+        return $key === false ? '' : $key;
     }
 }

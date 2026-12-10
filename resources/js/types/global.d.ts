@@ -21,6 +21,8 @@ declare module '@inertiajs/core' {
             themePackage: App.Data.Property.ThemePackageData | null;
             businessDate: App.Data.NightAudit.BusinessDateData | null;
             adminNavigation: App.Data.Navigation.NavGroupData[] | null;
+            /** MillionSend teams that are paused; admins only, null for everyone else. */
+            mailPauses: App.Data.Platform.MailTeamPauseData[] | null;
             partnerNavigation: App.Data.Navigation.NavItemData[] | null;
             portalNavigation: App.Data.Navigation.NavItemData[] | null;
             portalCompany: {
