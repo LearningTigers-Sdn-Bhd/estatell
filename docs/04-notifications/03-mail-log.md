@@ -27,8 +27,9 @@ Table `mail_events`. One row per send attempt. A queued job that retries leaves 
 ## How rows are written
 
 - A `MessageSending` listener in `AppServiceProvider` copies the notification class from the mail data into the `X-Estatell-Notification` header. A `MessageSent` listener then calls the `RecordMailEvent` Action for every message, whichever mailer sent it. No notification class changes.
-- `MillionSendTransport` adds two headers to the original message after the call: `X-Estatell-Mail-Status` (`suppressed` when every recipient was suppressed) and `X-Estatell-Provider-Message-Id`. The listener reads them. The headers are not sent to the provider.
+- `MillionSendTransport` adds headers to the original message after the call: `X-Estatell-Mail-Status` (`suppressed` when every recipient was suppressed, `failed` on HTTP 403), `X-Estatell-Mail-Error` (the provider message on HTTP 403) and `X-Estatell-Provider-Message-Id`. The listener reads them. The headers are not sent to the provider.
 - A failed send throws before `MessageSent` fires, so the transport calls `RecordMailEvent` with `failed` and then throws as before. The queued job still retries.
+- HTTP 403 is the exception: a paused or suspended team cannot send on a retry. The transport returns without throwing, and the listener writes the `failed` row with the error.
 
 ## Who triggered the mail
 
@@ -103,9 +104,12 @@ So a repeated event or an event that arrives late changes nothing.
 - 200 for a valid signature, even when the event is ignored or the message id is unknown. MillionSend would retry any other answer. The endpoint may also receive events for mail that other apps on the same team sent.
 - 401 for a bad or missing signature.
 
+### Two teams
+
+The Estatell Guests team has its own webhook to the same endpoint, signed with `MILLIONSEND_GUESTS_WEBHOOK_SECRET`. `VerifyMillionSendSignature` accepts a signature from either secret. A secret that is not set is skipped.
+
 ### Planned for guest emails
 
-- The Estatell Guests team gets its own webhook to the same endpoint, and `VerifyMillionSendSignature` accepts either secret.
 - `deliverability.warning` and `deliverability.paused` notify platform admins and stop automatic rules. See [Deliverability](../38-guest-emails/08-deliverability.md#when-millionsend-pauses).
 - `RecordMailEvent` reads `X-Estatell-Billable` (counts to [`mail_usage`](../38-guest-emails/07-usage-and-billing.md#counting)) and `X-Estatell-Guest-Email-Send` (links the [sent copy](../38-guest-emails/04-sent-emails.md#guest_email_sends)).
 

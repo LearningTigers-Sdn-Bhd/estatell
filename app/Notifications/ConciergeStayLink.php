@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,7 +15,7 @@ use Illuminate\Notifications\Notification;
  */
 class ConciergeStayLink extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, SendsGuestMail;
 
     public function __construct(
         public string $propertyName,
@@ -40,7 +41,7 @@ class ConciergeStayLink extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
+        return $this->guestMailMessage()
             ->markdown('notifications::email', [
                 'mailTitle' => __('Your stay at :property', ['property' => $this->propertyName]),
                 'propertyName' => $this->propertyName,

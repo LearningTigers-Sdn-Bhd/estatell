@@ -25,6 +25,8 @@ class MillionSendTransport extends AbstractTransport
 
     public const string NOTIFICATION_HEADER = 'X-Estatell-Notification';
 
+    public const string ERROR_HEADER = 'X-Estatell-Mail-Error';
+
     public function __construct(protected string $baseUrl, protected string $apiKey)
     {
         parent::__construct();
@@ -66,6 +68,16 @@ class MillionSendTransport extends AbstractTransport
         }
 
         $error = 'MillionSend '.$response->status().': '.str($response->body())->limit(300);
+
+        if ($response->status() === 403) {
+            // Sending paused, team suspended or a restricted key: a retry cannot succeed, so log it as failed and stop.
+            $original->getHeaders()->addTextHeader(self::STATUS_HEADER, MailStatus::Failed->value);
+            $original->getHeaders()->addTextHeader(self::ERROR_HEADER, $error);
+
+            Log::warning('MillionSend refused to send', ['status' => 403, 'name' => $response->json('name')]);
+
+            return;
+        }
 
         app(RecordMailEvent::class)($email, MailStatus::Failed, $original->getHeaders()->get(self::NOTIFICATION_HEADER)?->getBodyAsString(), error: $error);
 

@@ -99,3 +99,16 @@ it('accepts any matching signature while the key rotates', function () {
 
     expect($event->refresh()->status)->toBe(MailStatus::Delivered);
 });
+
+it('accepts a webhook signed by the guest team', function () {
+    $event = MailEvent::factory()->create(['provider_message_id' => 'prov-1']);
+    $guestKey = 'the-guest-team-signing-key';
+    config(['services.millionsend.guests_webhook_secret' => 'whsec_'.base64_encode($guestKey)]);
+    $payload = millionSendEvent('email.delivered');
+    $timestamp = now()->getTimestamp();
+    $signature = 'v1,'.base64_encode(hash_hmac('sha256', "msg_1.{$timestamp}.".json_encode($payload), $guestKey, true));
+
+    postMillionSendWebhook($payload, signature: $signature, timestamp: $timestamp)->assertOk();
+
+    expect($event->refresh()->status)->toBe(MailStatus::Delivered);
+});

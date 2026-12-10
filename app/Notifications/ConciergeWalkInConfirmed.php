@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -15,7 +16,7 @@ use Illuminate\Notifications\Notification;
  */
 class ConciergeWalkInConfirmed extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, SendsGuestMail;
 
     public function __construct(
         public string $propertyName,
@@ -43,7 +44,7 @@ class ConciergeWalkInConfirmed extends Notification implements ShouldQueue
     {
         $dayUse = $this->departureDate === null;
 
-        return (new MailMessage)
+        return $this->guestMailMessage()
             ->markdown('notifications::email', [
                 'mailTitle' => __('Your booking at :property is confirmed', ['property' => $this->propertyName]),
                 'propertyName' => $this->propertyName,

@@ -307,18 +307,21 @@ class AppServiceProvider extends ServiceProvider
                 MailStatus::tryFrom((string) $header(MillionSendTransport::STATUS_HEADER)) ?? MailStatus::Sent,
                 $header(MillionSendTransport::NOTIFICATION_HEADER),
                 $header(MillionSendTransport::PROVIDER_ID_HEADER),
+                error: $header(MillionSendTransport::ERROR_HEADER),
             );
         });
     }
 
     protected function configureMailBranding(): void
     {
-        Mail::extend('millionsend', function (): MillionSendTransport {
+        Mail::extend('millionsend', function (array $config = []): MillionSendTransport {
             $baseUrl = config('services.millionsend.base_url');
-            $apiKey = config('services.millionsend.api_key');
+            $apiKey = array_key_exists('api_key', $config) ? $config['api_key'] : config('services.millionsend.api_key');
 
             if (blank($baseUrl) || blank($apiKey)) {
-                throw new InvalidArgumentException('Set MILLIONSEND_BASE_URL and MILLIONSEND_API_KEY to use the millionsend mailer.');
+                throw new InvalidArgumentException(array_key_exists('api_key', $config)
+                    ? 'Set MILLIONSEND_BASE_URL and MILLIONSEND_GUESTS_API_KEY to use the millionsend_guests mailer.'
+                    : 'Set MILLIONSEND_BASE_URL and MILLIONSEND_API_KEY to use the millionsend mailer.');
             }
 
             return new MillionSendTransport($baseUrl, $apiKey);

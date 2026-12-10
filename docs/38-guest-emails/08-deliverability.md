@@ -29,13 +29,17 @@ Hotels type guest addresses Estatell does not control. Typos bounce, and spam re
 
 ### Guest mailer
 
-A second mailer, `millionsend_guests`, with the same `MillionSendTransport` and its own key. Every guest email uses it: the ones in this module and today's guest notifications (`OnlineBookingConfirmed`, `OnlineBookingCancelled`, `ConciergeStayLink`, `StayCheckedOutThanks`, `EInvoiceForGuest`, `PosDigitalReceipt`). Staff and system mail stay on `millionsend`.
+A second mailer, `millionsend_guests`, with the same `MillionSendTransport` and its own key. Every guest email uses it: the ones in this module and today's guest notifications (`OnlineBookingConfirmed`, `OnlineBookingCancelled`, `LateOnlinePaymentRefunded`, `ConciergeStayLink`, `ConciergeWalkInConfirmed`, `StayCheckedOutThanks`, `EInvoiceForGuest`, `PosDigitalReceipt`). Each starts its message with `guestMailMessage()` from the `App\Concerns\SendsGuestMail` trait, which sets the mailer and the From address. Staff and system mail stay on the default mailer.
 
 | Variable                            | Meaning                               |
 | ----------------------------------- | ------------------------------------- |
 | `MILLIONSEND_GUESTS_API_KEY`        | API key of the Estatell Guests team   |
 | `MILLIONSEND_GUESTS_WEBHOOK_SECRET` | Signing secret of that team's webhook |
 | `GUEST_MAIL_FROM_ADDRESS`           | `bookings@guests.estatell.com`        |
+| `GUEST_MAIL_MAILER`                 | `millionsend_guests` in production    |
+
+- `GUEST_MAIL_MAILER` defaults to `MAIL_MAILER`, so development (`mailbox`) and tests (`array`) need no change.
+- The `millionsend_guests` mailer reads only `MILLIONSEND_GUESTS_API_KEY`. With no key it refuses to build; it never uses the app team's key.
 
 Guest mail is never sent through the app team, not even when the guest team is paused.
 
@@ -84,11 +88,11 @@ MillionSend pauses the whole guest team, so every hotel at once. Estatell pauses
 
 ## When MillionSend pauses
 
-| Signal                                                | Estatell does                                                                         |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Webhook `deliverability.warning`                      | Notify platform admins                                                                |
-| Webhook `deliverability.paused`                       | Notify platform admins, stop automatic rules for every property, show an admin banner |
-| Send answers 403 `sending paused` or `team_suspended` | Mark the send `failed` with that reason. No retry                                     |
+| Signal                                                 | Estatell does                                                                         |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Webhook `deliverability.warning`                       | Notify platform admins                                                                |
+| Webhook `deliverability.paused`                        | Notify platform admins, stop automatic rules for every property, show an admin banner |
+| Send answers 403 (paused, suspended or restricted key) | Mark the send `failed` with the provider message. No retry                            |
 
 - Failed sends show on the Emails tab with **Resend**.
 - Rules start again when an admin clears the admin banner after MillionSend reinstates the team.

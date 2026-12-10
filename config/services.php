@@ -60,6 +60,7 @@ return [
         'base_url' => env('MILLIONSEND_BASE_URL'),
         'api_key' => env('MILLIONSEND_API_KEY'),
         'webhook_secret' => env('MILLIONSEND_WEBHOOK_SECRET'),
+        'guests_webhook_secret' => env('MILLIONSEND_GUESTS_WEBHOOK_SECRET'),
     ],
 
     'resend' => [

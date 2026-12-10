@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,7 +15,7 @@ use Illuminate\Notifications\Notification;
  */
 class OnlineBookingConfirmed extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, SendsGuestMail;
 
     /**
      * @param  list<string>  $rooms
@@ -43,7 +44,7 @@ class OnlineBookingConfirmed extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
+        return $this->guestMailMessage()
             ->markdown('notifications::email', [
                 'mailTitle' => __('Your booking at :property is confirmed', ['property' => $this->propertyName]),
                 'propertyName' => $this->propertyName,

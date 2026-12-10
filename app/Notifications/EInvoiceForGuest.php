@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,7 +15,7 @@ use Illuminate\Notifications\Notification;
  */
 class EInvoiceForGuest extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, SendsGuestMail;
 
     /**
      * @param  list<string>  $paragraphs  The message, already filled in, one paragraph each.
@@ -41,7 +42,7 @@ class EInvoiceForGuest extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $message = (new MailMessage)
+        $message = $this->guestMailMessage()
             ->markdown('notifications::email', [
                 'mailTitle' => $this->subject,
                 'propertyName' => $this->propertyName,

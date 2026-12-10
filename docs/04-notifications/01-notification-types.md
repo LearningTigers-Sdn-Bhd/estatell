@@ -122,8 +122,6 @@ Preview all nine existing email types in the mailbox before signing off the visu
 
 ## Sending mail in production
 
-Guest mail is planned to move to a second mailer, `millionsend_guests`, on its own MillionSend team and `guests.estatell.com`. See [Deliverability](../38-guest-emails/08-deliverability.md#guest-mailer).
-
 Production sends through MillionSend, a Resend-compatible email API. Set `MAIL_MAILER=millionsend`.
 
 | Variable                     | Meaning                                                                                     |
@@ -134,9 +132,12 @@ Production sends through MillionSend, a Resend-compatible email API. Set `MAIL_M
 | `MILLIONSEND_WEBHOOK_SECRET` | Signing secret for delivery webhooks. See the [Mail log](03-mail-log.md#delivery-webhooks). |
 | `MAIL_FROM_ADDRESS`          | An address on a domain verified in MillionSend.                                             |
 
+Guest mail goes through a second mailer, `millionsend_guests`, on its own MillionSend team and `guests.estatell.com`. Its variables are in [Deliverability](../38-guest-emails/08-deliverability.md#guest-mailer).
+
 `App\Services\Notifications\MillionSendTransport` is a mail transport that `AppServiceProvider` registers with `Mail::extend('millionsend')`. It posts each message to `{base_url}/emails` with the key as a bearer token. The body carries `from`, `to`, `cc`, `bcc`, `reply_to`, `subject`, `html`, `text` and base64 `attachments`.
 
 - All recipients suppressed (HTTP 422, `all_recipients_suppressed`): the address bounced or complained before. The transport logs the recipient count and skips the send. It does not fail the queued notification.
+- HTTP 403 (sending paused, team suspended or a restricted key): the transport marks the send `failed` with the provider message and returns. A retry cannot succeed, so the queued notification does not fail.
 - Any other API error throws a `TransportException`. The queued job fails and Horizon retries it.
 - The app log never holds addresses or subjects. Each attempt is recorded in the [Mail log](03-mail-log.md).
 
