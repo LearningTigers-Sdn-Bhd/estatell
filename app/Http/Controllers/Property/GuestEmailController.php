@@ -33,9 +33,9 @@ class GuestEmailController extends Controller
 {
     /**
      * The emails the property sends, grouped by the module that sends them. Each row opens its editor; a reminder row
-     * also has its on/off switch. With no email to edit, the General tab opens instead.
+     * also has its on/off switch. Sending health shows in the rail. With no email to edit, the General tab opens instead.
      */
-    public function index(Property $property, GuestEmailText $text): Response|RedirectResponse
+    public function index(Property $property, GuestEmailText $text, SendingHealth $health): Response|RedirectResponse
     {
         $emails = $text->available($property);
         if ($emails === []) {
@@ -57,6 +57,7 @@ class GuestEmailController extends Controller
                     default => null,
                 },
             ], $emails),
+            'health' => $health->for($property),
         ]);
     }
 

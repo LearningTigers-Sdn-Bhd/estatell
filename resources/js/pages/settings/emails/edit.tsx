@@ -235,7 +235,6 @@ function GuestEmailEditor({
                     icon={Mail}
                     title="Wording"
                     description={email.description}
-                    actions={<GuestEmailWritingTips />}
                 />
                 <div className="flex flex-col gap-5 px-2 pb-2">
                     <Field data-invalid={!!form.errors.subject}>
@@ -391,25 +390,28 @@ export default function GuestEmailEdit({
                         )
                     }
                     actions={
-                        email.customised ? (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger
-                                    render={<Button variant="outline" />}
-                                >
-                                    <MoreHorizontal data-icon="inline-start" />
-                                    More actions
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuItem
-                                        variant="destructive"
-                                        onClick={() => setResetting(true)}
+                        <>
+                            <GuestEmailWritingTips variant="outline" />
+                            {email.customised && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger
+                                        render={<Button variant="outline" />}
                                     >
-                                        <RotateCcw />
-                                        Reset to default
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        ) : undefined
+                                        <MoreHorizontal data-icon="inline-start" />
+                                        More actions
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem
+                                            variant="destructive"
+                                            onClick={() => setResetting(true)}
+                                        >
+                                            <RotateCcw />
+                                            Reset to default
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                        </>
                     }
                 />
                 <div className="flex flex-col lg:min-h-0 lg:flex-1">

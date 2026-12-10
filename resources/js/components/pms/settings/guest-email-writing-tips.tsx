@@ -53,12 +53,16 @@ function Paragraph({
 
 /**
  * Read-only tips for wording guest emails so they stay out of spam. The same text for every property. Opens from the
- * Wording heading of the email editor. See docs/38-guest-emails/02-emails.md#writing-tips.
+ * header of the email editor and from Sending health. See docs/38-guest-emails/02-emails.md#writing-tips.
  */
-export function GuestEmailWritingTips() {
+export function GuestEmailWritingTips({
+    variant = 'ghost',
+}: {
+    variant?: 'ghost' | 'outline';
+}) {
     return (
         <Sheet>
-            <SheetTrigger render={<Button type="button" variant="ghost" />}>
+            <SheetTrigger render={<Button type="button" variant={variant} />}>
                 <Info data-icon="inline-start" />
                 Writing tips
             </SheetTrigger>

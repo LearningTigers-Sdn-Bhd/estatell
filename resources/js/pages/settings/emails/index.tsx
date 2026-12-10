@@ -41,12 +41,18 @@ function byModule(emails: GuestEmail[]): [string, GuestEmail[]][] {
  * Settings › Emails › Emails: every email the property sends to guests, grouped by the module that sends it. Only emails of
  * features the property uses are listed. A row opens the email's editor. A reminder row also has its on/off switch.
  */
-export default function GuestEmailsIndex({ emails }: { emails: GuestEmail[] }) {
+export default function GuestEmailsIndex({
+    emails,
+    health,
+}: {
+    emails: GuestEmail[];
+    health: App.Data.Notifications.SendingHealthData;
+}) {
     return (
         <>
             <Head title="Emails" />
 
-            <GuestEmailsShell activeTab="emails">
+            <GuestEmailsShell activeTab="emails" health={health}>
                 <div className="overflow-auto rounded-xl border">
                     <Table>
                         <TableHeader>

@@ -1,6 +1,7 @@
 import { Mail, Settings2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/pms/page-header';
+import { SendingHealth } from '@/components/pms/settings/sending-health';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { Workspace } from '@/components/pms/workspace';
@@ -45,15 +46,17 @@ export function guestEmailsBreadcrumbs(
 
 /**
  * The header and tab bar of Settings › Emails. Each tab is its own page and URL, in a fixed-height `Workspace` with
- * no aside. Each page sets the layout `variant: 'fixed'`. See docs/38-guest-emails/02-emails.md#settings--emails.
+ * Sending health in the rail on every tab. Each page sets the layout `variant: 'fixed'`. See docs/38-guest-emails/02-emails.md#settings--emails.
  */
 export function GuestEmailsShell({
     activeTab,
     hasEmailsTab = true,
+    health,
     children,
 }: {
     activeTab: GuestEmailsTab;
     hasEmailsTab?: boolean;
+    health: App.Data.Notifications.SendingHealthData;
     children: ReactNode;
 }) {
     return (
@@ -69,7 +72,12 @@ export function GuestEmailsShell({
                 className="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
                 panelClassName="flex flex-col lg:min-h-0 lg:flex-1"
             >
-                <Workspace hideAside>{children}</Workspace>
+                <Workspace
+                    asideLabel="Sending health"
+                    aside={<SendingHealth health={health} />}
+                >
+                    {children}
+                </Workspace>
             </TabLinks>
         </div>
     );

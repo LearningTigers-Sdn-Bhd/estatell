@@ -13,7 +13,9 @@ Settings › Guest experience › Emails gets two link tabs, like Settings › T
 | Tab         | Shows                                                                          |
 | ----------- | ------------------------------------------------------------------------------ |
 | **Emails**  | Today's list of built-in emails, grouped by module, with the reminder switches |
-| **General** | Sender and Sending health. See [Sending](06-sending.md)                        |
+| **General** | Sender. See [Sending](06-sending.md)                                           |
+
+Both tabs show **Sending health** in the default 20rem right rail, like the Status rail of Settings › E-invoicing. See [Sending health](06-sending.md#sending-health).
 
 ```
 Settings / Guest experience / Emails
@@ -41,11 +43,12 @@ Settings / Guest experience / Emails
 
 ## Editor
 
-The existing editor (a fixed-height `Workspace`, the preview in the right rail). The Wording `PanelHeading` gets a **Writing tips** ghost button in its `actions` slot.
+The existing editor (a fixed-height `Workspace`, the preview in the right rail). The page header gets a **Writing tips** outline button in its `actions`, before **More actions**.
 
 ```
-┌─ Payment reminder ─────────────────────────────────┬─ Preview ──────────────┐
-│ ┌──┐ Wording                     [ⓘ Writing tips]  │ ┌──┐ Preview           │
+ ‹  Payment reminder  Edited          [ⓘ Writing tips] [⋯ More actions]
+┌────────────────────────────────────────────────────┬─ Preview ──────────────┐
+│ ┌──┐ Wording                                       │ ┌──┐ Preview           │
 │ │✉ │ Sent 14 days before arrival when a balance    │ │👁│ What the guest gets│
 │ └──┘ is due.                                       │ └──┘                   │
 │                                                    │  ┌──────────────────┐  │
@@ -111,7 +114,7 @@ The list of shorteners lives in `GuestEmailText`. The rules run in `GuestEmailRe
 
 ## Writing tips
 
-A read-only right Sheet, with only **Close**. It opens from the Wording header in the editor and, from step 9, from the Sending health header on the General tab. The text is the same for every property and lives in the page.
+A read-only right Sheet, with only **Close**. It opens from the editor's page header and from the foot of the Sending health rail. The text is the same for every property and lives in the page.
 
 ```
 ┌─ Writing tips ──────────────────────────────────────────────── ✕ ┐
@@ -142,7 +145,7 @@ A read-only right Sheet, with only **Close**. It opens from the Wording header i
 │ Bounces                                                          │
 │ An email bounces when the address is wrong. Check guest emails   │
 │ when you add a booking; Estatell suggests fixes for typos like   │
-│ gmial.com. See Emails › General › Sending health.                │
+│ gmial.com. See the Sending health rail.                     │
 │                                                                  │
 │                                                         [Close]  │
 └──────────────────────────────────────────────────────────────────┘

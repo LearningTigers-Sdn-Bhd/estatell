@@ -7,7 +7,6 @@ import {
     GuestEmailsShell,
     guestEmailsBreadcrumbs,
 } from '@/components/pms/settings/guest-emails-tabs';
-import { SendingHealth } from '@/components/pms/settings/sending-health';
 import { SettingsSection } from '@/components/pms/settings-section';
 import {
     Field,
@@ -78,7 +77,7 @@ function ReplyToField({
 }
 
 /**
- * Settings › Emails › General: who guest emails come from and where replies go, and how they did over the last 7 days.
+ * Settings › Emails › General: who guest emails come from and where replies go, with Sending health in the rail.
  * The From address is set by Estatell from the booking website's slug. See docs/38-guest-emails/06-sending.md.
  */
 export default function GuestEmailsGeneral({
@@ -89,7 +88,11 @@ export default function GuestEmailsGeneral({
     return (
         <>
             <Head title="Emails" />
-            <GuestEmailsShell activeTab="general" hasEmailsTab={hasEmailsTab}>
+            <GuestEmailsShell
+                activeTab="general"
+                hasEmailsTab={hasEmailsTab}
+                health={health}
+            >
                 <SettingsSection
                     guardUnsavedChanges
                     saveBar
@@ -100,7 +103,7 @@ export default function GuestEmailsGeneral({
                     headerClassName="ps-2 pt-2"
                     submitLabel="Save"
                     submitIcon={Save}
-                    contentClassName="grid gap-5 md:max-w-xl"
+                    contentClassName="grid gap-5 md:grid-cols-2"
                 >
                     {(errors) => (
                         <>
@@ -122,22 +125,27 @@ export default function GuestEmailsGeneral({
                                 </FieldDescription>
                                 <FieldError>{errors.sender_name}</FieldError>
                             </Field>
-                            <ReplyToField
-                                sender={sender}
-                                error={errors.reply_to}
-                            />
                             <Field>
-                                <FieldLabel>Sends from</FieldLabel>
-                                <p className="text-sm">{sender.sendsFrom}</p>
+                                <FieldLabel htmlFor="sends_from">
+                                    Sends from
+                                </FieldLabel>
+                                <Input
+                                    id="sends_from"
+                                    value={sender.sendsFrom}
+                                    readOnly
+                                />
                                 <FieldDescription>
                                     Set by Estatell from your booking website
                                     address.
                                 </FieldDescription>
                             </Field>
+                            <ReplyToField
+                                sender={sender}
+                                error={errors.reply_to}
+                            />
                         </>
                     )}
                 </SettingsSection>
-                <SendingHealth health={health} />
             </GuestEmailsShell>
         </>
     );

@@ -34,7 +34,8 @@ it('lists the emails the property sends, grouped by module', function () {
             ->where('emails.0.customised', false)
             ->where('emails.1.value', 'e_invoice')
             ->where('emails.1.module', 'E-invoicing')
-            ->where('emails.1.customised', true));
+            ->where('emails.1.customised', true)
+            ->where('health.sent', 0));
 });
 
 it('shows the default e-invoice email with a preview rendered from the mail template', function () {

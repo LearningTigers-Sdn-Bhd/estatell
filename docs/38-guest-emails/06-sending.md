@@ -17,25 +17,36 @@ Settings / Guest experience / Emails / General
 │ ┌──┐ Sender                                                  │
 │ │@ │ Who guest emails come from and where replies go.        │
 │ └──┘                                                         │
-│ Sender name  [Sand Bay Resort                           ]    │
-│ Reply-to     [frontdesk@sandbay.com                     ]    │
-│              Guests' replies go here.                        │
-│ Sends from   sandbay@guests.estatell.com                     │
-├──────────────────────────────────────────────────────────────┤
-│ ┌──┐ Sending health · last 7 days       [ⓘ Writing tips]     │
-│ │♥ │ Bounces, spam reports and content score of your emails. │
-│ └──┘                                                         │
-│ Content score 9.6/10 Excellent   Sent 498                    │
-│ Bounced 12 (2.4%) ⚠              Complaints 0                │
-│ ⚠ 3 Payment reminder emails looked like promotions.          │
-│   Check its wording.                                         │
-│ Most bounces: gmial.com (4), hotmal.com (3)                  │
+│ Sender name              Sends from (read-only)              │
+│ [Sand Bay Resort      ]  [sandbay@guests.estatell.com ]      │
+│ Reply-to                                                     │
+│ [frontdesk@sandbay.com]                                      │
+│ Guests' replies go here.                                     │
 ├──────────────────────────────────────────────────────────────┤
 │                                    [Discard]  [Save changes] │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-The Save bar and unsaved-changes guard cover Sender only. Sending health is read-only.
+The Save bar and unsaved-changes guard cover Sender only. Sending health is read-only and sits in the right rail of both tabs:
+
+```
+┌─ Sending health ─────────────────┐
+│ ┌──┐ Sending health              │
+│ │♥ │ Your guest emails over the  │
+│ └──┘ last 7 days.                │
+│ Content score  9.6/10 Excellent  │
+│ Sent                        498  │
+│ Bounced            ⚠ 12 (2.4%)   │
+│ Complaints                    0  │
+│ Bounced: addresses that do not   │
+│ exist. Complaints: guests who    │
+│ marked an email as spam.         │
+│ ⚠ 3 Payment reminder emails      │
+│   looked like promotions.        │
+│ Most bounces: gmial.com (4), …   │
+│ [ⓘ Writing tips]                 │
+└──────────────────────────────────┘
+```
 
 ## Sender
 
@@ -89,10 +100,10 @@ The property's last 7 days, worked out on page load:
 | Promotions    | Sends with `marketing` true, grouped by email                                                                                                            |
 | Most bounces  | The 3 recipient domains with the most bounces                                                                                                            |
 
-A figure past the [warning lines](08-deliverability.md#owner-warning) shows ⚠. With fewer than 20 sends, the content score shows "Not enough emails yet". The band uses MillionSend's cut-offs: 9.0 and up Excellent, 7.0–8.9 Good, 5.0–6.9 Needs attention, below 5.0 At risk. See [Deliverability](08-deliverability.md).
+A figure past the [warning lines](08-deliverability.md#owner-warning) shows ⚠. With fewer than 20 sends, the content score shows – and the rail says how many emails it needs. The band uses MillionSend's cut-offs: 9.0 and up Excellent, 7.0–8.9 Good, 5.0–6.9 Needs attention, below 5.0 At risk. See [Deliverability](08-deliverability.md).
 
 - Everything is counted through `guest_email_sends`, so staff and app mail never count. Only sends with status `sent` count.
-- `SendingHealth` works the figures out and holds the warning lines; the owner warning uses it too. The page shows four stat cards (Content score, Sent, Bounced, Complaints), a notice for emails that looked like promotions, and the bounce domains.
+- `SendingHealth` works the figures out and holds the warning lines; the owner warning uses it too. Both tabs of Settings › Emails show it in the right rail: a list of four figures (Content score, Sent, Bounced, Complaints), a notice for emails that looked like promotions, the bounce domains and Writing tips.
 - `recipient` is encrypted, so the bounce domains are grouped in PHP, not SQL.
 
 ## Audit
