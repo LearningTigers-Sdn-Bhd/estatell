@@ -17,6 +17,7 @@ use App\Models\Property;
 use App\Services\Notifications\GuestEmailPreview;
 use App\Services\Notifications\GuestEmailSender;
 use App\Services\Notifications\GuestEmailText;
+use App\Services\Notifications\SendingHealth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,15 +61,16 @@ class GuestEmailController extends Controller
     }
 
     /**
-     * The General tab: who guest emails come from and where replies go.
+     * The General tab: who guest emails come from and where replies go, and how the emails did over the last 7 days.
      */
-    public function general(Property $property, GuestEmailText $text, GuestEmailSender $sender): Response
+    public function general(Property $property, GuestEmailText $text, GuestEmailSender $sender, SendingHealth $health): Response
     {
         $property->load('emailSetting');
 
         return Inertia::render('settings/emails/general', [
             'sender' => GuestEmailSenderSettingsData::forProperty($property, $sender->for($property)),
             'hasEmailsTab' => $text->available($property) !== [],
+            'health' => $health->for($property),
         ]);
     }
 

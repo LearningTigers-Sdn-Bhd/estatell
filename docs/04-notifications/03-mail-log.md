@@ -8,19 +8,20 @@ Answer "did that email go out?" from inside the app. Every message that the mail
 
 Table `mail_events`. One row per send attempt. A queued job that retries leaves one row for each try.
 
-| Column                | Meaning                                                                                           |
-| --------------------- | ------------------------------------------------------------------------------------------------- |
-| `property_id`         | The property the mail was triggered from, otherwise the recipient's property if they are staff.   |
-| `actor_type`          | `MailActorType`: `system`, `property`, `partner`, `admin`, `guest`, `company`. Empty on old rows. |
-| `actor_user_id`       | The user who triggered the mail. Empty for system and guest mail.                                 |
-| `notification_type`   | The notification class, for example `GoLiveApproved`. Empty for mail that is not a notification.  |
-| `recipient`           | The first `to` address. Encrypted (CipherSweet) with an exact-match blind index.                  |
-| `recipient_count`     | How many `to` addresses the message had.                                                          |
-| `subject`             | Plain text. The body is never stored.                                                             |
-| `status`              | `MailStatus`: `sent`, `delivered`, `bounced`, `complained`, `failed`, `suppressed`.               |
-| `provider_message_id` | The id the mail provider returned. Empty when the send failed. Webhooks use it later.             |
-| `error`               | The provider message when the send failed.                                                        |
-| `sent_at`             | When the attempt happened.                                                                        |
+| Column                | Meaning                                                                                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `property_id`         | The property the mail was triggered from, otherwise the recipient's property if they are staff.                                                                                                   |
+| `actor_type`          | `MailActorType`: `system`, `property`, `partner`, `admin`, `guest`, `company`. Empty on old rows.                                                                                                 |
+| `actor_user_id`       | The user who triggered the mail. Empty for system and guest mail.                                                                                                                                 |
+| `notification_type`   | The notification class, for example `GoLiveApproved`. Empty for mail that is not a notification.                                                                                                  |
+| `recipient`           | The first `to` address. Encrypted (CipherSweet) with an exact-match blind index.                                                                                                                  |
+| `recipient_count`     | How many `to` addresses the message had.                                                                                                                                                          |
+| `subject`             | Plain text. The body is never stored.                                                                                                                                                             |
+| `status`              | `MailStatus`: `sent`, `delivered`, `bounced`, `complained`, `failed`, `suppressed`.                                                                                                               |
+| `bounce_type`         | `MailBounceType`, only for a bounce: `permanent` (a hard bounce, and MillionSend suppresses the address), `transient` or `undetermined` (SES gave up after retrying, for example a full mailbox). |
+| `provider_message_id` | The id the mail provider returned. Empty when the send failed. Webhooks use it later.                                                                                                             |
+| `error`               | The provider message when the send failed.                                                                                                                                                        |
+| `sent_at`             | When the attempt happened.                                                                                                                                                                        |
 
 `sent` means the provider accepted the message. It does not mean the guest received it. The delivery webhooks move it on (see below).
 
@@ -70,16 +71,16 @@ A mail log keeps recipient addresses for 90 days. Addresses are encrypted at res
 
 ## Delivery webhooks
 
-MillionSend tells estatell what happened to a message after it accepted it. The endpoint is `POST /webhooks/millionsend`. It uses Standard Webhooks signatures, the Resend and Svix format. To verify: the exact payload fields, until a real delivery is seen. The code reads `type` and `data.email_id`, and the bounce reason from `data.bounce.message`.
+MillionSend tells estatell what happened to a message after it accepted it. The endpoint is `POST /webhooks/millionsend`. It uses Standard Webhooks signatures, the Resend and Svix format. To verify: the exact payload fields, until a real delivery is seen. The code reads `type` and `data.email_id`, the bounce reason from `data.bounce.message` and the bounce type from `data.bounce.type` (MillionSend's docs: `Permanent`, `Transient`, `Undetermined`).
 
-| Event              | Row status   | Note                                         |
-| ------------------ | ------------ | -------------------------------------------- |
-| `email.delivered`  | `delivered`  | The recipient's server accepted the message. |
-| `email.bounced`    | `bounced`    | The reason goes in `error`.                  |
-| `email.complained` | `complained` | The recipient marked it as spam.             |
-| `email.failed`     | `failed`     | The provider could not send it.              |
-| `email.suppressed` | `suppressed` | The address is on the suppression list.      |
-| Any other event    | none         | Answered 200 and ignored.                    |
+| Event              | Row status   | Note                                                   |
+| ------------------ | ------------ | ------------------------------------------------------ |
+| `email.delivered`  | `delivered`  | The recipient's server accepted the message.           |
+| `email.bounced`    | `bounced`    | The reason goes in `error`, the type in `bounce_type`. |
+| `email.complained` | `complained` | The recipient marked it as spam.                       |
+| `email.failed`     | `failed`     | The provider could not send it.                        |
+| `email.suppressed` | `suppressed` | The address is on the suppression list.                |
+| Any other event    | none         | Answered 200 and ignored.                              |
 
 The row is found by `provider_message_id`. `MailStatus::canTransitionTo()` decides the move:
 

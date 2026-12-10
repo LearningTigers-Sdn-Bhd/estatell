@@ -7,6 +7,7 @@ import {
     GuestEmailsShell,
     guestEmailsBreadcrumbs,
 } from '@/components/pms/settings/guest-emails-tabs';
+import { SendingHealth } from '@/components/pms/settings/sending-health';
 import { SettingsSection } from '@/components/pms/settings-section';
 import {
     Field,
@@ -20,6 +21,7 @@ import { update } from '@/routes/settings/emails/general';
 type Props = {
     sender: App.Data.Notifications.GuestEmailSenderSettingsData;
     hasEmailsTab: boolean;
+    health: App.Data.Notifications.SendingHealthData;
 };
 
 /**
@@ -76,10 +78,14 @@ function ReplyToField({
 }
 
 /**
- * Settings › Emails › General: who guest emails come from and where replies go. The From address is set by
- * Estatell from the booking website's slug. See docs/38-guest-emails/06-sending.md.
+ * Settings › Emails › General: who guest emails come from and where replies go, and how they did over the last 7 days.
+ * The From address is set by Estatell from the booking website's slug. See docs/38-guest-emails/06-sending.md.
  */
-export default function GuestEmailsGeneral({ sender, hasEmailsTab }: Props) {
+export default function GuestEmailsGeneral({
+    sender,
+    hasEmailsTab,
+    health,
+}: Props) {
     return (
         <>
             <Head title="Emails" />
@@ -131,6 +137,7 @@ export default function GuestEmailsGeneral({ sender, hasEmailsTab }: Props) {
                         </>
                     )}
                 </SettingsSection>
+                <SendingHealth health={health} />
             </GuestEmailsShell>
         </>
     );

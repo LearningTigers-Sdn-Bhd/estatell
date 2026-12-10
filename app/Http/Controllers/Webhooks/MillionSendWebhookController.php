@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Webhooks;
 
 use App\Actions\Notifications\ApplyMailDeliveryEvent;
+use App\Enums\MailBounceType;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ class MillionSendWebhookController extends Controller
         $reason = $request->input('data.bounce.message');
 
         if (is_string($type) && is_string($emailId)) {
-            $applyMailDeliveryEvent($type, $emailId, is_string($reason) ? $reason : null);
+            $applyMailDeliveryEvent($type, $emailId, is_string($reason) ? $reason : null, MailBounceType::fromProvider($request->input('data.bounce.type')));
         }
 
         return response()->json(['ok' => true]);

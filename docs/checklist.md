@@ -154,7 +154,7 @@ Planned on 2026-12-09 for NLT Tanini (Bookinglayer-style templates, cut-off remi
 - [x] `feat(emails): let properties edit built-in guest emails` — default text for Booking confirmation, Thank you and Concierge stay link, shared placeholders, the link guard, Writing tips. Docs: [Emails](38-guest-emails/02-emails.md).
 - [x] `feat(emails): send payment and pre-arrival reminders` — their `GuestEmail` cases and default text, fixed timing, on by default, `guest-emails:send-reminders`. No pay online button (none exists); Manage booking button only for booking website bookings. Docs: [Reminders](38-guest-emails/05-automatic-emails.md#reminders).
 - [x] `feat(emails): fetch the content score of each guest email` — `FetchEmailInsights`, `content_score` and `marketing` on each send. Docs: [The score](38-guest-emails/08-deliverability.md#the-score).
-- [ ] `feat(emails): show sending health on the General tab` — `SendingHealth`, the Sending health panel. Docs: [Sending health](38-guest-emails/06-sending.md#sending-health).
+- [x] `feat(emails): show sending health on the General tab` — `SendingHealth`, the Sending health panel, `mail_events.bounce_type` so only hard bounces count. Docs: [Sending health](38-guest-emails/06-sending.md#sending-health).
 - [ ] `feat(emails): warn the owner when guest emails need a look` — `guest-emails:check-health`, `EmailHealthWarning`. No auto-pause. Docs: [Owner warning](38-guest-emails/08-deliverability.md#owner-warning).
 - [ ] `feat(admin): guest email health and counts per property` — Bounce % and Content columns, the team card, admin property Emails tab. Docs: [Email counts](38-guest-emails/07-email-counts.md).
 

@@ -35,7 +35,7 @@ Settings / Guest experience / Emails / General
 └──────────────────────────────────────────────────────────────┘
 ```
 
-The Save bar and unsaved-changes guard cover Sender only. Sending health is read-only and comes with step 9.
+The Save bar and unsaved-changes guard cover Sender only. Sending health is read-only.
 
 ## Sender
 
@@ -80,16 +80,20 @@ Reply-To: frontdesk@sandbay.com
 
 The property's last 7 days, worked out on page load:
 
-| Figure        | From                                                                  |
-| ------------- | --------------------------------------------------------------------- |
-| Content score | The average `content_score` of its `guest_email_sends`, with its band |
-| Sent          | Its `guest_email_sends` with status `sent`                            |
-| Bounced       | Hard bounces in `mail_events`, as a count and a share of Sent         |
-| Complaints    | Complaints in `mail_events`                                           |
-| Promotions    | Sends with `marketing` true, grouped by email                         |
-| Most bounces  | The 3 recipient domains with the most bounces                         |
+| Figure        | From                                                                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Content score | The average `content_score` of its `guest_email_sends`, with its band                                                                                    |
+| Sent          | Its `guest_email_sends` with status `sent`                                                                                                               |
+| Bounced       | Sends whose `mail_events` row is `bounced` with `bounce_type` `permanent` (a hard bounce), as a count and a share of Sent. A full mailbox is not counted |
+| Complaints    | Sends whose `mail_events` row is `complained`                                                                                                            |
+| Promotions    | Sends with `marketing` true, grouped by email                                                                                                            |
+| Most bounces  | The 3 recipient domains with the most bounces                                                                                                            |
 
-A figure past the [warning lines](08-deliverability.md#owner-warning) shows ⚠. With fewer than 20 sends, the content score shows "Not enough emails yet". See [Deliverability](08-deliverability.md).
+A figure past the [warning lines](08-deliverability.md#owner-warning) shows ⚠. With fewer than 20 sends, the content score shows "Not enough emails yet". The band uses MillionSend's cut-offs: 9.0 and up Excellent, 7.0–8.9 Good, 5.0–6.9 Needs attention, below 5.0 At risk. See [Deliverability](08-deliverability.md).
+
+- Everything is counted through `guest_email_sends`, so staff and app mail never count. Only sends with status `sent` count.
+- `SendingHealth` works the figures out and holds the warning lines; the owner warning uses it too. The page shows four stat cards (Content score, Sent, Bounced, Complaints), a notice for emails that looked like promotions, and the bounce domains.
+- `recipient` is encrypted, so the bounce domains are grouped in PHP, not SQL.
 
 ## Audit
 

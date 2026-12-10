@@ -21,6 +21,7 @@ use App\Enums\ChargeStatus;
 use App\Enums\CommissionRateStatus;
 use App\Enums\CompanyStatus;
 use App\Enums\ContactEnquiryStatus;
+use App\Enums\ContentScoreBand;
 use App\Enums\EventStatus;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\FolioRowTag;
@@ -61,6 +62,11 @@ class BadgeData extends Data
         public string $label,
         public Tone $tone,
     ) {}
+
+    public static function fromContentScoreBand(ContentScoreBand $band): self
+    {
+        return new self($band->value, $band->label(), $band->tone());
+    }
 
     public static function fromTransportMode(TransportMode $mode): self
     {

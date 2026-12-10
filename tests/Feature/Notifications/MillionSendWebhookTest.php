@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\MailBounceType;
 use App\Enums\MailStatus;
 use App\Models\MailEvent;
 use Illuminate\Testing\TestResponse;
@@ -40,12 +41,12 @@ it('moves a sent row to delivered with a valid signature', function () {
     expect($event->refresh()->status)->toBe(MailStatus::Delivered);
 });
 
-it('records a bounce with its reason', function () {
+it('records a bounce with its reason and type', function () {
     $event = MailEvent::factory()->create(['provider_message_id' => 'prov-1']);
 
-    postMillionSendWebhook(['type' => 'email.bounced', 'data' => ['email_id' => 'prov-1', 'bounce' => ['message' => 'Mailbox full']]])->assertOk();
+    postMillionSendWebhook(['type' => 'email.bounced', 'data' => ['email_id' => 'prov-1', 'bounce' => ['message' => 'Mailbox full', 'type' => 'Transient']]])->assertOk();
 
-    expect($event->refresh())->status->toBe(MailStatus::Bounced)->error->toBe('Mailbox full');
+    expect($event->refresh())->status->toBe(MailStatus::Bounced)->error->toBe('Mailbox full')->bounce_type->toBe(MailBounceType::Transient);
 });
 
 it('lets a delivered row become bounced or complained later', function (string $type, MailStatus $status) {

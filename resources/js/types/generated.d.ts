@@ -3196,6 +3196,28 @@ description: string,
 icon: string,
 channels: App.Data.Notifications.NotificationChannelPreferenceData[],
 };
+export type SendingHealthData = {
+days: number,
+sent: number,
+contentScore: string | null,
+contentBand: App.Data.Shared.BadgeData | null,
+contentWarning: boolean,
+minSendsForScore: number,
+bounced: number,
+bouncedPercent: string,
+bouncedWarning: boolean,
+complaints: number,
+complaintsWarning: boolean,
+promotions: {
+email: string,
+label: string,
+count: number,
+}[],
+bounceDomains: {
+domain: string,
+count: number,
+}[],
+};
 }
 namespace Onboarding {
 export type GoLiveCheckData = {
@@ -7964,6 +7986,7 @@ export type ConfirmationLetterBlock = 'recipient' | 'stay_dates' | 'check_in_out
 export type ConfirmationLetterSection = 'recipient' | 'booking' | 'footer';
 export type ConfirmationLetterTitle = 'confirmation_letter' | 'booking_confirmation' | 'reservation_confirmation';
 export type ContactEnquiryStatus = 'new' | 'contacted' | 'closed';
+export type ContentScoreBand = 'excellent' | 'good' | 'needs_attention' | 'at_risk';
 export type CostAllocation = 'equally' | 'by_nights';
 export type CostRecurrence = 'once' | 'monthly';
 export type CostScope = 'all_units' | 'chosen_units';
@@ -8027,6 +8050,7 @@ export type KioskStatus = 'awaiting_pairing' | 'paired' | 'code_expired' | 'revo
 export type Locale = 'en' | 'ms';
 export type LockProvider = 'ttlock' | 'elock';
 export type MailActorType = 'system' | 'property' | 'partner' | 'admin' | 'guest' | 'company';
+export type MailBounceType = 'permanent' | 'transient' | 'undetermined';
 export type MailStatus = 'sent' | 'delivered' | 'bounced' | 'complained' | 'failed' | 'suppressed';
 export type ManualFolioReason = 'paper_folio' | 'missed_charge' | 'missed_payment' | 'old_system' | 'fix_mistake' | 'other';
 export type ManualRowType = 'charge' | 'payment' | 'refund';

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Notifications;
 
+use App\Enums\MailBounceType;
 use App\Enums\MailStatus;
 use App\Models\MailEvent;
 
@@ -22,9 +23,10 @@ class ApplyMailDeliveryEvent
 
     /**
      * Apply a delivery webhook event to the mail log row with this provider message id. Returns true when the row
-     * changed. An unknown type, an unknown message id, a repeated event and a late event all change nothing.
+     * changed. An unknown type, an unknown message id, a repeated event and a late event all change nothing. A bounce
+     * keeps its type, so a hard bounce can be told from a full mailbox.
      */
-    public function __invoke(string $type, string $providerMessageId, ?string $reason = null): bool
+    public function __invoke(string $type, string $providerMessageId, ?string $reason = null, ?MailBounceType $bounceType = null): bool
     {
         $status = self::STATUS_BY_TYPE[$type] ?? null;
 
@@ -38,7 +40,11 @@ class ApplyMailDeliveryEvent
             return false;
         }
 
-        $event->update(['status' => $status, 'error' => $reason ?? $event->error]);
+        $event->update([
+            'status' => $status,
+            'error' => $reason ?? $event->error,
+            'bounce_type' => $status === MailStatus::Bounced ? $bounceType : $event->bounce_type,
+        ]);
 
         return true;
     }
