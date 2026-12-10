@@ -52,7 +52,7 @@ function reminderSetup(): array
  *
  * @param  array<string, mixed>  $attributes
  */
-function reminderBooking(Property $property, string $arrival, string $amount = '100.00', array $attributes = [], ?Reservation $reservation = null): Reservation
+function guestReminderBooking(Property $property, string $arrival, string $amount = '100.00', array $attributes = [], ?Reservation $reservation = null): Reservation
 {
     $reservation ??= Reservation::factory()->create(['property_id' => $property->id, ...$attributes]);
     $reservation->forceFill(['created_at' => '2026-09-01 00:00:00'])->save();
@@ -75,7 +75,7 @@ beforeEach(fn () => Notification::fake());
 
 it('sends Pre-arrival information two days before arrival, once, with the Manage booking button of a website booking', function () {
     [, $property] = reminderSetup();
-    $reservation = reminderBooking($property, '2026-10-16');
+    $reservation = guestReminderBooking($property, '2026-10-16');
     BookingHold::factory()->create(['property_id' => $property->id, 'reservation_id' => $reservation->id]);
 
     expect(sendReminders())->toBe(1)
@@ -99,7 +99,7 @@ it('sends Pre-arrival information two days before arrival, once, with the Manage
 
 it('leaves out the Manage booking button for a booking staff made', function () {
     [, $property] = reminderSetup();
-    reminderBooking($property, '2026-10-16');
+    guestReminderBooking($property, '2026-10-16');
 
     sendReminders();
 
@@ -108,7 +108,7 @@ it('leaves out the Manage booking button for a booking staff made', function () 
 
 it('sends the Payment reminder 14 days before arrival with the balance due', function () {
     [, $property] = reminderSetup();
-    reminderBooking($property, '2026-10-28');
+    guestReminderBooking($property, '2026-10-28');
 
     expect(sendReminders())->toBe(1);
 
@@ -119,7 +119,7 @@ it('sends the Payment reminder 14 days before arrival with the balance due', fun
 
 it('skips the Payment reminder when nothing is due', function () {
     [, $property] = reminderSetup();
-    reminderBooking($property, '2026-10-28', '0.00');
+    guestReminderBooking($property, '2026-10-28', '0.00');
 
     expect(sendReminders())->toBe(0)
         ->and(GuestEmailReminderRun::query()->sole())
@@ -130,8 +130,8 @@ it('skips the Payment reminder when nothing is due', function () {
 
 it('sends no Payment reminder for an OTA booking or one a company pays', function () {
     [, $property] = reminderSetup();
-    reminderBooking($property, '2026-10-28', reservation: Reservation::factory()->ota()->create(['property_id' => $property->id]));
-    reminderBooking($property, '2026-10-28', reservation: Reservation::factory()->company()->create(['property_id' => $property->id]));
+    guestReminderBooking($property, '2026-10-28', reservation: Reservation::factory()->ota()->create(['property_id' => $property->id]));
+    guestReminderBooking($property, '2026-10-28', reservation: Reservation::factory()->company()->create(['property_id' => $property->id]));
 
     expect(sendReminders())->toBe(0)
         ->and(GuestEmailReminderRun::query()->count())->toBe(0);
@@ -139,8 +139,8 @@ it('sends no Payment reminder for an OTA booking or one a company pays', functio
 
 it('reports an error before the send, carries on with the next booking and tries it again on the next run', function () {
     [, $property] = reminderSetup();
-    $broken = reminderBooking($property, '2026-10-16');
-    $other = reminderBooking($property, '2026-10-16');
+    $broken = guestReminderBooking($property, '2026-10-16');
+    $other = guestReminderBooking($property, '2026-10-16');
     Exceptions::fake();
     // Only the broken booking has a website hold, so only it reads the Manage booking link.
     BookingHold::factory()->create(['property_id' => $property->id, 'reservation_id' => $broken->id]);
@@ -158,7 +158,7 @@ it('reports an error before the send, carries on with the next booking and tries
 
 it('does not try a reminder again once its send has started', function () {
     [, $property] = reminderSetup();
-    reminderBooking($property, '2026-10-16');
+    guestReminderBooking($property, '2026-10-16');
     Exceptions::fake();
     $this->mock(SendGuestEmail::class)->shouldReceive('__invoke')->andThrow(new RuntimeException('Queue down'));
 
@@ -170,7 +170,7 @@ it('does not try a reminder again once its send has started', function () {
 
 it('records a turned-off reminder, so turning it back on does not send for a target already past', function () {
     [, $property] = reminderSetup();
-    reminderBooking($property, '2026-10-16');
+    guestReminderBooking($property, '2026-10-16');
     PropertyEmailSetting::factory()->for($property)->create(['pre_arrival_enabled' => false]);
 
     sendReminders();
@@ -183,8 +183,8 @@ it('records a turned-off reminder, so turning it back on does not send for a tar
 
 it('skips a reminder missed by more than a day and one with no booker email', function () {
     [, $property] = reminderSetup();
-    reminderBooking($property, '2026-10-16');
-    $noEmail = reminderBooking($property, '2026-10-17');
+    guestReminderBooking($property, '2026-10-16');
+    $noEmail = guestReminderBooking($property, '2026-10-17');
     $noEmail->booker->forceFill(['email' => null])->save();
 
     // 10:30 on 15 Oct: the 16 Oct target (14 Oct 10:00) is 24.5 hours old; the 17 Oct target is due.
@@ -197,8 +197,8 @@ it('skips a reminder missed by more than a day and one with no booker email', fu
 
 it('waits for the send window and sends nothing for a booking made after the target', function () {
     [, $property] = reminderSetup();
-    reminderBooking($property, '2026-10-16');
-    $late = reminderBooking($property, '2026-10-16');
+    guestReminderBooking($property, '2026-10-16');
+    $late = guestReminderBooking($property, '2026-10-16');
     $late->forceFill(['created_at' => '2026-10-14 02:15:00'])->save();
 
     // 20:30 on 13 Oct, then 08:30 on 14 Oct: outside 09:00–20:00.
