@@ -37,7 +37,7 @@ Settings / Guest experience / Emails
 
 - A row opens the editor, as today.
 - The reminder switches save at once (an optimistic update with a toast). See [Reminders](05-automatic-emails.md#reminders).
-- Only emails of features the property uses are listed (`GuestEmailText::available()`), as today.
+- Only emails of features the property uses are listed (`GuestEmailText::available()`), as today. With none, the Emails tab is hidden and the page opens on General.
 
 ## Editor
 

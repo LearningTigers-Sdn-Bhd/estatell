@@ -4,12 +4,16 @@ namespace App\Http\Controllers\Property;
 
 use App\Actions\Notifications\ResetGuestEmail;
 use App\Actions\Notifications\SaveGuestEmail;
+use App\Actions\Notifications\UpdateGuestEmailSender;
+use App\Data\Notifications\GuestEmailSenderSettingsData;
 use App\Enums\GuestEmail;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Notifications\GuestEmailPreviewRequest;
 use App\Http\Requests\Notifications\GuestEmailRequest;
+use App\Http\Requests\Notifications\GuestEmailSenderRequest;
 use App\Models\Property;
 use App\Services\Notifications\GuestEmailPreview;
+use App\Services\Notifications\GuestEmailSender;
 use App\Services\Notifications\GuestEmailText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -19,18 +23,21 @@ use Inertia\Response;
 
 /**
  * Settings › Emails: a list of the emails the property sends to guests, and one editor page per email with a preview
- * rendered from the real mail template. See
- * docs/04-notifications/04-guest-emails.md.
+ * rendered from the real mail template. The General tab sets who the emails come from. See
+ * docs/04-notifications/04-guest-emails.md and docs/38-guest-emails/06-sending.md.
  */
 class GuestEmailController extends Controller
 {
     /**
-     * The emails the property sends, grouped by the module that sends them. Each row opens its editor.
+     * The emails the property sends, grouped by the module that sends them. Each row opens its editor. With no email
+     * to edit, the General tab opens instead.
      */
-    public function index(Property $property, GuestEmailText $text): Response
+    public function index(Property $property, GuestEmailText $text): Response|RedirectResponse
     {
         $emails = $text->available($property);
-        abort_if($emails === [], 404);
+        if ($emails === []) {
+            return to_route('settings.emails.general', $property->code);
+        }
 
         return Inertia::render('settings/emails/index', [
             'emails' => array_map(fn (GuestEmail $email): array => [
@@ -41,6 +48,27 @@ class GuestEmailController extends Controller
                 'customised' => $text->for($property, $email)['customised'],
             ], $emails),
         ]);
+    }
+
+    /**
+     * The General tab: who guest emails come from and where replies go.
+     */
+    public function general(Property $property, GuestEmailText $text, GuestEmailSender $sender): Response
+    {
+        $property->load('emailSetting');
+
+        return Inertia::render('settings/emails/general', [
+            'sender' => GuestEmailSenderSettingsData::forProperty($property, $sender->for($property)),
+            'hasEmailsTab' => $text->available($property) !== [],
+        ]);
+    }
+
+    public function updateSender(GuestEmailSenderRequest $request, Property $property, UpdateGuestEmailSender $update): RedirectResponse
+    {
+        $update($request->user(), $property, $request->validated('sender_name'), $request->validated('reply_to'));
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Sender saved.')]);
+
+        return back();
     }
 
     public function edit(Property $property, GuestEmail $email, GuestEmailText $text, GuestEmailPreview $preview): Response

@@ -6,9 +6,11 @@ use App\Enums\GuestEmail;
 use App\Enums\GuestEmailSendError;
 use App\Enums\GuestEmailSendStatus;
 use App\Models\GuestEmailSend;
+use App\Models\Property;
 use App\Models\Reservation;
 use App\Notifications\GuestEmailNotification;
 use App\Services\Guests\GuestEmailAddress;
+use App\Services\Notifications\GuestEmailSender;
 use App\Services\Notifications\MailActorResolver;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Context;
@@ -17,17 +19,18 @@ use Illuminate\Support\Str;
 
 /**
  * Send one email to a guest and keep its copy in Sent emails. Every guest email about a booking goes through here.
- * In order: check the address, render the copy, write the `guest_email_sends` row, queue the mail on the guest mailer
+ * In order: set the property's sender, check the address, render the copy, write the `guest_email_sends` row, queue the mail on the guest mailer
  * and log `guest_email.sent` on the reservation. A refused address writes a `skipped` row and sends nothing.
  * See docs/38-guest-emails/04-sent-emails.md#sending.
  */
 class SendGuestEmail
 {
-    public function __construct(private GuestEmailAddress $addresses) {}
+    public function __construct(private GuestEmailAddress $addresses, private GuestEmailSender $senders) {}
 
     public function __invoke(int $propertyId, ?Reservation $reservation, GuestEmail $email, string $to, GuestEmailNotification $notification): GuestEmailSend
     {
         $to = trim($to);
+        $notification->sender = $this->senders->for(Property::query()->findOrFail($propertyId));
         $mail = $notification->forCopy()->toMail(new AnonymousNotifiable);
         $cc = array_values(array_map(fn (array $address): string => (string) $address[0], $mail->cc));
         $bcc = array_values(array_map(fn (array $address): string => (string) $address[0], $mail->bcc));
@@ -40,7 +43,7 @@ class SendGuestEmail
             'recipients' => json_encode(['to' => [$to], 'cc' => $cc, 'bcc' => $bcc]),
             'recipient' => $to,
             'recipient_count' => 1 + count($cc) + count($bcc),
-            'from_address' => (string) config('mail.guest_from.address'),
+            'from_address' => $notification->sender->address,
             'subject' => Str::limit((string) $mail->subject, 200, ''),
             'body_html' => (string) $mail->render(),
             'status' => $refused ? GuestEmailSendStatus::Skipped : GuestEmailSendStatus::Queued,

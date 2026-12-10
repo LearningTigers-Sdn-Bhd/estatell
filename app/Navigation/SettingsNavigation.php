@@ -13,7 +13,6 @@ use App\Features\Kiosks;
 use App\Features\UnitOwners;
 use App\Models\Property;
 use App\Models\User;
-use App\Services\Notifications\GuestEmailText;
 use Laravel\Pennant\Feature;
 
 /**
@@ -52,7 +51,7 @@ class SettingsNavigation
                     icon: 'concierge-bell',
                     active: request()->routeIs('settings.concierge.*'),
                 ) : null,
-                $managesSettings && app(GuestEmailText::class)->available($property) !== [] ? new NavItemData(
+                $managesSettings ? new NavItemData(
                     title: __('Emails'),
                     href: route('settings.emails.index', ['property' => $property->code], absolute: false),
                     icon: 'mail',

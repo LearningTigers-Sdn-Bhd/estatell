@@ -1,7 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { ChevronRight, Mail } from 'lucide-react';
 import { Fragment } from 'react';
-import { PageHeader } from '@/components/pms/page-header';
+import {
+    GuestEmailsShell,
+    guestEmailsBreadcrumbs,
+} from '@/components/pms/settings/guest-emails-tabs';
 import { Badge } from '@/components/ui/badge';
 import {
     Table,
@@ -11,7 +14,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { edit, index } from '@/routes/settings/emails';
+import { edit } from '@/routes/settings/emails';
 
 type GuestEmail = {
     value: string;
@@ -32,7 +35,7 @@ function byModule(emails: GuestEmail[]): [string, GuestEmail[]][] {
 }
 
 /**
- * Settings › Emails: every email the property sends to guests, grouped by the module that sends it. Only emails of
+ * Settings › Emails › Emails: every email the property sends to guests, grouped by the module that sends it. Only emails of
  * features the property uses are listed. A row opens the email's editor.
  */
 export default function GuestEmailsIndex({ emails }: { emails: GuestEmail[] }) {
@@ -40,13 +43,8 @@ export default function GuestEmailsIndex({ emails }: { emails: GuestEmail[] }) {
         <>
             <Head title="Emails" />
 
-            <div className="flex flex-1 flex-col gap-6 p-4">
-                <PageHeader
-                    title="Emails"
-                    description="The wording of the emails your property sends to guests. Changes apply to the next email sent."
-                />
-
-                <div className="overflow-auto rounded-lg border">
+            <GuestEmailsShell activeTab="emails">
+                <div className="overflow-auto rounded-xl border">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -118,11 +116,12 @@ export default function GuestEmailsIndex({ emails }: { emails: GuestEmail[] }) {
                         </TableBody>
                     </Table>
                 </div>
-            </div>
+            </GuestEmailsShell>
         </>
     );
 }
 
-GuestEmailsIndex.layout = {
-    breadcrumbs: [{ title: 'Emails', href: index() }],
-};
+GuestEmailsIndex.layout = () => ({
+    variant: 'fixed',
+    breadcrumbs: guestEmailsBreadcrumbs('emails'),
+});

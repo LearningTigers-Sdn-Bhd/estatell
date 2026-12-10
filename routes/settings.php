@@ -432,6 +432,8 @@ Route::prefix('settings')->name('settings.')->group(function () {
 
     Route::prefix('emails')->name('emails.')->middleware('can:'.PermissionEnum::SettingsManage->value)->group(function () {
         Route::get('/', [GuestEmailController::class, 'index'])->name('index');
+        Route::get('general', [GuestEmailController::class, 'general'])->name('general');
+        Route::put('general', [GuestEmailController::class, 'updateSender'])->name('general.update');
         Route::get('{email}', [GuestEmailController::class, 'edit'])->name('edit');
         Route::post('{email}/preview', [GuestEmailController::class, 'preview'])->name('preview');
         Route::put('{email}', [GuestEmailController::class, 'update'])->name('update');

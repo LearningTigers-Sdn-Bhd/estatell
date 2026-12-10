@@ -35,7 +35,7 @@ Settings / Guest experience / Emails / General
 └──────────────────────────────────────────────────────────────┘
 ```
 
-The Save bar and unsaved-changes guard cover Sender only. Sending health is read-only.
+The Save bar and unsaved-changes guard cover Sender only. Sending health is read-only and comes with step 9.
 
 ## Sender
 
@@ -56,7 +56,7 @@ Saved in `property_email_settings`, one row per property:
 | `pre_arrival_enabled`      | boolean                   | Default true                                                    |
 | `warned_at`                | timestamp, nullable       | The last [owner warning](08-deliverability.md#owner-warning)    |
 
-No row means every default.
+No row means every default. Step 6 creates the table with every column; the reminder switches are used from step 8 and `warned_at` from step 9.
 
 ## From address
 
@@ -72,7 +72,7 @@ Reply-To: frontdesk@sandbay.com
 
 - The slug is `properties.slug`, set when the [booking website](../29-booking-engine/01-overview.md) is set up. It cannot change once the site is published, except by an admin.
 - One verified domain (`guests.estatell.com`) covers every address before the @. No DNS work per hotel.
-- `GUEST_MAIL_FROM_ADDRESS` stays as the address with no slug. `SendsGuestMail::guestMailMessage()` picks the address for the property.
+- `GUEST_MAIL_FROM_ADDRESS` stays as the address with no slug, and its domain is the domain of every slug address. `GuestEmailSender::for()` works out the name, address and reply-to; `SendGuestEmail` (and the POS receipt) set it on the notification, and `SendsGuestMail::guestMailMessage()` applies it.
 - The sent copy keeps the From address used, so a later slug change never rewrites history.
 - A subdomain per hotel is not planned. The content score per property already shows which hotel pulls the team score down.
 

@@ -3135,6 +3135,18 @@ reason: string | null,
 reservationId: number | null,
 reservationReference: string | null,
 };
+export type GuestEmailSenderData = {
+name: string,
+address: string,
+replyTo: string | null,
+};
+export type GuestEmailSenderSettingsData = {
+senderName: string | null,
+replyTo: string | null,
+defaultSenderName: string,
+defaultReplyTo: string | null,
+sendsFrom: string,
+};
 export type NotificationChannelPreferenceData = {
 channel: App.Enums.NotificationChannel,
 label: string,

@@ -7,6 +7,7 @@ use App\Enums\GuestEmail;
 use App\Models\EInvoiceSubmission;
 use App\Models\Property;
 use App\Notifications\EInvoiceForGuest;
+use App\Services\Notifications\GuestEmailSender;
 use App\Services\Notifications\GuestEmailText;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -17,7 +18,7 @@ use Carbon\CarbonImmutable;
  */
 class EInvoiceGuestEmail
 {
-    public function __construct(private GuestEmailText $text, private SubmissionRules $submissionRules) {}
+    public function __construct(private GuestEmailText $text, private SubmissionRules $submissionRules, private GuestEmailSender $sender) {}
 
     /**
      * @return array{to: string|null, subject: string, paragraphs: list<string>, details: array<string, string>, view_url: string|null, reply_to: string|null, property_name: string}
@@ -94,7 +95,6 @@ class EInvoiceGuestEmail
             $email['paragraphs'],
             $email['details'],
             $email['property_name'],
-            $email['reply_to'],
             $email['view_url'] ?? '#',
         );
     }
@@ -116,7 +116,7 @@ class EInvoiceGuestEmail
             'paragraphs' => $paragraphs,
             'details' => $details,
             'view_url' => $viewUrl,
-            'reply_to' => $property->contact_email,
+            'reply_to' => $this->sender->for($property)->replyTo,
             'property_name' => $property->name,
         ];
     }

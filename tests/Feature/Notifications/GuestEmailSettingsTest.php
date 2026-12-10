@@ -108,7 +108,7 @@ it('resets to the default text', function () {
         ->and(Activity::query()->where('event', 'guest_email.reset')->count())->toBe(1);
 });
 
-it('hides the pages without e-invoicing, from staff without settings access and from other properties', function () {
+it('hides the e-invoice email without e-invoicing, and the pages from staff without settings access and from other properties', function () {
     $owner = guestEmailOwner();
     $frontDesk = User::factory()->for($owner->property)->withPermissions([PermissionEnum::ReservationsView])->create();
     $other = Property::factory()->create();
@@ -118,7 +118,7 @@ it('hides the pages without e-invoicing, from staff without settings access and 
     $this->actingAs($owner)->get(route('settings.emails.index', $other->code))->assertNotFound();
 
     Feature::for($owner->property)->deactivate(EInvoicing::class);
-    $this->actingAs($owner)->get(route('settings.emails.index', $owner->property->code))->assertNotFound();
+    $this->actingAs($owner)->get(route('settings.emails.index', $owner->property->code))->assertRedirect(route('settings.emails.general', $owner->property->code));
     $this->actingAs($owner)->get(route('settings.emails.edit', [$owner->property->code, 'e_invoice']))->assertNotFound();
     $this->actingAs($owner)->postJson(route('settings.emails.preview', [$owner->property->code, 'e_invoice']), [])->assertNotFound();
 });

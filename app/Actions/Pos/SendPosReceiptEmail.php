@@ -13,6 +13,7 @@ use App\Models\Property;
 use App\Models\User;
 use App\Notifications\PosDigitalReceipt;
 use App\Services\EInvoice\PosOrderReportLines;
+use App\Services\Notifications\GuestEmailSender;
 use App\Services\Notifications\MailActorResolver;
 use App\Services\Pos\PosReceiptClaimQr;
 use Illuminate\Support\Facades\Context;
@@ -27,6 +28,7 @@ class SendPosReceiptEmail
     public function __construct(
         private PosOrderReportLines $reportLines,
         private PosReceiptClaimQr $claimQr,
+        private GuestEmailSender $senders,
     ) {}
 
     public function __invoke(User $actor, Property $property, PosOrder $order, string $email): PosActionResult
@@ -89,6 +91,8 @@ class SendPosReceiptEmail
             payments: $payments,
             claimUrl: $claimUrl,
         );
+
+        $notification->sender = $this->senders->for($property);
 
         Context::scope(
             fn () => Notification::route('mail', trim($email))->notify($notification),
