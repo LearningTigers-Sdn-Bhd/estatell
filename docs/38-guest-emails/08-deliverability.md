@@ -75,7 +75,8 @@ Bands: `excellent`, `good`, `needs_attention`, `at_risk`. Estatell reads both le
 | `GET /emails/{id}/insights` | One email's `score`, `band`, `marketing` (looks like a promotion) and the `checks` it failed                                                       | `content_score` and `marketing` on each send |
 | `GET /deliverability`       | The team's `score`, `band`, `content_score`, `outcome_score`, `complaint_rate`, `hard_bounce_rate`, `guardrail_status` (`ok`, `warning`, `paused`) | The admin team card                          |
 
-- `FetchEmailInsights` (queued) runs a minute after `RecordMailEvent` links a send to its `mail_events` row. It saves `content_score` and `marketing` on the `guest_email_sends` row. A failed call retries 3 times, then leaves both empty.
+- `LinkGuestEmailSend` links a send to its `mail_events` row and queues `FetchEmailInsightsJob` a minute later, when MillionSend took the email and gave it an id. The job runs the `FetchEmailInsights` Action, which reads the score through `MillionSendInsights` and saves `content_score` (one decimal) and `marketing` on the `guest_email_sends` row. MillionSend works out the score when it sends the email. A failed call is tried 3 times in all (1 and 5 minutes apart), then both stay empty.
+- The call uses the key of the guest mailer's team, with the same fallback to the app team key as the mail transport. While guest mail does not go through MillionSend (local, tests), nothing is called.
 - There is no check before sending. The score is known only after an email goes out, so the [link guard](02-emails.md#link-guard) and [Writing tips](02-emails.md#writing-tips) work on the wording before it is saved.
 
 ## Owner warning
