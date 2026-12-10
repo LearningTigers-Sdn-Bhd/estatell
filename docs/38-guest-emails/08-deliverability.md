@@ -81,9 +81,9 @@ Bands: `excellent`, `good`, `needs_attention`, `at_risk`. Estatell reads both le
 
 ## Owner warning
 
-No auto-pause: every guest email is an event email the guest needs, so pausing would stop booking confirmations. Instead the owner is told early, before the team score drops.
+No auto-pause: every guest email is an event email the guest needs, so pausing would stop booking confirmations. Instead the hotel is told early, before the team score drops.
 
-`guest-emails:check-health` runs every hour (`onOneServer`). For each property, over its last 7 days:
+`guest-emails:check-health` runs every hour (`onOneServer`, `withoutOverlapping`) and calls `CheckGuestEmailHealth`. For each live property, over its last 7 days (`SendingHealth`, the same figures as [Sending health](06-sending.md#sending-health)):
 
 | Measure                               | Warn when                 |
 | ------------------------------------- | ------------------------- |
@@ -92,8 +92,9 @@ No auto-pause: every guest email is an event email the guest needs, so pausing w
 | Content score                         | Below 7, with 20 sends    |
 | Emails MillionSend marks as marketing | 1 or more                 |
 
-- `EmailHealthWarning` (`NotificationType`) goes in-app and by mail to the property owner, at most once a week (`property_email_settings.warned_at`).
-- The mail names the measure, the figure and the email it came from, and links to Sending health and Writing tips.
+- `EmailHealthWarning` (`NotificationType`) goes in-app and by mail to the active staff with `settings.manage`, like the other settings warnings (decided 2026-12-10; owners have this permission). They can turn off the mail copy in their preferences.
+- At most once a week per property, not per measure: `property_email_settings.warned_at` is claimed in one update, so two runs send it once. A new problem in the same week waits; the panel always shows today's figures.
+- The mail has one line per measure past its line, with the figure: the bounce share and the top bounce domains, the number of complaints, the content score with its band, and each email that looked like a promotion. The button opens Settings › Emails › General, where Sending health and Writing tips are.
 
 ```
 ┌──────────────────────────────────────────────────────┐

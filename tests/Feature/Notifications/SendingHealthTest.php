@@ -1,30 +1,17 @@
 <?php
 
+require_once __DIR__.'/../Support/GuestEmailHealth.php';
+
 use App\Enums\ContentScoreBand;
 use App\Enums\GuestEmail;
 use App\Enums\GuestEmailSendStatus;
 use App\Enums\MailBounceType;
 use App\Enums\MailStatus;
-use App\Models\GuestEmailSend;
 use App\Models\MailEvent;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\Notifications\SendingHealth;
 use Inertia\Testing\AssertableInertia as Assert;
-
-/**
- * Guest emails sent by the property, each linked to a mail log row with the given delivery status.
- *
- * @param  array<string, mixed>  $send
- * @param  array<string, mixed>  $event
- */
-function healthSends(Property $property, int $count, array $send = [], array $event = []): void
-{
-    for ($i = 0; $i < $count; $i++) {
-        $mail = MailEvent::factory()->create(['property_id' => $property->id, 'status' => MailStatus::Delivered, ...$event]);
-        GuestEmailSend::factory()->linkedTo($mail)->create(['property_id' => $property->id, ...$send]);
-    }
-}
 
 it('works out the last 7 days of sent, bounced, complaints and the content score', function () {
     $property = Property::factory()->create();

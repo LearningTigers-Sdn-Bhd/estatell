@@ -39,6 +39,7 @@ enum NotificationType: string
     case SupportAccessUsed = 'support_access_used';
     case DormStrategyChanged = 'dorm_strategy_changed';
     case NearbyPlaceRemoved = 'nearby_place_removed';
+    case EmailHealthWarning = 'email_health_warning';
 
     public function label(): string
     {
@@ -74,6 +75,7 @@ enum NotificationType: string
             self::RoomNeedsMaintenance => __('Room needs maintenance'),
             self::AiThreadEscalated => __('Chat handed over'),
             self::AiCapNearlyReached => __('AI assistant near its monthly cap'),
+            self::EmailHealthWarning => __('Guest emails need a look'),
             self::AiKeyFailing => __('AI key stopped working'),
             self::EInvoiceRejected => __('e-Invoice rejected by LHDN'),
             self::AccountingSyncFailed => __('Daily accounting sync failed'),
@@ -106,7 +108,7 @@ enum NotificationType: string
             self::AiThreadEscalated, self::AiCapNearlyReached, self::AiKeyFailing => NotificationFeature::AiAssistant,
             self::EInvoiceRejected, self::AccountingSyncFailed => NotificationFeature::Finance,
             self::DoorKeyFailed => NotificationFeature::DoorLocks,
-            self::OnboardingReminder, self::GoLiveApproved, self::GoLiveRejected, self::SupportAccessUsed, self::DormStrategyChanged => NotificationFeature::AccountAndSetup,
+            self::OnboardingReminder, self::GoLiveApproved, self::GoLiveRejected, self::SupportAccessUsed, self::DormStrategyChanged, self::EmailHealthWarning => NotificationFeature::AccountAndSetup,
             self::RegistrationCardLink => null,
         };
     }
@@ -142,6 +144,7 @@ enum NotificationType: string
             self::RegistrationCardLink => __('The link to fill in the registration card. To the guest.'),
             self::AiThreadEscalated => __('The AI assistant handed a chat to staff. To front desk staff.'),
             self::AiCapNearlyReached => __('AI assistant spend reached 80% of the monthly cap. To staff who manage settings.'),
+            self::EmailHealthWarning => __('Guest emails bounced, got spam reports or looked like promotions this week. At most once a week. To staff who manage settings.'),
             self::AiKeyFailing => __('OpenAI refused the AI assistant key. To staff who manage settings.'),
             self::EInvoiceRejected => __('LHDN rejected an e-invoice, or it did not reach LHDN. To staff who manage e-invoices.'),
             self::AccountingSyncFailed => __('The daily journal was not sent to your accounting software. To staff who manage settings.'),
@@ -182,6 +185,7 @@ enum NotificationType: string
             self::RegistrationCardLink => 'id-card',
             self::AiThreadEscalated => 'messages-square',
             self::AiCapNearlyReached => 'gauge',
+            self::EmailHealthWarning => 'mail-warning',
             self::AiKeyFailing => 'key-round',
             self::EInvoiceRejected => 'file-x',
             self::AccountingSyncFailed => 'refresh-cw-off',
@@ -203,7 +207,7 @@ enum NotificationType: string
     {
         return match ($this) {
             self::NightAuditFailed, self::OnlineRefundNeedsAttention, self::ChannelBookingNotMatched, self::AiKeyFailing, self::EInvoiceRejected, self::AccountingSyncFailed, self::DoorKeyFailed => 'danger',
-            self::NightAuditExceptions, self::ChannelRemovalBlocked, self::PortalCancellationRequested, self::AiCapNearlyReached, self::GoLiveRejected, self::RoomNeedsMaintenance => 'warning',
+            self::NightAuditExceptions, self::ChannelRemovalBlocked, self::PortalCancellationRequested, self::AiCapNearlyReached, self::EmailHealthWarning, self::GoLiveRejected, self::RoomNeedsMaintenance => 'warning',
             default => 'neutral',
         };
     }
@@ -250,7 +254,7 @@ enum NotificationType: string
             self::RefundRequested => 'payment.refund',
             self::OnlineRefundNeedsAttention => 'payment.refund',
             self::AiThreadEscalated, self::SelfCheckedIn => 'front-desk.view',
-            self::AiCapNearlyReached, self::AiKeyFailing, self::AccountingSyncFailed => 'settings.manage',
+            self::AiCapNearlyReached, self::AiKeyFailing, self::AccountingSyncFailed, self::EmailHealthWarning => 'settings.manage',
             self::EInvoiceRejected => 'einvoice.manage',
             self::DoorKeyFailed => 'front-desk.check-in',
             self::RoomNeedsMaintenance => 'rooms.block',

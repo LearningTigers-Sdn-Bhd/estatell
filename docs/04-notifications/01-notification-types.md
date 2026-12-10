@@ -44,6 +44,7 @@ Define every notification once, with its channels, defaults and recipients.
 | OnlineBookingCancelled      | On   | On            | Both       | Reservation staff (module 12 permission) |
 | AiThreadEscalated           | On   | On            | Both       | Staff with `front-desk.view`             |
 | AiCapNearlyReached          | On   | On            | Both       | Staff with `settings.manage`             |
+| EmailHealthWarning          | On   | On            | Both       | Staff with `settings.manage`             |
 | GuestRequestReceived        | No   | On            | In-app     | Staff with `guest-requests.view`         |
 | GuestRequestAssigned        | No   | On            | In-app     | The person it is assigned to             |
 | CheckOutRequested           | No   | On            | In-app     | Staff with `front-desk.check-out`        |
@@ -75,6 +76,8 @@ Define every notification once, with its channels, defaults and recipients.
 `AiThreadEscalated` (label "Chat handed over") is built (`EscalateAiThread`, run by the AI assistant's `HandOver` tool). The recipients are the active staff of the property with `front-desk.view`. The message names the place, the guest of the stay when there is one, and the model's short summary, never the chat. It opens the chat in the Chat handovers inbox. The matrix check constraints list it. See [Handover](../35-ai-assistant/03-places-and-routes.md#handover).
 
 `AiCapNearlyReached` (label "AI assistant near its monthly cap") is built (`WarnAiCapNearlyReached`, called by `RecordAiTurn`). The recipients are the active staff of the property with `settings.manage`, once a month when the AI assistant's estimated spend reaches 80% of the cap. It opens Settings › AI assistant › Usage. The matrix check constraints list it. See [Monthly cap](../35-ai-assistant/04-usage-and-cost.md#monthly-cap).
+
+`EmailHealthWarning` (label "Guest emails need a look") is built (`CheckGuestEmailHealth`, run hourly by `guest-emails:check-health`). The recipients are the active staff of the property with `settings.manage`, at most once a week when the property's guest emails are past a warning line. It opens Settings › Emails › General. The matrix check constraints list it. See [Owner warning](../38-guest-emails/08-deliverability.md#owner-warning).
 
 `PaymentSlipReceived` is in the matrix check constraints since 2026-11-24; before that, saving a preference for it failed. A test saves a preference for every type, so a type missing from the constraints fails the suite.
 
