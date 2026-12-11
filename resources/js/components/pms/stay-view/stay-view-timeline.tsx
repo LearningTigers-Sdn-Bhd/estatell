@@ -177,6 +177,8 @@ export function StayViewTimeline({
     showRoomStatus = true,
     renderAfterDates,
     columnWidth,
+    pinned,
+    onPinnedChange,
 }: {
     gridRef: Ref<DateGridHandle>;
     window: App.Data.StayView.StayViewWindowData;
@@ -241,6 +243,10 @@ export function StayViewTimeline({
     renderAfterDates?: () => ReactNode;
     /** A night's width in pixels in place of the density's, for a view fitted to the screen (the group 2 weeks). */
     columnWidth?: number;
+    /** Whether the room names stay in view while the nights scroll sideways. */
+    pinned?: boolean;
+    /** Shows the pin button in the grid's corner. */
+    onPinnedChange?: (pinned: boolean) => void;
 }) {
     const {
         rowHeight: ROW_HEIGHT,
@@ -993,6 +999,8 @@ export function StayViewTimeline({
                 fill
                 stickyGroups
                 animateRows
+                pinned={pinned}
+                onPinnedChange={onPinnedChange}
                 renderAfter={renderAfterDates}
                 aria-label="Timeline View"
                 className="rounded-none border-x-0"

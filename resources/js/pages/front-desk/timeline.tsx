@@ -7,6 +7,7 @@ import type { FacilityDayCell } from '@/components/pms/facilities/facility-day-s
 import { TimelineBookFacility } from '@/components/pms/facilities/timeline-book-facility';
 import type { TimelineBookingCell } from '@/components/pms/facilities/timeline-book-facility';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
+import { useColumnPinned } from '@/components/pms/grid/use-column-pinned';
 import { rangePlans } from '@/components/pms/rate-plans/rate-range';
 import { RateRangeSheet } from '@/components/pms/rate-plans/rate-range-sheet';
 import type { RateRange } from '@/components/pms/rate-plans/rate-range-sheet';
@@ -126,6 +127,7 @@ export default function Timeline({
     canManageTimelineSettings: boolean;
 }) {
     const gridRef = useRef<DateGridHandle>(null);
+    const [pinned, setPinned] = useColumnPinned('timeline');
     const [filters, setFilters] = useStayViewGrouping(initialFilters);
     const [peekUnitId, setPeekUnitId] = useState<number | null>(null);
     const [blockCell, setBlockCell] = useState<BlockCell | null>(null);
@@ -351,6 +353,8 @@ export default function Timeline({
                     <div className="relative flex min-h-0 flex-1 flex-col">
                         <StayViewTimeline
                             gridRef={gridRef}
+                            pinned={pinned}
+                            onPinnedChange={setPinned}
                             window={stayWindow}
                             weekendDays={weekendDays}
                             rooms={rooms}
