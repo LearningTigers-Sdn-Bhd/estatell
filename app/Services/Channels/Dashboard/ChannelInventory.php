@@ -104,7 +104,8 @@ class ChannelInventory
 
     /**
      * Compare the grid with what the channel manager holds. Only the estatell team gets the value it holds
-     * (`$withValues`). Null when the property is not on the channel manager.
+     * (`$withValues`). A value it does not hold is a difference, and holding nothing at all is a check that did not work.
+     * Null when the property is not on the channel manager.
      */
     public function check(Property $property, CarbonImmutable $from, bool $withValues): ?InventoryCheckData
     {
@@ -129,14 +130,14 @@ class ChannelInventory
             foreach ($grid->dates as $index => $date) {
                 $theirs = $held['availability'][$roomIds[$room->id]][$date] ?? null;
 
-                if ($theirs !== null && (int) $theirs !== $room->available[$index]) {
-                    $differences["{$room->id}:0:{$date}:available"] = (string) $theirs;
+                if ($room->available[$index] !== null && ($theirs === null || (int) $theirs !== $room->available[$index])) {
+                    $differences["{$room->id}:0:{$date}:available"] = $theirs === null ? __('Missing') : (string) $theirs;
                 }
 
                 foreach ($room->plans as $plan) {
                     $day = $held['restrictions'][$planIds["{$room->id}:{$plan->id}"]][$date] ?? null;
 
-                    foreach ($day === null ? [] : $this->differences($plan->days[$index], $day) as $field => $value) {
+                    foreach ($day === null ? $this->missing($plan->days[$index]) : $this->differences($plan->days[$index], $day) as $field => $value) {
                         $differences["{$room->id}:{$plan->id}:{$date}:{$field}"] = $value;
                     }
                 }
@@ -162,6 +163,16 @@ class ChannelInventory
             minStay: $value['min_stay_arrival'],
             maxStay: $value['max_stay'],
         );
+    }
+
+    /**
+     * A price the channel manager does not hold.
+     *
+     * @return array<string, string>
+     */
+    private function missing(InventoryDayData $ours): array
+    {
+        return $ours->rate === null ? [] : ['rate' => __('Missing')];
     }
 
     /**
@@ -197,12 +208,10 @@ class ChannelInventory
             $at = now()->toIso8601String();
 
             try {
-                return [
-                    'ok' => true,
-                    'at' => $at,
-                    'availability' => $driver->availability($channelProperty->external_property_id, $from->toDateString(), $to->toDateString()),
-                    'restrictions' => $driver->restrictions($channelProperty->external_property_id, $from->toDateString(), $to->toDateString()),
-                ];
+                $availability = $driver->availability($channelProperty->external_property_id, $from->toDateString(), $to->toDateString());
+                $restrictions = $driver->restrictions($channelProperty->external_property_id, $from->toDateString(), $to->toDateString());
+
+                return ['ok' => $availability !== [] || $restrictions !== [], 'at' => $at, 'availability' => $availability, 'restrictions' => $restrictions];
             } catch (ChannexRetryLater) {
                 return ['ok' => false, 'at' => $at, 'availability' => [], 'restrictions' => []];
             } catch (ChannexRequestFailed $exception) {

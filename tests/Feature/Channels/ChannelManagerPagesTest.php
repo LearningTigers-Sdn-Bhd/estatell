@@ -206,16 +206,18 @@ test('bookings are found by number, guest and channel', function (array $query, 
 
 test('the inventory grid shows what estatell sends and marks what the channels hold differently', function () {
     $setup = channelManagerSetup();
-    $free = 0;
+    $dates = $available = $rates = [];
     $this->actingAs(User::factory()->admin()->create());
     $url = route('admin.channel-manager.inventory', ['property' => $setup['property']->code, 'from' => '2026-10-20']);
-    $this->get($url)->assertInertia(function (Assert $page) use (&$free) {
-        $free = $page->toArray()['props']['grid']['rooms'][0]['available'][0];
+    $this->get($url)->assertInertia(function (Assert $page) use (&$dates, &$available, &$rates) {
+        $grid = $page->toArray()['props']['grid'];
+        [$dates, $available, $rates] = [$grid['dates'], $grid['rooms'][0]['available'], array_column($grid['rooms'][0]['plans'][0]['days'], 'rate')];
         $page->where('grid.from', '2026-10-20')->has('grid.dates', 14)->missing('check');
     });
+    $day = ['stop_sell' => false, 'closed_to_arrival' => false, 'closed_to_departure' => false, 'min_stay_arrival' => 1, 'max_stay' => 0];
     fakeChannelInventory(
-        ['2026-10-20' => $free + 3, '2026-10-21' => $free],
-        ['2026-10-20' => ['rate' => '1.00', 'stop_sell' => false, 'closed_to_arrival' => false, 'closed_to_departure' => false, 'min_stay_arrival' => 1, 'max_stay' => 0]],
+        [...array_combine($dates, $available), '2026-10-20' => $available[0] + 3],
+        [...array_map(fn (?string $rate): array => [...$day, 'rate' => $rate, 'stop_sell' => $rate === null], array_combine($dates, $rates)), '2026-10-20' => [...$day, 'rate' => '1.00']],
     );
     $room = $setup['roomType']->id;
     $plan = $setup['plan']->id;
@@ -223,7 +225,7 @@ test('the inventory grid shows what estatell sends and marks what the channels h
     $this->get($url)->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload
         ->where('check.ok', true)
         ->where('check.differences', [
-            ['key' => "{$room}:0:2026-10-20:available", 'theirs' => (string) ($free + 3)],
+            ['key' => "{$room}:0:2026-10-20:available", 'theirs' => (string) ($available[0] + 3)],
             ['key' => "{$room}:{$plan}:2026-10-20:rate", 'theirs' => '1.00'],
         ])));
 
@@ -239,6 +241,26 @@ test('the inventory says so when the channel manager cannot be read', function (
 
     $this->actingAs($setup['user'])->get(route('channel-manager.inventory', $setup['property']->code))
         ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload->where('check.ok', false)->where('check.differences', [])));
+});
+
+test('the inventory never says the channels match when the channel manager holds nothing', function () {
+    $setup = channelManagerSetup();
+    Http::fake(['*/availability?*' => Http::response(['data' => []]), '*/restrictions?*' => Http::response(['data' => []])]);
+
+    $this->actingAs($setup['user'])->get(route('channel-manager.inventory', $setup['property']->code))
+        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload->where('check.ok', false)->where('check.differences', [])));
+});
+
+test('the inventory marks a room and a price the channel manager does not hold', function () {
+    $setup = channelManagerSetup();
+    Http::fake(['*/availability?*' => Http::response(['data' => ['another-room' => ['2026-10-20' => 1]]]), '*/restrictions?*' => Http::response(['data' => []])]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.channel-manager.inventory', ['property' => $setup['property']->code, 'from' => '2026-10-20']))
+        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload
+            ->where('check.ok', true)
+            ->where('check.differences', fn ($differences): bool => collect($differences)->where('theirs', 'Missing')->pluck('key')
+                ->intersect(["{$setup['roomType']->id}:0:2026-10-20:available", "{$setup['roomType']->id}:{$setup['plan']->id}:2026-10-20:rate"])->count() === 2)));
 });
 
 test('the inventory never starts before today', function () {
