@@ -654,3 +654,32 @@ test('a booking that could not be saved and was then cancelled is never saved by
     expect(Reservation::query()->count())->toBe(0)
         ->and($new->refresh()->acknowledged_at)->not->toBeNull();
 });
+
+test('a booking that names the OTA by its adapter code goes to that OTA\'s own source', function (string $otaName) {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    $tripCom = OtaChannel::factory()->create(['code' => 'trip_com', 'name' => 'Trip.com', 'channex_code' => 'CTrip']);
+
+    ingest($setup, ['ota_name' => $otaName]);
+
+    $source = Reservation::query()->sole()->bookingSource;
+    expect($source->name)->toBe('Trip.com')->and($source->ota_channel_id)->toBe($tripCom->id);
+})->with(['the code' => 'CTrip', 'our name' => 'Trip.com', 'another case' => 'ctrip']);
+
+test('a saved booking keeps its source when a later change names the OTA by its code', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    ingest($setup, ['ota_name' => 'CTrip']);
+    $saved = Reservation::query()->sole();
+    OtaChannel::factory()->create(['code' => 'trip_com', 'name' => 'Trip.com', 'channex_code' => 'CTrip']);
+
+    [, $result] = ingest($setup, ['ota_name' => 'CTrip', 'status' => 'modified', 'notes' => 'Late arrival']);
+    [, $cancelled] = ingest($setup, ['ota_name' => 'CTrip', 'status' => 'cancelled']);
+
+    $reservation = Reservation::query()->sole();
+    expect($result->ok)->toBeTrue()->and($cancelled->ok)->toBeTrue()
+        ->and($reservation->id)->toBe($saved->id)
+        ->and($reservation->status)->toBe(ReservationStatus::Cancelled)
+        ->and($reservation->booking_source_id)->toBe($saved->booking_source_id)
+        ->and($reservation->bookingSource->name)->toBe('CTrip');
+});
