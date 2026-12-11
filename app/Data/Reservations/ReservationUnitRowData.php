@@ -18,10 +18,14 @@ use Spatie\LaravelData\Data;
  * nights have more than one plan. `total` is the sum of the night amounts (or the day use price), before tax and folio
  * discounts. `boatIn` and `boatOut` are the short boat texts (`UnitBoatTripData::$short`, "06:00 boat"), null when
  * the unit has no trip that way, and always null when `boatTrips` is not loaded (the Boats feature is off) or on day
- * use. Expects `boatTrips.boatDeparture` with the trips. `notes` is the unit's own notes and remarks in one line.
+ * use. Expects `boatTrips.boatDeparture` with the trips. `notes` is the unit's own notes and remarks in one line;
+ * `ownNotes` and `remarks` are the same apart, for the Room notes Dialog.
  */
 class ReservationUnitRowData extends Data
 {
+    /**
+     * @param  list<ReservationRemarkData>  $remarks
+     */
     public function __construct(
         public int $id,
         public string $roomType,
@@ -39,6 +43,8 @@ class ReservationUnitRowData extends Data
         public ?string $boatIn = null,
         public ?string $boatOut = null,
         public ?string $notes = null,
+        public ?string $ownNotes = null,
+        public array $remarks = [],
     ) {}
 
     public static function fromModel(ReservationUnit $unit, ReservationUnitOptionData $option): self
@@ -66,6 +72,8 @@ class ReservationUnitRowData extends Data
             boatIn: self::boat($unit, TransportDirection::In),
             boatOut: self::boat($unit, TransportDirection::Out),
             notes: self::notes($unit),
+            ownNotes: $unit->notes,
+            remarks: ReservationRemarkData::inOrder($unit->remarks),
         );
     }
 

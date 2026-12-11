@@ -9,11 +9,20 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import { update } from '@/routes/reservations/units/remarks';
 
+/** What the Dialog reads: the unit page passes its unit, the All view builds it from the row. `place` is the room or the room type. */
+export type NotesUnit = {
+    id: number;
+    place: string;
+    primaryGuest: string | null;
+    notes: string | null;
+    remarks: App.Data.Reservations.ReservationRemarkData[];
+};
+
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     reservationId: number;
-    unit: App.Data.Reservations.ReservationUnitData;
+    unit: NotesUnit;
     remarkKinds: EnumOption[];
 };
 
@@ -45,7 +54,7 @@ function UnitNotesForm({
             open={open}
             onOpenChange={onOpenChange}
             title="Room notes"
-            description={`${unit.assigned.join(', ') || unit.roomType} · ${unit.primaryGuest ?? 'No primary guest'}. For this room only.`}
+            description={`${unit.place} · ${unit.primaryGuest ?? 'No primary guest'}. For this room only.`}
             errors={form.errors}
             dirty={form.isDirty}
             onSubmit={submit}

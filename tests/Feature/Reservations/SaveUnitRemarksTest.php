@@ -73,6 +73,11 @@ test('staff save the notes of a room and see them on that room only', function (
         ->where('unit.canEditRemarks', true)
         ->where('unit.remarks', [['kind' => 'housekeeping', 'label' => 'Housekeeping remarks', 'body' => 'Swan towel']]));
     $this->get($show(1))->assertInertia(fn (Assert $page) => $page->where('unit.notes', null)->where('unit.remarks', []));
+    // The All view of a group edits the same notes from its row.
+    $this->get(route('reservations.show', ['property' => $setup['reservation']->property->code, 'reservation' => $setup['reservation']->id]))->assertInertia(fn (Assert $page) => $page
+        ->where('unitRows.0.ownNotes', 'Honeymoon')
+        ->where('unitRows.0.remarks', [['kind' => 'housekeeping', 'label' => 'Housekeeping remarks', 'body' => 'Swan towel']])
+        ->where('unitRows.1.ownNotes', null));
     $this->get(route('reservations.activity', ['property' => $setup['reservation']->property->code, 'reservation' => $setup['reservation']->id]))
         ->assertInertia(fn (Assert $page) => $page->where('activity.data', fn ($entries) => collect($entries)->pluck('text')->contains('Room notes updated: Notes, Housekeeping remarks')));
 });

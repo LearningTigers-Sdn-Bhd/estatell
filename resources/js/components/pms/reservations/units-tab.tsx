@@ -553,7 +553,13 @@ export function UnitsTab({
                     open={editingNotes}
                     onOpenChange={setEditingNotes}
                     reservationId={reservationId}
-                    unit={unit}
+                    unit={{
+                        id: unit.id,
+                        place: unit.assigned.join(', ') || unit.roomType,
+                        primaryGuest: unit.primaryGuest,
+                        notes: unit.notes,
+                        remarks: unit.remarks,
+                    }}
                     remarkKinds={remarkKinds}
                 />
             )}

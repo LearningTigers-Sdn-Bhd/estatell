@@ -744,6 +744,8 @@ export default function ReservationShow({
                                 autoAssignRooms={autoAssignRooms}
                                 currency={currency}
                                 onOpenUnit={openUnit}
+                                canEditNotes={canManage}
+                                remarkKinds={remarkKinds}
                             />
                         ) : (
                             <UnitsTab

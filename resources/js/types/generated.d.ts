@@ -7081,6 +7081,8 @@ status: App.Data.Shared.BadgeData,
 boatIn: string | null,
 boatOut: string | null,
 notes: string | null,
+ownNotes: string | null,
+remarks: App.Data.Reservations.ReservationRemarkData[],
 };
 export type ReservationViewData = {
 key: string,

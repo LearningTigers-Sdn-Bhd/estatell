@@ -7,6 +7,8 @@ import { PaxCount } from '@/components/pms/pax-count';
 import { ChangeDatesDialog } from '@/components/pms/reservations/change-dates-dialog';
 import { datesUnits } from '@/components/pms/reservations/change-dates-units';
 import { ChangeGroupPriceDialog } from '@/components/pms/reservations/change-group-price-dialog';
+import { UnitNotesDialog } from '@/components/pms/reservations/unit-notes-dialog';
+import type { EnumOption } from '@/components/pms/enum-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -109,6 +111,8 @@ export function UnitsAllTable({
     autoAssignRooms,
     currency,
     onOpenUnit,
+    canEditNotes = false,
+    remarkKinds = [],
 }: {
     reservationId: number;
     rows: Row[];
@@ -129,8 +133,27 @@ export function UnitsAllTable({
     autoAssignRooms: boolean;
     currency: App.Data.Property.CurrencyData | null;
     onOpenUnit: (unitId: number) => void;
+    /** Shows Add note and Edit note on each row (`reservations.manage`). */
+    canEditNotes?: boolean;
+    remarkKinds?: EnumOption[];
 }) {
     const [changingDates, setChangingDates] = useState(false);
+    const [notesRow, setNotesRow] = useState<Row | null>(null);
+    const notesButton = (row: Row) =>
+        canEditNotes && (
+            <Button
+                variant="link"
+                size="xs"
+                className="h-auto self-start px-0"
+                onClick={(event) => {
+                    event.stopPropagation();
+                    setNotesRow(row);
+                }}
+            >
+                <StickyNote data-icon="inline-start" />
+                {row.notes === null ? 'Add note' : 'Edit note'}
+            </Button>
+        );
     const [changingPrice, setChangingPrice] = useState(false);
     const canMoveDates = canChangeDates && datesUnits(units).length > 0;
     const priceableIds = rows
@@ -208,6 +231,7 @@ export function UnitsAllTable({
                                 >
                                     {row.primaryGuest ?? 'No primary guest'}
                                     <NotesLine notes={row.notes} />
+                                    {notesButton(row)}
                                 </TableCell>
                                 <TableCell>
                                     <PaxCount stay={row} />
@@ -294,6 +318,11 @@ export function UnitsAllTable({
                                 />
                             </span>
                         </button>
+                        {canEditNotes && (
+                            <div className="flex px-3 pb-2">
+                                {notesButton(row)}
+                            </div>
+                        )}
                     </li>
                 ))}
                 <li className="flex items-center justify-between gap-2 bg-muted/50 p-3 text-sm font-medium">
@@ -320,6 +349,21 @@ export function UnitsAllTable({
                     reservationId={reservationId}
                     units={priceable}
                     currency={currency}
+                />
+            )}
+            {canEditNotes && notesRow !== null && (
+                <UnitNotesDialog
+                    open
+                    onOpenChange={(open) => !open && setNotesRow(null)}
+                    reservationId={reservationId}
+                    unit={{
+                        id: notesRow.id,
+                        place: notesRow.assigned ?? notesRow.roomType,
+                        primaryGuest: notesRow.primaryGuest,
+                        notes: notesRow.ownNotes,
+                        remarks: notesRow.remarks,
+                    }}
+                    remarkKinds={remarkKinds}
                 />
             )}
         </div>

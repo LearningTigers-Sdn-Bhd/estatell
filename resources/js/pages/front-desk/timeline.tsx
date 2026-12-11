@@ -477,6 +477,7 @@ export default function Timeline({
                         rooms={rooms}
                         currency={currency}
                         canViewReservations={canViewReservations}
+                        canManageReservations={canManageReservations}
                         onSelect={setPeekUnitId}
                         onClose={() => setPeekUnitId(null)}
                     />

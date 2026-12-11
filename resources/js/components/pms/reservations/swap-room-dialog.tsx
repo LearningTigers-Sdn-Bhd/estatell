@@ -108,11 +108,17 @@ function SwapGuestPicker({
     );
 }
 
+/** What the dialog reads of the unit: the reservation page passes its unit, the Timeline builds it from the stay. */
+export type SwapUnit = Pick<
+    App.Data.Reservations.ReservationUnitData,
+    'id' | 'roomType' | 'primaryGuest' | 'arrival' | 'departure'
+>;
+
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     reservationId: number;
-    unit: App.Data.Reservations.ReservationUnitData;
+    unit: SwapUnit;
 };
 
 function SwapRoomForm({ open, onOpenChange, reservationId, unit }: Props) {
