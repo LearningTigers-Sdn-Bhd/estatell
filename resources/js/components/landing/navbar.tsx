@@ -9,7 +9,7 @@ import { home, login } from '@/routes';
 
 const links = [
     { href: '/#platform', label: 'Platform' },
-    { href: '/#save-ota', label: 'Direct Booking' },
+    { href: '/#save-ota', label: 'Savings' },
     { href: '/#plans', label: 'Pricing' },
     { href: '/contact', label: 'Contact Us' },
 ];

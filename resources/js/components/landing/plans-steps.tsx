@@ -23,9 +23,9 @@ const plans = [
         ],
     },
     {
-        tag: 'No commission on your own website',
+        tag: 'No OTA commission on your own website',
         name: 'Booking Engine',
-        desc: 'Bookings made on your own website carry no commission, only the Booking Engine fee.',
+        desc: 'Bookings made on your own website carry no OTA commission. A Booking Engine fee applies.',
         points: ['Your own website', 'FPX and card payments'],
     },
 ];

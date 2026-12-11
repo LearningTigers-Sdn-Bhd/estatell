@@ -22,7 +22,12 @@ export type Service = {
     headline: [string, string];
     answer: string;
     featuresTitle: string;
-    features: { title: string; body: string }[];
+    /** A link points at another service page, so related pages support each other in search. */
+    features: {
+        title: string;
+        body: string;
+        link?: { slug: string; label: string };
+    }[];
     flow?: { title: string; steps: { title: string; body: string }[] };
     catalogue?: {
         title: string;
@@ -34,9 +39,24 @@ export type Service = {
     };
     faqs: { q: string; a: string }[];
     blurb: string;
+    /** Slugs shown first under "More Estatell services", closest match first. */
+    related: string[];
 };
 
 export const services = data as Service[];
 
 export const findService = (slug: string) =>
     services.find((service) => service.slug === slug);
+
+/** Every other service, with the related ones first. */
+export function otherServices(service: Service): Service[] {
+    const rank = ({ slug }: Service) => {
+        const index = service.related.indexOf(slug);
+
+        return index === -1 ? service.related.length : index;
+    };
+
+    return services
+        .filter(({ slug }) => slug !== service.slug)
+        .sort((a, b) => rank(a) - rank(b));
+}

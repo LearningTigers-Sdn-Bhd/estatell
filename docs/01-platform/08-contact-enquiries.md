@@ -21,7 +21,7 @@ A hotel that is not a customer yet can write to Estatell from the public site. T
 - `POST /contact` (`contact.store`) is throttled to 5 a minute per IP.
 - A hidden `website` field is a honeypot. A request that fills it is refused with a validation error and saves nothing.
 - After a successful send the page redirects back and shows a thank-you message once (session key `contact_sent`).
-- The navbar, the closing "Contact Us" link beside "Chat on WhatsApp", and both footers link to the page. It is in `sitemap.xml` and allowed in `robots.txt`.
+- The navbar, the closing "Contact Us" link beside "Chat on WhatsApp", and both footers link to the page. It is in `sitemap.xml`, allowed in `robots.txt`, server-rendered and indexable.
 
 ## How an enquiry is saved
 

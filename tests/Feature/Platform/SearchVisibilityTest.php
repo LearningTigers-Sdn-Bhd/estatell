@@ -20,6 +20,35 @@ test('every service page is public, indexable and renders its slug', function ()
     }
 });
 
+test('the contact page is indexable', function () {
+    $this->withoutVite();
+
+    $this->get(route('contact'))->assertOk()->assertDontSee('noindex', false);
+});
+
+test('service pages have their own title and description, and link only to other services that exist', function () {
+    $services = collect(ServicePages::all());
+
+    expect($services->pluck('metaTitle')->duplicates())->toBeEmpty()
+        ->and($services->pluck('description')->duplicates())->toBeEmpty();
+
+    $services->each(function (array $service) {
+        $links = [...$service['related'], ...collect($service['features'])->pluck('link.slug')->filter()];
+
+        expect($links)->not->toContain($service['slug'])
+            ->and(array_diff($links, ServicePages::slugs()))->toBeEmpty();
+    });
+});
+
+test('the home page and every service page have a 1200 x 630 share image', function () {
+    foreach (['home', ...ServicePages::slugs()] as $name) {
+        $path = public_path("images/share/{$name}.jpg");
+
+        expect($path)->toBeFile()
+            ->and(array_slice((array) getimagesize($path), 0, 2))->toBe([1200, 630]);
+    }
+});
+
 test('an unknown service slug is a 404', function () {
     $this->withoutVite();
 
@@ -62,6 +91,10 @@ test('in production robots.txt lets crawlers reach the public pages and points a
         ->assertSee('Allow: /services/')
         ->assertSee('Allow: /sitemap.xml')
         ->assertSee('Allow: /llms.txt')
+        ->assertSee('Allow: /build/')
+        ->assertSee('Allow: /images/')
+        ->assertSee('Allow: /favicon.ico')
+        ->assertSee('Allow: /icon.png')
         ->assertSee('Sitemap: https://estatell.example/sitemap.xml');
 });
 

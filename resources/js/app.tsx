@@ -1,5 +1,6 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 import { FlashToaster } from '@/components/flash-toaster';
+import { hasBrand } from '@/components/landing/seo';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AdminLayout from '@/layouts/admin-layout';
@@ -19,7 +20,13 @@ import { setUrlDefaults } from '@/wayfinder';
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    title: (title) => {
+        if (!title) {
+            return appName;
+        }
+
+        return hasBrand(title) ? title : `${title} - ${appName}`;
+    },
     layout: (name, page) => {
         switch (true) {
             case name === 'errors':
