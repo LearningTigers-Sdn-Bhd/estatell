@@ -5,6 +5,7 @@ import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
 import type { PinnedGrid } from '@/components/pms/grid/use-column-pinned';
+import { useScreenSize, useShortScreen } from '@/hooks/use-screen-size';
 import { cn } from '@/lib/utils';
 import { cellActions, takenNights } from './bookable-cell';
 import type { CellAction } from './bookable-cell';
@@ -40,6 +41,8 @@ import {
     InventoryLabels,
 } from './inventory-footer';
 import type { InventoryRowStyle } from './inventory-footer';
+import { timelineSizes, WIDE_NIGHT } from './timeline-sizes';
+import type { TimelineDensity } from './timeline-sizes';
 import {
     NightlyRateCell,
     NightlyRateHoverCard,
@@ -106,31 +109,6 @@ type Pick = {
     nights: NightPick;
     released: boolean;
 };
-
-/**
- * The grid sizes: default for the property's own Timeline View, oneLine for its Compact layout (one-line labels and
- * bars, more rooms on screen), and compact to fit a month on screen (group mode).
- */
-const SIZES = {
-    default: {
-        rowHeight: 48,
-        labelWidth: 288,
-        columnWidth: 88,
-        groupHeight: 56,
-    },
-    oneLine: {
-        rowHeight: 36,
-        labelWidth: 224,
-        columnWidth: 64,
-        groupHeight: 36,
-    },
-    compact: {
-        rowHeight: 36,
-        labelWidth: 176,
-        columnWidth: 44,
-        groupHeight: 28,
-    },
-} as const;
 
 /** The height of the pinned rate row, in pixels. */
 const PINNED_RATE_HEIGHT = 48;
@@ -232,7 +210,7 @@ export function StayViewTimeline({
     /** Picks the rate plans the prices come from, from the menu in the date header's corner. */
     onRateChoiceChange?: (choice: Required<RateChoice>) => void;
     /** Compact rows and narrow nights, to see a month at once. */
-    density?: keyof typeof SIZES;
+    density?: TimelineDensity;
     /** Where the occupancy rows stay while the rooms scroll. */
     occupancyPosition?: OccupancyPosition;
     /** Which occupancy rows a property that sells rooms and beds shows: Total, Split or Both. */
@@ -246,13 +224,19 @@ export function StayViewTimeline({
     /** Shows the pin button in the grid's corner, and the name its choice is remembered under. */
     pinKey?: PinnedGrid;
 }) {
+    const screen = useScreenSize();
     const {
+        density: shownDensity,
         rowHeight: ROW_HEIGHT,
         labelWidth: LABEL_WIDTH,
         groupHeight: GROUP_HEIGHT,
-    } = SIZES[density];
-    const COLUMN_WIDTH = columnWidth ?? SIZES[density].columnWidth;
-    const layout: TimelineLayout = density === 'oneLine' ? 'compact' : 'normal';
+        columnWidth: NIGHT_WIDTH,
+    } = timelineSizes(density, screen);
+    const COLUMN_WIDTH = columnWidth ?? NIGHT_WIDTH;
+    // On a phone held sideways the occupancy is one slim row of every unit, so more rooms show.
+    const slim = useShortScreen() && density !== 'compact';
+    const layout: TimelineLayout =
+        shownDensity === 'oneLine' ? 'compact' : 'normal';
     const labelOptions = {
         layout,
         groupBy: filters.groupBy,
@@ -428,7 +412,7 @@ export function StayViewTimeline({
                     stays: visible.stays,
                     blocks,
                     dates,
-                    mode: occupancyRows,
+                    mode: slim ? 'total' : occupancyRows,
                 }),
                 occupancyPosition,
             ),
@@ -440,15 +424,16 @@ export function StayViewTimeline({
             dates,
             occupancyRows,
             occupancyPosition,
+            slim,
         ],
     );
     const occupancyStyle: InventoryRowStyle =
         layout === 'compact'
             ? 'percent'
-            : COLUMN_WIDTH < SIZES.default.columnWidth
+            : COLUMN_WIDTH < WIDE_NIGHT
               ? 'stacked'
               : 'line';
-    const occupancyHeight = inventoryHeight(inventory, occupancyStyle);
+    const occupancyHeight = inventoryHeight(inventory, occupancyStyle, slim);
     const occupancyOnTop = occupancyPosition === 'top';
     const occupancyCell = (date: string) => (
         <InventoryCells
@@ -456,6 +441,7 @@ export function StayViewTimeline({
             date={date}
             style={occupancyStyle}
             compact={layout === 'compact'}
+            slim={slim}
         />
     );
 
@@ -1317,7 +1303,10 @@ export function StayViewTimeline({
                                           className="flex min-h-0 items-center px-3"
                                           style={{ height: occupancyHeight }}
                                       >
-                                          <InventoryLabels kinds={inventory} />
+                                          <InventoryLabels
+                                              kinds={inventory}
+                                              slim={slim}
+                                          />
                                       </div>
                                   )}
                                   {pinnedRate && (
@@ -1414,7 +1403,9 @@ export function StayViewTimeline({
                           }
                         : undefined
                 }
-                renderFooterLabel={() => <InventoryLabels kinds={inventory} />}
+                renderFooterLabel={() => (
+                    <InventoryLabels kinds={inventory} slim={slim} />
+                )}
                 renderFooterCell={
                     occupancyOnTop
                         ? undefined

@@ -245,7 +245,8 @@ export function StayViewSettings({
                             </FieldDescription>
                         </Field>
                     )}
-                    <div className="flex flex-col gap-2">
+                    {/* Phones and tablets always show Compact (`timelineSizes`). */}
+                    <div className="flex flex-col gap-2 max-lg:hidden">
                         <Label>Layout</Label>
                         <ToggleGroup
                             variant="outline"

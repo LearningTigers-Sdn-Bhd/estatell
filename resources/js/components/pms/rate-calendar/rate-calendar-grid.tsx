@@ -4,7 +4,9 @@ import type { Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
+import { labelWidthOn } from '@/components/pms/grid/label-width';
 import { Progress } from '@/components/ui/progress';
+import { useScreenSize } from '@/hooks/use-screen-size';
 import { cn } from '@/lib/utils';
 import { InclusionsPopover } from './inclusions-popover';
 import { applyPending, pendingKey } from './pending-changes';
@@ -82,7 +84,7 @@ export function RateCell({
         <div
             title={cellTitle(cell, derived, stayNights)}
             className={cn(
-                'relative flex h-full flex-col items-center justify-center gap-0.5 text-xs tabular-nums',
+                'relative flex h-full flex-col items-center justify-center gap-0.5 overflow-hidden text-xs whitespace-nowrap tabular-nums',
                 cell.stopSell && 'bg-destructive/10',
                 staged && 'bg-info/10 ring-1 ring-info ring-inset',
             )}
@@ -124,7 +126,7 @@ export function RateCell({
             {(flags.length > 0 || limit || cell.arrivalNotAllowed) && (
                 <span
                     aria-hidden
-                    className="flex items-center gap-1 text-grid-muted-foreground"
+                    className="flex items-center gap-0.5 text-grid-muted-foreground lg:gap-1"
                 >
                     {cell.stopSell && (
                         <Ban className="size-3 text-destructive" />
@@ -222,6 +224,7 @@ export function RateCalendarGrid({
         new Set(),
     );
     const [editing, setEditing] = useState<EditingCell | null>(null);
+    const screen = useScreenSize();
     const rows = useMemo(
         () => buildRows(roomTypes, filters, collapsedIds),
         [roomTypes, filters, collapsedIds],
@@ -263,7 +266,8 @@ export function RateCalendarGrid({
                 ref={gridRef}
                 aria-label="Rate calendar"
                 className="rounded-none border-x-0"
-                labelWidth={288}
+                labelWidth={labelWidthOn(screen, 288)}
+                columnWidth={screen === 'desktop' ? 88 : 72}
                 pinKey="rate-calendar"
                 fill
                 groupHeight={56}
@@ -293,11 +297,11 @@ export function RateCalendarGrid({
                                     className="size-4 shrink-0"
                                 />
                             )}
-                            <span className="truncate text-sm font-semibold">
+                            <span className="text-sm font-semibold max-md:line-clamp-2 max-md:text-xs max-md:leading-tight md:truncate">
                                 {row.roomType.name}
                             </span>
                             {row.collapsed && (
-                                <span className="ml-auto shrink-0 text-xs text-grid-muted-foreground">
+                                <span className="ml-auto shrink-0 text-xs text-grid-muted-foreground max-md:hidden">
                                     {row.planCount}{' '}
                                     {row.planCount === 1 ? 'plan' : 'plans'}
                                 </span>
@@ -306,7 +310,7 @@ export function RateCalendarGrid({
                     ) : (
                         <span className="flex min-w-0 flex-col">
                             <span className="flex min-w-0 items-center gap-1">
-                                <span className="truncate text-sm">
+                                <span className="text-sm max-md:line-clamp-2 max-md:text-xs max-md:leading-tight md:truncate">
                                     {row.plan.name}
                                 </span>
                                 <InclusionsPopover
@@ -317,7 +321,7 @@ export function RateCalendarGrid({
                             {planNote(row.plan) && (
                                 <span
                                     title={planNote(row.plan) ?? undefined}
-                                    className="truncate text-xs text-grid-muted-foreground"
+                                    className="truncate text-xs text-grid-muted-foreground max-md:hidden"
                                 >
                                     {planNote(row.plan)}
                                 </span>

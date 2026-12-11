@@ -57,12 +57,10 @@ export function LabelText({
         <>
             {text.title}
             {count !== undefined && (
-                <>
+                <span className="text-grid-muted-foreground tabular-nums max-md:hidden">
                     {' '}
-                    <span className="text-grid-muted-foreground tabular-nums">
-                        ({count})
-                    </span>
-                </>
+                    ({count})
+                </span>
             )}
         </>
     );
@@ -75,7 +73,9 @@ export function LabelText({
                     indent && 'pl-3',
                 )}
             >
-                <span className="shrink-0 text-sm">{name}</span>
+                <span className="max-w-full shrink-0 truncate text-sm">
+                    {name}
+                </span>
                 {text.detail !== null && (
                     <span className="min-w-0 truncate text-xs text-grid-muted-foreground">
                         {text.detail}
@@ -209,7 +209,9 @@ export function GroupLabel({
             onClick={() => onToggle(row.groupKey)}
         >
             <Chevron aria-hidden className="size-4 shrink-0" />
-            <span className="truncate text-sm font-semibold">{row.title}</span>
+            <span className="text-sm font-semibold max-md:line-clamp-2 max-md:text-xs max-md:leading-tight md:truncate">
+                {row.title}
+            </span>
             {row.collapsed && (
                 <span className="ml-auto shrink-0 text-xs text-grid-muted-foreground tabular-nums">
                     {row.count}
@@ -240,7 +242,7 @@ export function FoldLabel({
     const Chevron = count.open ? ChevronDown : ChevronRight;
 
     return (
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1 md:gap-2">
             <FoldButton
                 count={count}
                 Chevron={Chevron}
@@ -279,7 +281,7 @@ function FoldButton({
             type="button"
             aria-expanded={count.open}
             title={count.open ? 'Hide bars' : 'Show bars'}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex min-w-0 flex-1 items-center gap-1 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:gap-2"
             onClick={() => onToggle(count.unitKey)}
         >
             <Chevron aria-hidden className="size-4 shrink-0" />

@@ -123,6 +123,8 @@ Compact shows more rooms on screen. Every label and stay bar is one line. Normal
 | Label width | 288 px | 224 px  |
 | Night width | 88 px  | 64 px   |
 
+- **Phones and tablets** (below `lg`, 1024 px; user, 2026-12-11) always show Compact, whatever the choice, so the Layout setting hides there. The label column is narrower: 160 px on a tablet, 112 px on a phone (`timelineSizes()`, unit tested). On a phone a heading takes up to two lines and a folding row drops its (n). The group Timeline keeps its own sizes.
+- **A phone held sideways** (`useShortScreen`, the `short` variant) shows one slim Occupancy row, 28 px with only the percent of every unit, whatever the Occupancy rows choice.
 - Nights are narrower, so more days fit, and still wide enough for a name on a 2-night bar. The group Timeline keeps its own month size (`compact` in `SIZES`); the property's Compact is `oneLine`.
 - **Labels.** The muted detail sits beside the name, not under it, with no middle dot. It is cut short first, so the name always shows (`roomLabelText()` and `foldDetail()` in `row-label.ts`, unit tested).
 

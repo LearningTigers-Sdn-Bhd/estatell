@@ -63,7 +63,13 @@ const ROW_HEIGHTS: Record<InventoryRowStyle, number> = {
 export function inventoryHeight(
     kinds: InventoryKind[],
     style: InventoryRowStyle,
+    /** One short row: only the percent. */
+    slim = false,
 ): number {
+    if (slim) {
+        return ROW_HEIGHTS.percent;
+    }
+
     return kinds.length === 1 ? 64 : kinds.length * ROW_HEIGHTS[style];
 }
 
@@ -77,7 +83,21 @@ const KINDS = {
  * The labels of the occupancy rows: one label, or All units, Private rooms and Shared dorms with how many units,
  * rooms or beds each counts.
  */
-export function InventoryLabels({ kinds }: { kinds: InventoryKind[] }) {
+export function InventoryLabels({
+    kinds,
+    slim = false,
+}: {
+    kinds: InventoryKind[];
+    slim?: boolean;
+}) {
+    if (slim) {
+        return (
+            <span className="truncate text-xs font-semibold tracking-wide text-grid-header-foreground uppercase">
+                Occupancy
+            </span>
+        );
+    }
+
     if (kinds.length === 1) {
         return <InventoryFooterLabel />;
     }
@@ -99,7 +119,7 @@ export function InventoryLabels({ kinds }: { kinds: InventoryKind[] }) {
                         <span className="truncate text-xs font-semibold tracking-wide text-grid-header-foreground uppercase">
                             {label}
                         </span>
-                        <span className="ml-auto truncate text-xs text-grid-muted-foreground tabular-nums">
+                        <span className="ml-auto truncate text-xs text-grid-muted-foreground tabular-nums max-lg:hidden">
                             {count} {count === 1 ? unit[0] : unit[1]}
                         </span>
                     </div>
@@ -115,13 +135,27 @@ export function InventoryCells({
     date,
     style,
     compact = false,
+    slim = false,
 }: {
     kinds: InventoryKind[];
     date: string;
     style: InventoryRowStyle;
     /** Compact layout, for the property with one row. */
     compact?: boolean;
+    /** One short row: only the percent. */
+    slim?: boolean;
 }) {
+    if (slim) {
+        return (
+            <div className="flex h-full flex-col">
+                <InventoryKindCell
+                    day={kinds[0].byDate.get(date)}
+                    style="percent"
+                />
+            </div>
+        );
+    }
+
     if (kinds.length === 1) {
         return (
             <InventoryFooterCell
