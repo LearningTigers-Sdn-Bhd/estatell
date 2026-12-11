@@ -123,7 +123,7 @@ test('the owner column is skipped, and unknown permissions or other properties\'
         ->assertSessionHasErrors('roles');
 
     expect($ownerRole->permissions()->count())->toBe(91)
-        ->and(roleOf($other, DefaultRoleEnum::Manager)->permissions()->count())->toBe(82)
+        ->and(roleOf($other, DefaultRoleEnum::Manager)->permissions()->count())->toBe(83)
         ->and(Activity::query()->count())->toBe(0);
 });
 
