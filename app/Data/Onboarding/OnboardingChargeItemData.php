@@ -9,7 +9,7 @@ use Spatie\LaravelData\Data;
 
 /**
  * One saved charge item as a row of the onboarding Charge items table. A starter item (it owns a system posting code)
- * shows its category and code as fixed text. `taxIds` falls back to `presetTaxIds` for a starter item with no tax.
+ * shows its category and code as fixed text. `taxIds` holds only the saved taxes.
  */
 class OnboardingChargeItemData extends Data
 {
@@ -27,12 +27,8 @@ class OnboardingChargeItemData extends Data
         public array $taxIds,
     ) {}
 
-    /**
-     * @param  list<int>  $presetTaxIds
-     */
-    public static function fromModel(ChargeItem $chargeItem, array $presetTaxIds): self
+    public static function fromModel(ChargeItem $chargeItem): self
     {
-        $isStarter = $chargeItem->transactionCode->system_key !== null;
         $taxIds = array_values($chargeItem->transactionCode->applicableTaxes
             ->pluck('id')
             ->map(fn (mixed $id): int => (int) $id)
@@ -44,12 +40,12 @@ class OnboardingChargeItemData extends Data
             name: $chargeItem->name,
             code: $chargeItem->transactionCode->code,
             category: $chargeItem->transactionCode->category,
-            isStarter: $isStarter,
+            isStarter: $chargeItem->transactionCode->system_key !== null,
             defaultAmount: $chargeItem->default_amount,
             chargingUnit: $chargeItem->charging_unit,
             allowOverride: $chargeItem->allow_override,
             active: $chargeItem->active,
-            taxIds: $isStarter && $taxIds === [] ? $presetTaxIds : $taxIds,
+            taxIds: $taxIds,
         );
     }
 }

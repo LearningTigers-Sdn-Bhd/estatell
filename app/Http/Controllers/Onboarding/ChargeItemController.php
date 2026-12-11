@@ -25,14 +25,13 @@ use Inertia\Response;
 class ChargeItemController extends Controller
 {
     /**
-     * The property's charge items without Transport (boat fares own those), the enabled taxes, the taxes a new row or a
-     * starter item without tax starts with, and the codes already taken, so a new row's code can show its number. A
+     * The property's charge items without Transport (boat fares own those), the enabled taxes, the taxes a new row
+     * starts with, and the codes already taken, so a new row's code can show its number. A
      * locked step opens as a preview. `from=taxes` marks the arrival from the Taxes hint, which highlights the Taxes column.
      */
     public function edit(Request $request, Property $property, OnboardingProgress $progress, ChargeItemTaxPreselection $preselection): Response
     {
         $blockingStep = $progress->blockingStep($property, OnboardingStep::ChargeItems);
-        $presetTaxIds = $preselection->forProperty($property);
 
         return Inertia::render('onboarding/charge-items', [
             'chargeItems' => $property->chargeItems()
@@ -40,13 +39,13 @@ class ChargeItemController extends Controller
                 ->whereHas('transactionCode', fn (Builder $query) => $query->where('category', '!=', TransactionCategory::Transport->value))
                 ->ordered()
                 ->get()
-                ->map(fn (ChargeItem $chargeItem): OnboardingChargeItemData => OnboardingChargeItemData::fromModel($chargeItem, $presetTaxIds)),
+                ->map(fn (ChargeItem $chargeItem): OnboardingChargeItemData => OnboardingChargeItemData::fromModel($chargeItem)),
             'taxes' => $property->taxes()
                 ->where('enabled', true)
                 ->orderBy('name')
                 ->get()
                 ->map(fn (Tax $tax): ChargeItemTaxData => ChargeItemTaxData::fromModel($tax)),
-            'presetTaxIds' => $presetTaxIds,
+            'presetTaxIds' => $preselection->forProperty($property),
             'takenCodes' => $property->transactionCodes()->pluck('code')->map(fn (string $code): string => mb_strtoupper($code))->values()->all(),
             'categories' => TransactionCategory::onboardingChargeItemOptions(),
             'chargingUnits' => ChargingUnit::options(),
