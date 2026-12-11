@@ -1,6 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import { ChartGantt } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { FacilityDaySheet } from '@/components/pms/facilities/facility-day-sheet';
 import type { FacilityDayCell } from '@/components/pms/facilities/facility-day-sheet';
@@ -12,6 +12,7 @@ import { RateRangeSheet } from '@/components/pms/rate-plans/rate-range-sheet';
 import type { RateRange } from '@/components/pms/rate-plans/rate-range-sheet';
 import { BlockRoomDialog } from '@/components/pms/stay-view/cell-actions';
 import type { BlockCell } from '@/components/pms/stay-view/cell-actions';
+import { filterStays } from '@/components/pms/stay-view/filter-stays';
 import { NO_FOLDS } from '@/components/pms/stay-view/fold-rows';
 import { FullScreenButton } from '@/components/pms/grid/full-screen-button';
 import { HidingToolbar } from '@/components/pms/grid/hiding-toolbar';
@@ -38,6 +39,8 @@ import {
 import type { DateWindow } from '@/components/pms/stay-view/stay-view-url';
 import {
     planChoices,
+    MIXED_ROOM_TYPES_HINT,
+    mixesRoomTypes,
     resolveChoice,
 } from '@/components/pms/stay-view/nightly-rate';
 import { useStayViewGrouping } from '@/components/pms/stay-view/use-stay-view-grouping';
@@ -185,6 +188,17 @@ export default function Timeline({
                   })
             : undefined;
     const ratePlanIds = resolveChoice(rates, rateChoice).ratePlanIds;
+    // On a phone the grid's corner has no room for this, so Settings says it too.
+    const ratesHint = useMemo(
+        () =>
+            mixesRoomTypes(
+                filterStays(rooms, stays, filters).rooms,
+                filters.groupBy,
+            )
+                ? MIXED_ROOM_TYPES_HINT
+                : undefined,
+        [rooms, stays, filters],
+    );
     const range: DateWindow = { from: stayWindow.from, to: stayWindow.to };
 
     const hrefFor = (target: DateWindow) =>
@@ -355,6 +369,7 @@ export default function Timeline({
                                             onRatePlanIdsChange={(ids) =>
                                                 setVisitPlanIds(ids.map(Number))
                                             }
+                                            ratesHint={ratesHint}
                                             editRates={preferences.editRates}
                                             onEditRatesChange={
                                                 canEditRates

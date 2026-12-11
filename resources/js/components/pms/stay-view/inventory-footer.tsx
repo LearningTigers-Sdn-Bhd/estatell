@@ -1,6 +1,7 @@
 import { BedDouble, BedSingle, Building2 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
+import type { TimelineLayout } from './row-label';
 import type { InventoryDay, InventoryKind } from './summarize-inventory';
 
 /** A small bar with a track that shows on the grid's muted backgrounds, where the default muted track vanishes. */
@@ -85,9 +86,12 @@ const KINDS = {
  */
 export function InventoryLabels({
     kinds,
+    layout,
     slim = false,
 }: {
     kinds: InventoryKind[];
+    /** Compact hides the counts under `lg`, where its label column is narrower. The group Timeline keeps them. */
+    layout: TimelineLayout;
     slim?: boolean;
 }) {
     if (slim) {
@@ -119,7 +123,12 @@ export function InventoryLabels({
                         <span className="truncate text-xs font-semibold tracking-wide text-grid-header-foreground uppercase">
                             {label}
                         </span>
-                        <span className="ml-auto truncate text-xs text-grid-muted-foreground tabular-nums max-lg:hidden">
+                        <span
+                            className={cn(
+                                'ml-auto truncate text-xs text-grid-muted-foreground tabular-nums',
+                                layout === 'compact' && 'max-lg:hidden',
+                            )}
+                        >
                             {count} {count === 1 ? unit[0] : unit[1]}
                         </span>
                     </div>

@@ -53,6 +53,8 @@ import {
 import {
     planChoices,
     plansOnDate,
+    MIXED_ROOM_TYPES_HINT,
+    mixesRoomTypes,
     resolveChoice,
     togglePlan,
 } from './nightly-rate';
@@ -953,7 +955,8 @@ export function StayViewTimeline({
         timelineDrag.isClickAfterDrop() ? undefined : onOpenStay(unitId);
     const showsPrices = priceInGroups || pinnedType !== null;
     // Rates are on, but the rooms on screen are of several room types, so no price is right for all of them.
-    const ratesHint = hasRates && !priceInGroups && shownTypes.size > 1;
+    const ratesHint =
+        hasRates && mixesRoomTypes(visible.rooms, filters.groupBy);
 
     return (
         <DndContext
@@ -1277,7 +1280,7 @@ export function StayViewTimeline({
                                   }
                                   disabledReason={
                                       ratesHint
-                                          ? 'Several room types are on screen, so no one price fits. Group by Room type to see and edit rates.'
+                                          ? MIXED_ROOM_TYPES_HINT
                                           : undefined
                                   }
                               />
@@ -1299,6 +1302,7 @@ export function StayViewTimeline({
                                       >
                                           <InventoryLabels
                                               kinds={inventory}
+                                              layout={layout}
                                               slim={slim}
                                           />
                                       </div>
@@ -1398,7 +1402,11 @@ export function StayViewTimeline({
                         : undefined
                 }
                 renderFooterLabel={() => (
-                    <InventoryLabels kinds={inventory} slim={slim} />
+                    <InventoryLabels
+                        kinds={inventory}
+                        layout={layout}
+                        slim={slim}
+                    />
                 )}
                 renderFooterCell={
                     occupancyOnTop

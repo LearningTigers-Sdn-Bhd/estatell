@@ -57,7 +57,13 @@ export function LabelText({
         <>
             {text.title}
             {count !== undefined && (
-                <span className="text-grid-muted-foreground tabular-nums max-md:hidden">
+                <span
+                    className={cn(
+                        'text-grid-muted-foreground tabular-nums',
+                        // The group Timeline (Normal) keeps its wider label column on a phone.
+                        layout === 'compact' && 'max-md:hidden',
+                    )}
+                >
                     {' '}
                     ({count})
                 </span>

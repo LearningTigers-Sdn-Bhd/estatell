@@ -84,6 +84,7 @@ export function StayViewSettings({
     planOptions,
     ratePlanIds,
     onRatePlanIdsChange,
+    ratesHint,
     editRates,
     onEditRatesChange,
     showFacilities,
@@ -117,6 +118,8 @@ export function StayViewSettings({
     /** The picked plans, as option values. */
     ratePlanIds: string[];
     onRatePlanIdsChange: (ratePlanIds: string[]) => void;
+    /** Why no price shows now, when that is so. */
+    ratesHint?: string;
     editRates: boolean;
     /** Left out without `rates.manage`, so the switch does not show. */
     onEditRatesChange?: (edit: boolean) => void;
@@ -310,6 +313,9 @@ export function StayViewSettings({
                         </FieldLabel>
                         {showRates && planOptions.length > 0 && (
                             <div className="flex flex-col gap-2 border-t border-primary/30 p-2.5">
+                                {ratesHint && (
+                                    <p className="text-sm">{ratesHint}</p>
+                                )}
                                 <Label htmlFor="stay-view-rate-plan">
                                     Rate plans
                                 </Label>
