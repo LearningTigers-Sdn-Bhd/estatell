@@ -160,9 +160,9 @@ export function SavingsCalculator() {
                             </div>
                         </div>
                         <p className="mt-7 border-t border-border pt-5 text-xs leading-relaxed text-foreground/75">
-                            Based on moving {share}% of OTA revenue to WAStays
-                            at a 10% fee, compared with 18–25% OTA commission.
-                            Illustrative estimate.
+                            Example based on moving {share}% of OTA revenue to
+                            WAStays at a 10% fee, compared with 18–25% OTA
+                            commission. Final pricing may differ.
                         </p>
                     </div>
                 </div>
@@ -175,7 +175,7 @@ export function SavingsCalculator() {
                             10%
                         </dd>
                         <p className="mt-2 text-xs leading-relaxed text-foreground/75">
-                            Commission, including payment gateway fee
+                            Example commission, including payment gateway fee
                         </p>
                     </div>
                     <div>
@@ -196,11 +196,11 @@ export function SavingsCalculator() {
                         <dd className="mt-3 text-4xl font-medium tracking-tight">
                             0%{' '}
                             <span className="text-base tracking-normal">
-                                commission
+                                OTA commission
                             </span>
                         </dd>
                         <p className="mt-2 text-xs leading-relaxed text-foreground/75">
-                            Booking Engine fee applies
+                            A Booking Engine fee applies
                         </p>
                     </div>
                 </dl>
