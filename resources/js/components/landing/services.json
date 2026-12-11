@@ -9,8 +9,8 @@
         },
         "slug": "hotel-pms",
         "name": "Hotel PMS",
-        "metaTitle": "Hotel PMS for Independent and Boutique Hotels",
-        "description": "Estatell PMS runs reservations, front desk, housekeeping, reports and invoicing in one system. Priced by room count, built for independent and boutique hotels.",
+        "metaTitle": "Hotel PMS Malaysia for Independent and Boutique Hotels",
+        "description": "Estatell is a hotel PMS for independent and boutique hotels in Malaysia. Run reservations, front desk, housekeeping, reports and invoicing in one system.",
         "headline": ["Hotel PMS.", "Every booking in one list."],
         "answer": "Estatell PMS is a property management system for independent and boutique hotels. It keeps reservations, front desk, housekeeping, reports and invoices in one place, so your team stops switching between tools. Direct and OTA bookings sit in the same list, with the guest name and stay details for each room.",
         "featuresTitle": "What your team gets",
@@ -62,7 +62,8 @@
                 "a": "Yes. Channel Manager runs on its own or paired with PMS. Paired, OTA bookings land in the same reservation list as your direct bookings."
             }
         ],
-        "blurb": "Reservations, front desk, housekeeping and reports."
+        "blurb": "Reservations, front desk, housekeeping and reports.",
+        "related": ["channel-manager", "booking-engine", "guest-experience"]
     },
     {
         "visual": {
@@ -70,8 +71,8 @@
         },
         "slug": "channel-manager",
         "name": "Channel Manager",
-        "metaTitle": "Hotel Channel Manager for 9+ OTAs",
-        "description": "Estatell Channel Manager syncs rates, rooms and availability across 9+ OTAs with two-way sync, so a room sold on one channel closes on the others.",
+        "metaTitle": "Hotel Channel Manager Malaysia: Sync 9+ OTAs",
+        "description": "Estatell Channel Manager syncs rates, rooms and availability across 9+ OTAs for hotels in Malaysia. A room sold on one channel closes on the others.",
         "headline": [
             "Channel Manager.",
             "Sell a room once, close it everywhere."
@@ -126,7 +127,8 @@
                 "a": "By room-count tier, the same way as the PMS."
             }
         ],
-        "blurb": "Rates, rooms and availability across 9+ OTAs."
+        "blurb": "Rates, rooms and availability across 9+ OTAs.",
+        "related": ["hotel-pms", "booking-engine", "direct-booking"]
     },
     {
         "visual": {
@@ -138,10 +140,13 @@
         },
         "slug": "booking-engine",
         "name": "Booking Engine",
-        "metaTitle": "Hotel Booking Engine with No Commission",
-        "description": "Take direct bookings on your own hotel website with FPX and card payments. No commission on bookings made there, only the Booking Engine fee.",
-        "headline": ["Booking Engine.", "Direct bookings, no commission."],
-        "answer": "Estatell Booking Engine lets guests book on your own hotel website and pay by FPX or card. A booking made there carries no commission, only the Booking Engine fee. Each direct booking also adds a guest to a database you own.",
+        "metaTitle": "Hotel Booking Engine Malaysia: FPX and Card Payments",
+        "description": "Take direct bookings on your own hotel website in Malaysia with FPX and card payments. No OTA commission on bookings made there. A Booking Engine fee applies.",
+        "headline": [
+            "Booking Engine.",
+            "Direct bookings, on your own website."
+        ],
+        "answer": "Estatell Booking Engine lets guests book on your own hotel website and pay by FPX or card. A booking made there carries no OTA commission. A Booking Engine fee applies. Each direct booking also adds a guest to a database you own.",
         "featuresTitle": "How direct booking works",
         "features": [
             {
@@ -176,7 +181,7 @@
             },
             {
                 "q": "Is there commission on direct bookings?",
-                "a": "No commission applies to bookings made on your own website. You pay only the Booking Engine fee."
+                "a": "There is no OTA commission on bookings made on your own website. Estatell charges a Booking Engine fee. Contact us for current pricing."
             },
             {
                 "q": "Which payment methods are supported?",
@@ -191,7 +196,176 @@
                 "a": "It depends on your OTA mix. The savings calculator on our home page lets you test your own numbers."
             }
         ],
-        "blurb": "Book on your own site, pay by FPX or card."
+        "blurb": "Book on your own site, pay by FPX or card.",
+        "related": ["direct-booking", "channel-manager", "hotel-pms"]
+    },
+    {
+        "visual": {
+            "type": "photo",
+            "src": "/images/landing/booking-confirmation.webp",
+            "alt": "A traveller sits beside a suitcase and smiles at the booking on a phone.",
+            "width": 1374,
+            "height": 1145
+        },
+        "slug": "direct-booking",
+        "name": "Direct Booking",
+        "metaTitle": "Hotel Direct Booking: Get More Bookings on Your Own Website",
+        "description": "How hotels in Malaysia get more direct bookings: a website that takes payment, WhatsApp enquiries that turn into stays, and a guest list you own.",
+        "headline": ["Direct Booking.", "Guests book with you, not an OTA."],
+        "answer": "A direct booking is a stay the guest books with your hotel instead of through an OTA such as Agoda or Booking.com. You pay no OTA commission on it and you keep the guest’s details. To get more of them, make your own website easy to book on, answer enquiries quickly and invite past guests back.",
+        "featuresTitle": "How to get more direct bookings",
+        "features": [
+            {
+                "title": "Let guests book and pay on your site",
+                "body": "A contact form can lose guests. The Booking Engine shows rooms and prices, and takes FPX and card payments.",
+                "link": {
+                    "slug": "booking-engine",
+                    "label": "See the Booking Engine"
+                }
+            },
+            {
+                "title": "Keep your OTAs, and stay in sync",
+                "body": "OTAs still bring new guests. The Channel Manager updates your direct channel and your OTAs together, so a direct booking does not cause an overbooking.",
+                "link": {
+                    "slug": "channel-manager",
+                    "label": "See the Channel Manager"
+                }
+            },
+            {
+                "title": "Answer enquiries on WhatsApp",
+                "body": "AI answers questions at any hour and guides guests through booking, so an enquiry at midnight does not wait until morning.",
+                "link": {
+                    "slug": "ai-concierge",
+                    "label": "See the AI Concierge"
+                }
+            },
+            {
+                "title": "Invite past guests back",
+                "body": "Every direct booking adds to a guest database you own. Use it to bring guests back without paying OTA commission again."
+            },
+            {
+                "title": "Turn walk-ins into direct bookings",
+                "body": "Walk-in guests scan a QR code in your lobby, book direct from their phone and pay online.",
+                "link": {
+                    "slug": "self-check-in",
+                    "label": "See Self Check-in"
+                }
+            },
+            {
+                "title": "Keep every booking in one list",
+                "body": "Direct and OTA bookings sit in the same reservation list, so your team works the same way for both.",
+                "link": {
+                    "slug": "hotel-pms",
+                    "label": "See the Hotel PMS"
+                }
+            }
+        ],
+        "faqs": [
+            {
+                "q": "What is a direct booking for a hotel?",
+                "a": "A stay the guest books with the hotel itself, such as on the hotel’s own website, instead of through an online travel agent (OTA)."
+            },
+            {
+                "q": "Why are direct bookings better than OTA bookings?",
+                "a": "You pay no OTA commission, you keep the guest’s contact details, and you can invite them back yourself. OTAs are still useful for reaching guests who do not know your hotel yet."
+            },
+            {
+                "q": "Are direct bookings free?",
+                "a": "No. You save the OTA commission, but a Booking Engine fee applies. Contact us for current pricing."
+            },
+            {
+                "q": "Should my hotel stop using OTAs?",
+                "a": "No. The two work well together. OTAs help new guests find you, and direct booking gives them a reason to come back to you."
+            },
+            {
+                "q": "What is the difference between direct booking and a booking engine?",
+                "a": "Direct booking is the way a guest books with you. A booking engine is the tool on your website that shows rooms, takes the booking and collects payment."
+            }
+        ],
+        "blurb": "More stays booked with you, fewer through OTAs.",
+        "related": ["booking-engine", "channel-manager", "ai-concierge"]
+    },
+    {
+        "visual": {
+            "type": "photo",
+            "src": "/images/landing/guest-arrival.webp",
+            "alt": "A guest with a suitcase looks at a phone while walking into a hotel entrance.",
+            "width": 1200,
+            "height": 800
+        },
+        "slug": "guest-experience",
+        "name": "Guest Experience",
+        "metaTitle": "Hotel Guest Experience and Automation Software",
+        "description": "Automate the guest journey at your hotel in Malaysia: pre-check-in, WhatsApp messages, self check-in, smart-lock PINs and guest requests, all in one system.",
+        "headline": ["Guest Experience.", "Less waiting at every step."],
+        "answer": "Hotel guest experience software handles the routine parts of a stay, so guests wait less and your team has more time for them. Estatell sends the messages around each stay, lets guests check in on their own, gives them a PIN for the door and answers their questions on WhatsApp.",
+        "featuresTitle": "What you can automate",
+        "features": [
+            {
+                "title": "Pre-check-in before arrival",
+                "body": "Guests receive a link by email and WhatsApp. They upload documents and pay the deposit before they travel."
+            },
+            {
+                "title": "Check-in on the guest’s phone",
+                "body": "Guests scan a QR code in the lobby, verify their ID and pay if needed. No kiosk is required.",
+                "link": {
+                    "slug": "self-check-in",
+                    "label": "See Self Check-in"
+                }
+            },
+            {
+                "title": "Check-in at a kiosk",
+                "body": "Prefer a screen in the lobby? Guests scan their booking, verify their ID and collect a key or PIN.",
+                "link": {
+                    "slug": "check-in-kiosk",
+                    "label": "See the Check-in Kiosk"
+                }
+            },
+            {
+                "title": "A door PIN for each stay",
+                "body": "The PIN is created at check-in and removed at check-out. It follows the guest if they change rooms.",
+                "link": {
+                    "slug": "smart-locks",
+                    "label": "See Smart Locks"
+                }
+            },
+            {
+                "title": "Answers and requests on WhatsApp",
+                "body": "AI answers common questions at any hour. Requests and complaints go to the right team and are tracked.",
+                "link": {
+                    "slug": "ai-concierge",
+                    "label": "See the AI Concierge"
+                }
+            },
+            {
+                "title": "Messages around the stay",
+                "body": "Welcome, mid-stay, check-out and review messages go out around each stay, followed by an offer to come back."
+            }
+        ],
+        "faqs": [
+            {
+                "q": "What is hotel guest experience software?",
+                "a": "Software that helps a hotel look after guests before, during and after a stay. It covers messages, check-in, room access and guest requests."
+            },
+            {
+                "q": "Which hotel tasks can be automated?",
+                "a": "With Estatell: pre-check-in, guest messages, self check-in, smart-lock PINs, answers to common questions, and the routing of requests and complaints to your team."
+            },
+            {
+                "q": "Does automation replace hotel staff?",
+                "a": "No. It takes routine work off the desk. Your team still sees every arrival, request and complaint, and acts on them."
+            },
+            {
+                "q": "Do guests need to install an app?",
+                "a": "No. Guests use links, a QR code and WhatsApp on their own phone, and type the PIN on the lock keypad."
+            },
+            {
+                "q": "Do I need every Estatell service to start?",
+                "a": "No. Start with the PMS, then add the AI Concierge, self check-in, a kiosk or smart locks when you are ready."
+            }
+        ],
+        "blurb": "Messages, check-in, door PINs and requests, handled.",
+        "related": ["ai-concierge", "self-check-in", "smart-locks"]
     },
     {
         "visual": {
@@ -199,8 +373,8 @@
         },
         "slug": "ai-concierge",
         "name": "AI Concierge",
-        "metaTitle": "AI Concierge for Hotels on WhatsApp",
-        "description": "Estatell AI Concierge answers guest questions on WhatsApp at any hour, handles housekeeping requests and complaints, and runs guest messages around each stay.",
+        "metaTitle": "Hotel AI Concierge on WhatsApp, Malaysia",
+        "description": "Estatell AI Concierge answers hotel guests on WhatsApp at any hour, handles housekeeping requests and complaints, and runs guest messages around each stay.",
         "headline": ["AI Concierge.", "Guests ask on WhatsApp. It answers."],
         "answer": "Estatell AI Concierge answers guest questions on WhatsApp at any hour: Wi-Fi, room facilities, parking, hotel policies, check-in times and safety. It also sends the messages around a stay and routes guest requests and complaints to your team.",
         "featuresTitle": "What guests can do in chat",
@@ -256,7 +430,8 @@
                 "a": "It is an optional fourth step after your PMS, Channel Manager and Booking Engine are live."
             }
         ],
-        "blurb": "WhatsApp answers, requests and complaints, any hour."
+        "blurb": "WhatsApp answers, requests and complaints, any hour.",
+        "related": ["guest-experience", "direct-booking", "self-check-in"]
     },
     {
         "visual": {
@@ -264,8 +439,8 @@
         },
         "slug": "smart-locks",
         "name": "Smart Locks",
-        "metaTitle": "Hotel Smart Lock Integration with PIN Codes",
-        "description": "Estatell issues a smart lock PIN for each stay at check-in and removes it at check-out. See Est hotel and apartment door lock models and ask which come with TTLock Bluetooth.",
+        "metaTitle": "Hotel Smart Locks Malaysia with PIN Codes",
+        "description": "Hotel smart locks in Malaysia, connected to your PMS. Estatell issues a PIN for each stay at check-in and removes it at check-out. See Est door lock models.",
         "headline": ["Smart Locks.", "A PIN for each stay, gone at check-out."],
         "answer": "Estatell connects to TTLock smart locks and issues a PIN for each stay. The PIN is created at check-in and removed at check-out, and it follows the guest if they change rooms. On remote check-in, the PIN goes straight to the guest’s phone.",
         "featuresTitle": "What Estatell does with your locks",
@@ -385,7 +560,8 @@
                 "a": "Yes. The kiosk can hand over a room key or a smart-lock PIN with a printed receipt."
             }
         ],
-        "blurb": "A PIN created at check-in and removed at check-out."
+        "blurb": "A PIN created at check-in and removed at check-out.",
+        "related": ["self-check-in", "check-in-kiosk", "guest-experience"]
     },
     {
         "visual": {
@@ -393,8 +569,8 @@
         },
         "slug": "self-check-in",
         "name": "Self Check-in",
-        "metaTitle": "Kiosk-free Hotel Self Check-in from Any Phone",
-        "description": "Guests scan a lobby QR, upload their ID, pay online and receive a smart-lock PIN on their own phone. No kiosk hardware, connected to your Estatell PMS.",
+        "metaTitle": "Hotel Self Check-in System Malaysia: No Kiosk Needed",
+        "description": "A hotel self check-in system for Malaysia. Guests scan a lobby QR, upload their ID, pay online and get a smart-lock PIN on their own phone. No kiosk needed.",
         "headline": ["Self Check-in.", "Scan. Verify. Open the door."],
         "answer": "Estatell self check-in lets guests check in on their own phone by scanning a QR code in your lobby. Walk-in and pre-booked guests upload a passport or ID, pay online if unpaid, and receive a smart-lock PIN once confirmed. No kiosk hardware is needed, and everything stays in sync with your PMS.",
         "featuresTitle": "Why hotels go kiosk-free",
@@ -455,7 +631,8 @@
                 "a": "Yes. Every check-in ends with a smart-lock PIN, coupled with your Estatell PMS."
             }
         ],
-        "blurb": "Scan the lobby QR, verify ID, get a PIN."
+        "blurb": "Scan the lobby QR, verify ID, get a PIN.",
+        "related": ["check-in-kiosk", "smart-locks", "guest-experience"]
     },
     {
         "visual": {
@@ -467,8 +644,8 @@
         },
         "slug": "check-in-kiosk",
         "name": "Check-in Kiosk",
-        "metaTitle": "Hotel Self Check-in Kiosk",
-        "description": "Guests scan their booking QR, verify their ID and collect a room key or smart-lock PIN at the Estatell self check-in kiosk, connected to your PMS.",
+        "metaTitle": "Hotel Self Check-in Kiosk Malaysia",
+        "description": "Self check-in kiosk for hotels in Malaysia. Guests scan their booking QR, verify their ID and collect a room key or smart-lock PIN, connected to your PMS.",
         "headline": ["Check-in Kiosk.", "Arrive. Scan. Settle in."],
         "answer": "The Estatell check-in kiosk lets guests who pre-checked in scan the QR code from their email or WhatsApp, verify their ID and collect a room key or smart-lock PIN with a printed receipt. It is connected to your PMS, so guest records and room status stay in sync.",
         "featuresTitle": "Why hotels add a kiosk",
@@ -529,6 +706,7 @@
                 "a": "Hardware and screen options vary by property. We confirm them during your walkthrough."
             }
         ],
-        "blurb": "Scan the booking, verify ID, collect a key."
+        "blurb": "Scan the booking, verify ID, collect a key.",
+        "related": ["self-check-in", "smart-locks", "guest-experience"]
     }
 ]

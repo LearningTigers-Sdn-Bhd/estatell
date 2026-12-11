@@ -8,6 +8,11 @@ const defaultImage: Image = {
     height: 941,
 };
 
+const brandSuffix = ' | Estatell';
+
+/** Public pages write the brand themselves, with a capital E. Every other page gets the app name from app.tsx. */
+export const hasBrand = (title: string) => title.endsWith(brandSuffix);
+
 export function useSiteUrl() {
     return usePage().props.siteUrl;
 }
@@ -25,7 +30,7 @@ export function organizationNode(siteUrl: string) {
 }
 
 type PageMetaProps = {
-    /** Page title. The app appends its name, so leave the brand out. */
+    /** Page title. The brand is added here, so leave it out. */
     title: string;
     description: string;
     /** Path of this page, for the canonical and og:url. */
@@ -45,6 +50,7 @@ export function PageMeta({
 }: PageMetaProps) {
     const siteUrl = useSiteUrl();
     const url = `${siteUrl}${path}`;
+    const fullTitle = `${title}${brandSuffix}`;
     const imageUrl = `${siteUrl}${image.src}`;
     const graph = {
         '@context': 'https://schema.org',
@@ -52,12 +58,12 @@ export function PageMeta({
     };
 
     return (
-        <Head title={title}>
+        <Head title={fullTitle}>
             <meta name="description" content={description} />
             <link rel="canonical" href={url} />
             <meta property="og:type" content="website" />
             <meta property="og:site_name" content="Estatell" />
-            <meta property="og:title" content={`${title} | Estatell`} />
+            <meta property="og:title" content={fullTitle} />
             <meta property="og:description" content={description} />
             <meta property="og:url" content={url} />
             <meta property="og:image" content={imageUrl} />

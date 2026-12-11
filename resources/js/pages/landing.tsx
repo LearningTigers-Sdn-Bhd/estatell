@@ -12,7 +12,7 @@ import { SavingsCalculator } from '@/components/landing/savings-calculator';
 import { PageMeta, useSiteUrl } from '@/components/landing/seo';
 
 const description =
-    'PMS, Channel Manager and Booking Engine in one system. AI, automation and self-service layered on top to run your hotel end to end.';
+    'Run your hotel in Malaysia from one system: PMS, Channel Manager and Booking Engine, with AI, automation and self-service on top.';
 
 export default function Landing() {
     const siteUrl = useSiteUrl();
@@ -31,14 +31,14 @@ export default function Landing() {
     return (
         <>
             <PageMeta
-                title="The Hotel Operating Core"
+                title="Hotel PMS, Channel Manager and Booking Engine in Malaysia"
                 description={description}
                 path="/"
                 nodes={[
                     {
                         '@type': 'WebSite',
                         name: 'Estatell',
-                        url: siteUrl,
+                        url: `${siteUrl}/`,
                         publisher: { '@id': `${siteUrl}/#organization` },
                     },
                 ]}
