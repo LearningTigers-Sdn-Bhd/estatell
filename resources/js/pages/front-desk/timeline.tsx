@@ -187,11 +187,12 @@ export default function Timeline({
     const hrefFor = (target: DateWindow) =>
         timeline.url() + queryString(viewQuery(target, filters));
 
+    const href = hrefFor(range);
+
     // The filters live in the URL so a view can be bookmarked. Only the address changes; nothing is requested.
     useEffect(() => {
-        window.history.replaceState(window.history.state, '', hrefFor(range));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [filters, range.from, range.to]);
+        window.history.replaceState(window.history.state, '', href);
+    }, [href]);
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-4 pt-4">

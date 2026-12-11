@@ -80,7 +80,9 @@ import { ratePlanRows, withRatePlanRows } from './rate-plan-rows';
 import type { RatePickSpan } from './rate-pick';
 import { dayAfter, dayLabel, placeLabel } from './stay-places';
 import type { OccupancyPosition, TimelineLayout } from './row-label';
+import { addDays } from './resize-target';
 import { StayBar } from './stay-bar';
+import { windowLength } from './stay-view-url';
 import { inventoryByKind, orderForPosition } from './summarize-inventory';
 import { TimelineDatesDialog } from './timeline-dates-dialog';
 import { TimelineMoveDialog } from './timeline-move-dialog';
@@ -252,22 +254,11 @@ export function StayViewTimeline({
     );
 
     const dates = useMemo(() => {
-        const list: string[] = [];
-        const [year, month, day] = window.from.split('-').map(Number);
+        const length = windowLength({ from: window.from, to: window.to });
 
-        for (let offset = 0; ; offset += 1) {
-            const date = new Date(Date.UTC(year, month - 1, day + offset))
-                .toISOString()
-                .slice(0, 10);
-
-            if (date > window.to) {
-                break;
-            }
-
-            list.push(date);
-        }
-
-        return list;
+        return Array.from({ length }, (_, offset) =>
+            addDays(window.from, offset),
+        );
     }, [window.from, window.to]);
     const columns = useMemo(
         () => buildDateColumns(dates, window.today, weekendDays),
@@ -743,10 +734,12 @@ export function StayViewTimeline({
         roomTypeId: number,
         roomTypeName: string,
         date: string,
-        ratePlanId: number | null = choice.ratePlanId,
+        /** Left out for the chosen plan. */
+        planId?: number,
         /** The plan row's key, so a drag can go down or up across plan rows. Left out for a heading's price. */
         rowKey?: string,
     ) => {
+        const ratePlanId = planId ?? choice.ratePlanId;
         const prices =
             ratePlanId === null
                 ? undefined

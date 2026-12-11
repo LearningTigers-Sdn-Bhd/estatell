@@ -421,13 +421,13 @@ The server sends compact, normalized data. The browser derives everything it sho
 
 ### Done on the server
 
-| Work                           | How                                                                                                                                                                          |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Load another date or window    | Inertia visit with the new date in the URL. Previous and next windows (or days) are **prefetched**. Visited windows are cached for the session.                              |
-| Change view                    | Sidebar visit to the other route, with the current filters in the URL                                                                                                        |
-| Money box in the peek sheet    | Loaded on open with `useHttp`, shown with a `Skeleton`                                                                                                                       |
-| Every write                    | Existing Actions (`AssignRoom`, `AssignBed`, `MoveUnit`, `ChangeUnitDates`, `CreateRoomBlock`, `UpdateRoomStatus`) and `MoveUnitStay`; the rest through the reservation page |
-| Availability for a new booking | `AvailabilityService` in the booking flow. Footer counts are display only.                                                                                                   |
+| Work                           | How                                                                                                                                                                                                                                                         |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Load another date or window    | Inertia visit with the new date in the URL. Previous and next windows (or days) are **prefetched**. Visited windows are cached for the session. The Timeline reloads every prop that depends on the dates, day use and facilities included (`WINDOW_ONLY`). |
+| Change view                    | Sidebar visit to the other route, with the current filters in the URL                                                                                                                                                                                       |
+| Money box in the peek sheet    | Loaded on open with `useHttp`, shown with a `Skeleton`                                                                                                                                                                                                      |
+| Every write                    | Existing Actions (`AssignRoom`, `AssignBed`, `MoveUnit`, `ChangeUnitDates`, `CreateRoomBlock`, `UpdateRoomStatus`) and `MoveUnitStay`; the rest through the reservation page                                                                                |
+| Availability for a new booking | `AvailabilityService` in the booking flow. Footer counts are display only.                                                                                                                                                                                  |
 
 ## Liveness
 
@@ -503,6 +503,8 @@ TypeScript types come from the Data classes through `spatie/laravel-typescript-t
     - The grid changes once, then slides to its new place for 200 ms as one layer (a transform on the whole grid, never a per-frame scroll or `left`, which lagged). It jumps when the user prefers reduced motion. The choice lives in `DateGrid` (`pinKey`), so a click does not render the page again. The first night in view stays the same (`scrollLeftAfterPin`).
     - **Today** puts today first in view, right after the names or the button's cell, so no date is covered.
     - The Timeline and the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md) have it. The group Timeline and saved prices do not.
+- **Hover.** The row under the pointer is tinted in CSS and its date by one strip behind the cells (`ColumnHoverStrip`), so moving the pointer renders no cell. Do not keep hover in `DateGrid` state.
+- **React Compiler** skips `DateGrid`, because it uses `useVirtualizer`. It compiles the Timeline page, `StayViewTimeline` and `useTimelineDrag`. It skips a whole component without a warning for a disabled React lint rule, a `for` loop with no condition or a computed object key with a condition, so keep those out.
 - Fixed row height. `DateGrid` places cells with absolute offsets, so a stay bar is an overlay layer in each row. It uses the same column width and offsets, and `projectBars()` clips it to the window. `DateGrid` gets an optional `renderRowOverlay` prop that draws this layer inside each row. The rate row stays in view under the date header, so `DateGrid` may also need an optional pinned row prop (to verify: it has a sticky footer today, not a sticky row under the header). Both props are additive. Run the rate calendar tests after the change.
 
 ## Rules

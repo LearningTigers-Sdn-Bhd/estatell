@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useElementWidth } from '@/hooks/use-element-width';
 import { cn } from '@/lib/utils';
+import { ColumnHoverStrip, useColumnHover } from './column-hover';
 import { nightScrollLeft, PIN_WIDTH, scrollLeftAfterPin } from './column-pin';
 import type { DateColumn } from './date-columns';
 import { useColumnPinned } from './use-column-pinned';
@@ -27,9 +28,6 @@ export type GridRow = {
     /** A group row is a full-width heading. A plain row has a cell for each column. */
     kind: 'group' | 'row';
 };
-
-/** The row and date under the pointer. A row label sets only the row, and a date header sets only the date. */
-type Hover = { rowKey: string | null; date: string | null };
 
 /** What a parent can ask the grid to do. */
 export type DateGridHandle = {
@@ -230,14 +228,13 @@ export function DateGrid<Row extends GridRow>({
         setPinned(!pinned);
     };
 
-    const [hover, setHover] = useState<Hover>({ rowKey: null, date: null });
-
-    const changeHover = (rowKey: string | null, date: string | null) =>
-        setHover((current) =>
-            current.rowKey === rowKey && current.date === date
-                ? current
-                : { rowKey, date },
-        );
+    // The row under the pointer is tinted in CSS and its date by a strip, so a move over the cells renders no cell.
+    const hover = useColumnHover();
+    const todayIndex = columns.findIndex((column) => column.isToday);
+    const dates = useMemo(
+        () => columns.map((column) => column.date),
+        [columns],
+    );
 
     const nightsWidth = labelWidth + columnVirtualizer.getTotalSize();
     // The space after the last night, when the nights do not fill the box and the caller fills it.
@@ -327,7 +324,7 @@ export function DateGrid<Row extends GridRow>({
                       ? { height: maxHeight }
                       : { maxHeight }
             }
-            onMouseLeave={() => changeHover(null, null)}
+            onMouseLeave={() => hover.set(null)}
         >
             <div
                 ref={contentRef}
@@ -392,6 +389,14 @@ export function DateGrid<Row extends GridRow>({
                     >
                         {renderCorner?.()}
                     </div>
+                    <ColumnHoverStrip
+                        hover={hover}
+                        dates={dates}
+                        labelWidth={labelWidth}
+                        columnWidth={columnWidth}
+                        top={0}
+                        height={headerHeight}
+                    />
                     {virtualColumns.map((virtualColumn) => {
                         const column = columns[virtualColumn.index];
 
@@ -406,8 +411,6 @@ export function DateGrid<Row extends GridRow>({
                                 className={cn(
                                     'absolute top-0 flex h-full flex-col items-center justify-center border-r border-grid-line text-xs text-grid-header-foreground tabular-nums',
                                     column.isWeekend && 'bg-grid-weekend',
-                                    hover.date === column.date &&
-                                        'bg-grid-hover',
                                     column.isToday &&
                                         'bg-grid-today font-medium text-grid-today-foreground',
                                 )}
@@ -415,9 +418,7 @@ export function DateGrid<Row extends GridRow>({
                                     left: labelWidth + virtualColumn.start,
                                     width: virtualColumn.size,
                                 }}
-                                onMouseEnter={() =>
-                                    changeHover(null, column.date)
-                                }
+                                onMouseEnter={() => hover.set(column.date)}
                             >
                                 {/* A narrow night (a month on screen) shows the weekday's letter and the day only. */}
                                 <span>
@@ -520,6 +521,27 @@ export function DateGrid<Row extends GridRow>({
                     className="flex-1"
                     style={{ minHeight: rowsHeight }}
                 />
+                {/* Today's tint is behind the cells too, under the hover tint, so both show. */}
+                {todayIndex >= 0 && (
+                    <div
+                        aria-hidden
+                        className="pointer-events-none absolute bg-grid-today-soft"
+                        style={{
+                            top: headerHeight + pinnedOffset,
+                            height: rowsHeight,
+                            left: labelWidth + todayIndex * columnWidth,
+                            width: columnWidth,
+                        }}
+                    />
+                )}
+                <ColumnHoverStrip
+                    hover={hover}
+                    dates={dates}
+                    labelWidth={labelWidth}
+                    columnWidth={columnWidth}
+                    top={headerHeight + pinnedOffset}
+                    height={rowsHeight}
+                />
                 {rowVirtualizer.getVirtualItems().map((virtualRow) => {
                     const row = rows[virtualRow.index];
                     const isGroup = row.kind === 'group';
@@ -531,7 +553,7 @@ export function DateGrid<Row extends GridRow>({
                             data-row-key={isGroup ? undefined : row.key}
                             aria-rowindex={virtualRow.index + 2}
                             className={cn(
-                                'absolute left-0 border-b border-grid-line',
+                                'group/grid-row absolute left-0 border-b border-grid-line',
                                 isGroup && 'bg-grid-group',
                                 rowClassName?.(row),
                                 animateRows &&
@@ -558,14 +580,12 @@ export function DateGrid<Row extends GridRow>({
                                         : 'bg-grid-surface',
                                 )}
                                 style={labelStyle}
-                                onMouseEnter={() =>
-                                    changeHover(isGroup ? null : row.key, null)
-                                }
+                                onMouseEnter={() => hover.set(null)}
                             >
-                                {!isGroup && hover.rowKey === row.key && (
+                                {!isGroup && (
                                     <span
                                         aria-hidden
-                                        className="pointer-events-none absolute inset-0 bg-grid-hover"
+                                        className="pointer-events-none absolute inset-0 hidden bg-grid-hover group-hover/grid-row:block"
                                     />
                                 )}
                                 <div className="relative min-w-0 flex-1">
@@ -582,15 +602,9 @@ export function DateGrid<Row extends GridRow>({
                                             key={column.date}
                                             role="gridcell"
                                             className={cn(
-                                                'absolute top-0 h-full border-r border-grid-line',
+                                                'absolute top-0 h-full border-r border-grid-line group-hover/grid-row:bg-grid-hover',
                                                 column.isWeekend &&
                                                     'bg-grid-weekend',
-                                                column.isToday &&
-                                                    'bg-grid-today-soft',
-                                                (hover.rowKey === row.key ||
-                                                    hover.date ===
-                                                        column.date) &&
-                                                    'bg-grid-hover',
                                             )}
                                             style={{
                                                 left:
@@ -599,10 +613,7 @@ export function DateGrid<Row extends GridRow>({
                                                 width: virtualColumn.size,
                                             }}
                                             onMouseEnter={() =>
-                                                changeHover(
-                                                    row.key,
-                                                    column.date,
-                                                )
+                                                hover.set(column.date)
                                             }
                                         >
                                             {renderCell(row, column)}

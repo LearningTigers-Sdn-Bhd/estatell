@@ -35,7 +35,16 @@ type Option = { value: string; label: string };
 
 /** The props a visit to another window needs, so the page keeps its state and reloads only the window's data. */
 export const WINDOW_ONLY = {
-    timeline: ['window', 'rooms', 'stays', 'blocks', 'rates'],
+    timeline: [
+        'window',
+        'rooms',
+        'stays',
+        'dayUses',
+        'blocks',
+        'rates',
+        'facilities',
+        'facilityCells',
+    ],
     rooms: ['window', 'rooms', 'stays', 'blocks'],
 };
 
