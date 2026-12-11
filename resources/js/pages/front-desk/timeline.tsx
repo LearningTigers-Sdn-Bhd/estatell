@@ -1,4 +1,4 @@
-import { Head, router, setLayoutProps } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { ChartGantt } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
@@ -13,8 +13,8 @@ import type { RateRange } from '@/components/pms/rate-plans/rate-range-sheet';
 import { BlockRoomDialog } from '@/components/pms/stay-view/cell-actions';
 import type { BlockCell } from '@/components/pms/stay-view/cell-actions';
 import { NO_FOLDS } from '@/components/pms/stay-view/fold-rows';
-import { FullScreenButton } from '@/components/pms/stay-view/full-screen-button';
-import { HidingToolbar } from '@/components/pms/stay-view/hiding-toolbar';
+import { FullScreenButton } from '@/components/pms/grid/full-screen-button';
+import { HidingToolbar } from '@/components/pms/grid/hiding-toolbar';
 import { StayPeekSheet } from '@/components/pms/stay-view/stay-peek-sheet';
 import {
     StayViewFilterRow,
@@ -44,8 +44,8 @@ import { useStayViewGrouping } from '@/components/pms/stay-view/use-stay-view-gr
 import { useStayViewPreferences } from '@/components/pms/stay-view/use-stay-view-preferences';
 import { Collapsible } from '@/components/ui/collapsible';
 import { timeline } from '@/routes/front-desk';
+import { useFullScreen } from '@/hooks/use-full-screen';
 import { update as updateTimelineSettings } from '@/routes/settings/timeline';
-import type { AppLayoutProps } from '@/types';
 
 /**
  * A Grid calendar page: no page header. The toolbar is the top of the page and the grid takes the rest of the window.
@@ -191,12 +191,7 @@ export default function Timeline({
         timeline.url() + queryString(viewQuery(target, filters));
 
     const href = hrefFor(range);
-    // Lasts until the user leaves the page: another page starts with the shell.
-    const [fullScreen, setFullScreen] = useState(false);
-
-    useEffect(() => {
-        setLayoutProps<Pick<AppLayoutProps, 'fullScreen'>>({ fullScreen });
-    }, [fullScreen]);
+    const [fullScreen, setFullScreen] = useFullScreen();
 
     // The filters live in the URL so a view can be bookmarked. Only the address changes; nothing is requested.
     useEffect(() => {
@@ -219,7 +214,7 @@ export default function Timeline({
                     <HidingToolbar
                         toolbar={
                             <Collapsible
-                                className="px-4"
+                                className="px-4 pt-4"
                                 open={preferences.filtersOpen}
                                 onOpenChange={(filtersOpen) =>
                                     updatePreferences({ filtersOpen })

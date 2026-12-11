@@ -19,13 +19,13 @@ const TOP = 8;
 /**
  * Whether the toolbar hides after a scroll: down hides it, slightly up shows it. A scroll that is mostly sideways does
  * not count. Hiding gives the toolbar's height to the box, which can move the rows by itself, so a scroll where the box
- * changed height does not count either. A grid that could no longer scroll without the toolbar keeps it, because then
+ * changed height does not count either. A grid that could hardly scroll without the toolbar keeps it, because then
  * nothing could bring it back.
  */
 export function nextHiding(
     state: HidingState,
     at: ScrollPosition,
-    toolbarHeight: number,
+    heightAbove: number,
 ): HidingState {
     const range = Math.max(0, at.contentHeight - at.height);
     const top = Math.min(Math.max(0, at.top), range);
@@ -54,6 +54,7 @@ export function nextHiding(
     return {
         ...next,
         turn,
-        hidden: top - turn >= HIDE_AFTER && range - toolbarHeight > HIDE_AFTER,
+        hidden:
+            top - turn >= HIDE_AFTER && range - heightAbove > TOP + SHOW_AFTER,
     };
 }

@@ -1,8 +1,15 @@
 import { useForm } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useId, useState } from 'react';
+import {
+    Alert,
+    AlertAction,
+    AlertDescription,
+    AlertTitle,
+} from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 import { extend } from '@/routes/rates/calendar';
 
 function EndingPlan({
@@ -44,14 +51,22 @@ function EndingPlan({
 /**
  * The rates ending warning: plans with their own prices whose room types have no price for the next 60 days.
  * Staff who can manage rates get an Extend button for each plan.
+ *
+ * `folded` starts it as its title with a Show button, where the grid needs the height.
  */
 export function RatesEndingAlert({
     ending,
     canManage,
+    folded = false,
 }: {
     ending: App.Data.Rates.RateCalendarEndingData[];
     canManage: boolean;
+    folded?: boolean;
 }) {
+    const [shown, setShown] = useState(false);
+    const descriptionId = useId();
+    const open = !folded || shown;
+
     if (ending.length === 0) {
         return null;
     }
@@ -60,7 +75,25 @@ export function RatesEndingAlert({
         <Alert>
             <TriangleAlert />
             <AlertTitle>Prices are running out</AlertTitle>
-            <AlertDescription className="flex flex-col gap-3">
+            {folded && (
+                <AlertAction>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        aria-expanded={open}
+                        aria-controls={descriptionId}
+                        onClick={() => setShown(!shown)}
+                    >
+                        {open ? 'Hide' : 'Show'}
+                    </Button>
+                </AlertAction>
+            )}
+            <AlertDescription
+                id={descriptionId}
+                hidden={!open}
+                className={cn('flex-col gap-3', open && 'flex')}
+            >
                 <span>
                     These room types have no price for the next 60 days. Extend
                     copies the last 7 days forward for 12 months. Stop sell and

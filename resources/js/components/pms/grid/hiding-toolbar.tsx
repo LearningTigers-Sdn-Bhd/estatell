@@ -8,9 +8,20 @@ import type { HidingState } from './toolbar-hiding';
 /** The trigger of an open menu or picker, but not of a hover card or tooltip. */
 const OPEN_MENU = '[data-popup-open][aria-expanded="true"]';
 
+/** The height the grid gets when all that is above it on the page hides. */
+function heightAbove(grid: HTMLElement): number {
+    const page = grid.closest('main');
+
+    return page === null
+        ? 0
+        : grid.getBoundingClientRect().top - page.getBoundingClientRect().top;
+}
+
 /**
  * The toolbar above a grid. On a phone or tablet it hides while the grid scrolls down and comes back on a slight scroll
  * up (`nextHiding`). It stays while a menu is open, while the keyboard is in it and during a drag on the grid.
+ *
+ * A page with more above the grid, such as tabs, hides it with `has-data-toolbar-hidden:` on an element around both.
  *
  * The grid changes height once, then slides to its place as one layer, so no frame of the slide lays out the rows.
  */
@@ -93,7 +104,7 @@ export function HidingToolbar({
             turn: 0,
             hidden: false,
         };
-        const next = nextHiding(before, at, bar.offsetHeight);
+        const next = nextHiding(before, at, heightAbove(grid));
         const held =
             !enabled ||
             dragging.current ||
@@ -135,10 +146,8 @@ export function HidingToolbar({
 
     return (
         <div
-            className={cn(
-                'flex min-h-0 flex-1 flex-col gap-4',
-                !hidden && 'pt-4',
-            )}
+            data-toolbar-hidden={hidden || undefined}
+            className="flex min-h-0 flex-1 flex-col gap-4"
         >
             {/* Out of the flow but still laid out while hidden, so it keeps its height and sideways scroll. */}
             <div

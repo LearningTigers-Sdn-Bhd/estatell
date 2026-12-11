@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { DiscardChangesDialog } from '@/components/pms/discard-changes-dialog';
 import { EmptyState } from '@/components/pms/empty-state';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
+import { FullScreenButton } from '@/components/pms/grid/full-screen-button';
+import { HidingToolbar } from '@/components/pms/grid/hiding-toolbar';
 import { planOptions } from '@/components/pms/rate-calendar/calendar-model';
 import type { CalendarFilters } from '@/components/pms/rate-calendar/calendar-model';
 import {
@@ -18,6 +20,9 @@ import { RateCalendarToolbar } from '@/components/pms/rate-calendar/rate-calenda
 import { RateTabs, rateTabs } from '@/components/pms/rate-calendar/rate-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { RatesEndingAlert } from '@/components/pms/rate-calendar/rates-ending-alert';
+import { useFullScreen } from '@/hooks/use-full-screen';
+import { useScreenSize } from '@/hooks/use-screen-size';
+import { cn } from '@/lib/utils';
 import { calendar as calendarRoute } from '@/routes/rates';
 import { bulk, changes } from '@/routes/rates/calendar';
 
@@ -50,6 +55,8 @@ export default function RateCalendar({
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [confirmDiscard, setConfirmDiscard] = useState(false);
     const [leaveUrl, setLeaveUrl] = useState<string | null>(null);
+    const [fullScreen, setFullScreen] = useFullScreen();
+    const screen = useScreenSize();
     const pendingCount = useRef(0);
 
     pendingCount.current = pending.size;
@@ -107,7 +114,7 @@ export default function RateCalendar({
     }, []);
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col pt-4">
+        <div className="flex min-h-0 flex-1 flex-col pt-4 has-data-toolbar-hidden:pt-0">
             <Head title="Rate calendar" />
             <RateTabs
                 activeTab="calendar"
@@ -121,70 +128,95 @@ export default function RateCalendar({
                     },
                 })}
                 canManage={canManage}
-                className="flex min-h-0 flex-1 flex-col gap-4 [&>[data-slot=tabs-list]]:mx-4"
+                className={cn(
+                    'flex min-h-0 flex-1 flex-col gap-4 [&>[data-slot=tabs-list]]:mx-4',
+                    // The tabs hide with the toolbar, and in full screen with the rest of the navigation.
+                    'has-data-toolbar-hidden:[&>:has([role=tablist])]:hidden',
+                    fullScreen && '[&>:has([role=tablist])]:hidden',
+                )}
                 contentClassName="flex min-h-0 flex-1 flex-col gap-4"
             >
-                {calendar.ending.length > 0 && (
-                    <div className="px-4">
-                        <RatesEndingAlert
-                            ending={calendar.ending}
-                            canManage={canManage}
-                        />
-                    </div>
-                )}
                 {calendar.roomTypes.length === 0 ? (
-                    <EmptyState
-                        icon={CalendarRange}
-                        title="Nothing to show yet"
-                        description="Add a room type and a rate plan that sells it, then set its prices."
-                    />
-                ) : (
                     <>
-                        <div className="px-4">
-                            <RateCalendarToolbar
-                                range={range}
-                                today={today}
-                                onScrollToToday={() =>
-                                    gridRef.current?.scrollToDate(today)
-                                }
-                                roomTypeOptions={calendar.roomTypes.map(
-                                    (roomType) => ({
-                                        value: String(roomType.id),
-                                        label: roomType.name,
-                                    }),
-                                )}
-                                planOptions={planOptions(calendar.roomTypes)}
-                                filters={filters}
-                                onFiltersChange={setFilters}
-                            />
-                        </div>
-                        <div className="relative flex min-h-0 flex-1 flex-col">
-                            <RateCalendarGrid
-                                gridRef={gridRef}
-                                roomTypes={calendar.roomTypes}
-                                dates={calendar.dates}
-                                today={today}
-                                weekendDays={weekendDays}
-                                filters={filters}
-                                canManage={canManage}
-                                canManageInclusions={canManageInclusions}
-                                currency={currency.code}
-                                pending={pending}
-                                onStage={(change) =>
-                                    setPending((current) =>
-                                        stagePending(current, change),
-                                    )
-                                }
-                            />
-                            <PendingChangesBar
-                                count={pending.size}
-                                errors={pendingErrors(errors, pending)}
-                                processing={processing}
-                                onSave={save}
-                                onDiscard={() => setConfirmDiscard(true)}
-                            />
-                        </div>
+                        {calendar.ending.length > 0 && (
+                            <div className="px-4">
+                                <RatesEndingAlert
+                                    ending={calendar.ending}
+                                    canManage={canManage}
+                                />
+                            </div>
+                        )}
+                        <EmptyState
+                            icon={CalendarRange}
+                            title="Nothing to show yet"
+                            description="Add a room type and a rate plan that sells it, then set its prices."
+                        />
                     </>
+                ) : (
+                    <HidingToolbar
+                        toolbar={
+                            <div className="flex flex-col gap-4 px-4">
+                                {calendar.ending.length > 0 && (
+                                    <RatesEndingAlert
+                                        ending={calendar.ending}
+                                        canManage={canManage}
+                                        folded={
+                                            fullScreen || screen !== 'desktop'
+                                        }
+                                    />
+                                )}
+                                <RateCalendarToolbar
+                                    range={range}
+                                    today={today}
+                                    onScrollToToday={() =>
+                                        gridRef.current?.scrollToDate(today)
+                                    }
+                                    roomTypeOptions={calendar.roomTypes.map(
+                                        (roomType) => ({
+                                            value: String(roomType.id),
+                                            label: roomType.name,
+                                        }),
+                                    )}
+                                    planOptions={planOptions(
+                                        calendar.roomTypes,
+                                    )}
+                                    filters={filters}
+                                    onFiltersChange={setFilters}
+                                    fullScreenButton={
+                                        <FullScreenButton
+                                            fullScreen={fullScreen}
+                                            onChange={setFullScreen}
+                                        />
+                                    }
+                                />
+                            </div>
+                        }
+                    >
+                        <RateCalendarGrid
+                            gridRef={gridRef}
+                            roomTypes={calendar.roomTypes}
+                            dates={calendar.dates}
+                            today={today}
+                            weekendDays={weekendDays}
+                            filters={filters}
+                            canManage={canManage}
+                            canManageInclusions={canManageInclusions}
+                            currency={currency.code}
+                            pending={pending}
+                            onStage={(change) =>
+                                setPending((current) =>
+                                    stagePending(current, change),
+                                )
+                            }
+                        />
+                        <PendingChangesBar
+                            count={pending.size}
+                            errors={pendingErrors(errors, pending)}
+                            processing={processing}
+                            onSave={save}
+                            onDiscard={() => setConfirmDiscard(true)}
+                        />
+                    </HidingToolbar>
                 )}
             </RateTabs>
             <DiscardChangesDialog

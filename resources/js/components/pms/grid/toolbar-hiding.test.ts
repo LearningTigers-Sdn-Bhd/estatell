@@ -55,7 +55,15 @@ test('the first rows always show the toolbar', () => {
 });
 
 test('a grid that could not scroll without the toolbar keeps it', () => {
-    const short = { ...START, contentHeight: 700 };
+    const short = { ...START, contentHeight: 680 };
 
-    expect(scroll(short, { top: 90 }).hidden).toBe(false);
+    expect(scroll(short, { top: 80 }).hidden).toBe(false);
+});
+
+test('the shortest grid that hides the toolbar can still bring it back', () => {
+    const hidden = scroll({ ...START, contentHeight: 686 }, { top: 86 });
+    const settled = scroll(hidden, { top: 22, height: 664 });
+
+    expect(settled.hidden).toBe(true);
+    expect(scroll(settled, { top: 9 }).hidden).toBe(false);
 });

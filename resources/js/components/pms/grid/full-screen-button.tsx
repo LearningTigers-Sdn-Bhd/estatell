@@ -7,8 +7,8 @@ import {
 } from '@/components/ui/tooltip';
 
 /**
- * Gives the Timeline the whole browser window, without the navbar, breadcrumbs and rail, or brings them back. It is not
- * the browser's own full screen, because there Esc would leave it while Esc also drops a drag and closes a menu here.
+ * Gives a Grid calendar page the whole browser window, without the navbar, breadcrumbs and rail, or brings them back. It is not
+ * the browser's own full screen, because there Esc would leave it while Esc also drops a drag and closes a menu here. See `useFullScreen`.
  */
 export function FullScreenButton({
     fullScreen,

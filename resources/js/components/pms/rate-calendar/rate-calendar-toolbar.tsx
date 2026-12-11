@@ -16,6 +16,7 @@ import {
 import type { CalendarFilters, DateRange, RangePreset } from './calendar-model';
 import { RateCalendarLegend } from './rate-calendar-legend';
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 
 type Option = { value: string; label: string };
 
@@ -42,6 +43,7 @@ export function RateCalendarToolbar({
     planOptions,
     filters,
     onFiltersChange,
+    fullScreenButton,
 }: {
     range: DateRange;
     today: string;
@@ -50,6 +52,8 @@ export function RateCalendarToolbar({
     planOptions: Option[];
     filters: CalendarFilters;
     onFiltersChange: (filters: CalendarFilters) => void;
+    /** Stays at the right edge while the toolbar scrolls sideways, so full screen can always be left. */
+    fullScreenButton: ReactNode;
 }) {
     const [draft, setDraft] = useState(range);
 
@@ -163,6 +167,9 @@ export function RateCalendarToolbar({
             />
             <div className="ml-auto flex items-center gap-2">
                 <RateCalendarLegend />
+            </div>
+            <div className="sticky right-0 -ml-2 bg-background pl-2">
+                {fullScreenButton}
             </div>
         </div>
     );
