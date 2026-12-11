@@ -127,7 +127,7 @@ class AppServiceProvider extends ServiceProvider
      */
     private function configureInertiaSsr(): void
     {
-        Inertia::disableSsr(fn (): bool => ! config('inertia.ssr.enabled') || ! request()->routeIs('home', 'services.show', 'terms', 'privacy'));
+        Inertia::disableSsr(fn (): bool => ! config('inertia.ssr.enabled') || ! request()->routeIs('home', 'services.show', 'terms', 'privacy', 'contact'));
     }
 
     /**

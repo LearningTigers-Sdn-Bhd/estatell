@@ -41,7 +41,7 @@ The public pages (home, `/services/*`, terms, privacy) must reach crawlers and A
 | `INERTIA_SSR_ENABLED`       | Default `true`. The demo sets `false` because it has no `ssr` service.                                                                                                                                         |
 | Which pages                 | Only the public pages are server-rendered (`AppServiceProvider::configureInertiaSsr`). The staff app is behind a login and is not.                                                                             |
 | If `ssr` is down            | Pages still work. Laravel falls back to the browser render, and crawlers lose the benefit until `ssr` is back. Watch the service health in Coolify.                                                            |
-| `/robots.txt`               | Built per request. Production allows the public pages and names the sitemap. Every other `APP_ENV` (demo, staging) blocks all crawlers.                                                                        |
+| `/robots.txt`               | Built per request. Production allows the public pages, the assets and icons they need (`/build/`, `/images/`), and names the sitemap. Every other `APP_ENV` (demo, staging) blocks all crawlers.               |
 | `/sitemap.xml`, `/llms.txt` | Built from `resources/js/components/landing/services.json` and `APP_URL`. Adding a service there adds it to both.                                                                                              |
 
 `APP_URL` must be the domain that serves the public pages, with `https`. Canonical links, Open Graph URLs, the sitemap and `llms.txt` all come from it, never from the request host.

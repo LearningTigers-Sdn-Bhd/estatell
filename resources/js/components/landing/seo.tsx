@@ -1,12 +1,17 @@
 import { Head, usePage } from '@inertiajs/react';
 
-type Image = { src: string; width: number; height: number };
+/** The picture shown when a link is shared: public/images/share/{name}.jpg, always 1200 x 630. */
+type ShareImage = { name: string; alt: string };
 
-const defaultImage: Image = {
-    src: '/images/landing/boutique-hotel-lobby.webp',
-    width: 1672,
-    height: 941,
+const defaultImage: ShareImage = {
+    name: 'home',
+    alt: 'Estatell. Your hotel. One connected core.',
 };
+
+const brandSuffix = ' | Estatell';
+
+/** Public pages write the brand themselves, with a capital E. Every other page gets the app name from app.tsx. */
+export const hasBrand = (title: string) => title.endsWith(brandSuffix);
 
 export function useSiteUrl() {
     return usePage().props.siteUrl;
@@ -25,12 +30,12 @@ export function organizationNode(siteUrl: string) {
 }
 
 type PageMetaProps = {
-    /** Page title. The app appends its name, so leave the brand out. */
+    /** Page title. The brand is added here, so leave it out. */
     title: string;
     description: string;
     /** Path of this page, for the canonical and og:url. */
     path: string;
-    image?: Image;
+    image?: ShareImage;
     /** JSON-LD nodes for this page. The site Organization is always included. */
     nodes?: object[];
 };
@@ -45,24 +50,26 @@ export function PageMeta({
 }: PageMetaProps) {
     const siteUrl = useSiteUrl();
     const url = `${siteUrl}${path}`;
-    const imageUrl = `${siteUrl}${image.src}`;
+    const fullTitle = `${title}${brandSuffix}`;
+    const imageUrl = `${siteUrl}/images/share/${image.name}.jpg`;
     const graph = {
         '@context': 'https://schema.org',
         '@graph': [organizationNode(siteUrl), ...nodes],
     };
 
     return (
-        <Head title={title}>
+        <Head title={fullTitle}>
             <meta name="description" content={description} />
             <link rel="canonical" href={url} />
             <meta property="og:type" content="website" />
             <meta property="og:site_name" content="Estatell" />
-            <meta property="og:title" content={`${title} | Estatell`} />
+            <meta property="og:title" content={fullTitle} />
             <meta property="og:description" content={description} />
             <meta property="og:url" content={url} />
             <meta property="og:image" content={imageUrl} />
-            <meta property="og:image:width" content={String(image.width)} />
-            <meta property="og:image:height" content={String(image.height)} />
+            <meta property="og:image:width" content="1200" />
+            <meta property="og:image:height" content="630" />
+            <meta property="og:image:alt" content={image.alt} />
             <meta name="twitter:card" content="summary_large_image" />
             <script type="application/ld+json">
                 {JSON.stringify(graph).replace(/</g, '\\u003c')}

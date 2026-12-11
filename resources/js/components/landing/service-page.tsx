@@ -3,7 +3,7 @@ import { Closing } from './closing';
 import { Navbar } from './navbar';
 import { PageMeta, useSiteUrl } from './seo';
 import { ServiceVisual } from './service-visuals';
-import { services, type Service } from './services';
+import { otherServices, type Service } from './services';
 import { Container } from './ui';
 import { useHeroTimeline, useStaggerReveal } from './use-reveal';
 
@@ -70,15 +70,7 @@ const pad = 'py-12 sm:py-16 lg:py-24';
 export function ServicePage({ service }: { service: Service }) {
     const siteUrl = useSiteUrl();
     const path = `/services/${service.slug}`;
-    const image =
-        service.visual.type === 'photo'
-            ? {
-                  src: service.visual.src,
-                  width: service.visual.width,
-                  height: service.visual.height,
-              }
-            : undefined;
-    const others = services.filter((item) => item.slug !== service.slug);
+    const others = otherServices(service);
     const heroRef = useHeroTimeline();
     const featuresRef = useStaggerReveal(0.08);
     const flowRef = useStaggerReveal(0.15);
@@ -90,7 +82,10 @@ export function ServicePage({ service }: { service: Service }) {
                 title={service.metaTitle}
                 description={service.description}
                 path={path}
-                image={image}
+                image={{
+                    name: service.slug,
+                    alt: `Estatell ${service.headline.join(' ')}`,
+                }}
                 nodes={schemaNodes(service, siteUrl, `${siteUrl}${path}`)}
             />
             <Navbar />
@@ -193,9 +188,21 @@ export function ServicePage({ service }: { service: Service }) {
                                         <h3 className="text-2xl font-medium tracking-tight text-balance lg:text-3xl">
                                             {feature.title}
                                         </h3>
-                                        <p className="max-w-lg text-base leading-relaxed text-foreground/70">
-                                            {feature.body}
-                                        </p>
+                                        <div className="max-w-lg text-base leading-relaxed text-foreground/70">
+                                            <p>{feature.body}</p>
+                                            {feature.link && (
+                                                <a
+                                                    href={`/services/${feature.link.slug}`}
+                                                    className="mt-1 inline-flex min-h-11 items-center gap-1 font-medium text-primary underline underline-offset-4 hover:text-foreground focus-visible:outline-ring"
+                                                >
+                                                    {feature.link.label}
+                                                    <ArrowUpRight
+                                                        className="size-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                </a>
+                                            )}
+                                        </div>
                                     </li>
                                 ))}
                             </ul>

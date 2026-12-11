@@ -95,4 +95,7 @@ Part of the [design system](../design-system.md). Short contract: [DESIGN.md](..
 - Hex colors appear only inside the two illustration SVGs (`living-hotel.tsx`, `pin-art.tsx`). They are artwork, not theme colors.
 - Motion uses `use-reveal.ts` (IntersectionObserver plus Tailwind classes) and the Web Animations API. There is no GSAP.
 - The landing welcome curtain is in the first HTML render, so it appears before the hero. Visitors using reduced motion or browsing without JavaScript see the hero directly. The public navbar shows the signed-in user's name to the left of their avatar. The account menu links to their workspace.
+- Public page titles end in `| Estatell`, added by `PageMeta`. Do not write "no commission" or a final Booking Engine fee on public pages: the fee is not final. Write "no OTA commission" and say that a Booking Engine fee applies.
+- Share images (`og:image`) live in `public/images/share/{slug}.jpg`, 1200 x 630: `brand-forest` with the logo, service name and tagline on the left, a photo on the right. A new service needs one. If a headline in `services.json` changes, redraw its image. Pages without their own image use `home.jpg`.
+- Service pages link to each other through `related` and `features[].link` in `services.json`.
 - Standard utilities come first. A few layout values stay arbitrary because no scale step matches: `clamp()` headings, `cqw` units inside the illustrations, safe-area padding, and some `grid-cols-[...]` ratios. Keep new ones inside `components/landing/` and only when the standard scale looks wrong.
