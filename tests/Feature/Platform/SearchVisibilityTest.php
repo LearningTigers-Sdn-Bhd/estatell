@@ -40,6 +40,15 @@ test('service pages have their own title and description, and link only to other
     });
 });
 
+test('the home page and every service page have a 1200 x 630 share image', function () {
+    foreach (['home', ...ServicePages::slugs()] as $name) {
+        $path = public_path("images/share/{$name}.jpg");
+
+        expect($path)->toBeFile()
+            ->and(array_slice((array) getimagesize($path), 0, 2))->toBe([1200, 630]);
+    }
+});
+
 test('an unknown service slug is a 404', function () {
     $this->withoutVite();
 

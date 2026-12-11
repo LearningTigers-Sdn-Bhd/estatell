@@ -70,14 +70,6 @@ const pad = 'py-12 sm:py-16 lg:py-24';
 export function ServicePage({ service }: { service: Service }) {
     const siteUrl = useSiteUrl();
     const path = `/services/${service.slug}`;
-    const image =
-        service.visual.type === 'photo'
-            ? {
-                  src: service.visual.src,
-                  width: service.visual.width,
-                  height: service.visual.height,
-              }
-            : undefined;
     const others = otherServices(service);
     const heroRef = useHeroTimeline();
     const featuresRef = useStaggerReveal(0.08);
@@ -90,7 +82,10 @@ export function ServicePage({ service }: { service: Service }) {
                 title={service.metaTitle}
                 description={service.description}
                 path={path}
-                image={image}
+                image={{
+                    name: service.slug,
+                    alt: `Estatell ${service.headline.join(' ')}`,
+                }}
                 nodes={schemaNodes(service, siteUrl, `${siteUrl}${path}`)}
             />
             <Navbar />
