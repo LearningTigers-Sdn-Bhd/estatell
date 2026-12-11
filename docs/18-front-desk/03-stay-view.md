@@ -496,9 +496,9 @@ TypeScript types come from the Data classes through `spatie/laravel-typescript-t
 
 - Built first for the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md), then reused here (`DateGrid`).
 - CSS grid with one column per night and a sticky first column, header and footer. Rows and columns are virtualized with `@tanstack/react-virtual`.
-- **Pin the left column** (user, 2026-12-11). On every screen size, a pin button in the grid's top-left corner lets the room names scroll away with the nights, or keeps them in view. Pinned by default; each browser remembers it for each calendar (`useColumnPinned`).
-    - The button has its own 32 px cell in the date header (`PIN_WIDTH`), centred, in the same place pinned or not. It never scrolls away, so one click brings the names back. It shows only while the nights do not all fit.
-    - The first night in view stays the same on each click (`scrollLeftAfterPin`).
+- **Pin the left column** (user, 2026-12-11). On every screen size, a pin button in the grid's top-left corner, right of the Rate plans menu, lets the room names scroll away with the nights, or keeps them in view. Pinned by default; each browser remembers it for each calendar (`useColumnPinned`).
+    - The button has its own 32 px cell in the date header (`PIN_WIDTH`). With the names scrolled away it stops at the left edge, so one click brings the names back. It shows only while the nights do not all fit.
+    - The names and nights slide together for 200 ms (`useSlideScroll`), or jump when the user prefers reduced motion. The first night in view stays the same (`scrollLeftAfterPin`).
     - **Today** puts today first in view, right after the names or the button's cell, so no date is covered.
     - The Timeline and the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md) have it. The group Timeline and saved prices do not.
 - Fixed row height. `DateGrid` places cells with absolute offsets, so a stay bar is an overlay layer in each row. It uses the same column width and offsets, and `projectBars()` clips it to the window. `DateGrid` gets an optional `renderRowOverlay` prop that draws this layer inside each row. The rate row stays in view under the date header, so `DateGrid` may also need an optional pinned row prop (to verify: it has a sticky footer today, not a sticky row under the header). Both props are additive. Run the rate calendar tests after the change.

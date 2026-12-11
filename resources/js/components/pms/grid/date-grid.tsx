@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Pin, PinOff } from 'lucide-react';
+import { Pin } from 'lucide-react';
 import {
     useEffect,
     useImperativeHandle,
@@ -13,7 +13,12 @@ import { useElementWidth } from '@/hooks/use-element-width';
 import { cn } from '@/lib/utils';
 import { nightScrollLeft, PIN_WIDTH, scrollLeftAfterPin } from './column-pin';
 import type { DateColumn } from './date-columns';
+import { useSlideScroll } from './use-slide-scroll';
 import { useViewportFit } from './use-viewport-fit';
+
+/** Moves the label column and the pin button, in step with `useSlideScroll`. */
+const SLIDE =
+    'transition-[left] duration-200 ease-out motion-reduce:transition-none';
 
 export type GridRow = {
     key: string;
@@ -91,8 +96,8 @@ type Props<Row extends GridRow> = {
     /** Whether the label column stays in view while the nights scroll sideways. */
     pinned?: boolean;
     /**
-     * Shows the pin button in the top-left corner while the nights do not all fit. The button stays there with the
-     * labels scrolled away, so one click brings them back. See `useColumnPinned`.
+     * Shows the pin button at the right end of the top-left corner while the nights do not all fit. It stays at the
+     * left edge with the labels scrolled away, so one click brings them back. See `useColumnPinned`.
      */
     onPinnedChange?: (pinned: boolean) => void;
 };
@@ -170,7 +175,7 @@ export function DateGrid<Row extends GridRow>({
         estimateSize: () => columnWidth,
         // The virtualizer counts from the first night. With the labels scrolled away, the nights in their place are
         // before the ones it sees, so they are rendered as overscan.
-        overscan: pinned ? 4 : 4 + Math.ceil(labelWidth / columnWidth),
+        overscan: onPinnedChange ? 4 + Math.ceil(labelWidth / columnWidth) : 4,
     });
 
     // The virtualizer keeps the sizes it measured first: a night that changes width (a range stretched to fit its card)
@@ -194,17 +199,11 @@ export function DateGrid<Row extends GridRow>({
         },
     }));
 
+    const slideScroll = useSlideScroll(scrollRef);
     const togglePinned = () => {
-        const box = scrollRef.current;
-
-        if (box) {
-            box.scrollLeft = scrollLeftAfterPin(
-                box.scrollLeft,
-                labelWidth,
-                !pinned,
-            );
-        }
-
+        slideScroll((scrollLeft) =>
+            scrollLeftAfterPin(scrollLeft, labelWidth, !pinned),
+        );
         onPinnedChange?.(!pinned);
     };
 
@@ -222,7 +221,10 @@ export function DateGrid<Row extends GridRow>({
     const spare = renderAfter ? Math.max(0, boxWidth - nightsWidth) : 0;
     const totalWidth = nightsWidth + spare;
     const canPin = onPinnedChange !== undefined && nightsWidth > boxWidth;
-    const labelPosition = pinned ? 'sticky left-0' : 'relative';
+    // Unpinned, the labels stick only once they are fully off the left edge, so they scroll away with the nights.
+    const labelPosition = cn('sticky', onPinnedChange && SLIDE);
+    const labelStyle = { width: labelWidth, left: pinned ? 0 : -labelWidth };
+    const pinLabel = pinned ? 'Unpin the left column' : 'Pin the left column';
     const narrow = columnWidth < 64;
     const rowsHeight = rowVirtualizer.getTotalSize();
     const hasFooter = renderFooterCell !== undefined;
@@ -319,37 +321,36 @@ export function DateGrid<Row extends GridRow>({
                             role="presentation"
                             className="pointer-events-none absolute inset-0 z-20"
                         >
-                            {/* With the names scrolled away, the cell hides what passes under the button. */}
+                            {/* At the right end of the corner. With the names scrolled away it stops at the left edge. */}
                             <div
                                 className={cn(
-                                    'sticky left-0 flex h-full items-center justify-center',
-                                    !pinned &&
-                                        'border-r border-grid-line bg-grid-header',
+                                    'sticky flex h-full items-center justify-center border-r border-grid-line bg-grid-header',
+                                    SLIDE,
                                 )}
-                                style={{ width: PIN_WIDTH }}
+                                style={{
+                                    width: PIN_WIDTH,
+                                    marginLeft: labelWidth - PIN_WIDTH,
+                                    left: pinned ? labelWidth - PIN_WIDTH : 0,
+                                }}
                             >
                                 <Button
                                     type="button"
                                     variant="ghost"
                                     size="icon-xs"
-                                    aria-label={
-                                        pinned
-                                            ? 'Unpin the left column'
-                                            : 'Pin the left column'
-                                    }
-                                    title={
-                                        pinned
-                                            ? 'Unpin the left column'
-                                            : 'Pin the left column'
-                                    }
+                                    aria-label={pinLabel}
+                                    title={pinLabel}
                                     className="pointer-events-auto relative after:absolute after:-inset-1"
                                     onClick={togglePinned}
                                 >
-                                    {pinned ? (
-                                        <Pin aria-hidden />
-                                    ) : (
-                                        <PinOff aria-hidden />
-                                    )}
+                                    <Pin
+                                        aria-hidden
+                                        className={cn(
+                                            'transition-transform duration-200 ease-out motion-reduce:transition-none',
+                                            pinned
+                                                ? 'fill-current'
+                                                : 'rotate-45 text-muted-foreground',
+                                        )}
+                                    />
                                 </Button>
                             </div>
                         </div>
@@ -359,9 +360,9 @@ export function DateGrid<Row extends GridRow>({
                         className={cn(
                             labelPosition,
                             'z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
-                            canPin && 'pl-9',
+                            canPin && 'pr-9',
                         )}
-                        style={{ width: labelWidth }}
+                        style={labelStyle}
                     >
                         {renderCorner?.()}
                     </div>
@@ -438,7 +439,7 @@ export function DateGrid<Row extends GridRow>({
                                 labelPosition,
                                 'z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
                             )}
-                            style={{ width: labelWidth }}
+                            style={labelStyle}
                         >
                             {renderPinnedLabel?.()}
                         </div>
@@ -481,7 +482,7 @@ export function DateGrid<Row extends GridRow>({
                                 labelPosition,
                                 'z-10 flex h-full items-center border-r border-grid-line bg-grid-group px-3',
                             )}
-                            style={{ width: labelWidth }}
+                            style={labelStyle}
                         >
                             <div className="relative min-w-0 flex-1">
                                 {renderLabel(stuck.row)}
@@ -533,7 +534,7 @@ export function DateGrid<Row extends GridRow>({
                                         ? 'bg-grid-group'
                                         : 'bg-grid-surface',
                                 )}
-                                style={{ width: labelWidth }}
+                                style={labelStyle}
                                 onMouseEnter={() =>
                                     changeHover(isGroup ? null : row.key, null)
                                 }
@@ -620,7 +621,7 @@ export function DateGrid<Row extends GridRow>({
                                 labelPosition,
                                 'z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
                             )}
-                            style={{ width: labelWidth }}
+                            style={labelStyle}
                         >
                             {renderFooterLabel?.()}
                         </div>
