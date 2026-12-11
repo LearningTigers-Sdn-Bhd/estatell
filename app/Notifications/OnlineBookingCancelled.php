@@ -5,13 +5,12 @@ namespace App\Notifications;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Tells a guest that their online booking is cancelled, with the fee and the refund. A guest is not a user, so it goes by
  * mail to the booker's address and skips the preference matrix. See docs/04-notifications/01-notification-types.md.
  */
-class OnlineBookingCancelled extends Notification implements ShouldQueue
+class OnlineBookingCancelled extends GuestEmailNotification implements ShouldQueue
 {
     use Queueable;
 
@@ -37,7 +36,7 @@ class OnlineBookingCancelled extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $message = (new MailMessage)
+        $message = $this->guestMailMessage()
             ->markdown('notifications::email', [
                 'mailTitle' => __('Your booking at :property is cancelled', ['property' => $this->propertyName]),
                 'propertyName' => $this->propertyName,

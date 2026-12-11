@@ -107,7 +107,7 @@ enum NavigationContext: string
                 'settings.payment-methods.*',
             ],
             self::Reports => ['reports.*'],
-            self::ActivityLog => ['reports.activity-log'],
+            self::ActivityLog => ['reports.activity-log', 'reports.sent-emails'],
             self::Settings => ['settings.*'],
             self::GroupFrontDesk => [
                 'group.dashboard',

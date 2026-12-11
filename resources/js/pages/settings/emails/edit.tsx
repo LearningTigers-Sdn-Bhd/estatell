@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { EmailPreview } from '@/components/pms/email-preview';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
+import { GuestEmailWritingTips } from '@/components/pms/settings/guest-email-writing-tips';
 import { SaveBar } from '@/components/pms/save-bar';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Workspace } from '@/components/pms/workspace';
@@ -389,25 +390,28 @@ export default function GuestEmailEdit({
                         )
                     }
                     actions={
-                        email.customised ? (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger
-                                    render={<Button variant="outline" />}
-                                >
-                                    <MoreHorizontal data-icon="inline-start" />
-                                    More actions
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuItem
-                                        variant="destructive"
-                                        onClick={() => setResetting(true)}
+                        <>
+                            <GuestEmailWritingTips variant="outline" />
+                            {email.customised && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger
+                                        render={<Button variant="outline" />}
                                     >
-                                        <RotateCcw />
-                                        Reset to default
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        ) : undefined
+                                        <MoreHorizontal data-icon="inline-start" />
+                                        More actions
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem
+                                            variant="destructive"
+                                            onClick={() => setResetting(true)}
+                                        >
+                                            <RotateCcw />
+                                            Reset to default
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                        </>
                     }
                 />
                 <div className="flex flex-col lg:min-h-0 lg:flex-1">

@@ -10,6 +10,7 @@ use App\Enums\MediaDisk;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdatePlatformSettingsRequest;
 use App\Services\Commissions\CommissionRates;
+use App\Services\Notifications\MillionSendDeliverability;
 use App\Services\Platform\PlatformSettings;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -54,6 +55,17 @@ class PlatformSettingsController extends Controller
         ]);
     }
 
+    /**
+     * The Guest emails tab: the MillionSend guest team's score. Read-only. See
+     * docs/38-guest-emails/08-deliverability.md#for-platform-admins.
+     */
+    public function emails(PlatformSettings $platformSettings, MillionSendDeliverability $deliverability): Response
+    {
+        return $this->renderTab($platformSettings, 'emails', [
+            'guestEmailTeam' => $deliverability->forGuestTeam(),
+        ]);
+    }
+
     public function update(UpdatePlatformSettingsRequest $request, UpdatePlatformSettings $updatePlatformSettings): RedirectResponse
     {
         return $this->save($request, $updatePlatformSettings, 'admin.settings.edit');
@@ -78,7 +90,7 @@ class PlatformSettingsController extends Controller
             'channels' => ['defaultDormStrategy'],
             'storage' => ['mediaDisk'],
             'ai' => ['aiBookingWebsiteEnabled', 'aiStaffHelperEnabled'],
-            'commissions' => [],
+            'commissions', 'emails' => [],
             default => ['requireGoLiveApproval'],
         };
 

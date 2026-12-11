@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -13,7 +14,7 @@ use Illuminate\Notifications\Notification;
  */
 class PosDigitalReceipt extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, SendsGuestMail;
 
     /**
      * @param  list<array{label: string, quantity: string, total: string}>  $lines
@@ -48,7 +49,7 @@ class PosDigitalReceipt extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $message = (new MailMessage)
+        $message = $this->guestMailMessage()
             ->markdown('notifications::email', [
                 'mailTitle' => __('Receipt :number', ['number' => $this->orderNumber]),
                 'propertyName' => $this->propertyName,

@@ -69,6 +69,11 @@ return [
             'transport' => 'millionsend',
         ],
 
+        'millionsend_guests' => [
+            'transport' => 'millionsend',
+            'api_key' => env('MILLIONSEND_GUESTS_API_KEY'),
+        ],
+
         'sendmail' => [
             'transport' => 'sendmail',
             'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),
@@ -117,6 +122,23 @@ return [
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Guest Mail
+    |--------------------------------------------------------------------------
+    |
+    | Mail to guests goes through its own mailer and address, so a pause on
+    | guest mail never stops staff and system mail. Production sets the
+    | mailer to millionsend_guests. See docs/38-guest-emails/08-deliverability.md.
+    |
+    */
+
+    'guest_mailer' => env('GUEST_MAIL_MAILER', env('MAIL_MAILER', 'log')),
+
+    'guest_from' => [
+        'address' => env('GUEST_MAIL_FROM_ADDRESS', env('MAIL_FROM_ADDRESS', 'hello@example.com')),
     ],
 
 ];

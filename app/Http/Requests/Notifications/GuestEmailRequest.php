@@ -8,7 +8,10 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/** A property's own subject and message for a guest email. Only the email's own placeholders are allowed. */
+/**
+ * A property's own subject and message for a guest email. Only the email's own placeholders are allowed, and the link
+ * guard refuses short links and more than two links. See docs/38-guest-emails/02-emails.md#link-guard.
+ */
 class GuestEmailRequest extends FormRequest
 {
     /**
@@ -37,12 +40,22 @@ class GuestEmailRequest extends FormRequest
     {
         return [function (Validator $validator): void {
             $email = $this->route('email');
-            if (! $email instanceof GuestEmail) {
+            if (! $email instanceof GuestEmail || ! $email->isEditable()) {
                 return;
             }
 
+            $text = app(GuestEmailText::class);
+            $subject = (string) $this->input('subject');
+            $body = (string) $this->input('body');
+
+            if ($text->hasShortLink($subject.' '.$body)) {
+                $validator->errors()->add($text->hasShortLink($subject) ? 'subject' : 'body', __('Use the full link. Short links often send emails to spam.'));
+            } elseif ($text->linkCount($subject.' '.$body) > GuestEmailText::MAX_LINKS) {
+                $validator->errors()->add('body', __('Use at most 2 links. Booking links are added for you.'));
+            }
+
             foreach (['subject', 'body'] as $field) {
-                $unknown = app(GuestEmailText::class)->unknownPlaceholders($email, (string) $this->input($field));
+                $unknown = $text->unknownPlaceholders($email, (string) $this->input($field));
                 if ($unknown !== []) {
                     $validator->errors()->add($field, __('Unknown placeholder: :names. Use only the placeholders listed below.', [
                         'names' => implode(', ', array_map(fn (string $name): string => '{'.$name.'}', $unknown)),

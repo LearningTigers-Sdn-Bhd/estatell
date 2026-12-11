@@ -2,7 +2,9 @@
 
 namespace App\Actions\Kiosk;
 
+use App\Actions\Notifications\SendGuestEmail;
 use App\Actions\Webhooks\TriggerWebhook;
+use App\Enums\GuestEmail;
 use App\Enums\NotificationType;
 use App\Enums\StayType;
 use App\Enums\WebhookEvent;
@@ -10,9 +12,6 @@ use App\Models\KioskWalkInHold;
 use App\Models\Reservation;
 use App\Notifications\ConciergeWalkInConfirmed;
 use App\Services\Kiosk\KioskStays;
-use App\Services\Notifications\MailActorResolver;
-use Illuminate\Support\Facades\Context;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
 /**
@@ -62,7 +61,7 @@ class AnnounceWalkInBooking
 
         $dayUse = $stay->stay_type === StayType::DayUse;
 
-        Context::scope(fn () => Notification::route('mail', $guest->email)->notify(new ConciergeWalkInConfirmed(
+        app(SendGuestEmail::class)($stay->property_id, $stay->reservation, GuestEmail::WalkInConfirmed, $guest->email, new ConciergeWalkInConfirmed(
             $stay->property->name,
             Str::of($guest->full_name)->trim()->before(' ')->toString() ?: __('guest'),
             $stay->reservation->reference,
@@ -72,6 +71,6 @@ class AnnounceWalkInBooking
             $dayUse ? null : $stay->departure_date->toDateString(),
             $dayUse ? substr($stay->arrival_time, 0, 5) : null,
             app(IssueBookingPreCheckInToken::class)($stay),
-        )), hidden: [MailActorResolver::PROPERTY_CONTEXT_KEY => $stay->property_id]);
+        ));
     }
 }

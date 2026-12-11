@@ -110,6 +110,7 @@ test('notification enums expose labelled options', function () {
         ['value' => 'support_access_used', 'label' => 'Money correction by support'],
         ['value' => 'dorm_strategy_changed', 'label' => 'Dorm strategy changed'],
         ['value' => 'nearby_place_removed', 'label' => 'Nearby place removed'],
+        ['value' => 'email_health_warning', 'label' => 'Guest emails need a look'],
     ]);
 });
 

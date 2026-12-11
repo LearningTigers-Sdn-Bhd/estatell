@@ -1,3 +1,4 @@
+import { EmailSuggestionHint } from '@/components/pms/email-suggestion-hint';
 import {
     Field,
     FieldDescription,
@@ -51,6 +52,12 @@ export function CardTextField({
                 aria-invalid={!!error}
             />
             {description && <FieldDescription>{description}</FieldDescription>}
+            {type === 'email' && (
+                <EmailSuggestionHint
+                    email={form.data[name]}
+                    onUse={(email) => form.setData(name, email)}
+                />
+            )}
             <FieldError>{error}</FieldError>
         </Field>
     );

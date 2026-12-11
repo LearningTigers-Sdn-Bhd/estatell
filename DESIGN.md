@@ -67,7 +67,7 @@ The staff app has these areas, in rail order: **Front desk, Products, POS, Finan
 
 Always a full page for repeating rows, uploads, multiple steps, needing a URL, or long editing (one exception: the portal Pay dialog takes one slip). One overlay level only. Mobile handled by `FormOverlay`.
 
-**Preview sheet** (`DocumentPreviewSheet`): a Sheet about 75% of the window wide, with the fields on the left and a live preview of the printed document on the right. Only for editing a document before it prints: the confirmation letter and the registration card. See docs/design-system/05-form-containers.md#preview-sheet.
+**Preview sheet** (`DocumentPreviewSheet`): a Sheet about 75% of the window wide, with the fields on the left and a live preview of the printed document on the right. Only for editing a document before it prints or an email before it is sent: the confirmation letter, the registration card and Send email. See docs/design-system/05-form-containers.md#preview-sheet.
 
 ## 6. Base UI rules
 

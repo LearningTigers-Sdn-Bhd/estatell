@@ -1,3 +1,4 @@
+import { EmailSuggestionHint } from '@/components/pms/email-suggestion-hint';
 import { useForm } from '@inertiajs/react';
 import { Mail, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
@@ -175,6 +176,10 @@ export function PosReceiptShare({
                             ? ' and the LHDN e-Invoice self-claim link.'
                             : '.'}
                     </FieldDescription>
+                    <EmailSuggestionHint
+                        email={emailForm.data.email}
+                        onUse={(email) => emailForm.setData('email', email)}
+                    />
                     <FieldError>{emailForm.errors.email}</FieldError>
                 </Field>
             </FormOverlay>

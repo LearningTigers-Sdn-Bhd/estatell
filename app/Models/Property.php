@@ -618,6 +618,12 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasOne(PropertyBookingSite::class);
     }
 
+    /** @return HasOne<PropertyEmailSetting, $this> */
+    public function emailSetting(): HasOne
+    {
+        return $this->hasOne(PropertyEmailSetting::class);
+    }
+
     /**
      * @return HasMany<BookingReturnAddress, $this>
      */

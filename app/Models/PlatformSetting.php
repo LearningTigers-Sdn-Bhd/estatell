@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property MediaDisk $media_disk
  * @property bool $ai_booking_website_enabled
  * @property bool $ai_staff_helper_enabled
+ * @property CarbonImmutable|null $app_mail_paused_at
+ * @property CarbonImmutable|null $guest_mail_paused_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -36,6 +38,8 @@ class PlatformSetting extends Model
             'media_disk' => MediaDisk::class,
             'ai_booking_website_enabled' => 'boolean',
             'ai_staff_helper_enabled' => 'boolean',
+            'app_mail_paused_at' => 'immutable_datetime',
+            'guest_mail_paused_at' => 'immutable_datetime',
         ];
     }
 }

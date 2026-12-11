@@ -2,6 +2,7 @@
 
 namespace App\Actions\Guests;
 
+use App\Actions\Notifications\ForgetGuestEmailSends;
 use App\Actions\Webhooks\TriggerWebhook;
 use App\Enums\WebhookEvent;
 use App\Models\Guest;
@@ -59,6 +60,7 @@ class AnonymizeGuest
 
             $documentsRemoved = $guest->documents()->get()->each(fn (GuestIdentityDocument $document) => $document->delete())->count();
             $notesRemoved = $guest->notes()->delete();
+            app(ForgetGuestEmailSends::class)($guest->property_id, (string) $guest->email, $guest->id);
             $guest->tags()->detach();
 
             $guest->forceFill(array_fill_keys(self::PERSONAL_FIELDS, null))->forceFill([

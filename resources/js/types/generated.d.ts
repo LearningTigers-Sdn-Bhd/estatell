@@ -3109,6 +3109,44 @@ date: string | null,
 };
 }
 namespace Notifications {
+export type GuestEmailCopyData = {
+id: number,
+email: string,
+subject: string,
+from: string,
+to: string[],
+cc: string[],
+bcc: string[],
+status: App.Data.Shared.BadgeData,
+reason: string | null,
+sentAt: string,
+html: string,
+reservationId: number | null,
+reservationReference: string | null,
+};
+export type GuestEmailSendRowData = {
+id: number,
+sentAt: string,
+email: string,
+recipient: string,
+moreRecipients: number,
+status: App.Data.Shared.BadgeData,
+reason: string | null,
+reservationId: number | null,
+reservationReference: string | null,
+};
+export type GuestEmailSenderData = {
+name: string,
+address: string,
+replyTo: string | null,
+};
+export type GuestEmailSenderSettingsData = {
+senderName: string | null,
+replyTo: string | null,
+defaultSenderName: string,
+defaultReplyTo: string | null,
+sendsFrom: string,
+};
 export type NotificationChannelPreferenceData = {
 channel: App.Enums.NotificationChannel,
 label: string,
@@ -3157,6 +3195,28 @@ group: string,
 description: string,
 icon: string,
 channels: App.Data.Notifications.NotificationChannelPreferenceData[],
+};
+export type SendingHealthData = {
+days: number,
+sent: number,
+contentScore: string | null,
+contentBand: App.Data.Shared.BadgeData | null,
+contentWarning: boolean,
+minSendsForScore: number,
+bounced: number,
+bouncedPercent: string,
+bouncedWarning: boolean,
+complaints: number,
+complaintsWarning: boolean,
+promotions: {
+email: string,
+label: string,
+count: number,
+}[],
+bounceDomains: {
+domain: string,
+count: number,
+}[],
 };
 }
 namespace Onboarding {
@@ -3860,6 +3920,13 @@ detail: string | null,
 href: string,
 tone: App.Enums.Tone,
 };
+export type AdminEmailHealthData = {
+sent: number,
+bouncedPercent: string,
+bouncedWarning: boolean,
+contentScore: string | null,
+contentWarning: boolean,
+};
 export type AdminGoLiveReviewData = {
 code: string,
 name: string,
@@ -3868,6 +3935,27 @@ submittedBy: string,
 sentOn: string,
 today: string,
 review: App.Data.Onboarding.GoLiveReviewData,
+};
+export type AdminGuestEmailCountsData = {
+months: App.Data.Platform.AdminGuestEmailMonthData[],
+deliveryDays: number,
+};
+export type AdminGuestEmailMonthData = {
+month: string,
+label: string,
+sent: number,
+delivered: number,
+bounced: number,
+contentScore: string | null,
+emails: App.Data.Platform.AdminGuestEmailTypeData[],
+};
+export type AdminGuestEmailTypeData = {
+email: string,
+label: string,
+sent: number,
+delivered: number,
+bounced: number,
+contentScore: string | null,
 };
 export type AdminMailEventRowData = {
 id: number,
@@ -4024,6 +4112,17 @@ export type DemoLoginData = {
 property: string,
 email: string,
 };
+export type GuestEmailTeamData = {
+reachable: boolean,
+score: string | null,
+band: App.Data.Shared.BadgeData | null,
+contentScore: string | null,
+outcomeScore: string | null,
+guardrail: App.Data.Shared.BadgeData | null,
+emailsSent: number,
+windowDays: number,
+checkedAt: string | null,
+};
 export type ImpersonationData = {
 supportUserName: string,
 partnerName: string | null,
@@ -4034,6 +4133,12 @@ propertyCode: string,
 minutes: number,
 stopUrl: string,
 canCorrectMoney: boolean,
+};
+export type MailTeamPauseData = {
+team: App.Enums.MailTeam,
+label: string,
+effect: string,
+pausedAt: string,
 };
 export type NewPartnerData = {
 partnerName: string,
@@ -7926,6 +8031,7 @@ export type ConfirmationLetterBlock = 'recipient' | 'stay_dates' | 'check_in_out
 export type ConfirmationLetterSection = 'recipient' | 'booking' | 'footer';
 export type ConfirmationLetterTitle = 'confirmation_letter' | 'booking_confirmation' | 'reservation_confirmation';
 export type ContactEnquiryStatus = 'new' | 'contacted' | 'closed';
+export type ContentScoreBand = 'excellent' | 'good' | 'needs_attention' | 'at_risk';
 export type CostAllocation = 'equally' | 'by_nights';
 export type CostRecurrence = 'once' | 'monthly';
 export type CostScope = 'all_units' | 'chosen_units';
@@ -7961,7 +8067,11 @@ export type Gender = 'male' | 'female';
 export type GoLiveDecision = 'approved' | 'rejected' | 'withdrawn';
 export type GroupReportTab = 'by-property' | 'by-date' | 'bookings';
 export type GuestBulkAction = 'mark-vip' | 'unmark-vip' | 'blacklist' | 'unblacklist' | 'anonymize';
-export type GuestEmail = 'e_invoice';
+export type GuestEmail = 'booking_confirmation' | 'booking_cancelled' | 'late_payment_refunded' | 'walk_in_confirmed' | 'concierge_stay_link' | 'thank_you' | 'e_invoice' | 'payment_reminder' | 'pre_arrival';
+export type GuestEmailReminderOutcome = 'sent' | 'skipped';
+export type GuestEmailSendError = 'address_refused' | 'sending_paused' | 'send_failed';
+export type GuestEmailSendStatus = 'queued' | 'skipped' | 'failed' | 'sent';
+export type GuestEmailSkipReason = 'cancelled' | 'paid' | 'no_email' | 'turned_off' | 'too_late' | 'address_refused';
 export type GuestMatchReason = 'phone' | 'email' | 'id_number' | 'name_and_birth_date' | 'name';
 export type GuestRequestRefusal = 'invalid_transition' | 'stay_not_in_house' | 'room_mismatch' | 'resolved_on_closed_date' | 'note_required' | 'no_target' | 'too_many_open' | 'assignee_not_allowed';
 export type GuestRequestSource = 'in_person' | 'phone' | 'message' | 'concierge';
@@ -7985,7 +8095,11 @@ export type KioskStatus = 'awaiting_pairing' | 'paired' | 'code_expired' | 'revo
 export type Locale = 'en' | 'ms';
 export type LockProvider = 'ttlock' | 'elock';
 export type MailActorType = 'system' | 'property' | 'partner' | 'admin' | 'guest' | 'company';
+export type MailBounceType = 'permanent' | 'transient' | 'undetermined';
+export type MailDeliverabilityEvent = 'deliverability.warning' | 'deliverability.paused';
+export type MailGuardrailStatus = 'ok' | 'warning' | 'paused';
 export type MailStatus = 'sent' | 'delivered' | 'bounced' | 'complained' | 'failed' | 'suppressed';
+export type MailTeam = 'app' | 'guests';
 export type ManualFolioReason = 'paper_folio' | 'missed_charge' | 'missed_payment' | 'old_system' | 'fix_mistake' | 'other';
 export type ManualRowType = 'charge' | 'payment' | 'refund';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'other';
@@ -7996,7 +8110,7 @@ export type NearbyPlaceStatus = 'pending' | 'approved' | 'rejected';
 export type NotificationChannel = 'mail' | 'database';
 export type NotificationFeature = 'night_audit' | 'channel_manager' | 'booking_website' | 'company_portal' | 'guest_requests' | 'self_check_in' | 'housekeeping' | 'ai_assistant' | 'pos' | 'finance' | 'door_locks' | 'account_and_setup';
 export type NotificationInboxTab = 'all' | 'unread' | 'archived';
-export type NotificationType = 'night_audit_completed' | 'night_audit_exceptions' | 'night_audit_failed' | 'channel_booking_received' | 'channel_booking_cancelled' | 'channel_removal_blocked' | 'channel_booking_not_matched' | 'online_booking_received' | 'online_booking_cancelled' | 'online_refund_needs_attention' | 'portal_booking_created' | 'portal_booking_cancelled' | 'portal_cancellation_requested' | 'payment_slip_received' | 'guest_request_received' | 'guest_request_assigned' | 'check_out_requested' | 'refund_requested' | 'self_checked_in' | 'walk_in_booked' | 'room_assigned' | 'room_needs_maintenance' | 'registration_card_link' | 'ai_thread_escalated' | 'ai_cap_nearly_reached' | 'ai_key_failing' | 'einvoice_rejected' | 'accounting_sync_failed' | 'door_key_failed' | 'onboarding_reminder' | 'go_live_approved' | 'go_live_rejected' | 'support_access_used' | 'dorm_strategy_changed' | 'nearby_place_removed';
+export type NotificationType = 'night_audit_completed' | 'night_audit_exceptions' | 'night_audit_failed' | 'channel_booking_received' | 'channel_booking_cancelled' | 'channel_removal_blocked' | 'channel_booking_not_matched' | 'online_booking_received' | 'online_booking_cancelled' | 'online_refund_needs_attention' | 'portal_booking_created' | 'portal_booking_cancelled' | 'portal_cancellation_requested' | 'payment_slip_received' | 'guest_request_received' | 'guest_request_assigned' | 'check_out_requested' | 'refund_requested' | 'self_checked_in' | 'walk_in_booked' | 'room_assigned' | 'room_needs_maintenance' | 'registration_card_link' | 'ai_thread_escalated' | 'ai_cap_nearly_reached' | 'ai_key_failing' | 'einvoice_rejected' | 'accounting_sync_failed' | 'door_key_failed' | 'onboarding_reminder' | 'go_live_approved' | 'go_live_rejected' | 'support_access_used' | 'dorm_strategy_changed' | 'nearby_place_removed' | 'email_health_warning';
 export type OccupancyPosition = 'top' | 'bottom';
 export type OldFolioMode = 'one_amount' | 'copy_line_by_line';
 export type OldFolioRowKind = 'room' | 'charge' | 'tax' | 'payment';

@@ -94,6 +94,7 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
             Route::get('transport', [ReservationController::class, 'transport'])->middleware('transportation')->name('transport');
             Route::get('transfers', [ReservationController::class, 'redirectToTransport'])->name('transfers');
             Route::get('folio', [ReservationController::class, 'folio'])->name('folio');
+            Route::get('emails', [ReservationController::class, 'emails'])->name('emails');
             Route::get('activity', [ReservationController::class, 'activity'])->name('activity');
             Route::get('booking-summary', BookingSummaryController::class)->name('booking-summary');
             Route::get('confirmation-letter', [ConfirmationLetterController::class, 'show'])->name('confirmation-letter');

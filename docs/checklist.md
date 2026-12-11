@@ -141,6 +141,26 @@ Planned on 2026-12-08. Branch `feat/reservations-list`, one branch and one PR fo
 - [x] `feat(group): group the group list by property and other fields` — Property grouping by default; headings name the property; headings have no money totals, so decision 3 needs no code.
 - [x] `feat(group): export the group list as pdf, csv and excel` — default fields plus Property; refused on All dates, 366 days and 5,000 rows at most.
 
+### 38 Guest emails
+
+Planned on 2026-12-09 for NLT Tanini (Bookinglayer-style templates, cut-off reminders, a record of sent emails); trimmed on 2026-12-10. Branch `feat/guest-emails`, one branch and one PR for all items, no stack. Docs: [Guest emails](38-guest-emails/01-overview.md), [Build plan](38-guest-emails/09-build-plan.md).
+
+- [x] `docs(emails): plan guest emails and delivery safety` — module 38 and the linked updates.
+- [x] `feat(mail): send guest mail through the guests team and subdomain` — `millionsend_guests`, `GUEST_MAIL_FROM_ADDRESS`, today's guest notifications on it, the second webhook secret, 403 `sending paused` as `failed`. Before deploy: the Estatell Guests team in MillionSend. Docs: [Guest mailer](38-guest-emails/08-deliverability.md#guest-mailer).
+- [x] `feat(guests): check email addresses on entry` — the quiet misspelling hint on 6 staff email fields; `GuestEmailAddress` and `MailDomainLookup` (MX, bounced before) for send time. Nothing refused on entry, no `ext-intl`. Docs: [Address check](38-guest-emails/08-deliverability.md#address-check).
+- [x] `docs(emails): trim guest emails to event emails` — management cut custom emails, quota and billing on 2026-12-10. Sent log, editable built-in emails, reminders and health stay; custom emails and white label on hold behind flags. Docs: [Scope change](38-guest-emails/01-overview.md#scope-change-2026-12-10).
+- [x] `feat(emails): log every guest email sent` — `SendGuestEmail`, `guest_email_sends`, a `GuestEmail` case for each of the 7 booking guest emails, the reservation Emails tab, Log › Sent emails. Docs: [Sent emails](38-guest-emails/04-sent-emails.md).
+- [x] `feat(emails): tabs, sender settings and per-property sender address` — Emails and General tabs, `property_email_settings` (every column), `{slug}@guests.estatell.com`. Docs: [Sending](38-guest-emails/06-sending.md).
+- [x] `feat(emails): let properties edit built-in guest emails` — default text for Booking confirmation, Thank you and Concierge stay link, shared placeholders, the link guard, Writing tips. Docs: [Emails](38-guest-emails/02-emails.md).
+- [x] `feat(emails): send payment and pre-arrival reminders` — their `GuestEmail` cases and default text, fixed timing, on by default, `guest-emails:send-reminders`. No pay online button (none exists); Manage booking button only for booking website bookings. Docs: [Reminders](38-guest-emails/05-automatic-emails.md#reminders).
+- [x] `feat(emails): fetch the content score of each guest email` — `FetchEmailInsights`, `content_score` and `marketing` on each send. Docs: [The score](38-guest-emails/08-deliverability.md#the-score).
+- [x] `feat(emails): show sending health on the General tab` — `SendingHealth`, the Sending health panel, `mail_events.bounce_type` so only hard bounces count. Docs: [Sending health](38-guest-emails/06-sending.md#sending-health).
+- [x] `feat(emails): warn the owner when guest emails need a look` — `guest-emails:check-health`, `EmailHealthWarning` to staff with `settings.manage`, at most once a week. No auto-pause. Docs: [Owner warning](38-guest-emails/08-deliverability.md#owner-warning).
+- [x] `feat(admin): guest email health and counts per property` — Bounce % and Content columns (`SendingHealthSummaries`), the Settings › Guest emails team card (`MillionSendDeliverability`), admin property Emails tab (`GuestEmailCounts`). Delivered and Bounced cover the mail log's 90 days. Docs: [Email counts](38-guest-emails/07-email-counts.md).
+- [x] `feat(admin): act on MillionSend deliverability webhooks` — `deliverability.warning` and `deliverability.paused` notify platform admins (`MailTeamDeliverabilityAlert`); `paused` also shows an admin banner that an admin clears. Covers both teams (`MailTeam`, from the matching secret). Added 2026-12-10. The admin team card only shows the status. Docs: [When MillionSend pauses](38-guest-emails/08-deliverability.md#when-millionsend-pauses).
+
+On hold, not in this PR: custom emails, Send email and rules (`CustomGuestEmails`), white label (`CustomMailDomain`). See [On hold](38-guest-emails/09-build-plan.md#on-hold).
+
 ## Next
 
 Needed for go-live.

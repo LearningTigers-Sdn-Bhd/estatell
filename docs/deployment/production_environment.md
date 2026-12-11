@@ -196,3 +196,4 @@ Coolify keeps these custom commands when it regenerates the proxy config.
 ## Open
 
 - `compose.yaml` passes `MAIL_MAILER`, `MAIL_FROM_*`, `MILLIONSEND_BASE_URL`, `MILLIONSEND_API_KEY` and `MILLIONSEND_WEBHOOK_SECRET`. Set them in Coolify. Without `MAIL_MAILER=millionsend` mail falls back to `log` (`config/mail.php`). See [Sending mail in production](../04-notifications/01-notification-types.md#sending-mail-in-production).
+- `compose.yaml` also passes the guest mail settings. Set `MILLIONSEND_GUESTS_API_KEY` (a full access key) and `MILLIONSEND_GUESTS_WEBHOOK_SECRET` in Coolify. `GUEST_MAIL_MAILER` defaults to `millionsend_guests` and `GUEST_MAIL_FROM_ADDRESS` to `bookings@guests.estatell.com`. Without the key, guest mail fails; it never falls back to the app team. See [Guest mailer](../38-guest-emails/08-deliverability.md#guest-mailer).

@@ -44,6 +44,7 @@ Define every notification once, with its channels, defaults and recipients.
 | OnlineBookingCancelled      | On   | On            | Both       | Reservation staff (module 12 permission) |
 | AiThreadEscalated           | On   | On            | Both       | Staff with `front-desk.view`             |
 | AiCapNearlyReached          | On   | On            | Both       | Staff with `settings.manage`             |
+| EmailHealthWarning          | On   | On            | Both       | Staff with `settings.manage`             |
 | GuestRequestReceived        | No   | On            | In-app     | Staff with `guest-requests.view`         |
 | GuestRequestAssigned        | No   | On            | In-app     | The person it is assigned to             |
 | CheckOutRequested           | No   | On            | In-app     | Staff with `front-desk.check-out`        |
@@ -75,6 +76,8 @@ Define every notification once, with its channels, defaults and recipients.
 `AiThreadEscalated` (label "Chat handed over") is built (`EscalateAiThread`, run by the AI assistant's `HandOver` tool). The recipients are the active staff of the property with `front-desk.view`. The message names the place, the guest of the stay when there is one, and the model's short summary, never the chat. It opens the chat in the Chat handovers inbox. The matrix check constraints list it. See [Handover](../35-ai-assistant/03-places-and-routes.md#handover).
 
 `AiCapNearlyReached` (label "AI assistant near its monthly cap") is built (`WarnAiCapNearlyReached`, called by `RecordAiTurn`). The recipients are the active staff of the property with `settings.manage`, once a month when the AI assistant's estimated spend reaches 80% of the cap. It opens Settings › AI assistant › Usage. The matrix check constraints list it. See [Monthly cap](../35-ai-assistant/04-usage-and-cost.md#monthly-cap).
+
+`EmailHealthWarning` (label "Guest emails need a look") is built (`CheckGuestEmailHealth`, run hourly by `guest-emails:check-health`). The recipients are the active staff of the property with `settings.manage`, at most once a week when the property's guest emails are past a warning line. It opens Settings › Emails › General. The matrix check constraints list it. See [Owner warning](../38-guest-emails/08-deliverability.md#owner-warning).
 
 `PaymentSlipReceived` is in the matrix check constraints since 2026-11-24; before that, saving a preference for it failed. A test saves a preference for every type, so a type missing from the constraints fails the suite.
 
@@ -132,9 +135,12 @@ Production sends through MillionSend, a Resend-compatible email API. Set `MAIL_M
 | `MILLIONSEND_WEBHOOK_SECRET` | Signing secret for delivery webhooks. See the [Mail log](03-mail-log.md#delivery-webhooks). |
 | `MAIL_FROM_ADDRESS`          | An address on a domain verified in MillionSend.                                             |
 
+Guest mail goes through a second mailer, `millionsend_guests`, on its own MillionSend team and `guests.estatell.com`. Its variables are in [Deliverability](../38-guest-emails/08-deliverability.md#guest-mailer).
+
 `App\Services\Notifications\MillionSendTransport` is a mail transport that `AppServiceProvider` registers with `Mail::extend('millionsend')`. It posts each message to `{base_url}/emails` with the key as a bearer token. The body carries `from`, `to`, `cc`, `bcc`, `reply_to`, `subject`, `html`, `text` and base64 `attachments`.
 
 - All recipients suppressed (HTTP 422, `all_recipients_suppressed`): the address bounced or complained before. The transport logs the recipient count and skips the send. It does not fail the queued notification.
+- HTTP 403 (sending paused, team suspended or a restricted key): the transport marks the send `failed` with the provider message and returns. A retry cannot succeed, so the queued notification does not fail.
 - Any other API error throws a `TransportException`. The queued job fails and Horizon retries it.
 - The app log never holds addresses or subjects. Each attempt is recorded in the [Mail log](03-mail-log.md).
 

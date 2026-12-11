@@ -6,6 +6,7 @@ import {
     CircleCheck,
     Cloud,
     HardDrive,
+    Mail,
     Percent,
     Settings,
     ShieldCheck,
@@ -14,6 +15,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import PlatformSettingsController from '@/actions/App/Http/Controllers/Admin/PlatformSettingsController';
 import { CommissionSettings } from '@/components/pms/commissions/commission-settings';
+import { GuestEmailTeam } from '@/components/pms/settings/guest-email-team';
 import { PageHeader } from '@/components/pms/page-header';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
@@ -38,6 +40,7 @@ import {
     channels,
     commissions,
     edit,
+    emails,
     storage,
 } from '@/routes/admin/settings';
 
@@ -47,7 +50,7 @@ type Option<T extends string> = {
     description: string;
     disabled: boolean;
 };
-type Tab = 'general' | 'channels' | 'storage' | 'ai' | 'commissions';
+type Tab = 'general' | 'channels' | 'storage' | 'ai' | 'commissions' | 'emails';
 
 /** The switches for the experimental AI assistant places. */
 const aiPlaceSwitches: {
@@ -114,6 +117,12 @@ function platformSettingsTabs(): TabLink[] {
             icon: Percent,
             href: commissions(),
         },
+        {
+            value: 'emails',
+            label: 'Guest emails',
+            icon: Mail,
+            href: emails(),
+        },
     ];
 }
 
@@ -124,6 +133,7 @@ export default function PlatformSettings({
     mediaDisks = [],
     commissionRates = [],
     commissionServices = [],
+    guestEmailTeam = null,
 }: {
     activeTab: Tab;
     settings: Partial<App.Data.Platform.PlatformSettingsData>;
@@ -131,6 +141,7 @@ export default function PlatformSettings({
     mediaDisks?: Option<App.Enums.MediaDisk>[];
     commissionRates?: App.Data.Commissions.CommissionRateData[];
     commissionServices?: { value: string; label: string }[];
+    guestEmailTeam?: App.Data.Platform.GuestEmailTeamData | null;
 }) {
     const sections = {
         general: {
@@ -188,7 +199,9 @@ export default function PlatformSettings({
         },
     };
     const section =
-        activeTab === 'commissions' || activeTab === 'ai'
+        activeTab === 'commissions' ||
+        activeTab === 'ai' ||
+        activeTab === 'emails'
             ? null
             : sections[activeTab];
 
@@ -203,7 +216,9 @@ export default function PlatformSettings({
                 />
 
                 <TabLinks activeTab={activeTab} tabs={platformSettingsTabs()}>
-                    {activeTab === 'ai' ? (
+                    {activeTab === 'emails' ? (
+                        <GuestEmailTeam team={guestEmailTeam} />
+                    ) : activeTab === 'ai' ? (
                         <Form
                             {...PlatformSettingsController.updateAi.form()}
                             options={{ preserveScroll: true }}

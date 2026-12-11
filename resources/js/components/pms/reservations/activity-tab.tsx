@@ -7,6 +7,7 @@ import {
     Circle,
     CreditCard,
     History,
+    Mail,
     MessageSquareText,
     Pencil,
     Receipt,
@@ -44,6 +45,7 @@ const kindIcons: Record<string, LucideIcon> = {
     'reservation.transfer_assigned': Bus,
     'reservation.transfer_ticked': Bus,
     'reservation.transfer_note_set': Bus,
+    'guest_email.sent': Mail,
 };
 
 function iconFor(kind: string | null): LucideIcon {

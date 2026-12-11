@@ -381,7 +381,8 @@ test('a confirmed booking emails the guest the Manage booking link and notifies 
         && $notification->reference === $reservation->reference
         && $notification->shortCode === $reservation->short_code
         && $notification->manageUrl === $manageUrl
-        && $notification->guestName === 'Aisyah Rahman');
+        && $notification->paragraphs[0] === 'Hello Aisyah Rahman,'
+        && $notification->subject === 'Your booking at '.$reservation->property->name.' is confirmed');
     Notification::assertSentToTimes($staff, OnlineBookingReceived::class, 1);
     Notification::assertNotSentTo($other, OnlineBookingReceived::class);
 });
@@ -402,7 +403,7 @@ test('a refused booking sends nothing to the guest or staff', function () {
 test('the guest email shows the booking and the Manage booking button', function () {
     $setup = curlecSetup();
     $hold = curlecHold($setup);
-    $notification = new OnlineBookingConfirmed('RES-1', 'K7M2QX', 'Sand Bay', 'Aisyah Rahman', '2026-10-20', '2026-10-22', ['Deluxe'], 'MYR 200.00', 'https://booking.example/sand-bay/manage/abc');
+    $notification = new OnlineBookingConfirmed('Your booking at Sand Bay is confirmed', ['Hello Aisyah Rahman,', 'Use the link below to view your booking or to cancel it.'], 'RES-1', 'K7M2QX', 'Sand Bay', '2026-10-20', '2026-10-22', ['Deluxe'], 'MYR 200.00', 'https://booking.example/sand-bay/manage/abc');
 
     $html = (string) $notification->toMail(new AnonymousNotifiable)->render();
 

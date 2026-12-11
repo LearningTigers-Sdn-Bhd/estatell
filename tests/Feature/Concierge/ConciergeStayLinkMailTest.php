@@ -22,7 +22,8 @@ it('emails the guest the link to their stay when they check in, whichever channe
         $link = basename($notification->stayUrl);
 
         return $notifiable->routes['mail'] === 'aisha@example.test'
-            && $notification->guestName === 'Aisha'
+            && $notification->paragraphs[0] === 'Hello Aisha,'
+            && $notification->subject === 'Your stay at Palm Resort: your link'
             && $notification->propertyName === 'Palm Resort'
             && str_starts_with($notification->stayUrl, url('/c/'))
             && BookingPreCheckInToken::query()->where('reservation_unit_id', $unit->id)->where('token_hash', hash('sha256', $link))->exists();
