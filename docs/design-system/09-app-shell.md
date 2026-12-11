@@ -39,6 +39,7 @@ The property icon fits the uploaded logo inside a rounded square without croppin
 ### Staff workspace row
 
 - `StaffWorkspaceHeader` is the breadcrumb row under the navbar, 2.5 rem high, 1 rem horizontal padding, in the right column only. It is hidden on a phone held sideways (the `short` variant in `app.css`: under 1024 px wide and under 500 px high), where the page needs the height (user, 2026-12-11). ☰ and the page's own tabs still reach the same pages.
+- **Full screen** (user, 2026-12-11): a page can hide the rail, the navbar and this row with the layout prop `fullScreen` (`setLayoutProps`). They stay mounted, so ⌘K and the bell still work, and the banners always show. Inertia resets it on the next page. Only the [Timeline](../18-front-desk/03-stay-view.md#timeline-full-screen) uses it.
 - **The first crumb is the area** (Front desk, Products, POS, Finance, Reports, Log, Settings), from the server's `navigation.active`. It is plain text, not a link: the rail item opens the area's menu. On a page without crumbs it is the current page. Pages do not add the area to their own crumbs (`Breadcrumbs` takes it as `lead`).
 - The navbar and this row use the sidebar background, foreground and border tokens in both themes. Content keeps its own background.
 - The [company portal](#company-portal-shell) keeps its own sidebar shell. Admin, partner and account layouts stay unchanged.

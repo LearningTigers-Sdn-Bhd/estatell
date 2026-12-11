@@ -10,12 +10,14 @@ import type { AppLayoutProps } from '@/types';
 /**
  * The staff shell: the impersonation and demo banners across the top, then the full-height area rail on the left
  * (from `lg` up) and, on the right, the navbar, the breadcrumb row and the scrolling content.
- * See docs/design-system/09-app-shell.md.
+ * `fullScreen` hides the rail, the navbar and the breadcrumb row but keeps them mounted, so ⌘K and the bell still work.
+ * The banners always show. See docs/design-system/09-app-shell.md.
  */
 export default function AppSidebarLayout({
     children,
     breadcrumbs = [],
     variant = 'default',
+    fullScreen = false,
 }: AppLayoutProps) {
     return (
         <div
@@ -26,12 +28,14 @@ export default function AppSidebarLayout({
             <DemoBanner />
             <DoorCardWatcher />
             <div className="flex min-h-0 flex-1">
-                <div className="hidden lg:flex">
+                <div className={cn('hidden', !fullScreen && 'lg:flex')}>
                     <AppRail />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <AppNavbar surface="sidebar" menu="areas" />
-                    <StaffWorkspaceHeader breadcrumbs={breadcrumbs} />
+                    <div className={fullScreen ? 'hidden' : 'contents'}>
+                        <AppNavbar surface="sidebar" menu="areas" />
+                        <StaffWorkspaceHeader breadcrumbs={breadcrumbs} />
+                    </div>
                     <main
                         className={cn(
                             'relative flex min-h-0 w-full min-w-0 flex-1 flex-col overscroll-none bg-background',

@@ -11,6 +11,8 @@ export type AppLayoutProps = {
     children: ReactNode;
     breadcrumbs?: BreadcrumbItem[];
     variant?: PageLayoutVariant;
+    /** Hides the navbar, the breadcrumbs and the rail, for a page shown full screen. Set with `setLayoutProps`. */
+    fullScreen?: boolean;
 };
 
 export type AppVariant = 'header' | 'sidebar';

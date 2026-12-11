@@ -45,17 +45,19 @@ Two sidebar items under **Overview**, below Dashboard. Each is its own route. Th
 │                  │Mon23│Tue24│Wed25│Thu26│Fri27│Sat28│Sun29│Mon30│Tue 1│Wed 2│          │  DateHeader
 ```
 
-| Place | Control                      | Notes                                                                                                                             |
-| ----- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Left  | Previous, date range, next   | As before                                                                                                                         |
-| Left  | **Today**                    | As before                                                                                                                         |
-| Left  | **Filters** toggle           | Opens and closes the filter row. Funnel icon while closed, funnel with a cross while open. Its badge is the number of filters set |
-| Right | **Group by** menu            | None, Room group, Room type. See [Toolbar menus](#toolbar-menus)                                                                  |
-| Right | **Cell value** menu          | Bars, Occupancy, Availability. See [Toolbar menus](#toolbar-menus)                                                                |
-| Right | **Settings** (⚙ icon button) | Opens the [Settings sheet](#timeline-settings)                                                                                    |
-| Right | Legend (ⓘ icon button)       | `StatusLegend`, as before. The rightmost control                                                                                  |
+| Place | Control                       | Notes                                                                                                                             |
+| ----- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Left  | Previous, date range, next    | As before                                                                                                                         |
+| Left  | **Today**                     | As before                                                                                                                         |
+| Left  | **Filters** toggle            | Opens and closes the filter row. Funnel icon while closed, funnel with a cross while open. Its badge is the number of filters set |
+| Right | **Group by** menu             | None, Room group, Room type. See [Toolbar menus](#toolbar-menus)                                                                  |
+| Right | **Cell value** menu           | Bars, Occupancy, Availability. See [Toolbar menus](#toolbar-menus)                                                                |
+| Right | **Settings** (⚙ icon button)  | Opens the [Settings sheet](#timeline-settings)                                                                                    |
+| Right | Legend (ⓘ icon button)        | `StatusLegend`, as before                                                                                                         |
+| Right | **Full screen** (icon button) | See [Full screen](#timeline-full-screen). The rightmost control                                                                   |
 
-- The right side reads, from right to left: legend, Settings, Cell value, Group by.
+- The right side reads, from right to left: Full screen, legend, Settings, Cell value, Group by.
+- <a id="timeline-full-screen"></a>**Full screen** (user, 2026-12-11). The button hides the navbar, the breadcrumbs and the rail, so the Timeline fills the browser window; the same button, now **Exit full screen**, brings them back. The support-session and demo banners stay. It lasts until the user leaves the page and is not saved. It is not the browser's own full screen, because there Esc would leave it while Esc also drops a drag and closes a menu here. The button stays at the right edge while the toolbar scrolls sideways (`FullScreenButton`; the shell's `fullScreen` layout prop).
 - <a id="toolbar-menus"></a>**Toolbar menus** (decided 2026-12-02, moved out of Settings). Group by and Cell value are dropdown menus, not selects (`GroupByMenu`, `CellValueMenu` in `view-menus.tsx`). The trigger is an outline button that reads `{label}: {icon} {choice}` with a chevron, for example "Group by: ≋ Room group ▾". It is the same size as the other toolbar buttons. On mobile (below `sm`) the label is hidden and kept for screen readers, so it reads "≋ Room group ▾". The menu lists each choice with its icon and a check on the current one. Icons: None `List`, Room group `Layers`, Room type `BedDouble`; Bars `ChartGantt`, Occupancy `Users`, Availability `DoorOpen`. The Cell value menu ends with the note "Occupancy and Availability fold each row to its count per night. Open a row to see its bars." Where each choice is saved does not change.
 - **Filter row.** A collapsible row under the toolbar, closed by default. It holds Search, Room group, Room type and Status side by side, each with its label above it. Search takes the space left over. Room group, Room type and Status each show one badge for what is picked, "Selected (2)", with the names in its tooltip (`summarize` on `MultiCombobox`). **Clear filters** (outline) shows only while a filter is set. The row slides open and closed (a 200 ms height transition on the `Collapsible` panel, none with reduced motion). Group by is a toolbar menu, not in this row, because it changes the headings, not which rooms show. Changes apply as they are made, with no request, as in the sheet before. The row's open or closed state is remembered in the browser (`filtersOpen`). The toggle and the row are one `Collapsible` (`StayViewFiltersToggle`, `StayViewFilterRow`); the fields are `StayViewFilterFields`, shared with the Room View's sheet.
 - The **Filters** badge counts each picked room group, room type and status, plus one for a search with text (`activeFilterCount()`). Group by is not counted. The badge shows while the row is closed, so a hidden filter is never forgotten.
@@ -451,6 +453,7 @@ resources/js/
     ├── grid/                               shared with the rate calendar (DateGrid, date-columns, use-viewport-fit)
     └── stay-view/
         ├── stay-view-toolbar.tsx           shared by both views
+        ├── full-screen-button.tsx         the Timeline's Full screen button
         ├── stay-view-filters.tsx           the filter fields; a Sheet on the Room View, the filter row on the Timeline
         ├── stay-view-settings.tsx          the Timeline Settings sheet
         ├── view-menus.tsx                  the Timeline Group by and Cell value menus
