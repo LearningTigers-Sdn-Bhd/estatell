@@ -1,4 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { Pin, PinOff } from 'lucide-react';
 import {
     useEffect,
     useImperativeHandle,
@@ -7,9 +8,19 @@ import {
     useState,
 } from 'react';
 import type { ReactNode, Ref } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useElementWidth } from '@/hooks/use-element-width';
 import { cn } from '@/lib/utils';
+import { ColumnHoverStrip, useColumnHover } from './column-hover';
+import { nightScrollLeft, PIN_WIDTH, scrollLeftAfterPin } from './column-pin';
 import type { DateColumn } from './date-columns';
+import { useColumnPinned } from './use-column-pinned';
+import type { PinnedGrid } from './use-column-pinned';
 import { useViewportFit } from './use-viewport-fit';
 
 export type GridRow = {
@@ -18,12 +29,9 @@ export type GridRow = {
     kind: 'group' | 'row';
 };
 
-/** The row and date under the pointer. A row label sets only the row, and a date header sets only the date. */
-type Hover = { rowKey: string | null; date: string | null };
-
 /** What a parent can ask the grid to do. */
 export type DateGridHandle = {
-    /** Scroll sideways so the date's column is the first one after the label column. */
+    /** Scroll sideways so the date's column is the first one in view, after the label column when it is pinned. */
     scrollToDate: (date: string) => void;
 };
 
@@ -85,6 +93,12 @@ type Props<Row extends GridRow> = {
      * rows are hatched so the space does not read as empty nights. Without it the grid ends at the last night.
      */
     renderAfter?: () => ReactNode;
+    /**
+     * Shows the pin button at the right end of the top-left corner while the nights do not all fit. It stays at the
+     * left edge with the labels scrolled away, so one click brings them back. The browser remembers the choice under
+     * this name. Without it the labels always stay in view.
+     */
+    pinKey?: PinnedGrid;
 };
 
 /**
@@ -119,8 +133,11 @@ export function DateGrid<Row extends GridRow>({
     fill = false,
     animateRows = false,
     renderAfter,
+    pinKey,
 }: Props<Row>) {
     const scrollRef = useRef<HTMLDivElement>(null);
+    const contentRef = useRef<HTMLDivElement>(null);
+    const [pinned, setPinned] = useColumnPinned(pinKey);
     const boxWidth = useElementWidth(scrollRef);
     // The rows that were not there before the last change of rows, kept from render to render. Set while rendering, so
     // a new row has its fade from its first frame.
@@ -156,8 +173,9 @@ export function DateGrid<Row extends GridRow>({
         count: columns.length,
         getScrollElement: () => scrollRef.current,
         estimateSize: () => columnWidth,
-        overscan: 4,
-        scrollPaddingStart: labelWidth,
+        // The virtualizer counts from the first night. With the labels scrolled away, the nights in their place are
+        // before the ones it sees, so they are rendered as overscan.
+        overscan: pinned ? 4 : 4 + Math.ceil(labelWidth / columnWidth),
     });
 
     // The virtualizer keeps the sizes it measured first: a night that changes width (a range stretched to fit its card)
@@ -174,24 +192,58 @@ export function DateGrid<Row extends GridRow>({
             const index = columns.findIndex((column) => column.date === date);
 
             if (index >= 0) {
-                columnVirtualizer.scrollToIndex(index, { align: 'start' });
+                columnVirtualizer.scrollToOffset(
+                    nightScrollLeft(index, columnWidth, labelWidth, pinned),
+                );
             }
         },
     }));
 
-    const [hover, setHover] = useState<Hover>({ rowKey: null, date: null });
+    // The grid changes once, to its final place. Then the browser slides it there from where it was as one layer
+    // (a transform), so no frame of the slide lays out or renders the rows again.
+    const togglePinned = () => {
+        const box = scrollRef.current;
 
-    const changeHover = (rowKey: string | null, date: string | null) =>
-        setHover((current) =>
-            current.rowKey === rowKey && current.date === date
-                ? current
-                : { rowKey, date },
-        );
+        if (box) {
+            const before = box.scrollLeft;
+
+            box.scrollLeft = scrollLeftAfterPin(before, labelWidth, !pinned);
+
+            const moved = box.scrollLeft - before;
+
+            if (
+                moved !== 0 &&
+                !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ) {
+                contentRef.current?.animate(
+                    [
+                        { transform: `translateX(${moved}px)` },
+                        { transform: 'translateX(0)' },
+                    ],
+                    { duration: 200, easing: 'ease-out' },
+                );
+            }
+        }
+
+        setPinned(!pinned);
+    };
+
+    // The row under the pointer is tinted in CSS and its date by a strip, so a move over the cells renders no cell.
+    const hover = useColumnHover();
+    const todayIndex = columns.findIndex((column) => column.isToday);
+    const dates = useMemo(
+        () => columns.map((column) => column.date),
+        [columns],
+    );
 
     const nightsWidth = labelWidth + columnVirtualizer.getTotalSize();
     // The space after the last night, when the nights do not fill the box and the caller fills it.
     const spare = renderAfter ? Math.max(0, boxWidth - nightsWidth) : 0;
     const totalWidth = nightsWidth + spare;
+    const canPin = pinKey !== undefined && nightsWidth > boxWidth;
+    // Unpinned, the labels stick only once they are fully off the left edge, so they scroll away with the nights.
+    const labelStyle = { width: labelWidth, left: pinned ? 0 : -labelWidth };
+    const pinLabel = pinned ? 'Unpin column' : 'Pin column';
     const narrow = columnWidth < 64;
     const rowsHeight = rowVirtualizer.getTotalSize();
     const hasFooter = renderFooterCell !== undefined;
@@ -272,9 +324,10 @@ export function DateGrid<Row extends GridRow>({
                       ? { height: maxHeight }
                       : { maxHeight }
             }
-            onMouseLeave={() => changeHover(null, null)}
+            onMouseLeave={() => hover.set(null)}
         >
             <div
+                ref={contentRef}
                 className="relative flex min-h-full flex-col"
                 style={{ width: totalWidth }}
             >
@@ -283,13 +336,67 @@ export function DateGrid<Row extends GridRow>({
                     className="sticky top-0 z-20 shrink-0 border-b border-grid-line bg-grid-header"
                     style={{ width: totalWidth, height: headerHeight }}
                 >
+                    {canPin && (
+                        <div
+                            role="presentation"
+                            className="pointer-events-none absolute inset-0 z-20"
+                        >
+                            {/* At the right end of the corner. With the names scrolled away it stops at the left edge. */}
+                            <div
+                                className="sticky flex h-full items-center justify-center border-r border-grid-line bg-grid-header"
+                                style={{
+                                    width: PIN_WIDTH,
+                                    marginLeft: labelWidth - PIN_WIDTH,
+                                    left: pinned ? labelWidth - PIN_WIDTH : 0,
+                                }}
+                            >
+                                <Tooltip>
+                                    <TooltipTrigger
+                                        render={
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="icon-sm"
+                                                aria-label={pinLabel}
+                                                className="pointer-events-auto"
+                                                onClick={togglePinned}
+                                            />
+                                        }
+                                    >
+                                        {pinned ? (
+                                            <Pin
+                                                aria-hidden
+                                                className="fill-current text-primary"
+                                            />
+                                        ) : (
+                                            <PinOff aria-hidden />
+                                        )}
+                                    </TooltipTrigger>
+                                    <TooltipContent side="bottom">
+                                        {pinLabel}
+                                    </TooltipContent>
+                                </Tooltip>
+                            </div>
+                        </div>
+                    )}
                     <div
                         role="columnheader"
-                        className="sticky left-0 z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3"
-                        style={{ width: labelWidth }}
+                        className={cn(
+                            'sticky z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
+                            canPin && 'pr-11',
+                        )}
+                        style={labelStyle}
                     >
                         {renderCorner?.()}
                     </div>
+                    <ColumnHoverStrip
+                        hover={hover}
+                        dates={dates}
+                        labelWidth={labelWidth}
+                        columnWidth={columnWidth}
+                        top={0}
+                        height={headerHeight}
+                    />
                     {virtualColumns.map((virtualColumn) => {
                         const column = columns[virtualColumn.index];
 
@@ -304,8 +411,6 @@ export function DateGrid<Row extends GridRow>({
                                 className={cn(
                                     'absolute top-0 flex h-full flex-col items-center justify-center border-r border-grid-line text-xs text-grid-header-foreground tabular-nums',
                                     column.isWeekend && 'bg-grid-weekend',
-                                    hover.date === column.date &&
-                                        'bg-grid-hover',
                                     column.isToday &&
                                         'bg-grid-today font-medium text-grid-today-foreground',
                                 )}
@@ -313,9 +418,7 @@ export function DateGrid<Row extends GridRow>({
                                     left: labelWidth + virtualColumn.start,
                                     width: virtualColumn.size,
                                 }}
-                                onMouseEnter={() =>
-                                    changeHover(null, column.date)
-                                }
+                                onMouseEnter={() => hover.set(column.date)}
                             >
                                 {/* A narrow night (a month on screen) shows the weekday's letter and the day only. */}
                                 <span>
@@ -359,8 +462,10 @@ export function DateGrid<Row extends GridRow>({
                     >
                         <div
                             role="rowheader"
-                            className="sticky left-0 z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3"
-                            style={{ width: labelWidth }}
+                            className={cn(
+                                'sticky z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
+                            )}
+                            style={labelStyle}
                         >
                             {renderPinnedLabel?.()}
                         </div>
@@ -399,8 +504,10 @@ export function DateGrid<Row extends GridRow>({
                         }}
                     >
                         <div
-                            className="sticky left-0 z-10 flex h-full items-center border-r border-grid-line bg-grid-group px-3"
-                            style={{ width: labelWidth }}
+                            className={cn(
+                                'sticky z-10 flex h-full items-center border-r border-grid-line bg-grid-group px-3',
+                            )}
+                            style={labelStyle}
                         >
                             <div className="relative min-w-0 flex-1">
                                 {renderLabel(stuck.row)}
@@ -414,6 +521,27 @@ export function DateGrid<Row extends GridRow>({
                     className="flex-1"
                     style={{ minHeight: rowsHeight }}
                 />
+                {/* Today's tint is behind the cells too, under the hover tint, so both show. */}
+                {todayIndex >= 0 && (
+                    <div
+                        aria-hidden
+                        className="pointer-events-none absolute bg-grid-today-soft"
+                        style={{
+                            top: headerHeight + pinnedOffset,
+                            height: rowsHeight,
+                            left: labelWidth + todayIndex * columnWidth,
+                            width: columnWidth,
+                        }}
+                    />
+                )}
+                <ColumnHoverStrip
+                    hover={hover}
+                    dates={dates}
+                    labelWidth={labelWidth}
+                    columnWidth={columnWidth}
+                    top={headerHeight + pinnedOffset}
+                    height={rowsHeight}
+                />
                 {rowVirtualizer.getVirtualItems().map((virtualRow) => {
                     const row = rows[virtualRow.index];
                     const isGroup = row.kind === 'group';
@@ -425,7 +553,7 @@ export function DateGrid<Row extends GridRow>({
                             data-row-key={isGroup ? undefined : row.key}
                             aria-rowindex={virtualRow.index + 2}
                             className={cn(
-                                'absolute left-0 border-b border-grid-line',
+                                'group/grid-row absolute left-0 border-b border-grid-line',
                                 isGroup && 'bg-grid-group',
                                 rowClassName?.(row),
                                 animateRows &&
@@ -446,20 +574,18 @@ export function DateGrid<Row extends GridRow>({
                             <div
                                 role="rowheader"
                                 className={cn(
-                                    'sticky left-0 z-10 flex h-full items-center border-r border-grid-line px-3',
+                                    'sticky z-10 flex h-full items-center border-r border-grid-line px-3',
                                     isGroup
                                         ? 'bg-grid-group'
                                         : 'bg-grid-surface',
                                 )}
-                                style={{ width: labelWidth }}
-                                onMouseEnter={() =>
-                                    changeHover(isGroup ? null : row.key, null)
-                                }
+                                style={labelStyle}
+                                onMouseEnter={() => hover.set(null)}
                             >
-                                {!isGroup && hover.rowKey === row.key && (
+                                {!isGroup && (
                                     <span
                                         aria-hidden
-                                        className="pointer-events-none absolute inset-0 bg-grid-hover"
+                                        className="pointer-events-none absolute inset-0 hidden bg-grid-hover group-hover/grid-row:block"
                                     />
                                 )}
                                 <div className="relative min-w-0 flex-1">
@@ -476,15 +602,9 @@ export function DateGrid<Row extends GridRow>({
                                             key={column.date}
                                             role="gridcell"
                                             className={cn(
-                                                'absolute top-0 h-full border-r border-grid-line',
+                                                'absolute top-0 h-full border-r border-grid-line group-hover/grid-row:bg-grid-hover',
                                                 column.isWeekend &&
                                                     'bg-grid-weekend',
-                                                column.isToday &&
-                                                    'bg-grid-today-soft',
-                                                (hover.rowKey === row.key ||
-                                                    hover.date ===
-                                                        column.date) &&
-                                                    'bg-grid-hover',
                                             )}
                                             style={{
                                                 left:
@@ -493,10 +613,7 @@ export function DateGrid<Row extends GridRow>({
                                                 width: virtualColumn.size,
                                             }}
                                             onMouseEnter={() =>
-                                                changeHover(
-                                                    row.key,
-                                                    column.date,
-                                                )
+                                                hover.set(column.date)
                                             }
                                         >
                                             {renderCell(row, column)}
@@ -534,8 +651,10 @@ export function DateGrid<Row extends GridRow>({
                     >
                         <div
                             role="rowheader"
-                            className="sticky left-0 z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3"
-                            style={{ width: labelWidth }}
+                            className={cn(
+                                'sticky z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
+                            )}
+                            style={labelStyle}
                         >
                             {renderFooterLabel?.()}
                         </div>

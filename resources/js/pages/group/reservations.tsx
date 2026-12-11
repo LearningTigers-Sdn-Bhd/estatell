@@ -314,13 +314,13 @@ export default function GroupReservations({
         <>
             <Head title={`${group.name} reservations`} />
 
-            <div className="flex flex-1 flex-col gap-4 p-4 lg:min-h-0">
+            <div className="flex flex-1 flex-col gap-4 p-4 xl:min-h-0">
                 <TabLinks
                     tabs={tabs}
                     activeTab={filters.tab}
                     panelWidth="full"
-                    className="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
-                    panelClassName="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
+                    className="flex flex-col gap-4 xl:min-h-0 xl:flex-1"
+                    panelClassName="flex flex-col gap-4 xl:min-h-0 xl:flex-1"
                 >
                     <ReservationFiltersBar
                         filters={filters}
@@ -368,6 +368,7 @@ export default function GroupReservations({
                         }
                         exportMenu={
                             <ReportExportMenu
+                                iconOnPhone
                                 report="reservations"
                                 dates={'blocked' in range ? {} : range}
                                 filter={exportQuery.filter ?? {}}
@@ -428,7 +429,7 @@ export default function GroupReservations({
                         </p>
                     )}
 
-                    <div className="relative flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+                    <div className="relative flex flex-col gap-4 xl:-mx-4 xl:-mt-1 xl:-mb-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:px-4 xl:pt-1 xl:pb-4">
                         {view === 'list' ? (
                             <>
                                 <div className="hidden lg:block">

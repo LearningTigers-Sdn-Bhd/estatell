@@ -23,14 +23,14 @@ The staff shell has two columns. On the left, the full-height area rail (`AppRai
 
 A rail item opens its area's menu in the `AreaFlyout` (see [Area rail and flyout](#area-rail-and-flyout)). Areas open in the same tab.
 
-**Mobile** (below `md`): no rail. ☰ in the navbar opens `MobileAreaSheet`, a left sheet with Search at the top (it closes the sheet and opens the ⌘K palette; the navbar search is hidden there), one tab per area (the current area selected when it opens, so a page that loads while it slides shut does not switch tabs), that area's menu and the business date at the foot. The tabs sit on the sheet with no box behind them, each an icon over a one-line label; the selected tab has a rounded border in the same primary tint as the current page. Properties (the All properties menu) is the last tab for group users.
+**Phones and upright tablets** (below `lg`, 1024 px; user, 2026-12-11): no rail, so a tablet page gets its 5 rem. ☰ in the navbar opens `MobileAreaSheet`, a left sheet with Search at the top on phones only (it closes the sheet and opens the ⌘K palette; from `md` up the navbar keeps its search), one tab per area (the current area selected when it opens, so a page that loads while it slides shut does not switch tabs), that area's menu and the business date at the foot. The tabs sit on the sheet with no box behind them, each an icon over a one-line label; the selected tab has a rounded border in the same primary tint as the current page. Properties (the All properties menu) is the last tab for group users.
 
 ### Navbar (`AppNavbar`)
 
-| Part  | Content                                                                                                                                                                                                                                                                                                                                                                                |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Left  | In the staff shell: ☰ on small screens only (opens `MobileAreaSheet`), then the property switcher. Other layouts: the sidebar toggle (`menu="sidebar"`, the default). Then the property icon (logo, or initials), name and "ID code". Clicking the identity opens the dashboard. On small screens the name shrinks and truncates, so the right side and the user menu stay on screen. |
-| Right | Help icon (staff pages only), theme shortcut, the notification bell (staff pages only, see [In-app notifications](../04-notifications/05-in-app-notifications.md#bell)), then the user menu (`NavUser`): the avatar only, no name. It opens the name, Account, Help & docs and Log out.                                                                                                |
+| Part  | Content                                                                                                                                                                                                                                                                                                                                                                          |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Left  | In the staff shell: ☰ below `lg` only (opens `MobileAreaSheet`), then the property switcher. Other layouts: the sidebar toggle (`menu="sidebar"`, the default). Then the property icon (logo, or initials), name and "ID code". Clicking the identity opens the dashboard. On small screens the name shrinks and truncates, so the right side and the user menu stay on screen. |
+| Right | Help icon (staff pages only), theme shortcut, the notification bell (staff pages only, see [In-app notifications](../04-notifications/05-in-app-notifications.md#bell)), then the user menu (`NavUser`): the avatar only, no name. It opens the name, Account, Help & docs and Log out.                                                                                          |
 
 The navbar is 3.5 rem high. In the staff shell, the navbar and workspace row stay outside the scrolling content. The shell is `h-svh`; the document cannot scroll or overscroll while that shell is mounted. Content and sidebar navigation scroll separately with `overscroll-none`, so reaching an edge does not move the navbar. Fixed grid pages keep their own internal scroll regions. Other layouts keep their existing scroll behavior.
 
@@ -38,7 +38,8 @@ The property icon fits the uploaded logo inside a rounded square without croppin
 
 ### Staff workspace row
 
-- `StaffWorkspaceHeader` is the breadcrumb row under the navbar, 2.5 rem high, 1 rem horizontal padding, in the right column only.
+- `StaffWorkspaceHeader` is the breadcrumb row under the navbar, 2.5 rem high, 1 rem horizontal padding, in the right column only. It is hidden on a phone held sideways (the `short` variant in `app.css`: under 1024 px wide and under 500 px high), where the page needs the height (user, 2026-12-11). ☰ and the page's own tabs still reach the same pages.
+- **Full screen** (user, 2026-12-11): a page can hide the rail, the navbar and this row with the layout prop `fullScreen` (`useFullScreen`). They stay mounted, so ⌘K still works. The notification bell is in the navbar, so staff see it again only when they leave full screen. The banners always show. It ends on the next page. The [Timeline](../18-front-desk/03-stay-view.md#timeline-full-screen) and the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md#the-rate-calendar) use it.
 - **The first crumb is the area** (Front desk, Products, POS, Finance, Reports, Log, Settings), from the server's `navigation.active`. It is plain text, not a link: the rail item opens the area's menu. On a page without crumbs it is the current page. Pages do not add the area to their own crumbs (`Breadcrumbs` takes it as `lead`).
 - The navbar and this row use the sidebar background, foreground and border tokens in both themes. Content keeps its own background.
 - The [company portal](#company-portal-shell) keeps its own sidebar shell. Admin, partner and account layouts stay unchanged.
@@ -84,7 +85,7 @@ The staff shell has no sidebar (see [Shell layout](#shell-layout)). The other sh
 
 ### Area rail and flyout
 
-Built 2026-12-04 and mounted in the staff shell. The rail shows from `md` up; it stays mounted (hidden) on small screens, so its business date keeps polling.
+Built 2026-12-04 and mounted in the staff shell. The rail shows from `lg` up; it stays mounted (hidden) on smaller screens, so its business date keeps polling.
 
 ```
 ┌──────┬────────────────────────┬──────────────────────────────┐
@@ -152,7 +153,7 @@ Front desk staff must always know which business date they are posting to. After
 ### Placement
 
 - Desktop: `RailBusinessDate` at the foot of the rail, a date badge ("12 Jun") with a status dot; its tooltip shows both dates and the state.
-- Mobile: `BusinessDateIndicator` (both dates and the state in words) at the foot of the menu sheet.
+- Below `lg`: `BusinessDateIndicator` (both dates and the state in words) at the foot of the menu sheet.
 - The state is never shown by color alone. The text always says it.
 
 ## Navigation code

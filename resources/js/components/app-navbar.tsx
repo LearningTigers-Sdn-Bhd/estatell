@@ -102,7 +102,7 @@ function GroupIdentity({ name }: { name: string }) {
 
 /**
  * Navbar: the menu button, property identity (or the app logo) and the user menu. In the staff shell (`menu="areas"`)
- * the button is ☰ on small screens only, opening the `MobileAreaSheet`; the rail is the menu from `md` up. Other
+ * the button is ☰ below `lg` only, opening the `MobileAreaSheet`; the rail is the menu from `lg` up. Other
  * layouts keep their sidebar toggle.
  * Staff with access to more than one property switch between them from the identity (docs/03-staff/04-property-groups.md).
  * See docs/design-system/09-app-shell.md.
@@ -120,7 +120,7 @@ export function AppNavbar({
     palette?: boolean;
     /** Where the app logo links. Defaults to the home redirect. */
     logoHref?: string;
-    /** `sidebar` toggles the layout's sidebar; `areas` opens the staff area sheet on small screens. */
+    /** `sidebar` toggles the layout's sidebar; `areas` opens the staff area sheet below `lg`. */
     menu?: 'sidebar' | 'areas';
 }) {
     const {
@@ -140,7 +140,7 @@ export function AppNavbar({
         auth.user.is_admin !== true &&
         auth.user.property_id != null &&
         auth.user.email_verified_at !== null;
-    // In the staff shell on small screens, Search sits in the menu sheet and opens this palette.
+    // In the staff shell on a phone, Search sits in the menu sheet and opens this palette.
     const paletteRef = useRef<CommandPaletteHandle>(null);
 
     return (

@@ -94,7 +94,7 @@ test('the step is locked until Taxes is done and a save is refused without writi
     expect($property->chargeItems()->count())->toBe(0);
 });
 
-test('the page lists the starter items without Transport, and preselects only the percentage taxes for all guests', function () {
+test('the page lists the starter items without Transport, and offers only the percentage taxes for all guests to new rows', function () {
     $this->sst->update(['enabled' => true]);
     $this->property->taxes()->where('code', 'TTX')->update(['enabled' => true]);
 
@@ -130,6 +130,24 @@ test('saving turns a starter item off and keeps it, and sets its price and taxes
         ->and($breakfast->charging_unit)->toBe(ChargingUnit::PerGuestNight)
         ->and($breakfast->transactionCode->applicableTaxes->pluck('id')->all())->toBe([$this->sst->id])
         ->and($breakfast->transactionCode->category)->toBe(TransactionCategory::FoodAndBeverage);
+});
+
+test('a starter item shows only its saved taxes, so cleared taxes stay cleared', function () {
+    $this->sst->update(['enabled' => true]);
+    $laundry = ($this->starter)('Laundry');
+    $shownTaxIds = fn (): array => collect($this->actingAs($this->owner)
+        ->get(route('onboarding.charge-items.edit', $this->property->code))
+        ->inertiaProps('chargeItems'))->firstWhere('id', $laundry->id)['taxIds'];
+
+    expect($shownTaxIds())->toBe([]);
+
+    ($this->save)([savedChargeItemRow($laundry, ['tax_ids' => [$this->sst->id]])])->assertSessionHasNoErrors();
+
+    expect($shownTaxIds())->toBe([$this->sst->id]);
+
+    ($this->save)([savedChargeItemRow($laundry, ['tax_ids' => []])])->assertSessionHasNoErrors();
+
+    expect($shownTaxIds())->toBe([]);
 });
 
 test('an item with no price always has Staff can change the price on', function () {

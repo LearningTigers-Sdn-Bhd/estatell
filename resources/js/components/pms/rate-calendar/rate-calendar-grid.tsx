@@ -4,7 +4,9 @@ import type { Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
+import { labelWidthOn } from '@/components/pms/grid/label-width';
 import { Progress } from '@/components/ui/progress';
+import { useScreenSize } from '@/hooks/use-screen-size';
 import { cn } from '@/lib/utils';
 import { InclusionsPopover } from './inclusions-popover';
 import { applyPending, pendingKey } from './pending-changes';
@@ -14,6 +16,7 @@ import type { EditingCell } from './rate-cell-sheet';
 import {
     buildRows,
     cellFlags,
+    fitMarkers,
     formatAmount,
     indexAvailability,
     indexCells,
@@ -26,11 +29,20 @@ import {
 import type { CalendarFilters, CalendarRow } from './calendar-model';
 
 type Cell = App.Data.Rates.RateCalendarCellData;
+/**
+ * The heights of the grid's rows. Under `lg` they are shorter, so more rates fit: a price still has room for its
+ * restrictions under it, and the occupancy bars and counts hide.
+ */
+const HEIGHTS = {
+    desktop: { rowHeight: 48, groupHeight: 56, footerHeight: 64 },
+    narrow: { rowHeight: 40, groupHeight: 40, footerHeight: 28 },
+} as const;
+
 type Availability = App.Data.Rates.RateCalendarAvailabilityData;
 
 /** A small bar with a track that shows on the grid's muted backgrounds, where the default muted track vanishes. */
 const BAR_CLASS =
-    'w-10 gap-0 [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-foreground/15';
+    'w-10 gap-0 max-lg:hidden [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-foreground/15';
 
 const FLAG_LABELS = {
     'stop-sell': 'Stop sell',
@@ -63,6 +75,7 @@ export function RateCell({
     derived,
     stayNights,
     staged,
+    width = 88,
 }: {
     cell: Cell | undefined;
     derived: boolean;
@@ -70,19 +83,20 @@ export function RateCell({
     staged: boolean;
     /** The fixed length of a package stay. The price on a package cell is for the whole stay. */
     stayNights: number | null;
+    /** The width of a night in pixels, to fit the restrictions. The grid's default without it. */
+    width?: number;
 }) {
     if (!cell) {
         return null;
     }
 
-    const flags = cellFlags(cell);
-    const limit = stayLimit(cell);
+    const { shown, hidden } = fitMarkers(cell, width);
 
     return (
         <div
             title={cellTitle(cell, derived, stayNights)}
             className={cn(
-                'relative flex h-full flex-col items-center justify-center gap-0.5 text-xs tabular-nums',
+                'relative flex h-full flex-col items-center justify-center text-xs whitespace-nowrap tabular-nums lg:gap-0.5',
                 cell.stopSell && 'bg-destructive/10',
                 staged && 'bg-info/10 ring-1 ring-info ring-inset',
             )}
@@ -121,26 +135,31 @@ export function RateCell({
                     )}
                 </span>
             )}
-            {(flags.length > 0 || limit || cell.arrivalNotAllowed) && (
+            {shown.length > 0 && (
                 <span
                     aria-hidden
-                    className="flex items-center gap-1 text-grid-muted-foreground"
+                    className="flex items-center gap-0.5 text-grid-muted-foreground"
                 >
-                    {cell.stopSell && (
-                        <Ban className="size-3 text-destructive" />
+                    {shown.map((marker) =>
+                        marker.key === 'stop-sell' ? (
+                            <Ban
+                                key={marker.key}
+                                className="size-3 text-destructive"
+                            />
+                        ) : (
+                            <span
+                                key={marker.key}
+                                className={cn(
+                                    (marker.key === 'closed-arrival' ||
+                                        marker.key === 'closed-departure') &&
+                                        'rounded-sm bg-warning px-1 text-warning-foreground',
+                                )}
+                            >
+                                {marker.text}
+                            </span>
+                        ),
                     )}
-                    {cell.closedToArrival && (
-                        <span className="rounded-sm bg-warning px-1 text-warning-foreground">
-                            CTA
-                        </span>
-                    )}
-                    {cell.closedToDeparture && (
-                        <span className="rounded-sm bg-warning px-1 text-warning-foreground">
-                            CTD
-                        </span>
-                    )}
-                    {cell.arrivalNotAllowed && <span>No arrival</span>}
-                    {limit && <span>{limit}</span>}
+                    {hidden > 0 && <span>+{hidden}</span>}
                 </span>
             )}
         </div>
@@ -159,7 +178,7 @@ function AvailabilityCell({ night }: { night: Availability | undefined }) {
     return (
         <div
             title={`${night.open} open, ${night.sold} sold, ${night.units} units`}
-            className="flex h-full flex-col items-center justify-center gap-0.5 text-xs tabular-nums"
+            className="flex h-full flex-col items-center justify-center text-xs tabular-nums lg:gap-0.5"
         >
             <Progress
                 value={night.units === 0 ? 0 : (night.sold / night.units) * 100}
@@ -222,6 +241,8 @@ export function RateCalendarGrid({
         new Set(),
     );
     const [editing, setEditing] = useState<EditingCell | null>(null);
+    const screen = useScreenSize();
+    const nightWidth = screen === 'desktop' ? 88 : 72;
     const rows = useMemo(
         () => buildRows(roomTypes, filters, collapsedIds),
         [roomTypes, filters, collapsedIds],
@@ -263,9 +284,11 @@ export function RateCalendarGrid({
                 ref={gridRef}
                 aria-label="Rate calendar"
                 className="rounded-none border-x-0"
-                labelWidth={288}
+                labelWidth={labelWidthOn(screen, 288)}
+                columnWidth={nightWidth}
+                pinKey="rate-calendar"
                 fill
-                groupHeight={56}
+                {...HEIGHTS[screen === 'desktop' ? 'desktop' : 'narrow']}
                 rows={rows}
                 columns={columns}
                 renderLabel={(row) =>
@@ -292,11 +315,11 @@ export function RateCalendarGrid({
                                     className="size-4 shrink-0"
                                 />
                             )}
-                            <span className="truncate text-sm font-semibold">
+                            <span className="text-sm font-semibold max-md:line-clamp-2 max-md:text-xs max-md:leading-tight md:truncate">
                                 {row.roomType.name}
                             </span>
                             {row.collapsed && (
-                                <span className="ml-auto shrink-0 text-xs text-grid-muted-foreground">
+                                <span className="ml-auto shrink-0 text-xs text-grid-muted-foreground max-md:hidden">
                                     {row.planCount}{' '}
                                     {row.planCount === 1 ? 'plan' : 'plans'}
                                 </span>
@@ -305,7 +328,7 @@ export function RateCalendarGrid({
                     ) : (
                         <span className="flex min-w-0 flex-col">
                             <span className="flex min-w-0 items-center gap-1">
-                                <span className="truncate text-sm">
+                                <span className="text-sm max-md:line-clamp-2 max-md:text-xs max-md:leading-tight md:truncate">
                                     {row.plan.name}
                                 </span>
                                 <InclusionsPopover
@@ -316,7 +339,7 @@ export function RateCalendarGrid({
                             {planNote(row.plan) && (
                                 <span
                                     title={planNote(row.plan) ?? undefined}
-                                    className="truncate text-xs text-grid-muted-foreground"
+                                    className="truncate text-xs text-grid-muted-foreground max-md:hidden"
                                 >
                                     {planNote(row.plan)}
                                 </span>
@@ -335,7 +358,7 @@ export function RateCalendarGrid({
                 }
                 renderFooterLabel={() => (
                     <span className="text-xs font-semibold tracking-wide text-grid-header-foreground uppercase">
-                        Occupancy rate
+                        Occupancy<span className="max-md:hidden"> rate</span>
                     </span>
                 )}
                 renderFooterCell={(column) => {
@@ -344,7 +367,7 @@ export function RateCalendarGrid({
                     return (
                         <div
                             title={`${day.sold} of ${day.units} sellable units sold`}
-                            className="flex h-full flex-col items-center justify-center gap-0.5 pb-2 text-xs tabular-nums"
+                            className="flex h-full flex-col items-center justify-center gap-0.5 text-xs tabular-nums lg:pb-2"
                         >
                             <Progress
                                 value={day.percent}
@@ -354,13 +377,12 @@ export function RateCalendarGrid({
                             <span className="text-sm font-semibold">
                                 {day.percent}%
                             </span>
-                            <span className="text-grid-muted-foreground">
+                            <span className="text-grid-muted-foreground max-lg:hidden">
                                 {day.sold}/{day.units}
                             </span>
                         </div>
                     );
                 }}
-                footerHeight={64}
                 renderCell={(row, column) => {
                     if (row.kind !== 'row') {
                         return null;
@@ -381,6 +403,7 @@ export function RateCalendarGrid({
                         <RateCell
                             cell={shown}
                             staged={stagedChange !== undefined}
+                            width={nightWidth}
                             derived={row.plan.derived}
                             stayNights={
                                 row.plan.pricingBasis === 'package'

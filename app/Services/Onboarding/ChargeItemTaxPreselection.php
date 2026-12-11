@@ -6,7 +6,7 @@ use App\Enums\TaxRateType;
 use App\Models\Property;
 
 /**
- * The taxes a new charge item row, and a starter item with no tax, starts with on the Charge items table: the enabled
+ * The taxes a new charge item row starts with on the Charge items table: the enabled
  * percentage taxes that apply to all guests (SST, service charge). Flat and foreign-only taxes (tourism tax) are left
  * out. Reads only; nothing is saved until the owner clicks Save.
  */

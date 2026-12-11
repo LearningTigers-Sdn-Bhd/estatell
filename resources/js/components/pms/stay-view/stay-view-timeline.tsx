@@ -4,6 +4,8 @@ import type { PointerEvent, ReactNode, Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
+import type { PinnedGrid } from '@/components/pms/grid/use-column-pinned';
+import { useScreenSize, useShortScreen } from '@/hooks/use-screen-size';
 import { cn } from '@/lib/utils';
 import { cellActions, takenNights } from './bookable-cell';
 import type { CellAction } from './bookable-cell';
@@ -39,6 +41,8 @@ import {
     InventoryLabels,
 } from './inventory-footer';
 import type { InventoryRowStyle } from './inventory-footer';
+import { timelineSizes, WIDE_NIGHT } from './timeline-sizes';
+import type { TimelineDensity } from './timeline-sizes';
 import {
     NightlyRateCell,
     NightlyRateHoverCard,
@@ -49,6 +53,8 @@ import {
 import {
     planChoices,
     plansOnDate,
+    MIXED_ROOM_TYPES_HINT,
+    mixesRoomTypes,
     resolveChoice,
     togglePlan,
 } from './nightly-rate';
@@ -76,7 +82,9 @@ import { ratePlanRows, withRatePlanRows } from './rate-plan-rows';
 import type { RatePickSpan } from './rate-pick';
 import { dayAfter, dayLabel, placeLabel } from './stay-places';
 import type { OccupancyPosition, TimelineLayout } from './row-label';
+import { addDays } from './resize-target';
 import { StayBar } from './stay-bar';
+import { windowLength } from './stay-view-url';
 import { inventoryByKind, orderForPosition } from './summarize-inventory';
 import { TimelineDatesDialog } from './timeline-dates-dialog';
 import { TimelineMoveDialog } from './timeline-move-dialog';
@@ -105,31 +113,6 @@ type Pick = {
     nights: NightPick;
     released: boolean;
 };
-
-/**
- * The grid sizes: default for the property's own Timeline View, oneLine for its Compact layout (one-line labels and
- * bars, more rooms on screen), and compact to fit a month on screen (group mode).
- */
-const SIZES = {
-    default: {
-        rowHeight: 48,
-        labelWidth: 288,
-        columnWidth: 88,
-        groupHeight: 56,
-    },
-    oneLine: {
-        rowHeight: 36,
-        labelWidth: 224,
-        columnWidth: 64,
-        groupHeight: 36,
-    },
-    compact: {
-        rowHeight: 36,
-        labelWidth: 176,
-        columnWidth: 44,
-        groupHeight: 28,
-    },
-} as const;
 
 /** The height of the pinned rate row, in pixels. */
 const PINNED_RATE_HEIGHT = 48;
@@ -177,6 +160,7 @@ export function StayViewTimeline({
     showRoomStatus = true,
     renderAfterDates,
     columnWidth,
+    pinKey,
 }: {
     gridRef: Ref<DateGridHandle>;
     window: App.Data.StayView.StayViewWindowData;
@@ -230,7 +214,7 @@ export function StayViewTimeline({
     /** Picks the rate plans the prices come from, from the menu in the date header's corner. */
     onRateChoiceChange?: (choice: Required<RateChoice>) => void;
     /** Compact rows and narrow nights, to see a month at once. */
-    density?: keyof typeof SIZES;
+    density?: TimelineDensity;
     /** Where the occupancy rows stay while the rooms scroll. */
     occupancyPosition?: OccupancyPosition;
     /** Which occupancy rows a property that sells rooms and beds shows: Total, Split or Both. */
@@ -241,14 +225,22 @@ export function StayViewTimeline({
     renderAfterDates?: () => ReactNode;
     /** A night's width in pixels in place of the density's, for a view fitted to the screen (the group 2 weeks). */
     columnWidth?: number;
+    /** Shows the pin button in the grid's corner, and the name its choice is remembered under. */
+    pinKey?: PinnedGrid;
 }) {
+    const screen = useScreenSize();
     const {
+        density: shownDensity,
         rowHeight: ROW_HEIGHT,
         labelWidth: LABEL_WIDTH,
         groupHeight: GROUP_HEIGHT,
-    } = SIZES[density];
-    const COLUMN_WIDTH = columnWidth ?? SIZES[density].columnWidth;
-    const layout: TimelineLayout = density === 'oneLine' ? 'compact' : 'normal';
+        columnWidth: NIGHT_WIDTH,
+    } = timelineSizes(density, screen);
+    const COLUMN_WIDTH = columnWidth ?? NIGHT_WIDTH;
+    // On a phone held sideways the occupancy is one slim row of every unit, so more rooms show.
+    const slim = useShortScreen() && density !== 'compact';
+    const layout: TimelineLayout =
+        shownDensity === 'oneLine' ? 'compact' : 'normal';
     const labelOptions = {
         layout,
         groupBy: filters.groupBy,
@@ -264,22 +256,11 @@ export function StayViewTimeline({
     );
 
     const dates = useMemo(() => {
-        const list: string[] = [];
-        const [year, month, day] = window.from.split('-').map(Number);
+        const length = windowLength({ from: window.from, to: window.to });
 
-        for (let offset = 0; ; offset += 1) {
-            const date = new Date(Date.UTC(year, month - 1, day + offset))
-                .toISOString()
-                .slice(0, 10);
-
-            if (date > window.to) {
-                break;
-            }
-
-            list.push(date);
-        }
-
-        return list;
+        return Array.from({ length }, (_, offset) =>
+            addDays(window.from, offset),
+        );
     }, [window.from, window.to]);
     const columns = useMemo(
         () => buildDateColumns(dates, window.today, weekendDays),
@@ -424,7 +405,7 @@ export function StayViewTimeline({
                     stays: visible.stays,
                     blocks,
                     dates,
-                    mode: occupancyRows,
+                    mode: slim ? 'total' : occupancyRows,
                 }),
                 occupancyPosition,
             ),
@@ -436,15 +417,16 @@ export function StayViewTimeline({
             dates,
             occupancyRows,
             occupancyPosition,
+            slim,
         ],
     );
     const occupancyStyle: InventoryRowStyle =
         layout === 'compact'
             ? 'percent'
-            : COLUMN_WIDTH < SIZES.default.columnWidth
+            : COLUMN_WIDTH < WIDE_NIGHT
               ? 'stacked'
               : 'line';
-    const occupancyHeight = inventoryHeight(inventory, occupancyStyle);
+    const occupancyHeight = inventoryHeight(inventory, occupancyStyle, slim);
     const occupancyOnTop = occupancyPosition === 'top';
     const occupancyCell = (date: string) => (
         <InventoryCells
@@ -452,6 +434,7 @@ export function StayViewTimeline({
             date={date}
             style={occupancyStyle}
             compact={layout === 'compact'}
+            slim={slim}
         />
     );
 
@@ -753,10 +736,12 @@ export function StayViewTimeline({
         roomTypeId: number,
         roomTypeName: string,
         date: string,
-        ratePlanId: number | null = choice.ratePlanId,
+        /** Left out for the chosen plan. */
+        planId?: number,
         /** The plan row's key, so a drag can go down or up across plan rows. Left out for a heading's price. */
         rowKey?: string,
     ) => {
+        const ratePlanId = planId ?? choice.ratePlanId;
         const prices =
             ratePlanId === null
                 ? undefined
@@ -970,7 +955,8 @@ export function StayViewTimeline({
         timelineDrag.isClickAfterDrop() ? undefined : onOpenStay(unitId);
     const showsPrices = priceInGroups || pinnedType !== null;
     // Rates are on, but the rooms on screen are of several room types, so no price is right for all of them.
-    const ratesHint = hasRates && !priceInGroups && shownTypes.size > 1;
+    const ratesHint =
+        hasRates && mixesRoomTypes(visible.rooms, filters.groupBy);
 
     return (
         <DndContext
@@ -993,6 +979,7 @@ export function StayViewTimeline({
                 fill
                 stickyGroups
                 animateRows
+                pinKey={pinKey}
                 renderAfter={renderAfterDates}
                 aria-label="Timeline View"
                 className="rounded-none border-x-0"
@@ -1279,7 +1266,8 @@ export function StayViewTimeline({
                 renderCorner={
                     (showsPrices || ratesHint) &&
                     onRateChoiceChange &&
-                    choice.ratePlanId !== null
+                    choice.ratePlanId !== null &&
+                    screen !== 'phone'
                         ? () => (
                               <RatePlanMenu
                                   plans={planChoices(rates)}
@@ -1292,7 +1280,7 @@ export function StayViewTimeline({
                                   }
                                   disabledReason={
                                       ratesHint
-                                          ? 'Several room types are on screen, so no one price fits. Group by Room type to see and edit rates.'
+                                          ? MIXED_ROOM_TYPES_HINT
                                           : undefined
                                   }
                               />
@@ -1312,7 +1300,11 @@ export function StayViewTimeline({
                                           className="flex min-h-0 items-center px-3"
                                           style={{ height: occupancyHeight }}
                                       >
-                                          <InventoryLabels kinds={inventory} />
+                                          <InventoryLabels
+                                              kinds={inventory}
+                                              layout={layout}
+                                              slim={slim}
+                                          />
                                       </div>
                                   )}
                                   {pinnedRate && (
@@ -1409,7 +1401,13 @@ export function StayViewTimeline({
                           }
                         : undefined
                 }
-                renderFooterLabel={() => <InventoryLabels kinds={inventory} />}
+                renderFooterLabel={() => (
+                    <InventoryLabels
+                        kinds={inventory}
+                        layout={layout}
+                        slim={slim}
+                    />
+                )}
                 renderFooterCell={
                     occupancyOnTop
                         ? undefined

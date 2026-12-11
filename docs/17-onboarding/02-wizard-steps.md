@@ -484,7 +484,7 @@ A rate plan has one pricing basis, so the rows map to one plan per basis used:
 - **Category** is read-only for starter items. New rows pick from `TransactionCategory::chargeItemCases()` without Transport (boat fares have their own settings tab), default Other.
 - **Price** is `default_amount`: positive, or empty for "Enter when charging", in the currency's decimals.
 - **Charged** is `charging_unit` (Per item, Per night, Per stay, Per guest-night, Per guest).
-- **Taxes** is a multi-select of the taxes enabled in section 4, saved through the item's tax links as in settings. For new rows and for starter items without taxes, the form preselects the enabled **percentage taxes for all guests** (for example SST, service charge). Flat and foreign-only taxes (tourism tax) are not preselected. Nothing is saved until **Save**.
+- **Taxes** is a multi-select of the taxes enabled in section 4, saved through the item's tax links as in settings. A starter item shows only its saved taxes, so the owner adds them by hand and a cleared tax stays cleared. For new rows, the form preselects the enabled **percentage taxes for all guests** (for example SST, service charge). Flat and foreign-only taxes (tourism tax) are not preselected. Nothing is saved until **Save**.
 - ⌄ **More options**, a full-width strip under the row:
     - **Staff can change the price** (`allow_override`, on by default). Locked on when the price is empty (database CHECK).
     - **Children** note, only for Per guest and Per guest-night: the existing default Percent 100, with "After you go live, you can set child prices in Settings, under Charge items."

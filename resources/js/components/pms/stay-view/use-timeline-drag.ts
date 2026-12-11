@@ -1,10 +1,5 @@
 import { PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import type {
-    DragStartEvent,
-    Modifier,
-    SensorDescriptor,
-    SensorOptions,
-} from '@dnd-kit/core';
+import type { DragStartEvent, Modifier } from '@dnd-kit/core';
 import { useHttp } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -113,14 +108,12 @@ export function useTimelineDrag({
 }) {
     const isMobile = useIsMobile();
     const canUse = enabled && !isMobile;
-    const pointerSensors = useSensors(
+    // The same sensors on every screen: DndContext needs a list of a fixed length. `canDrag` stops a drag on a phone.
+    const sensors = useSensors(
         useSensor(PointerSensor, {
             activationConstraint: { distance: DRAG_DISTANCE },
         }),
     );
-    const sensors: SensorDescriptor<SensorOptions>[] = canUse
-        ? pointerSensors
-        : [];
     const http = useHttp<Record<string, string | boolean>, Preview>(
         'post',
         '',
@@ -319,14 +312,17 @@ export function useTimelineDrag({
     };
 
     const checkShift = (stay: Stay, shifted: StayShift) => {
-        const isBed = shifted.rowKey.startsWith('bed-');
+        const placeId = shifted.rowKey.split('-')[1];
+        const place: Record<string, string> = shifted.rowKey.startsWith('bed-')
+            ? { bed_id: placeId }
+            : { room_id: placeId };
         const name = placeName(shifted.rowKey);
 
         setChecking({ stay, ...shifted });
         stayHttp.transform(() => ({
             arrival_date: shifted.arrivalDate,
             departure_date: shifted.departureDate,
-            [isBed ? 'bed_id' : 'room_id']: shifted.rowKey.split('-')[1],
+            ...place,
         }));
         stayHttp
             .post(

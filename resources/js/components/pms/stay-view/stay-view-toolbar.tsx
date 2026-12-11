@@ -35,7 +35,16 @@ type Option = { value: string; label: string };
 
 /** The props a visit to another window needs, so the page keeps its state and reloads only the window's data. */
 export const WINDOW_ONLY = {
-    timeline: ['window', 'rooms', 'stays', 'blocks', 'rates'],
+    timeline: [
+        'window',
+        'rooms',
+        'stays',
+        'dayUses',
+        'blocks',
+        'rates',
+        'facilities',
+        'facilityCells',
+    ],
     rooms: ['window', 'rooms', 'stays', 'blocks'],
 };
 
@@ -58,6 +67,7 @@ export function StayViewToolbar({
     filtersButton,
     viewMenus,
     settingsButton,
+    fullScreenButton,
 }: {
     window: DateWindow;
     today: string;
@@ -77,6 +87,8 @@ export function StayViewToolbar({
     viewMenus?: ReactNode;
     /** Timeline only: the button that opens its Settings sheet. With it, Group by leaves the left of the toolbar. */
     settingsButton?: ReactNode;
+    /** Timeline only: stays at the right edge while the toolbar scrolls sideways, so full screen can always be left. */
+    fullScreenButton?: ReactNode;
 }) {
     const [draft, setDraft] = useState(window);
 
@@ -198,6 +210,11 @@ export function StayViewToolbar({
                 {settingsButton}
                 <StatusLegend />
             </div>
+            {fullScreenButton && (
+                <div className="sticky right-0 -ml-2 bg-background pl-2">
+                    {fullScreenButton}
+                </div>
+            )}
         </div>
     );
 }
