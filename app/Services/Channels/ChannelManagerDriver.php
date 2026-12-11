@@ -58,11 +58,15 @@ interface ChannelManagerDriver
     public function pushAvailability(array $values): ?string;
 
     /**
-     * Get the booking revisions that are not acknowledged yet.
+     * Get every booking revision that is not acknowledged yet, oldest first: of one property, or of the whole account
+     * when the id is null.
      *
      * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
      */
-    public function fetchRevisions(string $externalPropertyId): array;
+    public function fetchRevisions(?string $externalPropertyId): array;
 
     /**
      * Tell the provider a revision is saved. Call it only after the booking is stored.
@@ -111,7 +115,28 @@ interface ChannelManagerDriver
     public function createChannel(array $payload): array;
 
     /**
-     * Change the OTA connection at the provider. A `rate_plans` list replaces the whole mapping set there.
+     * The OTA connections of a property as the provider holds them, each with its `id`.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function channels(string $externalPropertyId): array;
+
+    /**
+     * One OTA connection as the provider holds it, with its `id`, `settings` and `rate_plans`.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function channel(string $externalChannelId): array;
+
+    /**
+     * Change the OTA connection at the provider. A `rate_plans` list replaces the whole mapping set
+     * there, and `settings` replaces all settings.
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>

@@ -99,7 +99,7 @@ class ImportWastaysStays
         };
 
         if ($bucket === 'ota') {
-            $summary->count('OTA bookings left to Channex');
+            $summary->count('OTA bookings left to the Channel Manager');
 
             return;
         }

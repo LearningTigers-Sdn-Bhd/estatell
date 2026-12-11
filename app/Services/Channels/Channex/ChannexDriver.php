@@ -11,6 +11,11 @@ use Closure;
  */
 class ChannexDriver implements ChannelManagerDriver
 {
+    private const PAGE_SIZE = 100;
+
+    /** Stops a list that never ends. */
+    private const MAX_PAGES = 100;
+
     public function __construct(private readonly ChannexClient $client) {}
 
     public function adapter(string $adapterCode): array
@@ -49,7 +54,7 @@ class ChannexDriver implements ChannelManagerDriver
                 }
             }
         } catch (ChannexRetryLater $exception) {
-            throw new ChannelStructureSyncFailed(__('Channex is busy or not reachable. Try again in a minute.'), $partial, retryLater: true, previous: $exception);
+            throw new ChannelStructureSyncFailed(__('The Channel Manager is busy or not reachable. Try again in a minute.'), $partial, retryLater: true, previous: $exception);
         } catch (ChannexRequestFailed $exception) {
             throw new ChannelStructureSyncFailed($this->failureMessage($exception), $partial, previous: $exception);
         }
@@ -77,7 +82,7 @@ class ChannexDriver implements ChannelManagerDriver
         $propertyId = $plan['data']['relationships']['property']['data']['id'] ?? null;
 
         if (! is_string($propertyId)) {
-            throw new ChannexRequestFailed('Channex did not say which property the rate plan belongs to.', 422);
+            throw new ChannexRequestFailed('The Channel Manager did not say which property the rate plan belongs to.', 422);
         }
 
         $this->assertNotMappedToChannel($externalRatePlanId, $propertyId);
@@ -99,17 +104,16 @@ class ChannexDriver implements ChannelManagerDriver
         return $this->push('/availability', $values);
     }
 
-    public function fetchRevisions(string $externalPropertyId): array
+    /**
+     * Every page is read: the feed gives 10 revisions by default, so revisions that cannot be saved would hide the
+     * newer ones behind them.
+     */
+    public function fetchRevisions(?string $externalPropertyId): array
     {
-        $response = $this->client->get('/booking_revisions/feed', [
-            'filter' => ['property_id' => $externalPropertyId],
+        return $this->allPages('/booking_revisions/feed', [
+            ...($externalPropertyId === null ? [] : ['filter' => ['property_id' => $externalPropertyId]]),
             'order' => ['inserted_at' => 'asc'],
         ]);
-
-        return array_values(array_map(
-            fn (array $revision): array => ['id' => $revision['id'] ?? null, ...($revision['attributes'] ?? [])],
-            $response['data'] ?? [],
-        ));
     }
 
     /**
@@ -143,6 +147,18 @@ class ChannexDriver implements ChannelManagerDriver
         $data = $this->client->post('/channels', ['channel' => $payload])['data'] ?? [];
 
         return ['id' => $data['id'] ?? null, ...($data['attributes'] ?? [])];
+    }
+
+    public function channels(string $externalPropertyId): array
+    {
+        return $this->allPages('/channels', ['filter' => ['property_id' => $externalPropertyId]]);
+    }
+
+    public function channel(string $externalChannelId): array
+    {
+        $data = $this->client->get("/channels/{$externalChannelId}")['data'] ?? [];
+
+        return ['id' => $data['id'] ?? $externalChannelId, ...($data['attributes'] ?? [])];
     }
 
     public function updateChannel(string $externalChannelId, array $payload): array
@@ -182,6 +198,31 @@ class ChannexDriver implements ChannelManagerDriver
     }
 
     /**
+     * The items of every page of a list, each with its id and attributes.
+     *
+     * @param  array<string, mixed>  $query
+     * @return list<array<string, mixed>>
+     */
+    private function allPages(string $path, array $query): array
+    {
+        $items = [];
+
+        for ($page = 1; $page <= self::MAX_PAGES; $page++) {
+            $data = $this->client->get($path, [...$query, 'pagination' => ['page' => $page, 'limit' => self::PAGE_SIZE]])['data'] ?? [];
+
+            foreach ($data as $item) {
+                $items[] = ['id' => $item['id'] ?? null, ...($item['attributes'] ?? [])];
+            }
+
+            if (count($data) < self::PAGE_SIZE) {
+                break;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
      * Channex answers 200 even when it rejects a value, and lists the rejects in `meta.warnings`. A warning is a
      * refusal here, so the change is not marked sent.
      *
@@ -193,7 +234,7 @@ class ChannexDriver implements ChannelManagerDriver
         $warnings = $response['meta']['warnings'] ?? [];
 
         if ($warnings !== []) {
-            throw new ChannexRequestFailed('Channex rejected some values.', 422, ['details' => $warnings]);
+            throw new ChannexRequestFailed('The Channel Manager rejected some values.', 422, ['details' => $warnings]);
         }
 
         $taskId = $response['data'][0]['id'] ?? null;
@@ -239,11 +280,11 @@ class ChannexDriver implements ChannelManagerDriver
         $ratePlans = array_sum(array_map(fn (array $roomType): int => count($roomType['rate_plans']), $structure['room_types']));
 
         if ($maxRoomTypes !== null && count($structure['room_types']) > $maxRoomTypes) {
-            throw new ChannelStructureSyncFailed(__('Channex allows :max room types for this property, and :count were to be sent.', ['max' => $maxRoomTypes, 'count' => count($structure['room_types'])]), $partial);
+            throw new ChannelStructureSyncFailed(__('The Channel Manager allows :max room types for this property, and :count were to be sent.', ['max' => $maxRoomTypes, 'count' => count($structure['room_types'])]), $partial);
         }
 
         if ($maxRatePlans !== null && $ratePlans > $maxRatePlans) {
-            throw new ChannelStructureSyncFailed(__('Channex allows :max rate plans for this property, and :count were to be sent.', ['max' => $maxRatePlans, 'count' => $ratePlans]), $partial);
+            throw new ChannelStructureSyncFailed(__('The Channel Manager allows :max rate plans for this property, and :count were to be sent.', ['max' => $maxRatePlans, 'count' => $ratePlans]), $partial);
         }
     }
 
@@ -400,7 +441,7 @@ class ChannexDriver implements ChannelManagerDriver
      */
     private function idOf(array $response): string
     {
-        return (string) ($response['data']['id'] ?? throw new ChannexRequestFailed('Channex answered without an id.', 502));
+        return (string) ($response['data']['id'] ?? throw new ChannexRequestFailed('The Channel Manager answered without an id.', 502));
     }
 
     /**
@@ -422,7 +463,7 @@ class ChannexDriver implements ChannelManagerDriver
         $details = $exception->errors['details'] ?? null;
 
         return $details === null
-            ? __('Channex refused the request (:status).', ['status' => $exception->status])
-            : __('Channex refused the request (:status): :details', ['status' => $exception->status, 'details' => json_encode($details, JSON_UNESCAPED_UNICODE)]);
+            ? __('The Channel Manager refused the request (:status).', ['status' => $exception->status])
+            : __('The Channel Manager refused the request (:status): :details', ['status' => $exception->status, 'details' => json_encode($details, JSON_UNESCAPED_UNICODE)]);
     }
 }

@@ -155,7 +155,8 @@ export default function ChannelConnect({
                             <p className="text-sm text-muted-foreground">
                                 Before testing: sign in to the {connect.otaName}{' '}
                                 extranet with the login in the rail, and choose
-                                Channex as the connectivity provider.
+                                our channel manager as the connectivity
+                                provider.
                             </p>
 
                             <div className="flex flex-col items-start gap-3">

@@ -267,3 +267,23 @@ test('saving from the page redirects to the tab and refuses lines of another pro
 
     $this->put(route('admin.properties.channels.connections.update', [$property->code, $connection]), ['lines' => 'nope'])->assertSessionHasErrors('lines');
 });
+
+test('settings and price rules set by hand at Channex are sent back', function () {
+    ['connection' => $connection, 'mapping' => $mapping] = mapReadySetup();
+    $rule = ['rate' => [['increase_by_percent', '10']]];
+    Http::fake([
+        '*/channels/adapter*' => Http::response(['data' => channexBookingAdapter()]),
+        '*/channels/mapping_details' => Http::response(['data' => channexBookingDetails()]),
+        '*/channels/*' => Http::response(['data' => ['id' => 'channel-1', 'attributes' => [
+            'settings' => ['hotel_id' => 'old', 'derived_option' => $rule],
+            'rate_plans' => [['id' => 'm-1', 'rate_plan_id' => 'plan-1', 'settings' => ['room_type_code' => 586818903, 'rate_plan_code' => 16385046, 'occupancy' => 3, 'derived_option' => $rule]]],
+        ]]]),
+    ]);
+
+    saveMapping($connection, [line($mapping, 3, '586818903|16385046', true), line($mapping, 2, '586818903|16385046', false)]);
+
+    $put = channexBodies('PUT', '/channels/channel-1')[0]['channel'];
+    expect($put['settings'])->toBe(['hotel_id' => '5868189', 'derived_option' => $rule])
+        ->and($put['rate_plans'][0]['settings']['derived_option'])->toBe($rule)
+        ->and($put['rate_plans'][1]['settings'])->not->toHaveKey('derived_option');
+});

@@ -34,7 +34,7 @@ test('the first sync creates the property, room types and rate plans and saves t
     $result = syncStructure($property);
 
     expect($result->ok)->toBeTrue()
-        ->and($result->message)->toBe('2 room types and 2 rate plans sent to Channex.');
+        ->and($result->message)->toBe('2 room types and 2 rate plans sent to the Channel Manager.');
 
     $channelProperty = ChannelProperty::query()->where('property_id', $property->id)->firstOrFail();
     expect($channelProperty->external_property_id)->toBe('properties-1')
@@ -210,7 +210,7 @@ test('a plan that Channex refuses to delete keeps its mapping and the sync repor
     expect($result->ok)->toBeFalse()
         ->and($result->message)->toContain('is used by a channel')
         ->and($mapping->fresh()->sell_mode)->toBe(ChannelSellMode::PerRoom)
-        ->and(ChannelProperty::query()->sole()->status)->toBe(ChannelPropertyStatus::Error);
+        ->and(ChannelProperty::query()->sole()->last_error)->toBe($result->message);
 });
 
 test('a plan that Channex no longer holds is created again instead of failing the sync', function () {
@@ -347,7 +347,7 @@ test('a refusal part-way saves the ids so far and the next sync updates instead 
     $result = syncStructure($property);
 
     expect($result->ok)->toBeFalse()
-        ->and($result->message)->toContain('Channex refused the request (422)')
+        ->and($result->message)->toContain('The Channel Manager refused the request (422)')
         ->and($result->message)->toContain('is taken');
 
     $channelProperty = ChannelProperty::query()->firstOrFail();
@@ -381,7 +381,7 @@ test('a rate limit or outage asks the admin to try again and keeps the error on 
     $result = syncStructure($property);
 
     expect($result->ok)->toBeFalse()
-        ->and($result->message)->toBe('Channex is busy or not reachable. Try again in a minute.')
+        ->and($result->message)->toBe('The Channel Manager is busy or not reachable. Try again in a minute.')
         ->and(ChannelProperty::query()->firstOrFail()->status)->toBe(ChannelPropertyStatus::Error);
 });
 
@@ -407,7 +407,7 @@ test('the limits Channex reports for the property stop the sync before any room 
     $result = syncStructure($property);
 
     expect($result->ok)->toBeFalse()
-        ->and($result->message)->toBe('Channex allows 1 room types for this property, and 2 were to be sent.')
+        ->and($result->message)->toBe('The Channel Manager allows 1 room types for this property, and 2 were to be sent.')
         ->and(channexBodies('POST', '/room_types'))->toBeEmpty()
         ->and(ChannelProperty::query()->count())->toBe(1);
 });
@@ -434,7 +434,7 @@ test('a server without a Channex key refuses and sends nothing', function () {
 
     $result = syncStructure($property);
 
-    expect($result->ok)->toBeFalse()->and($result->message)->toBe('Channex is not set up on this server.');
+    expect($result->ok)->toBeFalse()->and($result->message)->toBe('The Channel Manager is not set up on this server.');
     Http::assertNothingSent();
 });
 
@@ -460,5 +460,28 @@ test('the first sync queues the 500-day full sync and a second sync does not', f
     syncStructure($property->refresh());
 
     Queue::assertPushed(FlushChannelAriJob::class, 1);
+    Queue::assertPushed(FlushChannelAriJob::class, fn (FlushChannelAriJob $job): bool => $job->full);
+});
+
+test('a later sync that fails keeps the property synced, so availability still goes out', function () {
+    ['property' => $property, 'channelProperty' => $channelProperty] = channelAriSetup();
+    Http::fake(fn ($request) => str_contains($request->url(), '/properties/')
+        ? Http::response(['data' => ['id' => 'prop-1', 'attributes' => []]], 200)
+        : Http::response([], 429));
+
+    expect(syncStructure($property)->ok)->toBeFalse();
+
+    $channelProperty->refresh();
+    expect($channelProperty->status)->toBe(ChannelPropertyStatus::Synced)
+        ->and($channelProperty->last_error)->toContain('busy');
+});
+
+test('a sync that repairs a property in error queues the full sync', function () {
+    Queue::fake();
+    ['property' => $property, 'channelProperty' => $channelProperty] = channelAriSetup();
+    $channelProperty->update(['status' => ChannelPropertyStatus::Error]);
+    fakeChannex();
+
+    expect(syncStructure($property)->ok)->toBeTrue();
     Queue::assertPushed(FlushChannelAriJob::class, fn (FlushChannelAriJob $job): bool => $job->full);
 });

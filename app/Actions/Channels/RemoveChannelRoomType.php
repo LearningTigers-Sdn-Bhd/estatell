@@ -31,7 +31,7 @@ class RemoveChannelRoomType
         try {
             $this->drivers->forProvider(ChannelProvider::Channex)->removeRoomType($mapping->external_room_type_id);
         } catch (ChannexRetryLater) {
-            return ChannelActionResult::failedForNow(__('Channex is busy or not reachable. Try again in a minute.'));
+            return ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.'));
         } catch (ChannexRequestFailed) {
             return ChannelActionResult::failed(__(':name could not be removed. An OTA may still use it.', ['name' => $name]));
         }
@@ -43,8 +43,8 @@ class RemoveChannelRoomType
             ->causedBy($admin)
             ->event('channel.room_type_removed')
             ->withProperties(['room_type_id' => $mapping->room_type_id])
-            ->log('Room type removed from Channex');
+            ->log('Room type removed from the Channel Manager');
 
-        return ChannelActionResult::ok(__(':name removed from Channex.', ['name' => $name]));
+        return ChannelActionResult::ok(__(':name removed from the Channel Manager.', ['name' => $name]));
     }
 }

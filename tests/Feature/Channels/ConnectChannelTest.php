@@ -119,7 +119,7 @@ test('an OTA with no Channex adapter or no hotel ID is refused before the OTA is
     $property = connectReadyProperty();
     fakeChannexConnect();
 
-    expect(connectChannel($property, OtaChannel::factory()->create(['name' => 'Traveloka']))->message)->toContain('has no Channex adapter')
+    expect(connectChannel($property, OtaChannel::factory()->create(['name' => 'Traveloka']))->message)->toContain('is not offered by the Channel Manager yet')
         ->and(connectChannel($property, bookingChannel(), ['hotel_id' => '  '])->message)->toBe('Enter the Booking.com hotel ID first.')
         ->and(ChannelConnection::query()->count())->toBe(0);
     expect(channexBodies('POST', '/channels/test_connection'))->toBe([]);
@@ -183,7 +183,7 @@ test('Test connection answers with JSON and the hotel ID is required', function 
 
     $this->actingAs($admin)->postJson(route('admin.properties.channels.test', [$property->code, $ota]), ['settings' => ['hotel_id' => '5868189']])
         ->assertOk()
-        ->assertExactJson(['ok' => true, 'message' => 'Booking.com sees Channex as the provider for hotel 5868189.']);
+        ->assertExactJson(['ok' => true, 'message' => 'Booking.com sees the Channel Manager as the provider for hotel 5868189.']);
 
     $this->postJson(route('admin.properties.channels.test', [$property->code, $ota]), ['settings' => ['hotel_id' => '']])->assertJsonValidationErrors('settings.hotel_id');
     expect(ChannelConnection::query()->count())->toBe(0);
@@ -230,10 +230,10 @@ test('the OTAs card lists connectable channels and the reason for the others', f
             ->where('channel.otas.0.canConnect', false)
             ->where('channel.otas.1.name', 'Airbnb')
             ->where('channel.otas.1.canConnect', false)
-            ->where('channel.otas.1.note', 'Connect in Channex by hand (coming later)')
+            ->where('channel.otas.1.note', 'Connect in the Channel Manager by hand (coming later)')
             ->where('channel.otas.2.name', 'Traveloka')
             ->where('channel.otas.2.hotelId', '777')
-            ->where('channel.otas.2.note', 'No Channex adapter. Connect in Channex by hand.'));
+            ->where('channel.otas.2.note', 'The Channel Manager does not offer this OTA yet. Connect in the Channel Manager by hand.'));
 });
 
 test('an adapter that names the hotel hotel_code (Trip.com) connects with it', function () {
@@ -259,7 +259,7 @@ test('an adapter that names the hotel hotel_code (Trip.com) connects with it', f
 
     $this->postJson(route('admin.properties.channels.test', [$property->code, $ota]), ['settings' => ['hotel_code' => '28707116']])
         ->assertOk()
-        ->assertExactJson(['ok' => true, 'message' => 'Trip.com sees Channex as the provider for hotel 28707116.']);
+        ->assertExactJson(['ok' => true, 'message' => 'Trip.com sees the Channel Manager as the provider for hotel 28707116.']);
     $this->postJson(route('admin.properties.channels.test', [$property->code, $ota]), ['settings' => ['hotel_code' => '']])
         ->assertJsonValidationErrors('settings.hotel_code');
 

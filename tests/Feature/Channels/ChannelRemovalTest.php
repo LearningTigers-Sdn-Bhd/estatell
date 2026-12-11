@@ -208,7 +208,7 @@ test('without a Channex key the archive is refused and nothing is queued', funct
     config(['services.channex.api_key' => null]);
 
     $this->actingAs($owner)->post(route('settings.rate-plans.archive', [$property->code, $breakfast]))
-        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Channex is not set up on this server.']);
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'The Channel Manager is not set up on this server.']);
 
     Queue::assertNothingPushed();
 });

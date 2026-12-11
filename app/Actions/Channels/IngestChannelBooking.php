@@ -6,6 +6,7 @@ use App\Actions\FrontDesk\AutoAssignBookedUnit;
 use App\Actions\FrontDesk\CancelUnits;
 use App\Actions\FrontDesk\ChangeUnitDates;
 use App\Actions\Guests\CreateGuest;
+use App\Actions\Notifications\NotifyConnectionProblem;
 use App\Actions\Reservations\AddUnit;
 use App\Actions\Reservations\AddUnitAddOn;
 use App\Actions\Reservations\AttachGuest;
@@ -15,7 +16,9 @@ use App\Actions\Reservations\CreateReservation;
 use App\Actions\Reservations\EnsureOtaBookingSource;
 use App\Data\Reservations\NewReservationData;
 use App\Data\Reservations\NewUnitData;
+use App\Enums\ChannelAlertEvent;
 use App\Enums\GuestMatchReason;
+use App\Enums\NotificationType;
 use App\Enums\RevisionKind;
 use App\Enums\UnitStatus;
 use App\Models\ChannelAlert;
@@ -64,6 +67,8 @@ class IngestChannelBooking
         private AutoAddOns $autoAddOns,
         private AddUnitAddOn $addUnitAddOn,
         private ChangeUnitParty $changeUnitParty,
+        private RecordChannelAlert $recordChannelAlert,
+        private NotifyConnectionProblem $notifyConnectionProblem,
     ) {}
 
     /**
@@ -72,7 +77,7 @@ class IngestChannelBooking
      * booked twice. A refused revision keeps its `error`, is not acknowledged, and shows on the admin Channels tab. A
      * New revision creates a reservation with one unit for each room; a Modified one moves the units to the new rooms
      * and dates (matched in order), and a kept room takes the revision's guests through `ChangeUnitParty`, so the
-     * manifest, meals and per-guest add-ons such as a jetty fee follow; a Cancelled one cancels the units without a fee. OTA bookings are always
+     * manifest, meals and per-guest add-ons such as a jetty fee follow; a Cancelled one cancels the units without a fee, and is accepted even when that is not possible (staff are told). OTA bookings are always
      * accepted: availability, restrictions and missing prices do not refuse them. The reservation is created by the
      * property's owner. A New or Modified revision the OTA collected posts what is still due as an OTA collected payment
      * (`PostOtaCollectedPayment`). Staff are notified after the save. See docs/21-channels/05-booking-ingestion.md.
@@ -84,6 +89,7 @@ class IngestChannelBooking
         }
 
         $revision->loadMissing('channelProperty.property.settings');
+        $this->skipSuperseded($revision);
 
         if ($revision->processed_at === null) {
             try {
@@ -94,14 +100,43 @@ class IngestChannelBooking
                 return ChannelActionResult::failed($refused->getMessage());
             }
 
-            $this->notify($saved['reservation'], $revision->kind, $saved['channel_name']);
+            if ($saved['manual'] !== null) {
+                $this->askStaff($revision, $saved['reservation'], $saved['channel_name'], $saved['manual']);
+            } elseif ($saved['reservation'] !== null) {
+                $this->notify($saved['reservation'], $revision->kind, $saved['channel_name']);
+            }
         }
 
         return $this->acknowledge($revision);
     }
 
     /**
-     * @return array{reservation: Reservation, channel_name: string}
+     * Mark a revision that failed before a newer one of the same booking was saved as done. The newer one holds the
+     * whole booking, so saving this one now would put old dates, rooms or prices back.
+     */
+    private function skipSuperseded(ChannelBookingRevision $revision): void
+    {
+        if ($revision->processed_at !== null) {
+            return;
+        }
+
+        $newer = ChannelBookingRevision::query()
+            ->where('channel_property_id', $revision->channel_property_id)
+            ->where('external_booking_id', $revision->external_booking_id)
+            ->where('id', '>', $revision->id)
+            ->whereNotNull('processed_at')
+            ->latest('id')
+            ->first(['id', 'reservation_id']);
+
+        if ($newer !== null) {
+            $revision->update(['processed_at' => now(), 'reservation_id' => $newer->reservation_id, 'error' => null]);
+        }
+    }
+
+    /**
+     * `manual` says why a cancellation could not be applied, for the staff. It is null when all is saved.
+     *
+     * @return array{reservation: Reservation|null, channel_name: string, manual: string|null}
      *
      * @throws ChannelRevisionRefused
      */
@@ -116,12 +151,12 @@ class IngestChannelBooking
 
         $existing = $this->existingReservation($revision);
 
-        if ($existing === null && $revision->kind !== RevisionKind::New) {
+        if ($existing === null && $revision->kind === RevisionKind::Modified) {
             throw new ChannelRevisionRefused(__('The earlier revision of this booking is not saved yet.'));
         }
 
         if ($revision->kind === RevisionKind::Cancelled) {
-            $this->cancel($actor, $existing, $channelName);
+            $manual = $existing === null ? __('The booking is not in estatell under this number.') : $this->cancel($actor, $existing, $channelName);
             $reservation = $existing;
         } else {
             $this->guardCurrency($property, $payload);
@@ -132,9 +167,9 @@ class IngestChannelBooking
             ($this->postOtaCollectedPayment)($actor, $reservation, $revision);
         }
 
-        $revision->update(['processed_at' => now(), 'reservation_id' => $reservation->id, 'error' => null]);
+        $revision->update(['processed_at' => now(), 'reservation_id' => $reservation?->id, 'error' => null]);
 
-        return ['reservation' => $reservation, 'channel_name' => $channelName];
+        return ['reservation' => $reservation, 'channel_name' => $channelName, 'manual' => $manual ?? null];
     }
 
     private function existingReservation(ChannelBookingRevision $revision): ?Reservation
@@ -368,15 +403,63 @@ class IngestChannelBooking
     }
 
     /**
-     * @throws ChannelRevisionRefused
+     * Cancel the units whose guests have not arrived. Returns why staff must look at the booking: a guest is or was in
+     * the room, or estatell refused. Null when everything is cancelled. The cancellation is accepted either way: the
+     * OTA has already cancelled it.
      */
-    private function cancel(User $actor, Reservation $reservation, string $channelName): void
+    private function cancel(User $actor, Reservation $reservation, string $channelName): ?string
     {
-        $ids = array_values($reservation->units()->whereIn('status', [UnitStatus::Confirmed, UnitStatus::CheckedIn])->get()->map(fn (ReservationUnit $unit): int => $unit->id)->all());
+        $units = $reservation->units()->get();
+        $ids = array_values($units->where('status', UnitStatus::Confirmed)->map(fn (ReservationUnit $unit): int => $unit->id)->all());
 
         if ($ids !== []) {
-            $this->cancelLive($actor, $reservation, $ids, __('Cancelled on :channel', ['channel' => $channelName]));
+            try {
+                $this->cancelLive($actor, $reservation, $ids, __('Cancelled on :channel', ['channel' => $channelName]));
+            } catch (ChannelRevisionRefused $refused) {
+                return $refused->getMessage();
+            }
         }
+
+        return match (true) {
+            $units->contains('status', UnitStatus::CheckedIn) => __('The guest is checked in, so nothing was cancelled for that room.'),
+            $units->contains('status', UnitStatus::CheckedOut) => __('The guest has already stayed and checked out.'),
+            default => null,
+        };
+    }
+
+    /**
+     * Tell the reservation staff and the admins about a cancellation estatell accepted but could not apply.
+     */
+    private function askStaff(ChannelBookingRevision $revision, ?Reservation $reservation, string $channelName, string $reason): void
+    {
+        $property = $revision->channelProperty->property;
+        $payload = $revision->payload;
+        $booking = (string) ($payload['unique_id'] ?? $revision->external_booking_id);
+        $details = [
+            __(':booking, :from to :to.', ['booking' => $booking, 'from' => (string) ($payload['arrival_date'] ?? '-'), 'to' => (string) ($payload['departure_date'] ?? '-')]),
+            $reason,
+            $reservation === null
+                ? __('If it was entered by hand, cancel it here.')
+                : __('Check the reservation and what :channel pays.', ['channel' => $channelName]),
+        ];
+
+        if ($reservation !== null && is_numeric($payload['amount'] ?? null)) {
+            $details[] = __('The booking total is now :currency :amount.', ['currency' => (string) ($payload['currency'] ?? ''), 'amount' => (string) $payload['amount']]);
+        }
+
+        ($this->recordChannelAlert)($revision->channelProperty, ChannelAlertEvent::CancellationNotApplied, [
+            'booking_id' => $revision->external_booking_id,
+            'message' => implode(' ', $details),
+        ]);
+        ($this->notifyConnectionProblem)(
+            $property,
+            NotificationType::ChannelCancellationNotApplied,
+            __(':channel cancelled a booking. Check it', ['channel' => $channelName]),
+            implode(' ', $details),
+            $reservation === null
+                ? route('reservations.index', ['property' => $property->code])
+                : route('reservations.show', ['property' => $property->code, 'reservation' => $reservation->reference]),
+        );
     }
 
     /**
@@ -443,7 +526,7 @@ class IngestChannelBooking
         try {
             $this->drivers->forProvider($revision->channelProperty->provider)->acknowledge($revision->revision_id);
         } catch (ChannexRetryLater|ChannexRequestFailed $exception) {
-            return ChannelActionResult::failed(__('Saved, but Channex did not take the acknowledgement yet. It will be sent again.'));
+            return ChannelActionResult::failed(__('Saved, but the Channel Manager did not take the acknowledgement yet. It will be sent again.'));
         }
 
         $revision->update(['acknowledged_at' => now()]);

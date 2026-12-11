@@ -25,13 +25,13 @@ class QueueChannelFullSync
     public function __invoke(ChannelProperty $channelProperty, ?User $admin = null, int $delaySeconds = 0): ChannelActionResult
     {
         if ($channelProperty->status !== ChannelPropertyStatus::Synced) {
-            return ChannelActionResult::failed(__('Sync the structure to Channex first.'));
+            return ChannelActionResult::failed(__('Sync the structure to the Channel Manager first.'));
         }
 
         $hours = $admin === null ? self::NIGHTLY_INTERVAL_HOURS : self::ADMIN_INTERVAL_HOURS;
 
         if ($channelProperty->full_synced_at?->gt(now()->subHours($hours))) {
-            return ChannelActionResult::failed(__('A full refresh ran less than :hours hours ago. Channex allows one a day.', ['hours' => $hours]));
+            return ChannelActionResult::failed(__('A full refresh ran less than :hours hours ago. The Channel Manager allows one a day.', ['hours' => $hours]));
         }
 
         FlushChannelAriJob::dispatch($channelProperty->id, true)->delay(now()->addSeconds($delaySeconds));
@@ -42,7 +42,7 @@ class QueueChannelFullSync
                 ->causedBy($admin)
                 ->event('channel.full_refresh_queued')
                 ->withProperties(['property_id' => $channelProperty->property_id])
-                ->log('Full refresh to Channex queued');
+                ->log('Full refresh to the Channel Manager queued');
         }
 
         return ChannelActionResult::ok(__('Full refresh queued. The next 500 days are sent in a moment.'));

@@ -121,7 +121,7 @@ test('owners view and update the property notification matrix', function () {
     $this->actingAs($owner)->get($route)
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/notifications')
-            ->has('preferences', 36)
+            ->has('preferences', 37)
             ->where('preferences.0.type', 'night_audit_completed')
             ->where('preferences.0.group', 'Night audit')
             ->where('preferences.0.description', 'The night audit closed the day. To staff who receive the audit report.')
@@ -165,7 +165,7 @@ test('verified staff manage only their own account preferences', function () {
     $this->actingAs($staff)->get(route('account.notifications.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('account/notifications')
-            ->has('preferences', 36)
+            ->has('preferences', 37)
             ->where('property.code', $staff->property->code));
 
     $this->put(route('account.notifications.update', ['night_audit_completed', 'database']), ['enabled' => false])

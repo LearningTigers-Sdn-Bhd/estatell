@@ -22,7 +22,7 @@ class ActivityLogRowData extends Data
     {
         return new self(
             id: $activity->id,
-            description: __($activity->description),
+            description: __(str_replace('Channex', 'the Channel Manager', (string) $activity->description)),
             event: $activity->event,
             subject: $activity->subject_type === null || $activity->subject_id === null
                 ? null

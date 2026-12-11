@@ -2,10 +2,12 @@
 
 use App\Actions\Channels\IngestChannelBooking;
 use App\Actions\Channels\StoreChannelRevision;
+use App\Enums\ChannelAlertEvent;
 use App\Enums\ChargingUnit;
 use App\Enums\ReservationStatus;
 use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
+use App\Models\ChannelAlert;
 use App\Models\ChannelBookingRevision;
 use App\Models\ChannelConnection;
 use App\Models\ChargeItem;
@@ -20,6 +22,7 @@ use App\Models\TransactionCode;
 use App\Models\UnitAddOn;
 use App\Notifications\ChannelBookingCancelled;
 use App\Notifications\ChannelBookingReceived;
+use App\Notifications\ConnectionProblemNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Activitylog\Models\Activity;
@@ -605,4 +608,49 @@ test('an OTA child with no age pays the child price of the jetty fee, and an inf
         ->and($unit->childAges()->orderBy('age')->pluck('age')->all())->toBe([0, 5]);
     expect(UnitAddOn::query()->orderBy('id')->get()->map(fn (UnitAddOn $addOn): array => [$addOn->property_age_group_id, $addOn->quantity, $addOn->unit_amount])->all())
         ->toBe([[null, 2, '10.00'], [$child->id, 1, '5.00']]);
+});
+
+test('a cancellation of a booking estatell does not have is accepted and staff are asked to check', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    Notification::fake();
+
+    [$revision, $result] = ingest($setup, ['status' => 'cancelled']);
+
+    expect($result->ok)->toBeTrue()
+        ->and($revision->refresh()->acknowledged_at)->not->toBeNull()
+        ->and($revision->error)->toBeNull()
+        ->and(ChannelAlert::query()->sole()->event)->toBe(ChannelAlertEvent::CancellationNotApplied)
+        ->and(ChannelAlert::query()->sole()->payload['message'])->toContain('BDC-9996013801');
+    Notification::assertSentTo($setup['user'], ConnectionProblemNotification::class);
+});
+
+test('a cancellation of a checked-in guest leaves the stay and asks staff to check', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    ingest($setup);
+    Reservation::query()->sole()->units()->sole()->forceFill(['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()])->save();
+    Notification::fake();
+
+    [, $result] = ingest($setup, ['status' => 'cancelled', 'amount' => '100.00']);
+
+    expect($result->ok)->toBeTrue()
+        ->and(Reservation::query()->sole()->units()->sole()->status)->toBe(UnitStatus::CheckedIn)
+        ->and(ChannelAlert::query()->sole()->payload['message'])->toContain('checked in')->toContain('MYR 100.00');
+    Notification::assertSentTo($setup['user'], ConnectionProblemNotification::class);
+    Notification::assertNotSentTo($setup['user'], ChannelBookingCancelled::class);
+});
+
+test('a booking that could not be saved and was then cancelled is never saved by a retry', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    [$new] = ingest($setup, ['currency' => 'USD']);
+    expect($new->refresh()->error)->not->toBeNull();
+    ingest($setup, ['status' => 'cancelled']);
+    $new->update(['payload' => [...$new->payload, 'currency' => 'MYR']]);
+
+    app(IngestChannelBooking::class)($new->refresh());
+
+    expect(Reservation::query()->count())->toBe(0)
+        ->and($new->refresh()->acknowledged_at)->not->toBeNull();
 });

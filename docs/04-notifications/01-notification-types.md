@@ -54,6 +54,7 @@ Define every notification once, with its channels, defaults and recipients.
 | RoomAssigned                | No   | On            | In-app     | The housekeeper it is assigned to        |
 | RoomNeedsMaintenance        | No   | On            | In-app     | Staff with `rooms.block`                 |
 | ChannelBookingNotMatched    | No   | On            | In-app     | Reservation staff (module 12 permission) |
+| ChannelCancellationNotApplied| No   | On            | In-app     | Reservation staff (module 12 permission) |
 | AiKeyFailing                | No   | On            | In-app     | Staff with `settings.manage`             |
 | EInvoiceRejected            | No   | On            | In-app     | Staff with `einvoice.manage`             |
 | AccountingSyncFailed        | No   | On            | In-app     | Staff with `settings.manage`             |

@@ -76,8 +76,8 @@ class ChannelOtaOverview
     private function note(OtaChannel $channel): ?string
     {
         return match (true) {
-            $channel->code === 'airbnb' => __('Connect in Channex by hand (coming later)'),
-            $channel->channex_code === null => __('No Channex adapter. Connect in Channex by hand.'),
+            $channel->code === 'airbnb' => __('Connect in the Channel Manager by hand (coming later)'),
+            $channel->channex_code === null => __('The Channel Manager does not offer this OTA yet. Connect in the Channel Manager by hand.'),
             default => null,
         };
     }

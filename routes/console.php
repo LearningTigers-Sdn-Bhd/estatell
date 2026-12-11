@@ -101,7 +101,8 @@ Schedule::command('guest-emails:send-reminders')->everyFifteenMinutes()->without
 Schedule::command('guest-emails:check-health')->hourly()->withoutOverlapping()->onOneServer();
 
 Schedule::command('channels:full-sync')->dailyAt('03:00')->timezone('Asia/Kuala_Lumpur')->onOneServer();
-Schedule::command('channels:pull-revisions')->everyFiveMinutes()->onOneServer();
+Schedule::command('channels:pull-revisions')->everyFiveMinutes()->onOneServer()->runInBackground();
+Schedule::command('channels:check-connections')->dailyAt('09:00')->timezone('Asia/Kuala_Lumpur')->onOneServer()->runInBackground();
 Schedule::job(new MonthlyConsolidationJob)->monthlyOn(1, '04:00')->timezone('Asia/Kuala_Lumpur')->onOneServer();
 Schedule::job(new ReleaseExpiredKioskHolds)->everyMinute()->onOneServer();
 

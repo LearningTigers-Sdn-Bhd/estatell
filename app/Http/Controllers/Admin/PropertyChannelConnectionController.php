@@ -47,11 +47,11 @@ class PropertyChannelConnectionController extends Controller
         $channelProperty = $property->channelProperty;
 
         if ($channelProperty === null) {
-            return $this->backToTab($property, ChannelActionResult::failed(__('Sync the structure to Channex first.')));
+            return $this->backToTab($property, ChannelActionResult::failed(__('Sync the structure to the Channel Manager first.')));
         }
 
         if ($otaChannel->channex_code === null || ! $otaChannel->is_active || $otaChannel->code === 'airbnb') {
-            return $this->backToTab($property, ChannelActionResult::failed(__(':channel cannot be connected here. Connect it in Channex by hand.', ['channel' => $otaChannel->name])));
+            return $this->backToTab($property, ChannelActionResult::failed(__(':channel cannot be connected here. Connect it in the Channel Manager by hand.', ['channel' => $otaChannel->name])));
         }
 
         if ($channelProperty->connections()->where('ota_channel_id', $otaChannel->id)->exists()) {
@@ -61,7 +61,7 @@ class PropertyChannelConnectionController extends Controller
         try {
             $adapter = $drivers->forProvider(ChannelProvider::Channex)->adapter($otaChannel->channex_code);
         } catch (ChannexRetryLater|ChannexRequestFailed) {
-            return $this->backToTab($property, ChannelActionResult::failedForNow(__('Channex is busy or not reachable. Try again in a minute.')));
+            return $this->backToTab($property, ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.')));
         }
 
         $credential = $property->otaCredentials()->with('channel')->where('ota_channel_id', $otaChannel->id)->first();
@@ -90,7 +90,7 @@ class PropertyChannelConnectionController extends Controller
         $channelProperty = $property->channelProperty;
 
         if ($channelProperty === null) {
-            return $this->backToTab($property, ChannelActionResult::failed(__('Sync the structure to Channex first.')));
+            return $this->backToTab($property, ChannelActionResult::failed(__('Sync the structure to the Channel Manager first.')));
         }
 
         $result = $connectChannel($request->user(), $channelProperty, OtaChannel::query()->findOrFail($request->integer('ota_channel_id')), $request->settings());
@@ -125,7 +125,7 @@ class PropertyChannelConnectionController extends Controller
         try {
             $adapter = $drivers->forProvider(ChannelProvider::Channex)->adapter((string) $connection->otaChannel->channex_code);
         } catch (ChannexRetryLater|ChannexRequestFailed) {
-            return $this->backToTab($property, ChannelActionResult::failedForNow(__('Channex is busy or not reachable. Try again in a minute.')));
+            return $this->backToTab($property, ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.')));
         }
 
         return Inertia::render('admin/properties/channels/map', [

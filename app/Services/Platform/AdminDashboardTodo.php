@@ -5,6 +5,7 @@ namespace App\Services\Platform;
 use App\Data\Platform\AdminDashboardTodoData;
 use App\Data\Platform\AdminDashboardTodoRowData;
 use App\Enums\BusinessDateStatus;
+use App\Enums\ChannelAlertEvent;
 use App\Enums\ChannelConnectionStatus;
 use App\Enums\ChannelPropertyStatus;
 use App\Enums\ContactEnquiryStatus;
@@ -171,7 +172,8 @@ class AdminDashboardTodo
     }
 
     /**
-     * One row per property whose channel manager link or a connection is in error, linked to its Channels tab.
+     * One row per property whose channel manager link or a connection is in error, or has an open alert that stops updates
+     * or a connection, linked to its Channels tab.
      *
      * @return list<AdminDashboardTodoRowData>
      */
@@ -187,7 +189,15 @@ class AdminDashboardTodo
         return array_values(Property::query()
             ->where(fn (Builder $query) => $query
                 ->whereIn('id', $errors->keys())
-                ->orWhereHas('channelProperty', fn (Builder $channel) => $channel->where('status', ChannelPropertyStatus::Error)))
+                ->orWhereHas('channelProperty', fn (Builder $channel) => $channel
+                    ->where('status', ChannelPropertyStatus::Error)
+                    ->orWhereHas('alerts', fn (Builder $alerts) => $alerts->whereNull('resolved_at')->whereIn('event', [
+                        ChannelAlertEvent::StructureSyncFailed,
+                        ChannelAlertEvent::RateError,
+                        ChannelAlertEvent::ChannelRemovalWarning,
+                        ChannelAlertEvent::PropertyRemovalWarning,
+                        ChannelAlertEvent::ConnectionChanged,
+                    ]))))
             ->orderBy('name')
             ->get(['id', 'code', 'name'])
             ->map(function (Property $property) use ($errors): AdminDashboardTodoRowData {

@@ -27,7 +27,7 @@ class StartChannelStructureSync
     public function __invoke(User $admin, Property $property): ChannelActionResult
     {
         if (blank(config('services.channex.api_key'))) {
-            return ChannelActionResult::failed(__('Channex is not set up on this server.'));
+            return ChannelActionResult::failed(__('The Channel Manager is not set up on this server.'));
         }
 
         if ($this->progress->isActive($property->id)) {
@@ -44,6 +44,6 @@ class StartChannelStructureSync
         ($this->recordProgress)($property->id, ChannelSyncState::Queued);
         SyncChannelStructureJob::dispatch($property->id, $admin->id);
 
-        return ChannelActionResult::ok(__('The sync to Channex started. It runs in the background.'));
+        return ChannelActionResult::ok(__('The sync to the Channel Manager started. It runs in the background.'));
     }
 }

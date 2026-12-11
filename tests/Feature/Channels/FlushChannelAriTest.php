@@ -3,10 +3,12 @@
 use App\Actions\Channels\FlushChannelAri;
 use App\Actions\Channels\QueueChannelFullSync;
 use App\Enums\AriChangeKind;
+use App\Enums\ChannelAlertEvent;
 use App\Enums\ChannelPropertyStatus;
 use App\Enums\ChannelSellMode;
 use App\Features\ChannelManager;
 use App\Jobs\FlushChannelAriJob;
+use App\Models\ChannelAlert;
 use App\Models\ChannelAriChange;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -271,4 +273,16 @@ test('a pair synced per room keeps sending one rate until the structure is synce
 
     $value = channexBodies('POST', '/restrictions')[0]['values'][0];
     expect($value['rate'])->toBe('260.00')->and($value)->not->toHaveKey('rates');
+});
+
+test('a refused update opens one alert, and a refused full run is not noted as done', function () {
+    $setup = channelAriSetup();
+    Http::fake(['*' => Http::response(['errors' => ['code' => 'unauthorized']], 401)]);
+
+    runFlush($setup, true);
+
+    $alert = ChannelAlert::query()->sole();
+    expect($alert->event)->toBe(ChannelAlertEvent::RateError)
+        ->and($alert->payload['message'])->toContain('401')
+        ->and($setup['channelProperty']->fresh()->full_synced_at)->toBeNull();
 });

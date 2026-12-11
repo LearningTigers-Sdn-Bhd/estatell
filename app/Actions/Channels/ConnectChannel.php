@@ -50,9 +50,9 @@ class ConnectChannel
         try {
             $channel = $this->drivers->forProvider(ChannelProvider::Channex)->createChannel($payload);
         } catch (ChannexRetryLater) {
-            return ChannelActionResult::failedForNow(__('Channex is busy or not reachable. Try again in a minute.'));
+            return ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.'));
         } catch (ChannexRequestFailed) {
-            return ChannelActionResult::failed(__('Channex refused the :channel connection. The hotel ID may already be connected to another property.', ['channel' => $ota->name]));
+            return ChannelActionResult::failed(__('The Channel Manager refused the :channel connection. The hotel ID may already be connected to another property.', ['channel' => $ota->name]));
         }
 
         $connection = ChannelConnection::query()->create([
@@ -68,7 +68,7 @@ class ConnectChannel
             ->causedBy($admin)
             ->event('channel.connected')
             ->withProperties(['ota_channel_id' => $ota->id, 'connection_id' => $connection->id])
-            ->log('OTA connected through Channex');
+            ->log('OTA connected through the Channel Manager');
 
         return ChannelActionResult::ok(__(':channel connected to hotel :hotel.', ['channel' => $ota->name, 'hotel' => ChannelHotelId::from($check->settings)]));
     }

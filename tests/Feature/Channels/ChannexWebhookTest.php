@@ -1,5 +1,6 @@
 <?php
 
+use App\Data\Channels\ChannelAlertData;
 use App\Enums\ChannelAlertEvent;
 use App\Enums\PermissionEnum;
 use App\Features\ChannelManager;
@@ -114,4 +115,30 @@ test('an unmatched room or rate tells reservation staff once, and other alerts t
     expect($data['type'])->toBe('channel_booking_not_matched')
         ->and($data['title'])->toBe('OTA booking not saved')
         ->and($data['body'])->toStartWith('Booking b-1 has a room that is not linked');
+});
+
+test('a sync error that repeats for one connection is kept once, and another error type is kept too', function () {
+    $setup = channelBookingSetup();
+    Feature::for($setup['property'])->activate(ChannelManager::class);
+    $body = fn (string $type): array => ['event' => 'sync_error', 'property_id' => 'prop-1', 'payload' => ['channel_id' => 'channel-1', 'error_type' => $type]];
+
+    postChannexWebhook($this, $body('unhandled_error'))->assertOk();
+    postChannexWebhook($this, $body('unhandled_error'))->assertOk();
+    postChannexWebhook($this, $body('other'))->assertOk();
+
+    expect(ChannelAlert::query()->count())->toBe(2);
+});
+
+test('a deletion warning is kept once with the newest payload', function () {
+    $setup = channelBookingSetup();
+    Feature::for($setup['property'])->activate(ChannelManager::class);
+    $body = fn (int $days): array => ['event' => 'channel_removal_warning', 'property_id' => 'prop-1', 'payload' => ['channel_id' => 'channel-1', 'channel_name' => 'Agoda', 'days_left' => $days, 'removal_date' => '2026-11-01']];
+
+    postChannexWebhook($this, $body(7))->assertOk();
+    postChannexWebhook($this, $body(1))->assertOk();
+
+    $alert = ChannelAlert::query()->sole();
+    expect($alert->event)->toBe(ChannelAlertEvent::ChannelRemovalWarning)
+        ->and($alert->payload['days_left'])->toBe(1)
+        ->and(ChannelAlertData::fromModel($alert)->detail)->toBe('Agoda is deleted on 2026-11-01 unless it is started again.');
 });

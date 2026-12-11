@@ -125,7 +125,7 @@ test('the sync job syncs the structure and reports each step until it is done', 
         ->assertInertia(fn (Assert $page) => $page
             ->where('channel.status.value', 'synced')
             ->where('channel.sync.state', 'done')
-            ->where('channel.sync.message', '1 room types and 1 rate plans sent to Channex.'));
+            ->where('channel.sync.message', '1 room types and 1 rate plans sent to the Channel Manager.'));
 });
 
 test('the sync job reports steps while it runs', function () {
@@ -214,7 +214,7 @@ test('an admin removes a rate plan from Channex and the link is forgotten', func
 
     $this->actingAs(channelAdmin())
         ->delete(route('admin.properties.channels.rate-plans.destroy', [$property->code, $mapping->id]))
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Standard · Deluxe King removed from Channex.']);
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Standard · Deluxe King removed from the Channel Manager.']);
 
     expect(ChannelRatePlanMapping::query()->count())->toBe(0)
         ->and(collect(channexRequests())->contains(fn ($request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/rate_plans/rp-1')))->toBeTrue()
@@ -264,7 +264,7 @@ test('a room type is removed only after its rate plans', function () {
 
     $planMapping->delete();
     $this->delete(route('admin.properties.channels.room-types.destroy', [$property->code, $roomMapping->id]))
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Deluxe King removed from Channex.']);
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Deluxe King removed from the Channel Manager.']);
 
     expect(ChannelRoomTypeMapping::query()->count())->toBe(0)
         ->and(collect(channexRequests())->contains(fn ($request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/room_types/rt-1')))->toBeTrue();
@@ -300,7 +300,7 @@ test('an admin removes every rate plan of a room type at once', function () {
 
     $this->actingAs(channelAdmin())
         ->delete(route('admin.properties.channels.room-types.rate-plans.destroy', [$property->code, $roomMapping->id]))
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => '2 rate plans of Deluxe King removed from Channex.']);
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => '2 rate plans of Deluxe King removed from the Channel Manager.']);
 
     expect(ChannelRatePlanMapping::query()->pluck('id')->all())->toBe([$kept->id])
         ->and(ChannelRoomTypeMapping::query()->whereKey($roomMapping->id)->exists())->toBeTrue()
@@ -334,7 +334,7 @@ test('removing every rate plan of a room type with none says so', function () {
 
     $this->actingAs(channelAdmin())
         ->delete(route('admin.properties.channels.room-types.rate-plans.destroy', [$property->code, $roomMapping->id]))
-        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Deluxe King has no rate plans on Channex.']);
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Deluxe King has no rate plans on the Channel Manager.']);
 
     expect(channexCalls())->toBeEmpty();
 });
@@ -358,13 +358,13 @@ test('removing every rate plan of another property\'s room type is a 404', funct
 
 test('the status badge of an error shows the last error on the tab', function () {
     $property = channelOn(channelProperty());
-    ChannelProperty::factory()->for($property)->create(['status' => ChannelPropertyStatus::Error, 'last_error' => 'Channex refused the request (422).']);
+    ChannelProperty::factory()->for($property)->create(['status' => ChannelPropertyStatus::Error, 'last_error' => 'The Channel Manager refused the request (422).']);
 
     $this->actingAs(channelAdmin())
         ->get(route('admin.properties.channels', $property->code))
         ->assertInertia(fn (Assert $page) => $page
             ->where('channel.status.value', 'error')
-            ->where('channel.lastError', 'Channex refused the request (422).'));
+            ->where('channel.lastError', 'The Channel Manager refused the request (422).'));
 });
 
 test('Full refresh queues the 500-day sync, is logged, and is refused inside a day', function () {

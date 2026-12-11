@@ -14,6 +14,8 @@ Let properties sell on Agoda, Booking.com and other OTAs through Channex. The es
 | Owners: read-only Channels page and help requests | –                                                                                 |
 | Bookings without card details                     | Cards through Channex's PCI service                                               |
 
+estatell's screens, messages and emails never name Channex, for the estatell team too: they say Channel Manager (decided 2026-12-11 10:21 GMT+8). Only code, logs and these docs name it. An OTA's extranet still lists the provider as Channex.
+
 The Channel IFrame is not used. Admins do not sign in to Channex by hand for the OTAs above.
 
 ## Feature gate
@@ -21,7 +23,7 @@ The Channel IFrame is not used. Admins do not sign in to Channex by hand for the
 - Pennant feature `ChannelManager`, off by default (see [Feature flags](../01-platform/03-feature-flags.md)).
 - When off, every channel route returns 404, like `Boats`. There is no upsell page and no dashboard card.
 - When on, the admin property page shows a **Channels** tab ([Admin Channels tab](07-admin-channels-tab.md)) and the owner gets **Settings → Channels** ([Owner Channels page](08-owner-channels-page.md)).
-- Turning the flag on sends nothing to Channex. The first send is **Sync to Channex**.
+- Turning the flag on sends nothing to Channex. The first send is **Sync to the Channel Manager**.
 
 ## Flow
 
@@ -83,7 +85,7 @@ ota_channels   id, code (unique, lower), name, channex_code (nullable), sort_ord
 ```
 
 - Seeded: Agoda (`Agoda`), Booking.com (`BookingCom`), Hostelworld (`Hostelworld`), Expedia (`Expedia`), Airbnb (`AirBNB`) and **Other** (no code; `is_other`, cannot be renamed or deactivated).
-- `channex_code` is the Channex adapter code from `GET /channels/list`. A channel without one shows "No Channex adapter. Connect in Channex by hand." Airbnb shows "Connect in Channex by hand (coming later)" until it is built.
+- `channex_code` is the Channex adapter code from `GET /channels/list`. A channel without one shows "The Channel Manager does not offer this OTA yet. Connect in the Channel Manager by hand." Airbnb shows "Connect in the Channel Manager by hand (coming later)" until it is built.
 - Admins manage the list on the admin **Channels** page: add, edit (name and [logo](#channel-logo)), reorder, deactivate and set the Channex code. A channel used by a credential or a connection is never deleted. A deactivated channel stays on existing rows and leaves the owner's select.
 - Other keeps owners unblocked: the row asks for a **Channel name**. An admin can add a common one as a real channel later and move rows to it by hand.
 

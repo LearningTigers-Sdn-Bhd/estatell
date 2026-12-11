@@ -161,7 +161,7 @@ export function ConnectionActions({
                 open={asking === 'activate'}
                 onClose={() => setAsking(null)}
                 title={`Activate ${ota.name}?`}
-                description={`${ota.name} starts receiving availability, rates and restrictions for the next 500 days, and bookings start arriving here. Check that ${ota.name}'s own rates and availability are closed or correct. Channex overwrites them.`}
+                description={`${ota.name} starts receiving availability, rates and restrictions for the next 500 days, and bookings start arriving here. Check that ${ota.name}'s own rates and availability are closed or correct. The Channel Manager overwrites them.`}
                 action={activate.form(target)}
                 label="Activate"
             />
@@ -169,7 +169,7 @@ export function ConnectionActions({
                 open={asking === 'disconnect'}
                 onClose={() => setAsking(null)}
                 title={`Disconnect ${ota.name}?`}
-                description={`${ota.name} stops receiving availability and rates, and the mapping is removed from Channex and here. Bookings it already sent stay. You can connect it again.`}
+                description={`${ota.name} stops receiving availability and rates, and the mapping is removed from the Channel Manager and here. Bookings it already sent stay. You can connect it again.`}
                 action={destroy.form(target)}
                 label="Disconnect"
                 destructive
