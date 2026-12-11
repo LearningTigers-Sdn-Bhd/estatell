@@ -1,3 +1,4 @@
+import { EmailSuggestionHint } from '@/components/pms/email-suggestion-hint';
 import { Head, Link, useForm, useHttp } from '@inertiajs/react';
 import { PackagePlus, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -1172,6 +1173,15 @@ export default function PackageBooking({
                                                             ...data.booker,
                                                             email: event.target
                                                                 .value,
+                                                        })
+                                                    }
+                                                />
+                                                <EmailSuggestionHint
+                                                    email={data.booker.email}
+                                                    onUse={(email) =>
+                                                        form.setData('booker', {
+                                                            ...data.booker,
+                                                            email,
                                                         })
                                                     }
                                                 />

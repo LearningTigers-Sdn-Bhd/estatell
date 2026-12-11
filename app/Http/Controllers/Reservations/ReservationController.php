@@ -7,6 +7,7 @@ use App\Data\CityLedger\ArInvoiceData;
 use App\Data\DoorLocks\UnitDoorPinsData;
 use App\Data\Folio\RoutingRulesData;
 use App\Data\Keyport\UnitKeyCardsData;
+use App\Data\Notifications\GuestEmailCopyData;
 use App\Data\Payments\PaymentProofData;
 use App\Data\Property\CurrencyData;
 use App\Data\Registration\RegistrationCardSheetData;
@@ -83,6 +84,7 @@ use App\Services\Folio\RoutingRuleList;
 use App\Services\FrontDesk\GroupCheckOutPreview;
 use App\Services\Guests\CountryOptions;
 use App\Services\Keyport\UnitKeyCards;
+use App\Services\Notifications\SentGuestEmails;
 use App\Services\Packages\ReservationPackage;
 use App\Services\Packages\ReservationPackageTags;
 use App\Services\Payments\PaymentReceipt;
@@ -469,6 +471,19 @@ class ReservationController extends Controller
     }
 
     /**
+     * Reservation page, Emails tab: the guest emails sent about this booking, newest first. `guestEmailCopy` is an
+     * optional prop with one email as the guest got it (`?copy=` its id), read when its Sheet opens.
+     * See docs/38-guest-emails/04-sent-emails.md#emails-tab.
+     */
+    public function emails(Request $request, Property $property, Reservation $reservation, SentGuestEmails $sentEmails): Response
+    {
+        return $this->renderTab($request->user(), $property, $reservation, 'emails', fn (): array => [
+            'guestEmails' => $sentEmails->forReservation($reservation),
+            'guestEmailCopy' => Inertia::optional(fn (): ?GuestEmailCopyData => $sentEmails->copy($property, $request->integer('copy'), $reservation)),
+        ]);
+    }
+
+    /**
      * The unit as the Units tab shows it, with the actions its status and the user's permissions allow.
      */
     private function unitData(User $user, Property $property, Reservation $reservation, ReservationUnit $unit, ReservationActivityLog $activityLog, UnitActionMenu $actionMenu): ReservationUnitData
@@ -616,7 +631,7 @@ class ReservationController extends Controller
      * list. Only the open tab's own data is read and sent. The form option lists are optional props, read when an
      * overlay opens.
      *
-     * @param  'units'|'guests'|'add-ons'|'facilities'|'transport'|'folio'|'activity'  $tab
+     * @param  'units'|'guests'|'add-ons'|'facilities'|'transport'|'folio'|'emails'|'activity'  $tab
      * @param  callable(list<ReservationUnitOptionData>, EloquentCollection<int, ReservationUnit>): array<string, mixed>  $tabProps
      */
     private function renderTab(User $user, Property $property, Reservation $reservation, string $tab, callable $tabProps): Response
@@ -663,6 +678,7 @@ class ReservationController extends Controller
             'hasFacilities' => Feature::for($property)->active(Facilities::class),
             'hasTransfers' => Transportation::allows($property, TransportMode::Road),
             'hasTransport' => Transportation::modes($property) !== [],
+            'hasGuestEmails' => $tab === 'emails' || app(SentGuestEmails::class)->reservationHasAny($reservation),
             'hasUnitToCheckIn' => $overview['models']->contains(fn ($unit): bool => $unit->status === UnitStatus::Confirmed),
             'canCancelReservation' => $user->can(PermissionEnum::ReservationsManage->value) && $overview['models']->contains(fn ($unit): bool => $unit->status === UnitStatus::Confirmed),
             'canWaiveFees' => $user->can(PermissionEnum::FrontDeskWaiveFees->value),

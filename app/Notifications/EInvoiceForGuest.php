@@ -2,17 +2,17 @@
 
 namespace App\Notifications;
 
+use App\Concerns\SendsGuestMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Sends a guest their e-invoice: the property's own subject and message (Settings › Emails), then the e-invoice details
  * and a View e-invoice button to MyInvois. A guest is not a user, so it goes by mail to the address staff entered and
- * skips the preference matrix. Replies go to the property. See docs/04-notifications/04-guest-emails.md.
+ * skips the preference matrix. Replies go to the property's reply-to ({@see SendsGuestMail}). See docs/04-notifications/04-guest-emails.md.
  */
-class EInvoiceForGuest extends Notification implements ShouldQueue
+class EInvoiceForGuest extends GuestEmailNotification implements ShouldQueue
 {
     use Queueable;
 
@@ -25,7 +25,6 @@ class EInvoiceForGuest extends Notification implements ShouldQueue
         public array $paragraphs,
         public array $details,
         public string $propertyName,
-        public ?string $replyTo,
         public string $viewUrl,
     ) {
         $this->afterCommit();
@@ -41,7 +40,7 @@ class EInvoiceForGuest extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $message = (new MailMessage)
+        $message = $this->guestMailMessage()
             ->markdown('notifications::email', [
                 'mailTitle' => $this->subject,
                 'propertyName' => $this->propertyName,
@@ -55,10 +54,6 @@ class EInvoiceForGuest extends Notification implements ShouldQueue
         }
 
         $message->action(__('View e-invoice'), $this->viewUrl);
-
-        if ($this->replyTo !== null && $this->replyTo !== '') {
-            $message->replyTo($this->replyTo, $this->propertyName);
-        }
 
         return $message;
     }

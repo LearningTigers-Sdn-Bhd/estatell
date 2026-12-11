@@ -33,7 +33,12 @@ test('ignores forwarded headers from an untrusted caller', function () {
         ->toBe('8.8.8.8');
 });
 
-test('trusts every hop when set to a wildcard', function () {
-    expect(clientIp('*', '172.18.0.2', '60.50.1.23, 162.158.1.1'))
+test('ignores an ip the guest adds to the forwarded header', function () {
+    expect(clientIp('PRIVATE_SUBNETS,CLOUDFLARE', '172.18.0.2', '1.2.3.4, 60.50.1.23, 162.158.1.1'))
         ->toBe('60.50.1.23');
+});
+
+test('trusts only the calling server when set to a wildcard', function () {
+    expect(clientIp('*', '172.18.0.2', '60.50.1.23, 162.158.1.1'))
+        ->toBe('162.158.1.1');
 });

@@ -62,7 +62,8 @@ export function EmailPreview({
     className,
 }: {
     subject: string;
-    replyTo: string | null;
+    /** Undefined hides the Replies go to line, for a sent copy that did not keep it. */
+    replyTo?: string | null;
     html: string;
     loading?: boolean;
     className?: string;
@@ -127,14 +128,20 @@ export function EmailPreview({
                     <dd className="min-w-0 font-medium break-words">
                         {subject}
                     </dd>
-                    <dt className="text-muted-foreground">Replies go to</dt>
-                    <dd className="min-w-0 break-words">
-                        {replyTo ?? (
-                            <span className="text-muted-foreground">
-                                No contact email set for the property
-                            </span>
-                        )}
-                    </dd>
+                    {replyTo !== undefined && (
+                        <>
+                            <dt className="text-muted-foreground">
+                                Replies go to
+                            </dt>
+                            <dd className="min-w-0 break-words">
+                                {replyTo ?? (
+                                    <span className="text-muted-foreground">
+                                        No contact email set for the property
+                                    </span>
+                                )}
+                            </dd>
+                        </>
+                    )}
                 </dl>
                 <ToggleGroup
                     variant="outline"

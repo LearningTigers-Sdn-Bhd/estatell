@@ -1,3 +1,4 @@
+import { EmailSuggestionHint } from '@/components/pms/email-suggestion-hint';
 import {
     ArrowDown,
     ArrowUp,
@@ -335,6 +336,10 @@ export function GuestAutocompleteField({
                     autoComplete="off"
                     {...combobox('email')}
                     aria-invalid={!!errors.email}
+                />
+                <EmailSuggestionHint
+                    email={values.email}
+                    onUse={(email) => onChange('email', email)}
                 />
                 <FieldError>{errors.email}</FieldError>
                 {list('email')}

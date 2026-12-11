@@ -5,25 +5,27 @@ namespace App\Notifications;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
- * Tells a guest that their online booking is confirmed, with the Manage booking link. A guest is not a user, so it goes by
+ * Tells a guest that their online booking is confirmed: the property's own subject and message (Settings › Emails),
+ * then the booking details and the Manage booking button, which the property cannot remove. A guest is not a user, so it goes by
  * mail to the address on the hold and skips the preference matrix. The data is copied in, so the message does not depend
  * on the reservation when it is built. See docs/04-notifications/01-notification-types.md.
  */
-class OnlineBookingConfirmed extends Notification implements ShouldQueue
+class OnlineBookingConfirmed extends GuestEmailNotification implements ShouldQueue
 {
     use Queueable;
 
     /**
+     * @param  list<string>  $paragraphs  The message, already filled in, one paragraph each.
      * @param  list<string>  $rooms
      */
     public function __construct(
+        public string $subject,
+        public array $paragraphs,
         public string $reference,
         public string $shortCode,
         public string $propertyName,
-        public string $guestName,
         public string $arrivalDate,
         public string $departureDate,
         public array $rooms,
@@ -43,9 +45,9 @@ class OnlineBookingConfirmed extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
+        $message = $this->guestMailMessage()
             ->markdown('notifications::email', [
-                'mailTitle' => __('Your booking at :property is confirmed', ['property' => $this->propertyName]),
+                'mailTitle' => $this->subject,
                 'propertyName' => $this->propertyName,
                 'mailDetails' => [
                     __('Reference') => $this->reference,
@@ -56,10 +58,12 @@ class OnlineBookingConfirmed extends Notification implements ShouldQueue
                     __('Paid') => $this->amountPaid,
                 ],
             ])
-            ->subject(__('Your booking at :property is confirmed', ['property' => $this->propertyName]))
-            ->greeting(__('Hello :name,', ['name' => $this->guestName]))
-            ->line(__('Thank you for booking with :property. Your payment is received and your rooms are held for you.', ['property' => $this->propertyName]))
-            ->line(__('Use the link below to view your booking or to cancel it.'))
-            ->action(__('Manage booking'), $this->manageUrl);
+            ->subject($this->subject);
+
+        foreach ($this->paragraphs as $paragraph) {
+            $message->line($paragraph);
+        }
+
+        return $message->action(__('Manage booking'), $this->manageUrl);
     }
 }

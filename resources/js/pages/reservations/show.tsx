@@ -6,6 +6,7 @@ import {
     CreditCard,
     History,
     LayoutGrid,
+    Mail,
     Receipt,
     Star,
     Users,
@@ -27,6 +28,7 @@ import { ReservationActions } from '@/components/pms/reservations/reservation-ac
 import { ActivityTab } from '@/components/pms/reservations/activity-tab';
 import { ChangeNightPriceDialog } from '@/components/pms/reservations/change-night-price-dialog';
 import { AddOnsTab } from '@/components/pms/reservations/add-ons-tab';
+import { EmailsTab } from '@/components/pms/reservations/emails-tab';
 import { GuestsRail } from '@/components/pms/reservations/guests-rail';
 import { GuestsTab } from '@/components/pms/reservations/guests-tab';
 import { guestGroups } from '@/components/pms/reservations/guest-rows';
@@ -48,6 +50,7 @@ import { Badge } from '@/components/ui/badge';
 import {
     activity as activityTab,
     addOns as addOnsTab,
+    emails as emailsTab,
     facilities as facilitiesTab,
     folio as folioTab,
     guests as guestsTab,
@@ -65,6 +68,7 @@ type Tab =
     | 'facilities'
     | 'transport'
     | 'folio'
+    | 'emails'
     | 'activity';
 
 type Props = {
@@ -158,17 +162,22 @@ type Props = {
     settlePastStayUrl?: string | null;
     manualTaxes?: App.Data.Catalogues.ChargeItemTaxData[];
     voucher: { kinds: { value: string; label: string }[]; maxLines: number };
+    /** True when the booking has a sent guest email: the Emails tab shows. */
+    hasGuestEmails: boolean;
+    guestEmails?: App.Data.Notifications.GuestEmailSendRowData[];
+    guestEmailCopy?: App.Data.Notifications.GuestEmailCopyData | null;
     activity?: Illuminate.LengthAwarePaginator<
         number,
         App.Data.Reservations.ReservationActivityData
     >;
 };
 
-/** The tabs of the reservation page, for the tab bar and the breadcrumbs. Activities & facilities and Transport show when their feature is on. */
+/** The tabs of the reservation page, for the tab bar and the breadcrumbs. Activities & facilities and Transport show when their feature is on, Emails once the guest was sent one. */
 function reservationTabs(
     reservationId: number,
     hasFacilities: boolean,
     hasTransport: boolean,
+    hasGuestEmails: boolean,
 ): TabLink[] {
     const key = { reservation: reservationId };
 
@@ -217,6 +226,16 @@ function reservationTabs(
             icon: CreditCard,
             href: folioTab.url(key),
         },
+        ...(hasGuestEmails
+            ? [
+                  {
+                      value: 'emails',
+                      label: 'Emails',
+                      icon: Mail,
+                      href: emailsTab.url(key),
+                  },
+              ]
+            : []),
         {
             value: 'activity',
             label: 'Activity logs',
@@ -313,9 +332,16 @@ export default function ReservationShow({
     settlePastStayUrl = null,
     manualTaxes,
     voucher,
+    hasGuestEmails,
+    guestEmails,
     activity,
 }: Props) {
-    const tabs = reservationTabs(reservation.id, hasFacilities, hasTransport);
+    const tabs = reservationTabs(
+        reservation.id,
+        hasFacilities,
+        hasTransport,
+        hasGuestEmails,
+    );
 
     const [cardGuestId, setCardGuestId] = useState<number | null>(null);
     const [cardOpen, setCardOpen] = useState(false);
@@ -697,6 +723,8 @@ export default function ReservationShow({
                                     />
                                 )}
                             </div>
+                        ) : tab === 'emails' && guestEmails ? (
+                            <EmailsTab emails={guestEmails} />
                         ) : tab === 'activity' && activity ? (
                             <ActivityTab activity={activity} />
                         ) : unitsAll ? (
@@ -767,6 +795,7 @@ ReservationShow.layout = (props: {
     tab: Tab;
     hasFacilities?: boolean;
     hasTransport?: boolean;
+    hasGuestEmails?: boolean;
 }) => ({
     variant: 'fixed',
     breadcrumbs: withTabCrumb(
@@ -781,6 +810,7 @@ ReservationShow.layout = (props: {
             props.reservation.id,
             props.hasFacilities ?? false,
             props.hasTransport ?? false,
+            props.hasGuestEmails ?? false,
         ),
         props.tab,
     ),

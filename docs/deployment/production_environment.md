@@ -182,7 +182,7 @@ php artisan booking-engine:create-microsite-client --replace
 
 ## Traffic
 
-Cloudflare → Coolify proxy (Traefik) → `web`. `TRUSTED_PROXIES` (see `config/trustedproxy.php`) sets which hops Laravel trusts for the client IP. Production uses `*` because only Traefik can reach the app. `PRIVATE_SUBNETS,CLOUDFLARE` is the tighter option.
+Cloudflare → Coolify proxy (Traefik) → `web`. `TRUSTED_PROXIES` (see `config/trustedproxy.php`) sets which hops Laravel trusts for the client IP. Production uses `PRIVATE_SUBNETS,CLOUDFLARE`, the default in `compose.yaml`: Traefik and Cloudflare are trusted, so the app sees the guest IP and a guest cannot fake it. Do not set `*`. Since Laravel 13.45 it trusts only the calling server (Traefik), so every guest gets a Cloudflare IP.
 
 Coolify's Traefik does not trust forwarded headers by default, so it replaces `X-Forwarded-For` with the Cloudflare edge IP. In Coolify → Servers → Proxy → Configuration, add to the Traefik `command` list (comma-separated Cloudflare ranges from `config/trustedproxy.php`):
 
@@ -196,3 +196,4 @@ Coolify keeps these custom commands when it regenerates the proxy config.
 ## Open
 
 - `compose.yaml` passes `MAIL_MAILER`, `MAIL_FROM_*`, `MILLIONSEND_BASE_URL`, `MILLIONSEND_API_KEY` and `MILLIONSEND_WEBHOOK_SECRET`. Set them in Coolify. Without `MAIL_MAILER=millionsend` mail falls back to `log` (`config/mail.php`). See [Sending mail in production](../04-notifications/01-notification-types.md#sending-mail-in-production).
+- `compose.yaml` also passes the guest mail settings. Set `MILLIONSEND_GUESTS_API_KEY` (a full access key) and `MILLIONSEND_GUESTS_WEBHOOK_SECRET` in Coolify. `GUEST_MAIL_MAILER` defaults to `millionsend_guests` and `GUEST_MAIL_FROM_ADDRESS` to `bookings@guests.estatell.com`. Without the key, guest mail fails; it never falls back to the app team. See [Guest mailer](../38-guest-emails/08-deliverability.md#guest-mailer).

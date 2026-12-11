@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MailActorType;
+use App\Enums\MailBounceType;
 use App\Enums\MailStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\MailEventFactory;
@@ -29,13 +30,14 @@ use Spatie\LaravelCipherSweet\Contracts\CipherSweetEncrypted;
  * @property int $recipient_count
  * @property string $subject
  * @property MailStatus $status
+ * @property MailBounceType|null $bounce_type Only for a bounce. `Permanent` is a hard bounce.
  * @property string|null $provider_message_id
  * @property string|null $error
  * @property CarbonImmutable $sent_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'actor_type', 'actor_user_id', 'notification_type', 'recipient', 'recipient_count', 'subject', 'status', 'provider_message_id', 'error', 'sent_at'])]
+#[Fillable(['property_id', 'actor_type', 'actor_user_id', 'notification_type', 'recipient', 'recipient_count', 'subject', 'status', 'bounce_type', 'provider_message_id', 'error', 'sent_at'])]
 class MailEvent extends Model implements CipherSweetEncrypted
 {
     /** @use HasFactory<MailEventFactory> */
@@ -60,6 +62,7 @@ class MailEvent extends Model implements CipherSweetEncrypted
         return [
             'actor_type' => MailActorType::class,
             'status' => MailStatus::class,
+            'bounce_type' => MailBounceType::class,
             'sent_at' => 'immutable_datetime',
         ];
     }

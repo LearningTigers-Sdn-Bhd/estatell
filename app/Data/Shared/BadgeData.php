@@ -21,13 +21,16 @@ use App\Enums\ChargeStatus;
 use App\Enums\CommissionRateStatus;
 use App\Enums\CompanyStatus;
 use App\Enums\ContactEnquiryStatus;
+use App\Enums\ContentScoreBand;
 use App\Enums\EventStatus;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\FolioRowTag;
 use App\Enums\FolioStatus;
 use App\Enums\ForecastBasis;
 use App\Enums\GatewayRefundStatus;
+use App\Enums\GuestEmailSendStatus;
 use App\Enums\HousekeepingStatus;
+use App\Enums\MailGuardrailStatus;
 use App\Enums\MailStatus;
 use App\Enums\OtaCredentialStatus;
 use App\Enums\PartnerStatus;
@@ -60,6 +63,16 @@ class BadgeData extends Data
         public string $label,
         public Tone $tone,
     ) {}
+
+    public static function fromContentScoreBand(ContentScoreBand $band): self
+    {
+        return new self($band->value, $band->label(), $band->tone());
+    }
+
+    public static function fromMailGuardrailStatus(MailGuardrailStatus $status): self
+    {
+        return new self($status->value, $status->label(), $status->tone());
+    }
 
     public static function fromTransportMode(TransportMode $mode): self
     {
@@ -229,6 +242,11 @@ class BadgeData extends Data
     }
 
     public static function fromMailStatus(MailStatus $status): self
+    {
+        return new self($status->value, $status->label(), $status->tone());
+    }
+
+    public static function fromGuestEmailSendStatus(GuestEmailSendStatus $status): self
     {
         return new self($status->value, $status->label(), $status->tone());
     }

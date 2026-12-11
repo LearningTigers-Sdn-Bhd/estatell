@@ -1,7 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
 import { ChevronRight, Mail } from 'lucide-react';
 import { Fragment } from 'react';
-import { PageHeader } from '@/components/pms/page-header';
+import {
+    GuestEmailsShell,
+    guestEmailsBreadcrumbs,
+} from '@/components/pms/settings/guest-emails-tabs';
+import { GuestEmailReminderSwitch } from '@/components/pms/settings/guest-email-reminder-switch';
 import { Badge } from '@/components/ui/badge';
 import {
     Table,
@@ -11,7 +15,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { edit, index } from '@/routes/settings/emails';
+import { edit } from '@/routes/settings/emails';
 
 type GuestEmail = {
     value: string;
@@ -19,6 +23,8 @@ type GuestEmail = {
     module: string;
     sent_when: string;
     customised: boolean;
+    /** On or off for a reminder; null for an email that is not a reminder. */
+    reminder_enabled: boolean | null;
 };
 
 /** The emails in the order the server sends them, one group per module. */
@@ -32,26 +38,27 @@ function byModule(emails: GuestEmail[]): [string, GuestEmail[]][] {
 }
 
 /**
- * Settings › Emails: every email the property sends to guests, grouped by the module that sends it. Only emails of
- * features the property uses are listed. A row opens the email's editor.
+ * Settings › Emails › Emails: every email the property sends to guests, grouped by the module that sends it. Only emails of
+ * features the property uses are listed. A row opens the email's editor. A reminder row also has its on/off switch.
  */
-export default function GuestEmailsIndex({ emails }: { emails: GuestEmail[] }) {
+export default function GuestEmailsIndex({
+    emails,
+    health,
+}: {
+    emails: GuestEmail[];
+    health: App.Data.Notifications.SendingHealthData;
+}) {
     return (
         <>
             <Head title="Emails" />
 
-            <div className="flex flex-1 flex-col gap-6 p-4">
-                <PageHeader
-                    title="Emails"
-                    description="The wording of the emails your property sends to guests. Changes apply to the next email sent."
-                />
-
-                <div className="overflow-auto rounded-lg border">
+            <GuestEmailsShell activeTab="emails" health={health}>
+                <div className="overflow-auto rounded-xl border">
                     <Table>
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Email</TableHead>
-                                <TableHead className="w-40">Wording</TableHead>
+                                <TableHead className="w-48">Wording</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -96,6 +103,12 @@ export default function GuestEmailsIndex({ emails }: { emails: GuestEmail[] }) {
                                             </TableCell>
                                             <TableCell>
                                                 <span className="flex items-center justify-between gap-2">
+                                                    {email.reminder_enabled !==
+                                                        null && (
+                                                        <GuestEmailReminderSwitch
+                                                            email={email}
+                                                        />
+                                                    )}
                                                     {email.customised ? (
                                                         <Badge variant="secondary">
                                                             Edited
@@ -118,11 +131,12 @@ export default function GuestEmailsIndex({ emails }: { emails: GuestEmail[] }) {
                         </TableBody>
                     </Table>
                 </div>
-            </div>
+            </GuestEmailsShell>
         </>
     );
 }
 
-GuestEmailsIndex.layout = {
-    breadcrumbs: [{ title: 'Emails', href: index() }],
-};
+GuestEmailsIndex.layout = () => ({
+    variant: 'fixed',
+    breadcrumbs: guestEmailsBreadcrumbs('emails'),
+});

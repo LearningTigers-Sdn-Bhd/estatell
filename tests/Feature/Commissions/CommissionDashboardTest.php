@@ -158,8 +158,11 @@ test('the page runs the same number of queries for more bookings', function () {
     [, , $setup] = recordedBookings();
     $admin = dashboardAdmin();
 
-    DB::enableQueryLog();
+    // The first admin page reads the platform settings (mail pause banner) once, then from the cache.
     $this->actingAs($admin)->get(route('admin.commissions.index'))->assertOk();
+
+    DB::enableQueryLog();
+    $this->get(route('admin.commissions.index'))->assertOk();
     $few = count(DB::getQueryLog());
 
     $more = anotherCommissionBooking($setup);

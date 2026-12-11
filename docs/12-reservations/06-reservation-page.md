@@ -207,8 +207,11 @@ A fixed-height workspace (see [Detail workspace](../design-system/04-page-archet
 | Folio                      | Folio rail                    | Folio table and actions       | Summary card    |
 | Guests                     | Unit rail (Grouped, 2+ units) | Guest table                   | Summary card    |
 | Add-ons, Requests, History | – (two panels instead)        | Tab content, full panel width | Summary card    |
+| Emails (planned)           | – (two panels instead)        | Tab content, full panel width | Summary card    |
 
 The Units list is hidden for one unit, and the Folio rail for one folio, so those tabs also show two panels. On the Folio and Guests tabs an icon button hides the summary card, and the panel takes its width (see [Folio page](../13-folio/05-folio-page.md#layout) and [Guests tab](#guests-tab)). The Units, Add-ons, Requests and Activity logs tabs always show the summary. Below `lg` the panels stack in one scrolling column, with the summary card first, and the unit list becomes a select.
+
+Planned: an **Emails** tab after Requests, with every guest email sent for the booking. See [Sent emails](../38-guest-emails/04-sent-emails.md#emails-tab). A **Send email** button is on hold ([Send from a reservation](../38-guest-emails/03-send-from-reservation.md)).
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐

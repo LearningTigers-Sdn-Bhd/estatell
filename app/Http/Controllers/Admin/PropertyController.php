@@ -27,6 +27,8 @@ use App\Services\Channels\ChannelStructurePreview;
 use App\Services\Channels\ChannelSyncProgress;
 use App\Services\Commissions\PropertyCommissionPeriods;
 use App\Services\Guests\CountryOptions;
+use App\Services\Notifications\GuestEmailCounts;
+use App\Services\Notifications\SendingHealthSummaries;
 use App\Services\Onboarding\GoLiveRequests;
 use App\Services\Onboarding\OnboardingBoard;
 use App\Services\Platform\PartnerDirectory;
@@ -47,18 +49,20 @@ class PropertyController extends Controller
     /**
      * List every property with search, filters and sorting in the URL.
      */
-    public function index(Request $request, PropertyDirectory $propertyDirectory, PartnerDirectory $partnerDirectory, GoLiveRequests $goLiveRequests, OnboardingBoard $onboardingBoard): Response
+    public function index(Request $request, PropertyDirectory $propertyDirectory, PartnerDirectory $partnerDirectory, GoLiveRequests $goLiveRequests, OnboardingBoard $onboardingBoard, SendingHealthSummaries $sendingHealthSummaries): Response
     {
         $properties = $propertyDirectory->paginate($request);
         $waitingTab = $request->string('filter.status')->toString() === PropertyStatus::PendingApproval->value;
         $waiting = $waitingTab ? $goLiveRequests->waitingRows($properties->items()) : [];
         $onboardingTab = $request->string('filter.status')->toString() === PropertyStatus::Onboarding->value;
         $onboarding = $onboardingTab ? $onboardingBoard->rows($properties->items()) : [];
+        $emailHealth = $waitingTab || $onboardingTab ? [] : $sendingHealthSummaries->forProperties(collect($properties->items())->pluck('code', 'id')->all());
 
         return Inertia::render('admin/properties/index', [
             'properties' => AdminPropertyRowData::collect($properties, PaginatedDataCollection::class),
             'waiting' => $waiting,
             'onboarding' => $onboarding,
+            'emailHealth' => $emailHealth,
             'filters' => [
                 'search' => $request->string('filter.search')->toString(),
                 'status' => $request->string('filter.status')->toString(),
@@ -173,9 +177,19 @@ class PropertyController extends Controller
     }
 
     /**
+     * Property page, Emails tab: the guest emails sent each month. See docs/38-guest-emails/07-email-counts.md.
+     */
+    public function emails(Property $property, GuestEmailCounts $guestEmailCounts): Response
+    {
+        return $this->renderTab($property, 'emails', [
+            'emailCounts' => $guestEmailCounts->forProperty($property->loadMissing('settings')),
+        ]);
+    }
+
+    /**
      * Each tab has its own URL, so the open tab survives a refresh. Only the open tab's data is sent.
      *
-     * @param  'overview'|'staff'|'features'|'ota-lists'|'channels'|'commissions'|'chat-api'  $tab
+     * @param  'overview'|'staff'|'features'|'ota-lists'|'channels'|'commissions'|'chat-api'|'emails'  $tab
      * @param  array<string, mixed>  $tabProps
      */
     private function renderTab(Property $property, string $tab, array $tabProps = []): Response
