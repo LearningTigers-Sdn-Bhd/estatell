@@ -171,7 +171,7 @@ test('a swap is refused and writes nothing when a rule fails', function (string 
     ['mid-stay type change', AssignmentResult::REFUSAL_WHOLE_STAY_REQUIRED],
 ]);
 
-test('the preview lists the guests whose stays fit, the same dates first', function () {
+test('the preview lists every overlapping guest, the ones who can swap first and the others with the reason', function () {
     $setup = moveSetup();
     $longer = moveOtherUnit($setup, $setup['rooms']['102'], '+0 days', '+6 days');
     $same = moveOtherUnit($setup, $setup['rooms']['103']);
@@ -179,20 +179,32 @@ test('the preview lists the guests whose stays fit, the same dates first', funct
     $otherType = moveOtherUnit($setup, $deluxe);
     // 101 has a booking on night eight, so the guest of 201 (eight nights) cannot come to it.
     moveOtherUnit($setup, $setup['rooms']['101'], '+7 days', '+8 days');
-    moveOtherUnit($setup, $setup['rooms']['201'], '+0 days', '+8 days');
+    $clash = moveOtherUnit($setup, $setup['rooms']['201'], '+0 days', '+8 days');
 
     $preview = $this->actingAs($setup['user'])->postJson(swapUrl($setup, 'swap-preview'))->assertOk()->json();
 
     expect($preview['current'])->toBe('101')
         ->and($preview['error'])->toBeNull()
-        ->and(array_column($preview['options'], 'room'))->toBe(['103', '100', '102'])
-        ->and(array_column($preview['options'], 'sameDates'))->toBe([true, true, false])
-        ->and(array_column($preview['options'], 'id'))->toBe([$same->id, $otherType->id, $longer->id]);
+        ->and(array_column($preview['options'], 'room'))->toBe(['103', '100', '102', '201'])
+        ->and(array_column($preview['options'], 'sameDates'))->toBe([true, true, false, false])
+        ->and(array_column($preview['options'], 'id'))->toBe([$same->id, $otherType->id, $longer->id, $clash->id])
+        ->and(array_column($preview['options'], 'reason'))->toBe([null, null, null, '101 is taken on 17 Oct 2026, so these stays cannot swap.']);
 
     RoomBlock::factory()->create(['property_id' => $setup['property']->id, 'room_id' => $setup['rooms']['101']->id, 'starts_on' => today()->addDays(4), 'ends_on' => today()->addDays(4)]);
 
     expect($this->postJson(swapUrl($setup, 'swap-preview'), ['other_unit_id' => $longer->id])->json('pickError'))
         ->toBe('101 is taken on 14 Oct 2026, so these stays cannot swap.');
+});
+
+test('the preview greys out a guest whose room type the rate plan does not sell', function () {
+    $setup = moveSetup(linkDeluxe: false);
+    $deluxe = moveOtherUnit($setup, $setup['rooms']['201']);
+
+    $options = $this->actingAs($setup['user'])->postJson(swapUrl($setup, 'swap-preview'))->assertOk()->json('options');
+
+    expect($options)->toHaveCount(1)
+        ->and($options[0]['id'])->toBe($deluxe->id)
+        ->and($options[0]['reason'])->toBe('The room types differ, and one of them is not sold on the other guest\'s rate plan.');
 });
 
 test('the preview reads the same number of queries however many guests it lists', function () {

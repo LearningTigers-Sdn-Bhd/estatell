@@ -34,7 +34,7 @@ class UnitSwapPreview
             current: $this->rule->label($place),
             sellsBeds: $sellsBeds,
             options: array_values($this->rule->candidates($unit)
-                ->map(fn (array $one): UnitSwapOptionData => UnitSwapOptionData::fromModel($one['unit'], $one['label'], $one['sameDates']))
+                ->map(fn (array $one): UnitSwapOptionData => UnitSwapOptionData::fromModel($one['unit'], $one['label'], $one['sameDates'], $one['refusal'] === null ? null : $this->message($one['refusal'])))
                 ->all()),
             pickError: $refusal === null ? null : $this->message($refusal),
         );

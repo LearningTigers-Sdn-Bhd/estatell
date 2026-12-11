@@ -41,7 +41,7 @@ Two guests swap rooms or beds in one step, so it works in a full hotel and while
 - A bed of a whole dorm booking (`swap_whole_dorm`) and a day use unit cannot swap.
 - A reason is required. Each booking logs `reservation.room_swapped`, and door PINs and webhooks follow as for a move.
 
-**Swap room** is in the unit **⋯** menu, next to Move room, with the same permission. The form lists the guests whose dates fit (`reservations.units.swap-preview`), the same dates first, and says why when the picked one cannot swap.
+**Swap room** is in the unit **⋯** menu, next to Move room, with the same permission. The form lists every guest of the same sell unit whose stay shares a night with this one (`reservations.units.swap-preview`). It is a search box: type a guest name or a room. Guests who can swap come first, the same dates first among them. The others are greyed out, cannot be picked, and show the reason under the name: no single room, a room type that does not fit, or the room and night that clash (changed 2026-12-12 07:41 GMT+8). A room block or day use shows when the guest is picked.
 
 ## UI
 

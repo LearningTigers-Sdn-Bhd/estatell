@@ -1,6 +1,5 @@
 import { useForm } from '@inertiajs/react';
 import { formatDate, DateText } from '@/components/pms/date-text';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { useUnitPreview } from '@/components/pms/reservations/use-unit-preview';
 import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
@@ -11,10 +10,103 @@ import {
     FieldError,
     FieldLabel,
 } from '@/components/ui/field';
+import {
+    Combobox,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxList,
+} from '@/components/ui/combobox';
 import { Textarea } from '@/components/ui/textarea';
 import { swap, swapPreview } from '@/routes/reservations/units';
 
 type Preview = App.Data.Reservations.UnitSwapPreviewData;
+type Option = App.Data.Reservations.UnitSwapOptionData;
+
+/**
+ * A searchable list of the guests whose stays overlap: type a name or a room. A guest who cannot swap is greyed out
+ * with the reason, and cannot be picked.
+ */
+function SwapGuestPicker({
+    options,
+    value,
+    onValueChange,
+    invalid,
+}: {
+    options: Option[];
+    value: string;
+    onValueChange: (value: string) => void;
+    invalid: boolean;
+}) {
+    const selected =
+        options.find((option) => String(option.id) === value) ?? null;
+    const available = options.filter((option) => option.reason === null);
+
+    return (
+        <Combobox
+            items={options}
+            value={selected}
+            onValueChange={(next) =>
+                onValueChange(next ? String((next as Option).id) : '')
+            }
+            itemToStringLabel={(item: Option) => `${item.room} · ${item.guest}`}
+            itemToStringValue={(item: Option) => String(item.id)}
+            isItemEqualToValue={(item: Option, other: Option) =>
+                item.id === other.id
+            }
+            autoHighlight
+        >
+            <ComboboxInput
+                id="swap-other_unit_id"
+                placeholder={
+                    available.length === 0
+                        ? 'No guest can swap. Search to see why.'
+                        : 'Search by guest or room'
+                }
+                showClear
+                aria-invalid={invalid}
+                className="w-full"
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                    }
+                }}
+            />
+            <ComboboxContent>
+                <ComboboxEmpty>No guest or room matches.</ComboboxEmpty>
+                <ComboboxList>
+                    {(item: Option) => (
+                        <ComboboxItem
+                            key={item.id}
+                            value={item}
+                            disabled={item.reason !== null}
+                        >
+                            <span className="flex min-w-0 flex-col">
+                                <span className="truncate">
+                                    {item.room} · {item.guest}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                    {item.roomType} · {formatDate(item.arrival)}{' '}
+                                    → {formatDate(item.departure)} ·{' '}
+                                    {item.status}
+                                    {item.reason === null && item.sameDates
+                                        ? ' · Same dates'
+                                        : ''}
+                                </span>
+                                {item.reason !== null && (
+                                    <span className="text-xs">
+                                        {item.reason}
+                                    </span>
+                                )}
+                            </span>
+                        </ComboboxItem>
+                    )}
+                </ComboboxList>
+            </ComboboxContent>
+        </Combobox>
+    );
+}
 
 type Props = {
     open: boolean;
@@ -38,6 +130,7 @@ function SwapRoomForm({ open, onOpenChange, reservationId, unit }: Props) {
     );
     const pickError =
         (isCurrent ? preview?.pickError : null) ?? errors.other_unit_id;
+    const pickedRefused = picked !== undefined && picked.reason !== null;
 
     const submit = () => {
         form.post(swap.url(key), {
@@ -70,6 +163,7 @@ function SwapRoomForm({ open, onOpenChange, reservationId, unit }: Props) {
                 preview === null ||
                 preview.error !== null ||
                 preview.pickError !== null ||
+                pickedRefused ||
                 data.other_unit_id === '' ||
                 data.reason.trim() === ''
             }
@@ -82,27 +176,13 @@ function SwapRoomForm({ open, onOpenChange, reservationId, unit }: Props) {
                     <FieldLabel htmlFor="swap-other_unit_id">
                         Swap with
                     </FieldLabel>
-                    <EnumSelect
-                        id="swap-other_unit_id"
-                        options={preview.options.map((option) => ({
-                            value: String(option.id),
-                            label: `${option.room} · ${option.guest}`,
-                            description: `${option.roomType} · ${formatDate(option.arrival)} → ${formatDate(option.departure)} · ${option.status}`,
-                            group: option.sameDates
-                                ? 'Same dates'
-                                : 'Other dates that fit',
-                        }))}
+                    <SwapGuestPicker
+                        options={preview.options}
                         value={data.other_unit_id}
                         onValueChange={(value) =>
                             form.setData('other_unit_id', value)
                         }
-                        placeholder={
-                            preview.options.length === 0
-                                ? 'No guest to swap with'
-                                : 'Choose a guest'
-                        }
-                        disabled={preview.options.length === 0}
-                        aria-invalid={!!pickError}
+                        invalid={!!pickError}
                     />
                     {picked !== undefined && !pickError ? (
                         <FieldDescription>
@@ -113,8 +193,8 @@ function SwapRoomForm({ open, onOpenChange, reservationId, unit }: Props) {
                         </FieldDescription>
                     ) : (
                         <FieldDescription>
-                            Only guests whose dates do not clash with another
-                            booking are listed.
+                            Guests who stay on the same nights. A guest greyed
+                            out cannot swap; the reason is below the name.
                         </FieldDescription>
                     )}
                     <FieldError>{pickError}</FieldError>

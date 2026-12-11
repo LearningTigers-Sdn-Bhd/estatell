@@ -7291,6 +7291,7 @@ status: string,
 arrival: string,
 departure: string,
 sameDates: boolean,
+reason: string | null,
 };
 export type UnitSwapPreviewData = {
 current: string | null,

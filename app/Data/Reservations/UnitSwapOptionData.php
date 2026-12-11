@@ -6,7 +6,7 @@ use App\Models\ReservationUnit;
 use Spatie\LaravelData\Data;
 
 /**
- * One guest the Swap room form can pick. Expects `reservation.booker`, `guests.guest` (the primary guest) and `roomType`.
+ * One guest the Swap room form lists. `reason` says why this guest cannot swap; such a guest shows greyed out. Expects `reservation.booker`, `guests.guest` (the primary guest) and `roomType`.
  */
 class UnitSwapOptionData extends Data
 {
@@ -19,9 +19,10 @@ class UnitSwapOptionData extends Data
         public string $arrival,
         public string $departure,
         public bool $sameDates,
+        public ?string $reason,
     ) {}
 
-    public static function fromModel(ReservationUnit $unit, string $room, bool $sameDates): self
+    public static function fromModel(ReservationUnit $unit, string $room, bool $sameDates, ?string $reason): self
     {
         return new self(
             id: $unit->id,
@@ -32,6 +33,7 @@ class UnitSwapOptionData extends Data
             arrival: $unit->arrival_date->toDateString(),
             departure: $unit->departure_date->toDateString(),
             sameDates: $sameDates,
+            reason: $reason,
         );
     }
 }

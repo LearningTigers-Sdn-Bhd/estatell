@@ -81,11 +81,13 @@ class UnitSwapRule
     }
 
     /**
-     * The units `$unit` may swap with: open overnight stays that share a night with the rest of its stay, have one room
-     * or bed, and whose nights and its own have no other booking in the way. Room blocks and day use are left to
-     * `plan()`, which runs when one is picked. The same dates come first, then the same room type, then the room order.
+     * The units `$unit` might swap with: open overnight stays of the same sell unit that share a night with the rest of
+     * its stay, each with the reason it cannot swap (`refusal`) or null: it has no single room or bed, its room type does
+     * not fit, or another booking is in the way (the first such night). Room blocks and day use are left to `plan()`,
+     * which runs when one is picked. The ones that can swap come first, then the same dates, the same room type and the
+     * room order.
      *
-     * @return Collection<int, array{unit: ReservationUnit, label: string, sameDates: bool}>
+     * @return Collection<int, array{unit: ReservationUnit, label: string, sameDates: bool, refusal: AssignmentResult|null}>
      */
     public function candidates(ReservationUnit $unit): Collection
     {
@@ -125,40 +127,69 @@ class UnitSwapRule
             ->get(['unit_nights.reservation_unit_id', 'unit_nights.'.$column, 'unit_nights.date'])
             ->groupBy($column)
             ->map(fn ($nights) => $nights->mapWithKeys(fn (UnitNight $night): array => [$night->date->toDateString() => $night->reservation_unit_id]));
-        $isBlocked = fn (int $placeId, array $dates, array $unitIds): bool => array_any(
+        $firstClash = fn (int $placeId, array $dates, array $unitIds): ?string => array_find(
             $dates,
             fn (string $date): bool => isset($taken[$placeId][$date]) && ! in_array($taken[$placeId][$date], $unitIds, true),
         );
 
         return $others
             ->map(fn (ReservationUnit $other): array => ['unit' => $other, 'place' => $this->onlyPlace($other->nights)])
-            ->filter(function (array $item) use ($unit, $place, $from, $ownTypes, $ownNights, $isBlocked, $businessDate): bool {
+            ->reject(fn (array $item): bool => $item['place']?->is($place) ?? false)
+            ->map(function (array $item) use ($unit, $place, $from, $ownTypes, $ownNights, $firstClash, $businessDate): array {
                 $other = $item['unit'];
 
-                if ($item['place'] === null || $item['place']->is($place)) {
-                    return false;
-                }
-
-                $otherFrom = $this->firstNight($other, $businessDate);
-                $sameType = $other->room_type_id === $unit->room_type_id
-                    || ($from->equalTo($unit->arrival_date->startOfDay())
-                        && $otherFrom->equalTo($other->arrival_date->startOfDay())
-                        && $ownTypes->contains($other->room_type_id)
-                        && $other->ratePlan->roomTypes->contains('id', $unit->room_type_id));
-
-                return $sameType
-                    && ! $isBlocked($item['place']->id, $ownNights, [$unit->id, $other->id])
-                    && ! $isBlocked($place->id, $this->dates($other, $otherFrom), [$unit->id, $other->id]);
+                return [
+                    'unit' => $other,
+                    'label' => match (true) {
+                        $item['place'] !== null => $this->label($item['place']),
+                        $other->nights->contains(fn (UnitNight $night): bool => $night->room_id !== null || $night->bed_id !== null) => __('Several rooms'),
+                        default => __('No room yet'),
+                    },
+                    'sameDates' => $other->arrival_date->equalTo($unit->arrival_date) && $other->departure_date->equalTo($unit->departure_date),
+                    'refusal' => $this->candidateRefusal($unit, $other, $place, $item['place'], $from, $this->firstNight($other, $businessDate), $ownTypes, $ownNights, $firstClash),
+                ];
             })
-            ->map(fn (array $item): array => [
-                'unit' => $item['unit'],
-                'label' => $this->label($item['place']),
-                'sameDates' => $item['unit']->arrival_date->equalTo($unit->arrival_date) && $item['unit']->departure_date->equalTo($unit->departure_date),
-            ])
-            ->sort(fn (array $a, array $b): int => $b['sameDates'] <=> $a['sameDates']
+            ->sort(fn (array $a, array $b): int => ($a['refusal'] === null ? 0 : 1) <=> ($b['refusal'] === null ? 0 : 1)
+                ?: $b['sameDates'] <=> $a['sameDates']
                 ?: ($b['unit']->room_type_id === $unit->room_type_id) <=> ($a['unit']->room_type_id === $unit->room_type_id)
                 ?: strnatcmp($a['label'], $b['label']))
             ->values();
+    }
+
+    /**
+     * Why `$other` cannot swap with `$unit`, or null when it can as far as bookings go.
+     *
+     * @param  Collection<int, int>  $ownTypes  The room types `$unit`'s rate plan sells.
+     * @param  list<string>  $ownNights
+     * @param  callable(int, list<string>, list<int>): ?string  $firstClash
+     */
+    private function candidateRefusal(ReservationUnit $unit, ReservationUnit $other, Room|Bed $place, Room|Bed|null $otherPlace, CarbonImmutable $from, CarbonImmutable $otherFrom, Collection $ownTypes, array $ownNights, callable $firstClash): ?AssignmentResult
+    {
+        if ($otherPlace === null) {
+            return AssignmentResult::refused(AssignmentResult::REFUSAL_SWAP_NO_ROOM);
+        }
+
+        if ($other->room_type_id !== $unit->room_type_id) {
+            if (! $from->equalTo($unit->arrival_date->startOfDay()) || ! $otherFrom->equalTo($other->arrival_date->startOfDay())) {
+                return AssignmentResult::refused(AssignmentResult::REFUSAL_WHOLE_STAY_REQUIRED);
+            }
+
+            if (! $ownTypes->contains($other->room_type_id) || ! $other->ratePlan->roomTypes->contains('id', $unit->room_type_id)) {
+                return AssignmentResult::refused(AssignmentResult::REFUSAL_ROOM_TYPE_NOT_ALLOWED);
+            }
+        }
+
+        $unitIds = [$unit->id, $other->id];
+
+        if (($date = $firstClash($otherPlace->id, $ownNights, $unitIds)) !== null) {
+            return AssignmentResult::refused(AssignmentResult::REFUSAL_SWAP_ROOM_TAKEN, CarbonImmutable::parse($date), $this->label($otherPlace));
+        }
+
+        if (($date = $firstClash($place->id, $this->dates($other, $otherFrom), $unitIds)) !== null) {
+            return AssignmentResult::refused(AssignmentResult::REFUSAL_SWAP_ROOM_TAKEN, CarbonImmutable::parse($date), $this->label($place));
+        }
+
+        return null;
     }
 
     /**
