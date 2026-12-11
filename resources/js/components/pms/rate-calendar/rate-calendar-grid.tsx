@@ -28,11 +28,20 @@ import {
 import type { CalendarFilters, CalendarRow } from './calendar-model';
 
 type Cell = App.Data.Rates.RateCalendarCellData;
+/**
+ * The heights of the grid's rows. Under `lg` they are shorter, so more rates fit: a price still has room for its
+ * restrictions under it, and the occupancy bars and counts hide.
+ */
+const HEIGHTS = {
+    desktop: { rowHeight: 48, groupHeight: 56, footerHeight: 64 },
+    narrow: { rowHeight: 40, groupHeight: 40, footerHeight: 28 },
+} as const;
+
 type Availability = App.Data.Rates.RateCalendarAvailabilityData;
 
 /** A small bar with a track that shows on the grid's muted backgrounds, where the default muted track vanishes. */
 const BAR_CLASS =
-    'w-10 gap-0 [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-foreground/15';
+    'w-10 gap-0 max-lg:hidden [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-foreground/15';
 
 const FLAG_LABELS = {
     'stop-sell': 'Stop sell',
@@ -84,7 +93,7 @@ export function RateCell({
         <div
             title={cellTitle(cell, derived, stayNights)}
             className={cn(
-                'relative flex h-full flex-col items-center justify-center gap-0.5 overflow-hidden text-xs whitespace-nowrap tabular-nums',
+                'relative flex h-full flex-col items-center justify-center overflow-hidden text-xs whitespace-nowrap tabular-nums lg:gap-0.5',
                 cell.stopSell && 'bg-destructive/10',
                 staged && 'bg-info/10 ring-1 ring-info ring-inset',
             )}
@@ -161,7 +170,7 @@ function AvailabilityCell({ night }: { night: Availability | undefined }) {
     return (
         <div
             title={`${night.open} open, ${night.sold} sold, ${night.units} units`}
-            className="flex h-full flex-col items-center justify-center gap-0.5 text-xs tabular-nums"
+            className="flex h-full flex-col items-center justify-center text-xs tabular-nums lg:gap-0.5"
         >
             <Progress
                 value={night.units === 0 ? 0 : (night.sold / night.units) * 100}
@@ -270,7 +279,7 @@ export function RateCalendarGrid({
                 columnWidth={screen === 'desktop' ? 88 : 72}
                 pinKey="rate-calendar"
                 fill
-                groupHeight={56}
+                {...HEIGHTS[screen === 'desktop' ? 'desktop' : 'narrow']}
                 rows={rows}
                 columns={columns}
                 renderLabel={(row) =>
@@ -340,7 +349,7 @@ export function RateCalendarGrid({
                 }
                 renderFooterLabel={() => (
                     <span className="text-xs font-semibold tracking-wide text-grid-header-foreground uppercase">
-                        Occupancy rate
+                        Occupancy<span className="max-md:hidden"> rate</span>
                     </span>
                 )}
                 renderFooterCell={(column) => {
@@ -349,7 +358,7 @@ export function RateCalendarGrid({
                     return (
                         <div
                             title={`${day.sold} of ${day.units} sellable units sold`}
-                            className="flex h-full flex-col items-center justify-center gap-0.5 pb-2 text-xs tabular-nums"
+                            className="flex h-full flex-col items-center justify-center gap-0.5 text-xs tabular-nums lg:pb-2"
                         >
                             <Progress
                                 value={day.percent}
@@ -359,13 +368,12 @@ export function RateCalendarGrid({
                             <span className="text-sm font-semibold">
                                 {day.percent}%
                             </span>
-                            <span className="text-grid-muted-foreground">
+                            <span className="text-grid-muted-foreground max-lg:hidden">
                                 {day.sold}/{day.units}
                             </span>
                         </div>
                     );
                 }}
-                footerHeight={64}
                 renderCell={(row, column) => {
                     if (row.kind !== 'row') {
                         return null;
