@@ -1270,7 +1270,8 @@ export function StayViewTimeline({
                 renderCorner={
                     (showsPrices || ratesHint) &&
                     onRateChoiceChange &&
-                    choice.ratePlanId !== null
+                    choice.ratePlanId !== null &&
+                    screen !== 'phone'
                         ? () => (
                               <RatePlanMenu
                                   plans={planChoices(rates)}
