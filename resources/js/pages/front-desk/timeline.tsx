@@ -14,6 +14,7 @@ import { BlockRoomDialog } from '@/components/pms/stay-view/cell-actions';
 import type { BlockCell } from '@/components/pms/stay-view/cell-actions';
 import { NO_FOLDS } from '@/components/pms/stay-view/fold-rows';
 import { FullScreenButton } from '@/components/pms/stay-view/full-screen-button';
+import { HidingToolbar } from '@/components/pms/stay-view/hiding-toolbar';
 import { StayPeekSheet } from '@/components/pms/stay-view/stay-peek-sheet';
 import {
     StayViewFilterRow,
@@ -203,167 +204,194 @@ export default function Timeline({
     }, [href]);
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 pt-4">
+        <div className="flex min-h-0 flex-1 flex-col">
             <Head title="Timeline View" />
             {rooms.length === 0 ? (
-                <EmptyState
-                    icon={ChartGantt}
-                    title="No rooms yet"
-                    description="Add a room type and its rooms in settings, then the stays show here."
-                />
+                <div className="pt-4">
+                    <EmptyState
+                        icon={ChartGantt}
+                        title="No rooms yet"
+                        description="Add a room type and its rooms in settings, then the stays show here."
+                    />
+                </div>
             ) : (
                 <>
-                    <Collapsible
-                        className="px-4"
-                        open={preferences.filtersOpen}
-                        onOpenChange={(filtersOpen) =>
-                            updatePreferences({ filtersOpen })
+                    <HidingToolbar
+                        toolbar={
+                            <Collapsible
+                                className="px-4"
+                                open={preferences.filtersOpen}
+                                onOpenChange={(filtersOpen) =>
+                                    updatePreferences({ filtersOpen })
+                                }
+                            >
+                                <StayViewToolbar
+                                    window={range}
+                                    today={stayWindow.today}
+                                    filters={filters}
+                                    onFiltersChange={setFilters}
+                                    groupingOptions={groupingOptions}
+                                    hrefFor={hrefFor}
+                                    onScrollToToday={() =>
+                                        gridRef.current?.scrollToDate(
+                                            stayWindow.today,
+                                        )
+                                    }
+                                    filtersButton={
+                                        <StayViewFiltersToggle
+                                            filters={filters}
+                                            open={preferences.filtersOpen}
+                                        />
+                                    }
+                                    viewMenus={
+                                        <>
+                                            <GroupByMenu
+                                                filters={filters}
+                                                onFiltersChange={setFilters}
+                                                groupingOptions={
+                                                    groupingOptions
+                                                }
+                                            />
+                                            <CellValueMenu
+                                                cellValue={
+                                                    preferences.cellValue
+                                                }
+                                                onCellValueChange={(
+                                                    cellValue,
+                                                ) =>
+                                                    updatePreferences({
+                                                        cellValue,
+                                                        folds: NO_FOLDS,
+                                                    })
+                                                }
+                                            />
+                                        </>
+                                    }
+                                    fullScreenButton={
+                                        <FullScreenButton
+                                            fullScreen={fullScreen}
+                                            onChange={setFullScreen}
+                                        />
+                                    }
+                                    settingsButton={
+                                        <StayViewSettings
+                                            layout={preferences.layout}
+                                            onLayoutChange={(layout) =>
+                                                updatePreferences({ layout })
+                                            }
+                                            occupancyRows={
+                                                timelineSettings.occupancyRows
+                                            }
+                                            occupancyRowsOptions={
+                                                sellsBothKinds(rooms)
+                                                    ? occupancyRowsOptions
+                                                    : undefined
+                                            }
+                                            onOccupancyRowsChange={
+                                                canManageTimelineSettings
+                                                    ? (occupancy_rows) =>
+                                                          saveShared({
+                                                              occupancy_rows,
+                                                          })
+                                                    : undefined
+                                            }
+                                            occupancyPosition={
+                                                timelineSettings.occupancyPosition
+                                            }
+                                            occupancyPositionOptions={
+                                                occupancyPositionOptions
+                                            }
+                                            onOccupancyPositionChange={
+                                                canManageTimelineSettings
+                                                    ? (occupancy_position) =>
+                                                          saveShared({
+                                                              occupancy_position,
+                                                          })
+                                                    : undefined
+                                            }
+                                            defaultRatePlanId={
+                                                timelineSettings.defaultRatePlanId ===
+                                                null
+                                                    ? ''
+                                                    : String(
+                                                          timelineSettings.defaultRatePlanId,
+                                                      )
+                                            }
+                                            onDefaultRatePlanChange={
+                                                canManageTimelineSettings
+                                                    ? (
+                                                          default_rate_plan_id,
+                                                      ) => {
+                                                          setVisitPlanIds(null);
+                                                          saveShared({
+                                                              default_rate_plan_id,
+                                                          });
+                                                      }
+                                                    : undefined
+                                            }
+                                            showRoomStatus={
+                                                preferences.showRoomStatus
+                                            }
+                                            onShowRoomStatusChange={(
+                                                showRoomStatus,
+                                            ) =>
+                                                updatePreferences({
+                                                    showRoomStatus,
+                                                })
+                                            }
+                                            onFoldAll={(all) =>
+                                                updatePreferences({
+                                                    folds: { all, flipped: [] },
+                                                })
+                                            }
+                                            showRates={preferences.showRates}
+                                            onShowRatesChange={(showRates) =>
+                                                updatePreferences({ showRates })
+                                            }
+                                            planOptions={planChoices(rates).map(
+                                                (plan) => ({
+                                                    value: String(plan.id),
+                                                    label: plan.name,
+                                                }),
+                                            )}
+                                            ratePlanIds={ratePlanIds.map(
+                                                String,
+                                            )}
+                                            onRatePlanIdsChange={(ids) =>
+                                                setVisitPlanIds(ids.map(Number))
+                                            }
+                                            editRates={preferences.editRates}
+                                            onEditRatesChange={
+                                                canEditRates
+                                                    ? (editRates) =>
+                                                          updatePreferences({
+                                                              editRates,
+                                                          })
+                                                    : undefined
+                                            }
+                                            showFacilities={
+                                                preferences.showFacilities
+                                            }
+                                            onShowFacilitiesChange={
+                                                facilities === null
+                                                    ? undefined
+                                                    : (showFacilities) =>
+                                                          updatePreferences({
+                                                              showFacilities,
+                                                          })
+                                            }
+                                        />
+                                    }
+                                />
+                                <StayViewFilterRow
+                                    rooms={rooms}
+                                    filters={filters}
+                                    onFiltersChange={setFilters}
+                                    statusOptions={statusOptions}
+                                />
+                            </Collapsible>
                         }
                     >
-                        <StayViewToolbar
-                            window={range}
-                            today={stayWindow.today}
-                            filters={filters}
-                            onFiltersChange={setFilters}
-                            groupingOptions={groupingOptions}
-                            hrefFor={hrefFor}
-                            onScrollToToday={() =>
-                                gridRef.current?.scrollToDate(stayWindow.today)
-                            }
-                            filtersButton={
-                                <StayViewFiltersToggle
-                                    filters={filters}
-                                    open={preferences.filtersOpen}
-                                />
-                            }
-                            viewMenus={
-                                <>
-                                    <GroupByMenu
-                                        filters={filters}
-                                        onFiltersChange={setFilters}
-                                        groupingOptions={groupingOptions}
-                                    />
-                                    <CellValueMenu
-                                        cellValue={preferences.cellValue}
-                                        onCellValueChange={(cellValue) =>
-                                            updatePreferences({
-                                                cellValue,
-                                                folds: NO_FOLDS,
-                                            })
-                                        }
-                                    />
-                                </>
-                            }
-                            fullScreenButton={
-                                <FullScreenButton
-                                    fullScreen={fullScreen}
-                                    onChange={setFullScreen}
-                                />
-                            }
-                            settingsButton={
-                                <StayViewSettings
-                                    layout={preferences.layout}
-                                    onLayoutChange={(layout) =>
-                                        updatePreferences({ layout })
-                                    }
-                                    occupancyRows={
-                                        timelineSettings.occupancyRows
-                                    }
-                                    occupancyRowsOptions={
-                                        sellsBothKinds(rooms)
-                                            ? occupancyRowsOptions
-                                            : undefined
-                                    }
-                                    onOccupancyRowsChange={
-                                        canManageTimelineSettings
-                                            ? (occupancy_rows) =>
-                                                  saveShared({ occupancy_rows })
-                                            : undefined
-                                    }
-                                    occupancyPosition={
-                                        timelineSettings.occupancyPosition
-                                    }
-                                    occupancyPositionOptions={
-                                        occupancyPositionOptions
-                                    }
-                                    onOccupancyPositionChange={
-                                        canManageTimelineSettings
-                                            ? (occupancy_position) =>
-                                                  saveShared({
-                                                      occupancy_position,
-                                                  })
-                                            : undefined
-                                    }
-                                    defaultRatePlanId={
-                                        timelineSettings.defaultRatePlanId ===
-                                        null
-                                            ? ''
-                                            : String(
-                                                  timelineSettings.defaultRatePlanId,
-                                              )
-                                    }
-                                    onDefaultRatePlanChange={
-                                        canManageTimelineSettings
-                                            ? (default_rate_plan_id) => {
-                                                  setVisitPlanIds(null);
-                                                  saveShared({
-                                                      default_rate_plan_id,
-                                                  });
-                                              }
-                                            : undefined
-                                    }
-                                    showRoomStatus={preferences.showRoomStatus}
-                                    onShowRoomStatusChange={(showRoomStatus) =>
-                                        updatePreferences({ showRoomStatus })
-                                    }
-                                    onFoldAll={(all) =>
-                                        updatePreferences({
-                                            folds: { all, flipped: [] },
-                                        })
-                                    }
-                                    showRates={preferences.showRates}
-                                    onShowRatesChange={(showRates) =>
-                                        updatePreferences({ showRates })
-                                    }
-                                    planOptions={planChoices(rates).map(
-                                        (plan) => ({
-                                            value: String(plan.id),
-                                            label: plan.name,
-                                        }),
-                                    )}
-                                    ratePlanIds={ratePlanIds.map(String)}
-                                    onRatePlanIdsChange={(ids) =>
-                                        setVisitPlanIds(ids.map(Number))
-                                    }
-                                    editRates={preferences.editRates}
-                                    onEditRatesChange={
-                                        canEditRates
-                                            ? (editRates) =>
-                                                  updatePreferences({
-                                                      editRates,
-                                                  })
-                                            : undefined
-                                    }
-                                    showFacilities={preferences.showFacilities}
-                                    onShowFacilitiesChange={
-                                        facilities === null
-                                            ? undefined
-                                            : (showFacilities) =>
-                                                  updatePreferences({
-                                                      showFacilities,
-                                                  })
-                                    }
-                                />
-                            }
-                        />
-                        <StayViewFilterRow
-                            rooms={rooms}
-                            filters={filters}
-                            onFiltersChange={setFilters}
-                            statusOptions={statusOptions}
-                        />
-                    </Collapsible>
-                    <div className="relative flex min-h-0 flex-1 flex-col">
                         <StayViewTimeline
                             gridRef={gridRef}
                             pinKey="timeline"
@@ -429,7 +457,7 @@ export default function Timeline({
                                 setVisitPlanIds(choice.ratePlanIds)
                             }
                         />
-                    </div>
+                    </HidingToolbar>
                     <StayPeekSheet
                         stay={
                             stays.find((stay) => stay.unitId === peekUnitId) ??
