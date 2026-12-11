@@ -16,49 +16,49 @@ Define every notification once, with its channels, defaults and recipients.
 
 `NotificationChannel`: Mail, Database.
 
-| Type                        | Mail | In-app        | Opt-out    | Recipients                               |
-| --------------------------- | ---- | ------------- | ---------- | ---------------------------------------- |
-| NightAuditCompleted         | On   | On            | Both       | `night-audit.receive-report`             |
-| NightAuditExceptions        | On   | On            | Both       | `night-audit.receive-report`             |
-| NightAuditFailed            | On   | On, mandatory | Mail only  | `night-audit.run`                        |
-| RegistrationCardLink        | On   | No            | No (guest) | The guest                                |
-| OnboardingReminder          | On   | On            | Both       | Owner                                    |
-| DormStrategyChanged         | On   | On            | Both       | Owner                                    |
-| SupportAccessUsed           | No   | On, mandatory | No         | Owner                                    |
-| PortalBookingCreated        | On   | On            | Both       | Reservation staff (module 12 permission) |
-| PortalBookingCancelled      | On   | On            | Both       | Reservation staff (module 12 permission) |
-| PortalCancellationRequested | On   | On, mandatory | Mail only  | Reservation staff (module 12 permission) |
-| PaymentSlipReceived         | On   | On            | Both       | Staff with `city-ledger.payment`         |
-| CompanyLinkInvitation       | On   | On, mandatory | Mail only  | The invited company user                 |
-| GoLiveRequested             | On   | On            | Both       | Platform admins, and the partner         |
-| OnlinePaymentNeedsAttention | On   | On            | Both       | Platform admins                          |
-| GoLiveApproved              | On   | On, mandatory | Mail only  | Owner                                    |
-| GoLiveRejected              | On   | On, mandatory | Mail only  | Owner                                    |
-| ChannelBookingReceived      | On   | On            | Both       | Reservation staff (module 12 permission) |
-| ChannelBookingCancelled     | On   | On            | Both       | Reservation staff (module 12 permission) |
-| ChannelRemovalBlocked       | On   | On, mandatory | Mail only  | The staff member who archived            |
-| ChannelHelpRequested        | On   | On, mandatory | Mail only  | Owner                                    |
-| NearbyPlaceRemoved          | No   | On, mandatory | No         | Owner                                    |
-| OnlineBookingReceived       | On   | On            | Both       | Reservation staff (module 12 permission) |
-| OnlineRefundNeedsAttention  | On   | On            | Both       | Staff with `payment.refund`              |
-| OnlineBookingCancelled      | On   | On            | Both       | Reservation staff (module 12 permission) |
-| AiThreadEscalated           | On   | On            | Both       | Staff with `front-desk.view`             |
-| AiCapNearlyReached          | On   | On            | Both       | Staff with `settings.manage`             |
-| EmailHealthWarning          | On   | On            | Both       | Staff with `settings.manage`             |
-| GuestRequestReceived        | No   | On            | In-app     | Staff with `guest-requests.view`         |
-| GuestRequestAssigned        | No   | On            | In-app     | The person it is assigned to             |
-| CheckOutRequested           | No   | On            | In-app     | Staff with `front-desk.check-out`        |
-| RefundRequested             | No   | On            | In-app     | Staff with `payment.refund`              |
-| SelfCheckedIn               | No   | On            | In-app     | Staff with `front-desk.view`             |
-| WalkInBooked                | No   | On            | In-app     | Reservation staff (module 12 permission) |
-| RoomAssigned                | No   | On            | In-app     | The housekeeper it is assigned to        |
-| RoomNeedsMaintenance        | No   | On            | In-app     | Staff with `rooms.block`                 |
-| ChannelBookingNotMatched    | No   | On            | In-app     | Reservation staff (module 12 permission) |
-| ChannelCancellationNotApplied| No   | On            | In-app     | Reservation staff (module 12 permission) |
-| AiKeyFailing                | No   | On            | In-app     | Staff with `settings.manage`             |
-| EInvoiceRejected            | No   | On            | In-app     | Staff with `einvoice.manage`             |
-| AccountingSyncFailed        | No   | On            | In-app     | Staff with `settings.manage`             |
-| DoorKeyFailed               | No   | On            | In-app     | Staff with `front-desk.check-in`         |
+| Type                          | Mail | In-app        | Opt-out    | Recipients                               |
+| ----------------------------- | ---- | ------------- | ---------- | ---------------------------------------- |
+| NightAuditCompleted           | On   | On            | Both       | `night-audit.receive-report`             |
+| NightAuditExceptions          | On   | On            | Both       | `night-audit.receive-report`             |
+| NightAuditFailed              | On   | On, mandatory | Mail only  | `night-audit.run`                        |
+| RegistrationCardLink          | On   | No            | No (guest) | The guest                                |
+| OnboardingReminder            | On   | On            | Both       | Owner                                    |
+| DormStrategyChanged           | On   | On            | Both       | Owner                                    |
+| SupportAccessUsed             | No   | On, mandatory | No         | Owner                                    |
+| PortalBookingCreated          | On   | On            | Both       | Reservation staff (module 12 permission) |
+| PortalBookingCancelled        | On   | On            | Both       | Reservation staff (module 12 permission) |
+| PortalCancellationRequested   | On   | On, mandatory | Mail only  | Reservation staff (module 12 permission) |
+| PaymentSlipReceived           | On   | On            | Both       | Staff with `city-ledger.payment`         |
+| CompanyLinkInvitation         | On   | On, mandatory | Mail only  | The invited company user                 |
+| GoLiveRequested               | On   | On            | Both       | Platform admins, and the partner         |
+| OnlinePaymentNeedsAttention   | On   | On            | Both       | Platform admins                          |
+| GoLiveApproved                | On   | On, mandatory | Mail only  | Owner                                    |
+| GoLiveRejected                | On   | On, mandatory | Mail only  | Owner                                    |
+| ChannelBookingReceived        | On   | On            | Both       | Reservation staff (module 12 permission) |
+| ChannelBookingCancelled       | On   | On            | Both       | Reservation staff (module 12 permission) |
+| ChannelRemovalBlocked         | On   | On, mandatory | Mail only  | The staff member who archived            |
+| ChannelHelpRequested          | On   | On, mandatory | Mail only  | Owner                                    |
+| NearbyPlaceRemoved            | No   | On, mandatory | No         | Owner                                    |
+| OnlineBookingReceived         | On   | On            | Both       | Reservation staff (module 12 permission) |
+| OnlineRefundNeedsAttention    | On   | On            | Both       | Staff with `payment.refund`              |
+| OnlineBookingCancelled        | On   | On            | Both       | Reservation staff (module 12 permission) |
+| AiThreadEscalated             | On   | On            | Both       | Staff with `front-desk.view`             |
+| AiCapNearlyReached            | On   | On            | Both       | Staff with `settings.manage`             |
+| EmailHealthWarning            | On   | On            | Both       | Staff with `settings.manage`             |
+| GuestRequestReceived          | No   | On            | In-app     | Staff with `guest-requests.view`         |
+| GuestRequestAssigned          | No   | On            | In-app     | The person it is assigned to             |
+| CheckOutRequested             | No   | On            | In-app     | Staff with `front-desk.check-out`        |
+| RefundRequested               | No   | On            | In-app     | Staff with `payment.refund`              |
+| SelfCheckedIn                 | No   | On            | In-app     | Staff with `front-desk.view`             |
+| WalkInBooked                  | No   | On            | In-app     | Reservation staff (module 12 permission) |
+| RoomAssigned                  | No   | On            | In-app     | The housekeeper it is assigned to        |
+| RoomNeedsMaintenance          | No   | On            | In-app     | Staff with `rooms.block`                 |
+| ChannelBookingNotMatched      | No   | On            | In-app     | Reservation staff (module 12 permission) |
+| ChannelCancellationNotApplied | No   | On            | In-app     | Reservation staff (module 12 permission) |
+| AiKeyFailing                  | No   | On            | In-app     | Staff with `settings.manage`             |
+| EInvoiceRejected              | No   | On            | In-app     | Staff with `einvoice.manage`             |
+| AccountingSyncFailed          | No   | On            | In-app     | Staff with `settings.manage`             |
+| DoorKeyFailed                 | No   | On            | In-app     | Staff with `front-desk.check-in`         |
 
 `PortalBookingCreated`, `PortalBookingCancelled` and `PortalCancellationRequested` are built (`PortalReservationNotification`, sent by `NotifyReservationStaff` after the save). The recipients are the active staff of the property with `reservations.manage`; each message names the company and the reference and links to the reservation. The matrix check constraints list the three types.
 
