@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { OptionalBadge } from '@/components/pms/optional-badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -56,7 +57,7 @@ export function NearbyPlaceLinkDialog({
                                 <Input
                                     id="nearby-place-link"
                                     name="google_maps_url"
-                                    placeholder="https://www.google.com/maps/place/..."
+                                    placeholder="https://maps.app.goo.gl/..."
                                     autoComplete="off"
                                     autoFocus
                                     aria-invalid={!!errors.google_maps_url}
@@ -68,6 +69,24 @@ export function NearbyPlaceLinkDialog({
                                 <FieldError>
                                     {errors.google_maps_url}
                                 </FieldError>
+                            </Field>
+                            <Field data-invalid={!!errors.coordinates}>
+                                <FieldLabel htmlFor="nearby-place-coordinates">
+                                    Coordinates <OptionalBadge />
+                                </FieldLabel>
+                                <Input
+                                    id="nearby-place-coordinates"
+                                    name="coordinates"
+                                    placeholder="e.g. 5.9788, 116.0753"
+                                    autoComplete="off"
+                                    aria-invalid={!!errors.coordinates}
+                                />
+                                <FieldDescription>
+                                    Only needed when the link has no location.
+                                    On Google Maps, press and hold the place,
+                                    then copy the numbers shown.
+                                </FieldDescription>
+                                <FieldError>{errors.coordinates}</FieldError>
                             </Field>
                             <DialogFooter>
                                 <DialogClose
