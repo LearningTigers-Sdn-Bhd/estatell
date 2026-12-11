@@ -9,7 +9,7 @@ import type { AppLayoutProps } from '@/types';
 
 /**
  * The staff shell: the impersonation and demo banners across the top, then the full-height area rail on the left
- * (from `md` up) and, on the right, the navbar, the breadcrumb row and the scrolling content.
+ * (from `lg` up) and, on the right, the navbar, the breadcrumb row and the scrolling content.
  * See docs/design-system/09-app-shell.md.
  */
 export default function AppSidebarLayout({
@@ -26,7 +26,7 @@ export default function AppSidebarLayout({
             <DemoBanner />
             <DoorCardWatcher />
             <div className="flex min-h-0 flex-1">
-                <div className="hidden md:flex">
+                <div className="hidden lg:flex">
                     <AppRail />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col">
