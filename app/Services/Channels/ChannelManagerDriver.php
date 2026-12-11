@@ -94,6 +94,16 @@ interface ChannelManagerDriver
     public function acknowledge(string $externalRevisionId): void;
 
     /**
+     * Every OTA the provider can connect: each has a `code`, a `title`, a `mapping_mode`, its `params` and its `rate_params`.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function adapters(): array;
+
+    /**
      * The connection and mapping form fields of one OTA adapter.
      *
      * @return array<string, mixed>

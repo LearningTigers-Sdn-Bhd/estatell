@@ -23,6 +23,11 @@ class ChannexDriver implements ChannelManagerDriver
         return $this->client->get('/channels/adapter', ['code' => $adapterCode])['data'] ?? [];
     }
 
+    public function adapters(): array
+    {
+        return array_values($this->client->get('/channels/list')['data'] ?? []);
+    }
+
     public function syncStructure(array $structure, ?Closure $onProgress = null): array
     {
         $partial = ['property_id' => null, 'room_types' => []];

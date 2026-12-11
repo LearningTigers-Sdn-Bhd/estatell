@@ -20,7 +20,7 @@ class ChannelOtaCatalogueLoader
         $ota = $connection->otaChannel;
 
         try {
-            $details = $this->drivers->forProvider(ChannelProvider::Channex)->mappingDetails((string) $ota->channex_code, $connection->settings);
+            $details = $this->drivers->forProvider(ChannelProvider::Channex)->mappingDetails((string) $ota->channex_code, [...$connection->settings, ...$connection->secrets ?? []]);
         } catch (ChannexRetryLater) {
             return new ChannelOtaCatalogue(ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.')));
         } catch (ChannexRequestFailed) {

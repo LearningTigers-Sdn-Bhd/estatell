@@ -27,10 +27,18 @@ class ChannelConnectionChecker
         $driver = $this->drivers->forProvider(ChannelProvider::Channex);
 
         try {
-            $settings = $this->mapper->settings($driver->adapter($ota->channex_code), $input);
+            $adapter = $driver->adapter($ota->channex_code);
+            $settings = $this->mapper->settings($adapter, $input);
+            $secrets = $this->mapper->secretNames($adapter);
 
             if (ChannelHotelId::from($settings) === null) {
                 return new ChannelConnectionCheck(ChannelActionResult::failed(__('Enter the :channel hotel ID first.', ['channel' => $ota->name])));
+            }
+
+            foreach ($secrets as $name) {
+                if (blank($settings[$name] ?? null)) {
+                    return new ChannelConnectionCheck(ChannelActionResult::failed(__('Enter the :field for :channel first.', ['field' => $adapter['params'][$name]['title'] ?? $name, 'channel' => $ota->name])));
+                }
             }
 
             $test = $driver->testConnection($ota->channex_code, $settings);
@@ -44,6 +52,6 @@ class ChannelConnectionChecker
             return new ChannelConnectionCheck(ChannelActionResult::failed(__(':channel refused the connection. Choose our channel manager as the provider in the extranet, check the hotel ID, then test again.', ['channel' => $ota->name])));
         }
 
-        return new ChannelConnectionCheck(ChannelActionResult::ok(__(':channel sees the Channel Manager as the provider for hotel :hotel.', ['channel' => $ota->name, 'hotel' => ChannelHotelId::from($settings)])), $settings);
+        return new ChannelConnectionCheck(ChannelActionResult::ok(__(':channel sees the Channel Manager as the provider for hotel :hotel.', ['channel' => $ota->name, 'hotel' => ChannelHotelId::from($settings)])), $settings, $secrets);
     }
 }

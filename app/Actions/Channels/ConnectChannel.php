@@ -15,6 +15,7 @@ use App\Services\Channels\ChannelHotelId;
 use App\Services\Channels\Channex\ChannexChannelMapper;
 use App\Services\Channels\Channex\ChannexRequestFailed;
 use App\Services\Channels\Channex\ChannexRetryLater;
+use Illuminate\Support\Arr;
 
 class ConnectChannel
 {
@@ -59,7 +60,8 @@ class ConnectChannel
             'channel_property_id' => $channelProperty->id,
             'ota_channel_id' => $ota->id,
             'external_channel_id' => $channel['id'],
-            'settings' => $check->settings,
+            'settings' => Arr::except($check->settings, $check->secrets),
+            'secrets' => $check->secrets === [] ? null : Arr::only($check->settings, $check->secrets),
             'status' => ChannelConnectionStatus::Draft,
         ]);
 

@@ -18,6 +18,7 @@ class OtaChannelData extends Data
         public SwatchColor $defaultColor,
         public ?string $logoUrl,
         public ?string $logoOriginalUrl,
+        public ?string $adapterCode,
     ) {}
 
     /** Eager load `media` for a list. */
@@ -33,6 +34,7 @@ class OtaChannelData extends Data
             defaultColor: SwatchColor::forOtaChannelCode($channel->code),
             logoUrl: $channel->logoUrl(),
             logoOriginalUrl: $channel->logoOriginalUrl(),
+            adapterCode: $channel->channex_code,
         );
     }
 }

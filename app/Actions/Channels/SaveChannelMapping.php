@@ -99,7 +99,7 @@ class SaveChannelMapping
             "{$connection->otaChannel->name} - {$connection->channelProperty->property->name}",
             (string) config('services.channex.group_id'),
             $connection->channelProperty->external_property_id,
-            [...$current['settings'] ?? [], ...$connection->settings],
+            [...$current['settings'] ?? [], ...$connection->settings, ...$connection->secrets ?? []],
         ), 'rate_plans' => $this->keepRules($entries, $current['rate_plans'] ?? [])];
 
         try {

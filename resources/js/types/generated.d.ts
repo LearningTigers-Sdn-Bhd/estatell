@@ -1112,6 +1112,7 @@ isOther: boolean,
 defaultColor: App.Enums.SwatchColor,
 logoUrl: string | null,
 logoOriginalUrl: string | null,
+adapterCode: string | null,
 };
 namespace Dashboard {
 export type AdminAlertData = {

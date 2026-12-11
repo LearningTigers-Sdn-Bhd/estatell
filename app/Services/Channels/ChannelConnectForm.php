@@ -30,13 +30,18 @@ class ChannelConnectForm
 
             $fields[] = new ChannelConnectFieldData(
                 name: $name,
-                type: in_array($param['type'] ?? 'string', ['boolean', 'select', 'integer'], true) ? $param['type'] : 'string',
+                type: match ($param['type'] ?? 'string') {
+                    'switch' => 'select',
+                    'number' => 'integer',
+                    'boolean', 'select', 'integer', 'password' => $param['type'],
+                    default => 'string',
+                },
                 label: $copy['label'] ?? $param['title'] ?? $name,
                 hint: $copy['hint'],
                 placeholder: $copy['placeholder'],
                 options: array_values($param['options'] ?? []),
                 default: is_bool($default) || is_int($default) || is_string($default) ? $default : null,
-                required: ChannelHotelId::isKey($name),
+                required: ChannelHotelId::isKey($name) || ($param['type'] ?? null) === 'password',
                 hiddenWhenField: $rule['influence_field'] ?? null,
                 hiddenWhenValue: $rule === null ? null : ($rule['when'] ?? null),
             );

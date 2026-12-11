@@ -66,7 +66,7 @@ channel_help_requests   id, channel_connection_id, reason (ChannelHelpReason), m
 
 - One `channel_properties` row per property: the Channex property and its sync state.
 - One `channel_connections` row per OTA on that property.
-- `settings` jsonb is the provider payload we sent, so it is allowed. It never holds OTA passwords. To confirm when built: whether any adapter param must be columns instead.
+- `settings` jsonb is the provider payload we sent, so it is allowed. It never holds an OTA key or password: a param of type `password` goes to `secrets` (encrypted text), which is sent to Channex with the settings and never to a browser (decided 2026-12-11 11:05 GMT+8).
 - `channel_connections` does not link to `property_ota_credentials`. OTA lists stays a reference.
 
 ## Enums
@@ -86,6 +86,8 @@ ota_channels   id, code (unique, lower), name, channex_code (nullable), sort_ord
 
 - Seeded: Agoda (`Agoda`), Booking.com (`BookingCom`), Hostelworld (`Hostelworld`), Expedia (`Expedia`), Airbnb (`AirBNB`) and **Other** (no code; `is_other`, cannot be renamed or deactivated).
 - `channex_code` is the Channex adapter code from `GET /channels/list`. A channel without one shows "The Channel Manager does not offer this OTA yet. Connect in the Channel Manager by hand." Airbnb shows "Connect in the Channel Manager by hand (coming later)" until it is built.
+- The estatell team picks the adapter as **Connection** when adding or editing a channel on `/admin/channels`. `ChannelAdapterCatalogue` lists the adapters the connect and map pages can handle: `mapping_mode` `room_rate_multioccupancy` with a `hotel_id` or `hotel_code` param, 52 of the 68 on staging. The list is kept for a day. The connection cannot change while a property is connected to the channel.
+- Not handled yet: Airbnb and Hopper Homes (a sign-in and a listing map), Ascend Travel and Yatra (a tree map), Google Hotel Search, Hopper, Hotel Point, Open Shopping and Reserva (no map), More.com and WeSpeak (no hotel ID), and the car hire companies. Connect those in Channex by hand.
 - Admins manage the list on the admin **Channels** page: add, edit (name and [logo](#channel-logo)), reorder, deactivate and set the Channex code. A channel used by a credential or a connection is never deleted. A deactivated channel stays on existing rows and leaves the owner's select.
 - Other keeps owners unblocked: the row asks for a **Channel name**. An admin can add a common one as a real channel later and move rows to it by hand.
 

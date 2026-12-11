@@ -1,7 +1,10 @@
 <?php
 
+use App\Models\ChannelConnection;
 use App\Models\OtaChannel;
 use App\Models\User;
+use App\Services\Channels\ChannelAdapterCatalogue;
+use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
@@ -234,4 +237,45 @@ test('admin writes go through when the switch is on and two-factor is confirmed'
         ->assertRedirect(route('admin.channels.index'));
 
     expect(OtaChannel::query()->where('code', 'trip_com')->exists())->toBeTrue();
+});
+
+test('the list offers the OTAs the Channel Manager can connect by hotel ID and mapping', function () {
+    config(['services.channex.base_url' => 'https://staging.channex.io/api/v1', 'services.channex.api_key' => 'secret-key']);
+    $map = 'room_rate_multioccupancy';
+    Http::fake(['*/channels/list' => Http::response(['data' => [
+        ['code' => 'Traveloka', 'title' => 'Traveloka', 'mapping_mode' => $map, 'connection_params' => ['mode' => 'meta'], 'params' => ['hotel_code' => []]],
+        ['code' => 'AirBNB', 'title' => 'Airbnb', 'mapping_mode' => 'listing', 'params' => ['hotel_id' => []]],
+        ['code' => 'Hertz', 'title' => 'Hertz', 'mapping_mode' => null, 'params' => ['station_code' => []]],
+        ['code' => 'WeSpeak', 'title' => 'WeSpeak', 'mapping_mode' => $map, 'params' => ['email' => []]],
+        ['code' => 'Expedia', 'title' => 'Expedia', 'mapping_mode' => $map, 'connection_params' => [], 'params' => ['hotel_id' => []]],
+    ]])]);
+
+    expect(app(ChannelAdapterCatalogue::class)->options())->toBe([['value' => 'Expedia', 'label' => 'Expedia'], ['value' => 'Traveloka', 'label' => 'Traveloka']]);
+    app(ChannelAdapterCatalogue::class)->options();
+    Http::assertSentCount(1);
+});
+
+test('an OTA list that cannot be read gives no choices and is tried again', function () {
+    config(['services.channex.base_url' => 'https://staging.channex.io/api/v1', 'services.channex.api_key' => 'secret-key']);
+    Http::fakeSequence('*/channels/list')->push([], 422)->push(['data' => [['code' => 'Expedia', 'title' => 'Expedia', 'mapping_mode' => 'room_rate_multioccupancy', 'params' => ['hotel_id' => []]]]]);
+
+    expect(app(ChannelAdapterCatalogue::class)->options())->toBe([])
+        ->and(app(ChannelAdapterCatalogue::class)->options())->toHaveCount(1);
+});
+
+test('a channel can be given a connection, and it cannot change while a property uses it', function () {
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin)->post(route('admin.channels.store'), ['name' => 'Traveloka', 'adapter_code' => 'Traveloka'])->assertRedirect();
+
+    $channel = OtaChannel::query()->where('name', 'Traveloka')->sole();
+    expect($channel->channex_code)->toBe('Traveloka');
+
+    $this->actingAs($admin)->post(route('admin.channels.store'), ['name' => 'Second', 'adapter_code' => 'Traveloka'])->assertSessionHasErrors(['adapter_code' => 'Another channel already uses this connection.']);
+
+    ChannelConnection::factory()->create(['ota_channel_id' => $channel->id]);
+    $this->actingAs($admin)->put(route('admin.channels.update', $channel), ['name' => 'Traveloka', 'adapter_code' => ''])->assertRedirect();
+    expect($channel->refresh()->channex_code)->toBe('Traveloka');
+
+    $this->actingAs($admin)->put(route('admin.channels.update', $channel), ['name' => 'Traveloka MY'])->assertRedirect();
+    expect($channel->refresh()->only('name', 'channex_code'))->toBe(['name' => 'Traveloka MY', 'channex_code' => 'Traveloka']);
 });
