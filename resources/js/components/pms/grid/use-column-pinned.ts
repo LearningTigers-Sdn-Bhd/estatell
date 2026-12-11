@@ -1,8 +1,14 @@
 import { useCallback, useState } from 'react';
 
-const key = (grid: string) => `estatell:grid-pinned:${grid}`;
+export type PinnedGrid = 'timeline' | 'rate-calendar';
 
-function read(grid: string): boolean {
+const key = (grid: PinnedGrid) => `estatell:grid-pinned:${grid}`;
+
+function read(grid: PinnedGrid | undefined): boolean {
+    if (!grid) {
+        return true;
+    }
+
     try {
         return window.localStorage.getItem(key(grid)) !== 'false';
     } catch {
@@ -15,13 +21,17 @@ function read(grid: string): boolean {
  * Storage can be blocked, so a failed read or write falls back to pinned for the visit.
  */
 export function useColumnPinned(
-    grid: 'timeline' | 'rate-calendar',
+    grid: PinnedGrid | undefined,
 ): [boolean, (pinned: boolean) => void] {
     const [pinned, setPinned] = useState(() => read(grid));
 
     const change = useCallback(
         (next: boolean) => {
             setPinned(next);
+
+            if (!grid) {
+                return;
+            }
 
             try {
                 window.localStorage.setItem(key(grid), String(next));

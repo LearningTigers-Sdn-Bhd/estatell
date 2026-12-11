@@ -4,6 +4,7 @@ import type { PointerEvent, ReactNode, Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
+import type { PinnedGrid } from '@/components/pms/grid/use-column-pinned';
 import { cn } from '@/lib/utils';
 import { cellActions, takenNights } from './bookable-cell';
 import type { CellAction } from './bookable-cell';
@@ -177,8 +178,7 @@ export function StayViewTimeline({
     showRoomStatus = true,
     renderAfterDates,
     columnWidth,
-    pinned,
-    onPinnedChange,
+    pinKey,
 }: {
     gridRef: Ref<DateGridHandle>;
     window: App.Data.StayView.StayViewWindowData;
@@ -243,10 +243,8 @@ export function StayViewTimeline({
     renderAfterDates?: () => ReactNode;
     /** A night's width in pixels in place of the density's, for a view fitted to the screen (the group 2 weeks). */
     columnWidth?: number;
-    /** Whether the room names stay in view while the nights scroll sideways. */
-    pinned?: boolean;
-    /** Shows the pin button in the grid's corner. */
-    onPinnedChange?: (pinned: boolean) => void;
+    /** Shows the pin button in the grid's corner, and the name its choice is remembered under. */
+    pinKey?: PinnedGrid;
 }) {
     const {
         rowHeight: ROW_HEIGHT,
@@ -999,8 +997,7 @@ export function StayViewTimeline({
                 fill
                 stickyGroups
                 animateRows
-                pinned={pinned}
-                onPinnedChange={onPinnedChange}
+                pinKey={pinKey}
                 renderAfter={renderAfterDates}
                 aria-label="Timeline View"
                 className="rounded-none border-x-0"

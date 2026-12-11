@@ -18,12 +18,9 @@ import { useElementWidth } from '@/hooks/use-element-width';
 import { cn } from '@/lib/utils';
 import { nightScrollLeft, PIN_WIDTH, scrollLeftAfterPin } from './column-pin';
 import type { DateColumn } from './date-columns';
-import { useSlideScroll } from './use-slide-scroll';
+import { useColumnPinned } from './use-column-pinned';
+import type { PinnedGrid } from './use-column-pinned';
 import { useViewportFit } from './use-viewport-fit';
-
-/** Moves the label column and the pin button, in step with `useSlideScroll`. */
-const SLIDE =
-    'transition-[left] duration-200 ease-out motion-reduce:transition-none';
 
 export type GridRow = {
     key: string;
@@ -98,13 +95,12 @@ type Props<Row extends GridRow> = {
      * rows are hatched so the space does not read as empty nights. Without it the grid ends at the last night.
      */
     renderAfter?: () => ReactNode;
-    /** Whether the label column stays in view while the nights scroll sideways. */
-    pinned?: boolean;
     /**
      * Shows the pin button at the right end of the top-left corner while the nights do not all fit. It stays at the
-     * left edge with the labels scrolled away, so one click brings them back. See `useColumnPinned`.
+     * left edge with the labels scrolled away, so one click brings them back. The browser remembers the choice under
+     * this name. Without it the labels always stay in view.
      */
-    onPinnedChange?: (pinned: boolean) => void;
+    pinKey?: PinnedGrid;
 };
 
 /**
@@ -139,10 +135,11 @@ export function DateGrid<Row extends GridRow>({
     fill = false,
     animateRows = false,
     renderAfter,
-    pinned = true,
-    onPinnedChange,
+    pinKey,
 }: Props<Row>) {
     const scrollRef = useRef<HTMLDivElement>(null);
+    const contentRef = useRef<HTMLDivElement>(null);
+    const [pinned, setPinned] = useColumnPinned(pinKey);
     const boxWidth = useElementWidth(scrollRef);
     // The rows that were not there before the last change of rows, kept from render to render. Set while rendering, so
     // a new row has its fade from its first frame.
@@ -180,7 +177,7 @@ export function DateGrid<Row extends GridRow>({
         estimateSize: () => columnWidth,
         // The virtualizer counts from the first night. With the labels scrolled away, the nights in their place are
         // before the ones it sees, so they are rendered as overscan.
-        overscan: onPinnedChange ? 4 + Math.ceil(labelWidth / columnWidth) : 4,
+        overscan: pinned ? 4 : 4 + Math.ceil(labelWidth / columnWidth),
     });
 
     // The virtualizer keeps the sizes it measured first: a night that changes width (a range stretched to fit its card)
@@ -204,12 +201,33 @@ export function DateGrid<Row extends GridRow>({
         },
     }));
 
-    const slideScroll = useSlideScroll(scrollRef);
+    // The grid changes once, to its final place. Then the browser slides it there from where it was as one layer
+    // (a transform), so no frame of the slide lays out or renders the rows again.
     const togglePinned = () => {
-        slideScroll((scrollLeft) =>
-            scrollLeftAfterPin(scrollLeft, labelWidth, !pinned),
-        );
-        onPinnedChange?.(!pinned);
+        const box = scrollRef.current;
+
+        if (box) {
+            const before = box.scrollLeft;
+
+            box.scrollLeft = scrollLeftAfterPin(before, labelWidth, !pinned);
+
+            const moved = box.scrollLeft - before;
+
+            if (
+                moved !== 0 &&
+                !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ) {
+                contentRef.current?.animate(
+                    [
+                        { transform: `translateX(${moved}px)` },
+                        { transform: 'translateX(0)' },
+                    ],
+                    { duration: 200, easing: 'ease-out' },
+                );
+            }
+        }
+
+        setPinned(!pinned);
     };
 
     const [hover, setHover] = useState<Hover>({ rowKey: null, date: null });
@@ -225,9 +243,8 @@ export function DateGrid<Row extends GridRow>({
     // The space after the last night, when the nights do not fill the box and the caller fills it.
     const spare = renderAfter ? Math.max(0, boxWidth - nightsWidth) : 0;
     const totalWidth = nightsWidth + spare;
-    const canPin = onPinnedChange !== undefined && nightsWidth > boxWidth;
+    const canPin = pinKey !== undefined && nightsWidth > boxWidth;
     // Unpinned, the labels stick only once they are fully off the left edge, so they scroll away with the nights.
-    const labelPosition = cn('sticky', onPinnedChange && SLIDE);
     const labelStyle = { width: labelWidth, left: pinned ? 0 : -labelWidth };
     const pinLabel = pinned ? 'Unpin column' : 'Pin column';
     const narrow = columnWidth < 64;
@@ -313,6 +330,7 @@ export function DateGrid<Row extends GridRow>({
             onMouseLeave={() => changeHover(null, null)}
         >
             <div
+                ref={contentRef}
                 className="relative flex min-h-full flex-col"
                 style={{ width: totalWidth }}
             >
@@ -328,10 +346,7 @@ export function DateGrid<Row extends GridRow>({
                         >
                             {/* At the right end of the corner. With the names scrolled away it stops at the left edge. */}
                             <div
-                                className={cn(
-                                    'sticky flex h-full items-center justify-center border-r border-grid-line bg-grid-header',
-                                    SLIDE,
-                                )}
+                                className="sticky flex h-full items-center justify-center border-r border-grid-line bg-grid-header"
                                 style={{
                                     width: PIN_WIDTH,
                                     marginLeft: labelWidth - PIN_WIDTH,
@@ -370,8 +385,7 @@ export function DateGrid<Row extends GridRow>({
                     <div
                         role="columnheader"
                         className={cn(
-                            labelPosition,
-                            'z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
+                            'sticky z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
                             canPin && 'pr-11',
                         )}
                         style={labelStyle}
@@ -448,8 +462,7 @@ export function DateGrid<Row extends GridRow>({
                         <div
                             role="rowheader"
                             className={cn(
-                                labelPosition,
-                                'z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
+                                'sticky z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
                             )}
                             style={labelStyle}
                         >
@@ -491,8 +504,7 @@ export function DateGrid<Row extends GridRow>({
                     >
                         <div
                             className={cn(
-                                labelPosition,
-                                'z-10 flex h-full items-center border-r border-grid-line bg-grid-group px-3',
+                                'sticky z-10 flex h-full items-center border-r border-grid-line bg-grid-group px-3',
                             )}
                             style={labelStyle}
                         >
@@ -540,8 +552,7 @@ export function DateGrid<Row extends GridRow>({
                             <div
                                 role="rowheader"
                                 className={cn(
-                                    labelPosition,
-                                    'z-10 flex h-full items-center border-r border-grid-line px-3',
+                                    'sticky z-10 flex h-full items-center border-r border-grid-line px-3',
                                     isGroup
                                         ? 'bg-grid-group'
                                         : 'bg-grid-surface',
@@ -630,8 +641,7 @@ export function DateGrid<Row extends GridRow>({
                         <div
                             role="rowheader"
                             className={cn(
-                                labelPosition,
-                                'z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
+                                'sticky z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
                             )}
                             style={labelStyle}
                         >

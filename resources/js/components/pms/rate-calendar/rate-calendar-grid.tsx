@@ -4,7 +4,6 @@ import type { Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
-import { useColumnPinned } from '@/components/pms/grid/use-column-pinned';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { InclusionsPopover } from './inclusions-popover';
@@ -223,7 +222,6 @@ export function RateCalendarGrid({
         new Set(),
     );
     const [editing, setEditing] = useState<EditingCell | null>(null);
-    const [pinned, setPinned] = useColumnPinned('rate-calendar');
     const rows = useMemo(
         () => buildRows(roomTypes, filters, collapsedIds),
         [roomTypes, filters, collapsedIds],
@@ -266,8 +264,7 @@ export function RateCalendarGrid({
                 aria-label="Rate calendar"
                 className="rounded-none border-x-0"
                 labelWidth={288}
-                pinned={pinned}
-                onPinnedChange={setPinned}
+                pinKey="rate-calendar"
                 fill
                 groupHeight={56}
                 rows={rows}
