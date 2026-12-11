@@ -20,6 +20,7 @@ type Props = {
 /**
  * Search box plus filters for Index pages. The search is debounced so typing makes one request. Text typed while a
  * request is in flight is kept; the box follows the `search` prop only when something else changes it (a cleared filter).
+ * The box keeps a minimum width, so on a tablet the filters wrap to a new line instead of squeezing it.
  */
 export function FilterBar({
     search,
@@ -60,7 +61,7 @@ export function FilterBar({
     return (
         <div className="flex flex-wrap items-center gap-2">
             {leading}
-            <InputGroup className="w-full sm:w-auto sm:flex-1">
+            <InputGroup className="w-full sm:w-auto sm:min-w-56 sm:flex-1">
                 <InputGroupAddon>
                     <Search />
                 </InputGroupAddon>
