@@ -458,7 +458,7 @@ class IngestChannelBooking
             implode(' ', $details),
             $reservation === null
                 ? route('reservations.index', ['property' => $property->code])
-                : route('reservations.show', ['property' => $property->code, 'reservation' => $reservation->reference]),
+                : route('reservations.show', ['property' => $property->code, 'reservation' => $reservation->id]),
         );
     }
 
