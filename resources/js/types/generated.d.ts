@@ -1113,6 +1113,163 @@ defaultColor: App.Enums.SwatchColor,
 logoUrl: string | null,
 logoOriginalUrl: string | null,
 };
+namespace Dashboard {
+export type AdminAlertData = {
+id: number,
+propertyCode: string,
+propertyName: string,
+event: App.Data.Shared.BadgeData,
+detail: string | null,
+createdAt: string,
+resolvedAt: string | null,
+};
+export type AdminChannelData = {
+id: number,
+propertyCode: string,
+propertyName: string,
+since: string | null,
+mappedRates: number,
+bookings: number,
+removalDate: string | null,
+ota: App.Data.Channels.ChannelOtaRowData,
+mappings: App.Data.Channels.Dashboard.AdminMappingData[],
+};
+export type AdminEventData = {
+at: string,
+propertyCode: string,
+propertyName: string,
+badge: App.Data.Shared.BadgeData,
+text: string,
+};
+export type AdminMappingData = {
+roomType: string,
+ratePlan: string,
+occupancy: number,
+otaRoomCode: string,
+otaRateCode: string,
+};
+export type AdminOverviewData = {
+properties: number,
+live: number,
+needAction: number,
+bookingsToday: number,
+rows: App.Data.Channels.Dashboard.AdminPropertyRowData[],
+latest: App.Data.Channels.Dashboard.AdminEventData[],
+};
+export type AdminPropertyRowData = {
+code: string,
+name: string,
+live: string[],
+notFinished: number,
+lastSentAt: string | null,
+status: App.Data.Shared.BadgeData,
+};
+export type BookingRevisionData = {
+id: number,
+kind: App.Data.Shared.BadgeData,
+receivedAt: string,
+saved: boolean,
+};
+export type BookingRoomData = {
+name: string | null,
+ratePlan: string | null,
+arrival: string | null,
+departure: string | null,
+adults: number,
+children: number,
+amount: string | null,
+nights: Record<string, string>,
+};
+export type BookingRowData = {
+id: number,
+propertyCode: string,
+propertyName: string,
+status: App.Data.Shared.BadgeData,
+channel: string,
+bookingCode: string,
+guest: string | null,
+arrival: string | null,
+departure: string | null,
+amount: string | null,
+currency: string | null,
+collectedBy: string | null,
+reservationReference: string | null,
+reservationUrl: string | null,
+receivedAt: string,
+error: string | null,
+retry: boolean,
+rooms: App.Data.Channels.Dashboard.BookingRoomData[],
+revisions: App.Data.Channels.Dashboard.BookingRevisionData[],
+};
+export type HotelChannelData = {
+name: string,
+status: App.Data.Shared.BadgeData,
+since: string | null,
+bookings: number,
+mappings: App.Data.Channels.Dashboard.HotelMappingData[],
+};
+export type HotelMappingData = {
+roomType: string,
+ratePlan: string,
+occupancy: number,
+};
+export type HotelOverviewData = {
+title: string,
+description: string,
+tone: App.Enums.Tone,
+lastSentAt: string | null,
+channels: App.Data.Channels.Dashboard.HotelChannelData[],
+};
+export type InventoryCheckData = {
+ok: boolean,
+checkedAt: string,
+differences: App.Data.Channels.Dashboard.InventoryDifferenceData[],
+};
+export type InventoryDayData = {
+rate: string | null,
+stopSell: boolean,
+closedToArrival: boolean,
+closedToDeparture: boolean,
+minStay: number,
+maxStay: number,
+};
+export type InventoryDifferenceData = {
+key: string,
+theirs: string | null,
+};
+export type InventoryGridData = {
+from: string,
+dates: string[],
+rooms: App.Data.Channels.Dashboard.InventoryRoomData[],
+};
+export type InventoryPlanData = {
+id: number,
+name: string,
+adults: number,
+days: App.Data.Channels.Dashboard.InventoryDayData[],
+};
+export type InventoryRoomData = {
+id: number,
+name: string,
+available: (number| null)[],
+plans: App.Data.Channels.Dashboard.InventoryPlanData[],
+};
+export type SentUpdateData = {
+id: number,
+propertyCode: string,
+propertyName: string,
+what: string,
+roomType: string,
+ratePlan: string | null,
+dateFrom: string,
+dateTo: string,
+status: App.Data.Shared.BadgeData,
+at: string,
+error: string | null,
+taskId: string | null,
+attempts: number | null,
+};
+}
 }
 namespace CityLedger {
 export type AgentPaymentTermsData = {
@@ -8507,6 +8664,7 @@ export type BuiltinReservationView = 'all' | 'arrivals' | 'departures' | 'in_hou
 export type BusinessDateStatus = 'open' | 'auditing' | 'closed';
 export type ChannelAlertEvent = 'non_acked_booking' | 'booking_unmapped_room' | 'booking_unmapped_rate' | 'sync_error' | 'rate_error' | 'channel_removal_warning' | 'property_removal_warning' | 'connection_changed' | 'structure_sync_failed' | 'removal_blocked' | 'cancellation_not_applied' | 'ota_payment_not_posted';
 export type ChannelConnectionStatus = 'draft' | 'mapped' | 'active' | 'paused' | 'error';
+export type ChannelOwnerStatus = 'being_connected' | 'live' | 'paused';
 export type ChannelPropertyStatus = 'not_synced' | 'synced' | 'paused' | 'error';
 export type ChannelProvider = 'channex';
 export type ChannelRemovalKind = 'rate_plan' | 'room_type' | 'unlink';
@@ -8657,7 +8815,7 @@ export type PdfFont = 'office' | 'modern' | 'fancy' | 'handwritten';
 export type PdfFontSize = 'small' | 'medium' | 'large';
 export type PdfTableStyle = 'minimal' | 'lined' | 'shaded';
 export type PerformancePreset = '7d' | '30d' | 'month' | 'last-month' | '12m';
-export type PermissionEnum = 'front-desk.view' | 'front-desk.check-in' | 'front-desk.check-out' | 'front-desk.check-in-without-card' | 'front-desk.waive-fees' | 'front-desk.undo-check-in' | 'front-desk.undo-check-out' | 'registration-card.sign' | 'registration-card.send-link' | 'registration-card.void' | 'reservations.view' | 'reservations.manage' | 'reservations.change-price' | 'events.view' | 'events.manage' | 'facilities.book' | 'rates.view' | 'rates.manage' | 'rates.override-restrictions' | 'guests.view' | 'guests.manage' | 'guests.blacklist' | 'guests.view-documents' | 'guests.merge' | 'guests.anonymize' | 'guest-requests.view' | 'guest-requests.manage' | 'guest-requests.resolve' | 'ai-chats.close' | 'folio.post-charge' | 'folio.reverse' | 'folio.transfer' | 'folio.discount' | 'folio.discount-open' | 'folio.close' | 'folio.reopen' | 'folio.print-voucher' | 'folio.manual' | 'folio.view-manual-entries' | 'folio.waive-tax' | 'payment.record' | 'payment.refund' | 'payment.refund-other-method' | 'rooms.view' | 'rooms.manage' | 'rooms.block' | 'housekeeping.view' | 'housekeeping.update' | 'housekeeping.inspect' | 'housekeeping.edit-times' | 'night-audit.run' | 'night-audit.force' | 'night-audit.receive-report' | 'reports.view' | 'company.view' | 'company.manage' | 'company.credit-override' | 'city-ledger.invoice' | 'city-ledger.credit-note' | 'city-ledger.payment' | 'city-ledger.allocate' | 'einvoice.view' | 'einvoice.manage' | 'payouts.view' | 'owner_statements.view' | 'owner_statements.manage' | 'pos.view' | 'pos.manage' | 'pos.resolve' | 'meals.redeem' | 'pos.sell' | 'pos.shift' | 'pos.void' | 'pos.discount' | 'pos.refund' | 'pos.kds' | 'pos.menu' | 'pos.inventory' | 'pos.hardware' | 'pos.reports' | 'settings.manage' | 'notification.manage' | 'registration-card.manage-terms' | 'booking-website.manage' | 'booking-website.publish' | 'booking-website.api' | 'booking-website.payment-mode' | 'staff.view' | 'staff.manage' | 'roles.manage';
+export type PermissionEnum = 'front-desk.view' | 'front-desk.check-in' | 'front-desk.check-out' | 'front-desk.check-in-without-card' | 'front-desk.waive-fees' | 'front-desk.undo-check-in' | 'front-desk.undo-check-out' | 'registration-card.sign' | 'registration-card.send-link' | 'registration-card.void' | 'reservations.view' | 'reservations.manage' | 'reservations.change-price' | 'events.view' | 'events.manage' | 'facilities.book' | 'rates.view' | 'rates.manage' | 'rates.override-restrictions' | 'channel.view' | 'guests.view' | 'guests.manage' | 'guests.blacklist' | 'guests.view-documents' | 'guests.merge' | 'guests.anonymize' | 'guest-requests.view' | 'guest-requests.manage' | 'guest-requests.resolve' | 'ai-chats.close' | 'folio.post-charge' | 'folio.reverse' | 'folio.transfer' | 'folio.discount' | 'folio.discount-open' | 'folio.close' | 'folio.reopen' | 'folio.print-voucher' | 'folio.manual' | 'folio.view-manual-entries' | 'folio.waive-tax' | 'payment.record' | 'payment.refund' | 'payment.refund-other-method' | 'rooms.view' | 'rooms.manage' | 'rooms.block' | 'housekeeping.view' | 'housekeeping.update' | 'housekeeping.inspect' | 'housekeeping.edit-times' | 'night-audit.run' | 'night-audit.force' | 'night-audit.receive-report' | 'reports.view' | 'company.view' | 'company.manage' | 'company.credit-override' | 'city-ledger.invoice' | 'city-ledger.credit-note' | 'city-ledger.payment' | 'city-ledger.allocate' | 'einvoice.view' | 'einvoice.manage' | 'payouts.view' | 'owner_statements.view' | 'owner_statements.manage' | 'pos.view' | 'pos.manage' | 'pos.resolve' | 'meals.redeem' | 'pos.sell' | 'pos.shift' | 'pos.void' | 'pos.discount' | 'pos.refund' | 'pos.kds' | 'pos.menu' | 'pos.inventory' | 'pos.hardware' | 'pos.reports' | 'settings.manage' | 'notification.manage' | 'registration-card.manage-terms' | 'booking-website.manage' | 'booking-website.publish' | 'booking-website.api' | 'booking-website.payment-mode' | 'staff.view' | 'staff.manage' | 'roles.manage';
 export type PlaceDistanceKind = 'walk' | 'road' | 'straight_line';
 export type PlatformFeature = 'channel-manager' | 'transportation' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant' | 'unit-owners' | 'mykad-reader';
 export type PolicyChargeMode = 'free' | 'fixed_amount' | 'percentage';

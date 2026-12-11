@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AmenityController;
 use App\Http\Controllers\Admin\BlogCategoryController;
 use App\Http\Controllers\Admin\BlogPostController;
 use App\Http\Controllers\Admin\BlogPostImageController;
+use App\Http\Controllers\Admin\ChannelManagerController;
 use App\Http\Controllers\Admin\CommissionController;
 use App\Http\Controllers\Admin\CommissionRateController;
 use App\Http\Controllers\Admin\ContactEnquiryController;
@@ -60,6 +61,13 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::delete('properties/{property:code}/ota-lists/{credential}', [PropertyOtaListController::class, 'destroy'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'credential' => '[0-9]+'])->middleware('support.2fa')->name('properties.ota-lists.destroy');
     Route::post('properties/{property:code}/ota-lists/{credential}/reveal', [PropertyOtaListController::class, 'reveal'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'credential' => '[0-9]+'])->middleware('support.2fa')->name('properties.ota-lists.reveal');
     Route::put('properties/{property:code}/ota-lists/{credential}/processed', [PropertyOtaListController::class, 'markProcessed'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'credential' => '[0-9]+'])->middleware('support.2fa')->name('properties.ota-lists.processed');
+    Route::prefix('channel-manager')->name('channel-manager.')->group(function () {
+        Route::get('/', [ChannelManagerController::class, 'overview'])->name('overview');
+        Route::get('inventory', [ChannelManagerController::class, 'inventory'])->name('inventory');
+        Route::get('bookings', [ChannelManagerController::class, 'bookings'])->name('bookings');
+        Route::get('channels', [ChannelManagerController::class, 'channels'])->name('channels');
+        Route::get('activity', [ChannelManagerController::class, 'activity'])->name('activity');
+    });
     Route::middleware('channels')->group(function () {
         Route::get('properties/{property:code}/channels', [PropertyController::class, 'channels'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->name('properties.channels');
         Route::post('properties/{property:code}/channels/sync', [PropertyChannelController::class, 'sync'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.channels.sync');

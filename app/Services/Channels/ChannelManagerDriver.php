@@ -58,6 +58,26 @@ interface ChannelManagerDriver
     public function pushAvailability(array $values): ?string;
 
     /**
+     * The free units the provider holds, by its room type id and date.
+     *
+     * @return array<string, array<string, int>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function availability(string $externalPropertyId, string $from, string $to): array;
+
+    /**
+     * The prices and restrictions the provider holds, by its rate plan id and date.
+     *
+     * @return array<string, array<string, array<string, mixed>>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function restrictions(string $externalPropertyId, string $from, string $to): array;
+
+    /**
      * Get every booking revision that is not acknowledged yet, oldest first: of one property, or of the whole account
      * when the id is null.
      *

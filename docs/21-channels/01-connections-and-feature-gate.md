@@ -22,7 +22,7 @@ The Channel IFrame is not used. Admins do not sign in to Channex by hand for the
 
 - Pennant feature `ChannelManager`, off by default (see [Feature flags](../01-platform/03-feature-flags.md)).
 - When off, every channel route returns 404, like `Boats`. There is no upsell page and no dashboard card.
-- When on, the admin property page shows a **Channels** tab ([Admin Channels tab](07-admin-channels-tab.md)) and the owner gets **Settings → Channels** ([Owner Channels page](08-owner-channels-page.md)).
+- When on, the admin property page shows a **Channels** tab ([Admin Channels tab](07-admin-channels-tab.md)) and the owner gets **Settings → Channels** ([Owner Channels page](08-channel-manager-pages.md)).
 - Turning the flag on sends nothing to Channex. The first send is **Sync to the Channel Manager**.
 
 ## Flow
@@ -75,7 +75,7 @@ channel_help_requests   id, channel_connection_id, reason (ChannelHelpReason), m
 - `ChannelPropertyStatus`: NotSynced, Synced, Paused, Error.
 - `ChannelConnectionStatus`: Draft, Mapped, Active, Paused, Error.
 - `ChannelHelpReason`: LoginWrong, SignInCode, ExtranetApproval, RemoveRoomOrRate, Other.
-- `ChannelOwnerStatus`: Waiting, Connecting, Live, Paused. Worked out from the connection, never stored (see [Owner Channels page](08-owner-channels-page.md#statuses)).
+- `ChannelOwnerStatus`: Waiting, Connecting, Live, Paused. Worked out from the connection, never stored (see [Owner Channels page](08-channel-manager-pages.md#statuses)).
 - `OtaCredentialStatus`: Pending, Processed.
 
 ## OTA channels

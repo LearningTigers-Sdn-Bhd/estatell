@@ -104,6 +104,24 @@ class ChannexDriver implements ChannelManagerDriver
         return $this->push('/availability', $values);
     }
 
+    public function availability(string $externalPropertyId, string $from, string $to): array
+    {
+        return $this->client->get('/availability', ['filter' => $this->between($externalPropertyId, $from, $to)])['data'] ?? [];
+    }
+
+    public function restrictions(string $externalPropertyId, string $from, string $to): array
+    {
+        return $this->client->get('/restrictions', ['filter' => [...$this->between($externalPropertyId, $from, $to), 'restrictions' => 'rate,stop_sell,closed_to_arrival,closed_to_departure,min_stay_arrival,max_stay']])['data'] ?? [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function between(string $externalPropertyId, string $from, string $to): array
+    {
+        return ['property_id' => $externalPropertyId, 'date' => ['gte' => $from, 'lte' => $to]];
+    }
+
     /**
      * Every page is read: the feed gives 10 revisions by default, so revisions that cannot be saved would hide the
      * newer ones behind them.

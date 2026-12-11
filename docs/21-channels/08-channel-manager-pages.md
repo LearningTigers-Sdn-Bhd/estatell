@@ -1,74 +1,48 @@
-# Owner Channels page
+# Channel Manager pages
 
 ## Purpose
 
-Show owners and managers what is on their channels, without letting them change anything. The estatell team does the setup.
+Show what the channels are told and the bookings they send, in the same layout as Channex's own dashboard. The estatell team sees every property. A hotel sees its own property and changes nothing here: prices, restrictions and rooms stay on their normal pages, and those changes go to the channels (decided 2026-12-11 10:21 GMT+8).
+
+Channex's iframe is not used: it has no read-only mode and shows more than we use.
 
 ## Where
 
-- **Settings → Channels**, `GET /p/{code}/channels` (`channels.index`), `pages/channels/index.tsx`.
-- Middleware: `live`, `ChannelManager` on (404 when off), `can:channel.view`.
-- No dashboard card, flag on or off.
+| Who           | Pages                                                                                                                                           | Access                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| estatell team | Admin › Integrations › Channel Manager, `/admin/channel-manager`. `?property=CODE` picks one property; without it every page covers all of them | `can:admin`                                                            |
+| Hotel         | Settings › Distribution › Channel Manager, `/p/{code}/channel-manager`                                                                          | `ChannelManager` on (404 when off) and `channel.view` (Owner, Manager) |
 
-## Layout
+Both have the tabs **Overview**, **Inventory**, **Bookings**, **Channels** and **Activity**. The admin page that lists the OTAs is called **OTA list**.
 
-```
-┌─ Settings › Channels ───────────────────────────────────────────────────────────┐
-│ The estatell team connects and looks after your channels. Prices, availability  │
-│ and restrictions you set here are sent to them automatically.                   │
-│                                                                                 │
-│ ┌─ The team needs your help ──────────────────────── only when raised ────────┐ │
-│ │ Booking.com · Sign-in code needed · 2 h ago                                 │ │
-│ │ "We're signing in to Booking.com at 3 pm. Please send us the code you       │ │
-│ │  receive."                                    [ WhatsApp the team ]         │ │
-│ └─────────────────────────────────────────────────────────────────────────────┘ │
-│                                                                                 │
-│ Channel      Status                    Since      Bookings (30 d)               │
-│ Agoda        ● Live                    12 Oct     14                            │
-│ Booking.com  ◐ Being connected         —          —                             │
-│ Hostelworld  ○ Waiting for the team    —          —        (from onboarding)     │
-│                                                                                 │
-│ ┌─ What is on channels ───────────────────────────────────────────────────────┐ │
-│ │ ✓ Deluxe King · Standard, Breakfast included                                │ │
-│ │ ✓ Family Suite · Standard, 3-night package                                  │ │
-│ │ ✕ Garden Room · Day use     Day use plans are sold at the front desk only.  │ │
-│ │ ✕ 6-Bed Dorm · Bed rate     Sent: one unit per bed (BedAsUnit)              │ │
-│ └─────────────────────────────────────────────────────────────────────────────┘ │
-│                                                                                 │
-│ ┌─ Recent channel bookings ───────────────────────────────────────────────────┐ │
-│ │ AG-88214  Agoda    New        Tan Wei Ming  12–14 Nov   R-1043  [ Open ]    │ │
-│ │ BC-55120  Booking  Cancelled  Siti Aminah   3–5 Nov     R-1029  [ Open ]    │ │
-│ └─────────────────────────────────────────────────────────────────────────────┘ │
-│ Questions? Contact the estatell team.                  [ WhatsApp ] [ Email ]   │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
+## Pages
 
-- **The team needs your help** shows one box per open `channel_help_requests` row. There is no reply form: the owner answers by WhatsApp or email. The team marks it resolved.
-- **What is on channels** uses the same `ChannelCapability` reasons as the admin preview.
-- **Recent channel bookings** lists the last 10 saved channel bookings. Unsaved ones are not shown.
-- The team's WhatsApp and email come from platform settings. To decide when built: the setting names.
+| Page      | estatell team                                                                                                                                                                                     | Hotel                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Overview  | Counts (properties, channels live, alerts plus bookings not saved, new bookings today), a line for each property, the latest bookings and alerts                                                  | One sentence: up to date, sending, some updates are waiting, or being connected. Then its channels |
+| Inventory | 14 days of what estatell sends: free rooms (AVL), price (RATE) and restrictions (SS, CTA, CTD, ≥, ≤). Needs one property. A mark shows a value Channex holds differently, with the value it holds | The same, but the mark says "updating". **Edit rates** opens the rate calendar                     |
+| Bookings  | One row for each booking, as its newest message has it. **Not saved** rows have **Retry**                                                                                                         | The same without Not saved. The panel links to the reservation                                     |
+| Channels  | Each connection: hotel ID, status, mapped rates, bookings in 30 days, last error, deletion date, and the actions of the [admin tab](07-admin-channels-tab.md)                                     | Each connection: status, live since, bookings, and the rooms and rates on it                       |
+| Activity  | Open alerts (**Close**) and the last 20 closed, then every update with its error, task and failed tries                                                                                           | Every update: what, which room, which dates, Sent or Waiting. A refused update says Waiting        |
 
-## Statuses
+## Rules
 
-`ChannelOwnerStatus`, worked out from the admin state:
+- **Inventory check:** the page reads Channex (`GET /availability`, `GET /restrictions`) after it opens, and on **Check again**. One read is kept for 60 seconds, so a property is read once a minute at most for each screen of dates. Nothing is changed.
+- **Per-person plans** show the price at the top number of guests.
+- **Bookings** come from our own `channel_booking_revisions`, so Channex's masking of guest details does not matter. The guest name is the reservation's when there is one, so an anonymised guest stays anonymised.
+- **Separate Data classes** for the two sides (`Admin…` and `Hotel…` in `app/Data/Channels/Dashboard`). Hotels never get Channex's name or IDs, hotel IDs, OTA codes, errors, task IDs, alerts or unsaved bookings. A test checks every hotel page.
 
-| Admin state                                    | Owner sees                      |
-| ---------------------------------------------- | ------------------------------- |
-| OTA lists row, no connection yet               | ○ Waiting for the team          |
-| Connection Draft or Mapped                     | ◐ Being connected               |
-| Help request open                              | ◐ Being connected, plus the box |
-| Active                                         | ● Live                          |
-| Paused or Error, on the connection or property | ◐ Paused by the team            |
+## Hotel statuses
 
-## Other owner touchpoints
+`ChannelOwnerStatus`:
 
-| Where                       | What                                                                                      |
-| --------------------------- | ----------------------------------------------------------------------------------------- |
-| Rate calendar and bulk edit | One line: "Changes go to Agoda and Booking.com within a minute." Lists the Live channels. |
-| Reservations                | OTA booking source badge and `external_reference`                                         |
-| Archive room type or plan   | The [archive guard](02-mappings-and-capability.md#archive-guard) message                  |
-| Notifications               | `ChannelBookingReceived`, `ChannelBookingCancelled`, `ChannelHelpRequested`               |
+| Connection                           | Hotel sees         |
+| ------------------------------------ | ------------------ |
+| Draft or Mapped                      | Being connected    |
+| Active, with the property Synced     | Live               |
+| Paused or Error, or property on hold | Paused by the team |
 
-## Never shown to owners
+## Not built
 
-Channex (the name, IDs and settings), hotel ID fields, the mapping table, sync errors and pauses, task IDs, unsaved bookings, alerts, pause, disconnect, full refresh, and Reveal.
+- Channel logs (the request and reply for each sync). Channex does not document the endpoint, and the logs hold OTA passwords and guest details.
+- Help requests (`channel_help_requests`) and the WhatsApp button. Hotels read "Contact the estatell team".

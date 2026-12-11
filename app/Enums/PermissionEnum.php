@@ -27,6 +27,7 @@ enum PermissionEnum: string
     case RatesView = 'rates.view';
     case RatesManage = 'rates.manage';
     case RatesOverrideRestrictions = 'rates.override-restrictions';
+    case ChannelView = 'channel.view';
     case GuestsView = 'guests.view';
     case GuestsManage = 'guests.manage';
     case GuestsBlacklist = 'guests.blacklist';
@@ -111,6 +112,7 @@ enum PermissionEnum: string
             self::RoomsBlock => __('Block rooms and beds'),
             self::NotificationManage => __('Manage notification settings'),
             self::RatesView => __('View the rate calendar'),
+            self::ChannelView => __('View the Channel Manager'),
             self::RatesManage => __('Edit rates and restrictions'),
             self::RatesOverrideRestrictions => __('Book past rate restrictions'),
             self::GuestsView => __('View guests'),
@@ -202,7 +204,7 @@ enum PermissionEnum: string
     {
         return match ($this) {
             self::FrontDeskView, self::FrontDeskCheckIn, self::FrontDeskCheckOut, self::FrontDeskCheckInWithoutCard, self::FrontDeskWaiveFees, self::FrontDeskUndoCheckIn, self::FrontDeskUndoCheckOut, self::RegistrationCardSign, self::RegistrationCardSendLink, self::RegistrationCardVoid => __('Front desk'),
-            self::ReservationsView, self::ReservationsManage, self::ReservationsChangePrice, self::EventsView, self::EventsManage, self::FacilitiesBook, self::RatesView, self::RatesManage, self::RatesOverrideRestrictions => __('Reservations'),
+            self::ReservationsView, self::ReservationsManage, self::ReservationsChangePrice, self::EventsView, self::EventsManage, self::FacilitiesBook, self::RatesView, self::RatesManage, self::RatesOverrideRestrictions, self::ChannelView => __('Reservations'),
             self::GuestsView, self::GuestsManage, self::GuestsBlacklist, self::GuestsViewDocuments, self::GuestsMerge, self::GuestsAnonymize, self::GuestRequestsView, self::GuestRequestsManage, self::GuestRequestsResolve, self::AiChatsClose => __('Guests'),
             self::FolioPostCharge, self::FolioReverse, self::FolioTransfer, self::FolioDiscount, self::FolioDiscountOpen, self::FolioClose, self::FolioReopen, self::FolioPrintVoucher, self::FolioManual, self::FolioViewManualEntries, self::FolioWaiveTax, self::PaymentRecord, self::PaymentRefund, self::PaymentRefundOtherMethod => __('Folio and payments'),
             self::RoomsView, self::RoomsManage, self::RoomsBlock, self::HousekeepingView, self::HousekeepingUpdate, self::HousekeepingInspect, self::HousekeepingEditTimes, self::NightAuditRun, self::NightAuditForce, self::NightAuditReceiveReport, self::ReportsView => __('Operations'),

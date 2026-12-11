@@ -108,7 +108,7 @@ enum NavigationContext: string
             ],
             self::Reports => ['reports.*'],
             self::ActivityLog => ['reports.activity-log', 'reports.sent-emails'],
-            self::Settings => ['settings.*'],
+            self::Settings => ['settings.*', 'channel-manager.*'],
             self::GroupFrontDesk => [
                 'group.dashboard',
                 'group.reservations',

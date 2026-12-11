@@ -49,23 +49,31 @@ class ChannelOtaOverview
                 continue;
             }
 
-            $rows[] = new ChannelOtaRowData(
-                otaChannelId: $channel->id,
-                name: $channel->name,
-                hotelId: ($connection === null ? null : ChannelHotelId::from($connection->settings ?? [])) ?? $credential?->property_code,
-                status: $connection === null ? null : BadgeData::fromChannelConnectionStatus($connection->status),
-                connectionId: $connection?->id,
-                canConnect: $connection === null && $this->isSupported($channel),
-                note: $connection === null ? $this->note($channel) : null,
-                lastError: $connection?->last_error,
-                canActivate: $connection?->status === ChannelConnectionStatus::Mapped,
-                canPause: $connection?->status === ChannelConnectionStatus::Active,
-                canResume: $connection?->status === ChannelConnectionStatus::Paused,
-                canImport: $connection?->status === ChannelConnectionStatus::Active && self::canImportFutureBookings($channel),
-            );
+            $rows[] = $this->row($channel, $connection, $credential);
         }
 
         return $rows;
+    }
+
+    /**
+     * One OTA line: its connection, or whether it can be connected.
+     */
+    public function row(OtaChannel $channel, ?ChannelConnection $connection, ?PropertyOtaCredential $credential = null): ChannelOtaRowData
+    {
+        return new ChannelOtaRowData(
+            otaChannelId: $channel->id,
+            name: $channel->name,
+            hotelId: ($connection === null ? null : ChannelHotelId::from($connection->settings ?? [])) ?? $credential?->property_code,
+            status: $connection === null ? null : BadgeData::fromChannelConnectionStatus($connection->status),
+            connectionId: $connection?->id,
+            canConnect: $connection === null && $this->isSupported($channel),
+            note: $connection === null ? $this->note($channel) : null,
+            lastError: $connection?->last_error,
+            canActivate: $connection?->status === ChannelConnectionStatus::Mapped,
+            canPause: $connection?->status === ChannelConnectionStatus::Active,
+            canResume: $connection?->status === ChannelConnectionStatus::Paused,
+            canImport: $connection?->status === ChannelConnectionStatus::Active && self::canImportFutureBookings($channel),
+        );
     }
 
     private function isSupported(OtaChannel $channel): bool
