@@ -9,6 +9,8 @@
 @source '../../node_modules/streamdown/dist/*.js';
 
 @custom-variant dark (&:is(.dark *));
+/* A phone held sideways: under `lg` wide and too short for every bar of the shell. */
+@custom-variant short (@media (width < 64rem) and (height < 31.25rem));
 
 @theme {
     --container-8xl: 90rem;

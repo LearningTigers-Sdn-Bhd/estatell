@@ -87,7 +87,14 @@ export function PickMenu({
     return (
         <DropdownMenu open onOpenChange={(open) => !open && onClose()}>
             <DropdownMenuTrigger
-                render={<span aria-hidden className="absolute inset-0" />}
+                render={
+                    <button
+                        type="button"
+                        aria-hidden
+                        tabIndex={-1}
+                        className="absolute inset-0"
+                    />
+                }
             />
             <DropdownMenuContent className="w-auto min-w-44">
                 <DropdownMenuGroup>

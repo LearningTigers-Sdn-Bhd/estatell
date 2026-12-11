@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/collapsible';
 import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { cn } from '@/lib/utils';
 import { sourceSelectOptions } from './booking-source-options';
 import {
     canSaveDates,
@@ -53,7 +54,10 @@ export type ReservationFilterOptions = Record<
 type StatusOption = App.Data.Reservations.ReservationStatusCountData;
 
 /**
- * The toolbar: the Cards or List switch, search, the Filters toggle, the Sort and Group menus, **Fields** (`onEditFields`) and the
+ * The toolbar, by its own width. Narrower than `@6xl` it has three rows: the Cards or List switch and search; the buttons; the
+ * filters in even columns (four, or two on a phone). Wider, the first two share a row and the filters keep their own widths.
+ *
+ * It holds the Cards or List switch, search, the Filters toggle, the Sort and Group menus, **Fields** (`onEditFields`) and the
  * Export menu. Under it the filter row slides open and closed: Status, source, company, sales person, segment, remarks, stay dates
  * and Reset. The toggle
  * counts the filters set in the row (`activeFilterCount`), and the open row is remembered in this browser.
@@ -142,7 +146,7 @@ export function ReservationFiltersBar({
     );
     const canSave = canSaveDates(filters, businessDate, movementDate);
     const actions = (differs || filters.search !== '') && (
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="col-span-full ml-auto flex flex-wrap items-center justify-end gap-2">
             {onSave && differs && !canSave && (
                 <span
                     id="save-view-hint"
@@ -175,8 +179,9 @@ export function ReservationFiltersBar({
     );
 
     return (
-        <Collapsible open={open} onOpenChange={setOpen}>
+        <Collapsible open={open} onOpenChange={setOpen} className="@container">
             <FilterBar
+                childrenRow
                 search={filters.search}
                 onSearchChange={(search) => onChange({ search })}
                 searchPlaceholder="Search reservations by ref, guest, phone or email"
@@ -196,11 +201,11 @@ export function ReservationFiltersBar({
                     >
                         <ToggleGroupItem value="cards" aria-label="Cards">
                             <LayoutGrid />
-                            Cards
+                            <span className="max-sm:hidden">Cards</span>
                         </ToggleGroupItem>
                         <ToggleGroupItem value="list" aria-label="List">
                             <List />
-                            List
+                            <span className="max-sm:hidden">List</span>
                         </ToggleGroupItem>
                     </ToggleGroup>
                 }
@@ -208,7 +213,17 @@ export function ReservationFiltersBar({
                 <CollapsibleTrigger
                     render={<Button type="button" variant="outline" />}
                 >
-                    {open ? <FunnelX aria-hidden /> : <Funnel aria-hidden />}
+                    {open ? (
+                        <FunnelX
+                            aria-hidden
+                            className={cn(count > 0 && 'max-sm:hidden')}
+                        />
+                    ) : (
+                        <Funnel
+                            aria-hidden
+                            className={cn(count > 0 && 'max-sm:hidden')}
+                        />
+                    )}
                     Filters
                     {count > 0 && <Badge variant="secondary">{count}</Badge>}
                 </CollapsibleTrigger>
@@ -231,13 +246,13 @@ export function ReservationFiltersBar({
                         onClick={onEditFields}
                     >
                         <Columns3 data-icon="inline-start" />
-                        Fields
+                        <span className="max-sm:sr-only">Fields</span>
                     </Button>
                 )}
                 {exportMenu}
             </FilterBar>
             <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
-                <div className="flex flex-wrap items-center gap-2 pt-2">
+                <div className="grid grid-cols-2 items-center gap-2 pt-2 @2xl:grid-cols-4 @6xl:flex @6xl:flex-wrap">
                     {leadingFilters}
                     {statusOptions !== null && (
                         <FilterTickMenu
@@ -313,7 +328,12 @@ export function ReservationFiltersBar({
                             placeholder="All dates"
                             unit="night"
                             months={2}
-                            className="w-auto max-w-full"
+                            className={cn(
+                                'w-full @6xl:w-auto @6xl:max-w-full',
+                                filters.stay.from &&
+                                    filters.stay.to &&
+                                    'col-span-2',
+                            )}
                         />
                     ) : (
                         <DatePicker
@@ -325,7 +345,7 @@ export function ReservationFiltersBar({
                                     day: pickedDay(day, businessDate, defaults),
                                 })
                             }
-                            className="w-44"
+                            className="w-full @6xl:w-44"
                         />
                     )}
                     {open && actions}

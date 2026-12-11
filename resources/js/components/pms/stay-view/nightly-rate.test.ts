@@ -1,5 +1,6 @@
 import { expect, test } from 'vite-plus/test';
 import {
+    mixesRoomTypes,
     planChoices,
     plansOnDate,
     pricesByRoomType,
@@ -30,6 +31,16 @@ const rates = [
     row(1, 11),
     row(2, 10, [{ date: '2026-10-14', amount: '300.00', closed: true }]),
 ];
+
+test('no price fits several room types without a heading for each', () => {
+    const mixed = [{ roomTypeId: 1 }, { roomTypeId: 2 }];
+
+    expect(mixesRoomTypes(mixed, 'none')).toBe(true);
+    expect(mixesRoomTypes(mixed, 'room_type')).toBe(false);
+    expect(mixesRoomTypes([{ roomTypeId: 1 }, { roomTypeId: 1 }], 'none')).toBe(
+        false,
+    );
+});
 
 test('lists each plan once, in order', () => {
     expect(planChoices(rates).map((plan) => plan.id)).toEqual([10, 11]);

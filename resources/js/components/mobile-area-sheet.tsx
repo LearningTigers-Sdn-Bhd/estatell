@@ -18,8 +18,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { navIcon } from '@/lib/navigation';
 
 /**
- * The staff menu on small screens, where there is no rail: ☰ in the navbar opens a left sheet with Search (the ⌘K
- * palette), one tab per area (the current area first selected), that area's menu and the business date. Hidden from `md` up.
+ * The staff menu on phones and upright tablets, where there is no rail: ☰ in the navbar opens a left sheet with Search
+ * (the ⌘K palette, on phones only: the navbar has it from `md` up), one tab per area (the current area first selected),
+ * that area's menu and the business date. Hidden from `lg` up.
  * See docs/design-system/09-app-shell.md.
  */
 export function MobileAreaSheet({
@@ -54,7 +55,7 @@ export function MobileAreaSheet({
                 variant="ghost"
                 size="icon"
                 aria-label="Open menu"
-                className="-ml-1 md:hidden"
+                className="-ml-1 lg:hidden"
                 onClick={() => {
                     setTab(activeKey);
                     setOpen(true);
@@ -95,7 +96,7 @@ export function MobileAreaSheet({
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="w-full justify-start gap-2 font-normal text-muted-foreground"
+                                    className="w-full justify-start gap-2 font-normal text-muted-foreground md:hidden"
                                     onClick={() => {
                                         searchAfterClose.current = true;
                                         setOpen(false);

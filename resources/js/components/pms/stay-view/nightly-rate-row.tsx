@@ -107,7 +107,9 @@ export function RatePlanMenu({
     const current = planMenuLabel(plans, ratePlanIds);
     const label = (
         <>
-            <span className="text-grid-muted-foreground">Rate plans:</span>
+            <span className="text-grid-muted-foreground max-lg:hidden">
+                Rate plans:
+            </span>
             <span className="truncate">{current}</span>
             <ChevronDown data-icon="inline-end" />
         </>

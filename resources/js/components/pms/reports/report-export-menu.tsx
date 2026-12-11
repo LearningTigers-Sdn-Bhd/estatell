@@ -22,6 +22,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
 import { postDownload } from '@/lib/post-download';
+import { cn } from '@/lib/utils';
 import { pdf, spreadsheet } from '@/routes/reports';
 
 /**
@@ -43,6 +44,7 @@ export function ReportExportMenu({
     filter = {},
     params = {},
     blockedReason,
+    iconOnPhone = false,
     children,
 }: {
     report: App.Enums.ReportKey;
@@ -50,6 +52,8 @@ export function ReportExportMenu({
     dates: Record<string, string>;
     sort: string;
     rowKeys: string[];
+    /** Shows only the icon on a phone, for a crowded toolbar. */
+    iconOnPhone?: boolean;
     /** Where the menu opens. The floating bulk action bar opens it upwards. */
     side?: 'top' | 'bottom';
     /** Own export routes, for a page whose users do not have `reports.view`. Default: the shared report routes. */
@@ -104,8 +108,13 @@ export function ReportExportMenu({
                     ) : (
                         <Download data-icon="inline-start" />
                     )}
-                    {label}
-                    <ChevronDown data-icon="inline-end" />
+                    <span className={cn(iconOnPhone && 'max-sm:sr-only')}>
+                        {label}
+                    </span>
+                    <ChevronDown
+                        data-icon="inline-end"
+                        className={cn(iconOnPhone && 'max-sm:hidden')}
+                    />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" side={side} className="w-56">
                     <DropdownMenuGroup>

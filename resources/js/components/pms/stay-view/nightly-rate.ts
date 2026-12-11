@@ -41,6 +41,21 @@ export function resolveChoice(
     return { ratePlanId: ratePlanIds[0] ?? null, ratePlanIds };
 }
 
+/** Why no price shows while `mixesRoomTypes` is true. */
+export const MIXED_ROOM_TYPES_HINT =
+    'Several room types are on screen, so no one price fits. Group by Room type to see and edit rates.';
+
+/** Whether the rooms on screen are of several room types with no heading for each, so no price is right for all. */
+export function mixesRoomTypes(
+    rooms: Pick<App.Data.StayView.RoomRowData, 'roomTypeId'>[],
+    groupBy: App.Data.StayView.StayViewFiltersData['groupBy'],
+): boolean {
+    return (
+        groupBy !== 'room_type' &&
+        new Set(rooms.map((room) => room.roomTypeId)).size > 1
+    );
+}
+
 /** Picks or unpicks a plan. The last picked plan stays, so the row always shows prices. */
 export function togglePlan(
     rates: Row[],

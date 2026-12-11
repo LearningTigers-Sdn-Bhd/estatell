@@ -7,10 +7,12 @@ import { setUrlDefaults } from '@/wayfinder';
 export default function AppLayout({
     breadcrumbs = [],
     variant = 'default',
+    fullScreen = false,
     children,
 }: {
     breadcrumbs?: BreadcrumbItem[];
     variant?: PageLayoutVariant;
+    fullScreen?: boolean;
     children: React.ReactNode;
 }) {
     const { property } = usePage().props;
@@ -23,7 +25,11 @@ export default function AppLayout({
     setUrlDefaults({ property: property?.code });
 
     return (
-        <AppLayoutTemplate breadcrumbs={breadcrumbs} variant={variant}>
+        <AppLayoutTemplate
+            breadcrumbs={breadcrumbs}
+            variant={variant}
+            fullScreen={fullScreen}
+        >
             {children}
         </AppLayoutTemplate>
     );

@@ -287,9 +287,10 @@ export function DateRangePicker({
         }
     };
 
+    // No box of its own: the menu and the calendar button are two items of the filter row around them.
     if (presetsLabel) {
         return (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="contents">
                 <FilterMenu
                     label={presetsLabel}
                     options={presetItems}
