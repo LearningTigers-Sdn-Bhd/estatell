@@ -554,7 +554,7 @@ export default function ReservationsIndex({
                         </p>
                     )}
 
-                    <div className="relative flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+                    <div className="relative flex flex-col gap-4 lg:-mx-4 lg:-mt-1 lg:-mb-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-4 lg:pt-1 lg:pb-4">
                         {view === 'list' ? (
                             <ReservationList
                                 reservations={reservations.data}
