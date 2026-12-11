@@ -61,7 +61,7 @@ export function ReservationSortMenu({
                     }
                     className="text-muted-foreground"
                 />
-                <ChevronDown data-icon="inline-end" />
+                <ChevronDown data-icon="inline-end" className="max-sm:hidden" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuGroup>

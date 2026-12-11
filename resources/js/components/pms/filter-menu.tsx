@@ -60,12 +60,12 @@ function FilterMenuTrigger(props: ComponentProps<typeof FilterButtonText>) {
                 <Button
                     type="button"
                     variant="outline"
-                    className="max-w-full"
+                    className="max-w-full justify-start"
                 />
             }
         >
             <FilterButtonText {...props} />
-            <ChevronDown data-icon="inline-end" />
+            <ChevronDown data-icon="inline-end" className="ml-auto" />
         </DropdownMenuTrigger>
     );
 }
@@ -285,7 +285,7 @@ export function FilterSearchMenu({
                     <Button
                         type="button"
                         variant="outline"
-                        className="max-w-full pr-2 [&>svg]:text-foreground"
+                        className="max-w-full justify-start pr-2 [&>svg]:ml-auto [&>svg]:text-foreground"
                     />
                 }
             >

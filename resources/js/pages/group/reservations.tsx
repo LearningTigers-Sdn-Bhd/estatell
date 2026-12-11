@@ -368,6 +368,7 @@ export default function GroupReservations({
                         }
                         exportMenu={
                             <ReportExportMenu
+                                iconOnPhone
                                 report="reservations"
                                 dates={'blocked' in range ? {} : range}
                                 filter={exportQuery.filter ?? {}}

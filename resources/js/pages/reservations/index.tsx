@@ -288,6 +288,7 @@ export default function ReservationsIndex({
     const guestListDate = movementDate ?? filters.stay.from;
     const exportMenu = (
         <ReportExportMenu
+            iconOnPhone
             report="reservations"
             dates={exportDates ?? {}}
             filter={exportFilter}

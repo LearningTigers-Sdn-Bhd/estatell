@@ -6,15 +6,21 @@ import {
     InputGroupAddon,
     InputGroupInput,
 } from '@/components/ui/input-group';
+import { cn } from '@/lib/utils';
 
 type Props = {
     search: string;
     onSearchChange: (search: string) => void;
     searchPlaceholder?: string;
-    /** Shown before the search box, for example a Cards or List switch. On a phone it sits above the box. */
+    /** Shown before the search box, for example a Cards or List switch. On a phone it sits above the box, unless `childrenRow` is set. */
     leading?: ReactNode;
     /** Filters such as `EnumSelect`s, shown after the search box. */
     children?: ReactNode;
+    /**
+     * Keeps `children` on a row of their own, sharing its width, until they fit beside the search box, and `leading`
+     * beside the box on a phone too. For a bar with many buttons. Needs an `@container` around the bar.
+     */
+    childrenRow?: boolean;
 };
 
 /**
@@ -28,6 +34,7 @@ export function FilterBar({
     searchPlaceholder = 'Search',
     leading,
     children,
+    childrenRow = false,
 }: Props) {
     const [draft, setDraft] = useState(search);
     const latest = useRef(onSearchChange);
@@ -61,7 +68,12 @@ export function FilterBar({
     return (
         <div className="flex flex-wrap items-center gap-2">
             {leading}
-            <InputGroup className="w-full sm:w-auto sm:min-w-56 sm:flex-1">
+            <InputGroup
+                className={cn(
+                    'sm:w-auto sm:min-w-56 sm:flex-1',
+                    childrenRow ? 'w-auto flex-1' : 'w-full',
+                )}
+            >
                 <InputGroupAddon>
                     <Search />
                 </InputGroupAddon>
@@ -73,7 +85,13 @@ export function FilterBar({
                     aria-label={searchPlaceholder}
                 />
             </InputGroup>
-            {children}
+            {childrenRow ? (
+                <div className="flex w-full flex-wrap items-center gap-2 *:grow @6xl:w-auto @6xl:*:grow-0">
+                    {children}
+                </div>
+            ) : (
+                children
+            )}
         </div>
     );
 }

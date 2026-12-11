@@ -51,7 +51,7 @@ export function ReservationGroupMenu({
                             ?.label
                     }
                 </span>
-                <ChevronDown data-icon="inline-end" />
+                <ChevronDown data-icon="inline-end" className="max-sm:hidden" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
                 {sections.map((section, at) => (
