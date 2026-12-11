@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Pin } from 'lucide-react';
+import { Pin, PinOff } from 'lucide-react';
 import {
     useEffect,
     useImperativeHandle,
@@ -9,6 +9,11 @@ import {
 } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useElementWidth } from '@/hooks/use-element-width';
 import { cn } from '@/lib/utils';
 import { nightScrollLeft, PIN_WIDTH, scrollLeftAfterPin } from './column-pin';
@@ -224,7 +229,7 @@ export function DateGrid<Row extends GridRow>({
     // Unpinned, the labels stick only once they are fully off the left edge, so they scroll away with the nights.
     const labelPosition = cn('sticky', onPinnedChange && SLIDE);
     const labelStyle = { width: labelWidth, left: pinned ? 0 : -labelWidth };
-    const pinLabel = pinned ? 'Unpin the left column' : 'Pin the left column';
+    const pinLabel = pinned ? 'Unpin column' : 'Pin column';
     const narrow = columnWidth < 64;
     const rowsHeight = rowVirtualizer.getTotalSize();
     const hasFooter = renderFooterCell !== undefined;
@@ -333,25 +338,32 @@ export function DateGrid<Row extends GridRow>({
                                     left: pinned ? labelWidth - PIN_WIDTH : 0,
                                 }}
                             >
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    aria-label={pinLabel}
-                                    title={pinLabel}
-                                    className="pointer-events-auto relative after:absolute after:-inset-1"
-                                    onClick={togglePinned}
-                                >
-                                    <Pin
-                                        aria-hidden
-                                        className={cn(
-                                            'transition-transform duration-200 ease-out motion-reduce:transition-none',
-                                            pinned
-                                                ? 'fill-current'
-                                                : 'rotate-45 text-muted-foreground',
+                                <Tooltip>
+                                    <TooltipTrigger
+                                        render={
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="icon-sm"
+                                                aria-label={pinLabel}
+                                                className="pointer-events-auto"
+                                                onClick={togglePinned}
+                                            />
+                                        }
+                                    >
+                                        {pinned ? (
+                                            <Pin
+                                                aria-hidden
+                                                className="fill-current text-primary"
+                                            />
+                                        ) : (
+                                            <PinOff aria-hidden />
                                         )}
-                                    />
-                                </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="bottom">
+                                        {pinLabel}
+                                    </TooltipContent>
+                                </Tooltip>
                             </div>
                         </div>
                     )}
@@ -360,7 +372,7 @@ export function DateGrid<Row extends GridRow>({
                         className={cn(
                             labelPosition,
                             'z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
-                            canPin && 'pr-9',
+                            canPin && 'pr-11',
                         )}
                         style={labelStyle}
                     >

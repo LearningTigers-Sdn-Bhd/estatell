@@ -497,7 +497,7 @@ TypeScript types come from the Data classes through `spatie/laravel-typescript-t
 - Built first for the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md), then reused here (`DateGrid`).
 - CSS grid with one column per night and a sticky first column, header and footer. Rows and columns are virtualized with `@tanstack/react-virtual`.
 - **Pin the left column** (user, 2026-12-11). On every screen size, a pin button in the grid's top-left corner, right of the Rate plans menu, lets the room names scroll away with the nights, or keeps them in view. Pinned by default; each browser remembers it for each calendar (`useColumnPinned`).
-    - The button has its own 32 px cell in the date header (`PIN_WIDTH`). With the names scrolled away it stops at the left edge, so one click brings the names back. It shows only while the nights do not all fit.
+    - The button is outlined, with a tooltip, in its own 40 px cell in the date header (`PIN_WIDTH`). Pinned shows a filled pin in the primary colour, unpinned a crossed-out pin. With the names scrolled away it stops at the left edge, so one click brings the names back. It shows only while the nights do not all fit.
     - The names and nights slide together for 200 ms (`useSlideScroll`), or jump when the user prefers reduced motion. The first night in view stays the same (`scrollLeftAfterPin`).
     - **Today** puts today first in view, right after the names or the button's cell, so no date is covered.
     - The Timeline and the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md) have it. The group Timeline and saved prices do not.

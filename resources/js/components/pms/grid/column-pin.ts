@@ -1,5 +1,5 @@
 /** The width of the pin button's cell in the date header, in pixels. It stays in view with the labels scrolled away. */
-export const PIN_WIDTH = 32;
+export const PIN_WIDTH = 40;
 
 /**
  * How far to scroll so a night is the first one in view: right after the label column when it is pinned, or after the
