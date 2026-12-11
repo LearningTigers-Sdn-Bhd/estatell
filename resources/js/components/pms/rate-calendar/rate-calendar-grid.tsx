@@ -16,6 +16,7 @@ import type { EditingCell } from './rate-cell-sheet';
 import {
     buildRows,
     cellFlags,
+    fitMarkers,
     formatAmount,
     indexAvailability,
     indexCells,
@@ -74,6 +75,7 @@ export function RateCell({
     derived,
     stayNights,
     staged,
+    width = 88,
 }: {
     cell: Cell | undefined;
     derived: boolean;
@@ -81,19 +83,20 @@ export function RateCell({
     staged: boolean;
     /** The fixed length of a package stay. The price on a package cell is for the whole stay. */
     stayNights: number | null;
+    /** The width of a night in pixels, to fit the restrictions. The grid's default without it. */
+    width?: number;
 }) {
     if (!cell) {
         return null;
     }
 
-    const flags = cellFlags(cell);
-    const limit = stayLimit(cell);
+    const { shown, hidden } = fitMarkers(cell, width);
 
     return (
         <div
             title={cellTitle(cell, derived, stayNights)}
             className={cn(
-                'relative flex h-full flex-col items-center justify-center overflow-hidden text-xs whitespace-nowrap tabular-nums lg:gap-0.5',
+                'relative flex h-full flex-col items-center justify-center text-xs whitespace-nowrap tabular-nums lg:gap-0.5',
                 cell.stopSell && 'bg-destructive/10',
                 staged && 'bg-info/10 ring-1 ring-info ring-inset',
             )}
@@ -132,26 +135,31 @@ export function RateCell({
                     )}
                 </span>
             )}
-            {(flags.length > 0 || limit || cell.arrivalNotAllowed) && (
+            {shown.length > 0 && (
                 <span
                     aria-hidden
-                    className="flex items-center gap-0.5 text-grid-muted-foreground lg:gap-1"
+                    className="flex items-center gap-0.5 text-grid-muted-foreground"
                 >
-                    {cell.stopSell && (
-                        <Ban className="size-3 text-destructive" />
+                    {shown.map((marker) =>
+                        marker.key === 'stop-sell' ? (
+                            <Ban
+                                key={marker.key}
+                                className="size-3 text-destructive"
+                            />
+                        ) : (
+                            <span
+                                key={marker.key}
+                                className={cn(
+                                    (marker.key === 'closed-arrival' ||
+                                        marker.key === 'closed-departure') &&
+                                        'rounded-sm bg-warning px-1 text-warning-foreground',
+                                )}
+                            >
+                                {marker.text}
+                            </span>
+                        ),
                     )}
-                    {cell.closedToArrival && (
-                        <span className="rounded-sm bg-warning px-1 text-warning-foreground">
-                            CTA
-                        </span>
-                    )}
-                    {cell.closedToDeparture && (
-                        <span className="rounded-sm bg-warning px-1 text-warning-foreground">
-                            CTD
-                        </span>
-                    )}
-                    {cell.arrivalNotAllowed && <span>No arrival</span>}
-                    {limit && <span>{limit}</span>}
+                    {hidden > 0 && <span>+{hidden}</span>}
                 </span>
             )}
         </div>
@@ -234,6 +242,7 @@ export function RateCalendarGrid({
     );
     const [editing, setEditing] = useState<EditingCell | null>(null);
     const screen = useScreenSize();
+    const nightWidth = screen === 'desktop' ? 88 : 72;
     const rows = useMemo(
         () => buildRows(roomTypes, filters, collapsedIds),
         [roomTypes, filters, collapsedIds],
@@ -276,7 +285,7 @@ export function RateCalendarGrid({
                 aria-label="Rate calendar"
                 className="rounded-none border-x-0"
                 labelWidth={labelWidthOn(screen, 288)}
-                columnWidth={screen === 'desktop' ? 88 : 72}
+                columnWidth={nightWidth}
                 pinKey="rate-calendar"
                 fill
                 {...HEIGHTS[screen === 'desktop' ? 'desktop' : 'narrow']}
@@ -394,6 +403,7 @@ export function RateCalendarGrid({
                         <RateCell
                             cell={shown}
                             staged={stagedChange !== undefined}
+                            width={nightWidth}
                             derived={row.plan.derived}
                             stayNights={
                                 row.plan.pricingBasis === 'package'

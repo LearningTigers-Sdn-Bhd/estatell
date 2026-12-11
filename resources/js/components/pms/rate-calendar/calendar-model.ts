@@ -143,6 +143,77 @@ export function stayLimit(cell: Cell): string | null {
     return null;
 }
 
+export type CellMarker = {
+    key: CellFlag | 'no-arrival' | 'stay-limit';
+    /** Empty for stop sell, which is an icon. */
+    text: string;
+    /** The width it takes at `text-xs`, in pixels, rounded up. */
+    width: number;
+};
+
+const MARKER_GAP = 2;
+/** The width of "+1" to "+4". */
+const MORE_WIDTH = 14;
+
+/** The restrictions of a cell in the order they show under its price. */
+function cellMarkers(cell: Cell): CellMarker[] {
+    const markers: CellMarker[] = cellFlags(cell).map((key) =>
+        key === 'stop-sell'
+            ? { key, text: '', width: 12 }
+            : {
+                  key,
+                  text: key === 'closed-arrival' ? 'CTA' : 'CTD',
+                  width: 34,
+              },
+    );
+    const limit = stayLimit(cell);
+
+    if (cell.arrivalNotAllowed) {
+        markers.push({ key: 'no-arrival', text: 'No arrival', width: 53 });
+    }
+
+    if (limit) {
+        markers.push({
+            key: 'stay-limit',
+            text: limit,
+            // "Min" and "Max" have wider letters than "nights".
+            width: limit.length * (limit.endsWith('nights') ? 6 : 7),
+        });
+    }
+
+    return markers;
+}
+
+/**
+ * The restrictions that fit on one line of a cell, and how many do not. The cell shows those as "+2", so a restriction
+ * is never cut off with no sign of it. The first one always shows.
+ */
+export function fitMarkers(
+    cell: Cell,
+    cellWidth: number,
+): { shown: CellMarker[]; hidden: number } {
+    const markers = cellMarkers(cell);
+    // One pixel is the cell's border.
+    const room = cellWidth - 1;
+    let count = markers.length;
+
+    while (count > 1) {
+        const line = markers
+            .slice(0, count)
+            .reduce((sum, marker) => sum + marker.width + MARKER_GAP, 0);
+        const needed =
+            count === markers.length ? line - MARKER_GAP : line + MORE_WIDTH;
+
+        if (needed <= room) {
+            break;
+        }
+
+        count -= 1;
+    }
+
+    return { shown: markers.slice(0, count), hidden: markers.length - count };
+}
+
 /** How many nights a package stay lasts, for example "2 nights". */
 export function nightsLabel(nights: number): string {
     return `${nights} ${nights === 1 ? 'night' : 'nights'}`;

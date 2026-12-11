@@ -2,6 +2,7 @@ import { expect, test } from 'vite-plus/test';
 import {
     buildRows,
     cellFlags,
+    fitMarkers,
     formatAmount,
     activePreset,
     addDays,
@@ -116,6 +117,40 @@ test('describes stay limits', () => {
     expect(stayLimit(cell({ minStay: 2 }))).toBe('Min 2');
     expect(stayLimit(cell({ maxStay: 7 }))).toBe('Max 7');
     expect(stayLimit(cell({ minStay: 2, maxStay: 5 }))).toBe('2-5 nights');
+});
+
+test('counts the restrictions that do not fit in a cell', () => {
+    const fit = (overrides: Partial<Cell>, width: number) => {
+        const { shown, hidden } = fitMarkers(cell(overrides), width);
+
+        return [shown.map((marker) => marker.key), hidden];
+    };
+    const closed = { closedToArrival: true, closedToDeparture: true };
+
+    expect(fit({}, 72)).toEqual([[], 0]);
+    expect(fit(closed, 72)).toEqual([
+        ['closed-arrival', 'closed-departure'],
+        0,
+    ]);
+    expect(fit({ ...closed, minStay: 2 }, 72)).toEqual([['closed-arrival'], 2]);
+    expect(fit({ ...closed, minStay: 2 }, 88)).toEqual([
+        ['closed-arrival', 'closed-departure'],
+        1,
+    ]);
+    expect(fit({ closedToArrival: true, minStay: 2 }, 72)).toEqual([
+        ['closed-arrival', 'stay-limit'],
+        0,
+    ]);
+});
+
+test('a cell always shows its first restriction', () => {
+    const { shown, hidden } = fitMarkers(
+        cell({ minStay: 10, maxStay: 30 }),
+        72,
+    );
+
+    expect(shown.map((marker) => marker.text)).toEqual(['10-30 nights']);
+    expect(hidden).toBe(0);
 });
 
 test('formats prices without trailing zeros', () => {
