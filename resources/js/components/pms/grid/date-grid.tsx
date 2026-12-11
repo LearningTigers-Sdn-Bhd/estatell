@@ -11,7 +11,7 @@ import type { ReactNode, Ref } from 'react';
 import { Button } from '@/components/ui/button';
 import { useElementWidth } from '@/hooks/use-element-width';
 import { cn } from '@/lib/utils';
-import { nightScrollLeft, scrollLeftAfterPin } from './column-pin';
+import { nightScrollLeft, PIN_WIDTH, scrollLeftAfterPin } from './column-pin';
 import type { DateColumn } from './date-columns';
 import { useViewportFit } from './use-viewport-fit';
 
@@ -319,18 +319,18 @@ export function DateGrid<Row extends GridRow>({
                             role="presentation"
                             className="pointer-events-none absolute inset-0 z-20"
                         >
-                            {/* Unpinned, the button moves up to the corner, clear of the date under it. */}
+                            {/* With the names scrolled away, the cell hides what passes under the button. */}
                             <div
                                 className={cn(
-                                    'sticky left-0 flex h-full w-fit',
-                                    pinned
-                                        ? 'items-center pl-2'
-                                        : 'items-start',
+                                    'sticky left-0 flex h-full items-center justify-center',
+                                    !pinned &&
+                                        'border-r border-grid-line bg-grid-header',
                                 )}
+                                style={{ width: PIN_WIDTH }}
                             >
                                 <Button
                                     type="button"
-                                    variant={pinned ? 'ghost' : 'outline'}
+                                    variant="ghost"
                                     size="icon-xs"
                                     aria-label={
                                         pinned
@@ -342,7 +342,7 @@ export function DateGrid<Row extends GridRow>({
                                             ? 'Unpin the left column'
                                             : 'Pin the left column'
                                     }
-                                    className="pointer-events-auto relative after:absolute after:-inset-2"
+                                    className="pointer-events-auto relative after:absolute after:-inset-1"
                                     onClick={togglePinned}
                                 >
                                     {pinned ? (
@@ -359,7 +359,7 @@ export function DateGrid<Row extends GridRow>({
                         className={cn(
                             labelPosition,
                             'z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
-                            canPin && 'pl-10',
+                            canPin && 'pl-9',
                         )}
                         style={{ width: labelWidth }}
                     >

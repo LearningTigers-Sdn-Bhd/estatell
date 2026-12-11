@@ -1,9 +1,9 @@
 import { expect, test } from 'vite-plus/test';
 import { nightScrollLeft, scrollLeftAfterPin } from './column-pin';
 
-test('a date jump puts the night first in view with the names pinned or not', () => {
+test('a date jump puts the night right after the names, or after the pin button when they scroll away', () => {
     expect(nightScrollLeft(3, 64, 224, true)).toBe(192);
-    expect(nightScrollLeft(3, 64, 224, false)).toBe(416);
+    expect(nightScrollLeft(3, 64, 224, false)).toBe(384);
 });
 
 test('pinning and unpinning keep the same first night in view', () => {

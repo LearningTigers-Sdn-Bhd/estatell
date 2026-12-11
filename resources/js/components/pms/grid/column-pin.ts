@@ -1,6 +1,9 @@
+/** The width of the pin button's cell in the date header, in pixels. It stays in view with the labels scrolled away. */
+export const PIN_WIDTH = 32;
+
 /**
- * How far to scroll so a night is the first one in view. A pinned label column covers the left of the grid, so the
- * night starts after it; an unpinned one scrolls away with the nights.
+ * How far to scroll so a night is the first one in view: right after the label column when it is pinned, or after the
+ * pin button's cell when the labels scroll away.
  */
 export function nightScrollLeft(
     index: number,
@@ -8,7 +11,7 @@ export function nightScrollLeft(
     labelWidth: number,
     pinned: boolean,
 ): number {
-    return index * columnWidth + (pinned ? 0 : labelWidth);
+    return index * columnWidth + (pinned ? 0 : labelWidth - PIN_WIDTH);
 }
 
 /**
@@ -20,5 +23,7 @@ export function scrollLeftAfterPin(
     labelWidth: number,
     pinned: boolean,
 ): number {
-    return Math.max(0, scrollLeft + (pinned ? -labelWidth : labelWidth));
+    const hidden = labelWidth - PIN_WIDTH;
+
+    return Math.max(0, scrollLeft + (pinned ? -hidden : hidden));
 }
