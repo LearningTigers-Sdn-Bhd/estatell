@@ -384,7 +384,7 @@ class ReservationDirectory
 
         return $query
             ->with(['booker', 'bookingSource', 'remarks', 'company', 'salesPerson', 'marketSegment'])
-            ->with(['units' => fn ($units) => $units->orderBy('id'), 'units.roomType', 'units.dayUse', 'units.ratePlan.inclusions.mealPeriod'])
+            ->with(['units' => fn ($units) => $units->orderBy('id'), 'units.roomType', 'units.remarks', 'units.dayUse', 'units.ratePlan.inclusions.mealPeriod'])
             ->when(array_any($scope->properties, fn (Property $property): bool => Transportation::allows($property, TransportMode::Boat)), fn (Builder $query) => $query->with('units.boatTrips'));
     }
 
@@ -789,7 +789,7 @@ class ReservationDirectory
     }
 
     /**
-     * Keep the reservations with a remark of any of the kinds that has text. No kinds keeps every reservation.
+     * Keep the reservations with a remark of any of the kinds that has text, of the booking or of one of its units. No kinds keeps every reservation.
      *
      * @template TModel of Model
      *
@@ -802,11 +802,20 @@ class ReservationDirectory
             return;
         }
 
-        $query->whereExists(fn ($remarks) => $remarks->selectRaw('1')
-            ->from('reservation_remarks')
-            ->whereColumn('reservation_remarks.reservation_id', 'reservations.id')
-            ->whereIn('reservation_remarks.kind', array_column($kinds, 'value'))
-            ->where('reservation_remarks.body', '!=', ''));
+        $values = array_column($kinds, 'value');
+
+        $query->where(fn (Builder $query) => $query
+            ->whereExists(fn ($remarks) => $remarks->selectRaw('1')
+                ->from('reservation_remarks')
+                ->whereColumn('reservation_remarks.reservation_id', 'reservations.id')
+                ->whereIn('reservation_remarks.kind', $values)
+                ->where('reservation_remarks.body', '!=', ''))
+            ->orWhereExists(fn ($remarks) => $remarks->selectRaw('1')
+                ->from('reservation_unit_remarks')
+                ->join('reservation_units as remark_units', 'remark_units.id', '=', 'reservation_unit_remarks.reservation_unit_id')
+                ->whereColumn('remark_units.reservation_id', 'reservations.id')
+                ->whereIn('reservation_unit_remarks.kind', $values)
+                ->where('reservation_unit_remarks.body', '!=', '')));
     }
 
     /**

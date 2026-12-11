@@ -130,6 +130,11 @@ class ReservationActivityLog
                 fn (string $kind): string => RemarkKind::tryFrom($kind)?->label() ?? $kind,
                 $properties->get('kinds', []),
             ))]),
+            'reservation.unit_remarks_updated' => __('Room notes updated: :kinds', ['kinds' => implode(', ', array_map(
+                fn (string $kind): string => RemarkKind::tryFrom($kind)?->label() ?? __('Notes'),
+                $properties->get('kinds', []),
+            ))]),
+            'reservation.room_swapped' => __('Room swapped: :from to :to', ['from' => $properties->get('from'), 'to' => $properties->get('to')]),
             'reservation.confirmation_letter_edited' => __('Confirmation letter edited (:language)', ['language' => Locale::tryFrom((string) $properties->get('locale'))?->label() ?? $properties->get('locale')]),
             'reservation.confirmation_letter_reset' => __('Confirmation letter reset to its template (:language)', ['language' => Locale::tryFrom((string) $properties->get('locale'))?->label() ?? $properties->get('locale')]),
             'reservation.group_updated' => $this->groupText($properties->get('old', []), $properties->get('new', [])),
@@ -156,7 +161,7 @@ class ReservationActivityLog
             $reason = $this->overrideReason($properties);
         }
 
-        if ($activity->event === 'reservation.night_price_changed') {
+        if (in_array($activity->event, ['reservation.night_price_changed', 'reservation.room_swapped'], true)) {
             $reason = (string) $properties->get('reason');
         }
 

@@ -7,6 +7,7 @@ import {
     Pencil,
     ReceiptText,
     Ship,
+    StickyNote,
     Tag,
     User,
     Users,
@@ -16,6 +17,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { EnumSelect } from '@/components/pms/enum-select';
+import type { EnumOption } from '@/components/pms/enum-select';
 import { Badge } from '@/components/ui/badge';
 import { MoneyText } from '@/components/pms/money-text';
 import { ChangeBoatTripDialog } from '@/components/pms/reservations/change-boat-trip-dialog';
@@ -26,6 +28,8 @@ import { DoorPins } from '@/components/pms/reservations/door-pins';
 import { KeyCards } from '@/components/pms/reservations/key-cards';
 import { RoomQrCard } from '@/components/pms/reservations/room-qr-card';
 import type { RoomQrData } from '@/components/pms/reservations/room-qr-card';
+import { ReservationRemarksStrip } from '@/components/pms/reservations/reservation-remarks-strip';
+import { UnitNotesDialog } from '@/components/pms/reservations/unit-notes-dialog';
 import { UnitActionsMenu } from '@/components/pms/reservations/unit-actions-menu';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -229,6 +233,7 @@ export function UnitsTab({
     currency,
     hasBoats,
     boatDepartures,
+    remarkKinds,
 }: {
     reservationId: number;
     unit: Unit | null;
@@ -248,10 +253,12 @@ export function UnitsTab({
     currency: App.Data.Property.CurrencyData | null;
     hasBoats: boolean;
     boatDepartures?: App.Data.Boats.BoatDepartureOptionData[];
+    remarkKinds: EnumOption[];
 }) {
     const [ticked, setTicked] = useState<number[]>([]);
     const [changingPrice, setChangingPrice] = useState(false);
     const [changingGuests, setChangingGuests] = useState(false);
+    const [editingNotes, setEditingNotes] = useState(false);
     const [boatChange, setBoatChange] = useState<{
         direction: App.Enums.TransportDirection;
         open: boolean;
@@ -261,6 +268,7 @@ export function UnitsTab({
         return <p className="text-sm text-muted-foreground">No units.</p>;
     }
 
+    const hasNotes = unit.notes !== null || unit.remarks.length > 0;
     const nightIds = unit.nights.map((night) => night.id);
     const tickedNow = ticked.filter((id) => nightIds.includes(id));
     const allTicked =
@@ -512,7 +520,43 @@ export function UnitsTab({
                         unit.primaryGuest
                     )}
                 </Detail>
+                {/* A booking of one room has its notes on the whole booking. */}
+                {(units.length > 1 || hasNotes) && (
+                    <div className="flex flex-col gap-2">
+                        <Detail icon={StickyNote} label="Room notes">
+                            <span className="whitespace-pre-line">
+                                {unit.notes ?? (
+                                    <span className="text-muted-foreground">
+                                        {hasNotes ? '' : 'None'}
+                                    </span>
+                                )}
+                            </span>
+                            {unit.canEditRemarks && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setEditingNotes(true)}
+                                >
+                                    {hasNotes ? 'Edit' : 'Add'}
+                                </Button>
+                            )}
+                        </Detail>
+                        <ReservationRemarksStrip
+                            label="Room remarks"
+                            remarks={unit.remarks}
+                        />
+                    </div>
+                )}
             </div>
+            {unit.canEditRemarks && (
+                <UnitNotesDialog
+                    open={editingNotes}
+                    onOpenChange={setEditingNotes}
+                    reservationId={reservationId}
+                    unit={unit}
+                    remarkKinds={remarkKinds}
+                />
+            )}
             {unit.stayType === 'day_use' ? (
                 <div className="flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-sm">
                     <span>

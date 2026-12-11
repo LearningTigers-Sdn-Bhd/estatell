@@ -1,4 +1,5 @@
 import {
+    ArrowLeftRight,
     CalendarClock,
     Clock,
     LogIn,
@@ -20,6 +21,7 @@ import { ChangeDatesDialog } from '@/components/pms/reservations/change-dates-di
 import { MoveRoomDialog } from '@/components/pms/reservations/move-room-dialog';
 import { LateCheckOutDialog } from '@/components/pms/reservations/late-check-out-dialog';
 import { ReinstateUnitDialog } from '@/components/pms/reservations/reinstate-unit-dialog';
+import { SwapRoomDialog } from '@/components/pms/reservations/swap-room-dialog';
 import { UndoStayDialog } from '@/components/pms/reservations/undo-stay-dialog';
 import { UnitPolicyFeeDialog } from '@/components/pms/reservations/unit-policy-fee-dialog';
 import { WaiveTaxDialog } from '@/components/pms/reservations/waive-tax-dialog';
@@ -43,6 +45,7 @@ const ICONS: Record<App.Enums.UnitAction, LucideIcon> = {
     reinstate: RotateCcw,
     'change-dates': CalendarClock,
     'move-room': MoveRight,
+    'swap-room': ArrowLeftRight,
     'undo-check-in': Undo2,
     'undo-check-out': Undo2,
     'waive-tax': ReceiptText,
@@ -153,6 +156,7 @@ export function UnitActionDialogs({
             />
             <ReinstateUnitDialog {...common} open={action === 'reinstate'} />
             <MoveRoomDialog {...common} open={action === 'move-room'} />
+            <SwapRoomDialog {...common} open={action === 'swap-room'} />
             <UndoStayDialog
                 {...common}
                 open={action === 'undo-check-in' || action === 'undo-check-out'}

@@ -766,6 +766,7 @@ export default function ReservationShow({
                                 currency={currency}
                                 hasBoats={hasBoats}
                                 boatDepartures={boatDepartures}
+                                remarkKinds={remarkKinds}
                             />
                         )}
                     </Workspace>

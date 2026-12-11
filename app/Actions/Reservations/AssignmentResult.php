@@ -5,7 +5,7 @@ namespace App\Actions\Reservations;
 use Carbon\CarbonInterface;
 
 /**
- * What `AssignRoom`, `AssignBed`, `MoveUnit` and `AutoAssignRooms` return: done, or a refusal code and the first night that is not free. The codes name the room or the bed.
+ * What `AssignRoom`, `AssignBed`, `MoveUnit`, `SwapUnitRooms` and `AutoAssignRooms` return: done, or a refusal code and the first night that is not free (a swap also names the room in `place`). The codes name the room or the bed.
  */
 class AssignmentResult
 {
@@ -35,9 +35,18 @@ class AssignmentResult
 
     public const REFUSAL_DAY_USE_UNIT = 'day_use_unit';
 
+    public const REFUSAL_SWAP_UNIT_NOT_FOUND = 'swap_unit_not_found';
+
+    public const REFUSAL_SWAP_NO_ROOM = 'swap_no_room';
+
+    public const REFUSAL_SWAP_WHOLE_DORM = 'swap_whole_dorm';
+
+    public const REFUSAL_SWAP_ROOM_TAKEN = 'swap_room_taken';
+
     private function __construct(
         public readonly ?string $refusal,
         public readonly ?CarbonInterface $date,
+        public readonly ?string $place = null,
     ) {}
 
     public static function assigned(): self
@@ -45,9 +54,9 @@ class AssignmentResult
         return new self(null, null);
     }
 
-    public static function refused(string $refusal, ?CarbonInterface $date = null): self
+    public static function refused(string $refusal, ?CarbonInterface $date = null, ?string $place = null): self
     {
-        return new self($refusal, $date);
+        return new self($refusal, $date, $place);
     }
 
     public function isRefused(): bool

@@ -23,7 +23,7 @@ use App\Services\Property\PropertyToday;
 use Carbon\CarbonImmutable;
 
 /**
- * The actions the unit ⋯ menu lists: those the unit's status allows, the dates allow and the user's permissions cover. A day use unit never lists Late check-out or Change dates. It reads only.
+ * The actions the unit ⋯ menu lists: those the unit's status allows, the dates allow and the user's permissions cover. A day use unit never lists Late check-out, Change dates or Swap room. It reads only.
  */
 class UnitActionMenu
 {
@@ -123,7 +123,7 @@ class UnitActionMenu
                 && $user->can(PermissionEnum::ReservationsManage->value)
                 && ! $unit->roomType()->where('sell_unit', SellUnit::Bed)->exists(),
             UnitAction::LateCheckOut => $stayDay === $departure,
-            UnitAction::Reinstate, UnitAction::MoveRoom => $businessDate < $departure,
+            UnitAction::Reinstate, UnitAction::MoveRoom, UnitAction::SwapRoom => $businessDate < $departure,
             default => true,
         };
     }
@@ -154,7 +154,7 @@ class UnitActionMenu
             UnitAction::CheckOut, UnitAction::NoShow => $businessDate >= $date,
             UnitAction::Reinstate, UnitAction::MoveRoom => $businessDate <= $date,
             UnitAction::Cancel, UnitAction::WaiveTax => true,
-            UnitAction::LateCheckOut, UnitAction::CheckOutAsDayUse, UnitAction::ChangeDates, UnitAction::UndoCheckIn, UnitAction::UndoCheckOut => false,
+            UnitAction::LateCheckOut, UnitAction::CheckOutAsDayUse, UnitAction::ChangeDates, UnitAction::SwapRoom, UnitAction::UndoCheckIn, UnitAction::UndoCheckOut => false,
         };
     }
 

@@ -4,10 +4,10 @@ namespace App\Data\Reports;
 
 use App\Data\Shared\BadgeData;
 use App\Enums\RemarkKind;
-use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
 use App\Services\Meals\MealPlanLabel;
 use App\Services\Reservations\StayLabel;
+use App\Services\Reservations\UnitRemarks;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
@@ -148,7 +148,7 @@ class ArrivalRow extends Data implements ReportRow
     /**
      * Expects the unit's `nights_sum_amount` and `nights_count` (`withSum` / `withCount` of `nights`), its
      * `ratePlan.inclusions.mealPeriod`, and the reservation's `bookingSource`, `creator`, `salesPerson`, `marketSegment`
-     * and `remarks`. **Rate** is the average room price per night (`unit_nights.amount`, before tax).
+     * and `remarks`, and the unit's own `remarks`. **Rate** is the average room price per night (`unit_nights.amount`, before tax).
      *
      * @param  string|null  $boat  The boat text, or null while the Boats feature is off.
      * @param  string|null  $pickUp  The road transfer in (`TransferLabel`), null without one or while Transfers is off.
@@ -159,7 +159,7 @@ class ArrivalRow extends Data implements ReportRow
     public static function fromModel(ReservationUnit $unit, ?string $room, array $money, ?string $boat = null, ?string $pickUp = null, ?string $dropOff = null): self
     {
         $reservation = $unit->reservation;
-        $remarks = $reservation->remarks->mapWithKeys(fn (ReservationRemark $remark): array => [$remark->kind->value => $remark->body]);
+        $remark = fn (RemarkKind $kind): ?string => app(UnitRemarks::class)->text($reservation, [$unit], $kind);
         $nightCount = (int) $unit->getAttribute('nights_count');
         $nightsAmount = BigDecimal::of((string) ($unit->getAttribute('nights_sum_amount') ?? '0'));
         $occupant = ($unit->guests->firstWhere('is_primary', true) ?? $unit->guests->first())->guest ?? $reservation->booker;
@@ -195,10 +195,10 @@ class ArrivalRow extends Data implements ReportRow
             market_segment: $reservation->marketSegment?->name,
             sales_person: $reservation->salesPerson?->name,
             booked_by: $reservation->creator?->name,
-            housekeeping_remarks: $remarks->get(RemarkKind::Housekeeping->value),
-            dietary_remarks: $remarks->get(RemarkKind::Dietary->value),
-            package_remarks: $remarks->get(RemarkKind::Package->value),
-            payment_remarks: $remarks->get(RemarkKind::Payment->value),
+            housekeeping_remarks: $remark(RemarkKind::Housekeeping),
+            dietary_remarks: $remark(RemarkKind::Dietary),
+            package_remarks: $remark(RemarkKind::Package),
+            payment_remarks: $remark(RemarkKind::Payment),
             pick_up: $pickUp,
             drop_off: $dropOff,
         );

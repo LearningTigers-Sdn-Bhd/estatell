@@ -7047,6 +7047,9 @@ hasPriceOverride: boolean,
 canChangeGuests: boolean,
 taxWaivers: App.Data.Reservations.UnitTaxWaiverData[],
 taxWaiverForm: App.Data.Reservations.UnitTaxWaiverFormData | null,
+notes: string | null,
+remarks: App.Data.Reservations.ReservationRemarkData[],
+canEditRemarks: boolean,
 };
 export type ReservationUnitOptionData = {
 id: number,
@@ -7077,6 +7080,7 @@ total: string,
 status: App.Data.Shared.BadgeData,
 boatIn: string | null,
 boatOut: string | null,
+notes: string | null,
 };
 export type ReservationViewData = {
 key: string,
@@ -7277,6 +7281,23 @@ export type UnitReinstatePreviewData = {
 previousTotal: string | null,
 newTotal: string | null,
 error: string | null,
+};
+export type UnitSwapOptionData = {
+id: number,
+room: string,
+roomType: string,
+guest: string,
+status: string,
+arrival: string,
+departure: string,
+sameDates: boolean,
+};
+export type UnitSwapPreviewData = {
+current: string | null,
+sellsBeds: boolean,
+options: App.Data.Reservations.UnitSwapOptionData[],
+error: string | null,
+pickError: string | null,
 };
 export type UnitTaxWaiverData = {
 taxId: number,
@@ -8244,7 +8265,7 @@ export type TransactionKind = 'charge' | 'payment' | 'adjustment' | 'tax';
 export type TransportChargeType = 'per_person' | 'private' | 'included' | 'own';
 export type TransportDirection = 'in' | 'out';
 export type TransportMode = 'boat' | 'road';
-export type UnitAction = 'check-in' | 'check-out' | 'check-out-as-day-use' | 'late-check-out' | 'change-dates' | 'cancel' | 'no-show' | 'reinstate' | 'move-room' | 'undo-check-in' | 'undo-check-out' | 'waive-tax';
+export type UnitAction = 'check-in' | 'check-out' | 'check-out-as-day-use' | 'late-check-out' | 'change-dates' | 'cancel' | 'no-show' | 'reinstate' | 'move-room' | 'swap-room' | 'undo-check-in' | 'undo-check-out' | 'waive-tax';
 export type UnitMovement = 'arrivals' | 'departures';
 export type UnitOwnerKind = 'individual' | 'company';
 export type UnitOwnerLinkStatus = 'pending' | 'active' | 'revoked';

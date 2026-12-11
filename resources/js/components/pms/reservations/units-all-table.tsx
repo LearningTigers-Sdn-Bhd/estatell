@@ -1,4 +1,4 @@
-import { CalendarClock, Ship, Tag } from 'lucide-react';
+import { CalendarClock, Ship, StickyNote, Tag } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { DateText } from '@/components/pms/date-text';
@@ -57,6 +57,23 @@ function BoatLine({ row }: { row: Row }) {
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
             <Ship aria-hidden className="size-3.5 shrink-0" />
             In {row.boatIn ?? 'Not set'} · Out {row.boatOut ?? 'Not set'}
+        </span>
+    );
+}
+
+/** The room's own notes under the guest, in one line. */
+function NotesLine({ notes }: { notes: string | null }) {
+    if (notes === null) {
+        return null;
+    }
+
+    return (
+        <span
+            className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+            title={notes}
+        >
+            <StickyNote aria-hidden className="size-3.5 shrink-0" />
+            <span className="truncate">{notes}</span>
         </span>
     );
 }
@@ -190,6 +207,7 @@ export function UnitsAllTable({
                                     )}
                                 >
                                     {row.primaryGuest ?? 'No primary guest'}
+                                    <NotesLine notes={row.notes} />
                                 </TableCell>
                                 <TableCell>
                                     <PaxCount stay={row} />
@@ -258,6 +276,7 @@ export function UnitsAllTable({
                             >
                                 {row.primaryGuest ?? 'No primary guest'}
                             </span>
+                            <NotesLine notes={row.notes} />
                             <PaxCount stay={row} size="sm" />
                             <span className="text-muted-foreground tabular-nums">
                                 <Stay row={row} />

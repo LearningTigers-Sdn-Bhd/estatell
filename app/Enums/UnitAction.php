@@ -17,6 +17,7 @@ enum UnitAction: string
     case NoShow = 'no-show';
     case Reinstate = 'reinstate';
     case MoveRoom = 'move-room';
+    case SwapRoom = 'swap-room';
     case UndoCheckIn = 'undo-check-in';
     case UndoCheckOut = 'undo-check-out';
     case WaiveTax = 'waive-tax';
@@ -33,6 +34,7 @@ enum UnitAction: string
             self::Reinstate => __('Reinstate'),
             self::ChangeDates => __('Change dates'),
             self::MoveRoom => __('Move room'),
+            self::SwapRoom => __('Swap room'),
             self::UndoCheckIn => __('Undo check-in'),
             self::UndoCheckOut => __('Undo check-out'),
             self::WaiveTax => __('Taxes paid elsewhere…'),
@@ -47,7 +49,7 @@ enum UnitAction: string
             self::UndoCheckIn => PermissionEnum::FrontDeskUndoCheckIn,
             self::UndoCheckOut => PermissionEnum::FrontDeskUndoCheckOut,
             self::WaiveTax => PermissionEnum::FolioWaiveTax,
-            self::Cancel, self::NoShow, self::Reinstate, self::ChangeDates, self::MoveRoom => PermissionEnum::ReservationsManage,
+            self::Cancel, self::NoShow, self::Reinstate, self::ChangeDates, self::MoveRoom, self::SwapRoom => PermissionEnum::ReservationsManage,
         };
     }
 
@@ -66,7 +68,7 @@ enum UnitAction: string
             self::Cancel => $status->canTransitionTo(UnitStatus::Cancelled),
             self::NoShow => $status->canTransitionTo(UnitStatus::NoShow),
             self::Reinstate => $status->canTransitionTo(UnitStatus::Confirmed),
-            self::ChangeDates, self::MoveRoom => in_array($status, [UnitStatus::Confirmed, UnitStatus::CheckedIn], true),
+            self::ChangeDates, self::MoveRoom, self::SwapRoom => in_array($status, [UnitStatus::Confirmed, UnitStatus::CheckedIn], true),
             self::WaiveTax => in_array($status, [UnitStatus::Confirmed, UnitStatus::CheckedIn, UnitStatus::CheckedOut], true),
         };
     }
