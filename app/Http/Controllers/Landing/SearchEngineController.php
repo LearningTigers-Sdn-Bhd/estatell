@@ -15,7 +15,8 @@ class SearchEngineController extends Controller
     private const CACHE = 'public, max-age=3600';
 
     /**
-     * Only production is open to crawlers. The demo and any staging copy must never be indexed.
+     * Only production is open to crawlers. The demo and any staging copy must never be indexed. The assets stay open too:
+     * Google renders a page with its styles, scripts and images, and reads the icon for the search result.
      */
     public function robots(): Response
     {
@@ -29,6 +30,11 @@ class SearchEngineController extends Controller
                 'Allow: /contact',
                 'Allow: /sitemap.xml',
                 'Allow: /llms.txt',
+                'Allow: /build/',
+                'Allow: /images/',
+                'Allow: /favicon.ico',
+                'Allow: /icon.png',
+                'Allow: /apple-touch-icon.png',
                 'Disallow: /',
                 '',
                 'Sitemap: '.ServicePages::url(route('sitemap', absolute: false)),

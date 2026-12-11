@@ -20,6 +20,12 @@ test('every service page is public, indexable and renders its slug', function ()
     }
 });
 
+test('the contact page is indexable', function () {
+    $this->withoutVite();
+
+    $this->get(route('contact'))->assertOk()->assertDontSee('noindex', false);
+});
+
 test('an unknown service slug is a 404', function () {
     $this->withoutVite();
 
@@ -62,6 +68,10 @@ test('in production robots.txt lets crawlers reach the public pages and points a
         ->assertSee('Allow: /services/')
         ->assertSee('Allow: /sitemap.xml')
         ->assertSee('Allow: /llms.txt')
+        ->assertSee('Allow: /build/')
+        ->assertSee('Allow: /images/')
+        ->assertSee('Allow: /favicon.ico')
+        ->assertSee('Allow: /icon.png')
         ->assertSee('Sitemap: https://estatell.example/sitemap.xml');
 });
 
