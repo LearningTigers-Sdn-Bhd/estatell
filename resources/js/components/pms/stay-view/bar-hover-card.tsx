@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
 import { DateText } from '@/components/pms/date-text';
 import { HoverCardContent } from '@/components/ui/hover-card';
+import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { show } from '@/routes/reservations';
 import { PaxCount } from '@/components/pms/pax-count';
@@ -52,17 +53,21 @@ function Heading({
 
 /**
  * What a stay bar hides: the guest, the booking and its source, the status, the day it was booked, the stay, the room, how many guests and
- * whether money is due. It reads the loaded stay, so it opens at once. The folio stays in the peek sheet.
+ * whether money is due. It reads the loaded stay, so it opens at once. The folio stays in the peek sheet. With
+ * `canViewReservation` a full-width button opens the reservation.
  */
 export function StayHoverCard({
     stay,
     room,
     unassigned = false,
+    canViewReservation = false,
 }: {
     stay: Stay;
     room: Room | undefined;
     /** The bar is in the Unassigned lane: the nights have no room yet. */
     unassigned?: boolean;
+    /** Shows the button that opens the reservation (`reservations.view`). */
+    canViewReservation?: boolean;
 }) {
     const nights = nightCount(stay.arrivalDate, stay.departureDate);
 
@@ -114,6 +119,14 @@ export function StayHoverCard({
                     </span>
                 </Detail>
             </dl>
+            {canViewReservation && (
+                <Link
+                    href={show.url({ reservation: stay.reservationId })}
+                    className={cn(buttonVariants({ size: 'sm' }), 'w-full')}
+                >
+                    {stay.groupName ? 'Open group booking' : 'Open reservation'}
+                </Link>
+            )}
         </HoverCardContent>
     );
 }
