@@ -1,10 +1,14 @@
 import { PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import type { DragStartEvent, Modifier } from '@dnd-kit/core';
+import type { DragEndEvent, DragStartEvent, Modifier } from '@dnd-kit/core';
 import { useHttp } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from '@/components/ui/toast';
-import { movePreview, moveStayPreview } from '@/routes/reservations/units';
+import {
+    movePreview,
+    moveStayPreview,
+    swapPreview,
+} from '@/routes/reservations/units';
 import { columnAt, dropAt, movableNights } from './drop-target';
 import type { Drop, MoveNights } from './drop-target';
 import { canShiftDates, clampShift, shiftedDates } from './resize-target';
@@ -15,6 +19,7 @@ type Stay = App.Data.StayView.StayData;
 type Target = App.Data.Reservations.MoveTargetData;
 type Preview = App.Data.Reservations.UnitMovePreviewData;
 type StayPreview = App.Data.Reservations.UnitMoveStayPreviewData;
+type SwapPreview = App.Data.Reservations.UnitSwapPreviewData;
 
 /**
  * A drag in progress. `targets` is null until the preview answers; rows are not greyed out before that.
@@ -31,7 +36,12 @@ export type TimelineDrag = {
     startColumn: number;
     shift: number;
     shifted: StayShift | null;
+    /** The unit of another guest's bar under the pointer: a drop there asks for a swap, not a move. */
+    swapUnitId: number | null;
 };
+
+/** A drop on another guest's bar that the server would allow, waiting for the Swap room Dialog. */
+export type TimelineSwap = { stay: Stay; otherUnitId: number };
 
 /** The row under the pointer and the new dates of a stay dragged sideways. */
 export type StayShift = { rowKey: string } & EdgeDates;
@@ -64,6 +74,21 @@ const DRAG_DISTANCE = 6;
 /** A click this soon after a drop is the end of the drag, not a click on the bar. */
 const CLICK_AFTER_DROP_MS = 250;
 
+/** The unit of another stay's bar at a point (`data-unit-id`), or null. */
+function barUnitAt(x: number, y: number, ownUnitId: number): number | null {
+    return (
+        document
+            .elementsFromPoint(x, y)
+            .map((element) =>
+                Number(
+                    element.closest<HTMLElement>('[data-unit-id]')?.dataset
+                        .unitId ?? 0,
+                ),
+            )
+            .find((unitId) => unitId > 0 && unitId !== ownUnitId) ?? null
+    );
+}
+
 /** A row of a room or a bed, not a group heading or an Unassigned lane. */
 function isPlaceRow(rowKey: string): boolean {
     return /^(room|bed)-\d+$/.test(rowKey);
@@ -85,7 +110,9 @@ function longDate(date: string): string {
  * is checked without another request. The row under the pointer comes from the grid's `data-row-key`. Without a column
  * shift the unit moves to that row (a drop waits in `move` for the confirm Dialog). With a shift (a Confirmed bar
  * only) the whole stay moves by those columns to that row: on a drop `move-stay-preview` is read once and a drop the
- * server would refuse shows as a toast, otherwise `stayMove` waits for its Dialog. Nothing is saved here. No drag on a
+ * server would refuse shows as a toast, otherwise `stayMove` waits for its Dialog. A drop on another guest's bar (its
+ * `data-unit-id`) is a swap: `swap-preview` is read once, a swap the server would refuse shows its reason as a toast,
+ * otherwise `swap` waits for the Swap room Dialog with that guest picked. Nothing is saved here. No drag on a
  * phone or without `reservations.manage`.
  */
 export function useTimelineDrag({
@@ -130,8 +157,17 @@ export function useTimelineDrag({
         (StayShift & { stay: Stay }) | null
     >(null);
     const [stayMove, setStayMove] = useState<TimelineStayMove | null>(null);
+    const swapHttp = useHttp<Record<string, string>, SwapPreview>(
+        'post',
+        '',
+        {},
+    );
+    const [swap, setSwap] = useState<TimelineSwap | null>(null);
+    const [checkingSwap, setCheckingSwap] = useState(false);
     const pointer = useRef<{ x: number; y: number } | null>(null);
     const droppedAt = useRef(0);
+    // The stay being dragged, for a drop that ends before React shows the drag.
+    const draggedStay = useRef<Stay | null>(null);
     const activeUnit = drag?.stay.unitId ?? null;
     const targets = drag?.targets ?? null;
 
@@ -146,12 +182,13 @@ export function useTimelineDrag({
             }
 
             const { x, y } = pointer.current;
-            const row = document
-                .elementsFromPoint(x, y)
+            const underPointer = document.elementsFromPoint(x, y);
+            const row = underPointer
                 .map((element) =>
                     element.closest<HTMLElement>('[data-row-key]'),
                 )
                 .find((element) => element !== null);
+            const swapUnitId = barUnitAt(x, y, activeUnit);
             const rowKey = row?.dataset.rowKey;
             const column =
                 row === undefined || row === null
@@ -167,6 +204,17 @@ export function useTimelineDrag({
             setDrag((current) => {
                 if (current === null || column === null || !rowKey) {
                     return current;
+                }
+
+                if (swapUnitId !== null) {
+                    return current.swapUnitId === swapUnitId
+                        ? current
+                        : {
+                              ...current,
+                              swapUnitId,
+                              drop: null,
+                              shifted: null,
+                          };
                 }
 
                 const shift = current.verticalOnly
@@ -195,18 +243,26 @@ export function useTimelineDrag({
 
                 // A drop is known only once the targets are in, so keep the old one until then.
                 if (shift === 0 && current.targets === null) {
-                    return current.shift === 0 && current.shifted === null
+                    return current.shift === 0 &&
+                        current.shifted === null &&
+                        current.swapUnitId === null
                         ? current
-                        : { ...current, shift, shifted: null };
+                        : {
+                              ...current,
+                              shift,
+                              shifted: null,
+                              swapUnitId: null,
+                          };
                 }
 
-                return current.shift === shift &&
+                return current.swapUnitId === null &&
+                    current.shift === shift &&
                     current.shifted?.rowKey === shifted?.rowKey &&
                     current.shifted?.arrivalDate === shifted?.arrivalDate &&
                     current.drop?.rowKey === drop?.rowKey &&
                     current.drop?.fromNight === drop?.fromNight
                     ? current
-                    : { ...current, shift, shifted, drop };
+                    : { ...current, shift, shifted, drop, swapUnitId: null };
             });
         };
         const onPointerMove = (event: PointerEvent) => {
@@ -235,6 +291,7 @@ export function useTimelineDrag({
             return;
         }
 
+        draggedStay.current = stay;
         let startColumn: number | null = null;
 
         if (activatorEvent instanceof PointerEvent) {
@@ -272,6 +329,7 @@ export function useTimelineDrag({
             startColumn: startColumn ?? 0,
             shift: 0,
             shifted: null,
+            swapUnitId: null,
         });
         http.transform(() => ({ from_night: nights.first, targets: true }));
         http.post(
@@ -298,10 +356,25 @@ export function useTimelineDrag({
             .catch(() => setDrag(null));
     };
 
-    const onDragEnd = () => {
+    const onDragEnd = (event: DragEndEvent) => {
         droppedAt.current = performance.now();
+        // Read the bar under the release point again: a fast drag can end before the last pointer move is seen.
+        const start = event.activatorEvent;
+        const stay = drag?.stay ?? draggedStay.current;
+        const swapUnitId =
+            stay && start instanceof PointerEvent
+                ? barUnitAt(
+                      start.clientX + event.delta.x,
+                      start.clientY + event.delta.y,
+                      stay.unitId,
+                  )
+                : (drag?.swapUnitId ?? null);
 
-        if (drag?.drop) {
+        draggedStay.current = null;
+
+        if (stay && swapUnitId !== null) {
+            checkSwap(stay, swapUnitId);
+        } else if (drag?.drop) {
             setMove({ stay: drag.stay, nights: drag.nights, drop: drag.drop });
         } else if (drag?.shifted) {
             checkShift(drag.stay, drag.shifted);
@@ -364,7 +437,36 @@ export function useTimelineDrag({
             .finally(() => setChecking(null));
     };
 
+    const checkSwap = (stay: Stay, otherUnitId: number) => {
+        setCheckingSwap(true);
+        swapHttp.transform(() => ({ other_unit_id: String(otherUnitId) }));
+        swapHttp
+            .post(
+                swapPreview.url({
+                    reservation: stay.reservationId,
+                    unit: stay.unitId,
+                }),
+            )
+            .then((preview) => {
+                const refusal = preview.error ?? preview.pickError;
+
+                if (refusal !== null) {
+                    toast.add({ title: refusal, type: 'error' });
+                } else {
+                    setSwap({ stay, otherUnitId });
+                }
+            })
+            .catch(() =>
+                toast.add({
+                    title: 'The swap could not be checked. Try again.',
+                    type: 'error',
+                }),
+            )
+            .finally(() => setCheckingSwap(false));
+    };
+
     const onDragCancel = () => {
+        draggedStay.current = null;
         setDrag(null);
         pointer.current = null;
     };
@@ -379,12 +481,15 @@ export function useTimelineDrag({
         closeMove: () => setMove(null),
         stayMove,
         closeStayMove: () => setStayMove(null),
+        swap,
+        closeSwap: () => setSwap(null),
         /** The new place of a shifted bar to draw as a dashed outline: while the preview loads and while the Dialog is open. */
         stayOutline: checking ?? stayMove,
         /** Whether a stay's bar can be dragged at all. */
         canDrag: (stay: Stay) =>
             canUse &&
             checking === null &&
+            !checkingSwap &&
             movableNights(stay, businessDate) !== null,
         /** True for the click the browser sends when a drag ends on its own bar. */
         isClickAfterDrop: () =>

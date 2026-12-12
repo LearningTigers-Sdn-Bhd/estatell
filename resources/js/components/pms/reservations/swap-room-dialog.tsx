@@ -119,11 +119,23 @@ type Props = {
     onOpenChange: (open: boolean) => void;
     reservationId: number;
     unit: SwapUnit;
+    /** The guest picked when the Dialog opens, for a bar dropped on another guest's bar on the Timeline. */
+    initialOtherUnitId?: number | null;
 };
 
-function SwapRoomForm({ open, onOpenChange, reservationId, unit }: Props) {
+function SwapRoomForm({
+    open,
+    onOpenChange,
+    reservationId,
+    unit,
+    initialOtherUnitId = null,
+}: Props) {
     const key = { reservation: reservationId, unit: unit.id };
-    const form = useForm({ other_unit_id: '', reason: '' });
+    const form = useForm({
+        other_unit_id:
+            initialOtherUnitId === null ? '' : String(initialOtherUnitId),
+        reason: '',
+    });
     const { data, errors } = form;
     const { preview, isCurrent } = useUnitPreview<Preview>(
         swapPreview.url(key),

@@ -84,6 +84,7 @@ export function StayBar({
                         <button
                             ref={setNodeRef}
                             type="button"
+                            data-unit-id={stay.unitId}
                             aria-label={stayLabel(stay, bar, dates)}
                             className={cn(
                                 'pointer-events-auto absolute inset-y-0 isolate flex cursor-pointer gap-0.5 overflow-hidden border-y border-l-4 bg-background px-2 text-left text-xs text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
