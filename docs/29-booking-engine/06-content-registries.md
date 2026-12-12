@@ -96,19 +96,26 @@ Google names can be odd, so admins can rename a place in any status from the row
 
 ### Reading a Google Maps link
 
-`GoogleMapsLink` (a Service) ports the wastays parser (85 lines). It accepts `https` links on `google.com`, `www.google.com` and `maps.google.com`. The pin coordinates (`!3d..!4d..`) win over the map view (`@lat,lng`). It makes no Google API call and has no fee.
+`GoogleMapsLink` (a Service) ports the wastays parser and widens it (changed 2026-12-12 07:34 GMT+8). It accepts Google Maps links on `google.com` and country domains (`google.com.my`, `google.co.th`), with `www.`, `maps.` or nothing, over `https` (an `http` link is read as `https`). The path must be under `/maps`, or the host must start with `maps.`. It makes no Google API call and has no fee.
 
-| Input                                 | Result                                                                          |
-| ------------------------------------- | ------------------------------------------------------------------------------- |
-| A `google.com/maps/place/...` address | Name and coordinates from the address                                           |
-| A short `maps.app.goo.gl` link        | Follow one redirect on the server, for that host only, then read it             |
-| No place name or coordinates          | "This link has no place name. Open the place on Google Maps and copy its link." |
+| Input                                                   | Result                                                                                               |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `/maps/place/{name}/…` or `/maps/search/{name}/…`       | The name from the path                                                                               |
+| `?q=` or `?query=` with an address                      | The name is the text before the first comma, with a leading plus code dropped                        |
+| Coordinates                                             | The pin (`!3d..!4d..`) first, then `q`, `query` or `ll`, then a path of coordinates, then `@lat,lng` |
+| A short `maps.app.goo.gl` link                          | Follow one redirect on the server, for that host only, then read it                                  |
+| No coordinates (a phone share that opens to an address) | "This link has no location. Add the coordinates…" The form has an optional Coordinates field         |
+| Coordinates typed by the user                           | They win over the link (on the property profile, only when changed)                                  |
+| No place name                                           | The caller's fallback name (the property's own name), else "This link has no place name…"            |
+| `share.google/…`                                        | Refused: it opens Google Search, not a Maps place                                                    |
+
+A phone share link can open to `maps.google.com/?q={address}&ftid=…` with no coordinates. Google's page for it only holds the country's default map centre, so the location cannot be read; the user types it (checked 2026-12-12 07:34 GMT+8 with a real link).
 
 The fingerprint is the normalized name and rounded coordinates, so the same place is not added twice. Left out from wastays: merge, archive states and the older `nearby_attractions` table.
 
 ## Property location and map
 
-`properties` gains `latitude`, `longitude` and `google_maps_url`, set by pasting a Maps link in Booking website › General. The link is read when it changes; removing it clears the coordinates. The checklist has a **Location set** row, and a site cannot be published without it.
+`properties` gains `latitude`, `longitude` and `google_maps_url`, set by pasting a Maps link on the [property profile](../02-property/01-properties.md#profile) (changed 2026-12-12 07:34 GMT+8). Booking website › General shows a line that links there. The link is read when it changes; removing it clears the coordinates. The checklist has a **Location set** row, and a site cannot be published without it.
 
 | Item             | Plan                                                                                                |
 | ---------------- | --------------------------------------------------------------------------------------------------- |

@@ -736,8 +736,8 @@ class VarsityLoftSeeder extends Seeder
 
         $mapsUrl = 'https://www.google.com/maps/search/?api=1&query=6.0367,116.1186';
 
-        app(SaveBookingWebsiteGeneral::class)($property, $owner, (string) $property->slug, $mapsUrl, new MapsPlace(self::NAME, '6.0367', '116.1186', $mapsUrl));
-        app(UpdatePropertyProfile::class)($owner, $property, ['about' => self::ABOUT]);
+        app(SaveBookingWebsiteGeneral::class)($property, $owner, (string) $property->slug);
+        app(UpdatePropertyProfile::class)($owner, $property, ['about' => self::ABOUT], $mapsUrl, new MapsPlace(self::NAME, '6.0367', '116.1186', $mapsUrl));
     }
 
     /**

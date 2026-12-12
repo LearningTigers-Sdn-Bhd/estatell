@@ -47,8 +47,7 @@ The tabs use `Workspace` with `scroll="page"`: bordered panels as on the reserva
 │ Status         ○ Not published                         │
 │ Web address    booking.estatell.com/sand-bay           │
 │                [ Copy link ]  [ Open site ]            │
-│ Google Maps    [ e.g. https://www.google.com/maps/...] │
-│ About          Edit About text (property profile)      │
+│ Location and About: Edit property profile              │
 │                                                        │
 │ Payments                                               │
 │ (●) Test payments                                      │
@@ -155,7 +154,7 @@ One table. Each action saves on its own. On places come first, in the owner's or
 | Off       | Off    | No     | Yes  | No            |
 | Suggested | Off    | No     | No   | No            |
 
-- **Add place** opens a dialog for the Google Maps link. A link it cannot read keeps the dialog open with the error.
+- **Add place** opens a dialog for the Google Maps link, with an optional Coordinates field for a link with no location (changed 2026-12-12 07:34 GMT+8). A link it cannot read keeps the dialog open with the error.
 - **Edit** opens a dialog for the property's own name and the description, with **Remove place**. Removing deletes the row, the name and the description, and an Approved place within 25 km comes back as a suggestion.
 - Turning a suggestion on adds it to the property. Turning a place back on puts it at the end of the on places.
 

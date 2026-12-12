@@ -37,18 +37,15 @@ use App\Models\Property;
 use App\Models\PropertyBookingSite;
 use App\Models\RatePlan;
 use App\Services\BookingEngine\BookingSiteChecklist;
-use App\Services\BookingEngine\GoogleMapsLink;
-use App\Services\BookingEngine\InvalidMapsLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class BookingWebsiteController extends Controller
 {
     /**
-     * The General tab: status, web address, Google Maps link, about text and the publish checklist.
+     * The General tab: status, web address and the publish checklist. The location and About text are on the property profile.
      */
     public function general(Request $request, Property $property, SetUpBookingSite $setUpBookingSite, BookingSiteChecklist $checklist): Response
     {
@@ -74,20 +71,9 @@ class BookingWebsiteController extends Controller
         return back();
     }
 
-    public function updateGeneral(SaveBookingWebsiteGeneralRequest $request, Property $property, SaveBookingWebsiteGeneral $saveBookingWebsiteGeneral, GoogleMapsLink $googleMapsLink): RedirectResponse
+    public function updateGeneral(SaveBookingWebsiteGeneralRequest $request, Property $property, SaveBookingWebsiteGeneral $saveBookingWebsiteGeneral): RedirectResponse
     {
-        $googleMapsUrl = $request->filled('google_maps_url') ? $request->string('google_maps_url')->toString() : null;
-        $place = null;
-
-        if ($googleMapsUrl !== null && ($googleMapsUrl !== $property->google_maps_url || $property->latitude === null)) {
-            try {
-                $place = $googleMapsLink->parse($googleMapsUrl);
-            } catch (InvalidMapsLink $exception) {
-                throw ValidationException::withMessages(['google_maps_url' => $exception->getMessage()]);
-            }
-        }
-
-        $saveBookingWebsiteGeneral($property, $request->user(), $request->string('slug')->toString(), $googleMapsUrl, $place);
+        $saveBookingWebsiteGeneral($property, $request->user(), $request->string('slug')->toString());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Booking website saved.')]);
 

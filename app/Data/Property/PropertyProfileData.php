@@ -9,7 +9,7 @@ use App\Services\Property\CountryProfiles;
 use Spatie\LaravelData\Data;
 
 /**
- * The property identity on the Profile tab, and the values the printing preview draws its letterhead from.
+ * The property identity on the Profile tab (`coordinates` is the location read from the Google Maps link, as "lat, lng"), and the values the printing preview draws its letterhead from.
  */
 class PropertyProfileData extends Data
 {
@@ -29,6 +29,8 @@ class PropertyProfileData extends Data
         public ?string $contactPhone,
         public ?string $contactEmail,
         public ?string $about,
+        public ?string $googleMapsUrl,
+        public ?string $coordinates,
         public ?string $registrationNumber,
         public string $registrationNumberLabel,
         public ?string $tin,
@@ -55,6 +57,8 @@ class PropertyProfileData extends Data
             contactPhone: $property->contact_phone,
             contactEmail: $property->contact_email,
             about: $property->about,
+            googleMapsUrl: $property->google_maps_url,
+            coordinates: self::coordinatesOf($property),
             registrationNumber: $property->registration_number,
             registrationNumberLabel: $profile->registrationNumberLabel(),
             tin: $property->tin,
@@ -64,5 +68,13 @@ class PropertyProfileData extends Data
                 ->map(fn (PropertyLicence $licence): string => $licence->issuer.' '.$licence->number)
                 ->all()),
         );
+    }
+
+    /**
+     * The saved location as "lat, lng", the way the Coordinates field shows it.
+     */
+    public static function coordinatesOf(Property $property): ?string
+    {
+        return $property->latitude === null || $property->longitude === null ? null : (float) $property->latitude.', '.(float) $property->longitude;
     }
 }

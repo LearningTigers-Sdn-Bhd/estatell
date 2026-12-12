@@ -43,7 +43,7 @@ class NearbyPlaceController extends Controller
     public function store(AddNearbyPlaceRequest $request, Property $property, GoogleMapsLink $googleMapsLink, AddNearbyPlaceFromLink $addNearbyPlaceFromLink): RedirectResponse
     {
         try {
-            $mapsPlace = $googleMapsLink->parse($request->string('google_maps_url')->toString());
+            $mapsPlace = $googleMapsLink->parse($request->string('google_maps_url')->toString(), $request->filled('coordinates') ? $request->string('coordinates')->toString() : null);
         } catch (InvalidMapsLink $exception) {
             throw ValidationException::withMessages(['google_maps_url' => $exception->getMessage()]);
         }

@@ -17,7 +17,6 @@ import {
 import { PaymentModeSection } from '@/components/pms/booking-website/payment-mode-section';
 import { PublishSiteButton } from '@/components/pms/booking-website/publish-site-button';
 import { SectionHeader } from '@/components/pms/booking-website/section-header';
-import { SettingsInput } from '@/components/pms/settings/form-fields';
 import { SettingsSection } from '@/components/pms/settings-section';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -240,22 +239,15 @@ export default function BookingWebsiteGeneral({
                                     </FieldDescription>
                                     <FieldError>{errors.slug}</FieldError>
                                 </Field>
-                                <SettingsInput
-                                    name="google_maps_url"
-                                    label="Google Maps link"
-                                    value={general.googleMapsUrl}
-                                    placeholder="https://www.google.com/maps/place/..."
-                                    description="Paste the link of your property on Google Maps."
-                                    error={errors.google_maps_url}
-                                />
                                 <p className="text-sm text-muted-foreground">
-                                    The About text on your site comes from the
-                                    property profile.{' '}
+                                    {general.googleMapsUrl
+                                        ? 'The location and About text on your site come from the property profile.'
+                                        : 'Add your Google Maps link on the property profile. The About text comes from there too.'}{' '}
                                     <Link
                                         href={profile()}
                                         className="font-medium text-foreground underline underline-offset-4"
                                     >
-                                        Edit About text
+                                        Edit property profile
                                     </Link>
                                 </p>
                             </>

@@ -26,7 +26,6 @@ class SaveBookingWebsiteGeneralRequest extends FormRequest
 
         return [
             'slug' => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('properties', 'slug')->ignore($property)],
-            'google_maps_url' => ['nullable', 'url:http,https', 'max:2048'],
         ];
     }
 

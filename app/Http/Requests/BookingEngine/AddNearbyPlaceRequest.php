@@ -21,7 +21,8 @@ class AddNearbyPlaceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'google_maps_url' => ['required', 'url:https', 'max:2048'],
+            'google_maps_url' => ['required', 'url:http,https', 'max:2048'],
+            'coordinates' => ['nullable', 'string', 'max:60'],
         ];
     }
 }

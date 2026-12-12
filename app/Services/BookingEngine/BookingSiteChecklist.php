@@ -44,7 +44,7 @@ class BookingSiteChecklist
         $items[] = new BookingSiteChecklistItemData('room-photos', __('Room photos'), $withoutPhotos === 0, $withoutPhotos === 0 ? null : trans_choice('{1} :count room type has no photos|[2,*] :count room types have no photos', $withoutPhotos));
 
         $located = $site->property->latitude !== null && $site->property->longitude !== null;
-        $items[] = new BookingSiteChecklistItemData('location', __('Location set'), $located, $located ? null : __('Paste your Google Maps link on the General tab'));
+        $items[] = new BookingSiteChecklistItemData('location', __('Location set'), $located, $located ? null : __('Add your Google Maps link on the property profile'));
 
         $hasPlan = RatePlan::query()->where('property_id', $site->property_id)->bookableOnline()->exists();
         $items[] = new BookingSiteChecklistItemData('rates', __('Public rate plan'), $hasPlan, $hasPlan ? null : __('Turn on a rate plan on the Rates tab'));

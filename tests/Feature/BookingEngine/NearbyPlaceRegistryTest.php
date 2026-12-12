@@ -77,6 +77,39 @@ describe('GoogleMapsLink', function () {
         app(GoogleMapsLink::class)->parse('https://www.google.com/maps/@4.2105,101.9758,15z');
     })->throws(InvalidMapsLink::class, 'This link has no place name. Open the place on Google Maps and copy its link.');
 
+    it('reads the place from the other link forms', function (string $link, string $name, string $latitude, string $longitude) {
+        $place = app(GoogleMapsLink::class)->parse($link);
+
+        expect([$place->name, $place->latitude, $place->longitude])->toBe([$name, $latitude, $longitude]);
+    })->with([
+        'country domain' => ['https://www.google.com.my/maps/place/Pasar+Malam/@2.1896,102.2501,15z', 'Pasar Malam', '2.1896', '102.2501'],
+        'http' => ['http://www.google.com/maps/place/Pasar+Malam/@2.1896,102.2501,15z', 'Pasar Malam', '2.1896', '102.2501'],
+        'search page' => ['https://www.google.com/maps/search/Pasar+Malam/@2.1896,102.2501,15z', 'Pasar Malam', '2.1896', '102.2501'],
+        'name in q, coordinates in ll' => ['https://maps.google.com/?q=Pasar+Malam&ll=2.1896,102.2501', 'Pasar Malam', '2.1896', '102.2501'],
+    ]);
+
+    it('takes the name from an address and the coordinates the user typed', function () {
+        Http::fake(['maps.app.goo.gl/*' => Http::response('', 302, ['Location' => 'https://maps.google.com/?q=XHPR%2B4MV+Fountain+Park,+Raj+Bhavan+Rd,+Bengaluru&ftid=0x1:0x2'])]);
+
+        $place = app(GoogleMapsLink::class)->parse('https://maps.app.goo.gl/abc123', '12.9790, 77.5919');
+
+        expect([$place->name, $place->latitude, $place->longitude])->toBe(['Fountain Park', '12.9790', '77.5919']);
+    });
+
+    it('asks for coordinates when the link has none, and refuses typed ones it cannot read', function (?string $coordinates, string $message) {
+        expect(fn () => app(GoogleMapsLink::class)->parse('https://maps.google.com/?q=Fountain+Park,+Bengaluru', $coordinates))
+            ->toThrow(InvalidMapsLink::class, $message);
+    })->with([
+        'none typed' => [null, 'This link has no location.'],
+        'unreadable' => ['near the park', 'Enter the coordinates as latitude, longitude'],
+    ]);
+
+    it('explains that a Google Search share link is not a Maps link', function () {
+        Http::fake();
+
+        app(GoogleMapsLink::class)->parse('https://share.google/abc123');
+    })->throws(InvalidMapsLink::class, 'That is a Google Search link. Open the place in the Google Maps app, tap Share and copy that link.');
+
     it('refuses coordinates out of range', function () {
         app(GoogleMapsLink::class)->parse('https://www.google.com/maps/place/X/@95.0,101.9,15z');
     })->throws(InvalidMapsLink::class);
