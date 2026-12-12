@@ -2,6 +2,7 @@ import { useDraggable } from '@dnd-kit/core';
 import { Baby, Diamond, Layers, User } from 'lucide-react';
 import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
 import { HoverCard, HoverCardTrigger } from '@/components/ui/hover-card';
+import type { MouseEvent } from 'react';
 import { cn } from '@/lib/utils';
 import { StayHoverCard } from './bar-hover-card';
 import { EdgeHandle } from './edge-handle';
@@ -36,7 +37,8 @@ export function stayLabel(stay: Stay, bar: Bar, dates: string[]): string {
  * One segment of a stay, drawn over the cells of its row. The status label is always in the text, so colour never
  * carries meaning alone. A group booking has a marker and the group name; the other bars of the group light up when
  * one is hovered. A bar that `canDrag` can be dragged to another row; a short press is still a click. The edges in
- * `handles` carry a handle that drags the arrival or the departure.
+ * `handles` carry a handle that drags the arrival or the departure. A click opens the peek sheet; a double click opens
+ * the reservation.
  */
 export function StayBar({
     stay,
@@ -51,6 +53,7 @@ export function StayBar({
     handles,
     onHover,
     onOpen,
+    onOpenReservation,
 }: {
     stay: Stay;
     /** The row the bar is in, when it is on screen. */
@@ -65,7 +68,10 @@ export function StayBar({
     canDrag: boolean;
     handles: EdgeHandles;
     onHover: (reservationId: number | null) => void;
-    onOpen: (unitId: number) => void;
+    /** `now` is true for a keyboard click or a touch tap, which never waits for a double click. */
+    onOpen: (unitId: number, now: boolean) => void;
+    /** Opens the reservation on a double click and from the hover card. Left out without `reservations.view`. */
+    onOpenReservation?: (reservationId: number) => void;
 }) {
     const grouped = stay.groupName !== null;
     const tone = TONE_BAR_CLASSES[stay.status.tone];
@@ -99,7 +105,20 @@ export function StayBar({
                             )}
                             style={barBox(bar, labelWidth, columnWidth)}
                             {...listeners}
-                            onClick={() => onOpen(stay.unitId)}
+                            onClick={(event) => {
+                                // The later clicks of a double or triple click belong to the double click.
+                                if (onOpenReservation && event.detail > 1) {
+                                    return;
+                                }
+
+                                onOpen(stay.unitId, opensAtOnce(event));
+                            }}
+                            onDoubleClick={
+                                onOpenReservation
+                                    ? () =>
+                                          onOpenReservation(stay.reservationId)
+                                    : undefined
+                            }
                             onMouseEnter={() =>
                                 grouped
                                     ? onHover(stay.reservationId)
@@ -179,6 +198,7 @@ export function StayBar({
                     stay={stay}
                     room={room}
                     unassigned={isUnassignedRow(bar.rowKey)}
+                    canViewReservation={onOpenReservation !== undefined}
                 />
             </HoverCard>
             {(['left', 'right'] as const).map(
@@ -195,6 +215,16 @@ export function StayBar({
                     ),
             )}
         </>
+    );
+}
+
+/** A keyboard click (`detail` 0) or a touch tap has no double click to wait for. */
+function opensAtOnce(event: MouseEvent<HTMLButtonElement>): boolean {
+    const { nativeEvent } = event;
+
+    return (
+        event.detail === 0 ||
+        ('pointerType' in nativeEvent && nativeEvent.pointerType === 'touch')
     );
 }
 

@@ -14,6 +14,7 @@ import PortalLayout from '@/layouts/portal-layout';
 import PosLayout from '@/layouts/pos-layout';
 import QrLayout from '@/layouts/qr-layout';
 import AccountLayout from '@/layouts/account/layout';
+import { forgetLeaving, noteLeaving, pageTitle } from '@/lib/came-from';
 import { applyThemePackage } from '@/lib/theme-package';
 import { setUrlDefaults } from '@/wayfinder';
 
@@ -99,3 +100,27 @@ router.on('navigate', (event) => {
         event.detail.page.props.themePackage,
     );
 });
+
+// Record pages go back to the page they were opened from. Note the page being left on each full GET visit; the
+// address bar has the filters that the Timeline and Room View keep there without a visit.
+router.on('before', (event) => {
+    const { visit } = event.detail;
+
+    if (
+        visit.method !== 'get' ||
+        visit.prefetch ||
+        visit.only.length > 0 ||
+        visit.except.length > 0
+    ) {
+        return;
+    }
+
+    noteLeaving({
+        href: window.location.pathname + window.location.search,
+        label: pageTitle(document.title, appName),
+    });
+});
+
+// Back and Forward move without a visit: no page was left by a click, so a record keeps the page it has. The
+// browser fires this before Inertia draws the page.
+window.addEventListener('popstate', forgetLeaving);

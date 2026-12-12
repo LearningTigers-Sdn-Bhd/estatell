@@ -21,6 +21,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
 import { useClipboard } from '@/hooks/use-clipboard';
+import { useCameFrom } from '@/hooks/use-came-from';
 import { show as showArInvoice } from '@/routes/finance/city-ledger/invoices';
 import { consolidate, index, refresh, show } from '@/routes/finance/e-invoices';
 import {
@@ -49,6 +50,10 @@ export default function EInvoiceShow({
     currency,
     canEditEmail,
 }: Props) {
+    const back = useCameFrom(show.url({ submission: submission.id }), {
+        href: index.url(),
+        label: 'E-invoices',
+    });
     const pageUrl = usePage().url;
     // A rejected credit note links here to issue a new one.
     const [crediting, setCrediting] = useState(
@@ -90,7 +95,7 @@ export default function EInvoiceShow({
                             ? 'General public'
                             : undefined)
                     }
-                    back={{ href: index(), label: 'E-invoices' }}
+                    back={back}
                     badge={<StatusBadge status={submission.status} />}
                     actions={
                         <>
